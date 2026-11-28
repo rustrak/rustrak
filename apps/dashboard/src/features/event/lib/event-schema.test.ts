@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeBreadcrumbs, parseEventData } from './event-schema';
+import {
+  normalizeBreadcrumbs,
+  normalizeThreads,
+  parseEventData,
+} from './event-schema';
 
 /** The two breadcrumbs an event carries after `add_breadcrumb` twice. */
 function crumbs(timestamps: [unknown, unknown]) {
@@ -85,5 +89,87 @@ describe('breadcrumb timestamps', () => {
   it('reads no breadcrumbs as an empty trail', () => {
     expect(normalizeBreadcrumbs(undefined)).toEqual([]);
     expect(normalizeBreadcrumbs({})).toEqual([]);
+  });
+});
+
+describe('sentry-ruby nulls', () => {
+  // What sentry-ruby 6.5 sends for an error raised under `bin/rails`. Each
+  // frame carries three lines of context on either side, `null` where the
+  // file has no such line, and the thread has no name and no stack trace.
+  const rubyEvent = {
+    exception: {
+      values: [
+        {
+          type: 'RuntimeError',
+          value: 'something went wrong',
+          thread_id: 4240,
+          stacktrace: {
+            frames: [
+              {
+                filename: 'bin/rails',
+                function: '<main>',
+                lineno: 4,
+                in_app: true,
+                pre_context: [
+                  '#!/usr/bin/env ruby\n',
+                  'APP_PATH = File.expand_path("../config/application", __dir__)\n',
+                  'require_relative "../config/boot"\n',
+                ],
+                context_line: 'require "rails/commands"\n',
+                post_context: [null, null, null],
+              },
+              {
+                filename: 'app/models/post.rb',
+                function: 'publish',
+                lineno: 2,
+                in_app: true,
+                pre_context: [null, null, 'class Post < ApplicationRecord\n'],
+                context_line: '  def publish = raise("something went wrong")\n',
+                post_context: ['end\n', null, null],
+              },
+            ],
+          },
+        },
+      ],
+    },
+    threads: {
+      values: [
+        {
+          id: 4240,
+          name: null,
+          crashed: true,
+          current: true,
+          stacktrace: null,
+        },
+      ],
+    },
+  };
+
+  it('keeps the frames whose context runs past either end of the file', () => {
+    const parsed = parseEventData(rubyEvent);
+    const frames = parsed.exception?.values?.[0]?.stacktrace?.frames ?? [];
+
+    expect(frames).toHaveLength(2);
+    expect(frames[0]?.post_context).toEqual([]);
+    expect(frames[1]?.pre_context).toEqual([
+      'class Post < ApplicationRecord\n',
+    ]);
+    expect(frames[1]?.post_context).toEqual(['end\n']);
+  });
+
+  it('reads a thread with a null name and a null stack trace', () => {
+    const threads = normalizeThreads(parseEventData(rubyEvent).threads);
+
+    expect(threads).toEqual([{ id: 4240, crashed: true, current: true }]);
+  });
+
+  // The crumb sentry-rails records for an ActiveSupport notification.
+  it('keeps a breadcrumb with a null level and type', () => {
+    const crumb = { category: 'sql.active_record', message: '' };
+    const parsed = parseEventData({
+      breadcrumbs: { values: [{ ...crumb, level: null, type: null }] },
+    });
+
+    expect(normalizeBreadcrumbs(parsed.breadcrumbs)).toEqual([crumb]);
   });
 });
