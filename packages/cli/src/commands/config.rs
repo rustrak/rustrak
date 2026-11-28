@@ -196,7 +196,17 @@ fn apply_edit(
                 "--url needs a host, not a blank value".to_string(),
             ));
         }
-        profile.url = config::normalise_url(url);
+        let normalised = config::normalise_url(url);
+
+        // A token is only valid against the instance that issued it, so it must
+        // not follow the profile to a new host. Without this, a URL-only edit
+        // carried the old bearer token to whatever address was typed, and the
+        // next command sent it there. Changing the instance therefore signs
+        // out; an explicit `--token` in the same edit still sets the new one.
+        if !profile.url.is_empty() && normalised != config::normalise_url(&profile.url) {
+            profile.token = None;
+        }
+        profile.url = normalised;
     }
     if let Some(token) = token {
         profile.token = Some(token);
@@ -296,5 +306,69 @@ mod tests {
         apply_edit("default", &mut profile, None, Some("new".into())).unwrap();
         assert_eq!(profile.url, "https://keep.example");
         assert_eq!(profile.token.as_deref(), Some("new"));
+    }
+
+    /// A token is issued by one instance and is not portable. Repointing a
+    /// profile must not carry it along: I proved the leak with a capture
+    /// server, where a URL-only edit left the token and the next command sent
+    /// it to the new host.
+    #[test]
+    fn changing_the_instance_clears_the_stored_token() {
+        let mut profile = Profile {
+            url: "https://a.example".into(),
+            token: Some("issued-by-a".into()),
+            ..Profile::default()
+        };
+        apply_edit(
+            "default",
+            &mut profile,
+            Some("https://b.example".into()),
+            None,
+        )
+        .unwrap();
+        assert_eq!(profile.url, "https://b.example");
+        assert_eq!(
+            profile.token, None,
+            "the old instance's token must not follow"
+        );
+    }
+
+    #[test]
+    fn restating_the_same_instance_keeps_its_token() {
+        let mut profile = Profile {
+            url: "https://a.example".into(),
+            token: Some("issued-by-a".into()),
+            ..Profile::default()
+        };
+        // A trailing slash and a bare host are the same instance.
+        apply_edit(
+            "default",
+            &mut profile,
+            Some("https://a.example/".into()),
+            None,
+        )
+        .unwrap();
+        assert_eq!(profile.token.as_deref(), Some("issued-by-a"));
+
+        apply_edit("default", &mut profile, Some("a.example".into()), None).unwrap();
+        assert_eq!(profile.token.as_deref(), Some("issued-by-a"));
+    }
+
+    #[test]
+    fn a_url_edit_that_also_sets_a_token_keeps_the_new_one() {
+        let mut profile = Profile {
+            url: "https://a.example".into(),
+            token: Some("issued-by-a".into()),
+            ..Profile::default()
+        };
+        apply_edit(
+            "default",
+            &mut profile,
+            Some("https://b.example".into()),
+            Some("issued-by-b".into()),
+        )
+        .unwrap();
+        assert_eq!(profile.url, "https://b.example");
+        assert_eq!(profile.token.as_deref(), Some("issued-by-b"));
     }
 }
