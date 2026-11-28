@@ -1,7 +1,6 @@
 import type { MonitorEnvironmentStats, MonitorResponse } from '@rustrak/client';
 import { cn, focusRingInset, MuteIcon, Skeleton, Text } from '@rustrak/ui';
 import { useTranslations } from 'use-intl';
-import { formatRunDuration } from '@/features/monitor/lib/duration';
 import { monitorHref } from '@/features/monitor/lib/href';
 import {
   HEALTH_MARK,
@@ -13,6 +12,7 @@ import {
   nextCheckInState,
 } from '@/features/monitor/lib/status';
 import { ScheduleText } from '@/features/monitor/ui/components/schedule-text';
+import { useRunDuration } from '@/features/monitor/ui/hooks/use-run-duration';
 import { useNow, useRelativeTime } from '@/shared/i18n/use-now';
 import { Link } from '@/shared/ui/components/link';
 import { CheckInStrip, StripAxis } from './check-in-strip';
@@ -124,6 +124,7 @@ function MonitorRow({
   stats: MonitorEnvironmentStats[];
 }) {
   const t = useTranslations('crons');
+  const runDuration = useRunDuration();
   const relativeTime = useRelativeTime();
   const now = useNow().getTime();
   const last = lastCheckIn(monitor);
@@ -224,7 +225,7 @@ function MonitorRow({
           </span>
           {lastRun?.duration_ms != null ? (
             <span className="text-fg-subtle">
-              {formatRunDuration(lastRun.duration_ms)}
+              {runDuration(lastRun.duration_ms)}
             </span>
           ) : null}
         </span>

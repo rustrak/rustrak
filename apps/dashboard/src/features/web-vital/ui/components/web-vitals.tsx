@@ -17,7 +17,6 @@ import {
   DataTable,
   type DataTableQuery,
   ExternalLinkIcon,
-  formatSpanDuration,
   useDataTable,
 } from '@rustrak/ui';
 import { type ReactNode, useMemo } from 'react';
@@ -41,11 +40,14 @@ import {
 import { Link } from '@/shared/ui/components/link';
 import { RelativeTime } from '@/shared/ui/components/relative-time';
 import { useBucketLabel } from '@/shared/ui/hooks/use-bucket-label';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 import { useStableFormatter } from '@/shared/ui/hooks/use-stable-formatter';
 
 /** A vital's value as it is read: CLS unitless, the others as a duration. */
-function formatVital(vital: Vital, value: number): string {
-  return vital === 'cls' ? value.toFixed(2) : formatSpanDuration(value);
+function useFormatVital() {
+  const duration = useDuration();
+  return (vital: Vital, value: number) =>
+    vital === 'cls' ? value.toFixed(2) : duration(value);
 }
 
 /** A score from 0 to 1 as Sentry and Lighthouse print it, out of 100. */
@@ -90,6 +92,7 @@ export function RatingShape({
 
 /** A vital's value, with its rating's shape and colour. */
 function Rated({ vital, value }: { vital: Vital; value: number }) {
+  const formatVital = useFormatVital();
   const rating = rateVital(vital, value);
   return (
     <span
@@ -290,6 +293,7 @@ export function VitalReading({
   const t = useTranslations('webVitals');
   const format = useStableFormatter();
   const threshold = useThreshold();
+  const formatVital = useFormatVital();
   const lines = vitalThresholds(vital);
   const shares = ratingShares(stats.distribution);
   const rating = rateVital(vital, stats.value) ?? 'good';

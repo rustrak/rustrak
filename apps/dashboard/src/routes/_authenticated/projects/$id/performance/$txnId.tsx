@@ -4,7 +4,6 @@ import {
   FactList,
   Figure,
   FigureStrip,
-  formatSpanDuration,
   RailBlock,
   Skeleton,
   Tag,
@@ -13,7 +12,7 @@ import {
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { transactionQueries } from '@/features/transaction/api/queries';
 import {
   type MeasurementRow,
@@ -28,6 +27,7 @@ import { RATING_TEXT } from '@/shared/lib/web-vitals';
 import { DetailMain, DetailRail } from '@/shared/ui/components/detail-layout';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
 
 export const Route = createFileRoute(
@@ -144,6 +144,7 @@ function TransactionHeader({
   status: string | undefined;
 }) {
   const t = useTranslations('performance.transaction');
+  const duration = useDuration();
   const { copy } = useCopy();
   const format = useFormatter();
   const relativeTime = useRelativeTime();
@@ -177,9 +178,7 @@ function TransactionHeader({
         <h1 className="break-all font-mono text-fg text-page-title">{name}</h1>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-fg-subtle text-meta">
           <span className="font-mono text-fg-secondary">
-            {txn.duration_ms == null
-              ? '–'
-              : formatSpanDuration(txn.duration_ms)}
+            {txn.duration_ms == null ? '–' : duration(txn.duration_ms)}
           </span>
           <span title={format.dateTime(new Date(txn.timestamp), 'precise')}>
             {relativeTime(new Date(txn.timestamp))}
@@ -198,13 +197,14 @@ function TransactionHeader({
 /** The measurements in one strip, the web vitals rated by web.dev's lines. */
 function Vitals({ rows }: { rows: MeasurementRow[] }) {
   const t = useTranslations('transactions.measurements');
+  const duration = useDuration();
   return (
     <FigureStrip className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
       {rows.map((row) => (
         <Figure
           key={row.key}
           label={row.vital ? t(row.key.toLowerCase() as 'lcp') : row.key}
-          value={measurement(row)}
+          value={measurement(row, duration)}
           valueClassName={row.rating ? RATING_TEXT[row.rating] : undefined}
         />
       ))}
@@ -212,13 +212,16 @@ function Vitals({ rows }: { rows: MeasurementRow[] }) {
   );
 }
 
-function measurement(row: MeasurementRow): string {
+function measurement(
+  row: MeasurementRow,
+  duration: (ms: number) => string,
+): string {
   if (row.unit === 'millisecond' || row.unit == null || row.unit === '') {
     return row.key.toLowerCase() === 'cls'
       ? row.value.toFixed(3)
-      : formatSpanDuration(row.value);
+      : duration(row.value);
   }
-  if (row.unit === 'second') return formatSpanDuration(row.value * 1000);
+  if (row.unit === 'second') return duration(row.value * 1000);
   if (row.unit === 'ratio' || row.unit === 'none') return row.value.toFixed(3);
   return `${row.value} ${row.unit}`;
 }
@@ -227,6 +230,7 @@ function measurement(row: MeasurementRow): string {
 function Trace({ rows, name }: { rows: WaterfallRow[]; name: string }) {
   const t = useTranslations('performance.transaction');
   const tCommon = useTranslations('common');
+  const locale = useLocale();
   const [selected, setSelected] = useState<string | null>(null);
   return (
     <section className="flex min-w-0 flex-col rounded-2xl border border-border-subtle bg-surface">
@@ -238,6 +242,7 @@ function Trace({ rows, name }: { rows: WaterfallRow[]; name: string }) {
       </header>
       {rows.length > 1 ? (
         <Waterfall
+          locale={locale}
           unfinishedLabel={tCommon('unfinished')}
           noSpansLabel={tCommon('noSpans')}
           noSpansHint={tCommon('noSpansHint')}
@@ -263,15 +268,16 @@ function Trace({ rows, name }: { rows: WaterfallRow[]; name: string }) {
 
 function SpanFacts({ span }: { span: WaterfallRow }) {
   const t = useTranslations('performance.transaction');
+  const duration = useDuration();
   const facts: [string, ReactNode][] = [
     [t('op'), span.op],
     [t('description'), span.description],
     [
       t('duration'),
-      span.unfinished ? '—' : formatSpanDuration(span.endMs - span.startMs),
+      span.unfinished ? '—' : duration(span.endMs - span.startMs),
     ],
-    [t('selfTime'), span.unfinished ? '—' : formatSpanDuration(span.selfMs)],
-    [t('start'), `+${formatSpanDuration(span.startMs)}`],
+    [t('selfTime'), span.unfinished ? '—' : duration(span.selfMs)],
+    [t('start'), `+${duration(span.startMs)}`],
     [t('status'), span.status],
     [t('spanId'), span.id],
   ];

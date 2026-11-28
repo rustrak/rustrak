@@ -1,8 +1,8 @@
 import type { TransactionStatsResponse } from '@rustrak/client';
-import { formatSpanDuration } from '@rustrak/ui';
 import { useFormatter, useTranslations } from 'use-intl';
 import { endpointHref } from '@/features/transaction/model/endpoints';
 import { Link } from '@/shared/ui/components/link';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 
 interface TransactionP95BarsProps {
   projectId: number;
@@ -43,6 +43,7 @@ export function TransactionP95Bars({
 }: TransactionP95BarsProps) {
   const format = useFormatter();
   const t = useTranslations('transactions');
+  const duration = useDuration();
   if (rows.length === 0) {
     return (
       <p className="py-6 text-center text-sm text-fg-subtle">
@@ -77,7 +78,7 @@ export function TransactionP95Bars({
                   {routeLabel(row.transaction_name)}
                 </span>
                 <span className="ml-auto shrink-0 text-xs font-semibold tabular-nums">
-                  {formatSpanDuration(row.p95_ms)}
+                  {duration(row.p95_ms)}
                 </span>
               </div>
 

@@ -23,8 +23,19 @@ export function isDaily(buckets: readonly { bucket: string }[]): boolean {
     : false;
 }
 
-/** A duration on a chart axis: whole milliseconds, or seconds to one place. */
-export function axisDuration(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  return `${Number((ms / 1000).toFixed(1))} s`;
+/**
+ * A duration on a chart axis: whole milliseconds, or seconds to one place.
+ * `number` writes the figure, `format.number` for the reader's language
+ * (`1,3 s` in French).
+ */
+export function axisDuration(
+  ms: number,
+  number: (
+    value: number,
+    options: { maximumFractionDigits: number },
+  ) => string = (value, { maximumFractionDigits }) =>
+    String(Number(value.toFixed(maximumFractionDigits))),
+): string {
+  if (ms < 1000) return `${number(ms, { maximumFractionDigits: 0 })} ms`;
+  return `${number(ms / 1000, { maximumFractionDigits: 1 })} s`;
 }

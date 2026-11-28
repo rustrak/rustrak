@@ -3,7 +3,6 @@ import {
   cn,
   Figure,
   FigureStrip,
-  formatSpanDuration,
   SegmentedControl,
   SegmentedItem,
 } from '@rustrak/ui';
@@ -19,6 +18,7 @@ import {
   type FigureKind,
   type TransactionKind,
 } from '@/features/transaction/model/overview';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 
 const KINDS: TransactionKind[] = ['all', 'web', 'jobs'];
 
@@ -60,6 +60,7 @@ export function OverviewFigures({
 }) {
   const t = useTranslations('performance.overview');
   const format = useFormatter();
+  const duration = useDuration();
   const { current, previous } = overview;
   const before = previous.count > 0 ? previous : null;
   const tone = failureTone(current.failure_rate);
@@ -100,12 +101,12 @@ export function OverviewFigures({
     ],
     [
       'p50',
-      formatSpanDuration(current.p50_ms),
+      duration(current.p50_ms),
       footnote('latency', current.p50_ms, before?.p50_ms),
     ],
     [
       'p95',
-      formatSpanDuration(current.p95_ms),
+      duration(current.p95_ms),
       footnote('latency', current.p95_ms, before?.p95_ms),
     ],
     [

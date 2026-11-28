@@ -7,7 +7,7 @@ import {
   Text,
 } from '@rustrak/ui';
 import { useFormatter, useTranslations } from 'use-intl';
-import { formatRunDuration } from '@/features/monitor/lib/duration';
+import { useRunDuration } from '@/features/monitor/ui/hooks/use-run-duration';
 import { CheckInStatusLabel } from './check-in-status';
 
 /**
@@ -29,6 +29,7 @@ export function CheckInsTable({
   onPageChange: (page: number) => void;
 }) {
   const t = useTranslations('crons');
+  const runDuration = useRunDuration();
   const format = useFormatter();
 
   if (page.total_count === 0) {
@@ -93,7 +94,7 @@ export function CheckInsTable({
                 >
                   {checkIn.duration_ms == null
                     ? '—'
-                    : formatRunDuration(checkIn.duration_ms)}
+                    : runDuration(checkIn.duration_ms)}
                 </td>
                 <td
                   className={cn(

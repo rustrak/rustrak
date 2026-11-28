@@ -8,7 +8,6 @@ import {
   ChevronRightIcon,
   cn,
   focusRingInset,
-  formatSpanDuration,
   Skeleton,
   Tag,
   Text,
@@ -20,6 +19,7 @@ import {
 } from '@/features/agent-trace/model/conversation';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { Link } from '@/shared/ui/components/link';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 
 /**
  * The conversations, the most recently active first: who took part, how many
@@ -262,6 +262,7 @@ function Bubble({
 
 function ToolStep({ tool }: { tool: ConversationSpan }) {
   const failed = tool.status != null && tool.status !== 'ok';
+  const duration = useDuration();
   return (
     <details className="group rounded-lg border border-border bg-surface">
       <summary
@@ -281,7 +282,7 @@ function ToolStep({ tool }: { tool: ConversationSpan }) {
         ) : null}
         {tool.duration_ms != null ? (
           <span className="ms-auto text-fg-subtle tabular-nums">
-            {formatSpanDuration(tool.duration_ms)}
+            {duration(tool.duration_ms)}
           </span>
         ) : null}
       </summary>
