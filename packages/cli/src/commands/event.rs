@@ -16,6 +16,9 @@ pub async fn run(command: EventCommand, ctx: &Context) -> Result<()> {
         .client
         .get(&paths::event_detail(project, &args.event), &[])
         .await?;
+    if args.raw {
+        return ctx.output.json(&detail.data);
+    }
     if ctx.output.is_json() {
         return ctx.output.json(&serde_json::json!({
             "event_id": detail.event_id, "title": detail.title,
@@ -25,9 +28,6 @@ pub async fn run(command: EventCommand, ctx: &Context) -> Result<()> {
             "sdk_version": detail.sdk_version, "ingested_at": detail.ingested_at,
             "data": detail.data,
         }));
-    }
-    if args.raw {
-        return ctx.output.json(&detail.data);
     }
     println!("Event ID:    {}", detail.event_id);
     println!("Title:       {}", detail.title);

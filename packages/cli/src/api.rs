@@ -521,6 +521,22 @@ pub struct VersionInfo {
     pub version: String,
 }
 
+/// Encode a UTF-8 string as one RFC3986 path segment.
+fn encode_path_segment(value: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push('%');
+            encoded.push(char::from(HEX[usize::from(byte >> 4)]));
+            encoded.push(char::from(HEX[usize::from(byte & 0x0f)]));
+        }
+    }
+    encoded
+}
+
 /// Path builders, so a route is written once and a typo is a compile error in
 /// one place rather than a 404 at runtime.
 pub mod paths {
@@ -581,7 +597,24 @@ pub mod paths {
     }
 
     pub fn release(project: i32, version: &str) -> String {
-        format!("/api/projects/{project}/releases/{version}")
+        format!(
+            "/api/projects/{project}/releases/{}",
+            super::encode_path_segment(version)
+        )
+    }
+
+    pub fn release_create(project_slug: &str) -> String {
+        format!(
+            "/api/0/projects/x/{}/releases/",
+            super::encode_path_segment(project_slug)
+        )
+    }
+
+    pub fn release_delete(version: &str) -> String {
+        format!(
+            "/api/0/organizations/x/releases/{}/",
+            super::encode_path_segment(version)
+        )
     }
 
     pub fn monitors(project: i32) -> String {
@@ -658,5 +691,43 @@ pub mod paths {
 
     pub fn health() -> &'static str {
         "/health"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{encode_path_segment, paths};
+
+    #[test]
+    fn release_paths_preserve_plain_versions() {
+        assert_eq!(encode_path_segment("1.4.2"), "1.4.2");
+        assert_eq!(paths::release(7, "1.4.2"), "/api/projects/7/releases/1.4.2");
+        assert_eq!(
+            paths::release_delete("1.4.2"),
+            "/api/0/organizations/x/releases/1.4.2/"
+        );
+    }
+
+    #[test]
+    fn release_paths_encode_fragments() {
+        assert_eq!(encode_path_segment("build#42"), "build%2342");
+        assert_eq!(
+            paths::release(7, "build#42"),
+            "/api/projects/7/releases/build%2342"
+        );
+        assert_eq!(
+            paths::release_delete("build#42"),
+            "/api/0/organizations/x/releases/build%2342/"
+        );
+    }
+
+    #[test]
+    fn path_segments_encode_reserved_and_utf8_bytes() {
+        assert_eq!(encode_path_segment("a/b?c% é"), "a%2Fb%3Fc%25%20%C3%A9");
+        assert_eq!(encode_path_segment("AZaz09-._~"), "AZaz09-._~");
+        assert_eq!(
+            paths::release_create("my-project"),
+            "/api/0/projects/x/my-project/releases/"
+        );
     }
 }

@@ -102,6 +102,21 @@
     },
     "@rustrak/benchmarks#test": {
       "cache": false
+    },
+    "@rustrak/cli#build": {
+      "cache": false
+    },
+    "@rustrak/cli#build:dev": {
+      "cache": false
+    },
+    "@rustrak/cli#lint": {
+      "cache": false
+    },
+    "@rustrak/cli#format:check": {
+      "cache": false
+    },
+    "@rustrak/cli#test": {
+      "cache": false
     }
   }
 }

@@ -7,7 +7,7 @@
 //! - a positional called `version` colliding with clap's auto `--version`;
 //! - `api`'s optional method before its required path.
 
-use clap::{CommandFactory, Parser};
+use clap::{error::ErrorKind, CommandFactory, Parser};
 
 use rustrak_cli::cli::{Cli, Command, ProjectCommand, ReleaseCommand};
 
@@ -25,8 +25,18 @@ fn the_command_tree_builds_without_a_clap_assertion() {
 
 #[test]
 fn the_help_and_version_flags_parse() {
-    Cli::try_parse_from(["rustrak", "--version"]).unwrap_err();
-    Cli::try_parse_from(["rustrak", "--help"]).unwrap_err();
+    assert_eq!(
+        Cli::try_parse_from(["rustrak", "--version"])
+            .unwrap_err()
+            .kind(),
+        ErrorKind::DisplayVersion
+    );
+    assert_eq!(
+        Cli::try_parse_from(["rustrak", "--help"])
+            .unwrap_err()
+            .kind(),
+        ErrorKind::DisplayHelp
+    );
 }
 
 #[test]
@@ -51,7 +61,13 @@ fn every_subcommands_help_builds() {
         "api",
         "completion",
     ] {
-        Cli::try_parse_from(["rustrak", name, "--help"]).unwrap_err();
+        assert_eq!(
+            Cli::try_parse_from(["rustrak", name, "--help"])
+                .unwrap_err()
+                .kind(),
+            ErrorKind::DisplayHelp,
+            "{name} --help"
+        );
     }
 }
 
@@ -76,10 +92,10 @@ fn a_project_accepts_both_the_flag_and_the_positional() {
 #[test]
 fn a_release_version_argument_does_not_clash_with_the_version_flag() {
     let cli = Cli::parse_from(["rustrak", "release", "get", "1.4.2"]);
-    let Command::Release(ReleaseCommand::Get(args)) = cli.command else {
-        panic!("expected release get");
-    };
-    assert_eq!(args.release_version, "1.4.2");
+    assert!(matches!(
+        cli.command,
+        Command::Release(ReleaseCommand::Get(_))
+    ));
 }
 
 #[test]

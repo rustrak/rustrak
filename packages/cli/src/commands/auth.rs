@@ -34,7 +34,7 @@ async fn login(args: LoginArgs, ctx: &Context) -> Result<()> {
     let url = config::normalise_url(&args.url.clone().unwrap_or_else(|| ctx.url.clone()));
 
     // A token handed straight in: no password, no session, nothing to mint.
-    if let Some(token) = args.token.clone() {
+    if let Some(token) = args.login_token.clone() {
         let client = Client::new(url.clone(), Some(token.clone()))?;
         // There is no bearer endpoint that names its own user (`/auth/me` is
         // session-only), so a token login can only prove the token *works*.
@@ -262,6 +262,7 @@ async fn logout(args: LogoutArgs, ctx: &Context) -> Result<()> {
     let name = args
         .profile_name
         .clone()
+        .or_else(|| ctx.profile.clone())
         .or_else(|| file.current.clone())
         .ok_or_else(|| Error::Config("no profile is selected".to_string()))?;
 
@@ -269,27 +270,35 @@ async fn logout(args: LogoutArgs, ctx: &Context) -> Result<()> {
         return Err(Error::Config(format!("no profile named {name:?}")));
     };
 
-    // Revoking on the server is optional because it needs the token to still
-    // work, and a user signing out of a dead instance still wants the file
-    // cleaned. It is destructive and server-visible, so it is asked about.
+    // Use this profile's saved credential, and revoke only when explicitly
+    // requested. API failures leave the local credential available for retry.
+    let mut revocation = "not_requested";
+    let mut token_matches = None;
     if args.revoke {
+        revocation = "no_stored_token";
         if let Some(token) = &profile.token {
             let client = Client::new(profile.url.clone(), Some(token.clone()))?;
-            if let Ok(tokens) = client
+            let tokens = client
                 .get::<Vec<api::AuthToken>>(api::paths::tokens(), &[])
-                .await
-            {
-                // The list is masked, so match by prefix: the token's own id
-                // is not otherwise known to the CLI.
-                let prefix: String = token.chars().take(8).collect();
-                if let Some(found) = tokens.iter().find(|t| t.token_prefix == prefix) {
+                .await?;
+            // The server returns the first eight characters followed by "...".
+            let prefix = format!("{}...", token.chars().take(8).collect::<String>());
+            let matches: Vec<_> = tokens.iter().filter(|t| t.token_prefix == prefix).collect();
+            token_matches = Some(matches.len());
+            revocation = match matches.as_slice() {
+                [found] => {
                     if args.yes || confirm(&format!("Revoke token {} on the server?", found.id))? {
-                        let _ = client
+                        client
                             .delete::<serde_json::Value>(&api::paths::token(found.id))
-                            .await;
+                            .await?;
+                        "revoked"
+                    } else {
+                        "cancelled"
                     }
                 }
-            }
+                [] => "no_match",
+                _ => "ambiguous_match",
+            };
         }
     }
 
@@ -299,9 +308,22 @@ async fn logout(args: LogoutArgs, ctx: &Context) -> Result<()> {
     file.save()?;
 
     if ctx.output.is_json() {
-        return ctx
-            .output
-            .json(&serde_json::json!({ "profile": name, "signed_out": true }));
+        return ctx.output.json(&serde_json::json!({
+            "profile": name,
+            "signed_out": true,
+            "revocation": revocation,
+            "token_matches": token_matches,
+        }));
+    }
+    match revocation {
+        "revoked" => println!("Revoked the token on the server."),
+        "no_match" => println!("Token was not revoked: no matching server token."),
+        "ambiguous_match" => {
+            println!("Token was not revoked: multiple server tokens match the stored token prefix.")
+        }
+        "no_stored_token" => println!("Token was not revoked: this profile has no stored token."),
+        "cancelled" => println!("Token revocation was cancelled."),
+        _ => {}
     }
     println!("Signed out of profile {name:?}.");
     Ok(())

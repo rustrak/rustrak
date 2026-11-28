@@ -28,6 +28,24 @@ pub struct Cli {
     pub command: Command,
 }
 
+// A local option with a distinct id still conflicts with an inherited option's
+// long name. Defer until clap has inherited the globals, then give only those
+// globals an unambiguous spelling. The usual global spelling works before the
+// subcommand; the local spelling keeps its command-specific meaning after it.
+fn login_globals(command: clap::Command) -> clap::Command {
+    command.mut_arg("token", |arg| arg.long("api-token"))
+}
+
+fn config_set_globals(command: clap::Command) -> clap::Command {
+    command
+        .mut_arg("url", |arg| arg.long("instance-url"))
+        .mut_arg("token", |arg| arg.long("api-token"))
+}
+
+fn release_create_globals(command: clap::Command) -> clap::Command {
+    command.mut_arg("url", |arg| arg.long("instance-url"))
+}
+
 /// The flags every command accepts.
 #[derive(Debug, Args)]
 pub struct GlobalArgs {
@@ -145,6 +163,7 @@ pub enum AuthCommand {
 }
 
 #[derive(Debug, Args)]
+#[command(defer(login_globals))]
 pub struct LoginArgs {
     /// The instance to sign in to. Required the first time.
     #[arg(long, value_name = "URL")]
@@ -169,8 +188,8 @@ pub struct LoginArgs {
 
     /// Reuse this token instead of signing in. For an instance whose password
     /// login is disabled, or a token minted in the dashboard.
-    #[arg(long, value_name = "TOKEN", conflicts_with_all = ["email", "password"])]
-    pub token: Option<String>,
+    #[arg(long = "token", id = "login_token", env = None, value_name = "TOKEN", conflicts_with_all = ["email", "password"])]
+    pub login_token: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -215,18 +234,19 @@ pub struct ConfigUseArgs {
 }
 
 #[derive(Debug, Args)]
+#[command(defer(config_set_globals))]
 pub struct ConfigSetArgs {
     /// The profile to edit.
     #[arg(long, value_name = "NAME")]
     pub profile_name: Option<String>,
 
     /// The instance's URL.
-    #[arg(long, value_name = "URL")]
-    pub url: Option<String>,
+    #[arg(long = "url", id = "set_url", value_name = "URL", env = None)]
+    pub set_url: Option<String>,
 
     /// The API token.
-    #[arg(long, value_name = "TOKEN")]
-    pub token: Option<String>,
+    #[arg(long = "token", id = "set_token", env = None, value_name = "TOKEN")]
+    pub set_token: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -755,6 +775,7 @@ pub struct ReleaseGetArgs {
 }
 
 #[derive(Debug, Args)]
+#[command(defer(release_create_globals))]
 pub struct ReleaseCreateArgs {
     #[arg(id = "release_version")]
     pub release_version: String,
@@ -762,8 +783,8 @@ pub struct ReleaseCreateArgs {
     #[arg(long, value_name = "REF")]
     pub r#ref: Option<String>,
 
-    #[arg(long, value_name = "URL")]
-    pub url: Option<String>,
+    #[arg(long = "url", id = "release_url", value_name = "URL")]
+    pub release_url: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -903,4 +924,72 @@ pub struct CompletionArgs {
     /// The shell to generate for.
     #[arg(value_enum)]
     pub shell: clap_complete::Shell,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn release_url_does_not_replace_global_url() {
+        let cli = Cli::try_parse_from([
+            "rustrak",
+            "--url",
+            "https://instance.example",
+            "release",
+            "create",
+            "1.0.0",
+            "--url",
+            "https://example.com/r/1",
+        ])
+        .unwrap();
+        assert_eq!(cli.global.url.as_deref(), Some("https://instance.example"));
+        let Command::Release(ReleaseCommand::Create(args)) = cli.command else {
+            panic!()
+        };
+        assert_eq!(args.release_url.as_deref(), Some("https://example.com/r/1"));
+    }
+
+    #[test]
+    fn global_token_does_not_select_login_token() {
+        let cli = Cli::try_parse_from([
+            "rustrak",
+            "--token",
+            "global-token",
+            "auth",
+            "login",
+            "--email",
+            "user@example.com",
+            "--password",
+            "test-password",
+        ])
+        .unwrap();
+        assert_eq!(cli.global.token.as_deref(), Some("global-token"));
+        let Command::Auth(AuthCommand::Login(args)) = cli.command else {
+            panic!()
+        };
+        assert!(args.login_token.is_none());
+    }
+
+    #[test]
+    fn config_set_does_not_copy_global_values() {
+        let cli = Cli::try_parse_from([
+            "rustrak",
+            "--token",
+            "global-token",
+            "--url",
+            "https://instance.example",
+            "config",
+            "set",
+            "--url",
+            "https://other.example",
+        ])
+        .unwrap();
+        assert_eq!(cli.global.url.as_deref(), Some("https://instance.example"));
+        let Command::Config(ConfigCommand::Set(args)) = cli.command else {
+            panic!()
+        };
+        assert!(args.set_token.is_none());
+        assert_eq!(args.set_url.as_deref(), Some("https://other.example"));
+    }
 }

@@ -93,8 +93,11 @@ async fn tail(args: LogTailArgs, project: i32, ctx: &Context) -> Result<()> {
     if args.interval == 0 {
         return Err(Error::Invalid("interval must be positive".to_string()));
     }
-    let query = vec![
-        ("per_page", "50".to_string()),
+    const PER_PAGE: usize = 50;
+    const MAX_PAGES: usize = 20;
+    let mut query = vec![
+        ("page", "1".to_string()),
+        ("per_page", PER_PAGE.to_string()),
         ("period", args.period),
         ("level", args.level.unwrap_or_default()),
         ("environment", args.environment.unwrap_or_default()),
@@ -104,13 +107,26 @@ async fn tail(args: LogTailArgs, project: i32, ctx: &Context) -> Result<()> {
     let mut seen = HashSet::new();
     let interrupt = tokio::signal::ctrl_c();
     tokio::pin!(interrupt);
-    loop {
-        let page: Page<LogEntry> = tokio::select! {
-            result = &mut interrupt => { result?; break; }
-            result = ctx.client.get(&path, &query) => result?,
-        };
-        // The API returns newest first; reverse each batch for stream order.
-        for entry in page.items.into_iter().rev() {
+    'poll: loop {
+        let mut entries = Vec::new();
+        for page_number in 1..=MAX_PAGES {
+            query[0].1 = page_number.to_string();
+            let page: Page<LogEntry> = tokio::select! {
+                result = &mut interrupt => { result?; break 'poll; }
+                result = ctx.client.get(&path, &query) => result?,
+            };
+            let is_full = page.items.len() == PER_PAGE;
+            let has_seen = page.items.iter().any(|entry| seen.contains(&entry.id));
+            entries.extend(page.items);
+            if !is_full || has_seen {
+                break;
+            }
+            if page_number == MAX_PAGES {
+                eprintln!("Log tail page limit reached; older logs were skipped.");
+            }
+        }
+        // The API returns newest first; reverse the whole batch for stream order.
+        for entry in entries.into_iter().rev() {
             if !seen.insert(entry.id.clone()) {
                 continue;
             }
@@ -137,7 +153,9 @@ async fn tail(args: LogTailArgs, project: i32, ctx: &Context) -> Result<()> {
             _ = tokio::time::sleep(Duration::from_secs(args.interval)) => {}
         }
     }
-    println!();
+    if !ctx.output.is_json() {
+        println!();
+    }
     Ok(())
 }
 

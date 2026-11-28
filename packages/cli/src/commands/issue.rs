@@ -105,7 +105,20 @@ pub async fn run(command: IssueCommand, ctx: &Context) -> Result<()> {
                 "/api/projects/{project}/events/sentry/{}",
                 segment(&event_id)
             );
-            let (raw, event): (_, EventDetail) = get(ctx, &path, &[]).await?;
+            let (raw, response): (_, IssueEventDetail) = get(ctx, &path, &[]).await?;
+            match response.issue_id.as_deref() {
+                Some(owner) if !owner.eq_ignore_ascii_case(&uuid) => {
+                    return Err(Error::Invalid(format!(
+                        "event {event_id:?} belongs to issue {owner}, not requested issue {uuid} ({:?})",
+                        args.issue
+                    )));
+                }
+                None => eprintln!(
+                    "Note: event {event_id:?} has no issue_id; ownership of issue {uuid} could not be verified."
+                ),
+                _ => {}
+            }
+            let event = response.detail;
             if ctx.output.is_json() {
                 return ctx.output.json(&raw);
             }
@@ -171,18 +184,31 @@ pub async fn run(command: IssueCommand, ctx: &Context) -> Result<()> {
         }
         IssueCommand::Tags(args) => {
             let uuid = resolve_issue(ctx, project, &args.issue).await?;
-            let issue: Value = ctx.client.get(&paths::issue(project, &uuid), &[]).await?;
-            match issue.get("tags").filter(|tags| !tags.is_null()) {
-                Some(tags) => ctx.output.json(tags),
-                None => {
-                    if ctx.output.is_json() {
-                        ctx.output.json(&json!({"tags": null, "message": "Issue tags are available in the dashboard."}))
-                    } else {
-                        ctx.output.line("Issue tags are available in the dashboard; the issue API returned no tags.");
-                        Ok(())
-                    }
-                }
+            let path = format!("/api/projects/{project}/issues/{uuid}/aggregates");
+            let (raw, aggregates): (_, IssueAggregates) = get(ctx, &path, &[]).await?;
+            if ctx.output.is_json() {
+                return ctx.output.json(&raw);
             }
+            if aggregates.tags.is_empty() {
+                ctx.output.line("No tags for this issue.");
+                return Ok(());
+            }
+            let mut table = ctx.output.table(&["KEY", "TOTAL", "TOP VALUES"]);
+            for tag in aggregates.tags {
+                let values = tag
+                    .top_values
+                    .iter()
+                    .map(|entry| format!("{} ({})", one_line(&entry.value), entry.count))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                table.add_row([
+                    one_line(&tag.key),
+                    tag.total_values.to_string(),
+                    truncate(&values, 100),
+                ]);
+            }
+            println!("{table}");
+            Ok(())
         }
         IssueCommand::Delete(args) => {
             let ids = resolve_issues(ctx, project, &args.issues).await?;
@@ -432,6 +458,31 @@ fn confirm(prompt: &str) -> Result<bool> {
         answer.trim().to_ascii_lowercase().as_str(),
         "y" | "yes"
     ))
+}
+
+#[derive(serde::Deserialize)]
+struct IssueEventDetail {
+    #[serde(flatten)]
+    detail: EventDetail,
+    issue_id: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct IssueAggregates {
+    tags: Vec<TagSummary>,
+}
+
+#[derive(serde::Deserialize)]
+struct TagSummary {
+    key: String,
+    total_values: u64,
+    top_values: Vec<TagValueCount>,
+}
+
+#[derive(serde::Deserialize)]
+struct TagValueCount {
+    value: String,
+    count: u64,
 }
 
 #[derive(serde::Deserialize)]

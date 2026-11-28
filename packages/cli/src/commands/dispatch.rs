@@ -6,9 +6,24 @@ use crate::commands::{self, Context};
 use crate::error::Result;
 
 pub async fn dispatch(cli: Cli) -> Result<()> {
+    // These handlers never use the API client. Do not resolve an instance
+    // (or read a profile) before giving them a chance to run.
+    let command = match cli.command {
+        Command::Completion(args) => return completion(args),
+        Command::Config(command) => {
+            let ctx = Context::build_local(&cli.global)?;
+            return commands::config::run(command, &ctx);
+        }
+        Command::Send(args) if args.dsn.is_some() => {
+            let ctx = Context::build_local(&cli.global)?;
+            return commands::send::run(args, &ctx).await;
+        }
+        command => command,
+    };
     let ctx = Context::build(&cli.global)?;
+    ctx.require_client()?;
 
-    match cli.command {
+    match command {
         Command::Auth(command) => commands::auth::run(command, &ctx).await,
         Command::Config(command) => commands::config::run(command, &ctx),
         Command::Project(command) => commands::project::run(command, &ctx).await,

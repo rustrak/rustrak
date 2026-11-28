@@ -107,7 +107,10 @@ pub async fn run(args: SendArgs, ctx: &Context) -> Result<()> {
 
     // The ingest endpoint authenticates with the DSN's key in the
     // `X-Sentry-Auth` header, not the management API's Bearer token.
-    let http = reqwest::Client::new();
+    // Redirects could forward the DSN's key and event body to another host.
+    let http = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?;
     let auth_header = format!(
         "Sentry sentry_version=7, sentry_client=rustrak-cli/{}, sentry_key={}",
         env!("CARGO_PKG_VERSION"),

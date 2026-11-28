@@ -5,10 +5,11 @@ use thiserror::Error;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// A field the server rejected, as `{"field": "message"}` flattened.
+/// A field the server rejected, with its code and a displayable message.
 #[derive(Debug, Clone)]
 pub struct FieldError {
     pub field: String,
+    pub code: Option<String>,
     pub message: String,
 }
 

@@ -227,12 +227,21 @@ fn parse_error(status: u16, body: &str) -> Error {
                 .filter_map(|value| {
                     let object = value.as_object()?;
                     let field = object.get("field")?.as_str()?.to_string();
+                    let code = object
+                        .get("code")
+                        .and_then(|code| code.as_str())
+                        .map(str::to_string);
                     let message = object
                         .get("message")
                         .and_then(|m| m.as_str())
+                        .or(code.as_deref())
                         .unwrap_or("invalid")
                         .to_string();
-                    Some(FieldError { field, message })
+                    Some(FieldError {
+                        field,
+                        code,
+                        message,
+                    })
                 })
                 .collect();
             Error::Api {
@@ -284,6 +293,21 @@ mod tests {
             }
             other => panic!("expected an API error, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn field_errors_preserve_codes_and_choose_a_display_message() {
+        let body = r#"{"error":{"type":"validation","message":"Invalid","fields":[{"field":"slug","code":"already_exists"},{"field":"name","code":"invalid","message":"must not be blank"},{"field":"description"}]}}"#;
+        let error = parse_error(400, body);
+        let fields = error.fields();
+        assert_eq!(fields.len(), 3);
+        assert_eq!(fields[0].field, "slug");
+        assert_eq!(fields[0].code.as_deref(), Some("already_exists"));
+        assert_eq!(fields[0].message, "already_exists");
+        assert_eq!(fields[1].code.as_deref(), Some("invalid"));
+        assert_eq!(fields[1].message, "must not be blank");
+        assert_eq!(fields[2].code, None);
+        assert_eq!(fields[2].message, "invalid");
     }
 
     #[test]

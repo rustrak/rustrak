@@ -27,6 +27,7 @@ fn list(ctx: &Context) -> Result<()> {
                 serde_json::json!({
                     "name": name,
                     "url": profile.url,
+                    "email": profile.email,
                     "current": file.current.as_deref() == Some(name.as_str()),
                     "has_token": profile.token.is_some(),
                 })
@@ -40,7 +41,7 @@ fn list(ctx: &Context) -> Result<()> {
         return Ok(());
     }
 
-    let mut table = ctx.output.table(&["", "NAME", "URL", "TOKEN"]);
+    let mut table = ctx.output.table(&["", "NAME", "URL", "TOKEN", "EMAIL"]);
     for (name, profile) in &file.profiles {
         let marker = if file.current.as_deref() == Some(name.as_str()) {
             "*"
@@ -48,7 +49,13 @@ fn list(ctx: &Context) -> Result<()> {
             ""
         };
         let token = if profile.token.is_some() { "yes" } else { "no" };
-        table.add_row([marker, name, &profile.url, token]);
+        table.add_row([
+            marker,
+            name,
+            &profile.url,
+            token,
+            profile.email.as_deref().unwrap_or(""),
+        ]);
     }
     println!("{table}");
     Ok(())
@@ -69,6 +76,7 @@ fn show(args: ConfigShowArgs, ctx: &Context) -> Result<()> {
         return ctx.output.json(&serde_json::json!({
             "name": name,
             "url": profile.url,
+            "email": profile.email,
             "token": profile.token.as_deref().map(mask),
             "current": file.current.as_deref() == Some(name.as_str()),
         }));
@@ -76,6 +84,9 @@ fn show(args: ConfigShowArgs, ctx: &Context) -> Result<()> {
 
     println!("Name:  {name}");
     println!("URL:   {}", profile.url);
+    if let Some(email) = &profile.email {
+        println!("Email: {email}");
+    }
     match &profile.token {
         Some(token) => println!("Token: {}", mask(token)),
         None => println!("Token: <none>"),
@@ -113,7 +124,7 @@ fn path(ctx: &Context) -> Result<()> {
 }
 
 fn set(args: ConfigSetArgs, ctx: &Context) -> Result<()> {
-    if args.url.is_none() && args.token.is_none() {
+    if args.set_url.is_none() && args.set_token.is_none() {
         return Err(Error::Invalid(
             "nothing to set; pass --url or --token".to_string(),
         ));
@@ -126,12 +137,8 @@ fn set(args: ConfigSetArgs, ctx: &Context) -> Result<()> {
         .unwrap_or_else(|| "default".to_string());
 
     let mut profile = file.profiles.get(&name).cloned().unwrap_or_default();
-    if let Some(url) = args.url {
-        profile.url = config::normalise_url(&url);
-    }
-    if let Some(token) = args.token {
-        profile.token = Some(token);
-    }
+    apply_edit(&name, &mut profile, args.set_url, args.set_token)?;
+
     file.upsert(&name, profile);
     file.save()?;
 
@@ -169,6 +176,34 @@ fn mask(token: &str) -> String {
     format!("{}…{}", &token[..4], &token[token.len() - 4..])
 }
 
+/// Applies a `config set` to one profile, and refuses to leave it with no
+/// instance URL.
+///
+/// A profile without a URL is not a target: every later command would read it
+/// as configured and fail inside the client, with a message that does not say
+/// what to fix. Refusing the write keeps one bad edit from producing a profile
+/// that looks usable and is not.
+fn apply_edit(
+    name: &str,
+    profile: &mut Profile,
+    url: Option<String>,
+    token: Option<String>,
+) -> Result<()> {
+    if let Some(url) = url {
+        profile.url = config::normalise_url(&url);
+    }
+    if let Some(token) = token {
+        profile.token = Some(token);
+    }
+
+    if profile.url.is_empty() {
+        return Err(Error::Invalid(format!(
+            "profile {name:?} needs an instance URL; pass --url <instance> as well"
+        )));
+    }
+    Ok(())
+}
+
 /// A profile for a URL that has none yet, so `auth login` can create one.
 pub fn profile_for(url: &str) -> Profile {
     Profile {
@@ -180,7 +215,7 @@ pub fn profile_for(url: &str) -> Profile {
 
 #[cfg(test)]
 mod tests {
-    use super::mask;
+    use super::{apply_edit, mask, Profile};
 
     #[test]
     fn a_token_is_masked_at_both_ends() {
@@ -194,5 +229,39 @@ mod tests {
     #[test]
     fn a_short_value_is_fully_masked() {
         assert_eq!(mask("short"), "*****");
+    }
+
+    /// A profile with no URL is not a target: `config set --token` alone used
+    /// to save `url = ""`, and every later command then read that profile as
+    /// configured and failed inside the client instead of saying what to fix.
+    #[test]
+    fn a_fresh_profile_without_a_url_is_refused() {
+        let mut profile = Profile::default();
+        let error = apply_edit("default", &mut profile, None, Some("abc".into())).unwrap_err();
+        assert!(error.to_string().contains("needs an instance URL"));
+    }
+
+    #[test]
+    fn a_url_edit_creates_a_usable_profile() {
+        let mut profile = Profile::default();
+        apply_edit(
+            "default",
+            &mut profile,
+            Some("rustrak.example".into()),
+            None,
+        )
+        .unwrap();
+        assert_eq!(profile.url, "https://rustrak.example");
+    }
+
+    #[test]
+    fn a_token_edit_keeps_an_existing_url() {
+        let mut profile = Profile {
+            url: "https://keep.example".into(),
+            ..Profile::default()
+        };
+        apply_edit("default", &mut profile, None, Some("new".into())).unwrap();
+        assert_eq!(profile.url, "https://keep.example");
+        assert_eq!(profile.token.as_deref(), Some("new"));
     }
 }

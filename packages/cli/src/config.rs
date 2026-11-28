@@ -85,12 +85,19 @@ impl ConfigFile {
         // truncate a working config, and set the mode before the content is
         // ever readable there.
         let tmp = path.with_extension("toml.tmp");
-        std::fs::write(&tmp, &text)?;
         #[cfg(unix)]
         {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+            use std::io::Write;
+            use std::os::unix::fs::OpenOptionsExt;
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .mode(0o600)
+                .create_new(true)
+                .open(&tmp)?;
+            file.write_all(text.as_bytes())?;
         }
+        #[cfg(not(unix))]
+        std::fs::write(&tmp, &text)?;
         std::fs::rename(&tmp, path)?;
         Ok(())
     }
@@ -263,5 +270,22 @@ mod tests {
         let back: ConfigFile = toml::from_str(&text).unwrap();
         assert_eq!(back.current.as_deref(), Some("default"));
         assert_eq!(back.profiles["default"].token.as_deref(), Some("abc"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_saved_config_is_only_readable_by_its_owner() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let config = file(
+            &[("default", "https://r.example", Some("abc"))],
+            Some("default"),
+        );
+        config.save_to(&path).unwrap();
+
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
     }
 }

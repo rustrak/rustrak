@@ -20,6 +20,7 @@ pub async fn run(command: PerfCommand, ctx: &Context) -> Result<()> {
             let query = [
                 ("page", a.page.to_string()),
                 ("per_page", a.limit.to_string()),
+                ("sort", "slowest".to_string()),
                 ("name", a.name.unwrap_or_default()),
                 ("op", a.op.unwrap_or_default()),
                 ("environment", a.environment.unwrap_or_default()),
@@ -82,11 +83,10 @@ pub async fn run(command: PerfCommand, ctx: &Context) -> Result<()> {
                 ("environment", a.environment.unwrap_or_default()),
                 ("period", a.period.unwrap_or_default()),
             ];
-            let mut page: Page<TransactionStat> = ctx
+            let page: Page<TransactionStat> = ctx
                 .client
                 .get(&paths::transaction_stats(project), &query)
                 .await?;
-            page.items.sort_by(|a, b| b.p95_ms.total_cmp(&a.p95_ms));
             if ctx.output.is_json() {
                 let items: Vec<_> = page
                     .items

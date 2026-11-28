@@ -4,7 +4,7 @@ use std::io::{IsTerminal, Write};
 
 use serde_json::{json, Value};
 
-use crate::api::{paths, Page, Release};
+use crate::api::{paths, Page, Project, Release};
 use crate::cli::ReleaseCommand;
 use crate::commands::Context;
 use crate::error::{Error, Result};
@@ -114,10 +114,11 @@ pub async fn run(command: ReleaseCommand, ctx: &Context) -> Result<()> {
             if let Some(git_ref) = args.r#ref {
                 body["ref"] = json!(git_ref);
             }
-            if let Some(url) = args.url {
+            if let Some(url) = args.release_url {
                 body["url"] = json!(url);
             }
-            let path = paths::releases(project);
+            let project: Project = ctx.client.get(&paths::project(project), &[]).await?;
+            let path = paths::release_create(&project.slug);
             let value: Value = ctx.client.post(&path, &body).await?;
             let release: Release = serde_json::from_value(value.clone())
                 .map_err(|source| Error::Decode { path, source })?;
@@ -136,7 +137,7 @@ pub async fn run(command: ReleaseCommand, ctx: &Context) -> Result<()> {
             }
             let _: Value = ctx
                 .client
-                .delete(&paths::release(project, &args.release_version))
+                .delete(&paths::release_delete(&args.release_version))
                 .await?;
             if ctx.output.is_json() {
                 return ctx.output.json(&json!({"deleted": args.release_version}));
@@ -150,7 +151,7 @@ pub async fn run(command: ReleaseCommand, ctx: &Context) -> Result<()> {
 
 fn percent(value: Option<f64>, precision: usize) -> String {
     value
-        .map(|value| format!("{value:.precision$}%"))
+        .map(|value| format!("{:.precision$}%", value * 100.0))
         .unwrap_or_else(|| "-".into())
 }
 
@@ -167,4 +168,16 @@ fn confirm(q: &str) -> Result<bool> {
         answer.trim().to_ascii_lowercase().as_str(),
         "y" | "yes"
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::percent;
+
+    #[test]
+    fn rates_are_formatted_as_percentages() {
+        assert_eq!(percent(Some(0.99), 1), "99.0%");
+        assert_eq!(percent(Some(0.5), 0), "50%");
+        assert_eq!(percent(None, 1), "-");
+    }
 }

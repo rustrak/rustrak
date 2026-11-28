@@ -80,7 +80,7 @@ async fn create(args: TokenCreateArgs, ctx: &Context) -> Result<()> {
         Error::Api { status: 403, kind, message, fields } => Error::Api {
             status: 403,
             kind,
-            message: format!("{message}\nAPI tokens can only be minted from a signed-in session. Use `rustrak auth login`, or mint a token in the dashboard (Settings -> API tokens) and store it with `rustrak config set --token <TOKEN>`."),
+            message: format!("{message}\nA token cannot be created from a stored API token. This command requires a signed-in session. Use `rustrak auth login` to sign in and create a token, or mint a token in the dashboard (Settings -> API tokens) and store it with `rustrak config set --token <TOKEN>`."),
             fields,
         },
         other => other,
