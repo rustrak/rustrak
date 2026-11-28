@@ -592,6 +592,38 @@ fn test_oidc_account_linking_and_provisioning_can_be_enabled() {
     assert!(message.contains("OIDC_LINK_EXISTING_ACCOUNTS"));
 }
 
+/// #639: only an explicit `OIDC_REQUIRE_EMAIL_VERIFIED=false` waives the
+/// claim for linking. The default (and an empty value) must keep it required.
+#[test]
+fn test_oidc_waived_email_verification_is_explicit_only() {
+    let mut env = oidc_env();
+    env.set("OIDC_ISSUER_URL", "https://id.example.com");
+    env.set("OIDC_CLIENT_ID", "rustrak");
+    env.set("OIDC_CLIENT_SECRET", "secret");
+    env.set(
+        "OIDC_REDIRECT_URL",
+        "https://rustrak.example.com/auth/sso/callback",
+    );
+
+    let config = OidcConfig::from_env().unwrap().unwrap();
+    assert!(config.require_email_verified);
+    assert!(
+        !config.trust_unverified_email_for_linking,
+        "the default must not waive the provider's verification for linking"
+    );
+
+    // An empty value is treated as unset, as `env_bool` already does.
+    env.set("OIDC_REQUIRE_EMAIL_VERIFIED", "");
+    let config = OidcConfig::from_env().unwrap().unwrap();
+    assert!(config.require_email_verified);
+    assert!(!config.trust_unverified_email_for_linking);
+
+    env.set("OIDC_REQUIRE_EMAIL_VERIFIED", "false");
+    let config = OidcConfig::from_env().unwrap().unwrap();
+    assert!(!config.require_email_verified);
+    assert!(config.trust_unverified_email_for_linking);
+}
+
 #[test]
 fn test_oidc_group_mapping_defaults_to_the_groups_claim() {
     let mut env = oidc_env();

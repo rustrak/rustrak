@@ -440,6 +440,7 @@ impl OidcService {
         OidcLinkPolicy {
             auto_provision: self.config.auto_provision,
             link_existing_accounts: self.config.link_existing_accounts,
+            trust_unverified_email: self.config.trust_unverified_email_for_linking,
             admin_groups: self.config.admin_groups.clone(),
             group_roles: self.config.group_roles.clone(),
         }

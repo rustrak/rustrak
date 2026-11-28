@@ -25,6 +25,11 @@ pub struct OidcLinkPolicy {
     pub auto_provision: bool,
     /// Attach the identity to an existing account with the same verified email.
     pub link_existing_accounts: bool,
+    /// Trust the identity's email even though the provider did not mark it
+    /// verified. Set only when the operator explicitly turned off
+    /// `OIDC_REQUIRE_EMAIL_VERIFIED`; the account owner's own verification is
+    /// still required before a password-free link.
+    pub trust_unverified_email: bool,
     /// Groups that grant the global `admin` role. Empty leaves roles alone.
     pub admin_groups: Vec<String>,
     /// Groups that give a role on one project or on all. Empty leaves role
@@ -279,7 +284,10 @@ impl UsersService {
                     .bind(existing.id)
                     .fetch_one(&mut *tx)
                     .await?;
-            if !policy.link_existing_accounts || !email_verified || !owner_verified {
+            if !policy.link_existing_accounts
+                || !(email_verified || policy.trust_unverified_email)
+                || !owner_verified
+            {
                 return Ok(OidcOutcome::ConfirmWithPassword(existing));
             }
             existing

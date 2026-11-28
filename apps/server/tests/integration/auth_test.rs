@@ -960,6 +960,7 @@ fn linking(link_existing_accounts: bool, auto_provision: bool) -> OidcLinkPolicy
     OidcLinkPolicy {
         auto_provision,
         link_existing_accounts,
+        trust_unverified_email: false,
         admin_groups: Vec::new(),
         group_roles: Vec::new(),
     }
@@ -973,6 +974,7 @@ fn linking_with_admin_groups(
     OidcLinkPolicy {
         auto_provision,
         link_existing_accounts,
+        trust_unverified_email: false,
         admin_groups: admin_groups.iter().map(|group| group.to_string()).collect(),
         group_roles: Vec::new(),
     }
@@ -1263,6 +1265,59 @@ async fn test_oidc_asks_for_the_password_when_the_email_is_unverified() {
         "victim@example.com",
         false,
         linking(true, true),
+    )
+    .await
+    .unwrap();
+
+    assert!(matches!(
+        outcome,
+        OidcOutcome::ConfirmWithPassword(user) if user.id == existing.id
+    ));
+}
+
+/// #639: an explicit `OIDC_REQUIRE_EMAIL_VERIFIED=false` is the operator
+/// vouching for the provider's own policy, so it also allows the password-free
+/// link that `OIDC_LINK_EXISTING_ACCOUNTS` asks for.
+#[actix_web::test]
+async fn test_oidc_waived_email_verification_links_an_owner_verified_account() {
+    let db = TestDb::new().await;
+    let existing = create_test_user(&db.pool, "owner@example.com", "owner-password", true).await;
+    let mut policy = linking(true, true);
+    policy.trust_unverified_email = true;
+
+    let user = oidc_login(
+        &db.pool,
+        "waived-subject",
+        "owner@example.com",
+        false,
+        policy,
+    )
+    .await
+    .expect("an explicitly waived verification links without the password");
+
+    assert_eq!(user.id, existing.id);
+}
+
+/// The waiver trusts the identity's email, never an account that was itself
+/// provisioned from an unverified claim.
+#[actix_web::test]
+async fn test_oidc_waiver_does_not_link_an_unverified_existing_account() {
+    let db = TestDb::new().await;
+    let existing = create_test_user(&db.pool, "unverified@example.com", "pw", true).await;
+    sqlx::query("UPDATE users SET email_verified = FALSE WHERE id = $1")
+        .bind(existing.id)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let mut policy = linking(true, true);
+    policy.trust_unverified_email = true;
+
+    let outcome = oidc_outcome(
+        &db.pool,
+        "waived-subject",
+        "unverified@example.com",
+        false,
+        policy,
     )
     .await
     .unwrap();
@@ -1845,6 +1900,7 @@ fn linking_with_group_roles(group_roles: &str) -> OidcLinkPolicy {
     OidcLinkPolicy {
         auto_provision: true,
         link_existing_accounts: true,
+        trust_unverified_email: false,
         admin_groups: Vec::new(),
         group_roles: rustrak::config::GroupRole::parse_list(group_roles).unwrap(),
     }

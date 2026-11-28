@@ -162,6 +162,15 @@ sign in first as a member of an admin group.
   would let someone take over an existing account by claiming its email.
   An account SSO created from an unverified email is never linked this way.
 
+  If the provider never sends `email_verified` (Cloudflare Access, for
+  example), set `OIDC_REQUIRE_EMAIL_VERIFIED=false` explicitly. Rustrak treats
+  that deliberate waiver as trust in the provider for linking too, so
+  `OIDC_LINK_EXISTING_ACCOUNTS` can attach the identity without the password
+  prompt, and logs a warning at startup that the check is off. The existing
+  account must still be one whose owner proved ownership of the address: an
+  account SSO created from an unverified email is never linked this way,
+  whatever the waiver says.
+
 ## Roles from provider groups
 
 By default SSO never rewrites whether someone is an owner: a new account is a
@@ -347,7 +356,7 @@ client ID, and the log line for a rejected login names each one. For example:
 | `OIDC_SCOPES` | `openid email profile` | Space-separated scopes |
 | `OIDC_AUTO_PROVISION` | `false` | Create an account for someone whose email has none |
 | `OIDC_LINK_EXISTING_ACCOUNTS` | `false` | Link to an existing account without asking for its password |
-| `OIDC_REQUIRE_EMAIL_VERIFIED` | `true` | Refuse identities whose email the provider has not verified |
+| `OIDC_REQUIRE_EMAIL_VERIFIED` | `true` | Refuse identities whose email the provider has not verified. Setting it to `false` explicitly also trusts the email for `OIDC_LINK_EXISTING_ACCOUNTS` |
 | `OIDC_ALLOWED_DOMAINS` | *(all)* | Comma-separated email domains allowed to use SSO |
 | `OIDC_GROUPS_CLAIM` | `groups` | Claim carrying the identity's groups |
 | `OIDC_ADMIN_GROUPS` | *(none)* | Comma-separated groups that grant the global `admin` role |
@@ -371,7 +380,7 @@ line that starts with `SSO browser callback failed:`.
 
 | Log message | Cause | Fix |
 |---|---|---|
-| `SSO provider did not verify the email address` | The provider sent `email_verified: false` | Verify the email at the provider. In Pocket ID: **Users → edit → Mark as verified** |
+| `SSO provider did not verify the email address` | The provider sent `email_verified: false` | Verify the email at the provider. In Pocket ID: **Users → edit → Mark as verified**. When the provider never sends the claim, set `OIDC_REQUIRE_EMAIL_VERIFIED=false` explicitly: that also permits `OIDC_LINK_EXISTING_ACCOUNTS` to link without the password |
 | `No Rustrak account is linked to this SSO identity` | Nobody has this email and provisioning is off | Invite the person, or set `OIDC_AUTO_PROVISION=true` |
 | `Rustrak has no owner yet` | The installation has no account and the person is in no `OIDC_ADMIN_GROUPS` group | Create the first owner with `CREATE_SUPERUSER` or the bootstrap file, or sign in first as a member of an admin group |
 | `Email domain is not allowed to use SSO` | The email is outside `OIDC_ALLOWED_DOMAINS` | Add the domain, or use an account at an allowed one |

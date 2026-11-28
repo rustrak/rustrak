@@ -171,6 +171,11 @@ pub struct OidcConfig {
     pub allowed_domains: Vec<String>,
     pub auto_provision: bool,
     pub require_email_verified: bool,
+    /// True only when the operator explicitly set
+    /// `OIDC_REQUIRE_EMAIL_VERIFIED` to false. The default is true; an
+    /// explicit false is a deliberate waiver, so it also trusts the email
+    /// for `OIDC_LINK_EXISTING_ACCOUNTS` rather than just for signing in.
+    pub trust_unverified_email_for_linking: bool,
     pub link_existing_accounts: bool,
     /// Claim that carries the identity's groups. Operator-configurable because
     /// providers disagree on its name (`groups`, `roles`, `memberOf`, ...).
@@ -246,6 +251,10 @@ impl std::fmt::Debug for OidcConfig {
             .field("allowed_domains", &self.allowed_domains)
             .field("auto_provision", &self.auto_provision)
             .field("require_email_verified", &self.require_email_verified)
+            .field(
+                "trust_unverified_email_for_linking",
+                &self.trust_unverified_email_for_linking,
+            )
             .field("link_existing_accounts", &self.link_existing_accounts)
             .field("groups_claim", &self.groups_claim)
             .field("admin_groups", &self.admin_groups)
@@ -792,6 +801,16 @@ impl OidcConfig {
                 .collect()
         };
 
+        let require_email_verified = env_bool("OIDC_REQUIRE_EMAIL_VERIFIED", true)?;
+        // `env_bool` cannot tell an absent variable from one set to the
+        // default, and the two mean different things here: only an explicit
+        // false is the operator vouching for the provider's email. An empty
+        // value is the absent case, as `env_bool` already treats it.
+        let trust_unverified_email_for_linking = !require_email_verified
+            && env::var("OIDC_REQUIRE_EMAIL_VERIFIED")
+                .map(|value| !value.trim().is_empty())
+                .unwrap_or(false);
+
         Ok(Some(Self {
             issuer_url: issuer_url.trim().to_string(),
             client_id: required("OIDC_CLIENT_ID")?,
@@ -808,7 +827,8 @@ impl OidcConfig {
                 .map(|domain| domain.to_ascii_lowercase())
                 .collect(),
             auto_provision: env_bool("OIDC_AUTO_PROVISION", false)?,
-            require_email_verified: env_bool("OIDC_REQUIRE_EMAIL_VERIFIED", true)?,
+            require_email_verified,
+            trust_unverified_email_for_linking,
             link_existing_accounts: env_bool("OIDC_LINK_EXISTING_ACCOUNTS", false)?,
             groups_claim: non_empty("OIDC_GROUPS_CLAIM")
                 .map(|value| value.trim().to_string())

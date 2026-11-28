@@ -93,6 +93,11 @@ impl AppState {
                         settings.issuer_url
                     );
                 }
+                if settings.trust_unverified_email_for_linking {
+                    log::warn!(
+                        "OIDC_REQUIRE_EMAIL_VERIFIED is explicitly off: an email the provider does not mark verified is trusted for account linking when OIDC_LINK_EXISTING_ACCOUNTS is on"
+                    );
+                }
                 OidcState::configured(settings)
             }
             None => OidcState::disabled(),
