@@ -23729,6 +23729,7 @@
           "webhook",
           "email",
           "slack",
+          "mattermost",
           "custom_webhook"
         ]
       },

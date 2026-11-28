@@ -21,6 +21,7 @@ export function ProviderIcon({
   className?: string;
 }) {
   switch (type) {
+    case 'mattermost':
     case 'slack':
       return <HashIcon className={className} />;
     case 'email':

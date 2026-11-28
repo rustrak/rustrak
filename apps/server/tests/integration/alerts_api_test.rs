@@ -483,6 +483,32 @@ async fn test_slack_channel_config_validation() {
 }
 
 #[tokio::test]
+async fn test_mattermost_channel_persists_and_validates() {
+    let db = TestDb::new().await;
+    let valid = CreateAlertIntegration {
+        name: "Mattermost".to_string(),
+        provider_type: ProviderType::Mattermost,
+        credentials: json!({"method":"webhook", "webhook_url":"https://chat.example.com/hooks/test"}),
+        is_enabled: true,
+    };
+    let channel = AlertService::create_channel(&db.pool, &Default::default(), valid)
+        .await
+        .expect("Mattermost should satisfy the migrated provider constraint");
+    assert_eq!(channel.provider_type, ProviderType::Mattermost);
+    let invalid = CreateAlertIntegration {
+        name: "Insecure Mattermost".to_string(),
+        provider_type: ProviderType::Mattermost,
+        credentials: json!({"method":"webhook", "webhook_url":"http://chat.example.com/hooks/test"}),
+        is_enabled: true,
+    };
+    assert!(
+        AlertService::create_channel(&db.pool, &Default::default(), invalid)
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
 async fn test_custom_webhook_channel_crud_and_validation() {
     let db = TestDb::new().await;
     let template = r#"{"msgtype":"text","text":{"content":"{{ issue.title }}"}}"#;

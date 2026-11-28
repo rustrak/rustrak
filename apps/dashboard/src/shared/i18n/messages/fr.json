@@ -971,6 +971,26 @@
       "remove": "Supprimer l'en-tête",
       "description": "Envoyés avec chaque requête, par ex. la clé d'API demandée par votre endpoint."
     },
+    "mattermost": {
+      "fieldWebhookUrl": "Cette URL de webhook",
+      "webhookUrlLabel": "URL du webhook",
+      "testWebhookHint": "Envoie un message de test vers le webhook configuré.",
+      "addIntegration": "Ajouter l’intégration",
+      "titleNew": "Ajouter une intégration Mattermost",
+      "titleEdit": "Modifier l’intégration Mattermost",
+      "description": "Envoyez des alertes à Mattermost via un webhook entrant.",
+      "webhookUrlDescription": "Créez un webhook entrant dans Mattermost → Intégrations.",
+      "created": "Intégration Mattermost créée",
+      "updated": "Intégration Mattermost mise à jour",
+      "saveFailed": "Échec de l’enregistrement de l’intégration Mattermost",
+      "httpsRequired": "Saisissez une URL de webhook HTTPS valide.",
+      "invalidChannel": "Saisissez un nom de canal sans espaces pour « {name} ».",
+      "channelHint": "Nom de canal facultatif, comme town-square. Laissez vide pour utiliser le canal du webhook.",
+      "username": "Nom d’utilisateur",
+      "icon_emoji": "Emoji de l’icône",
+      "namePlaceholder": "Mattermost",
+      "webhookUrlPlaceholder": "https://chat.example.com/hooks/..."
+    },
     "slack": {
       "titleNew": "Ajouter l’intégration Slack",
       "titleEdit": "Modifier l’intégration Slack",
@@ -1054,6 +1074,9 @@
       "more": "Plus d’actions pour {name}"
     },
     "providers": {
+      "mattermost": {
+        "description": "Envoyez des alertes à Mattermost via un webhook entrant."
+      },
       "slack": {
         "description": "Envoie des alertes vers des canaux Slack via webhook ou token de bot."
       },

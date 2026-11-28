@@ -20,6 +20,7 @@ pub enum ProviderType {
     Webhook,
     Email,
     Slack,
+    Mattermost,
     // Explicit renames: the container-level `lowercase` would silently produce
     // "customwebhook" from the variant name. The wire/DB string is
     // `custom_webhook` everywhere (CHECK constraints, client enum, i18n).
@@ -33,6 +34,7 @@ impl std::fmt::Display for ProviderType {
         match self {
             ProviderType::Webhook => write!(f, "webhook"),
             ProviderType::Email => write!(f, "email"),
+            ProviderType::Mattermost => write!(f, "mattermost"),
             ProviderType::Slack => write!(f, "slack"),
             ProviderType::CustomWebhook => write!(f, "custom_webhook"),
         }
@@ -100,7 +102,7 @@ pub struct AlertIntegration {
 pub struct CreateAlertIntegration {
     #[schemars(description = "Channel name, unique")]
     pub name: String,
-    #[schemars(description = "Provider: slack, email, webhook or custom_webhook")]
+    #[schemars(description = "Provider: slack, mattermost, email, webhook or custom_webhook")]
     pub provider_type: ProviderType,
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     #[schemars(description = "Provider-specific credentials")]
@@ -148,6 +150,27 @@ pub struct SlackRoutingOverride {
     #[serde(default)]
     pub username: Option<String>,
     #[serde(default)]
+    pub icon_emoji: Option<String>,
+}
+
+/// Mattermost incoming webhook credentials. The method must be `webhook`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "method", rename = "webhook")]
+pub struct MattermostConfig {
+    pub webhook_url: String,
+    #[serde(default)]
+    pub channel: Option<String>,
+    #[serde(default)]
+    pub username: Option<String>,
+    #[serde(default)]
+    pub icon_emoji: Option<String>,
+}
+
+/// Optional per-rule Mattermost channel and identity overrides.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MattermostRoutingOverride {
+    pub channel: Option<String>,
+    pub username: Option<String>,
     pub icon_emoji: Option<String>,
 }
 
@@ -520,6 +543,19 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use serde_json::json;
+
+    #[test]
+    fn mattermost_provider_wire_value() {
+        assert_eq!(
+            serde_json::to_value(ProviderType::Mattermost).unwrap(),
+            "mattermost"
+        );
+        assert_eq!(
+            serde_json::from_str::<ProviderType>("\"mattermost\"").unwrap(),
+            ProviderType::Mattermost
+        );
+        assert_eq!(ProviderType::Mattermost.to_string(), "mattermost");
+    }
 
     #[test]
     fn custom_webhook_provider_type_is_snake_case_everywhere() {

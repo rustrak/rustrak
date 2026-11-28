@@ -82,10 +82,14 @@ export function ChannelRoutingFields({
       {needsChannel && (
         <Row
           label={t('routing.channelLabel')}
-          required
-          hint={t.rich('routing.channelHint', {
-            code: (chunks) => <code className="font-mono">{chunks}</code>,
-          })}
+          required={integration.provider_type !== 'mattermost'}
+          hint={
+            integration.provider_type === 'mattermost'
+              ? t('mattermost.channelHint')
+              : t.rich('routing.channelHint', {
+                  code: (chunks) => <code className="font-mono">{chunks}</code>,
+                })
+          }
         >
           {(a) => (
             <Input
@@ -99,6 +103,21 @@ export function ChannelRoutingFields({
           )}
         </Row>
       )}
+
+      {integration.provider_type === 'mattermost' &&
+        (['username', 'icon_emoji'] as const).map((field) => (
+          <Row key={field} label={t(`mattermost.${field}`)} required={false}>
+            {(a) => (
+              <Input
+                {...a}
+                value={routing[field] ?? ''}
+                onChange={(e) => onChange(field, e.target.value)}
+                disabled={disabled}
+                autoComplete="off"
+              />
+            )}
+          </Row>
+        ))}
 
       {needsRecipients && (
         <Row

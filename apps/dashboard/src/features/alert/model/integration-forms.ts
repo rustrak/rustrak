@@ -26,6 +26,10 @@ export const SLACK_FIELD_MAP: ServerFieldMap = {
   'credentials.token': 'token',
 };
 
+export const MATTERMOST_FIELD_MAP: ServerFieldMap = {
+  'credentials.webhook_url': 'webhook_url',
+};
+
 export const EMAIL_FIELD_MAP: ServerFieldMap = {
   'credentials.smtp_host': 'smtp_host',
   'credentials.smtp_port': 'smtp_port',
@@ -348,6 +352,38 @@ export function customWebhookDefaults(
     // credential, and the server returns it in full.
     template: creds.template ?? '',
     headers: headerRows(creds.headers),
+    is_enabled: integration?.is_enabled ?? true,
+  };
+}
+
+export function mattermostFormSchema(t: Translate) {
+  return z.object({
+    name: z.string().min(1, t('validation.nameRequired')).max(255),
+    webhook_url: z
+      .string()
+      .min(1, t('validation.webhookUrlRequired'))
+      .refine((value) => {
+        try {
+          return new URL(value).protocol === 'https:';
+        } catch {
+          return false;
+        }
+      }, t('mattermost.httpsRequired')),
+    is_enabled: z.boolean(),
+  });
+}
+export type MattermostFormData = z.infer<
+  ReturnType<typeof mattermostFormSchema>
+>;
+export function mattermostDefaults(
+  integration: AlertIntegration | null,
+): MattermostFormData {
+  const credentials = (integration?.credentials ?? {}) as {
+    webhook_url?: string;
+  };
+  return {
+    name: integration?.name ?? '',
+    webhook_url: credentials.webhook_url ?? '',
     is_enabled: integration?.is_enabled ?? true,
   };
 }

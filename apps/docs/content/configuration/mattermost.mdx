@@ -1,0 +1,48 @@
+---
+description: "Send Rustrak alerts to Mattermost using incoming webhooks and optional channel and identity overrides."
+---
+
+# Mattermost
+
+Use the Mattermost notification provider to send issue and feedback alerts to your Mattermost server. Messages include a text summary and an attachment linking to the issue.
+
+## Setup
+
+1. In Mattermost, open **Integrations → Incoming Webhooks → Add Incoming Webhook**. Choose the default channel and copy the webhook URL. Ask your Mattermost administrator to enable incoming webhooks if this menu is unavailable.
+2. In Rustrak, open **Settings → Integrations → Mattermost** and add an integration. Enter its name and HTTPS webhook URL, then save it.
+3. Send a test notification from the saved integration. Create an [alert rule](/usage/alerts) and select the integration as a delivery channel.
+
+## Credentials
+
+The API accepts `provider_type: "mattermost"` and these credentials:
+
+```json
+{
+  "method": "webhook",
+  "webhook_url": "https://chat.example.com/hooks/your-webhook-token"
+}
+```
+
+Keep the webhook URL secret. Rustrak accepts any HTTPS host, including self-hosted Mattermost installations. HTTP URLs are rejected.
+
+## Channel and identity overrides
+
+Leave routing fields blank to use the webhook’s defaults. To change the destination, supply a channel name such as `town-square`. You can also set a username and an icon emoji such as `:bell:`. Your Mattermost server must allow the requested overrides, and channel restrictions on the incoming webhook still apply.
+
+For API-created rules, use a flat `routing_override` object:
+
+```json
+{
+  "channel": "alerts",
+  "username": "Rustrak",
+  "icon_emoji": ":bell:"
+}
+```
+
+All three fields are optional. Routing values take precedence over optional credential-level values with the same names. Empty identity values are omitted from the message.
+
+## Internal servers
+
+Rustrak blocks webhook requests to private network addresses by default. If your Mattermost server resolves to an internal address, set `RUSTRAK_ALERTS_ALLOW_PRIVATE_NETWORKS=true` on the Rustrak server and restart it. This setting permits alert delivery to private networks for all integrations. The Mattermost URL must still use HTTPS with a certificate trusted by the Rustrak server.
+
+The existing Mattermost preset in Custom Webhook remains available for installations that need to edit their own message template.

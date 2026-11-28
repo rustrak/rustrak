@@ -4,6 +4,7 @@ import {
   customWebhookDefaults,
   customWebhookFormSchema,
   headersFromRows,
+  mattermostFormSchema,
   slackFormSchema,
   webhookDefaults,
   webhookFormSchema,
@@ -278,5 +279,28 @@ describe('custom headers (#419)', () => {
     expect(customWebhookDefaults(integration).headers).toEqual(expected);
     expect(webhookDefaults(integration).headers).toEqual(expected);
     expect(webhookDefaults(null).headers).toEqual([]);
+  });
+});
+
+describe('Mattermost webhook configuration', () => {
+  const schema = mattermostFormSchema(t);
+  const config = { name: 'Mattermost', is_enabled: true };
+  it('accepts self-hosted HTTPS URLs', () => {
+    expect(
+      schema.safeParse({
+        ...config,
+        webhook_url: 'https://chat.internal/hooks/test',
+      }).success,
+    ).toBe(true);
+  });
+  it('rejects absent, malformed, and insecure URLs', () => {
+    for (const webhook_url of [
+      '',
+      'invalid',
+      'https://',
+      'http://chat.example.com/hooks/test',
+    ]) {
+      expect(schema.safeParse({ ...config, webhook_url }).success).toBe(false);
+    }
   });
 });

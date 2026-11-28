@@ -314,3 +314,36 @@ describe('readRoutingOverride', () => {
     });
   });
 });
+
+describe('Mattermost routing', () => {
+  it('allows the default channel and validates a supplied channel', () => {
+    const target = integration('mattermost');
+    expect(validateRoutingForIntegration(target, {}, t)).toBeNull();
+    expect(
+      validateRoutingForIntegration(target, { channel: 'alerts' }, t),
+    ).toBeNull();
+    expect(
+      validateRoutingForIntegration(target, { channel: 'two words' }, t),
+    ).toBe('mattermost.invalidChannel');
+    expect(validateRoutingForIntegration(target, { channel: ' ' }, t)).toBe(
+      'mattermost.invalidChannel',
+    );
+  });
+  it('round trips all identity overrides and omits blank inputs', () => {
+    const target = integration('mattermost');
+    const routing = {
+      channel: 'alerts',
+      username: 'Rustrak',
+      icon_emoji: ':bell:',
+    };
+    expect(readRoutingOverride(target, routing)).toEqual(routing);
+    expect(
+      buildChannelsPayload([1], { 1: routing }, [target])[0].routing_override,
+    ).toEqual(routing);
+    expect(
+      buildChannelsPayload([1], { 1: { channel: '', username: ' ' } }, [
+        target,
+      ])[0].routing_override,
+    ).toEqual({});
+  });
+});

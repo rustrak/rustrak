@@ -1,6 +1,7 @@
 import type { AlertIntegration, ProviderType } from '@rustrak/client';
 import { CustomWebhookForm } from './forms/custom-webhook-form';
 import { EmailForm } from './forms/email-form';
+import { MattermostForm } from './forms/mattermost-form';
 import { SlackForm } from './forms/slack-form';
 import { WebhookForm } from './forms/webhook-form';
 
@@ -23,6 +24,8 @@ export function ProviderForm({
   ...props
 }: { provider: ProviderType } & ConfigFormProps) {
   switch (provider) {
+    case 'mattermost':
+      return <MattermostForm {...props} />;
     case 'slack':
       return <SlackForm {...props} />;
     case 'email':

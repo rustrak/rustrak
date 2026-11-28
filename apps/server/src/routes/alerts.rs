@@ -14,8 +14,8 @@ use crate::models::rbac::{Action, Resource};
 use crate::models::AlertRuleResponse;
 use crate::models::{
     AlertIntegration, AlertPayload, CreateAlertIntegration, CreateAlertRule, EmailRoutingOverride,
-    IssueInfo, ProjectInfo, ProviderType, SlackRoutingOverride, UpdateAlertIntegration,
-    UpdateAlertRule, WebhookRoutingOverride,
+    IssueInfo, MattermostRoutingOverride, ProjectInfo, ProviderType, SlackRoutingOverride,
+    UpdateAlertIntegration, UpdateAlertRule, WebhookRoutingOverride,
 };
 use crate::services::notification::webhook::validate_headers;
 use crate::services::{create_dispatcher, AlertService, ProjectService};
@@ -63,6 +63,20 @@ pub fn validate_routing_override(
         ));
     }
     match provider_type {
+        ProviderType::Mattermost => {
+            let r: MattermostRoutingOverride =
+                serde_json::from_value(routing.clone()).map_err(|e| {
+                    AppError::Validation(format!("Invalid Mattermost routing_override: {e}"))
+                })?;
+            if let Some(channel) = r.channel {
+                if channel.trim().is_empty() || channel.trim().chars().any(char::is_whitespace) {
+                    return Err(AppError::Validation(
+                        "Mattermost channel must be a non-empty channel name without whitespace"
+                            .to_string(),
+                    ));
+                }
+            }
+        }
         ProviderType::Slack => {
             let method = credentials
                 .get("method")
@@ -864,6 +878,25 @@ pub fn configure_project(cfg: &mut web::ServiceConfig) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mattermost_routing_is_optional_but_typed() {
+        let creds = serde_json::json!({"method":"webhook", "webhook_url":"https://chat.example.com/hooks/test"});
+        for routing in [
+            serde_json::json!({}),
+            serde_json::json!({"channel":"alerts", "username":"Rustrak", "icon_emoji":":bell:"}),
+        ] {
+            assert!(validate_routing_override(ProviderType::Mattermost, &creds, &routing).is_ok());
+        }
+        for routing in [
+            serde_json::json!({"channel":" "}),
+            serde_json::json!({"channel":42}),
+            serde_json::json!({"username":42}),
+            serde_json::json!({"channel":"two words"}),
+        ] {
+            assert!(validate_routing_override(ProviderType::Mattermost, &creds, &routing).is_err());
+        }
+    }
 
     #[test]
     fn test_redact_slack_bot_token_replaces_token() {

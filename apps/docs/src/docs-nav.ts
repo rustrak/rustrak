@@ -101,6 +101,7 @@ export const TABS: NavTab[] = [
           item('configuration/sso', 'Single sign-on'),
           item('configuration/github', 'GitHub'),
           item('configuration/gitlab', 'GitLab'),
+          item('configuration/mattermost', 'Mattermost'),
         ],
       },
       {

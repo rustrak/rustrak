@@ -2301,7 +2301,7 @@ export type ProjectStorage = {
 /**
  * Type of notification provider (replaces ChannelType)
  */
-export type ProviderType = 'webhook' | 'email' | 'slack' | 'custom_webhook';
+export type ProviderType = 'webhook' | 'email' | 'slack' | 'mattermost' | 'custom_webhook';
 
 /**
  * The server's per-project event limits (`MAX_EVENTS_PER_PROJECT_*`).

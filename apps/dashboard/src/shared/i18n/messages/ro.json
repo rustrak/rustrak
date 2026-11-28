@@ -971,6 +971,26 @@
       "remove": "Elimină antetul",
       "description": "Trimise cu fiecare cerere, de ex. cheia API cerută de endpoint."
     },
+    "mattermost": {
+      "fieldWebhookUrl": "Acest URL webhook",
+      "webhookUrlLabel": "URL webhook",
+      "testWebhookHint": "Trimite un mesaj de test către webhook-ul configurat.",
+      "addIntegration": "Adaugă integrare",
+      "titleNew": "Adaugă integrare Mattermost",
+      "titleEdit": "Editează integrarea Mattermost",
+      "description": "Trimite alerte către Mattermost printr-un webhook de intrare.",
+      "webhookUrlDescription": "Creează un webhook de intrare în Mattermost → Integrări.",
+      "created": "Integrare Mattermost creată",
+      "updated": "Integrare Mattermost actualizată",
+      "saveFailed": "Salvarea integrării Mattermost a eșuat",
+      "httpsRequired": "Introdu o adresă URL de webhook HTTPS validă.",
+      "invalidChannel": "Introdu un nume de canal fără spații pentru „{name}”.",
+      "channelHint": "Nume de canal opțional, precum town-square. Lasă gol pentru canalul implicit al webhookului.",
+      "username": "Nume de utilizator",
+      "icon_emoji": "Emoji pentru pictogramă",
+      "namePlaceholder": "Mattermost",
+      "webhookUrlPlaceholder": "https://chat.example.com/hooks/..."
+    },
     "slack": {
       "titleNew": "Adaugă integrare Slack",
       "titleEdit": "Editează integrarea Slack",
@@ -1054,6 +1074,9 @@
       "more": "Mai multe acțiuni pentru {name}"
     },
     "providers": {
+      "mattermost": {
+        "description": "Trimite alerte către Mattermost printr-un webhook de intrare."
+      },
       "slack": {
         "description": "Trimite alerte către canale Slack prin webhook sau token de bot."
       },

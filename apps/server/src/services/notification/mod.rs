@@ -4,6 +4,7 @@
 pub mod custom_webhook;
 pub mod email;
 pub mod json_template;
+pub mod mattermost;
 pub mod slack;
 pub mod webhook;
 
@@ -15,6 +16,7 @@ use crate::models::{AlertIntegration, AlertPayload, ProviderType};
 
 pub use custom_webhook::CustomWebhookNotifier;
 pub use email::EmailNotifier;
+pub use mattermost::MattermostNotifier;
 pub use slack::SlackNotifier;
 pub use webhook::WebhookNotifier;
 
@@ -259,6 +261,7 @@ pub fn create_dispatcher(
         ProviderType::Webhook => Box::new(WebhookNotifier::new()),
         ProviderType::CustomWebhook => Box::new(CustomWebhookNotifier::new()),
         ProviderType::Email => Box::new(EmailNotifier::new(smtp.clone())),
+        ProviderType::Mattermost => Box::new(MattermostNotifier::new()),
         ProviderType::Slack => Box::new(SlackNotifier::new()),
     }
 }

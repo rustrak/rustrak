@@ -1367,6 +1367,7 @@ export const zProviderType = z.enum([
     'webhook',
     'email',
     'slack',
+    'mattermost',
     'custom_webhook'
 ]);
 

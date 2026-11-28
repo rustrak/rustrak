@@ -36,7 +36,7 @@
     ]
   },
   "create_alert_channel": {
-    "description": "Create an alert notification channel. provider_type is one of slack, email, webhook, custom_webhook. credentials is provider-specific: a custom_webhook takes { template, url?, secret?, headers? } where template is the JSON body with alert fields written as {{ issue.title }}; values are escaped for wherever they sit. The server validates the credentials and renders the template against a sample alert before saving.",
+    "description": "Create an alert notification channel. provider_type is one of slack, mattermost, email, webhook, custom_webhook. credentials is provider-specific: mattermost takes { method: webhook, webhook_url } with optional channel, username and icon_emoji routing overrides; a custom_webhook takes { template, url?, secret?, headers? } where template is the JSON body with alert fields written as {{ issue.title }}; values are escaped for wherever they sit. The server validates the credentials and renders the template against a sample alert before saving.",
     "required": [
       "credentials",
       "name",
@@ -260,7 +260,7 @@
     ]
   },
   "list_alert_channels": {
-    "description": "List all configured alert notification channels (Slack, email, webhook, custom webhook, etc.).",
+    "description": "List all configured alert notification channels (Slack, Mattermost, email, webhook, custom webhook, etc.).",
     "required": []
   },
   "list_alert_rules": {

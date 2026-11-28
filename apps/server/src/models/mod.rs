@@ -131,9 +131,9 @@ pub use alert::{
     AlertHistory, AlertHistoryDay, AlertIntegration, AlertPayload, AlertRule, AlertRuleChannel,
     AlertRuleChannelInput, AlertRuleResponse, AlertStatus, AlertType, CreateAlertIntegration,
     CreateAlertRule, CustomWebhookConfig, EmailConfig, EmailRoutingOverride, IssueInfo,
-    ProjectInfo, ProviderType, SlackBotTokenConfig, SlackConfig, SlackRoutingOverride,
-    SlackWebhookConfig, UpdateAlertIntegration, UpdateAlertRule, WebhookConfig,
-    WebhookRoutingOverride,
+    MattermostConfig, MattermostRoutingOverride, ProjectInfo, ProviderType, SlackBotTokenConfig,
+    SlackConfig, SlackRoutingOverride, SlackWebhookConfig, UpdateAlertIntegration, UpdateAlertRule,
+    WebhookConfig, WebhookRoutingOverride,
 };
 pub use auth_token::{AuthToken, AuthTokenCreatedResponse, AuthTokenResponse, CreateAuthToken};
 pub use event::{AttachmentInfo, Event, EventDetailResponse, EventResponse, EventSummary};

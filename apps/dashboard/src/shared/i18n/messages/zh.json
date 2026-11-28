@@ -971,6 +971,26 @@
       "remove": "移除请求头",
       "description": "随每个请求发送，例如端点要求的 API 密钥。"
     },
+    "mattermost": {
+      "fieldWebhookUrl": "该 Webhook URL",
+      "webhookUrlLabel": "Webhook URL",
+      "testWebhookHint": "向已配置的 Webhook 发送测试消息。",
+      "addIntegration": "添加集成",
+      "titleNew": "添加 Mattermost 集成",
+      "titleEdit": "编辑 Mattermost 集成",
+      "description": "通过传入 Webhook 向 Mattermost 发送告警。",
+      "webhookUrlDescription": "在 Mattermost → 集成中创建传入 Webhook。",
+      "created": "Mattermost 集成已创建",
+      "updated": "Mattermost 集成已更新",
+      "saveFailed": "保存 Mattermost 集成失败",
+      "httpsRequired": "请输入有效的 HTTPS Webhook URL。",
+      "invalidChannel": "请为“{name}”输入不含空格的频道名称。",
+      "channelHint": "可选的频道名称，例如 town-square。留空则使用 Webhook 的默认频道。",
+      "username": "用户名",
+      "icon_emoji": "图标表情",
+      "namePlaceholder": "Mattermost",
+      "webhookUrlPlaceholder": "https://chat.example.com/hooks/..."
+    },
     "slack": {
       "titleNew": "添加 Slack 集成",
       "titleEdit": "编辑 Slack 集成",
@@ -1054,6 +1074,9 @@
       "more": "{name} 的更多操作"
     },
     "providers": {
+      "mattermost": {
+        "description": "通过传入 Webhook 向 Mattermost 发送告警。"
+      },
       "slack": {
         "description": "通过 Webhook 或 Bot token 向 Slack 频道发送告警。"
       },

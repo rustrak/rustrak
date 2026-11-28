@@ -24,6 +24,11 @@ export const alertProviders: {
     descriptionKey: 'providers.slack.description',
   },
   {
+    type: 'mattermost',
+    name: 'Mattermost',
+    descriptionKey: 'providers.mattermost.description',
+  },
+  {
     type: 'email',
     name: 'Email',
     descriptionKey: 'providers.email.description',

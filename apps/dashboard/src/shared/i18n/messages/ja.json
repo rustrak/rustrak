@@ -971,6 +971,26 @@
       "remove": "ヘッダーを削除",
       "description": "すべてのリクエストとともに送信されます。例：エンドポイントが要求する API キー。"
     },
+    "mattermost": {
+      "fieldWebhookUrl": "Webhook URL",
+      "webhookUrlLabel": "Webhook URL",
+      "testWebhookHint": "設定済みの Webhook にテストメッセージを送信します。",
+      "addIntegration": "連携を追加",
+      "titleNew": "Mattermost 連携を追加",
+      "titleEdit": "Mattermost 連携を編集",
+      "description": "Incoming Webhook 経由で Mattermost にアラートを送信します。",
+      "webhookUrlDescription": "Mattermost → 連携で Incoming Webhook を作成してください。",
+      "created": "Mattermost 連携を作成しました",
+      "updated": "Mattermost 連携を更新しました",
+      "saveFailed": "Mattermost 連携の保存に失敗しました",
+      "httpsRequired": "有効な HTTPS Webhook URL を入力してください。",
+      "invalidChannel": "「{name}」のチャンネル名を空白なしで入力してください。",
+      "channelHint": "チャンネル名は任意です（例：town-square）。空欄の場合は Webhook の既定チャンネルを使用します。",
+      "username": "ユーザー名",
+      "icon_emoji": "アイコン絵文字",
+      "namePlaceholder": "Mattermost",
+      "webhookUrlPlaceholder": "https://chat.example.com/hooks/..."
+    },
     "slack": {
       "titleNew": "Slack 連携を追加",
       "titleEdit": "Slack 連携を編集",
@@ -1054,6 +1074,9 @@
       "more": "{name} のその他の操作"
     },
     "providers": {
+      "mattermost": {
+        "description": "Incoming Webhook 経由で Mattermost にアラートを送信します。"
+      },
       "slack": {
         "description": "Webhook または Bot トークン経由で Slack チャンネルにアラートを送信します。"
       },

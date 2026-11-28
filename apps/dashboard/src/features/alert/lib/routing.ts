@@ -203,6 +203,28 @@ const webhookRouting: RoutingBehaviour = {
 };
 
 const ROUTING_BEHAVIOUR: Record<ProviderType, RoutingBehaviour> = {
+  mattermost: {
+    needs: () => ({
+      needsChannel: true,
+      needsRecipients: false,
+      needsUrl: false,
+      hasRoutingFields: true,
+    }),
+    validate: (integration, routing, t) => {
+      if (!routing.channel) return null;
+      const channel = routing.channel.trim();
+      return !channel || /\s/.test(channel)
+        ? t('mattermost.invalidChannel', { name: integration.name })
+        : null;
+    },
+    override: (_integration, routing) =>
+      Object.fromEntries(
+        ['channel', 'username', 'icon_emoji'].flatMap((field) =>
+          routing[field]?.trim() ? [[field, routing[field].trim()]] : [],
+        ),
+      ),
+    read: stringFields,
+  },
   slack: slackRouting,
   email: emailRouting,
   webhook: webhookRouting,
