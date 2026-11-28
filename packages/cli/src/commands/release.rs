@@ -4,7 +4,7 @@ use std::io::{IsTerminal, Write};
 
 use serde_json::{json, Value};
 
-use crate::api::{paths, Page, Project, Release};
+use crate::api::{paths, OrgReleaseResponse, Page, Project, Release};
 use crate::cli::ReleaseCommand;
 use crate::commands::Context;
 use crate::error::{Error, Result};
@@ -130,21 +130,47 @@ pub async fn run(command: ReleaseCommand, ctx: &Context) -> Result<()> {
         }
         ReleaseCommand::Delete(args) => {
             ctx.require_auth()?;
-            if !args.yes && !confirm(&format!("Delete release {:?}?", args.release_version))? {
+            let path = paths::org_release(&args.release_version);
+            let release: OrgReleaseResponse = ctx.client.get(&path, &[]).await?;
+            let projects: Vec<i32> = release.projects.iter().map(|project| project.id).collect();
+            // The only DELETE route removes this version from every project in the organization.
+            deletion_allowed(project, &projects)?;
+            if !args.yes
+                && !confirm(&format!(
+                    "Delete release {:?} from project {project}?",
+                    args.release_version
+                ))?
+            {
                 return Err(Error::Invalid(
                     "release not deleted; pass --yes to confirm deletion".into(),
                 ));
             }
-            let _: Value = ctx
-                .client
-                .delete(&paths::release_delete(&args.release_version))
-                .await?;
+            let _: Value = ctx.client.delete(&path).await?;
             if ctx.output.is_json() {
                 return ctx.output.json(&json!({"deleted": args.release_version}));
             }
             ctx.output
                 .line(format!("Deleted release {:?}.", args.release_version));
         }
+    }
+    Ok(())
+}
+
+fn deletion_allowed(selected: i32, projects: &[i32]) -> Result<()> {
+    if !projects.contains(&selected) {
+        return Err(Error::Invalid(format!(
+            "release is not in project {selected}"
+        )));
+    }
+    if projects.len() > 1 {
+        let ids = projects
+            .iter()
+            .map(i32::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(Error::Invalid(format!(
+            "the only available delete route is organization-wide and would remove the release from projects {ids}; delete it from the dashboard or via sentry-cli instead"
+        )));
     }
     Ok(())
 }
@@ -172,7 +198,40 @@ fn confirm(q: &str) -> Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::percent;
+    use super::{deletion_allowed, percent};
+    use crate::error::Error;
+
+    #[test]
+    fn deletion_rejects_a_release_in_another_project() {
+        let error = deletion_allowed(1, &[2]).unwrap_err();
+        assert!(
+            matches!(error, Error::Invalid(ref message) if message == "release is not in project 1")
+        );
+    }
+
+    #[test]
+    fn deletion_allows_only_the_selected_project() {
+        assert!(deletion_allowed(1, &[1]).is_ok());
+    }
+
+    #[test]
+    fn deletion_rejects_a_release_shared_with_other_projects() {
+        let error = deletion_allowed(1, &[1, 2]).unwrap_err();
+        assert!(matches!(error, Error::Invalid(ref message)
+            if message.contains("organization-wide")
+                && message.contains("projects 1, 2")
+                && message.contains("dashboard or via sentry-cli")));
+    }
+
+    #[test]
+    fn deletion_rejects_a_missing_selected_project() {
+        for projects in [&[][..], &[2, 3][..]] {
+            let error = deletion_allowed(1, projects).unwrap_err();
+            assert!(
+                matches!(error, Error::Invalid(ref message) if message == "release is not in project 1")
+            );
+        }
+    }
 
     #[test]
     fn rates_are_formatted_as_percentages() {

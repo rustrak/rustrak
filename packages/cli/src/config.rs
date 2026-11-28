@@ -84,21 +84,38 @@ impl ConfigFile {
         // Write beside the target and rename, so an interrupted save cannot
         // truncate a working config, and set the mode before the content is
         // ever readable there.
-        let tmp = path.with_extension("toml.tmp");
+        use std::io::Write;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let counter = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+        let name = path
+            .file_name()
+            .ok_or_else(|| Error::Config(format!("{path:?}: missing config file name")))?;
+        let mut tmp_name = std::ffi::OsString::from(".");
+        tmp_name.push(name);
+        tmp_name.push(format!(".{}.{nanos}.{counter}.tmp", std::process::id()));
+        // A unique name keeps a stale temp file from blocking later saves.
+        let tmp = path.with_file_name(tmp_name);
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
         #[cfg(unix)]
         {
-            use std::io::Write;
             use std::os::unix::fs::OpenOptionsExt;
-            let mut file = std::fs::OpenOptions::new()
-                .write(true)
-                .mode(0o600)
-                .create_new(true)
-                .open(&tmp)?;
-            file.write_all(text.as_bytes())?;
+            options.mode(0o600);
         }
-        #[cfg(not(unix))]
-        std::fs::write(&tmp, &text)?;
-        std::fs::rename(&tmp, path)?;
+        let mut file = options.open(&tmp)?;
+        let written = file.write_all(text.as_bytes());
+        drop(file);
+        if let Err(error) = written.and_then(|()| std::fs::rename(&tmp, path)) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(error.into());
+        }
         Ok(())
     }
 
@@ -159,16 +176,26 @@ pub fn resolve(
             )
         })?;
 
-    let token = token_flag
+    let url = normalise_url(&url);
+    let explicit_token = token_flag
         .map(str::to_string)
         .or_else(|| std::env::var("RUSTRAK_TOKEN").ok())
-        .filter(|t| !t.is_empty())
-        .or_else(|| selected.as_ref().and_then(|(_, p)| p.token.clone()));
+        .filter(|t| !t.is_empty());
+    let token = choose_token(explicit_token, &url, selected.as_ref().map(|(_, p)| p));
 
     Ok(Resolved {
         profile: selected.map(|(name, _)| name),
-        url: normalise_url(&url),
+        url,
         token,
+    })
+}
+
+fn choose_token(explicit: Option<String>, url: &str, profile: Option<&Profile>) -> Option<String> {
+    explicit.or_else(|| {
+        // A profile token belongs to its issuing instance; sending it elsewhere leaks it.
+        profile
+            .filter(|p| normalise_url(&p.url) == normalise_url(url))
+            .and_then(|p| p.token.clone())
     })
 }
 
@@ -187,6 +214,67 @@ pub fn normalise_url(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_profile_token_is_inherited_for_the_same_normalised_instance() {
+        for profile_url in [
+            "https://instance.example",
+            "https://instance.example/",
+            "instance.example",
+        ] {
+            let profile = Profile {
+                url: profile_url.to_string(),
+                token: Some("profile-token".to_string()),
+                ..Profile::default()
+            };
+            for target in [
+                "https://instance.example",
+                "https://instance.example/",
+                "instance.example",
+            ] {
+                assert_eq!(
+                    choose_token(None, target, Some(&profile)).as_deref(),
+                    Some("profile-token")
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_profile_token_is_not_sent_to_a_different_instance() {
+        let profile = Profile {
+            url: "http://127.0.0.1:8433".to_string(),
+            token: Some("profile-token".to_string()),
+            ..Profile::default()
+        };
+        assert_eq!(
+            choose_token(None, "http://127.0.0.1:8499", Some(&profile)),
+            None
+        );
+    }
+
+    #[test]
+    fn an_explicit_token_wins_for_a_different_instance() {
+        let profile = Profile {
+            url: "https://instance.example".to_string(),
+            token: Some("profile-token".to_string()),
+            ..Profile::default()
+        };
+        assert_eq!(
+            choose_token(
+                Some("explicit-token".to_string()),
+                "https://other.example",
+                Some(&profile)
+            )
+            .as_deref(),
+            Some("explicit-token")
+        );
+    }
+
+    #[test]
+    fn no_profile_has_no_inherited_token() {
+        assert_eq!(choose_token(None, "https://instance.example", None), None);
+    }
 
     fn file(profiles: &[(&str, &str, Option<&str>)], current: Option<&str>) -> ConfigFile {
         let mut config = ConfigFile {
@@ -270,6 +358,72 @@ mod tests {
         let back: ConfigFile = toml::from_str(&text).unwrap();
         assert_eq!(back.current.as_deref(), Some("default"));
         assert_eq!(back.profiles["default"].token.as_deref(), Some("abc"));
+    }
+
+    #[test]
+    fn a_stale_temp_file_does_not_block_a_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let stale = path.with_extension("toml.tmp");
+        std::fs::write(&stale, "interrupted save").unwrap();
+        let config = file(
+            &[("new", "https://new.example", Some("new-token"))],
+            Some("new"),
+        );
+
+        config.save_to(&path).unwrap();
+
+        let saved = ConfigFile::load_from(&path).unwrap();
+        assert_eq!(saved.current.as_deref(), Some("new"));
+        assert_eq!(saved.profiles["new"].token.as_deref(), Some("new-token"));
+        assert_eq!(std::fs::read_to_string(stale).unwrap(), "interrupted save");
+    }
+
+    #[test]
+    fn a_successful_save_leaves_no_temp_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+
+        ConfigFile::default().save_to(&path).unwrap();
+
+        assert!(std::fs::read_dir(dir.path()).unwrap().all(|entry| {
+            entry
+                .unwrap()
+                .path()
+                .extension()
+                .is_none_or(|ext| ext != "tmp")
+        }));
+    }
+
+    #[test]
+    fn two_saves_keep_the_last_content() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let first = file(&[("first", "https://first.example", None)], Some("first"));
+        let last = file(
+            &[("last", "https://last.example", Some("last-token"))],
+            Some("last"),
+        );
+
+        first.save_to(&path).unwrap();
+        last.save_to(&path).unwrap();
+
+        let saved = ConfigFile::load_from(&path).unwrap();
+        assert_eq!(saved.current.as_deref(), Some("last"));
+        assert_eq!(saved.profiles.len(), 1);
+        assert_eq!(saved.profiles["last"].token.as_deref(), Some("last-token"));
+    }
+
+    #[test]
+    fn a_failed_rename_removes_the_temp_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::create_dir(&path).unwrap();
+
+        assert!(ConfigFile::default().save_to(&path).is_err());
+
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        assert!(path.is_dir());
     }
 
     #[cfg(unix)]

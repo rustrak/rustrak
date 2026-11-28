@@ -210,6 +210,19 @@ pub struct TransactionStat {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+pub struct OrgReleaseResponse {
+    pub version: String,
+    pub projects: Vec<OrgReleaseProject>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct OrgReleaseProject {
+    pub id: i32,
+    pub slug: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 pub struct Release {
     pub version: String,
     #[serde(default)]
@@ -610,7 +623,7 @@ pub mod paths {
         )
     }
 
-    pub fn release_delete(version: &str) -> String {
+    pub fn org_release(version: &str) -> String {
         format!(
             "/api/0/organizations/x/releases/{}/",
             super::encode_path_segment(version)
@@ -654,7 +667,8 @@ pub mod paths {
     }
 
     pub fn agents_tools(project: i32) -> String {
-        format!("/api/projects/{project}/agents/tools")
+        // The non-stats path is a label/value breakdown that silently decodes as zeros.
+        format!("/api/projects/{project}/agents/tools/stats")
     }
 
     pub fn event_detail(project: i32, event_id: &str) -> String {
@@ -703,7 +717,7 @@ mod tests {
         assert_eq!(encode_path_segment("1.4.2"), "1.4.2");
         assert_eq!(paths::release(7, "1.4.2"), "/api/projects/7/releases/1.4.2");
         assert_eq!(
-            paths::release_delete("1.4.2"),
+            paths::org_release("1.4.2"),
             "/api/0/organizations/x/releases/1.4.2/"
         );
     }
@@ -716,7 +730,7 @@ mod tests {
             "/api/projects/7/releases/build%2342"
         );
         assert_eq!(
-            paths::release_delete("build#42"),
+            paths::org_release("build#42"),
             "/api/0/organizations/x/releases/build%2342/"
         );
     }

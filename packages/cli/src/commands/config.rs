@@ -190,7 +190,13 @@ fn apply_edit(
     token: Option<String>,
 ) -> Result<()> {
     if let Some(url) = url {
-        profile.url = config::normalise_url(&url);
+        let url = url.trim();
+        if url.is_empty() {
+            return Err(Error::Invalid(
+                "--url needs a host, not a blank value".to_string(),
+            ));
+        }
+        profile.url = config::normalise_url(url);
     }
     if let Some(token) = token {
         profile.token = Some(token);
@@ -252,6 +258,33 @@ mod tests {
         )
         .unwrap();
         assert_eq!(profile.url, "https://rustrak.example");
+    }
+
+    #[test]
+    fn blank_url_edits_are_refused() {
+        for url in ["", "   ", "\t\n"] {
+            let mut profile = Profile {
+                url: "https://keep.example".into(),
+                ..Profile::default()
+            };
+            let error = apply_edit("default", &mut profile, Some(url.into()), None).unwrap_err();
+            assert!(matches!(error, super::Error::Invalid(_)));
+            assert!(error.to_string().contains("--url needs a host"));
+            assert_eq!(profile.url, "https://keep.example");
+        }
+    }
+
+    #[test]
+    fn a_url_edit_trims_whitespace_and_a_trailing_slash() {
+        let mut profile = Profile::default();
+        apply_edit(
+            "default",
+            &mut profile,
+            Some("  http://rustrak.example/  ".into()),
+            None,
+        )
+        .unwrap();
+        assert_eq!(profile.url, "http://rustrak.example");
     }
 
     #[test]
