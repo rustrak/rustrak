@@ -1,6 +1,7 @@
 pub mod agents;
 pub mod alerts;
 pub mod auth;
+pub mod cli_auth;
 pub mod dashboard;
 pub mod events;
 pub mod github;
@@ -44,6 +45,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         .configure(metrics::configure)
         .configure(mcp::configure)
         .configure(oauth::configure)
+        .configure(cli_auth::configure)
         .configure(auth::configure)
         .configure(projects::configure)
         .configure(issues::configure)

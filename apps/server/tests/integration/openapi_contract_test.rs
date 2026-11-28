@@ -64,6 +64,12 @@ const NOT_SEEDED: &[&str] = &[
     "events.downloadAttachment",
     // No plugin registry configured (plugin_registry_test reads one).
     "plugins.registryReadme",
+    // Both take a code that only a consent page mints, and the seed has none:
+    // `getAuthorization` answers 400 for a redirect it cannot trust, and
+    // `redeem` 400 for a code that was never issued. Each is exercised
+    // end-to-end in `cli_auth_test`.
+    "cliAuth.getAuthorization",
+    "cliAuth.redeem",
 ];
 
 struct Seed {

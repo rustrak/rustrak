@@ -2,6 +2,7 @@ pub mod alert;
 pub mod attachment;
 pub mod auth_session;
 pub mod auth_token;
+pub mod cli_auth;
 pub mod debug_file;
 pub mod event;
 pub mod event_trim;

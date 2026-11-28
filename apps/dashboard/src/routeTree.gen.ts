@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated';
 import { Route as LinkAccountRouteImport } from './routes/link-account';
 import { Route as LoginRouteImport } from './routes/login';
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings';
+import { Route as CliAuthorizeRouteImport } from './routes/cli/authorize';
 import { Route as InviteTokenRouteImport } from './routes/invite/$token';
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize';
 import { Route as AuthenticatedIssuesIndexRouteImport } from './routes/_authenticated/issues/index';
@@ -102,6 +103,11 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => AuthenticatedRoute,
+} as any);
+const CliAuthorizeRoute = CliAuthorizeRouteImport.update({
+  id: '/cli/authorize',
+  path: '/cli/authorize',
+  getParentRoute: () => rootRouteImport,
 } as any);
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
@@ -490,6 +496,7 @@ export interface FileRoutesByFullPath {
   '/link-account': typeof LinkAccountRoute;
   '/login': typeof LoginRoute;
   '/settings': typeof AuthenticatedSettingsRouteWithChildren;
+  '/cli/authorize': typeof CliAuthorizeRoute;
   '/invite/$token': typeof InviteTokenRoute;
   '/oauth/authorize': typeof OauthAuthorizeRoute;
   '/projects/$id': typeof AuthenticatedProjectsIdRouteWithChildren;
@@ -559,6 +566,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute;
   '/link-account': typeof LinkAccountRoute;
   '/login': typeof LoginRoute;
+  '/cli/authorize': typeof CliAuthorizeRoute;
   '/invite/$token': typeof InviteTokenRoute;
   '/oauth/authorize': typeof OauthAuthorizeRoute;
   '/projects/new': typeof AuthenticatedProjectsNewRoute;
@@ -629,6 +637,7 @@ export interface FileRoutesById {
   '/link-account': typeof LinkAccountRoute;
   '/login': typeof LoginRoute;
   '/_authenticated/settings': typeof AuthenticatedSettingsRouteWithChildren;
+  '/cli/authorize': typeof CliAuthorizeRoute;
   '/invite/$token': typeof InviteTokenRoute;
   '/oauth/authorize': typeof OauthAuthorizeRoute;
   '/_authenticated/projects/$id': typeof AuthenticatedProjectsIdRouteWithChildren;
@@ -701,6 +710,7 @@ export interface FileRouteTypes {
     | '/link-account'
     | '/login'
     | '/settings'
+    | '/cli/authorize'
     | '/invite/$token'
     | '/oauth/authorize'
     | '/projects/$id'
@@ -770,6 +780,7 @@ export interface FileRouteTypes {
     | '/'
     | '/link-account'
     | '/login'
+    | '/cli/authorize'
     | '/invite/$token'
     | '/oauth/authorize'
     | '/projects/new'
@@ -839,6 +850,7 @@ export interface FileRouteTypes {
     | '/link-account'
     | '/login'
     | '/_authenticated/settings'
+    | '/cli/authorize'
     | '/invite/$token'
     | '/oauth/authorize'
     | '/_authenticated/projects/$id'
@@ -910,6 +922,7 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren;
   LinkAccountRoute: typeof LinkAccountRoute;
   LoginRoute: typeof LoginRoute;
+  CliAuthorizeRoute: typeof CliAuthorizeRoute;
   InviteTokenRoute: typeof InviteTokenRoute;
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute;
 }
@@ -950,6 +963,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings';
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport;
       parentRoute: typeof AuthenticatedRoute;
+    };
+    '/cli/authorize': {
+      id: '/cli/authorize';
+      path: '/cli/authorize';
+      fullPath: '/cli/authorize';
+      preLoaderRoute: typeof CliAuthorizeRouteImport;
+      parentRoute: typeof rootRouteImport;
     };
     '/invite/$token': {
       id: '/invite/$token';
@@ -1618,6 +1638,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LinkAccountRoute: LinkAccountRoute,
   LoginRoute: LoginRoute,
+  CliAuthorizeRoute: CliAuthorizeRoute,
   InviteTokenRoute: InviteTokenRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
 };

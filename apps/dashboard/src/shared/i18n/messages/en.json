@@ -3303,5 +3303,18 @@
         "Stream the HTML, or serve it statically when you can."
       ]
     }
+  },
+  "cliConsent": {
+    "title": "Connect the rustrak CLI",
+    "body": "{client} on {host} is asking to act as you on this instance.",
+    "as": "Signed in as {email}.",
+    "scope": "What it may do",
+    "readOnly": "Read only — triage, read logs and traces, no changes",
+    "fullAccess": "Full access — everything your account can do",
+    "expiry": "Expires",
+    "days": "{count} days",
+    "never": "Never",
+    "approve": "Approve",
+    "deny": "Deny"
   }
 }

@@ -2272,6 +2272,211 @@
         ]
       }
     },
+    "/api/cli/authorize": {
+      "get": {
+        "tags": [
+          "CLI"
+        ],
+        "summary": "Verifies a CLI authorization request, for the consent page to render.",
+        "description": "Behind the dashboard session, and checked before the query, so a signed-out\ncaller learns nothing.",
+        "operationId": "cliAuth.getAuthorization",
+        "parameters": [
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "description": "Where the code is delivered: `http://127.0.0.1:<port>/…` or an app\nscheme. Never a public https host, because the listener is local.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Echoed back unchanged, so the CLI can match the answer to its request.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "description": "PKCE S256 challenge: 43 base64url characters.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_name",
+            "in": "query",
+            "description": "Shown on the consent page: what the user is approving.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request, ready to show for consent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliAuthorizationInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be trusted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CLI"
+        ],
+        "summary": "Approves or denies a CLI authorization request as the signed-in user.",
+        "description": "Approval mints a code, never a token: the token is created only when the\nCLI redeems the code, so a code intercepted in a redirect is useless\nwithout the PKCE verifier.",
+        "operationId": "cliAuth.decideAuthorization",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CliAuthorizationDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Where to send the browser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliAuthorizationRedirect"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request cannot be trusted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A project the user cannot reach",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cli/token": {
+      "get": {
+        "tags": [
+          "CLI"
+        ],
+        "summary": "Redeems a code for the API token it was approved for.",
+        "description": "Unauthenticated on purpose: the code is the credential, and the CLI has no\nsession. A wrong verifier burns the code rather than answering 401, so a\nstolen code cannot be retried against.",
+        "operationId": "cliAuth.redeem",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_verifier",
+            "in": "query",
+            "description": "The PKCE verifier the code_challenge was made from.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The minted API token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliTokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown, spent or mismatched code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/feedback": {
       "get": {
         "tags": [
@@ -20036,6 +20241,141 @@
           },
           "state": {
             "$ref": "#/components/schemas/CleanupState"
+          }
+        }
+      },
+      "CliAuthorizationDecision": {
+        "type": "object",
+        "required": [
+          "request",
+          "approve"
+        ],
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "expires_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Days until the token expires; `null` for never."
+          },
+          "project_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "`null`: every project the user can reach."
+          },
+          "read_only": {
+            "type": "boolean",
+            "description": "Drops every write permission from the token."
+          },
+          "request": {
+            "$ref": "#/components/schemas/CliAuthorizationRequest"
+          }
+        }
+      },
+      "CliAuthorizationInfo": {
+        "type": "object",
+        "required": [
+          "client_name",
+          "redirect_host",
+          "max_expiry_days"
+        ],
+        "properties": {
+          "client_name": {
+            "type": "string",
+            "description": "The name to show in the consent page's heading."
+          },
+          "max_expiry_days": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "redirect_host": {
+            "type": "string"
+          }
+        }
+      },
+      "CliAuthorizationRedirect": {
+        "type": "object",
+        "required": [
+          "redirect_to"
+        ],
+        "properties": {
+          "redirect_to": {
+            "type": "string"
+          }
+        }
+      },
+      "CliAuthorizationRequest": {
+        "type": "object",
+        "required": [
+          "redirect_uri",
+          "code_challenge"
+        ],
+        "properties": {
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Shown on the consent page: what the user is approving."
+          },
+          "code_challenge": {
+            "type": "string",
+            "description": "PKCE S256 challenge: 43 base64url characters."
+          },
+          "redirect_uri": {
+            "type": "string",
+            "description": "Where the code is delivered: `http://127.0.0.1:<port>/…` or an app\nscheme. Never a public https host, because the listener is local."
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Echoed back unchanged, so the CLI can match the answer to its request."
+          }
+        }
+      },
+      "CliTokenResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "created_at",
+          "read_only"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "read_only": {
+            "type": "boolean"
+          },
+          "token": {
+            "type": "string",
+            "description": "The API token, shown once. The same credential `auth login` mints by\nhand, so every later command is unchanged."
           }
         }
       },
