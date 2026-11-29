@@ -1921,6 +1921,11 @@
         "recent": "Activité récente",
         "oldest": "Plus anciens",
         "name": "Nom"
+      },
+      "layout": {
+        "label": "Affichage",
+        "cards": "Cartes",
+        "list": "Liste"
       }
     },
     "newProject": {

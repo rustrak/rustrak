@@ -1921,6 +1921,11 @@
         "recent": "Actividad reciente",
         "oldest": "Más antiguos",
         "name": "Nombre"
+      },
+      "layout": {
+        "label": "Vista",
+        "cards": "Tarjetas",
+        "list": "Lista"
       }
     },
     "newProject": {

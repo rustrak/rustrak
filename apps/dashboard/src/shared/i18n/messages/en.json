@@ -1921,6 +1921,11 @@
         "recent": "Recent activity",
         "oldest": "Oldest",
         "name": "Name"
+      },
+      "layout": {
+        "label": "Layout",
+        "cards": "Cards",
+        "list": "List"
       }
     },
     "newProject": {
