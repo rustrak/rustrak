@@ -105,8 +105,67 @@ test('logs can be narrowed to one environment and a line opens in place', async 
     .getByRole('button', { name: /payment provider timed out/ })
     .click();
   await expect(
-    line.getByRole('definition').getByTitle('production'),
+    line
+      .getByRole('region', { name: 'sentry' })
+      .getByRole('definition')
+      .getByText('production', { exact: true }),
   ).toBeVisible();
+});
+
+// #649: a long attribute value, a stack trace above all, was cut to one line
+// with an ellipsis; only copying it showed the rest. It opens in full below
+// its row, line breaks kept; a value that fits stays a plain line.
+test('a long log attribute opens in full, line breaks kept', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const message =
+    `connection to server at "db.internal" (10.0.0.12), port 5432 failed: ${'remaining connection slots are reserved '.repeat(3)}`.trim();
+  const stacktrace = [
+    `DatabaseError: ${message}`,
+    '    at connect (/app/src/db/pool.ts:42:17)',
+    '    at handler (/app/src/orders/create.ts:118:9)',
+  ].join('\n');
+  await sendLogs(request, project.dsn, [
+    {
+      level: 'error',
+      body: 'order failed',
+      attributes: {
+        'exception.message': message,
+        'exception.stacktrace': stacktrace,
+        'exception.type': 'DatabaseError',
+      },
+    },
+  ]);
+
+  await page.goto(`/projects/${project.id}/logs`);
+  const line = page
+    .getByRole('list', { name: 'Log lines' })
+    .getByRole('listitem');
+  await line.getByRole('button', { name: /order failed/ }).click();
+  const card = line.getByRole('region', { name: 'exception' });
+
+  // Each long one, a single line too wide or a few short ones, opens from
+  // anywhere on its row, its key too.
+  for (const [key, value] of [
+    ['message', message],
+    ['stacktrace', stacktrace],
+  ]) {
+    // Forced: the row's button lies over the key, which is the point.
+    await card.getByText(key, { exact: true }).click({ force: true });
+    // innerText folds line breaks unless the opened value keeps them.
+    await expect(card.getByRole('definition').locator('pre')).toHaveJSProperty(
+      'innerText',
+      value,
+    );
+    await card.getByRole('button', { name: value, exact: true }).click();
+    await expect(card.locator('pre')).toHaveCount(0);
+  }
+  // One that fits is not a control.
+  await expect(
+    card.getByRole('button', { name: 'DatabaseError', exact: true }),
+  ).toHaveCount(0);
 });
 
 test('resolved feedback leaves the inbox', async ({ page, request }) => {

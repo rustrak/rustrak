@@ -258,6 +258,7 @@ function LogsPage() {
             // line with many attributes would otherwise be cut off.
             <div className="max-h-1/2 shrink-0 overflow-y-auto rounded-lg border border-border bg-panel">
               <LogDetail
+                key={offPage.id}
                 log={offPage}
                 onTrace={(trace) => navigate({ search: narrowed({ trace }) })}
                 onEnvironment={(environment) =>

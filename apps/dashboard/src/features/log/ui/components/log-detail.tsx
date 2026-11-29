@@ -1,13 +1,16 @@
 import type { LogResponse } from '@rustrak/client';
 import {
   Button,
+  ChevronRightIcon,
   CloseIcon,
   CopyIcon,
+  cn,
   FilterIcon,
+  focusRingInset,
   SelectedIcon,
   Tooltip,
 } from '@rustrak/ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { attributeGroups } from '@/features/log/model/log-view';
 import { useRelativeTime } from '@/shared/i18n/use-now';
@@ -190,7 +193,9 @@ function Narrow({
 /**
  * One row of a group's card: the key without the group's name, which the
  * card's head says, the value, and a copy button on hover. Every row is one
- * height, so a card reads as a form, not as loose text.
+ * line, so a card reads as a form; a value that does not fit it (a stack
+ * trace, a payload) opens below the row, across the whole card, with its
+ * line breaks and indentation kept.
  */
 function Attribute({
   name,
@@ -203,23 +208,70 @@ function Attribute({
 }) {
   const common = useTranslations('common');
   const { copied, copy } = useCopy();
+  // Folded onto one line, a value with line breaks loses them even if it fits.
+  const [long, setLong] = useState(() => value.includes('\n'));
+  const [open, setOpen] = useState(false);
   return (
-    <div className="group grid h-8 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 pl-3 font-mono text-mono-sm hover:bg-surface-hover">
-      <dt className="truncate text-fg-subtle" title={name}>
-        {group ? name.slice(group.length + 1) : name}
-      </dt>
-      <dd className="flex min-w-0 items-center gap-1 pr-0.5 text-fg">
-        <span className="min-w-0 flex-1 truncate" title={value}>
-          {value}
+    <div className="group relative grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 font-mono text-mono-sm">
+      <dt className="flex h-8 min-w-0 items-center pl-3 text-fg-subtle group-hover:bg-surface-hover">
+        <span className="truncate" title={name}>
+          {group ? name.slice(group.length + 1) : name}
         </span>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={copied ? SelectedIcon : CopyIcon}
-          aria-label={common('copyLabel', { label: name })}
-          onClick={() => copy(value)}
-          className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-        />
+      </dt>
+      {/* `contents`, so the opened value can span both columns. */}
+      <dd className="contents">
+        <div className="-ml-3 flex h-8 min-w-0 items-center gap-1 pr-0.5 pl-3 text-fg group-hover:bg-surface-hover">
+          {long ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+              // Its hit area is the row's whole line, the key included.
+              className={cn(
+                'flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-left after:absolute after:inset-x-0 after:top-0 after:h-8',
+                focusRingInset,
+              )}
+            >
+              <span className="min-w-0 flex-1 truncate">{value}</span>
+              <ChevronRightIcon
+                size="sm"
+                className={cn(
+                  'shrink-0 text-fg-ghost transition-transform duration-200',
+                  open && 'rotate-90',
+                )}
+              />
+            </button>
+          ) : (
+            <span
+              // Measured again when its width changes: a narrower window
+              // can cut a value that fitted when the line opened.
+              ref={(span) => {
+                if (!span) return;
+                const observer = new ResizeObserver(() => {
+                  if (span.scrollWidth > span.clientWidth) setLong(true);
+                });
+                observer.observe(span);
+                return () => observer.disconnect();
+              }}
+              className="min-w-0 flex-1 truncate"
+            >
+              {value}
+            </span>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={copied ? SelectedIcon : CopyIcon}
+            aria-label={common('copyLabel', { label: name })}
+            onClick={() => copy(value)}
+            className="relative opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+          />
+        </div>
+        {open ? (
+          <pre className="col-span-2 max-h-60 overflow-auto whitespace-pre-wrap break-words border-border-divider border-t bg-surface px-3 py-2 text-fg">
+            {value}
+          </pre>
+        ) : null}
       </dd>
     </div>
   );
