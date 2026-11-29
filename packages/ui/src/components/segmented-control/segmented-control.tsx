@@ -185,6 +185,8 @@ export interface SegmentedItemProps {
   children: ReactNode;
   disabled?: boolean;
   className?: string;
+  /** The option's name when `children` is only an icon. */
+  'aria-label'?: string;
 }
 
 export function SegmentedItem({
@@ -192,10 +194,12 @@ export function SegmentedItem({
   children,
   disabled,
   className,
+  'aria-label': ariaLabel,
 }: SegmentedItemProps) {
   return (
     <Radio.Root
       value={value}
+      aria-label={ariaLabel}
       disabled={disabled}
       className={styles.item({ className })}
     >

@@ -1,12 +1,16 @@
 import type { ProjectsListResponse } from '@rustrak/client';
 import {
   Button,
+  CardsViewIcon,
   cn,
+  ListViewIcon,
   NewIcon,
   Page,
   PageHeader,
   QueryBar,
   type QueryField,
+  SegmentedControl,
+  SegmentedItem,
   SelectorIcon,
   Skeleton,
 } from '@rustrak/ui';
@@ -49,12 +53,15 @@ const SORTS = {
   name: { sort: 'name', order: 'asc' },
 } as const;
 type ProjectsSort = keyof typeof SORTS;
+const LAYOUTS = ['list'] as const;
 const SORT_CHOICES = Object.keys(SORTS) as ProjectsSort[];
 
 interface ProjectsSearch {
   page?: number;
   sort?: Exclude<ProjectsSort, 'newest'>;
   query?: string;
+  /** Absent is cards; a saved view keeps the layout because it is here. */
+  layout?: 'list';
 }
 
 /** The address as typed search; a saved view's text goes through it too. */
@@ -66,6 +73,7 @@ function validateProjectsSearch(
     page: searchPage(search.page),
     sort: sort === 'newest' ? undefined : sort,
     query: searchString(search.query),
+    layout: searchOneOf(search.layout, LAYOUTS),
   };
 }
 
@@ -150,6 +158,7 @@ function ProjectsPage() {
           currentPage={page}
           loading={search !== live}
           searching={search.query !== undefined}
+          layout={live.layout ?? 'cards'}
           onPageChange={(next) =>
             navigate({ search: (previous) => ({ ...previous, page: next }) })
           }
@@ -222,6 +231,34 @@ function ProjectsToolbar({ search }: { search: ProjectsSearch }) {
           }))}
         />
       </ScopeBar>
+      <SegmentedControl
+        aria-label={t('projectsList.layout.label')}
+        value={search.layout ?? 'cards'}
+        onValueChange={(next) =>
+          navigate({
+            search: (previous) => ({
+              ...previous,
+              layout: next === 'list' ? 'list' : undefined,
+            }),
+          })
+        }
+        className="ml-auto max-lg:hidden"
+      >
+        <SegmentedItem
+          value="cards"
+          aria-label={t('projectsList.layout.cards')}
+          className="px-2"
+        >
+          <CardsViewIcon />
+        </SegmentedItem>
+        <SegmentedItem
+          value="list"
+          aria-label={t('projectsList.layout.list')}
+          className="px-2"
+        >
+          <ListViewIcon />
+        </SegmentedItem>
+      </SegmentedControl>
     </div>
   );
 }

@@ -1921,6 +1921,11 @@
         "recent": "最近のアクティビティ",
         "oldest": "古い順",
         "name": "名前"
+      },
+      "layout": {
+        "label": "表示",
+        "cards": "カード",
+        "list": "リスト"
       }
     },
     "newProject": {

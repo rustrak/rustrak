@@ -47,6 +47,8 @@ import {
   Inbox,
   KeyRound,
   LayoutDashboard,
+  LayoutGrid,
+  LayoutList,
   Link,
   ListFilter,
   LoaderCircle,
@@ -111,6 +113,9 @@ import type { IconComponent } from './icon';
 export const OverviewIcon = fromHugeicons('OverviewIcon', House);
 /** Every project at once: the workspace, above any one of them. */
 export const ProjectsIcon = fromHugeicons('ProjectsIcon', LayoutDashboard);
+/** The same records as cards in columns, or as one row each. */
+export const CardsViewIcon = fromHugeicons('CardsViewIcon', LayoutGrid);
+export const ListViewIcon = fromHugeicons('ListViewIcon', LayoutList);
 export const IssuesIcon = fromHugeicons('IssuesIcon', CircleAlert);
 export const ReleasesIcon = fromHugeicons('ReleasesIcon', Rocket);
 export const PerformanceIcon = fromHugeicons('PerformanceIcon', Zap);

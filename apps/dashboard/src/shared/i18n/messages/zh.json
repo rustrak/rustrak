@@ -1921,6 +1921,11 @@
         "recent": "最近活动",
         "oldest": "最早",
         "name": "名称"
+      },
+      "layout": {
+        "label": "布局",
+        "cards": "卡片",
+        "list": "列表"
       }
     },
     "newProject": {

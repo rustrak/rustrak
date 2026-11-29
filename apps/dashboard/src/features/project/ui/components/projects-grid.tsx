@@ -19,6 +19,8 @@ interface ProjectsGridProps {
   onPageChange: (page: number) => void;
   /** A search narrows the list: none found is no match, not no projects. */
   searching?: boolean;
+  /** Cards in columns (the default) or one row per project. */
+  layout?: 'cards' | 'list';
 }
 
 /** Every project the reader can see, one card each, a page at a time. */
@@ -28,6 +30,7 @@ export function ProjectsGrid({
   loading = false,
   onPageChange,
   searching = false,
+  layout = 'cards',
 }: ProjectsGridProps) {
   const t = useTranslations('projects');
   const toastFailure = useToastFailure();
@@ -92,11 +95,18 @@ export function ProjectsGrid({
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 2xl:grid-cols-3">
+      <div
+        className={
+          layout === 'list'
+            ? 'flex flex-col gap-2'
+            : 'grid grid-cols-1 gap-3.5 lg:grid-cols-2 2xl:grid-cols-3'
+        }
+      >
         {projects.map((project) => (
           <ProjectCard
             key={project.id}
             project={project}
+            layout={layout}
             onDelete={
               permissions.can('project', 'delete', project.id)
                 ? confirmDelete

@@ -1921,6 +1921,11 @@
         "recent": "Activitate recentă",
         "oldest": "Cele mai vechi",
         "name": "Nume"
+      },
+      "layout": {
+        "label": "Afișare",
+        "cards": "Carduri",
+        "list": "Listă"
       }
     },
     "newProject": {
