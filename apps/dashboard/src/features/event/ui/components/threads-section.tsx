@@ -11,6 +11,7 @@ import {
 } from '@/features/event/lib/format-stack-trace';
 import { CopyAsDropdown } from '@/shared/ui/components/copy-as-dropdown';
 import { type FrameSourceUrl, StackFrameItem } from './stack-frame-item';
+import { StackTrace } from './stack-trace';
 
 interface ThreadsSectionProps {
   threads: Thread[];
@@ -53,27 +54,18 @@ export function ThreadsSection({
   const activeThread =
     threads.find((thread, i) => threadKey(thread, i) === activeKey) ??
     bestThread;
-  const matchedException = matchExceptionForThread(exception, activeThread);
+  const chain = matchExceptionForThread(exception, activeThread);
 
-  const originalFrames =
-    matchedException?.stacktrace?.frames ??
-    activeThread?.stacktrace?.frames ??
-    [];
+  const originalFrames = activeThread?.stacktrace?.frames ?? [];
   const displayFrames = orderFramesForDisplay(originalFrames, platform);
 
-  const copyFormats = matchedException
+  const copyFormats = chain
     ? [
         {
           label: t('copy.plainText'),
-          value: formatStackTraceAsText(
-            { values: [matchedException] },
-            platform,
-          ),
+          value: formatStackTraceAsText(chain, platform),
         },
-        {
-          label: t('copy.json'),
-          value: JSON.stringify(matchedException, null, 2),
-        },
+        { label: t('copy.json'), value: JSON.stringify(chain, null, 2) },
       ]
     : [{ label: t('copy.json'), value: JSON.stringify(activeThread, null, 2) }];
 
@@ -126,16 +118,13 @@ export function ThreadsSection({
         </div>
       </div>
 
-      {matchedException && (
-        <div className="space-y-1">
-          <h3 className="text-section text-sev-error-fg">
-            {matchedException.type}
-          </h3>
-          <p className="text-body text-fg-muted">{matchedException.value}</p>
-        </div>
-      )}
-
-      {displayFrames.length > 0 ? (
+      {chain ? (
+        <StackTrace
+          exception={chain}
+          platform={platform}
+          sourceUrl={sourceUrl}
+        />
+      ) : displayFrames.length > 0 ? (
         <div className="space-y-2">
           {displayFrames.map((frame) => {
             const originalIdx = originalFrames.indexOf(frame);
