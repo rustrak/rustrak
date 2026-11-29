@@ -209,7 +209,7 @@ function Attribute({
   const common = useTranslations('common');
   const { copied, copy } = useCopy();
   // Folded onto one line, a value with line breaks loses them even if it fits.
-  const [long, setLong] = useState(value.includes('\n'));
+  const [long, setLong] = useState(() => value.includes('\n'));
   const [open, setOpen] = useState(false);
   return (
     <div className="group relative grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 font-mono text-mono-sm">
@@ -243,8 +243,15 @@ function Attribute({
             </button>
           ) : (
             <span
+              // Measured again when its width changes: a narrower window
+              // can cut a value that fitted when the line opened.
               ref={(span) => {
-                if (span && span.scrollWidth > span.clientWidth) setLong(true);
+                if (!span) return;
+                const observer = new ResizeObserver(() => {
+                  if (span.scrollWidth > span.clientWidth) setLong(true);
+                });
+                observer.observe(span);
+                return () => observer.disconnect();
               }}
               className="min-w-0 flex-1 truncate"
             >
