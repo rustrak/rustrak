@@ -1138,6 +1138,19 @@ export const zPercentileValue = z.object({
 });
 
 /**
+ * How the project's transactions did over one window.
+ */
+export const zPerformanceFigures = z.object({
+    avg_ms: z.number(),
+    count: z.int(),
+    failures: z.int(),
+    p50_ms: z.number(),
+    p95_ms: z.number(),
+    per_minute: z.number(),
+    total_ms: z.number()
+});
+
+/**
  * One grant of a plugin's permission: `hello:hits`, as its manifest
  * declares it. Kept apart from `Permission`, whose resource is Rustrak's own.
  */
@@ -2079,6 +2092,69 @@ export const zSidebarProjects = z.object({
 });
 
 /**
+ * A database statement as it runs with different values: every call whose
+ * SQL differs only by its values, in the window.
+ */
+export const zSlowQuery = z.object({
+    calls: z.int(),
+    id: z.string(),
+    impact: z.number(),
+    max_ms: z.number(),
+    mean_ms: z.number(),
+    op: z.string(),
+    per_minute: z.number(),
+    query: z.string(),
+    total_ms: z.number()
+});
+
+/**
+ * An endpoint or job a statement runs in.
+ */
+export const zSlowQueryEndpoint = z.object({
+    calls: z.int(),
+    op: z.nullable(z.string()),
+    share: z.number(),
+    total_ms: z.number(),
+    transaction_name: z.string(),
+    transactions: z.int()
+});
+
+/**
+ * One bucket of a statement's trend.
+ */
+export const zSlowQueryPoint = z.object({
+    bucket: z.iso.datetime({ offset: true }),
+    calls: z.int(),
+    mean_ms: z.number(),
+    p95_ms: z.number()
+});
+
+/**
+ * One of the slowest calls of a statement.
+ */
+export const zSlowQuerySample = z.object({
+    duration_ms: z.number(),
+    span_id: z.uuid(),
+    start_timestamp: z.iso.datetime({ offset: true }),
+    transaction_id: z.nullable(z.uuid()),
+    transaction_name: z.nullable(z.string())
+});
+
+/**
+ * One statement shape: its figures, a statement as it ran, its trend, the
+ * endpoints and jobs it runs in and its slowest calls.
+ */
+export const zSlowQueryDetail = z.object({
+    endpoints: z.array(zSlowQueryEndpoint),
+    p50_ms: z.number(),
+    p95_ms: z.number(),
+    points: z.array(zSlowQueryPoint),
+    sample: z.string(),
+    samples: z.array(zSlowQuerySample),
+    summary: zSlowQuery
+});
+
+/**
  * Sort order direction
  */
 export const zSortOrder = z.enum(['asc', 'desc']);
@@ -2408,6 +2484,42 @@ export const zTestIntegrationBody = z.object({
 });
 
 /**
+ * Time in milliseconds, by what the transactions spent it on. The parts add
+ * up to the transactions' duration.
+ */
+export const zTimeByCategory = z.object({
+    cache_ms: z.number(),
+    database_ms: z.number(),
+    http_ms: z.number(),
+    other_ms: z.number(),
+    view_ms: z.number()
+});
+
+/**
+ * One bucket of the time breakdown.
+ */
+export const zTimeBreakdownPoint = z.object({
+    bucket: z.iso.datetime({ offset: true }),
+    count: z.int(),
+    time: zTimeByCategory
+});
+
+/**
+ * Where the transactions' time goes, over the window and bucket by bucket.
+ *
+ * Measured on up to 2000 transactions in all, spread over the buckets and
+ * picked at random, and scaled to all of them: `sampled` of `count`. A
+ * transaction made from a streamed segment's root has no spans of its own,
+ * so its time counts as `other_ms`.
+ */
+export const zTimeBreakdown = z.object({
+    count: z.int(),
+    points: z.array(zTimeBreakdownPoint),
+    sampled: z.int(),
+    time: zTimeByCategory
+});
+
+/**
  * Body for toggling a per-user flag (bookmark/subscription).
  */
 export const zToggleRequest = z.object({
@@ -2483,6 +2595,16 @@ export const zTransactionTimeseriesPoint = z.object({
     failures: z.int(),
     p50_ms: z.number(),
     p95_ms: z.number()
+});
+
+/**
+ * The project's figures over the window and the one of the same length
+ * before it, and how they moved bucket by bucket.
+ */
+export const zPerformanceOverview = z.object({
+    current: zPerformanceFigures,
+    points: z.array(zTransactionTimeseriesPoint),
+    previous: z.nullable(zPerformanceFigures)
 });
 
 export const zUiPage = z.object({
@@ -4551,6 +4673,96 @@ export const zMonitorsListCheckinsResponse = z.object({
     total_pages: z.int()
 });
 
+export const zPerformanceGetOverviewPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zPerformanceGetOverviewQuery = z.object({
+    environment: z.nullish(z.string()),
+    period: z.nullish(z.string()),
+    kind: z.nullish(z.union([
+        z.literal('web'),
+        z.literal('background')
+    ]))
+});
+
+/**
+ * The window's throughput, p50, p95 and failures, the previous window's, and the trend
+ */
+export const zPerformanceGetOverviewResponse = zPerformanceOverview;
+
+export const zPerformanceGetBreakdownPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zPerformanceGetBreakdownQuery = z.object({
+    environment: z.nullish(z.string()),
+    period: z.nullish(z.string()),
+    kind: z.nullish(z.union([
+        z.literal('web'),
+        z.literal('background')
+    ]))
+});
+
+/**
+ * The transactions' time by category over the window and per bucket
+ */
+export const zPerformanceGetBreakdownResponse = zTimeBreakdown;
+
+export const zPerformanceListQueriesPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zPerformanceListQueriesQuery = z.object({
+    page: z.optional(z.int().check(z.gte(1))),
+    per_page: z.optional(z.int().check(z.gte(1), z.lte(100))),
+    environment: z.nullish(z.string()),
+    period: z.nullish(z.string()),
+    query: z.nullish(z.string()),
+    sort: z.optional(z.enum([
+        'impact',
+        'throughput',
+        'mean',
+        'max'
+    ]))
+});
+
+/**
+ * Offset-based paginated response wrapper
+ */
+export const zPerformanceListQueriesResponse = z.object({
+    items: z.array(z.object({
+        calls: z.int(),
+        id: z.string(),
+        impact: z.number(),
+        max_ms: z.number(),
+        mean_ms: z.number(),
+        op: z.string(),
+        per_minute: z.number(),
+        query: z.string(),
+        total_ms: z.number()
+    })),
+    page: z.int(),
+    per_page: z.int(),
+    total_count: z.int(),
+    total_pages: z.int()
+});
+
+export const zPerformanceGetQueryPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    query_id: z.string()
+});
+
+export const zPerformanceGetQueryQuery = z.object({
+    environment: z.nullish(z.string()),
+    period: z.nullish(z.string())
+});
+
+/**
+ * The statement's figures, a sample, its trend, where it runs and its slowest calls
+ */
+export const zPerformanceGetQueryResponse = zSlowQueryDetail;
+
 export const zPluginsProjectSettingsPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     plugin: z.string()
@@ -4838,6 +5050,10 @@ export const zTransactionsGetStatsQuery = z.object({
     environment: z.nullish(z.string()),
     period: z.nullish(z.string()),
     query: z.nullish(z.string()),
+    kind: z.nullish(z.union([
+        z.literal('web'),
+        z.literal('background')
+    ])),
     sort: z.optional(z.enum([
         'time_spent',
         'count',
