@@ -56,6 +56,7 @@ watching that test, and only that test, go red.
 | A transaction shows its duration and opens its spans | `telemetry` | Samples filtered away |
 | Logs can be searched by message | `telemetry` | The search ignored |
 | Logs narrowed to one environment stay narrowed after a reload, and a line opens in place with its attributes | `telemetry` | The environment not sent to the API |
+| A long log attribute opens in full from its row, line breaks kept | `telemetry` | A stack trace cut to one line with an ellipsis (#649) |
 | Resolved feedback leaves the inbox | `telemetry` | Feedback muted instead of resolved |
 | A failed check-in through the page's URL marks the monitor failing | `crons` | A failed run reported as OK |
 | A new-issue alert POSTs to its webhook | `alerts` | An alert saved without its channel |

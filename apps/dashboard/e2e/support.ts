@@ -232,7 +232,12 @@ export async function sendTransaction(
 export async function sendLogs(
   request: APIRequestContext,
   dsn: string,
-  lines: { level: string; body: string; environment?: string }[],
+  lines: {
+    level: string;
+    body: string;
+    environment?: string;
+    attributes?: Record<string, string>;
+  }[],
 ) {
   const response = await sendEnvelope(request, dsn, [
     [
@@ -242,16 +247,17 @@ export async function sendLogs(
         content_type: 'application/vnd.sentry.items.log+json',
       },
       {
-        items: lines.map(({ environment, ...line }) => ({
+        items: lines.map(({ environment, attributes = {}, ...line }) => ({
           ...line,
           timestamp: Date.now() / 1000,
           trace_id: hex(16),
-          // Where every SDK puts it: a typed attribute.
-          ...(environment && {
-            attributes: {
-              'sentry.environment': { value: environment, type: 'string' },
-            },
-          }),
+          // Where every SDK puts them: typed attributes.
+          attributes: Object.fromEntries(
+            Object.entries({
+              ...attributes,
+              ...(environment && { 'sentry.environment': environment }),
+            }).map(([key, value]) => [key, { value, type: 'string' }]),
+          ),
         })),
       },
     ],
