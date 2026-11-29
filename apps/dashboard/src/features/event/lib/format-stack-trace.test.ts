@@ -38,22 +38,25 @@ describe('matchExceptionForThread', () => {
     expect(matchExceptionForThread(exception, { id: 2 })).toBeUndefined();
   });
 
-  it("fills a lone exception without a stack trace from the thread's", () => {
-    const value = { type: 'SIGSEGV', thread_id: 3 };
-
-    expect(
-      matchExceptionForThread(
-        { values: [value] },
-        { id: 3, stacktrace: threadFrames },
-      ),
-    ).toEqual({ values: [{ ...value, stacktrace: threadFrames }] });
+  it("fills a lone exception without frames from the thread's", () => {
+    for (const value of [
+      { type: 'SIGSEGV', thread_id: 3 },
+      { type: 'SIGSEGV', thread_id: 3, stacktrace: {} },
+    ]) {
+      expect(
+        matchExceptionForThread(
+          { values: [value] },
+          { id: 3, stacktrace: threadFrames },
+        ),
+      ).toEqual({ values: [{ ...value, stacktrace: threadFrames }] });
+    }
   });
 
   it('leaves a chain without any stack trace to the thread', () => {
     const exception = {
       values: [
         { type: 'KeyError', thread_id: 3 },
-        { type: 'RuntimeError', thread_id: 3 },
+        { type: 'RuntimeError', thread_id: 3, stacktrace: { frames: [] } },
       ],
     };
 

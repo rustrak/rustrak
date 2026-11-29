@@ -178,10 +178,13 @@ export function matchExceptionForThread(
     (thread.crashed && values.every((v) => v.thread_id === undefined));
   if (!belongsToThread) return undefined;
 
-  if (values.length === 1 && !values[0].stacktrace) {
+  // A stack trace with no frames counts as none, so the thread's own frames show.
+  const hasFrames = (v: ExceptionValue) =>
+    Boolean(v.stacktrace?.frames?.length);
+  if (values.length === 1 && !hasFrames(values[0])) {
     return { values: [{ ...values[0], stacktrace: thread.stacktrace }] };
   }
-  return values.some((v) => v.stacktrace) ? exception : undefined;
+  return values.some(hasFrames) ? exception : undefined;
 }
 
 /**
