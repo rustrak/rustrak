@@ -31,6 +31,25 @@ export const logQueries = {
           }),
         ),
     }),
+  attributes: (projectId: number) =>
+    queryOptions({
+      queryKey: [...logQueries.all(projectId), 'attributes'],
+      queryFn: ({ signal }) =>
+        orThrow(
+          api().logs.attributes({ path: { project_id: projectId }, signal }),
+        ),
+    }),
+  attributeValues: (projectId: number, key: string) =>
+    queryOptions({
+      queryKey: [...logQueries.all(projectId), 'attributes', key],
+      queryFn: ({ signal }) =>
+        orThrow(
+          api().logs.attributeValues({
+            path: { project_id: projectId, key },
+            signal,
+          }),
+        ),
+    }),
   volume: (projectId: number, query: LogsVolumeQuery = {}) =>
     queryOptions({
       queryKey: [...logQueries.all(projectId), 'volume', query],

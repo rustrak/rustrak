@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use sqlx::{FromRow, QueryBuilder, Row};
 
-use crate::db::dialect::{bucket, bucket_time, since_utc};
+use crate::db::dialect::{bucket, bucket_time, in_list, json_list, since_utc};
 use crate::db::payload::Stored;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
@@ -156,10 +156,18 @@ impl AgentTraceSort {
 
 /// The `HAVING` of the traces list: binds `$3..=$6` -- agent, model, tool,
 /// and whether only failing traces count.
-const TRACE_HAVING: &str = "HAVING ($3 IS NULL OR SUM(CASE WHEN gen_ai_agent_name = $3 THEN 1 ELSE 0 END) > 0) \
-       AND ($4 IS NULL OR SUM(CASE WHEN COALESCE(gen_ai_response_model, gen_ai_request_model) = $4 THEN 1 ELSE 0 END) > 0) \
-       AND ($5 IS NULL OR SUM(CASE WHEN gen_ai_tool_name = $5 THEN 1 ELSE 0 END) > 0) \
-       AND ($6 = FALSE OR SUM(CASE WHEN status IS NOT NULL AND status <> 'ok' THEN 1 ELSE 0 END) > 0)";
+/// The agent traces' filters, `$3` to `$6`: the model and the tool are
+/// each a list ([`json_list`]), a trace matching any of its values.
+fn trace_having() -> String {
+    format!(
+        "HAVING ($3 IS NULL OR SUM(CASE WHEN gen_ai_agent_name = $3 THEN 1 ELSE 0 END) > 0) \
+         AND ($4 IS NULL OR SUM(CASE WHEN {} THEN 1 ELSE 0 END) > 0) \
+         AND ($5 IS NULL OR SUM(CASE WHEN {} THEN 1 ELSE 0 END) > 0) \
+         AND ($6 = FALSE OR SUM(CASE WHEN status IS NOT NULL AND status <> 'ok' THEN 1 ELSE 0 END) > 0)",
+        in_list("COALESCE(gen_ai_response_model, gen_ai_request_model)", 4),
+        in_list("gen_ai_tool_name", 5),
+    )
+}
 
 pub struct SpanService;
 
@@ -977,6 +985,7 @@ impl SpanService {
 
         let scope = filters.sql(2);
         let time_filter = span_time_filter(period_hours);
+        let trace_having = trace_having();
 
         let total_sql = format!(
             r#"
@@ -986,7 +995,7 @@ impl SpanService {
                   {scope}
                   {time_filter}
                 GROUP BY trace_id
-                {TRACE_HAVING}
+                {trace_having}
             ) g
             "#
         );
@@ -994,8 +1003,8 @@ impl SpanService {
             .bind(project_id)
             .bind(filters.environment.as_deref())
             .bind(trace.agent.as_deref())
-            .bind(trace.model.as_deref())
-            .bind(trace.tool.as_deref())
+            .bind(json_list(trace.model.as_deref()))
+            .bind(json_list(trace.tool.as_deref()))
             .bind(trace.errors)
             .fetch_one(pool)
             .await?;
@@ -1039,7 +1048,7 @@ impl SpanService {
               {scope}
               {time_filter}
             GROUP BY trace_id
-            {TRACE_HAVING}
+            {trace_having}
             ORDER BY {order_by}, started_at DESC, trace_id ASC
             LIMIT $7 OFFSET $8
             "#
@@ -1048,8 +1057,8 @@ impl SpanService {
             .bind(project_id)
             .bind(filters.environment.as_deref())
             .bind(trace.agent.as_deref())
-            .bind(trace.model.as_deref())
-            .bind(trace.tool.as_deref())
+            .bind(json_list(trace.model.as_deref()))
+            .bind(json_list(trace.tool.as_deref()))
             .bind(trace.errors)
             .bind(per_page)
             .bind(offset)

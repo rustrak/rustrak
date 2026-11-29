@@ -269,7 +269,12 @@
     "span": "Span",
     "sameTrace": "Journaux de cette trace",
     "level": "Niveau",
-    "search": "Rechercher dans les messages, ou filtrer par level: ou trace:",
+    "search": "Rechercher dans les messages, ou filtrer par level:, trace: ou attribut:valeur",
+    "attributeTypes": {
+      "string": "Texte",
+      "number": "Nombre",
+      "boolean": "Booléen"
+    },
     "volume": "Journaux dans le temps par niveau",
     "count": "{count, plural, one {# journal} other {# journaux}}",
     "levels": {

@@ -221,6 +221,25 @@ function SuggestionRow({
 
 SuggestionRow.displayName = 'SuggestionRow';
 
+/**
+ * The suggestions cut where their group changes, each keeping its index in
+ * the flat list the keyboard walks.
+ */
+function suggestionGroups(suggestions: Suggestion[]) {
+  const groups: {
+    group: string | undefined;
+    rows: { suggestion: Suggestion; index: number }[];
+  }[] = [];
+  suggestions.forEach((suggestion, index) => {
+    const group =
+      suggestion.kind === 'field' ? suggestion.field.group : undefined;
+    const last = groups.at(-1);
+    if (last && last.group === group) last.rows.push({ suggestion, index });
+    else groups.push({ group, rows: [{ suggestion, index }] });
+  });
+  return groups;
+}
+
 interface SuggestionsPopupProps {
   id: string;
   listboxId: string;
@@ -270,20 +289,33 @@ function SuggestionsPopup({
           aria-label={labels.suggestions}
           aria-busy={optionsPending || undefined}
         >
-          {suggestions.map((suggestion, index) => (
-            <SuggestionRow
-              key={suggestionKey(suggestion)}
-              suggestion={suggestion}
-              optionId={`${id}-option-${index}`}
-              highlighted={index === highlightIndex}
-              ticked={
-                suggestion.kind === 'value' &&
-                activeFieldSelected.has(suggestion.option.value)
-              }
-              onHighlight={() => onHighlight(index)}
-              onSelect={() => onSelect(suggestion)}
-            />
-          ))}
+          {suggestionGroups(suggestions).map(({ group, rows }) => {
+            const rendered = rows.map(({ suggestion, index }) => (
+              <SuggestionRow
+                key={suggestionKey(suggestion)}
+                suggestion={suggestion}
+                optionId={`${id}-option-${index}`}
+                highlighted={index === highlightIndex}
+                ticked={
+                  suggestion.kind === 'value' &&
+                  activeFieldSelected.has(suggestion.option.value)
+                }
+                onHighlight={() => onHighlight(index)}
+                onSelect={() => onSelect(suggestion)}
+              />
+            ));
+            if (!group) return rendered;
+            return (
+              // biome-ignore lint/a11y/useSemanticElements: a group of options inside a listbox is the ARIA listbox pattern; a fieldset groups form controls, not options.
+              <div key={`group-${group}`} role="group" aria-label={group}>
+                {/* Named by aria-label; the heading is only drawn. */}
+                <div aria-hidden="true" className={styles.groupLabel()}>
+                  {group}
+                </div>
+                {rendered}
+              </div>
+            );
+          })}
         </div>
 
         {activeField && activeField.variant === 'range' ? (

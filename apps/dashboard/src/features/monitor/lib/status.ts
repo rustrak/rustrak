@@ -104,10 +104,17 @@ export type MonitorState = (typeof MONITOR_STATES)[number];
 const RANK: Record<MonitorHealth, number> = { failing: 0, waiting: 1, ok: 2 };
 
 /** The monitors a search and a state show, in the list's order. */
+/** The states a `?state=failing,muted` names, in the list's own order. */
+export function monitorStates(state: string | undefined): MonitorState[] {
+  const named = state?.split(',') ?? [];
+  return MONITOR_STATES.filter((value) => named.includes(value));
+}
+
 export function filterMonitors(
   monitors: MonitorResponse[],
   q: string,
-  state?: MonitorState,
+  /** Any of these; every monitor when empty. */
+  states: readonly MonitorState[] = [],
 ): MonitorResponse[] {
   const text = q.trim().toLowerCase();
   return monitors
@@ -116,8 +123,10 @@ export function filterMonitors(
         (!text ||
           m.name.toLowerCase().includes(text) ||
           m.slug.includes(text)) &&
-        (!state ||
-          (state === 'muted' ? m.is_muted : monitorHealth(m) === state)),
+        (!states.length ||
+          states.some((state) =>
+            state === 'muted' ? m.is_muted : monitorHealth(m) === state,
+          )),
     )
     .sort(
       (a, b) =>

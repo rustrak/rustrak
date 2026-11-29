@@ -9,13 +9,15 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
 
-use crate::db::dialect::{bucket, bucket_time, compare_time, compare_utc, epoch, since_utc};
+use crate::db::dialect::{
+    bucket, bucket_time, compare_time, compare_utc, epoch, in_list, since_utc,
+};
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::stats::{
     EventTimeseriesPoint, MetricDelta, ProjectListStats, ProjectStatsSummary,
 };
-use crate::services::scope::Scope;
+use crate::services::scope::{scope_clause, Scope};
 
 /// Levels the timeseries breaks out by name. Anything else (`debug`, or a
 /// level an SDK invented) folds into the `info` bucket so the four series
@@ -364,19 +366,19 @@ async fn query_event_timeseries(
         FROM events
         WHERE project_id = $1
           AND event_type = 'error'
-          AND ($2 IS NULL OR environment = $2)
-          AND ($3 IS NULL OR release = $3)
+          AND {scope_sql}
           AND {window}
         GROUP BY 1
         ORDER BY 1 ASC
         "#,
         bucket = bucket("ingested_at", interval_secs),
         window = since_utc("ingested_at", period_hours),
+        scope_sql = scope_clause(2, 3),
     );
     let rows: Vec<(i64, i64, i64, i64, i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
         .bind(project_id)
-        .bind(scope.environment)
-        .bind(scope.release)
+        .bind(scope.environments())
+        .bind(scope.releases())
         .fetch_all(pool)
         .await?;
     rows.into_iter()
@@ -399,11 +401,17 @@ type Bounds = Option<(DateTime<Utc>, DateTime<Utc>)>;
 /// Narrows `issues` to the ones seen in the scope's environment (bound as
 /// `$2`) and release (`$3`); either one `NULL` narrows nothing. With both, one
 /// event has to be in both, as `IssueService::list` reads them.
-const ISSUE_IN_SCOPE: &str = "($2 IS NULL OR id IN (
-        SELECT issue_id FROM issue_environments WHERE project_id = $1 AND environment = $2))
+fn issue_in_scope() -> String {
+    let environment = in_list("environment", 2);
+    format!(
+        "($2 IS NULL OR id IN (
+        SELECT issue_id FROM issue_environments WHERE project_id = $1 AND {environment}))
     AND ($3 IS NULL OR id IN (
-        SELECT issue_id FROM events WHERE project_id = $1 AND release = $3
-        AND ($2 IS NULL OR environment = $2)))";
+        SELECT issue_id FROM events WHERE project_id = $1 AND {}
+        AND ($2 IS NULL OR {environment})))",
+        in_list("release", 3)
+    )
+}
 
 async fn count_events(
     pool: &DbPool,
@@ -412,15 +420,17 @@ async fn count_events(
     scope: Scope<'_>,
 ) -> AppResult<MetricDelta> {
     let Some((previous_start, current_start)) = bounds else {
-        let (total,): (i64,) = sqlx::query_as(
+        let sql = format!(
             "SELECT COUNT(*) FROM events WHERE project_id = $1 AND event_type = 'error' \
-             AND ($2 IS NULL OR environment = $2) AND ($3 IS NULL OR release = $3)",
-        )
-        .bind(project_id)
-        .bind(scope.environment)
-        .bind(scope.release)
-        .fetch_one(pool)
-        .await?;
+             AND {}",
+            scope_clause(2, 3)
+        );
+        let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+            .bind(project_id)
+            .bind(scope.environments())
+            .bind(scope.releases())
+            .fetch_one(pool)
+            .await?;
         return Ok(MetricDelta::new(total, None));
     };
 
@@ -431,19 +441,19 @@ async fn count_events(
             CAST(COALESCE(SUM(CASE WHEN {previous} THEN 1 ELSE 0 END), 0) AS BIGINT)
         FROM events
         WHERE project_id = $1
-          AND ($2 IS NULL OR environment = $2)
-          AND ($3 IS NULL OR release = $3)
+          AND {scope_sql}
           AND event_type = 'error'
           AND {window}
         "#,
         current = compare_utc("ingested_at", ">=", 4),
         previous = compare_utc("ingested_at", "<", 4),
         window = compare_utc("ingested_at", ">=", 5),
+        scope_sql = scope_clause(2, 3),
     );
     let (current, previous): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
         .bind(project_id)
-        .bind(scope.environment)
-        .bind(scope.release)
+        .bind(scope.environments())
+        .bind(scope.releases())
         .bind(current_start)
         .bind(previous_start)
         .fetch_one(pool)
@@ -458,15 +468,16 @@ async fn count_new_issues(
     bounds: Bounds,
     scope: Scope<'_>,
 ) -> AppResult<MetricDelta> {
+    let issue_in_scope = issue_in_scope();
     let Some((previous_start, current_start)) = bounds else {
         let sql = format!(
             "SELECT COUNT(*) FROM issues WHERE project_id = $1 \
-             AND issue_category = 'error' AND {ISSUE_IN_SCOPE}"
+             AND issue_category = 'error' AND {issue_in_scope}"
         );
         let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
-            .bind(scope.environment)
-            .bind(scope.release)
+            .bind(scope.environments())
+            .bind(scope.releases())
             .fetch_one(pool)
             .await?;
         return Ok(MetricDelta::new(total, None));
@@ -481,7 +492,7 @@ async fn count_new_issues(
         WHERE project_id = $1
           AND issue_category = 'error'
           AND {window}
-          AND {ISSUE_IN_SCOPE}
+          AND {issue_in_scope}
         "#,
         current = compare_time("first_seen", ">=", 4),
         previous = compare_time("first_seen", "<", 4),
@@ -489,8 +500,8 @@ async fn count_new_issues(
     );
     let (current, previous): (i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
         .bind(project_id)
-        .bind(scope.environment)
-        .bind(scope.release)
+        .bind(scope.environments())
+        .bind(scope.releases())
         .bind(current_start)
         .bind(previous_start)
         .fetch_one(pool)
@@ -502,15 +513,16 @@ async fn count_new_issues(
 /// Issues currently unresolved. A backlog size, not a windowed rate, so it has
 /// no previous-period counterpart.
 async fn count_open_issues(pool: &DbPool, project_id: i32, scope: Scope<'_>) -> AppResult<i64> {
+    let issue_in_scope = issue_in_scope();
     let sql = format!(
         "SELECT COUNT(*) FROM issues WHERE project_id = $1 AND status = 'unresolved' \
-         AND issue_category = 'error' AND {ISSUE_IN_SCOPE}"
+         AND issue_category = 'error' AND {issue_in_scope}"
     );
 
     let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
         .bind(project_id)
-        .bind(scope.environment)
-        .bind(scope.release)
+        .bind(scope.environments())
+        .bind(scope.releases())
         .fetch_one(pool)
         .await?;
 

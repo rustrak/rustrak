@@ -20,9 +20,9 @@ pub struct EventTimeseriesQuery {
     pub period: Option<String>,
     /// Bucket width in hours (default: 1, clamped to 1-24).
     pub interval: Option<i64>,
-    /// Only events from this environment.
+    /// Only events from one of these environments, comma-separated.
     pub environment: Option<String>,
-    /// Only events from this release.
+    /// Only events from one of these releases, comma-separated.
     pub release: Option<String>,
 }
 
@@ -46,8 +46,8 @@ impl EventTimeseriesQuery {
         ("project_id" = i32, Path, description = "Project ID"),
         ("period" = Option<String>, Query, description = "Time window, e.g. '24h', '7d'. Omit for all time."),
         ("interval" = Option<i64>, Query, description = "Bucket width in hours (default: 1, max: 24)"),
-        ("environment" = Option<String>, Query, description = "Only events from this environment. Omit for every environment."),
-        ("release" = Option<String>, Query, description = "Only events from this release. Omit for every release."),
+        ("environment" = Option<String>, Query, description = "Only events from one of these environments, comma-separated. Omit for every environment."),
+        ("release" = Option<String>, Query, description = "Only events from one of these releases, comma-separated. Omit for every release."),
     ),
     responses(
         (status = 200, description = "Time-bucketed error-event volume by severity", body = Vec<EventTimeseriesPoint>),
@@ -86,9 +86,9 @@ pub async fn get_event_timeseries(
 pub struct StatsSummaryQuery {
     /// Time window, e.g. "24h" or "7d". Omit for all time (no comparison).
     pub period: Option<String>,
-    /// Only events, and issues seen, in this environment.
+    /// Only events, and issues seen, in one of these environments, comma-separated.
     pub environment: Option<String>,
-    /// Only events, and issues seen, in this release.
+    /// Only events, and issues seen, in one of these releases, comma-separated.
     pub release: Option<String>,
 }
 
@@ -107,8 +107,8 @@ impl StatsSummaryQuery {
     params(
         ("project_id" = i32, Path, description = "Project ID"),
         ("period" = Option<String>, Query, description = "Time window, e.g. '24h', '7d'. Omit for all time."),
-        ("environment" = Option<String>, Query, description = "Only events, and issues seen, in this environment. Omit for every environment."),
-        ("release" = Option<String>, Query, description = "Only events, and issues seen, in this release. Omit for every release."),
+        ("environment" = Option<String>, Query, description = "Only events, and issues seen, in one of these environments, comma-separated. Omit for every environment."),
+        ("release" = Option<String>, Query, description = "Only events, and issues seen, in one of these releases, comma-separated. Omit for every release."),
     ),
     responses(
         (status = 200, description = "Project counters with previous-period comparison", body = ProjectStatsSummary),

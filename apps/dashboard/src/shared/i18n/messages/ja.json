@@ -269,7 +269,12 @@
     "span": "スパン",
     "sameTrace": "このトレースのログ",
     "level": "レベル",
-    "search": "メッセージを検索、または level: や trace: でフィルター",
+    "search": "メッセージを検索、または level:、trace:、属性:値 でフィルター",
+    "attributeTypes": {
+      "string": "文字列",
+      "number": "数値",
+      "boolean": "真偽値"
+    },
     "volume": "レベル別のログ推移",
     "count": "{count} 件のログ",
     "levels": {

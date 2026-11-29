@@ -483,3 +483,95 @@ async fn set_unreleased(pool: &DbPool, project_id: i32, release: &str) {
     .await
     .unwrap();
 }
+
+/// Several environments, comma-separated as the query bar writes several
+/// picks: the issues seen in any of them, each listed once, with their
+/// numbers added up across them.
+#[actix_web::test]
+async fn issues_in_several_environments_add_up_across_them() {
+    let (db, project_id, token) = setup().await;
+    let t0 = Utc::now() - Duration::hours(3);
+    let t1 = Utc::now() - Duration::hours(2);
+    let t2 = Utc::now() - Duration::hours(1);
+    let shared = ingest(&db.pool, project_id, "Shared", Some("lanza"), "u1", t0).await;
+    ingest(&db.pool, project_id, "Shared", Some("acme"), "u2", t1).await;
+    ingest(&db.pool, project_id, "Shared", Some("acme"), "u3", t2).await;
+    let acme_only = ingest(&db.pool, project_id, "AcmeOnly", Some("acme"), "u1", t2).await;
+    ingest(&db.pool, project_id, "Elsewhere", Some("staging"), "u1", t2).await;
+    let base = format!("/api/projects/{project_id}/issues");
+
+    let body = get(&db.pool, &token, &format!("{base}?environment=acme,lanza")).await;
+    assert_eq!(body["total_count"], 2);
+    let mut listed = ids(&body);
+    listed.sort();
+    let mut expected = vec![shared.to_string(), acme_only.to_string()];
+    expected.sort();
+    assert_eq!(listed, expected);
+
+    let issue = body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == shared.to_string())
+        .unwrap();
+    assert_eq!(issue["event_count"], 3);
+    assert_eq!(ts(&issue["first_seen"]), t0.timestamp());
+    assert_eq!(ts(&issue["last_seen"]), t2.timestamp());
+    assert_eq!(issue["user_count"], 3);
+    let trend: i64 = issue["trend"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_i64().unwrap())
+        .sum();
+    assert_eq!(trend, 3);
+
+    let scope = rustrak::services::scope::Scope {
+        environment: Some("acme,lanza"),
+        release: None,
+    };
+    let summary =
+        rustrak::services::stats::StatsService::project_summary(&db.pool, project_id, None, scope)
+            .await
+            .unwrap();
+    assert_eq!(summary.open_issues, 2);
+}
+
+/// Several releases are any of them, and still need one event in the
+/// environment too.
+#[actix_web::test]
+async fn issues_in_several_releases_are_in_any_of_them() {
+    let (db, project_id, token) = setup().await;
+    let now = Utc::now();
+    ingest(&db.pool, project_id, "Mixed", Some("production"), "u", now).await;
+    ingest(&db.pool, project_id, "Mixed", Some("staging"), "u", now).await;
+    sqlx::query(
+        "UPDATE events SET release = CASE environment \
+         WHEN 'production' THEN '1.0' ELSE '2.0' END WHERE project_id = $1",
+    )
+    .bind(project_id)
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    let base = format!("/api/projects/{project_id}/issues");
+
+    let body = get(&db.pool, &token, &format!("{base}?release=3.0,2.0")).await;
+    assert_eq!(body["total_count"], 1);
+    let body = get(
+        &db.pool,
+        &token,
+        &format!("{base}?environment=production&release=3.0,2.0"),
+    )
+    .await;
+    assert_eq!(
+        body["total_count"], 0,
+        "no event is in production on 2.0 or 3.0"
+    );
+    let body = get(
+        &db.pool,
+        &token,
+        &format!("{base}?environment=production,staging&release=2.0"),
+    )
+    .await;
+    assert_eq!(body["total_count"], 1);
+}

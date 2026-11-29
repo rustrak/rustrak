@@ -311,6 +311,17 @@ async fn the_api_pages_the_list_and_answers_one_release() {
     assert_eq!(staging["total_count"], 1);
     assert_eq!(staging["items"][0]["version"], "1.0.0");
 
+    // Several, comma-separated, are any of them.
+    let both: Value = test::call_and_read_body_json(
+        &app,
+        get(format!(
+            "/api/projects/{p}/releases?environment=nowhere,staging"
+        )),
+    )
+    .await;
+    assert_eq!(both["total_count"], 1);
+    assert_eq!(both["items"][0]["version"], "1.0.0");
+
     // ...while a release is still itself there, with nothing to count.
     let idle: Value = test::call_and_read_body_json(
         &app,

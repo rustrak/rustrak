@@ -46,6 +46,17 @@ describe('parseFilterQuery', () => {
     expect(search).toBe('error: undefined');
   });
 
+  it('passes an unknown key with a quoted value on as written', () => {
+    // The server reads `service:"auth api"` as one filter; unquoted it
+    // would read `service:auth` and the word `api`.
+    const { search } = parseFilterQuery(
+      'service:"auth api" "connection reset" "tenant:1 x"',
+      variants,
+    );
+
+    expect(search).toBe('service:"auth api" connection reset tenant:1 x');
+  });
+
   it('drops a known key with nothing after the colon', () => {
     const { filters, search } = parseFilterQuery('level: timeout', variants);
 

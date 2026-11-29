@@ -161,7 +161,12 @@ export function useQueryBar({
       }, []);
     }
 
-    const matches = fields.reduce<Suggestion[]>((acc, field) => {
+    // Grouped fields list after the ungrouped ones, under their headings;
+    // the sort is stable, so each keeps the order it was given in.
+    const listed = [...fields].sort(
+      (a, b) => Number(Boolean(a.group)) - Number(Boolean(b.group)),
+    );
+    const matches = listed.reduce<Suggestion[]>((acc, field) => {
       if (
         !fieldNeedle ||
         field.label.toLowerCase().includes(fieldNeedle) ||

@@ -269,7 +269,12 @@
     "span": "Span",
     "sameTrace": "Jurnalele acestui trace",
     "level": "Nivel",
-    "search": "Caută în mesaje sau filtrează după level: sau trace:",
+    "search": "Caută în mesaje sau filtrează după level:, trace: sau atribut:valoare",
+    "attributeTypes": {
+      "string": "Text",
+      "number": "Număr",
+      "boolean": "Boolean"
+    },
     "volume": "Jurnale în timp, pe niveluri",
     "count": "{count, plural, one {# jurnal} few {# jurnale} other {# de jurnale}}",
     "levels": {

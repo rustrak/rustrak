@@ -49,6 +49,7 @@ pub mod plugins;
 pub mod protocol;
 pub mod routes;
 pub mod scheduler;
+pub(crate) mod search;
 pub mod services;
 pub mod telemetry;
 pub mod workers;

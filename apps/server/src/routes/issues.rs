@@ -83,12 +83,14 @@ pub struct ListIssuesQuery {
     #[serde(default)]
     pub q: Option<String>,
 
-    /// Only issues seen in this environment, with that environment's first
-    /// and last seen, event count, users and trend.
+    /// Only issues seen in one of these environments, comma-separated, with
+    /// their first and last seen, event count, users and trend there (added
+    /// up across them).
     #[serde(default)]
     pub environment: Option<String>,
 
-    /// Only issues that had an event in this release.
+    /// Only issues that had an event in one of these releases,
+    /// comma-separated.
     #[serde(default)]
     pub release: Option<String>,
 

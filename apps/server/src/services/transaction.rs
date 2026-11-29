@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Row};
 use uuid::Uuid;
 
-use crate::db::dialect::{like_pattern, since_utc};
+use crate::db::dialect::{in_list, json_list, like_pattern, push_in_list, since_utc};
 use crate::db::payload::Stored;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
@@ -109,12 +109,20 @@ impl TransactionFilters {
             ("transaction_name", &self.name),
             ("op", &self.op),
             ("status", &self.status),
-            ("environment", &self.environment),
-            ("release", &self.release),
         ] {
             if let Some(value) = value {
                 qb.push(format!(" AND {column} = "))
                     .push_bind(value.clone());
+            }
+        }
+        // Several, comma-separated, are any of them.
+        for (column, value) in [
+            ("environment", &self.environment),
+            ("release", &self.release),
+        ] {
+            if let Some(list) = json_list(value.as_deref()) {
+                qb.push(" AND ");
+                push_in_list(qb, column, list);
             }
         }
         qb.push(" AND ")
@@ -555,8 +563,8 @@ impl TransactionService {
         let like = filter.like();
         let row: (i64, f64) = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
-            .bind(filter.environment.as_deref())
-            .bind(filter.environment.as_deref())
+            .bind(filter.environments())
+            .bind(filter.environments())
             .bind(like.as_deref())
             .bind(like.as_deref())
             .fetch_one(pool)
@@ -609,8 +617,8 @@ impl TransactionService {
         let like = filter.like();
         let mut query = sqlx::query(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
-            .bind(filter.environment.as_deref())
-            .bind(filter.environment.as_deref())
+            .bind(filter.environments())
+            .bind(filter.environments())
             .bind(like.as_deref())
             .bind(like.as_deref());
         if let Some((name, op)) = group {
@@ -684,8 +692,8 @@ impl TransactionService {
         let like = filter.like();
         let rows: Vec<(f64,)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
-            .bind(filter.environment.as_deref())
-            .bind(filter.environment.as_deref())
+            .bind(filter.environments())
+            .bind(filter.environments())
             .bind(like.as_deref())
             .bind(like.as_deref())
             .bind(name)
@@ -714,7 +722,8 @@ impl TransactionService {
             "SELECT timestamp, duration_ms, status FROM transactions \
              WHERE project_id = $1 AND transaction_name = $2 \
                AND (op = $3 OR (op IS NULL AND $4 IS NULL)) \
-               AND duration_ms IS NOT NULL AND ($5 IS NULL OR environment = $6) AND {}",
+               AND duration_ms IS NOT NULL AND ($5 IS NULL OR {}) AND {}",
+            in_list("environment", 6),
             since_utc("timestamp", period_hours)
         );
         let rows: Vec<(DateTime<Utc>, f64, Option<String>)> =
@@ -723,8 +732,8 @@ impl TransactionService {
                 .bind(name)
                 .bind(op)
                 .bind(op)
-                .bind(environment)
-                .bind(environment)
+                .bind(json_list(environment))
+                .bind(json_list(environment))
                 .fetch_all(pool)
                 .await?;
 
@@ -820,14 +829,20 @@ pub struct StatsFilter {
 }
 
 impl StatsFilter {
-    /// The condition after `project_id = $1`, binding `$2..=$5`: environment
-    /// twice and [`Self::like`] twice.
+    /// The condition after `project_id = $1`, binding `$2..=$5`: the
+    /// environments ([`Self::environments`]) twice and [`Self::like`] twice.
     fn condition(&self) -> String {
         format!(
-            "duration_ms IS NOT NULL AND ($2 IS NULL OR environment = $3) \
+            "duration_ms IS NOT NULL AND ($2 IS NULL OR {}) \
              AND ($4 IS NULL OR LOWER(transaction_name) LIKE $5 ESCAPE '\\') AND {}",
+            in_list("environment", 3),
             since_utc("timestamp", self.period_hours)
         )
+    }
+
+    /// The environments, comma-separated, as the JSON list `in_list` binds.
+    fn environments(&self) -> Option<String> {
+        json_list(self.environment.as_deref())
     }
 
     /// The query as a LIKE pattern, its own `%`, `_` and `\` taken literally.

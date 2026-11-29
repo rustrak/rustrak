@@ -3810,7 +3810,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only issues seen in this environment, with that environment's first\nand last seen, event count, users and trend.",
+            "description": "Only issues seen in one of these environments, comma-separated, with\ntheir first and last seen, event count, users and trend there (added\nup across them).",
             "required": false,
             "schema": {
               "type": [
@@ -3822,7 +3822,7 @@
           {
             "name": "release",
             "in": "query",
-            "description": "Only issues that had an event in this release.",
+            "description": "Only issues that had an event in one of these releases,\ncomma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -6083,7 +6083,7 @@
           {
             "name": "model",
             "in": "query",
-            "description": "Only the traces that called this model (response model, else request).",
+            "description": "Only the traces that called one of these models (response model,\nelse request), comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -6095,7 +6095,7 @@
           {
             "name": "tool",
             "in": "query",
-            "description": "Only the traces that used this tool.",
+            "description": "Only the traces that used one of these tools, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -7004,7 +7004,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only events from this environment. Omit for every environment.",
+            "description": "Only events from one of these environments, comma-separated. Omit for every environment.",
             "required": false,
             "schema": {
               "type": "string"
@@ -7013,7 +7013,7 @@
           {
             "name": "release",
             "in": "query",
-            "description": "Only events from this release. Omit for every release.",
+            "description": "Only events from one of these releases, comma-separated. Omit for every release.",
             "required": false,
             "schema": {
               "type": "string"
@@ -7605,7 +7605,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only issues seen in this environment, with that environment's first\nand last seen, event count, users and trend.",
+            "description": "Only issues seen in one of these environments, comma-separated, with\ntheir first and last seen, event count, users and trend there (added\nup across them).",
             "required": false,
             "schema": {
               "type": [
@@ -7617,7 +7617,7 @@
           {
             "name": "release",
             "in": "query",
-            "description": "Only issues that had an event in this release.",
+            "description": "Only issues that had an event in one of these releases,\ncomma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -9945,7 +9945,7 @@
           {
             "name": "query",
             "in": "query",
-            "description": "Only the logs whose message contains this, ignoring case.",
+            "description": "Only the logs whose message contains this, ignoring case. A\n`key:value` term filters on the attribute `key`, as Sentry's search\ndoes: `service:payment-api`, `module:\"user auth\"`, one of several\nwith `service:[a,b]` or `service:a,b`, and a number with\n`tenant_id:>1000` (`>=`, `<`, `<=`) or `tenant_id:100..500`. Several\nterms all hold.",
             "required": false,
             "schema": {
               "type": [
@@ -10102,6 +10102,147 @@
         ]
       }
     },
+    "/api/projects/{project_id}/logs/attributes": {
+      "get": {
+        "tags": [
+          "Logs"
+        ],
+        "summary": "Lists the attributes a project's recent logs carry, each with its type,\nfor the search to offer as filters.",
+        "operationId": "logs.attributes",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attribute keys with their types, sorted by key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LogAttribute"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/logs/attributes/{key}/values": {
+      "get": {
+        "tags": [
+          "Logs"
+        ],
+        "summary": "Lists the values a string attribute takes in a project's recent logs,\nthe most common first.",
+        "operationId": "logs.attributeValues",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Attribute key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The attribute's values, most common first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid attribute key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/api/projects/{project_id}/logs/volume": {
       "get": {
         "tags": [
@@ -10159,7 +10300,7 @@
           {
             "name": "query",
             "in": "query",
-            "description": "Only the logs whose message contains this, ignoring case.",
+            "description": "Only the logs whose message contains this, ignoring case. A\n`key:value` term filters on the attribute `key`, as Sentry's search\ndoes: `service:payment-api`, `module:\"user auth\"`, one of several\nwith `service:[a,b]` or `service:a,b`, and a number with\n`tenant_id:>1000` (`>=`, `<`, `<=`) or `tenant_id:100..500`. Several\nterms all hold.",
             "required": false,
             "schema": {
               "type": [
@@ -11360,7 +11501,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only the releases seen in this environment, and count only it",
+            "description": "Only the releases seen in one of these environments, comma-separated, and count only them",
             "required": false,
             "schema": {
               "type": "string"
@@ -11607,7 +11748,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Count only this environment",
+            "description": "Count only these environments, comma-separated",
             "required": false,
             "schema": {
               "type": "string"
@@ -11924,7 +12065,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only sessions from this environment. Omit for every environment.",
+            "description": "Only sessions from one of these environments, comma-separated. Omit for every environment.",
             "required": false,
             "schema": {
               "type": "string"
@@ -11933,7 +12074,7 @@
           {
             "name": "release",
             "in": "query",
-            "description": "Only sessions from this release. Omit for every release.",
+            "description": "Only sessions from one of these releases, comma-separated. Omit for every release.",
             "required": false,
             "schema": {
               "type": "string"
@@ -12005,7 +12146,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only sessions from this environment. Omit for every environment.",
+            "description": "Only sessions from one of these environments, comma-separated. Omit for every environment.",
             "required": false,
             "schema": {
               "type": "string"
@@ -12014,7 +12155,7 @@
           {
             "name": "release",
             "in": "query",
-            "description": "Only sessions from this release. Omit for every release.",
+            "description": "Only sessions from one of these releases, comma-separated. Omit for every release.",
             "required": false,
             "schema": {
               "type": "string"
@@ -12521,7 +12662,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only events, and issues seen, in this environment. Omit for every environment.",
+            "description": "Only events, and issues seen, in one of these environments, comma-separated. Omit for every environment.",
             "required": false,
             "schema": {
               "type": "string"
@@ -12530,7 +12671,7 @@
           {
             "name": "release",
             "in": "query",
-            "description": "Only events, and issues seen, in this release. Omit for every release.",
+            "description": "Only events, and issues seen, in one of these releases, comma-separated. Omit for every release.",
             "required": false,
             "schema": {
               "type": "string"
@@ -12642,7 +12783,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Filter by environment.",
+            "description": "Filter by environment: one of these, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -12654,7 +12795,7 @@
           {
             "name": "release",
             "in": "query",
-            "description": "Filter by release.",
+            "description": "Filter by release: one of these, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -12884,7 +13025,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only this environment.",
+            "description": "Only these environments, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -13112,7 +13253,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only this environment.",
+            "description": "Only these environments, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -13215,7 +13356,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only this environment.",
+            "description": "Only these environments, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -22096,6 +22237,31 @@
             "type": "string"
           }
         }
+      },
+      "LogAttribute": {
+        "type": "object",
+        "description": "One attribute key a project's logs carry, and its type.",
+        "required": [
+          "key",
+          "type"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/LogAttributeType"
+          }
+        }
+      },
+      "LogAttributeType": {
+        "type": "string",
+        "description": "An attribute's type as Sentry's search groups them: `integer` and\n`double` are both `number`.",
+        "enum": [
+          "string",
+          "number",
+          "boolean"
+        ]
       },
       "LogResponse": {
         "type": "object",

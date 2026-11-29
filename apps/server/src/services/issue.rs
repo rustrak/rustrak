@@ -1,7 +1,9 @@
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-use crate::db::dialect::{bucket, compare_utc, epoch, json_member, push_compare_utc, since};
+use crate::db::dialect::{
+    bucket, compare_utc, epoch, in_list, json_member, push_compare_utc, push_in_list, since,
+};
 use crate::db::payload::{self, Column, Decompress};
 use crate::db::{Db, DbPool};
 use crate::error::{AppError, AppResult};
@@ -366,16 +368,19 @@ impl IssueService {
         // environment's first/last seen and count (Sentry's
         // `GroupEnvironment` and `__seen_stats_impl`). The rows read as
         // `issues`, so every clause below applies unchanged.
-        let env_param = scope.environment.map(|env| {
-            binds.push(env.to_string());
+        // In several, an issue is listed once with its numbers added up
+        // across them.
+        let env_param = scope.environments().map(|envs| {
+            binds.push(envs);
             binds.len()
         });
         let source = match env_param {
             Some(n) => format!(
                 "(SELECT {ENV_SCOPED_COLUMNS} FROM issues i \
                  JOIN issue_environments e ON e.issue_id = i.id \
-                 WHERE {} AND e.environment = ${n}) AS issues",
-                project_clause("e.project_id", projects)
+                 WHERE {} AND {} GROUP BY i.id) AS issues",
+                project_clause("e.project_id", projects),
+                in_list("e.environment", n)
             ),
             None => "issues".to_string(),
         };
@@ -414,17 +419,17 @@ impl IssueService {
         // In a release, only the issues that had an event in it -- in the
         // environment too when there is one: an issue seen in production on
         // 1.0 and in staging on 2.0 was never in production on 2.0.
-        let release_clause = match scope.release {
-            Some(release) => {
-                binds.push(release.to_string());
+        let release_clause = match scope.releases() {
+            Some(releases) => {
+                binds.push(releases);
                 let env_clause = env_param
-                    .map(|n| format!(" AND environment = ${n}"))
+                    .map(|n| format!(" AND {}", in_list("environment", n)))
                     .unwrap_or_default();
                 format!(
                     "AND id IN (SELECT issue_id FROM events \
-                     WHERE {} AND release = ${}{env_clause})",
+                     WHERE {} AND {}{env_clause})",
                     project_clause("project_id", projects),
-                    binds.len()
+                    in_list("release", binds.len())
                 )
             }
             None => String::new(),
@@ -1511,13 +1516,13 @@ impl IssueService {
             }
             qb.push(") AND ");
             push_compare_utc(&mut qb, "ingested_at", ">=", start_dt);
-            if let Some(env) = scope.environment {
-                qb.push(" AND environment = ");
-                qb.push_bind(env);
+            if let Some(envs) = scope.environments() {
+                qb.push(" AND ");
+                push_in_list(&mut qb, "environment", envs);
             }
-            if let Some(release) = scope.release {
-                qb.push(" AND release = ");
-                qb.push_bind(release);
+            if let Some(releases) = scope.releases() {
+                qb.push(" AND ");
+                push_in_list(&mut qb, "release", releases);
             }
             qb.push(group_by);
             qb
@@ -1730,10 +1735,12 @@ impl IssueService {
     }
 }
 
-/// An issue's columns with first/last seen and count taken from its row in
-/// `issue_environments` (`e`) instead of its own (`i`).
+/// An issue's columns with first/last seen and count taken from its rows in
+/// `issue_environments` (`e`) instead of its own (`i`): the earliest, the
+/// latest and the sum over the environments asked for, grouped by `i.id`.
 const ENV_SCOPED_COLUMNS: &str = "i.id, i.project_id, i.digest_order, i.numeric_id, \
-    e.first_seen, e.last_seen, e.event_count AS digested_event_count, i.stored_event_count, \
+    MIN(e.first_seen) AS first_seen, MAX(e.last_seen) AS last_seen, \
+    CAST(SUM(e.event_count) AS INTEGER) AS digested_event_count, i.stored_event_count, \
     i.calculated_type, i.calculated_value, i.\"transaction\", i.last_frame_filename, \
     i.last_frame_module, i.last_frame_function, i.level, i.platform, i.status, i.substatus, \
     i.priority, i.priority_locked_at, i.culprit, i.logger, i.status_details, i.assigned_to, \
