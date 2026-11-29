@@ -2335,6 +2335,83 @@ export type ProjectStorage = {
 export type ProviderType = 'webhook' | 'email' | 'slack' | 'custom_webhook';
 
 /**
+ * One run of a query: the query as it ran, how long it took, and the
+ * transaction it ran in (none for a span sent on its own).
+ */
+export type QueryCall = {
+    description: string;
+    duration_ms: number;
+    timestamp: string;
+    transaction_id: string | null;
+    transaction_name: string | null;
+};
+
+/**
+ * One query shape over a window: its figures, its trend, where it runs and
+ * its slowest calls.
+ */
+export type QueryDetailResponse = {
+    avg_ms: number;
+    count: number;
+    group: string;
+    p95_ms: number;
+    /**
+     * Every bucket of the window, oldest first. `failures` counts spans
+     * whose status is a failure.
+     */
+    series: Array<TransactionTimeseriesPoint>;
+    shape: string;
+    /**
+     * Its slowest calls, the slowest first; ten at most.
+     */
+    slowest: Array<QueryCall>;
+    total_ms: number;
+    /**
+     * The endpoints and jobs it runs in, the most time it takes there
+     * first; ten at most.
+     */
+    transactions: Array<QueryTransaction>;
+};
+
+/**
+ * One query shape's figures over a window: the database spans whose query
+ * reduces to it.
+ */
+export type QueryStatsResponse = {
+    avg_ms: number;
+    /**
+     * How many times it ran.
+     */
+    count: number;
+    /**
+     * The shape's id, 16 hex characters.
+     */
+    group: string;
+    /**
+     * The query with its values, comments and layout taken out.
+     */
+    shape: string;
+    /**
+     * Its share, 0 to 1, of the time every query in the same read takes.
+     */
+    time_share: number;
+    /**
+     * Every run's duration added up.
+     */
+    total_ms: number;
+};
+
+/**
+ * An endpoint or job a query runs in, and what the query costs there.
+ */
+export type QueryTransaction = {
+    count: number;
+    op: string | null;
+    total_ms: number;
+    transaction_name: string;
+};
+
+/**
  * The server's per-project event limits (`MAX_EVENTS_PER_PROJECT_*`).
  */
 export type RateLimitsResponse = {
@@ -3285,6 +3362,42 @@ export type TestIntegrationBody = {
     routing_override?: {
         [key: string]: unknown;
     } | null;
+};
+
+/**
+ * Where one endpoint's time goes, averaged per call over its latest calls
+ * in a window: each category is the time its spans cover, overlaps counted
+ * once, and the app's own code is the rest of the call.
+ */
+export type TimeBreakdownResponse = {
+    /**
+     * The rest of the call: the app's own code, and spans of no category.
+     */
+    app_ms: number;
+    /**
+     * Their average duration, which the parts add up to.
+     */
+    avg_ms: number;
+    /**
+     * `cache.*` spans.
+     */
+    cache_ms: number;
+    /**
+     * `db` and `db.*` spans.
+     */
+    db_ms: number;
+    /**
+     * Outgoing `http.*` spans.
+     */
+    http_ms: number;
+    /**
+     * How many calls the averages are over: the latest, 500 at most.
+     */
+    sampled: number;
+    /**
+     * `template.*` and `view.*` spans.
+     */
+    template_ms: number;
 };
 
 /**
@@ -10297,6 +10410,138 @@ export type TransactionsGetOverviewResponses = {
 
 export type TransactionsGetOverviewResponse = TransactionsGetOverviewResponses[keyof TransactionsGetOverviewResponses];
 
+export type TransactionsListQueriesData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query?: {
+        /**
+         * Page number (1-indexed, default: 1)
+         */
+        page?: number;
+        /**
+         * Items per page (default: 20, max: 100)
+         */
+        per_page?: number;
+        /**
+         * Only this environment.
+         */
+        environment?: string | null;
+        /**
+         * Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
+         * if absent.
+         */
+        period?: string | null;
+        /**
+         * Only the queries whose shape contains this, ignoring case.
+         */
+        query?: string | null;
+    };
+    url: '/api/projects/{project_id}/transactions/queries';
+};
+
+export type TransactionsListQueriesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type TransactionsListQueriesError = TransactionsListQueriesErrors[keyof TransactionsListQueriesErrors];
+
+export type TransactionsListQueriesResponses = {
+    /**
+     * Offset-based paginated response wrapper
+     */
+    200: {
+        items: Array<{
+            avg_ms: number;
+            /**
+             * How many times it ran.
+             */
+            count: number;
+            /**
+             * The shape's id, 16 hex characters.
+             */
+            group: string;
+            /**
+             * The query with its values, comments and layout taken out.
+             */
+            shape: string;
+            /**
+             * Its share, 0 to 1, of the time every query in the same read takes.
+             */
+            time_share: number;
+            /**
+             * Every run's duration added up.
+             */
+            total_ms: number;
+        }>;
+        page: number;
+        per_page: number;
+        total_count: number;
+        total_pages: number;
+    };
+};
+
+export type TransactionsListQueriesResponse = TransactionsListQueriesResponses[keyof TransactionsListQueriesResponses];
+
+export type TransactionsGetQueryData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+        /**
+         * The query shape's group, 16 hex characters
+         */
+        group: string;
+    };
+    query?: {
+        /**
+         * Only this environment.
+         */
+        environment?: string | null;
+        /**
+         * Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
+         * if absent.
+         */
+        period?: string | null;
+    };
+    url: '/api/projects/{project_id}/transactions/queries/{group}';
+};
+
+export type TransactionsGetQueryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Query not found
+     */
+    404: ErrorResponse;
+};
+
+export type TransactionsGetQueryError = TransactionsGetQueryErrors[keyof TransactionsGetQueryErrors];
+
+export type TransactionsGetQueryResponses = {
+    /**
+     * The query's figures, trend, endpoints and slowest calls
+     */
+    200: QueryDetailResponse;
+};
+
+export type TransactionsGetQueryResponse = TransactionsGetQueryResponses[keyof TransactionsGetQueryResponses];
+
 export type TransactionsGetStatsData = {
     body?: never;
     path: {
@@ -10444,6 +10689,58 @@ export type TransactionsGetStatGroupResponses = {
 };
 
 export type TransactionsGetStatGroupResponse = TransactionsGetStatGroupResponses[keyof TransactionsGetStatGroupResponses];
+
+export type TransactionsGetStatGroupBreakdownData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query: {
+        /**
+         * Exact transaction name of the group.
+         */
+        name: string;
+        /**
+         * Trace operation of the group (omit for groups with no op).
+         */
+        op?: string | null;
+        /**
+         * Only this environment.
+         */
+        environment?: string | null;
+        /**
+         * Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
+         * if absent.
+         */
+        period?: string | null;
+    };
+    url: '/api/projects/{project_id}/transactions/stats/group/breakdown';
+};
+
+export type TransactionsGetStatGroupBreakdownErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type TransactionsGetStatGroupBreakdownError = TransactionsGetStatGroupBreakdownErrors[keyof TransactionsGetStatGroupBreakdownErrors];
+
+export type TransactionsGetStatGroupBreakdownResponses = {
+    /**
+     * Where the endpoint's time goes, per call
+     */
+    200: TimeBreakdownResponse;
+};
+
+export type TransactionsGetStatGroupBreakdownResponse = TransactionsGetStatGroupBreakdownResponses[keyof TransactionsGetStatGroupBreakdownResponses];
 
 export type TransactionsGetStatGroupTimeseriesData = {
     body?: never;

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Row};
@@ -9,8 +9,9 @@ use crate::db::payload::Stored;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    OverviewFigures, SpanResponse, TransactionDetailResponse, TransactionOverviewResponse,
-    TransactionResponse, TransactionStatsResponse, TransactionTimeseriesPoint,
+    OverviewFigures, SpanResponse, TimeBreakdownResponse, TransactionDetailResponse,
+    TransactionOverviewResponse, TransactionResponse, TransactionStatsResponse,
+    TransactionTimeseriesPoint,
 };
 use crate::services::scope::bucket_hours;
 use crate::services::span::{span_data, span_object};
@@ -745,9 +746,93 @@ impl TransactionService {
         Ok(series(&rows, period_hours, now))
     }
 
+    /// Where one endpoint's time goes over its latest calls in the window
+    /// (see [`TimeBreakdownResponse`]).
+    pub async fn breakdown(
+        pool: &DbPool,
+        project_id: i32,
+        name: &str,
+        op: Option<&str>,
+        filter: &StatsFilter,
+    ) -> AppResult<TimeBreakdownResponse> {
+        let sql = format!(
+            "SELECT id, start_timestamp, timestamp FROM transactions \
+             WHERE project_id = $1 AND {} \
+               AND transaction_name = $6 AND (op = $7 OR (op IS NULL AND $8 IS NULL)) \
+             ORDER BY timestamp DESC LIMIT $9",
+            filter.condition()
+        );
+        let calls: Vec<(Uuid, DateTime<Utc>, DateTime<Utc>)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+                .bind(project_id)
+                .bind(filter.environment.as_deref())
+                .bind(filter.environment.as_deref())
+                .bind(None::<String>)
+                .bind(None::<String>)
+                .bind(name)
+                .bind(op)
+                .bind(op)
+                .bind(BREAKDOWN_SAMPLE)
+                .fetch_all(pool)
+                .await?;
+        if calls.is_empty() {
+            return Ok(TimeBreakdownResponse::default());
+        }
+
+        let mut query = QueryBuilder::new(
+            "SELECT transaction_id, op, start_timestamp, timestamp FROM spans \
+             WHERE start_timestamp IS NOT NULL AND timestamp IS NOT NULL \
+               AND transaction_id IN (",
+        );
+        let mut ids = query.separated(", ");
+        for (id, ..) in &calls {
+            ids.push_bind(*id);
+        }
+        query.push(")");
+        type TimedSpan = (Uuid, Option<String>, DateTime<Utc>, DateTime<Utc>);
+        let spans: Vec<TimedSpan> = query.build_query_as().fetch_all(pool).await?;
+        let mut by_call: HashMap<Uuid, Vec<(usize, i64, i64)>> = HashMap::new();
+        for (id, op, start, end) in spans {
+            if let Some(category) = span_category(op.as_deref()) {
+                by_call.entry(id).or_default().push((
+                    category,
+                    start.timestamp_micros(),
+                    end.timestamp_micros(),
+                ));
+            }
+        }
+
+        // Microseconds per category, then all of them together.
+        // The duration in the same microseconds, so the parts add up to it.
+        let mut sums = [0i64; 5];
+        let mut total = 0i64;
+        for (id, start, end) in &calls {
+            let (start, end) = (start.timestamp_micros(), end.timestamp_micros());
+            let spans = by_call.remove(id).unwrap_or_default();
+            let clamp = |s: &(usize, i64, i64)| (s.1.max(start), s.2.min(end));
+            for (category, sum) in sums.iter_mut().enumerate().take(4) {
+                *sum += covered(spans.iter().filter(|s| s.0 == category).map(clamp));
+            }
+            sums[4] += covered(spans.iter().map(clamp));
+            total += end - start;
+        }
+        let n = calls.len() as f64;
+        let avg = |micros: i64| micros as f64 / 1000.0 / n;
+        let avg_ms = avg(total);
+        Ok(TimeBreakdownResponse {
+            sampled: calls.len() as i64,
+            avg_ms,
+            db_ms: avg(sums[0]),
+            http_ms: avg(sums[1]),
+            cache_ms: avg(sums[2]),
+            template_ms: avg(sums[3]),
+            app_ms: (avg_ms - avg(sums[4])).max(0.0),
+        })
+    }
+
     /// The whole project over the filter's window, against the window of
     /// the same length just before it, and the window's trend.
-    // ponytail: reads every sample of both windows and sums them here, as
+    // Reads every sample of both windows and sums them here, as
     // group_timeseries does; aggregate in SQL if a project's window ever
     // holds millions of transactions.
     pub async fn overview(
@@ -784,11 +869,15 @@ impl TransactionService {
 
 /// A transaction as the trends read it: when it ended, how long it took
 /// and its trace status.
-type Sample = (DateTime<Utc>, f64, Option<String>);
+pub(crate) type Sample = (DateTime<Utc>, f64, Option<String>);
 
 /// Samples bucket by bucket over the last `period_hours`, every bucket
 /// present, oldest first: how many ran and failed, and their p50 and p95.
-fn series(rows: &[Sample], period_hours: i64, now: i64) -> Vec<TransactionTimeseriesPoint> {
+pub(crate) fn series(
+    rows: &[Sample],
+    period_hours: i64,
+    now: i64,
+) -> Vec<TransactionTimeseriesPoint> {
     let interval = bucket_hours(period_hours) * 3600;
     let align = |ts: i64| ts.div_euclid(interval) * interval;
     let mut buckets: BTreeMap<i64, (Vec<f64>, i64)> = BTreeMap::new();
@@ -820,6 +909,48 @@ fn series(rows: &[Sample], period_hours: i64, now: i64) -> Vec<TransactionTimese
             }
         })
         .collect()
+}
+
+/// The latest calls a breakdown is read from: enough for a steady average,
+/// few enough that their spans are read in one go.
+const BREAKDOWN_SAMPLE: i64 = 500;
+
+/// A span's breakdown category by its op: database, outgoing HTTP, cache,
+/// templates; `None` for the rest, which counts as the app's own time.
+fn span_category(op: Option<&str>) -> Option<usize> {
+    let op = op?;
+    let is = |prefix: &str| op == prefix || op.starts_with(&format!("{prefix}."));
+    if is("db") {
+        Some(0)
+    } else if is("http") && op != "http.server" {
+        Some(1)
+    } else if is("cache") {
+        Some(2)
+    } else if is("template") || is("view") {
+        Some(3)
+    } else {
+        None
+    }
+}
+
+/// How long a set of intervals covers, overlaps counted once.
+fn covered(intervals: impl Iterator<Item = (i64, i64)>) -> i64 {
+    let mut intervals: Vec<_> = intervals.filter(|(s, e)| e > s).collect();
+    intervals.sort_unstable();
+    let mut total = 0;
+    let mut current: Option<(i64, i64)> = None;
+    for (s, e) in intervals {
+        match current {
+            Some((cs, ce)) if s <= ce => current = Some((cs, ce.max(e))),
+            _ => {
+                if let Some((cs, ce)) = current {
+                    total += ce - cs;
+                }
+                current = Some((s, e));
+            }
+        }
+    }
+    total + current.map_or(0, |(s, e)| e - s)
 }
 
 /// The figures of a window's samples.

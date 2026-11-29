@@ -1,0 +1,201 @@
+//! A database span's query reduced to its shape, so the same query run with
+//! other values groups as one, as Sentry's Queries module groups them.
+
+use rustrak::services::query_shape::{group_of, shape};
+
+fn s(sql: &str) -> String {
+    shape(sql, None).unwrap_or_default()
+}
+
+fn mysql(sql: &str) -> String {
+    shape(sql, Some("mysql")).unwrap_or_default()
+}
+
+#[test]
+fn literals_become_placeholders() {
+    assert_eq!(
+        s("SELECT * FROM users WHERE id = 42 AND name = 'bob' AND active = true"),
+        "SELECT * FROM users WHERE id = %s AND name = %s AND active = %s"
+    );
+}
+
+#[test]
+fn every_placeholder_style_reads_the_same() {
+    for sql in [
+        "SELECT * FROM users WHERE id = %s",
+        "SELECT * FROM users WHERE id = $1",
+        "SELECT * FROM users WHERE id = ?",
+        "SELECT * FROM users WHERE id = :id",
+    ] {
+        assert_eq!(s(sql), "SELECT * FROM users WHERE id = %s", "{sql}");
+    }
+}
+
+#[test]
+fn a_list_of_values_collapses_to_one() {
+    assert_eq!(
+        s("SELECT count() FROM t WHERE a IN (%s, %s) AND b IN ($1, $2, $3)"),
+        "SELECT count() FROM t WHERE a IN (%s) AND b IN (%s)"
+    );
+    assert_eq!(
+        s("SELECT count() FROM t WHERE id IN (100, 101, 102)"),
+        "SELECT count() FROM t WHERE id IN (%s)"
+    );
+    assert_eq!(
+        s("INSERT INTO t (a, b) VALUES (1, 'x'), (2, 'y')"),
+        "INSERT INTO t (..) VALUES (%s)"
+    );
+}
+
+#[test]
+fn comments_and_extra_whitespace_go() {
+    assert_eq!(
+        s("/* controller:orders */ SELECT *\n  FROM   orders -- by id\n WHERE id = 1"),
+        "SELECT * FROM orders WHERE id = %s"
+    );
+}
+
+#[test]
+fn quoted_and_qualified_names_are_bare_and_column_lists_collapse() {
+    assert_eq!(
+        s(r#"SELECT "users"."id", "users"."name" FROM "users" WHERE "users"."id" = $1"#),
+        "SELECT .. FROM users WHERE id = %s"
+    );
+}
+
+#[test]
+fn hex_and_uuids_are_values() {
+    assert_eq!(
+        s("SELECT * FROM files WHERE checksum = 0xDEADBEEF AND saved > {ts '2026-01-02 03:04:05'}"),
+        "SELECT * FROM files WHERE checksum = %s AND saved > %s"
+    );
+    assert_eq!(
+        s("DELETE FROM sessions WHERE id = 25670916-0893-11Ef-951c-d6111b55c015"),
+        "DELETE FROM sessions WHERE id = %s"
+    );
+}
+
+/// Sentry's Queries module lists every database query, transaction control
+/// included, each by its shape.
+#[test]
+fn every_statement_has_a_shape_a_savepoint_by_its_kind_only() {
+    assert_eq!(s("BEGIN"), "BEGIN");
+    assert_eq!(s("SAVEPOINT sp_7f3a"), "SAVEPOINT %s");
+    assert_eq!(s(r#"RELEASE SAVEPOINT "sp_7f3a""#), "RELEASE SAVEPOINT %s");
+    assert_eq!(s("ROLLBACK TO SAVEPOINT sp_91"), "ROLLBACK TO SAVEPOINT %s");
+    assert_eq!(shape("  ", None), None);
+}
+
+#[test]
+fn keywords_read_the_same_in_any_case() {
+    assert_eq!(
+        s("select id from users where name in ('a', 'b') order by id"),
+        "SELECT id FROM users WHERE name IN (%s) ORDER BY id"
+    );
+}
+
+#[test]
+fn quotes_and_dashes_inside_a_string_are_part_of_it() {
+    assert_eq!(
+        s(r"SELECT * FROM notes WHERE body = 'don\'t' AND tag = '--x' AND n = 'it''s'"),
+        "SELECT * FROM notes WHERE body = %s AND tag = %s AND n = %s"
+    );
+    // A string cut short by the SDK still ends as a value.
+    assert_eq!(
+        s("SELECT * FROM notes WHERE body = 'cut sh"),
+        "SELECT * FROM notes WHERE body = %s"
+    );
+}
+
+#[test]
+fn a_negative_number_is_a_value() {
+    assert_eq!(
+        s("SELECT * FROM readings WHERE celsius > -12.5 AND delta = -3"),
+        "SELECT * FROM readings WHERE celsius > %s AND delta = %s"
+    );
+}
+
+#[test]
+fn mysql_reads_double_quotes_as_strings_and_hash_as_a_comment() {
+    assert_eq!(
+        mysql("DELETE FROM carts # stale\nWHERE owner = \"ana\""),
+        "DELETE FROM carts WHERE owner = %s"
+    );
+}
+
+#[test]
+fn the_columns_an_update_sets_collapse() {
+    assert_eq!(
+        s("UPDATE users SET name = 'x', email = 'y' WHERE id = 1"),
+        "UPDATE users SET .. WHERE id = %s"
+    );
+}
+
+#[test]
+fn runs_of_columns_collapse_around_expressions() {
+    assert_eq!(
+        s("SELECT a, b, count(*) AS n, c, d FROM t GROUP BY a"),
+        "SELECT .., count(*) AS n, .. FROM t GROUP BY a"
+    );
+    assert_eq!(s("SELECT orders.* FROM orders"), "SELECT * FROM orders");
+}
+
+#[test]
+fn a_cast_is_not_a_placeholder() {
+    assert_eq!(
+        s("SELECT * FROM events WHERE id = $1::uuid"),
+        "SELECT * FROM events WHERE id = %s"
+    );
+}
+
+#[test]
+fn the_same_shape_is_the_same_group_and_another_is_not() {
+    let a = group_of(&s("SELECT * FROM users WHERE id = 1"));
+    let b = group_of(&s("SELECT * FROM users WHERE id = 2"));
+    let c = group_of(&s("SELECT * FROM orders WHERE id = 1"));
+    assert_eq!(a, b);
+    assert_ne!(a, c);
+}
+
+#[test]
+fn a_trailing_semicolon_is_not_part_of_the_shape() {
+    assert_eq!(
+        s("SELECT * FROM t WHERE id = 1;"),
+        "SELECT * FROM t WHERE id = %s"
+    );
+}
+
+/// Django names a server-side cursor per call (`.iterator()` on Postgres).
+#[test]
+fn a_cursors_name_is_a_value() {
+    assert_eq!(
+        s(r#"DECLARE "_django_curs_1_sync_3" NO SCROLL CURSOR WITH HOLD FOR SELECT * FROM t"#),
+        "DECLARE %s NO SCROLL CURSOR WITH HOLD FOR SELECT * FROM t"
+    );
+    assert_eq!(
+        s(r#"FETCH FORWARD 2000 FROM "_django_curs_1_sync_3""#),
+        "FETCH FORWARD %s FROM %s"
+    );
+    assert_eq!(s(r#"CLOSE "_django_curs_1_sync_3""#), "CLOSE %s");
+}
+
+#[test]
+fn an_insert_keeps_its_column_list_whole() {
+    assert_eq!(
+        s("INSERT INTO a (b, c, d, e) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING"),
+        "INSERT INTO a (..) VALUES (%s) ON CONFLICT DO NOTHING"
+    );
+}
+
+/// As Sentry: one column set is kept, so is a list with an expression in it.
+#[test]
+fn an_update_collapses_only_a_plain_list_of_columns() {
+    assert_eq!(
+        s("UPDATE users SET name = $1 WHERE id = $2"),
+        "UPDATE users SET name = %s WHERE id = %s"
+    );
+    assert_eq!(
+        s("UPDATE t SET a = 1, b = b + 1 WHERE id = 2"),
+        "UPDATE t SET a = %s, b = b + %s WHERE id = %s"
+    );
+}

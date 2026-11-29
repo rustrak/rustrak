@@ -198,6 +198,7 @@ impl TransactionProcessor {
                     parent_span_id: parent_span_id.clone(),
                     description: Some(transaction_name.clone()),
                     description_id: None,
+                    query_shape: None,
                     status: status.clone(),
                     // The root is its own segment.
                     segment_id: Some(root_span_id.clone()),

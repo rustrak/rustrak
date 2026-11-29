@@ -25,6 +25,8 @@ pub mod notification;
 pub mod oauth;
 pub mod project;
 pub mod project_deletion;
+pub mod queries;
+pub mod query_shape;
 pub mod rate_limit;
 pub mod release;
 pub mod resolution;

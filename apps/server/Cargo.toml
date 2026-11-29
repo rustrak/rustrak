@@ -89,6 +89,7 @@ bytes = "1.12.2"
 
 
 # Hashing (for grouping key hash)
+regex = "1.13.1"
 sha2 = "0.11.1"
 
 # Plugins: the manifest's version ranges.

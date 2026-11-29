@@ -632,11 +632,14 @@ Every method, grouped as it hangs off the client.
 |---|---|---|
 | `transactions.get({ path })` | `GET /api/projects/{project_id}/transactions/{transaction_id}` | Returns a single transaction with its full Sentry payload (spans, contexts, measurements, tags) for the performance detail view. |
 | `transactions.getOverview({ path, query? })` | `GET /api/projects/{project_id}/transactions/overview` | Returns how the project is doing over a window: calls, failure rate, p50 and p95 against the window of the same length just before it, and the window's trend bucket by bucket. |
+| `transactions.getQuery({ path, query? })` | `GET /api/projects/{project_id}/transactions/queries/{group}` | Returns one query shape over a window: how often it ran, its average and p95, its trend, the endpoints and jobs it runs in and its slowest calls. |
 | `transactions.getSpans({ path })` | `GET /api/projects/{project_id}/transactions/{transaction_id}/spans` | Returns the indexed spans extracted from a transaction, ordered for the waterfall view (by start_timestamp ascending). |
 | `transactions.getStatGroup({ path, query })` | `GET /api/projects/{project_id}/transactions/stats/group` | Returns the aggregate stats for a single transaction group — a direct lookup so the summary header works regardless of how many groups the project has. |
+| `transactions.getStatGroupBreakdown({ path, query })` | `GET /api/projects/{project_id}/transactions/stats/group/breakdown` | Returns where one endpoint's time goes, averaged per call over its latest calls in the window: database, outgoing HTTP, cache, templates and the app's own code. |
 | `transactions.getStatGroupTimeseries({ path, query })` | `GET /api/projects/{project_id}/transactions/stats/group/timeseries` | Returns one endpoint's trend over the window, every bucket present: how often it ran and failed, and its p50 and p95. |
 | `transactions.getStats({ path, query? })` | `GET /api/projects/{project_id}/transactions/stats` | Returns paginated aggregate performance stats (count, time spent, p50/p95/p99 latency, failure rate) grouped by transaction name + op, the most time spent first unless `sort` asks otherwise. |
 | `transactions.list({ path, query? })` | `GET /api/projects/{project_id}/transactions` | Lists transactions for a project with offset-based pagination (newest or slowest first), over a window of 90 days at most. |
+| `transactions.listQueries({ path, query? })` | `GET /api/projects/{project_id}/transactions/queries` | Lists the database queries of a window grouped by their shape (values, comments and layout taken out), the most time spent in the database first, with how often each ran, its average and its share of that time. |
 
 ### Web Vitals
 

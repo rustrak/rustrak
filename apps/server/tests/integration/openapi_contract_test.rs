@@ -194,8 +194,8 @@ async fn seed(db: &TestDb) -> (Seed, String) {
     let span_row_id = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO spans (id, transaction_id, project_id, span_id, trace_id, op, \
-         start_timestamp, timestamp, duration_ms, tags, data) \
-         VALUES ($1, $2, $3, $4, $5, 'db.query', $6, $6, 2.5, $7, $8)",
+         start_timestamp, timestamp, duration_ms, tags, data, query_group) \
+         VALUES ($1, $2, $3, $4, $5, 'db.query', $6, $6, 2.5, $7, $8, $9)",
     )
     .bind(span_row_id)
     .bind(transaction_id)
@@ -205,6 +205,16 @@ async fn seed(db: &TestDb) -> (Seed, String) {
     .bind(now)
     .bind(json!({"k": "v"}))
     .bind(json!({}))
+    .bind(CONTRACT_QUERY_GROUP)
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    // Its query's shape, so the Queries endpoints answer with a row.
+    sqlx::query(
+        "INSERT INTO query_shapes (project_id, query_group, shape) VALUES ($1, $2, 'SELECT %s')",
+    )
+    .bind(project.id)
+    .bind(CONTRACT_QUERY_GROUP)
     .execute(&db.pool)
     .await
     .unwrap();
@@ -283,13 +293,14 @@ fn param_value(name: &str, path: &str, schema: &Value, seed: &Seed) -> String {
         "id" if path.starts_with("/api/projects/") => seed.project_id.to_string(),
         "id" if path.starts_with("/api/tokens/") => seed.token_id.to_string(),
         "id" if path.starts_with("/api/integrations/") => seed.integration_id.to_string(),
-        "name" if path.ends_with("/transactions/stats/group") => "GET%20%2Fcontract".into(),
+        "name" if path.contains("/transactions/stats/group") => "GET%20%2Fcontract".into(),
         "issue_id" if path.starts_with("/api/0/") => seed.issue_numeric_id.to_string(),
         "issue_id" => seed.issue_id.to_string(),
         "event_id" if path.contains("/events/sentry/") => seed.sdk_event_id.simple().to_string(),
         "event_id" => seed.event_row_id.to_string(),
         "transaction_id" => seed.transaction_id.to_string(),
         "span_id" => seed.span_row_id.to_string(),
+        "group" => format!("{:016x}", CONTRACT_QUERY_GROUP),
         "log_id" => seed.log_id.to_string(),
         "rule_id" => seed.rule_id.to_string(),
         "slug" | "conversation_id" => "contract".into(),
@@ -314,6 +325,7 @@ fn param_value(name: &str, path: &str, schema: &Value, seed: &Seed) -> String {
 }
 
 const CONTRACT_RELEASE: &str = "1.0.0";
+const CONTRACT_QUERY_GROUP: i64 = 0x0123_4567_89ab_cdef;
 const CONTRACT_CLIENT: &str = "https://client.example/metadata.json";
 const CONTRACT_REDIRECT: &str = "https://client.example/callback";
 

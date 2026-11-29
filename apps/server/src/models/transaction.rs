@@ -351,6 +351,92 @@ pub struct TransactionStatsResponse {
     pub last_seen: DateTime<Utc>,
 }
 
+/// Where one endpoint's time goes, averaged per call over its latest calls
+/// in a window: each category is the time its spans cover, overlaps counted
+/// once, and the app's own code is the rest of the call.
+#[derive(Debug, Default, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct TimeBreakdownResponse {
+    /// How many calls the averages are over: the latest, 500 at most.
+    pub sampled: i64,
+    /// Their average duration, which the parts add up to.
+    pub avg_ms: f64,
+    /// `db` and `db.*` spans.
+    pub db_ms: f64,
+    /// Outgoing `http.*` spans.
+    pub http_ms: f64,
+    /// `cache.*` spans.
+    pub cache_ms: f64,
+    /// `template.*` and `view.*` spans.
+    pub template_ms: f64,
+    /// The rest of the call: the app's own code, and spans of no category.
+    pub app_ms: f64,
+}
+
+/// One query shape's figures over a window: the database spans whose query
+/// reduces to it.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct QueryStatsResponse {
+    /// The shape's id, 16 hex characters.
+    pub group: String,
+    /// The query with its values, comments and layout taken out.
+    pub shape: String,
+    /// How many times it ran.
+    pub count: i64,
+    pub avg_ms: f64,
+    /// Every run's duration added up.
+    pub total_ms: f64,
+    /// Its share, 0 to 1, of the time every query in the same read takes.
+    pub time_share: f64,
+}
+
+/// One query shape over a window: its figures, its trend, where it runs and
+/// its slowest calls.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct QueryDetailResponse {
+    pub group: String,
+    pub shape: String,
+    pub count: i64,
+    pub avg_ms: f64,
+    pub p95_ms: f64,
+    pub total_ms: f64,
+    /// Every bucket of the window, oldest first. `failures` counts spans
+    /// whose status is a failure.
+    pub series: Vec<TransactionTimeseriesPoint>,
+    /// The endpoints and jobs it runs in, the most time it takes there
+    /// first; ten at most.
+    pub transactions: Vec<QueryTransaction>,
+    /// Its slowest calls, the slowest first; ten at most.
+    pub slowest: Vec<QueryCall>,
+}
+
+/// An endpoint or job a query runs in, and what the query costs there.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct QueryTransaction {
+    pub transaction_name: String,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub op: Option<String>,
+    pub count: i64,
+    pub total_ms: f64,
+}
+
+/// One run of a query: the query as it ran, how long it took, and the
+/// transaction it ran in (none for a span sent on its own).
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct QueryCall {
+    pub description: String,
+    pub duration_ms: f64,
+    pub timestamp: DateTime<Utc>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub transaction_id: Option<uuid::Uuid>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub transaction_name: Option<String>,
+}
+
 /// A window's figures for the whole project, or for its web requests or
 /// jobs only.
 #[derive(Debug, Default, Serialize)]

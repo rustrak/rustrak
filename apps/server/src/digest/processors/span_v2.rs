@@ -167,6 +167,14 @@ impl SpanV2Processor {
                 });
             }
 
+            let op = clamp_opt(op, 128);
+            let query_shape = crate::services::query_shape::of_span(
+                op.as_deref(),
+                entry.name.as_deref(),
+                flat["db.system"]
+                    .as_str()
+                    .or_else(|| flat["db.system.name"].as_str()),
+            );
             rows.push(SpanRow {
                 transaction_id: None,
                 span_id: Some(clamp(&entry.span_id, 32)),
@@ -175,11 +183,12 @@ impl SpanV2Processor {
                 timestamp: Some(timestamp),
                 duration_ms,
                 exclusive_time_ms,
-                op: clamp_opt(op, 128),
+                op,
                 gen_ai,
                 parent_span_id: clamp_opt(entry.parent_span_id, 32),
                 description: entry.name,
                 description_id: None,
+                query_shape,
                 status: clamp_opt(entry.status, 32),
                 segment_id,
                 is_segment: entry.is_segment,
