@@ -140,6 +140,18 @@ describe('formatFilterQuery', () => {
     expect(formatFilterQuery(filters, search, variants)).toBe(input);
   });
 
+  it('keeps the brackets of a text value, which takes no list', () => {
+    const formatted = formatFilterQuery(
+      [{ id: 'release', value: '[candidate]' }],
+      '',
+      variants,
+    );
+
+    expect(parseFilterQuery(formatted, variants).filters).toEqual([
+      { id: 'release', value: '[candidate]' },
+    ]);
+  });
+
   it('quotes a bracketed value, so it reads back as itself and not a list', () => {
     const formatted = formatFilterQuery(
       [{ id: 'level', value: ['[error]'] }],
