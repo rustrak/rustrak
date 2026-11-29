@@ -30,9 +30,10 @@ export function volumeBars(points: LogsVolumeResponse) {
 }
 
 /** A `key:value` term, which the server reads as an attribute filter. */
-// An empty one (`key:[]`, `key:""`) is text to the server, so it stays.
+// An empty one (`key:[]`, `key:""`) is text to the server, so it stays; a
+// quoted value runs to its closing quote, past any `\"` inside.
 const ATTRIBUTE_FILTER =
-  /(^|\s)[A-Za-z0-9_.-]+:(?!(?:\[\]|"")(?:\s|$))("[^"]*"|\S+)(?=\s|$)/g;
+  /(^|\s)[A-Za-z0-9_.-]+:(?!(?:\[\]|"")(?:\s|$))("(?:\\.|[^"\\])*"|\S+)(?=\s|$)/g;
 
 /**
  * `text` cut where it holds `query`'s message search, ignoring case, the

@@ -140,6 +140,19 @@ describe('formatFilterQuery', () => {
     expect(formatFilterQuery(filters, search, variants)).toBe(input);
   });
 
+  it('quotes a bracketed value, so it reads back as itself and not a list', () => {
+    const formatted = formatFilterQuery(
+      [{ id: 'level', value: ['[error]'] }],
+      '',
+      variants,
+    );
+
+    expect(formatted).toBe('level:"[error]"');
+    expect(parseFilterQuery(formatted, variants).filters).toEqual([
+      { id: 'level', value: ['[error]'] },
+    ]);
+  });
+
   it('quotes option values with spaces, so they read back whole', () => {
     const filters = [{ id: 'level', value: ['customer lookup', 'b'] }];
     const text = formatFilterQuery(filters, '', variants);

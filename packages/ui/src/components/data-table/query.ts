@@ -164,8 +164,13 @@ const optionsCodec: FilterCodec = {
   // ponytail: a comma inside a name still splits it; the tokenizer drops the
   // quotes before this parse sees them, so telling the two apart would need
   // per-value quoting through the tokenizer.
-  format: (value) =>
-    Array.isArray(value) && value.length ? quoted(value.join(',')) : null,
+  // A value shaped `[...]` is quoted too: unquoted, the parser reads its
+  // brackets as a list's.
+  format: (value) => {
+    if (!Array.isArray(value) || !value.length) return null;
+    const joined = value.join(',');
+    return /^\[.*\]$/.test(joined) ? quoteValue(joined) : quoted(joined);
+  },
 };
 
 const rangeCodec: FilterCodec = {

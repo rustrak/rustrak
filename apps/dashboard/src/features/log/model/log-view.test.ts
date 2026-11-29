@@ -34,6 +34,15 @@ describe('volumeBars', () => {
 });
 
 describe('matchParts', () => {
+  it('takes out a quoted attribute term whole, escaped quotes and all', () => {
+    expect(
+      matchParts('request timeout', 'service:"say \\"hi\\" now" timeout'),
+    ).toEqual([
+      { text: 'request ', match: false },
+      { text: 'timeout', match: true },
+    ]);
+  });
+
   it('keeps an empty attribute term in the needle, as the server searches it', () => {
     expect(matchParts('got service:[] back', 'service:[]')).toEqual([
       { text: 'got ', match: false },
