@@ -88,6 +88,11 @@ pub struct TransactionStatsQuery {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", param(inline))]
     pub sort: crate::services::transaction::StatsSort,
+
+    /// Only web requests or only jobs; every endpoint by default.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", param(inline))]
+    pub kind: crate::services::transaction::TransactionKind,
 }
 
 impl TransactionStatsQuery {
@@ -97,6 +102,7 @@ impl TransactionStatsQuery {
             period_hours: Some(crate::routes::period::window_hours(self.period.as_deref())),
             query: self.query.clone(),
             sort: self.sort,
+            kind: self.kind,
         }
     }
 }
@@ -372,6 +378,58 @@ pub async fn get_transaction_stat_group_timeseries(
     Ok(HttpResponse::Ok().json(points))
 }
 
+/// Query parameters for the performance overview.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::IntoParams))]
+pub struct TransactionOverviewQuery {
+    /// Only this environment.
+    pub environment: Option<String>,
+    /// The window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days if
+    /// absent. It is compared with the window of the same length before it.
+    pub period: Option<String>,
+    /// Only web requests or only jobs; every transaction by default.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", param(inline))]
+    pub kind: crate::services::transaction::TransactionKind,
+}
+
+#[cfg_attr(feature = "openapi", utoipa::path(
+    get,
+    path = "/api/projects/{project_id}/transactions/overview",
+    operation_id = "transactions.getOverview",
+    tag = "Transactions",
+    params(
+        ("project_id" = i32, Path, description = "Project ID"),
+        TransactionOverviewQuery,
+    ),
+    responses(
+        (status = 200, description = "The window's figures, the previous window's and the trend", body = crate::models::TransactionOverviewResponse),
+        (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+/// Returns how the project is doing over a window: calls, failure rate, p50
+/// and p95 against the window of the same length just before it, and the
+/// window's trend bucket by bucket.
+pub async fn get_transaction_overview(
+    pool: web::Data<DbPool>,
+    path: web::Path<i32>,
+    query: web::Query<TransactionOverviewQuery>,
+    actor: ApiActor,
+) -> AppResult<HttpResponse> {
+    let project_id = path.into_inner();
+    actor.require(Resource::Performance, Action::Read, Some(project_id))?;
+
+    let filter = crate::services::transaction::OverviewFilter {
+        environment: query.environment.clone().filter(|e| !e.is_empty()),
+        period_hours: crate::routes::period::window_hours(query.period.as_deref()),
+        kind: query.kind,
+    };
+    let overview = TransactionService::overview(pool.get_ref(), project_id, &filter).await?;
+    Ok(HttpResponse::Ok().json(overview))
+}
+
 #[cfg(feature = "openapi")]
 #[derive(OpenApi)]
 #[openapi(
@@ -381,7 +439,8 @@ pub async fn get_transaction_stat_group_timeseries(
         get_transaction_spans,
         get_transaction_stats,
         get_transaction_stat_group,
-        get_transaction_stat_group_timeseries
+        get_transaction_stat_group_timeseries,
+        get_transaction_overview
     ),
     components(schemas(
         TransactionResponse,
@@ -389,14 +448,20 @@ pub async fn get_transaction_stat_group_timeseries(
         crate::models::SpanResponse,
         crate::models::TransactionStatsResponse,
         crate::models::TransactionTimeseriesPoint,
+        crate::models::TransactionOverviewResponse,
+        crate::models::OverviewFigures,
     ))
 )]
 pub struct TransactionsApi;
 
 pub fn configure_project(cfg: &mut web::ServiceConfig) {
     cfg.route("/transactions", web::get().to(list_transactions))
-        // `/stats` must precede `/{transaction_id}` so it isn't captured as an id.
+        // `/stats` and `/overview` must precede `/{transaction_id}` so it isn't captured as an id.
         .route("/transactions/stats", web::get().to(get_transaction_stats))
+        .route(
+            "/transactions/overview",
+            web::get().to(get_transaction_overview),
+        )
         .route(
             "/transactions/stats/group",
             web::get().to(get_transaction_stat_group),

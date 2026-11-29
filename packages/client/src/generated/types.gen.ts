@@ -1879,6 +1879,23 @@ export type OrgReleaseResponse = {
 };
 
 /**
+ * A window's figures for the whole project, or for its web requests or
+ * jobs only.
+ */
+export type OverviewFigures = {
+    /**
+     * How many transactions ran.
+     */
+    count: number;
+    /**
+     * Fraction (0.0–1.0) that failed, as [`TransactionStatsResponse::failure_rate`].
+     */
+    failure_rate: number;
+    p50_ms: number;
+    p95_ms: number;
+};
+
+/**
  * A vital's value at one percentile.
  */
 export type PercentileValue = {
@@ -3308,6 +3325,19 @@ export type TransactionDetailResponse = {
     start_timestamp: string | null;
     timestamp: string;
     transaction_name: string;
+};
+
+/**
+ * The performance overview: a window's figures, the same figures for the
+ * window of the same length just before it, and the window's trend.
+ */
+export type TransactionOverviewResponse = {
+    current: OverviewFigures;
+    previous: OverviewFigures;
+    /**
+     * Every bucket of the window, oldest first.
+     */
+    series: Array<TransactionTimeseriesPoint>;
 };
 
 /**
@@ -10218,6 +10248,55 @@ export type TransactionsListResponses = {
 
 export type TransactionsListResponse = TransactionsListResponses[keyof TransactionsListResponses];
 
+export type TransactionsGetOverviewData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query?: {
+        /**
+         * Only this environment.
+         */
+        environment?: string | null;
+        /**
+         * The window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days if
+         * absent. It is compared with the window of the same length before it.
+         */
+        period?: string | null;
+        /**
+         * Which transactions a read counts: all of them, the web requests a
+         * server answers, or the background jobs a worker runs.
+         */
+        kind?: 'all' | 'web' | 'jobs';
+    };
+    url: '/api/projects/{project_id}/transactions/overview';
+};
+
+export type TransactionsGetOverviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type TransactionsGetOverviewError = TransactionsGetOverviewErrors[keyof TransactionsGetOverviewErrors];
+
+export type TransactionsGetOverviewResponses = {
+    /**
+     * The window's figures, the previous window's and the trend
+     */
+    200: TransactionOverviewResponse;
+};
+
+export type TransactionsGetOverviewResponse = TransactionsGetOverviewResponses[keyof TransactionsGetOverviewResponses];
+
 export type TransactionsGetStatsData = {
     body?: never;
     path: {
@@ -10252,6 +10331,11 @@ export type TransactionsGetStatsData = {
          * How the endpoints are ranked.
          */
         sort?: 'time_spent' | 'count' | 'avg' | 'failure_rate';
+        /**
+         * Which transactions a read counts: all of them, the web requests a
+         * server answers, or the background jobs a worker runs.
+         */
+        kind?: 'all' | 'web' | 'jobs';
     };
     url: '/api/projects/{project_id}/transactions/stats';
 };

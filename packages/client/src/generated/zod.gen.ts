@@ -1130,6 +1130,17 @@ export const zOrgDetails = z.object({
 });
 
 /**
+ * A window's figures for the whole project, or for its web requests or
+ * jobs only.
+ */
+export const zOverviewFigures = z.object({
+    count: z.int(),
+    failure_rate: z.number(),
+    p50_ms: z.number(),
+    p95_ms: z.number()
+});
+
+/**
  * A vital's value at one percentile.
  */
 export const zPercentileValue = z.object({
@@ -2483,6 +2494,16 @@ export const zTransactionTimeseriesPoint = z.object({
     failures: z.int(),
     p50_ms: z.number(),
     p95_ms: z.number()
+});
+
+/**
+ * The performance overview: a window's figures, the same figures for the
+ * window of the same length just before it, and the window's trend.
+ */
+export const zTransactionOverviewResponse = z.object({
+    current: zOverviewFigures,
+    previous: zOverviewFigures,
+    series: z.array(zTransactionTimeseriesPoint)
 });
 
 export const zUiPage = z.object({
@@ -4828,6 +4849,25 @@ export const zTransactionsListResponse = z.object({
     total_pages: z.int()
 });
 
+export const zTransactionsGetOverviewPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zTransactionsGetOverviewQuery = z.object({
+    environment: z.nullish(z.string()),
+    period: z.nullish(z.string()),
+    kind: z.optional(z.enum([
+        'all',
+        'web',
+        'jobs'
+    ]))
+});
+
+/**
+ * The window's figures, the previous window's and the trend
+ */
+export const zTransactionsGetOverviewResponse = zTransactionOverviewResponse;
+
 export const zTransactionsGetStatsPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
@@ -4843,6 +4883,11 @@ export const zTransactionsGetStatsQuery = z.object({
         'count',
         'avg',
         'failure_rate'
+    ])),
+    kind: z.optional(z.enum([
+        'all',
+        'web',
+        'jobs'
     ]))
 });
 

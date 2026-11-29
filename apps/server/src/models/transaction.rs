@@ -351,6 +351,30 @@ pub struct TransactionStatsResponse {
     pub last_seen: DateTime<Utc>,
 }
 
+/// A window's figures for the whole project, or for its web requests or
+/// jobs only.
+#[derive(Debug, Default, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct OverviewFigures {
+    /// How many transactions ran.
+    pub count: i64,
+    /// Fraction (0.0–1.0) that failed, as [`TransactionStatsResponse::failure_rate`].
+    pub failure_rate: f64,
+    pub p50_ms: f64,
+    pub p95_ms: f64,
+}
+
+/// The performance overview: a window's figures, the same figures for the
+/// window of the same length just before it, and the window's trend.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct TransactionOverviewResponse {
+    pub current: OverviewFigures,
+    pub previous: OverviewFigures,
+    /// Every bucket of the window, oldest first.
+    pub series: Vec<TransactionTimeseriesPoint>,
+}
+
 /// One bucket of an endpoint's trend: how often it ran, how often it failed
 /// and how long it took.
 #[derive(Debug, Serialize)]
