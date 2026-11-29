@@ -2124,7 +2124,12 @@
       "openIssue": "Abrir como issue",
       "back": "Volver a la lista"
     },
-    "spanCount": "{count, plural, =1 {# span} other {# spans}}"
+    "spanCount": "{count, plural, =1 {# span} other {# spans}}",
+    "query": {
+      "meta": {
+        "title": "Consulta | Rendimiento | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2984,6 +2989,80 @@
       "status": "Estado",
       "spanId": "Id del span",
       "missingInstrumentation": "instrumentación ausente"
+    },
+    "tabs": {
+      "overview": "Resumen",
+      "endpoints": "Endpoints",
+      "queries": "Consultas"
+    },
+    "overview": {
+      "throughput": "Volumen",
+      "perMinute": "{rate}/min",
+      "previous": "Antes: {value}",
+      "failureRate": "Tasa de fallos",
+      "responseTime": "Tiempo de respuesta",
+      "breakdown": "En qué se va el tiempo",
+      "breakdownHint": "La transacción media de cada intervalo, según en qué se fue su tiempo",
+      "breakdownSampled": "La transacción media de cada intervalo, medida sobre {sampled, number} de {count, number} transacciones",
+      "categories": {
+        "database_ms": "Base de datos",
+        "http_ms": "HTTP saliente",
+        "cache_ms": "Caché",
+        "view_ms": "Plantillas",
+        "other_ms": "Código de la aplicación"
+      },
+      "endpoint": "Nombre",
+      "query": "Consulta",
+      "impact": "Tiempo en base de datos",
+      "mean": "Media",
+      "noQueries": "Sin consultas a la base de datos en este periodo",
+      "topWeb": "Peticiones web",
+      "topJobs": "Tareas en segundo plano",
+      "topHint": "El mayor tiempo en total",
+      "noWeb": "Sin peticiones web en este periodo",
+      "noJobs": "Sin tareas en este periodo",
+      "topQueries": "Consultas",
+      "topQueriesHint": "El mayor tiempo en base de datos",
+      "allQueries": "Todas las consultas",
+      "kinds": {
+        "label": "Transacciones",
+        "all": "Todas",
+        "web": "Web",
+        "background": "Tareas"
+      },
+      "windowSplit": "En el periodo:"
+    },
+    "queries": {
+      "search": "Buscar consultas…",
+      "empty": "Sin consultas a la base de datos",
+      "columns": {
+        "query": "Consulta",
+        "impact": "Tiempo en base de datos",
+        "mean": "Media",
+        "max": "La más lenta"
+      },
+      "detail": {
+        "crumb": "Consulta",
+        "mean": "Media",
+        "max": "La más lenta {time}",
+        "impact": "Tiempo en base de datos",
+        "durationHint": "Media y p95 a lo largo del periodo",
+        "throughputHint": "Cuántas veces se ejecutó",
+        "endpoints": "Dónde se ejecuta",
+        "endpointsHint": "Más de una llamada por transacción es la misma consulta en un bucle",
+        "noEndpoints": "Solo en spans enviados por separado",
+        "endpoint": "Endpoint o tarea",
+        "share": "Parte",
+        "perTransaction": "Por transacción",
+        "slowest": "Llamadas más lentas",
+        "transaction": "Transacción",
+        "streamed": "Span enviado por separado",
+        "statement": "Consulta",
+        "slowestStatement": "La llamada más lenta, tal como se ejecutó",
+        "noCalls": "Sin llamadas en este periodo",
+        "noCallsDescription": "Esta consulta no se ejecutó en el periodo. Elige uno más largo."
+      },
+      "count": "{count, plural, one {# consulta} other {# consultas}}"
     }
   },
   "access": {

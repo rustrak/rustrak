@@ -2124,7 +2124,12 @@
       "openIssue": "作为问题打开",
       "back": "返回列表"
     },
-    "spanCount": "{count} 个跨度"
+    "spanCount": "{count} 个跨度",
+    "query": {
+      "meta": {
+        "title": "查询 | 性能 | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2984,6 +2989,80 @@
       "status": "状态",
       "spanId": "Span ID",
       "missingInstrumentation": "缺少插桩"
+    },
+    "tabs": {
+      "overview": "概览",
+      "endpoints": "端点",
+      "queries": "查询"
+    },
+    "overview": {
+      "throughput": "吞吐量",
+      "perMinute": "{rate}/分钟",
+      "previous": "之前：{value}",
+      "failureRate": "失败率",
+      "responseTime": "响应时间",
+      "breakdown": "时间花在哪里",
+      "breakdownHint": "每个时段的平均事务，按其时间的去向划分",
+      "breakdownSampled": "每个时段的平均事务，基于 {count, number} 个事务中的 {sampled, number} 个测得",
+      "categories": {
+        "database_ms": "数据库",
+        "http_ms": "外部 HTTP",
+        "cache_ms": "缓存",
+        "view_ms": "模板",
+        "other_ms": "应用代码"
+      },
+      "endpoint": "名称",
+      "query": "查询",
+      "impact": "数据库时间",
+      "mean": "平均",
+      "noQueries": "此时段内没有数据库查询",
+      "topWeb": "Web 请求",
+      "topJobs": "后台任务",
+      "topHint": "总耗时最多",
+      "noWeb": "此时段内没有 Web 请求",
+      "noJobs": "此时段内没有后台任务",
+      "topQueries": "查询",
+      "topQueriesHint": "数据库总时间最多",
+      "allQueries": "全部查询",
+      "kinds": {
+        "label": "事务",
+        "all": "全部",
+        "web": "Web",
+        "background": "任务"
+      },
+      "windowSplit": "整个时段："
+    },
+    "queries": {
+      "search": "搜索查询…",
+      "empty": "没有数据库查询",
+      "columns": {
+        "query": "查询",
+        "impact": "数据库时间",
+        "mean": "平均",
+        "max": "最慢"
+      },
+      "detail": {
+        "crumb": "查询",
+        "mean": "平均",
+        "max": "最慢 {time}",
+        "impact": "数据库时间",
+        "durationHint": "时段内的平均值和 p95",
+        "throughputHint": "运行的次数",
+        "endpoints": "在哪里运行",
+        "endpointsHint": "每个事务超过一次调用，就是同一查询在循环中执行",
+        "noEndpoints": "仅出现在单独发送的 span 中",
+        "endpoint": "端点或任务",
+        "share": "占比",
+        "perTransaction": "每个事务",
+        "slowest": "最慢的调用",
+        "transaction": "事务",
+        "streamed": "单独发送的 span",
+        "statement": "查询语句",
+        "slowestStatement": "最慢的一次调用，原样显示",
+        "noCalls": "此时段内没有调用",
+        "noCallsDescription": "此查询在该时段内没有运行。请选择更长的时段。"
+      },
+      "count": "{count, plural, other {# 个查询}}"
     }
   },
   "access": {

@@ -42,7 +42,7 @@ test('a transaction shows up with its duration and its spans', async ({
     span: 'SELECT * FROM carts',
   });
 
-  await page.goto(`/projects/${project.id}/performance`);
+  await page.goto(`/projects/${project.id}/performance?view=endpoints`);
   const row = page.getByRole('row').filter({ hasText: 'GET /checkout' });
   await expect(row.getByRole('cell', { name: '800 ms' }).first()).toBeVisible();
 

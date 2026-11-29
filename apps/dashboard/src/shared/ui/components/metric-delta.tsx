@@ -5,11 +5,18 @@ import { percentChange } from '@/shared/lib/chart-format';
 import { cn } from '@/shared/lib/utils';
 
 /**
- * One-line period-over-period change, sized for a table cell. Every metric it
- * shows today is one where a rise is bad news, so up is red. Nothing over all
- * time (no previous window); a dash when the previous window was zero.
+ * One-line period-over-period change, sized for a table cell. A rise is bad
+ * news unless `rising` says it is neither (throughput): then it stays grey.
+ * Nothing over all time (no previous window); a dash when the previous
+ * window was zero.
  */
-export function MetricDeltaText({ metric }: { metric: MetricDelta }) {
+export function MetricDeltaText({
+  metric,
+  rising = 'bad',
+}: {
+  metric: MetricDelta;
+  rising?: 'bad' | 'neutral';
+}) {
   const format = useFormatter();
   if (metric.previous === null) return null;
   const change = percentChange(metric.current, metric.previous);
@@ -27,7 +34,7 @@ export function MetricDeltaText({ metric }: { metric: MetricDelta }) {
     <span
       className={cn(
         'inline-flex items-center gap-0.5 text-xs font-medium tabular-nums',
-        change === 0
+        change === 0 || rising === 'neutral'
           ? 'text-fg-subtle'
           : change > 0
             ? 'text-sev-error-fg'
