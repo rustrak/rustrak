@@ -27,20 +27,24 @@ import { MetricDeltaText } from '@/shared/ui/components/metric-delta';
 const TREND_MIN_SCALE = 4;
 
 /**
- * What `layout='list'` adds to each part, from `lg` up. The header dissolves
- * into the row (`contents`) so its two halves sit at either end, with the
- * activity and the figures between; fixed widths keep the columns aligned
- * from one row to the next.
+ * What `layout='list'` adds to each part once the list (`@container/list`) is
+ * `@6xl` wide. The header dissolves into the row (`contents`) so its two
+ * halves sit at either end, with the activity and the figures between; fixed
+ * widths keep the columns aligned from one row to the next. The list's width,
+ * not the viewport's, decides: the sidebar takes 256 px of the same screen,
+ * and below 1152 px the two fixed columns leave the chart no room.
  */
 const ROW = {
-  article: 'lg:flex-row lg:items-center lg:gap-6 lg:rounded-xl lg:py-3',
-  header: 'lg:contents',
-  identity: 'lg:w-80 lg:flex-none',
-  trailing: 'lg:order-last',
-  activity: 'lg:mt-0 lg:min-w-0 lg:flex-1',
-  activityLabel: 'lg:hidden',
-  trend: 'lg:h-8',
-  figures: 'lg:mt-0 lg:w-md lg:shrink-0 lg:border-t-0 lg:pt-0',
+  article:
+    '@6xl/list:flex-row @6xl/list:items-center @6xl/list:gap-6 @6xl/list:rounded-xl @6xl/list:py-3',
+  header: '@6xl/list:contents',
+  identity: '@6xl/list:w-80 @6xl/list:flex-none',
+  trailing: '@6xl/list:order-last',
+  activity: '@6xl/list:mt-0 @6xl/list:min-w-0 @6xl/list:flex-1',
+  activityLabel: '@6xl/list:hidden',
+  trend: '@6xl/list:h-8',
+  figures:
+    '@6xl/list:mt-0 @6xl/list:w-md @6xl/list:shrink-0 @6xl/list:border-t-0 @6xl/list:pt-0',
 };
 const CARD: Record<keyof typeof ROW, undefined> = {
   article: undefined,
@@ -58,9 +62,10 @@ interface ProjectCardProps {
   /** Absent when the reader may not delete it: no menu then. */
   onDelete?: (project: ProjectResponse) => void;
   /**
-   * 'list' lays the same card out as one row on wide screens: who it is on
-   * the left, the activity and the figures on the right. Narrower than `lg`
-   * it is the card again, since a row has no room there.
+   * 'list' lays the same card out as one row in a wide list: who it is on
+   * the left, the activity and the figures on the right. The parent must be
+   * `@container/list`; narrower than `@6xl` it is the card again, since a
+   * row has no room there.
    */
   layout?: 'cards' | 'list';
 }

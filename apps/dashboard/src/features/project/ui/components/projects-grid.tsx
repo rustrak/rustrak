@@ -98,7 +98,7 @@ export function ProjectsGrid({
       <div
         className={
           layout === 'list'
-            ? 'flex flex-col gap-2'
+            ? '@container/list flex flex-col gap-2'
             : 'grid grid-cols-1 gap-3.5 lg:grid-cols-2 2xl:grid-cols-3'
         }
       >
