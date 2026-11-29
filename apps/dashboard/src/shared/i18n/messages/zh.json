@@ -2984,6 +2984,27 @@
       "status": "状态",
       "spanId": "Span ID",
       "missingInstrumentation": "缺少插桩"
+    },
+    "overview": {
+      "title": "概览",
+      "kind": "事务",
+      "kinds": {
+        "all": "全部",
+        "web": "Web",
+        "jobs": "任务"
+      },
+      "callsPerMinute": "每分钟调用",
+      "failures": "失败",
+      "vsPrevious": "较上一时段 {change}",
+      "points": "{change} 个百分点",
+      "noPrevious": "暂无可对比的数据",
+      "latencyHint": "所有调用的 p50 和 p95",
+      "callsHint": "运行次数及失败次数",
+      "ranking": {
+        "all": "端点和任务",
+        "web": "端点",
+        "jobs": "任务"
+      }
     }
   },
   "access": {

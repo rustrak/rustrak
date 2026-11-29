@@ -2984,6 +2984,27 @@
       "status": "Stare",
       "spanId": "Id span",
       "missingInstrumentation": "instrumentare lipsă"
+    },
+    "overview": {
+      "title": "Prezentare generală",
+      "kind": "Tranzacții",
+      "kinds": {
+        "all": "Toate",
+        "web": "Web",
+        "jobs": "Joburi"
+      },
+      "callsPerMinute": "Apeluri pe minut",
+      "failures": "Eșecuri",
+      "vsPrevious": "{change} față de perioada anterioară",
+      "points": "{change} pp",
+      "noPrevious": "Nimic de comparat încă",
+      "latencyHint": "p50 și p95 pentru toate apelurile",
+      "callsHint": "De câte ori au rulat și de câte ori au eșuat",
+      "ranking": {
+        "all": "Endpointuri și joburi",
+        "web": "Endpointuri",
+        "jobs": "Joburi"
+      }
     }
   },
   "access": {

@@ -2984,6 +2984,27 @@
       "status": "Status",
       "spanId": "Span id",
       "missingInstrumentation": "missing instrumentation"
+    },
+    "overview": {
+      "title": "Overview",
+      "kind": "Transactions",
+      "kinds": {
+        "all": "All",
+        "web": "Web",
+        "jobs": "Jobs"
+      },
+      "callsPerMinute": "Calls per minute",
+      "failures": "Failures",
+      "vsPrevious": "{change} vs previous window",
+      "points": "{change} pts",
+      "noPrevious": "Nothing to compare with yet",
+      "latencyHint": "p50 and p95 of every call",
+      "callsHint": "How often they ran, and how often they failed",
+      "ranking": {
+        "all": "Endpoints and jobs",
+        "web": "Endpoints",
+        "jobs": "Jobs"
+      }
     }
   },
   "access": {

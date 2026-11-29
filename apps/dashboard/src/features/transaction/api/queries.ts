@@ -3,6 +3,7 @@
  */
 import type {
   TransactionStatsResponse,
+  TransactionsGetOverviewData,
   TransactionsGetStatGroupData,
   TransactionsGetStatGroupTimeseriesData,
   TransactionsGetStatsData,
@@ -17,6 +18,7 @@ type TransactionsListQuery = NonNullable<TransactionsListData['query']>;
 type TransactionStatsQuery = NonNullable<TransactionsGetStatsData['query']>;
 type StatGroupQuery = TransactionsGetStatGroupData['query'];
 type StatGroupTrendQuery = TransactionsGetStatGroupTimeseriesData['query'];
+type OverviewQuery = NonNullable<TransactionsGetOverviewData['query']>;
 
 export const transactionQueries = {
   all: (projectId: number) =>
@@ -40,6 +42,19 @@ export const transactionQueries = {
         orThrow(
           api().transactions.get({
             path: { project_id: projectId, transaction_id: transactionId },
+            signal,
+          }),
+        ),
+    }),
+  /** The project's window against the one before, and its trend. */
+  overview: (projectId: number, query: OverviewQuery = {}) =>
+    queryOptions({
+      queryKey: [...transactionQueries.all(projectId), 'overview', query],
+      queryFn: ({ signal }) =>
+        orThrow(
+          api().transactions.getOverview({
+            path: { project_id: projectId },
+            query,
             signal,
           }),
         ),

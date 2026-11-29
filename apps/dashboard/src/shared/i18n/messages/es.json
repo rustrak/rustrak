@@ -2984,6 +2984,27 @@
       "status": "Estado",
       "spanId": "Id del span",
       "missingInstrumentation": "instrumentación ausente"
+    },
+    "overview": {
+      "title": "Resumen",
+      "kind": "Transacciones",
+      "kinds": {
+        "all": "Todo",
+        "web": "Web",
+        "jobs": "Tareas"
+      },
+      "callsPerMinute": "Llamadas por minuto",
+      "failures": "Fallos",
+      "vsPrevious": "{change} frente a la ventana anterior",
+      "points": "{change} pts",
+      "noPrevious": "Aún no hay con qué comparar",
+      "latencyHint": "p50 y p95 de todas las llamadas",
+      "callsHint": "Cuántas veces se ejecutaron y cuántas fallaron",
+      "ranking": {
+        "all": "Endpoints y tareas",
+        "web": "Endpoints",
+        "jobs": "Tareas"
+      }
     }
   },
   "access": {

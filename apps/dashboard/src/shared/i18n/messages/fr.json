@@ -2984,6 +2984,27 @@
       "status": "Statut",
       "spanId": "Id du span",
       "missingInstrumentation": "instrumentation manquante"
+    },
+    "overview": {
+      "title": "Vue d'ensemble",
+      "kind": "Transactions",
+      "kinds": {
+        "all": "Tout",
+        "web": "Web",
+        "jobs": "Tâches"
+      },
+      "callsPerMinute": "Appels par minute",
+      "failures": "Échecs",
+      "vsPrevious": "{change} par rapport à la période précédente",
+      "points": "{change} pts",
+      "noPrevious": "Rien à comparer pour l'instant",
+      "latencyHint": "p50 et p95 de tous les appels",
+      "callsHint": "Combien de fois ils ont tourné, et combien ont échoué",
+      "ranking": {
+        "all": "Endpoints et tâches",
+        "web": "Endpoints",
+        "jobs": "Tâches"
+      }
     }
   },
   "access": {

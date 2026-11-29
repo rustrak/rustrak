@@ -55,6 +55,45 @@ test('a transaction shows up with its duration and its spans', async ({
   await expect(page.getByText('SELECT * FROM carts').first()).toBeVisible();
 });
 
+test('the Jobs switch narrows the figures and the endpoints to jobs, after a reload too', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await sendTransaction(request, project.dsn, {
+    name: 'GET /checkout',
+    durationMs: 800,
+    span: 'SELECT * FROM carts',
+  });
+  await sendTransaction(request, project.dsn, {
+    name: 'send_receipt',
+    durationMs: 300,
+    span: 'SMTP send',
+    op: 'queue.process',
+  });
+
+  await page.goto(`/projects/${project.id}/performance`);
+  const rows = page.getByRole('row');
+  await expect(rows.filter({ hasText: 'GET /checkout' })).toBeVisible();
+  await expect(rows.filter({ hasText: 'send_receipt' })).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Jobs' }).click();
+  const p50 = page.locator('dl > div').filter({
+    has: page.getByRole('term').getByText('p50', { exact: true }),
+  });
+  const narrowed = async () => {
+    await expect(rows.filter({ hasText: 'send_receipt' })).toBeVisible();
+    await expect(rows.filter({ hasText: 'GET /checkout' })).toHaveCount(0);
+    // The project's p50 is the job's own, not the middle of both.
+    await expect(p50.getByRole('definition').first()).toHaveText('300 ms');
+  };
+  await narrowed();
+
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Jobs' })).toBeChecked();
+  await narrowed();
+});
+
 test('logs can be searched by their message', async ({ page, request }) => {
   const project = await createProject(request);
   await sendLogs(request, project.dsn, [

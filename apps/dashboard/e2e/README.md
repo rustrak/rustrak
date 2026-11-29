@@ -54,6 +54,7 @@ watching that test, and only that test, go red.
 | **Everything else an SDK sends** | | |
 | A release lists the issues first seen in it | `telemetry` | The release page reading another release |
 | A transaction shows its duration and opens its spans | `telemetry` | Samples filtered away |
+| Jobs narrows the performance figures and endpoints, after a reload too | `telemetry` | The kind not sent to one of the two reads |
 | Logs can be searched by message | `telemetry` | The search ignored |
 | Logs narrowed to one environment stay narrowed after a reload, and a line opens in place with its attributes | `telemetry` | The environment not sent to the API |
 | A long log attribute opens in full from its row, line breaks kept | `telemetry` | A stack trace cut to one line with an ellipsis (#649) |

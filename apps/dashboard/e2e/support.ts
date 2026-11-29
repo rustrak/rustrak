@@ -195,7 +195,7 @@ export async function sendError(
 export async function sendTransaction(
   request: APIRequestContext,
   dsn: string,
-  txn: { name: string; durationMs: number; span: string },
+  txn: { name: string; durationMs: number; span: string; op?: string },
 ) {
   const end = Date.now() / 1000;
   const start = end - txn.durationMs / 1000;
@@ -211,7 +211,11 @@ export async function sendTransaction(
         start_timestamp: start,
         timestamp: end,
         contexts: {
-          trace: { trace_id: trace, span_id: hex(8), op: 'http.server' },
+          trace: {
+            trace_id: trace,
+            span_id: hex(8),
+            op: txn.op ?? 'http.server',
+          },
         },
         spans: [
           {

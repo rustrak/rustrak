@@ -2984,6 +2984,27 @@
       "status": "ステータス",
       "spanId": "スパン ID",
       "missingInstrumentation": "計測が不足しています"
+    },
+    "overview": {
+      "title": "概要",
+      "kind": "トランザクション",
+      "kinds": {
+        "all": "すべて",
+        "web": "Web",
+        "jobs": "ジョブ"
+      },
+      "callsPerMinute": "1分あたりの呼び出し",
+      "failures": "失敗",
+      "vsPrevious": "前の期間比 {change}",
+      "points": "{change} ポイント",
+      "noPrevious": "まだ比較できるデータがありません",
+      "latencyHint": "すべての呼び出しの p50 と p95",
+      "callsHint": "実行回数と失敗回数",
+      "ranking": {
+        "all": "エンドポイントとジョブ",
+        "web": "エンドポイント",
+        "jobs": "ジョブ"
+      }
     }
   },
   "access": {
