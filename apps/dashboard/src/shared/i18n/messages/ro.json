@@ -2963,7 +2963,20 @@
       "duration": "Durată",
       "release": "Versiune",
       "status": "Stare",
-      "when": "Când"
+      "when": "Când",
+      "breakdown": {
+        "title": "Unde se duce timpul",
+        "hint": "Un apel mediu, după ce fac span-urile lui",
+        "empty": "Niciun apel în această perioadă",
+        "sampled": "Din {count, plural, one {ultimul apel} few {ultimele # apeluri} other {ultimele # de apeluri}} din perioadă",
+        "parts": {
+          "db": "Bază de date",
+          "http": "HTTP extern",
+          "cache": "Cache",
+          "template": "Șabloane",
+          "app": "Codul aplicației"
+        }
+      }
     },
     "transaction": {
       "unnamed": "(fără nume)",
@@ -3005,6 +3018,35 @@
         "web": "Endpointuri",
         "jobs": "Joburi"
       }
+    },
+    "tabs": {
+      "overview": "Prezentare generală",
+      "queries": "Interogări"
+    },
+    "queries": {
+      "count": "{count, plural, one {# interogare} few {# interogări} other {# de interogări}}",
+      "title": "Interogare",
+      "search": "Caută interogări…",
+      "environment": "Mediu",
+      "emptyWindow": "Nicio interogare",
+      "columns": {
+        "query": "Interogare",
+        "timeSpent": "Timp petrecut",
+        "runs": "Rulări",
+        "avg": "Medie",
+        "total": "Timp total"
+      },
+      "perMinute": "{rate} pe minut",
+      "p95": "p95 {time}",
+      "endpoint": "Endpoint",
+      "noEndpoints": "Nu a rulat într-o tranzacție",
+      "standalone": "Trimisă separat",
+      "latencyHint": "p50 și p95 pentru toate rulările",
+      "runsTitle": "Rulări",
+      "runsHint": "De câte ori a rulat și de câte ori a eșuat",
+      "endpointsTitle": "Unde rulează",
+      "endpointsHint": "Endpointurile și joburile în care rulează, cele cu cel mai mult timp primele",
+      "slowestHint": "Deschide una pentru a o vedea în trace"
     }
   },
   "access": {

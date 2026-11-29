@@ -10,6 +10,7 @@ import {
   EndpointFigures,
   LatencyChart,
   SlowestSamples,
+  TimeBreakdown,
 } from '@/features/transaction/ui/components/endpoint-detail';
 import {
   DEFAULT_PERIOD,
@@ -37,7 +38,7 @@ interface EndpointSearch {
 }
 
 /**
- * The page's three reads for a URL, built once for the loader and the
+ * The page's four reads for a URL, built once for the loader and the
  * components so both name the same cache entries.
  */
 function endpointReads(projectId: number, search: EndpointSearch) {
@@ -51,6 +52,7 @@ function endpointReads(projectId: number, search: EndpointSearch) {
   return {
     stats: transactionQueries.group(projectId, group),
     trend: transactionQueries.groupTrend(projectId, group),
+    breakdown: transactionQueries.groupBreakdown(projectId, group),
     samples: transactionQueries.list(projectId, {
       ...group,
       sort: 'slowest',
@@ -79,13 +81,14 @@ export const Route = createFileRoute(
     if (!search.name) throw notFound();
   },
   loaderDeps: ({ search }) => search,
-  // Three panels, each started here and landing on its own. Nothing
+  // Four reads, each started here and landing on its own. Nothing
   // suspends: the header is the address's, and each panel draws its own
   // placeholder, so the page needs no skeleton of its own.
   loader: ({ context: { queryClient }, params, deps }) => {
     const reads = endpointReads(params.id, deps);
     void queryClient.query(reads.stats).catch(noop);
     void queryClient.query(reads.trend).catch(noop);
+    void queryClient.query(reads.breakdown).catch(noop);
     void queryClient.query(reads.samples).catch(noop);
   },
   component: EndpointPage,
@@ -105,6 +108,7 @@ function EndpointPage() {
   const reads = endpointReads(projectId, search);
   const stats = useQuery(reads.stats);
   const trend = useQuery(reads.trend);
+  const breakdown = useQuery(reads.breakdown);
   const samples = useQuery(reads.samples);
 
   return (
@@ -154,6 +158,15 @@ function EndpointPage() {
               )
             }
           </QueryState>
+          <Panel title={t('breakdown.title')} hint={t('breakdown.hint')}>
+            <QueryState
+              query={breakdown}
+              placeholder={<PanelPlaceholder height={160} />}
+              title={t('breakdown.title')}
+            >
+              {(data) => <TimeBreakdown breakdown={data} />}
+            </QueryState>
+          </Panel>
           <Panel title={t('latency')} hint={t('latencyHint')}>
             <QueryState
               query={trend}

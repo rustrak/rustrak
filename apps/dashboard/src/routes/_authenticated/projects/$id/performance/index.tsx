@@ -3,6 +3,8 @@ import type {
   TransactionsGetOverviewData,
   TransactionsGetStatsData,
   TransactionsGetStatsResponse,
+  TransactionsListQueriesData,
+  TransactionsListQueriesResponse,
 } from '@rustrak/client';
 import {
   EmptyState,
@@ -12,10 +14,13 @@ import {
   Panel,
   PanelPlaceholder,
   Skeleton,
+  Tab,
+  TabList,
+  Tabs,
 } from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
-import { useDeferredValue } from 'react';
+import { type ReactNode, useDeferredValue } from 'react';
 import { useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
 import { savedViewQueries } from '@/features/saved-view/api/queries';
@@ -30,6 +35,7 @@ import {
   kindParam,
   type TransactionKind,
 } from '@/features/transaction/model/overview';
+import { queryHref, viewParam } from '@/features/transaction/model/queries';
 import {
   CallsChart,
   LatencyChart,
@@ -39,6 +45,7 @@ import {
   KindSwitch,
   OverviewFigures,
 } from '@/features/transaction/ui/components/overview';
+import { QueriesTable } from '@/features/transaction/ui/components/queries-table';
 import {
   DEFAULT_PERIOD,
   PERFORMANCE_PERIODS,
@@ -70,6 +77,7 @@ const SORTS: StatsSort[] = ['time_spent', 'count', 'avg', 'failure_rate'];
 interface PerformanceSearch extends TableSearch {
   period?: PerformancePeriod;
   kind?: TransactionKind;
+  view?: 'queries';
 }
 
 const table = tableSearch({
@@ -113,6 +121,20 @@ function overviewParams(
   };
 }
 
+/** The queries tab reads the same window, environment and search. */
+function queriesParams(
+  search: PerformanceSearch,
+): NonNullable<TransactionsListQueriesData['query']> {
+  const query = table.read(search);
+  return {
+    environment: filterList(query, 'environment'),
+    query: query.search || undefined,
+    period: search.period ?? DEFAULT_PERIOD,
+    page: query.pagination.pageIndex + 1,
+    per_page: query.pagination.pageSize,
+  };
+}
+
 /** The address as typed search; a saved view's text goes through it too. */
 function validatePerformanceSearch(
   search: Record<string, unknown>,
@@ -121,6 +143,7 @@ function validatePerformanceSearch(
     ...table.validate(search),
     period: performancePeriod(search.period),
     kind: kindParam(search.kind),
+    view: viewParam(search.view),
   };
 }
 
@@ -129,14 +152,21 @@ export const Route = createFileRoute(
 )({
   validateSearch: validatePerformanceSearch,
   loaderDeps: ({ search }) => search,
+  // Only the open tab's reads.
   loader: ({ context: { queryClient }, params, deps }) => {
     const projectId = params.id;
-    void queryClient
-      .query(transactionQueries.stats(projectId, statsParams(deps)))
-      .catch(noop);
-    void queryClient
-      .query(transactionQueries.overview(projectId, overviewParams(deps)))
-      .catch(noop);
+    if (deps.view === 'queries') {
+      void queryClient
+        .query(transactionQueries.queries(projectId, queriesParams(deps)))
+        .catch(noop);
+    } else {
+      void queryClient
+        .query(transactionQueries.stats(projectId, statsParams(deps)))
+        .catch(noop);
+      void queryClient
+        .query(transactionQueries.overview(projectId, overviewParams(deps)))
+        .catch(noop);
+    }
     void queryClient.query(projectQueries.environments(projectId)).catch(noop);
     void queryClient
       .query(savedViewQueries.list(projectId, 'performance'))
@@ -147,18 +177,15 @@ export const Route = createFileRoute(
 });
 
 /**
- * The page of endpoints and the project are what the page waits for. The
- * page follows the address a beat behind: a new filter, window or page keeps
- * the rows on screen, dimmed, until the next page is in.
+ * The project and the open tab's list are what the page waits for. The page
+ * follows the address a beat behind: a new filter, window or page keeps the
+ * rows on screen, dimmed, until the next page is in.
  */
 function PerformancePage() {
   const { id: projectId } = Route.useParams();
   const live = Route.useSearch();
   const search = useDeferredValue(live);
   const { data: project } = useSuspenseQuery(projectQueries.detail(projectId));
-  const { data: page } = useSuspenseQuery(
-    transactionQueries.stats(projectId, statsParams(search)),
-  );
   const entry = useEntryView(
     projectId,
     'performance',
@@ -175,7 +202,26 @@ function PerformancePage() {
       />
     );
   }
+  return search.view === 'queries' ? (
+    <QueriesTab project={project} search={search} live={live} />
+  ) : (
+    <OverviewTab project={project} search={search} live={live} />
+  );
+}
 
+function OverviewTab({
+  project,
+  search,
+  live,
+}: {
+  project: ProjectResponse;
+  search: PerformanceSearch;
+  live: PerformanceSearch;
+}) {
+  const { id: projectId } = Route.useParams();
+  const { data: page } = useSuspenseQuery(
+    transactionQueries.stats(projectId, statsParams(search)),
+  );
   const last = pageBeyondEnd(
     table.read(search).pagination.pageIndex + 1,
     page.total_pages,
@@ -191,59 +237,79 @@ function PerformancePage() {
     );
   }
   return (
-    <PerformanceScreen
-      project={project}
-      page={page}
-      loading={search !== live}
-    />
+    <PerformanceScreen project={project} count={page.total_count}>
+      <OverviewBody project={project} page={page} loading={search !== live} />
+    </PerformanceScreen>
+  );
+}
+
+function QueriesTab({
+  project,
+  search,
+  live,
+}: {
+  project: ProjectResponse;
+  search: PerformanceSearch;
+  live: PerformanceSearch;
+}) {
+  const { id: projectId } = Route.useParams();
+  const { data: page } = useSuspenseQuery(
+    transactionQueries.queries(projectId, queriesParams(search)),
+  );
+  const last = pageBeyondEnd(
+    table.read(search).pagination.pageIndex + 1,
+    page.total_pages,
+  );
+  if (search === live && last !== false) {
+    return (
+      <Navigate
+        to="/projects/$id/performance"
+        params={{ id: projectId }}
+        search={{ ...search, page: last }}
+        replace
+      />
+    );
+  }
+  return (
+    <PerformanceScreen project={project} count={page.total_count}>
+      <QueriesBody project={project} page={page} loading={search !== live} />
+    </PerformanceScreen>
   );
 }
 
 function PerformanceLoading() {
+  const search = Route.useSearch();
   return (
     <PageLoading>
-      <PerformanceScreen loading={false} />
+      <PerformanceScreen>
+        {search.view === 'queries' ? (
+          <QueriesBody loading={false} />
+        ) : (
+          <OverviewBody loading={false} />
+        )}
+      </PerformanceScreen>
     </PageLoading>
   );
 }
 
+/** The header, its tabs and the window, around the open tab. */
 function PerformanceScreen({
   project,
-  page,
-  loading,
+  count,
+  children,
 }: {
   project?: ProjectResponse;
-  page?: TransactionsGetStatsResponse;
-  loading: boolean;
+  /** The open tab's rows: endpoints or queries. */
+  count?: number;
+  children: ReactNode;
 }) {
   const t = useTranslations('performance');
   const tPages = useTranslations('projectPages');
   const { id: projectId } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const query = table.read(search);
   const period = search.period ?? DEFAULT_PERIOD;
-  const environment = filterList(query, 'environment');
-  const overview = useQuery({
-    ...transactionQueries.overview(projectId, overviewParams(search)),
-    enabled: !!project,
-    subscribed: !!project,
-  });
-
-  // What the bar can suggest: none while they load or when they fail.
-  // The skeleton reads nothing: an observer that unmounts mid-flight cancels
-  // the loader's request, and the page would ask again.
-  const environments =
-    useQuery({
-      ...projectQueries.environments(projectId),
-      enabled: !!project,
-      subscribed: !!project,
-    }).data ?? [];
-
-  const router = useRouter();
-
-  const filtered =
-    query.search !== '' || query.filters.length > 0 || !!search.kind;
+  const view = search.view ?? 'overview';
 
   return (
     <div className="flex h-full flex-col max-lg:overflow-y-auto">
@@ -255,24 +321,53 @@ function PerformanceScreen({
       <PageHeader
         title={tPages('performance.title')}
         summary={
-          project && page
-            ? [project.name, t('count', { count: page.total_count })]
+          project && count !== undefined
+            ? [
+                project.name,
+                view === 'queries'
+                  ? t('queries.count', { count })
+                  : t('count', { count }),
+              ]
             : [<Skeleton key="summary" className="h-4 w-56" />]
+        }
+        tabs={
+          <Tabs
+            value={view}
+            onValueChange={(next) =>
+              navigate({
+                search: (prev) => ({
+                  ...prev,
+                  view: viewParam(next),
+                  page: undefined,
+                  q: undefined,
+                  sort: undefined,
+                }),
+              })
+            }
+          >
+            <TabList>
+              <Tab value="overview">{t('tabs.overview')}</Tab>
+              <Tab value="queries">{t('tabs.queries')}</Tab>
+            </TabList>
+          </Tabs>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <KindSwitch
-              kind={search.kind ?? 'all'}
-              onChange={(next) =>
-                navigate({
-                  search: (prev) => ({
-                    ...prev,
-                    kind: kindParam(next),
-                    page: undefined,
-                  }),
-                })
-              }
-            />
+            {/* Web or jobs narrows transactions; a query runs in both. */}
+            {view === 'overview' ? (
+              <KindSwitch
+                kind={search.kind ?? 'all'}
+                onChange={(next) =>
+                  navigate({
+                    search: (prev) => ({
+                      ...prev,
+                      kind: kindParam(next),
+                      page: undefined,
+                    }),
+                  })
+                }
+              />
+            ) : null}
             <PeriodFilter
               choices={PERFORMANCE_PERIODS}
               period={period}
@@ -299,87 +394,171 @@ function PerformanceScreen({
           </div>
         }
       />
+      {children}
+    </div>
+  );
+}
 
-      {page?.total_count === 0 && !filtered && period === '90d' ? (
-        <NoTransactions />
-      ) : (
-        <Page className="max-lg:flex-none max-lg:overflow-visible">
-          {/* The page scrolls: the figures and charts keep their height
-              rather than shrinking to fit it. */}
-          <div className="flex shrink-0 flex-col gap-4">
+/** What the bar can suggest: none while they load or when they fail. */
+function useEnvironments(project?: ProjectResponse) {
+  const { id: projectId } = Route.useParams();
+  // The skeleton reads nothing: an observer that unmounts mid-flight cancels
+  // the loader's request, and the page would ask again.
+  return (
+    useQuery({
+      ...projectQueries.environments(projectId),
+      enabled: !!project,
+      subscribed: !!project,
+    }).data ?? []
+  );
+}
+
+function OverviewBody({
+  project,
+  page,
+  loading,
+}: {
+  project?: ProjectResponse;
+  page?: TransactionsGetStatsResponse;
+  loading: boolean;
+}) {
+  const t = useTranslations('performance');
+  const { id: projectId } = Route.useParams();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const query = table.read(search);
+  const period = search.period ?? DEFAULT_PERIOD;
+  const environment = filterList(query, 'environment');
+  const overview = useQuery({
+    ...transactionQueries.overview(projectId, overviewParams(search)),
+    enabled: !!project,
+    subscribed: !!project,
+  });
+  const environments = useEnvironments(project);
+  const router = useRouter();
+
+  const filtered =
+    query.search !== '' || query.filters.length > 0 || !!search.kind;
+
+  if (page?.total_count === 0 && !filtered && period === '90d') {
+    return <NoTransactions />;
+  }
+  return (
+    <Page className="max-lg:flex-none max-lg:overflow-visible">
+      {/* The page scrolls: the figures and charts keep their height
+          rather than shrinking to fit it. */}
+      <div className="flex shrink-0 flex-col gap-4">
+        <QueryState
+          query={overview}
+          placeholder={<PanelPlaceholder height={104} />}
+          title={t('overview.title')}
+        >
+          {(data) => (
+            <OverviewFigures
+              overview={data}
+              windowHours={windowHours(period) ?? 90 * 24}
+            />
+          )}
+        </QueryState>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title={t('detail.latency')} hint={t('overview.latencyHint')}>
             <QueryState
               query={overview}
-              placeholder={<PanelPlaceholder height={104} />}
-              title={t('overview.title')}
+              placeholder={<PanelPlaceholder height={220} />}
+              title={t('detail.latency')}
             >
-              {(data) => (
-                <OverviewFigures
-                  overview={data}
-                  windowHours={windowHours(period) ?? 90 * 24}
-                />
-              )}
+              {(data) => <LatencyChart points={data.series} />}
             </QueryState>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Panel
-                title={t('detail.latency')}
-                hint={t('overview.latencyHint')}
-              >
-                <QueryState
-                  query={overview}
-                  placeholder={<PanelPlaceholder height={220} />}
-                  title={t('detail.latency')}
-                >
-                  {(data) => <LatencyChart points={data.series} />}
-                </QueryState>
-              </Panel>
-              <Panel title={t('detail.calls')} hint={t('overview.callsHint')}>
-                <QueryState
-                  query={overview}
-                  placeholder={<PanelPlaceholder height={220} />}
-                  title={t('detail.calls')}
-                >
-                  {(data) => <CallsChart points={data.series} />}
-                </QueryState>
-              </Panel>
-            </div>
-          </div>
-          <section className="flex min-h-96 flex-col gap-3">
-            <h2 className="text-fg text-section">
-              {t(`overview.ranking.${search.kind ?? 'all'}`)}
-            </h2>
-            <EndpointsTable
-              page={page}
-              query={query}
-              loading={loading}
-              environments={environments}
-              onOpen={(row) =>
-                router.push(
-                  endpointHref(
-                    projectId,
-                    { name: row.transaction_name, op: row.op },
-                    // The page's own period: the endpoint page reads a missing
-                    // one as the default.
-                    {
-                      period: search.period,
-                      environment,
-                    },
-                  ),
-                )
-              }
-              onQueryChange={(updater) =>
-                navigate({
-                  search: (prev) => ({
-                    ...prev,
-                    ...table.apply(updater, prev),
-                  }),
-                })
-              }
-              period={null}
-            />
-          </section>
-        </Page>
-      )}
-    </div>
+          </Panel>
+          <Panel title={t('detail.calls')} hint={t('overview.callsHint')}>
+            <QueryState
+              query={overview}
+              placeholder={<PanelPlaceholder height={220} />}
+              title={t('detail.calls')}
+            >
+              {(data) => <CallsChart points={data.series} />}
+            </QueryState>
+          </Panel>
+        </div>
+      </div>
+      <section className="flex min-h-96 flex-col gap-3">
+        <h2 className="text-fg text-section">
+          {t(`overview.ranking.${search.kind ?? 'all'}`)}
+        </h2>
+        <EndpointsTable
+          page={page}
+          query={query}
+          loading={loading}
+          environments={environments}
+          onOpen={(row) =>
+            router.push(
+              endpointHref(
+                projectId,
+                { name: row.transaction_name, op: row.op },
+                // The page's own period: the endpoint page reads a missing
+                // one as the default.
+                {
+                  period: search.period,
+                  environment,
+                },
+              ),
+            )
+          }
+          onQueryChange={(updater) =>
+            navigate({
+              search: (prev) => ({
+                ...prev,
+                ...table.apply(updater, prev),
+              }),
+            })
+          }
+          period={null}
+        />
+      </section>
+    </Page>
+  );
+}
+
+function QueriesBody({
+  project,
+  page,
+  loading,
+}: {
+  project?: ProjectResponse;
+  page?: TransactionsListQueriesResponse;
+  loading: boolean;
+}) {
+  const { id: projectId } = Route.useParams();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const query = table.read(search);
+  const environments = useEnvironments(project);
+  const router = useRouter();
+  return (
+    <Page scroll={false}>
+      <QueriesTable
+        page={page}
+        query={query}
+        loading={loading}
+        environments={environments}
+        onOpen={(row) =>
+          router.push(
+            queryHref(projectId, row.group, {
+              period: search.period,
+              environment: filterList(query, 'environment'),
+            }),
+          )
+        }
+        onQueryChange={(updater) =>
+          navigate({
+            search: (prev) => ({
+              ...prev,
+              ...table.apply(updater, prev),
+            }),
+          })
+        }
+      />
+    </Page>
   );
 }
 

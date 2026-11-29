@@ -2963,7 +2963,20 @@
       "duration": "Durée",
       "release": "Version",
       "status": "Statut",
-      "when": "Quand"
+      "when": "Quand",
+      "breakdown": {
+        "title": "Où passe le temps",
+        "hint": "Un appel moyen, selon ce que font ses spans",
+        "empty": "Aucun appel dans cette période",
+        "sampled": "Sur {count, plural, one {son dernier appel} other {ses # derniers appels}} de la période",
+        "parts": {
+          "db": "Base de données",
+          "http": "HTTP sortant",
+          "cache": "Cache",
+          "template": "Templates",
+          "app": "Code de l'application"
+        }
+      }
     },
     "transaction": {
       "unnamed": "(sans nom)",
@@ -3005,6 +3018,35 @@
         "web": "Endpoints",
         "jobs": "Tâches"
       }
+    },
+    "tabs": {
+      "overview": "Vue d'ensemble",
+      "queries": "Requêtes"
+    },
+    "queries": {
+      "count": "{count, plural, one {# requête} other {# requêtes}}",
+      "title": "Requête",
+      "search": "Rechercher des requêtes…",
+      "environment": "Environnement",
+      "emptyWindow": "Aucune requête",
+      "columns": {
+        "query": "Requête",
+        "timeSpent": "Temps passé",
+        "runs": "Exécutions",
+        "avg": "Moyenne",
+        "total": "Temps total"
+      },
+      "perMinute": "{rate} par minute",
+      "p95": "p95 {time}",
+      "endpoint": "Endpoint",
+      "noEndpoints": "Pas exécutée dans une transaction",
+      "standalone": "Envoyée seule",
+      "latencyHint": "p50 et p95 de chaque exécution",
+      "runsTitle": "Exécutions",
+      "runsHint": "Combien de fois elle a tourné, et combien de fois elle a échoué",
+      "endpointsTitle": "Où elle s'exécute",
+      "endpointsHint": "Les endpoints et tâches où elle s'exécute, le plus de temps d'abord",
+      "slowestHint": "Ouvrez-en une pour la voir dans sa trace"
     }
   },
   "access": {

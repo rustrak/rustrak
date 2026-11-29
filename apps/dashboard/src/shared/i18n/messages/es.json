@@ -2963,7 +2963,20 @@
       "duration": "Duración",
       "release": "Versión",
       "status": "Estado",
-      "when": "Cuándo"
+      "when": "Cuándo",
+      "breakdown": {
+        "title": "En qué se va el tiempo",
+        "hint": "Una llamada media, según lo que hacen sus spans",
+        "empty": "No hay llamadas en esta ventana",
+        "sampled": "De {count, plural, one {su última llamada} other {sus últimas # llamadas}} de la ventana",
+        "parts": {
+          "db": "Base de datos",
+          "http": "HTTP saliente",
+          "cache": "Caché",
+          "template": "Plantillas",
+          "app": "Código de la aplicación"
+        }
+      }
     },
     "transaction": {
       "unnamed": "(sin nombre)",
@@ -3005,6 +3018,35 @@
         "web": "Endpoints",
         "jobs": "Tareas"
       }
+    },
+    "tabs": {
+      "overview": "Resumen",
+      "queries": "Queries"
+    },
+    "queries": {
+      "count": "{count, plural, one {# query} other {# queries}}",
+      "title": "Query",
+      "search": "Buscar queries…",
+      "environment": "Entorno",
+      "emptyWindow": "No hay queries",
+      "columns": {
+        "query": "Query",
+        "timeSpent": "Tiempo total",
+        "runs": "Ejecuciones",
+        "avg": "Media",
+        "total": "Duración total"
+      },
+      "perMinute": "{rate} por minuto",
+      "p95": "p95 {time}",
+      "endpoint": "Endpoint",
+      "noEndpoints": "No se ejecutó dentro de una transacción",
+      "standalone": "Enviado por separado",
+      "latencyHint": "p50 y p95 de todas las ejecuciones",
+      "runsTitle": "Ejecuciones",
+      "runsHint": "Cuántas veces se ejecutó y cuántas falló",
+      "endpointsTitle": "Dónde se ejecuta",
+      "endpointsHint": "Los endpoints y tareas donde se ejecuta, primero los que más tiempo le dedican",
+      "slowestHint": "Abre una para verla en su traza"
     }
   },
   "access": {

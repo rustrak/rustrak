@@ -1,4 +1,5 @@
 import type {
+  TimeBreakdownResponse,
   TransactionResponse,
   TransactionStatsResponse,
   TransactionsGetStatGroupTimeseriesResponse,
@@ -15,6 +16,10 @@ import {
 } from '@rustrak/ui';
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+import {
+  type BreakdownPart,
+  breakdownParts,
+} from '@/features/transaction/model/breakdown';
 import {
   FAILURE_TEXT,
   failureTone,
@@ -271,5 +276,69 @@ export function SlowestSamples({
         })}
       </tbody>
     </table>
+  );
+}
+
+/** Each part's colour: the chart palette, the app's own time muted. */
+const PART_COLOR: Record<BreakdownPart, string> = {
+  db: 'bg-chart-1',
+  http: 'bg-chart-2',
+  cache: 'bg-chart-3',
+  template: 'bg-chart-4',
+  app: 'bg-chart-muted',
+};
+
+/**
+ * Where an average call's time goes: one bar split by part, then each part
+ * with its time and share, the biggest first.
+ */
+export function TimeBreakdown({
+  breakdown,
+}: {
+  breakdown: TimeBreakdownResponse;
+}) {
+  const t = useTranslations('performance.detail.breakdown');
+  const format = useFormatter();
+  const parts = breakdownParts(breakdown);
+  if (parts.length === 0) {
+    return <p className="text-fg-subtle text-meta">{t('empty')}</p>;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex h-2 overflow-hidden rounded-pill bg-surface-chip">
+        {parts.map(({ part, share }) => (
+          <span
+            key={part}
+            className={cn('h-full', PART_COLOR[part])}
+            style={{ width: `${share * 100}%` }}
+          />
+        ))}
+      </div>
+      <ul className="flex flex-col gap-2 text-meta">
+        {parts.map(({ part, ms, share }) => (
+          <li key={part} className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className={cn('size-2 shrink-0 rounded-full', PART_COLOR[part])}
+            />
+            <span className="min-w-0 flex-1 truncate text-fg-secondary">
+              {t(`parts.${part}`)}
+            </span>
+            <span className="text-fg tabular-nums">
+              {formatSpanDuration(ms)}
+            </span>
+            <span className="w-12 text-right text-fg-subtle tabular-nums">
+              {format.number(share, {
+                style: 'percent',
+                maximumFractionDigits: 0,
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-fg-subtle text-hint">
+        {t('sampled', { count: breakdown.sampled })}
+      </p>
+    </div>
   );
 }

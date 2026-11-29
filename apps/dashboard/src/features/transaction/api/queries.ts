@@ -4,10 +4,12 @@
 import type {
   TransactionStatsResponse,
   TransactionsGetOverviewData,
+  TransactionsGetQueryData,
   TransactionsGetStatGroupData,
   TransactionsGetStatGroupTimeseriesData,
   TransactionsGetStatsData,
   TransactionsListData,
+  TransactionsListQueriesData,
 } from '@rustrak/client';
 import { queryOptions } from '@tanstack/react-query';
 import { projectScope } from '@/shared/api/keys';
@@ -19,6 +21,8 @@ type TransactionStatsQuery = NonNullable<TransactionsGetStatsData['query']>;
 type StatGroupQuery = TransactionsGetStatGroupData['query'];
 type StatGroupTrendQuery = TransactionsGetStatGroupTimeseriesData['query'];
 type OverviewQuery = NonNullable<TransactionsGetOverviewData['query']>;
+type QueriesQuery = NonNullable<TransactionsListQueriesData['query']>;
+type QueryDetailQuery = NonNullable<TransactionsGetQueryData['query']>;
 
 export const transactionQueries = {
   all: (projectId: number) =>
@@ -54,6 +58,32 @@ export const transactionQueries = {
         orThrow(
           api().transactions.getOverview({
             path: { project_id: projectId },
+            query,
+            signal,
+          }),
+        ),
+    }),
+  /** The window's database queries grouped by shape, most time first. */
+  queries: (projectId: number, query: QueriesQuery = {}) =>
+    queryOptions({
+      queryKey: [...transactionQueries.all(projectId), 'queries', query],
+      queryFn: ({ signal }) =>
+        orThrow(
+          api().transactions.listQueries({
+            path: { project_id: projectId },
+            query,
+            signal,
+          }),
+        ),
+    }),
+  /** One query shape: figures, trend, where it runs, slowest calls. */
+  query: (projectId: number, group: string, query: QueryDetailQuery = {}) =>
+    queryOptions({
+      queryKey: [...transactionQueries.all(projectId), 'query', group, query],
+      queryFn: ({ signal }) =>
+        orThrow(
+          api().transactions.getQuery({
+            path: { project_id: projectId, group },
             query,
             signal,
           }),
@@ -99,6 +129,23 @@ export const transactionQueries = {
           throw error;
         }
       },
+    }),
+  /** Where one endpoint's time goes, per call, over its latest calls. */
+  groupBreakdown: (projectId: number, query: StatGroupQuery) =>
+    queryOptions({
+      queryKey: [
+        ...transactionQueries.all(projectId),
+        'group-breakdown',
+        query,
+      ],
+      queryFn: ({ signal }) =>
+        orThrow(
+          api().transactions.getStatGroupBreakdown({
+            path: { project_id: projectId },
+            query,
+            signal,
+          }),
+        ),
     }),
   /** One endpoint's runs, failures, p50 and p95 per bucket over the window. */
   groupTrend: (projectId: number, query: StatGroupTrendQuery) =>

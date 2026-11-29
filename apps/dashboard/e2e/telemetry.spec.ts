@@ -94,6 +94,41 @@ test('the Jobs switch narrows the figures and the endpoints to jobs, after a rel
   await narrowed();
 });
 
+test('the Queries tab groups a query run with other values and opens where it runs', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  for (const id of [1, 2]) {
+    await sendTransaction(request, project.dsn, {
+      name: 'GET /checkout',
+      durationMs: 100 * id,
+      span: `SELECT * FROM carts WHERE id = ${id}`,
+    });
+  }
+
+  await page.goto(`/projects/${project.id}/performance`);
+  await page.getByRole('tab', { name: 'Queries' }).click();
+  await page.reload();
+  const row = page
+    .getByRole('row')
+    .filter({ hasText: 'SELECT * FROM carts WHERE id = %s' });
+  // Both runs in one row, the tab kept across the reload.
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('cell', { name: '2', exact: true })).toBeVisible();
+
+  await row.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'SELECT * FROM carts WHERE id = %s',
+  );
+  await expect(
+    page.getByRole('link', { name: /GET \/checkout/ }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText('SELECT * FROM carts WHERE id = 2'),
+  ).toBeVisible();
+});
+
 test('logs can be searched by their message', async ({ page, request }) => {
   const project = await createProject(request);
   await sendLogs(request, project.dsn, [

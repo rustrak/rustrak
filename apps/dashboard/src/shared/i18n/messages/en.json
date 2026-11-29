@@ -2963,7 +2963,20 @@
       "duration": "Duration",
       "release": "Release",
       "status": "Status",
-      "when": "When"
+      "when": "When",
+      "breakdown": {
+        "title": "Where the time goes",
+        "hint": "An average call, by what its spans do",
+        "empty": "No calls in this window",
+        "sampled": "From its latest {count, plural, one {# call} other {# calls}} in the window",
+        "parts": {
+          "db": "Database",
+          "http": "Outgoing HTTP",
+          "cache": "Cache",
+          "template": "Templates",
+          "app": "Application code"
+        }
+      }
     },
     "transaction": {
       "unnamed": "(unnamed)",
@@ -3005,6 +3018,35 @@
         "web": "Endpoints",
         "jobs": "Jobs"
       }
+    },
+    "tabs": {
+      "overview": "Overview",
+      "queries": "Queries"
+    },
+    "queries": {
+      "count": "{count, plural, one {# query} other {# queries}}",
+      "title": "Query",
+      "search": "Search queries…",
+      "environment": "Environment",
+      "emptyWindow": "No queries",
+      "columns": {
+        "query": "Query",
+        "timeSpent": "Time spent",
+        "runs": "Runs",
+        "avg": "Average",
+        "total": "Total time"
+      },
+      "perMinute": "{rate} per minute",
+      "p95": "p95 {time}",
+      "endpoint": "Endpoint",
+      "noEndpoints": "Not run inside a transaction",
+      "standalone": "Sent on its own",
+      "latencyHint": "p50 and p95 of every run",
+      "runsTitle": "Runs",
+      "runsHint": "How often it ran, and how often it failed",
+      "endpointsTitle": "Where it runs",
+      "endpointsHint": "The endpoints and jobs it runs in, the most time first",
+      "slowestHint": "Open one to see it in its trace"
     }
   },
   "access": {

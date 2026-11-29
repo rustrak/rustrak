@@ -2963,7 +2963,20 @@
       "duration": "耗时",
       "release": "版本",
       "status": "状态",
-      "when": "时间"
+      "when": "时间",
+      "breakdown": {
+        "title": "时间花在哪里",
+        "hint": "按 span 类型划分的平均调用",
+        "empty": "此时段内没有调用",
+        "sampled": "基于此时段内最近的 {count} 次调用",
+        "parts": {
+          "db": "数据库",
+          "http": "外部 HTTP",
+          "cache": "缓存",
+          "template": "模板",
+          "app": "应用代码"
+        }
+      }
     },
     "transaction": {
       "unnamed": "(未命名)",
@@ -3005,6 +3018,35 @@
         "web": "端点",
         "jobs": "任务"
       }
+    },
+    "tabs": {
+      "overview": "概览",
+      "queries": "查询"
+    },
+    "queries": {
+      "count": "{count, plural, other {# 条查询}}",
+      "title": "查询",
+      "search": "搜索查询…",
+      "environment": "环境",
+      "emptyWindow": "没有查询",
+      "columns": {
+        "query": "查询",
+        "timeSpent": "耗时占比",
+        "runs": "执行次数",
+        "avg": "平均",
+        "total": "总耗时"
+      },
+      "perMinute": "每分钟 {rate} 次",
+      "p95": "p95 {time}",
+      "endpoint": "端点",
+      "noEndpoints": "未在事务中执行",
+      "standalone": "单独发送",
+      "latencyHint": "所有执行的 p50 和 p95",
+      "runsTitle": "执行次数",
+      "runsHint": "执行次数及失败次数",
+      "endpointsTitle": "执行位置",
+      "endpointsHint": "执行它的端点和任务，按耗时排序",
+      "slowestHint": "打开一条以在其追踪中查看"
     }
   },
   "access": {

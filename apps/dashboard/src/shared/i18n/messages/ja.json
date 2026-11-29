@@ -2963,7 +2963,20 @@
       "duration": "所要時間",
       "release": "リリース",
       "status": "ステータス",
-      "when": "日時"
+      "when": "日時",
+      "breakdown": {
+        "title": "時間の内訳",
+        "hint": "スパンの種類別に見た平均的な呼び出し",
+        "empty": "この期間に呼び出しはありません",
+        "sampled": "期間内の直近 {count} 件の呼び出しから",
+        "parts": {
+          "db": "データベース",
+          "http": "外部 HTTP",
+          "cache": "キャッシュ",
+          "template": "テンプレート",
+          "app": "アプリケーションコード"
+        }
+      }
     },
     "transaction": {
       "unnamed": "（名前なし）",
@@ -3005,6 +3018,35 @@
         "web": "エンドポイント",
         "jobs": "ジョブ"
       }
+    },
+    "tabs": {
+      "overview": "概要",
+      "queries": "クエリ"
+    },
+    "queries": {
+      "count": "{count, plural, other {# 件のクエリ}}",
+      "title": "クエリ",
+      "search": "クエリを検索…",
+      "environment": "環境",
+      "emptyWindow": "クエリはありません",
+      "columns": {
+        "query": "クエリ",
+        "timeSpent": "所要時間",
+        "runs": "実行回数",
+        "avg": "平均",
+        "total": "合計時間"
+      },
+      "perMinute": "1分あたり {rate}",
+      "p95": "p95 {time}",
+      "endpoint": "エンドポイント",
+      "noEndpoints": "トランザクション内で実行されていません",
+      "standalone": "単独で送信",
+      "latencyHint": "すべての実行の p50 と p95",
+      "runsTitle": "実行回数",
+      "runsHint": "実行回数と失敗回数",
+      "endpointsTitle": "実行される場所",
+      "endpointsHint": "実行されるエンドポイントとジョブ（時間の長い順）",
+      "slowestHint": "開くとトレース内で確認できます"
     }
   },
   "access": {
