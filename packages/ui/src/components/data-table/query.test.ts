@@ -57,6 +57,15 @@ describe('parseFilterQuery', () => {
     expect(search).toBe('service:"auth api" connection reset tenant:1 x');
   });
 
+  it('reads a Sentry bracket list as its options, unless it is quoted', () => {
+    expect(parseFilterQuery('level:[error,fatal]', variants).filters).toEqual([
+      { id: 'level', value: ['error', 'fatal'] },
+    ]);
+    expect(parseFilterQuery('level:"[error]"', variants).filters).toEqual([
+      { id: 'level', value: ['[error]'] },
+    ]);
+  });
+
   it('drops a known key with nothing after the colon', () => {
     const { filters, search } = parseFilterQuery('level: timeout', variants);
 

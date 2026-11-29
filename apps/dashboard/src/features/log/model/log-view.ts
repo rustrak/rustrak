@@ -30,7 +30,9 @@ export function volumeBars(points: LogsVolumeResponse) {
 }
 
 /** A `key:value` term, which the server reads as an attribute filter. */
-const ATTRIBUTE_FILTER = /(^|\s)[A-Za-z0-9_.-]+:("[^"]*"|\S+)(?=\s|$)/g;
+// An empty one (`key:[]`, `key:""`) is text to the server, so it stays.
+const ATTRIBUTE_FILTER =
+  /(^|\s)[A-Za-z0-9_.-]+:(?!(?:\[\]|"")(?:\s|$))("[^"]*"|\S+)(?=\s|$)/g;
 
 /**
  * `text` cut where it holds `query`'s message search, ignoring case, the
@@ -99,6 +101,11 @@ function attributeText(raw: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
+/** `value` as a quoted search value, its own quotes and backslashes escaped. */
+function quote(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
 /** The bar's own fields; an attribute of the same name is left to them. */
 const BAR_FIELDS = new Set(['level', 'trace']);
 
@@ -128,10 +135,17 @@ export function attributeQuery(
   search: string,
   variants: FilterVariants,
 ): string | undefined {
-  const terms = formatFilterQuery(
-    filters.filter((filter) => filter.id in variants),
-    '',
-    variants,
-  );
-  return [terms, search.trim()].filter(Boolean).join(' ') || undefined;
+  const terms = filters
+    .filter((filter) => filter.id in variants)
+    .map((filter) =>
+      // Picked values are quoted whatever they hold, so `10..20`, `>1000` or
+      // `[foo]` is the string itself and never a range, a comparison or a
+      // list to the server.
+      variants[filter.id] === 'options' && Array.isArray(filter.value)
+        ? filter.value.length
+          ? `${filter.id}:${quote(filter.value.join(','))}`
+          : ''
+        : formatFilterQuery([filter], '', variants),
+    );
+  return [...terms, search.trim()].filter(Boolean).join(' ') || undefined;
 }

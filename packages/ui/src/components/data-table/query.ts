@@ -228,7 +228,11 @@ export function parseFilterQuery(
   const filters: ColumnFiltersState = [];
   const text: string[] = [];
 
-  for (const { value: token, raw } of tokenize(input)) {
+  for (const { value, raw } of tokenize(input)) {
+    // Sentry writes a list as `key:[a,b]`: unquoted, the brackets are its
+    // syntax, not part of the first and last values.
+    const list = raw.match(/^([A-Za-z0-9_.-]+):\[(.*)\]$/);
+    const token = list ? `${list[1]}:${list[2]}` : value;
     const parsed = parseToken(token, variants);
 
     // A `key:` no field claims goes on as written, so a server that reads

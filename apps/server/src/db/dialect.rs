@@ -303,6 +303,18 @@ pub(crate) fn attribute_compare(column: &str, key: usize, op: &str, value: usize
     );
 }
 
+/// The `type` of a [`json_object_members`] row `member` that is a typed
+/// attribute object; `NULL` for a bare value a non-conforming SDK sent,
+/// which SQLite would otherwise fail to read as JSON.
+pub(crate) fn member_type(member: &str) -> String {
+    #[cfg(feature = "postgres")]
+    return format!(
+        "CASE WHEN jsonb_typeof({member}.value) = 'object' THEN {member}.value ->> 'type' END"
+    );
+    #[cfg(not(feature = "postgres"))]
+    return format!("CASE WHEN {member}.type = 'object' THEN {member}.value ->> 'type' END");
+}
+
 /// The members of `column`'s JSON object as rows of `key` and `value`, for
 /// a `FROM`; none when it holds anything but an object.
 pub(crate) fn json_object_members(column: &str) -> String {

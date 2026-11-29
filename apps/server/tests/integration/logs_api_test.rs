@@ -733,3 +733,60 @@ async fn the_migration_fills_in_the_environment_of_stored_logs() {
         ]
     );
 }
+
+/// What a non-conforming SDK can store: a bare member, a typed one with no
+/// value, a key the search grammar cannot name, one key typed two ways.
+/// Discovery skips what search cannot use and never fails on it.
+#[actix_web::test]
+async fn test_log_attributes_skip_what_search_cannot_use() {
+    let (db, project, token) = recent_and_old_logs().await;
+    let now = Utc::now().timestamp() as f64;
+    store_logs(
+        &db.pool,
+        project,
+        serde_json::json!([
+            {"timestamp": now, "level": "info", "body": "a", "attributes": {
+                "legacy": "plain",
+                "nothing": {"value": null, "type": "string"},
+                "http/route": {"value": "/a", "type": "string"},
+                "mixed": {"value": "x", "type": "string"},
+                "kept": {"value": "yes", "type": "string"},
+            }},
+            {"timestamp": now, "level": "info", "body": "b", "attributes": {
+                "mixed": {"value": 3, "type": "integer"},
+                "nothing": {"type": "string"},
+            }},
+        ]),
+    )
+    .await;
+
+    let body = get_json(
+        &db.pool,
+        &format!("/api/projects/{project}/logs/attributes"),
+        &token,
+    )
+    .await;
+    // One field per key: the string type, which equality reads for both.
+    assert_eq!(
+        body,
+        serde_json::json!([
+            {"key": "kept", "type": "string"},
+            {"key": "mixed", "type": "string"},
+            {"key": "nothing", "type": "string"},
+        ])
+    );
+
+    for (key, values) in [
+        ("nothing", serde_json::json!([])),
+        ("legacy", serde_json::json!([])),
+        ("mixed", serde_json::json!(["x"])),
+    ] {
+        let body = get_json(
+            &db.pool,
+            &format!("/api/projects/{project}/logs/attributes/{key}/values"),
+            &token,
+        )
+        .await;
+        assert_eq!(body, values, "{key}");
+    }
+}

@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::db::dialect::{
     attribute_compare, attribute_equals, attribute_member, epoch, json_object_members,
-    like_pattern, since,
+    like_pattern, member_type, since,
 };
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
@@ -200,8 +200,9 @@ impl LogService {
     /// filters of their own.
     pub async fn attributes(pool: &DbPool, project_id: i32) -> AppResult<Vec<LogAttribute>> {
         let sql = format!(
-            "SELECT DISTINCT member.key, member.value ->> 'type' \
+            "SELECT DISTINCT member.key, {} \
              FROM ({RECENT_LOGS}) AS recent, {} AS member",
+            member_type("member"),
             json_object_members("recent.attributes")
         );
         let rows: Vec<(String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
@@ -211,7 +212,9 @@ impl LogService {
             .await?;
         let mut attributes: Vec<LogAttribute> = rows
             .into_iter()
-            .filter(|(key, _)| !key.starts_with("sentry."))
+            // Only what search can name: a key outside its grammar would be
+            // offered and then refused.
+            .filter(|(key, _)| !key.starts_with("sentry.") && is_attribute_key(key))
             .filter_map(|(key, kind)| {
                 let kind = match kind.as_deref()? {
                     "string" => LogAttributeType::String,
@@ -222,8 +225,10 @@ impl LogService {
                 Some(LogAttribute { key, kind })
             })
             .collect();
+        // One field per key: a key sent as a string and as a number is
+        // listed as a string, which equality reads for both.
         attributes.sort();
-        attributes.dedup();
+        attributes.dedup_by(|next, kept| next.key == kept.key);
         Ok(attributes)
     }
 
@@ -242,7 +247,7 @@ impl LogService {
         let member = attribute_member("attributes", 3);
         let sql = format!(
             "SELECT {member} ->> 'value' AS value FROM ({RECENT_LOGS}) AS recent \
-             WHERE {member} ->> 'type' = 'string' \
+             WHERE {member} ->> 'type' = 'string' AND {member} ->> 'value' IS NOT NULL \
              GROUP BY value ORDER BY COUNT(*) DESC, value LIMIT 20"
         );
         let values: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))

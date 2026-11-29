@@ -85,6 +85,9 @@ export function LogSearch({
 
   return (
     <QueryBar
+      // A field's values are cached by its key: another project's bar starts
+      // over rather than offering this one's.
+      key={projectId}
       className="min-w-0 max-sm:basis-full"
       fields={fields}
       filters={[

@@ -180,6 +180,7 @@ pub async fn get_log_volume(
     responses(
         (status = 200, description = "Attribute keys with their types, sorted by key", body = Vec<LogAttribute>),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -212,6 +213,7 @@ pub async fn list_log_attributes(
         (status = 200, description = "The attribute's values, most common first", body = Vec<String>),
         (status = 400, description = "Invalid attribute key", body = crate::error::ErrorResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),

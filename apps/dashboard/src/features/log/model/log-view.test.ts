@@ -34,6 +34,14 @@ describe('volumeBars', () => {
 });
 
 describe('matchParts', () => {
+  it('keeps an empty attribute term in the needle, as the server searches it', () => {
+    expect(matchParts('got service:[] back', 'service:[]')).toEqual([
+      { text: 'got ', match: false },
+      { text: 'service:[]', match: true },
+      { text: ' back', match: false },
+    ]);
+  });
+
   it('marks only the message text, not the attribute filters', () => {
     expect(
       matchParts('login timeout', 'service:"auth api" timeout tenant:1'),
@@ -146,6 +154,16 @@ describe('attributeQuery', () => {
         variants,
       ),
     ).toBe('service:"auth api,payment-api"');
+  });
+
+  it('quotes a picked string, so it is never read as a range, a comparison or a list', () => {
+    expect(
+      attributeQuery(
+        [{ id: 'service', value: ['10..20', '>1000', '[foo]'] }],
+        '',
+        variants,
+      ),
+    ).toBe('service:"10..20,>1000,[foo]"');
   });
 
   it('is empty with nothing asked', () => {
