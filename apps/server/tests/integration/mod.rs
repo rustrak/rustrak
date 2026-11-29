@@ -39,6 +39,7 @@ mod oauth_test;
 mod openapi_contract_test;
 mod org_releases_api_test;
 mod payload_storage_test;
+mod performance_api_test;
 #[cfg(feature = "postgres")]
 mod pg_schema_test;
 mod plugin_api_test;

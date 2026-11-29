@@ -14,6 +14,7 @@ pub mod members;
 pub mod metrics;
 pub mod monitors;
 pub mod oauth;
+pub mod performance;
 pub mod period;
 pub mod plugins;
 pub mod projects;
@@ -75,6 +76,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
                 .configure(members::configure_project)
                 .configure(saved_views::configure_project)
                 .configure(monitors::configure_project)
+                .configure(performance::configure_project)
                 .configure(plugins::configure_project)
                 .configure(releases::configure_project)
                 .configure(sessions::configure_project)

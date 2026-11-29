@@ -784,12 +784,12 @@ impl TransactionService {
 /// A failed sample: a trace status other than the ones Sentry counts as
 /// neither a success nor a failure (`ok`, `cancelled`, `unknown`), so the
 /// **Failures** figures match Sentry's for the same data. As SQL, [`FAILS`].
-fn is_failure(status: Option<&str>) -> bool {
+pub(crate) fn is_failure(status: Option<&str>) -> bool {
     status.is_some_and(|s| !matches!(s, "ok" | "cancelled" | "unknown"))
 }
 
 /// How many samples failed, as an aggregate.
-const FAILS: &str = "SUM(CASE WHEN status IS NOT NULL AND status NOT IN ('ok', 'cancelled', 'unknown') THEN 1 ELSE 0 END)";
+pub(crate) const FAILS: &str = "SUM(CASE WHEN status IS NOT NULL AND status NOT IN ('ok', 'cancelled', 'unknown') THEN 1 ELSE 0 END)";
 
 /// How the endpoints are ranked.
 #[derive(Debug, Default, Clone, Copy, serde::Deserialize, PartialEq, Eq, schemars::JsonSchema)]
@@ -818,6 +818,28 @@ impl StatsSort {
     }
 }
 
+/// Web requests or background jobs, by the transaction's op: a job's is
+/// `queue.*` (`queue.active_job`, `queue.sidekiq`, `queue.task.celery`...),
+/// as Sentry's queue module reads it. Anything else is a request, a page
+/// load included.
+#[derive(Debug, Clone, Copy, serde::Deserialize, PartialEq, Eq, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum TransactionKind {
+    Web,
+    Background,
+}
+
+impl TransactionKind {
+    /// The transactions of this kind, as a condition on their `op`.
+    pub(crate) fn condition(self) -> &'static str {
+        match self {
+            Self::Web => "(op IS NULL OR op NOT LIKE 'queue.%')",
+            Self::Background => "op LIKE 'queue.%'",
+        }
+    }
+}
+
 /// What narrows the endpoint stats.
 #[derive(Debug, Default, Clone)]
 pub struct StatsFilter {
@@ -825,6 +847,8 @@ pub struct StatsFilter {
     pub period_hours: Option<i64>,
     /// Keeps the endpoints whose name contains it, ignoring case.
     pub query: Option<String>,
+    /// Only web requests or only background jobs.
+    pub kind: Option<TransactionKind>,
     pub sort: StatsSort,
 }
 
@@ -834,9 +858,13 @@ impl StatsFilter {
     fn condition(&self) -> String {
         format!(
             "duration_ms IS NOT NULL AND ($2 IS NULL OR {}) \
-             AND ($4 IS NULL OR LOWER(transaction_name) LIKE $5 ESCAPE '\\') AND {}",
+             AND ($4 IS NULL OR LOWER(transaction_name) LIKE $5 ESCAPE '\\') AND {}{}",
             in_list("environment", 3),
-            since_utc("timestamp", self.period_hours)
+            since_utc("timestamp", self.period_hours),
+            match self.kind {
+                Some(kind) => format!(" AND {}", kind.condition()),
+                None => String::new(),
+            }
         )
     }
 

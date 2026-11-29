@@ -4,101 +4,14 @@
 //! sent by a real Sentry SDK, just like in production usage.
 
 use crate::common::create_test_project;
-use actix_web::HttpServer;
 use chrono::Utc;
-use rustrak::config::Config;
-use rustrak::db::DbPool;
 use rustrak::services::scope::Scope;
 use rustrak::services::IssueService;
 use sentry::protocol::{Event, Exception, Frame, Level, Stacktrace};
-use std::net::TcpListener;
-use std::sync::Arc;
 use std::time::Duration;
-use tempfile::TempDir;
-use tokio::sync::Notify;
 
+use crate::common::server::{count_rows, post_items, TestServer};
 use crate::common::TestDb;
-
-fn create_test_config(ingest_dir: &str) -> Config {
-    crate::common::config_with_ingest_dir(std::path::Path::new(ingest_dir))
-}
-
-/// Finds an available port for the test server
-fn get_available_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind to port");
-    listener.local_addr().unwrap().port()
-}
-
-/// Helper struct to manage test server lifecycle
-struct TestServer {
-    port: u16,
-    pool: DbPool,
-    ingest_dir: TempDir,
-    shutdown: Arc<Notify>,
-}
-
-impl TestServer {
-    async fn new(db: &TestDb) -> Self {
-        let port = get_available_port();
-        let ingest_dir = TempDir::new().expect("Failed to create temp dir");
-        let config = create_test_config(ingest_dir.path().to_str().unwrap());
-        let shutdown = Arc::new(Notify::new());
-
-        let pool = db.pool.clone();
-        let state = crate::common::state(&pool, config).await;
-        let shutdown_clone = shutdown.clone();
-
-        tokio::spawn(async move {
-            let server = HttpServer::new(move || rustrak::app::app(&state))
-                .bind(("127.0.0.1", port))
-                .expect("Failed to bind server")
-                .run();
-
-            tokio::select! {
-                _ = server => {}
-                _ = shutdown_clone.notified() => {}
-            }
-        });
-
-        crate::common::eventually(|| async {
-            tokio::net::TcpStream::connect(("127.0.0.1", port))
-                .await
-                .ok()
-        })
-        .await;
-
-        TestServer {
-            port,
-            pool,
-            ingest_dir,
-            shutdown,
-        }
-    }
-
-    fn dsn(&self, sentry_key: &str, project_id: i32) -> String {
-        format!(
-            "http://{}@127.0.0.1:{}/{}",
-            sentry_key, self.port, project_id
-        )
-    }
-
-    /// Waits until the server's own digest has stored `events` events in the
-    /// project and consumed everything else it accepted. An SDK's `flush` can
-    /// return before its request is answered, so an empty ingest directory
-    /// alone does not prove the last event has arrived.
-    async fn digested(&self, project_id: i32, events: i64) {
-        crate::common::eventually(|| async {
-            (count_rows(&self.pool, "events", project_id).await >= events
-                && !crate::common::has_files(self.ingest_dir.path()))
-            .then_some(())
-        })
-        .await;
-    }
-
-    fn shutdown(&self) {
-        self.shutdown.notify_one();
-    }
-}
 
 #[actix_web::test]
 async fn test_sentry_sdk_capture_message() {
@@ -1154,44 +1067,6 @@ async fn test_sdk_an_issue_from_before_the_upgrade_keeps_its_events() {
 // transaction on one install: real SDK payloads carry long transaction names
 // and span ops, and span descriptions can carry NUL. Relay truncates rather
 // than rejects (`max_chars` in relay-event-schema), so these must be stored.
-
-/// Posts one envelope carrying `items` (header, payload) and returns the status.
-async fn post_items(
-    server: &TestServer,
-    project: &rustrak::models::Project,
-    items: &[(serde_json::Value, serde_json::Value)],
-) -> reqwest::StatusCode {
-    let event_id = uuid::Uuid::new_v4().simple().to_string();
-    let mut envelope = format!("{}\n", serde_json::json!({ "event_id": event_id }));
-    for (header, payload) in items {
-        let body = payload.to_string();
-        let mut header = header.clone();
-        header["length"] = serde_json::json!(body.len());
-        envelope.push_str(&format!("{header}\n{body}\n"));
-    }
-    let url = format!(
-        "http://127.0.0.1:{}/api/{}/envelope/?sentry_key={}",
-        server.port, project.id, project.sentry_key
-    );
-    reqwest::Client::new()
-        .post(&url)
-        .header("Content-Type", "application/x-sentry-envelope")
-        .body(envelope)
-        .send()
-        .await
-        .expect("ingest request failed")
-        .status()
-}
-
-async fn count_rows(pool: &DbPool, table: &str, project_id: i32) -> i64 {
-    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {table} WHERE project_id = $1"
-    )))
-    .bind(project_id)
-    .fetch_one(pool)
-    .await
-    .expect("count rows")
-}
 
 fn now_epoch() -> f64 {
     Utc::now().timestamp_micros() as f64 / 1_000_000.0

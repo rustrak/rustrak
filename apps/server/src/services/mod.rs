@@ -23,6 +23,7 @@ pub mod monitor;
 pub mod native;
 pub mod notification;
 pub mod oauth;
+pub mod performance;
 pub mod project;
 pub mod project_deletion;
 pub mod rate_limit;

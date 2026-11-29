@@ -1,7 +1,8 @@
 //! The plans of the span and transaction reads that once read a project's
-//! every row (#557). SQLite only: Postgres plans by its statistics, which an
-//! empty test table does not have. The SQL is the services' own, with the
-//! dialect helpers written out.
+//! every row (#557), and of the performance reads that name their index.
+//! SQLite only: Postgres plans by its statistics, which an empty test table
+//! does not have. The SQL is the services' own, with the dialect helpers
+//! written out.
 
 #![cfg(feature = "sqlite")]
 
@@ -61,6 +62,38 @@ async fn the_spans_of_a_trace_are_read_by_trace() {
             got.contains("idx_spans_project_trace (project_id=? AND trace_id=?)"),
             "{got}"
         );
+    }
+}
+
+#[tokio::test]
+async fn the_performance_reads_search_the_index_they_name() {
+    let db = TestDb::new().await;
+    let window = since("start_timestamp");
+    let cases = [
+        // PerformanceService::shapes, the window's database spans.
+        (
+            format!(
+                "SELECT description_id, description, op, COUNT(*), SUM(duration_ms), \
+                 MAX(duration_ms) FROM spans INDEXED BY idx_spans_project_start \
+                 WHERE project_id = $1 AND {window} AND (op LIKE 'db.%' OR op = 'db') \
+                 AND duration_ms IS NOT NULL GROUP BY description_id, description, op"
+            ),
+            "idx_spans_project_start (project_id=? AND start_timestamp>?)",
+        ),
+        // ::breakdown, the spans of the sampled transactions.
+        (
+            "SELECT transaction_id, op, start_timestamp, timestamp \
+             FROM spans INDEXED BY idx_spans_transaction WHERE project_id = $1 \
+             AND start_timestamp IS NOT NULL AND timestamp IS NOT NULL \
+             AND (op LIKE 'db.%' OR op LIKE 'http.client%' OR op LIKE 'cache.%' \
+             OR op LIKE 'template.%' OR op = 'db') AND transaction_id IN ($2, $3)"
+                .to_string(),
+            "idx_spans_transaction (transaction_id=?)",
+        ),
+    ];
+    for (sql, search) in cases {
+        let got = plan(&db.pool, &sql).await;
+        assert!(got.contains(search), "{sql}\n  -> {got}");
     }
 }
 

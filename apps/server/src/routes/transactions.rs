@@ -84,6 +84,11 @@ pub struct TransactionStatsQuery {
     /// Only the endpoints whose name contains this, ignoring case.
     pub query: Option<String>,
 
+    /// Only web requests or only background jobs (`queue.*`); both when
+    /// absent.
+    #[cfg_attr(feature = "openapi", param(inline))]
+    pub kind: Option<crate::services::transaction::TransactionKind>,
+
     /// How to rank them; most time spent in all by default.
     #[serde(default)]
     #[cfg_attr(feature = "openapi", param(inline))]
@@ -96,6 +101,7 @@ impl TransactionStatsQuery {
             environment: self.environment.clone().filter(|e| !e.is_empty()),
             period_hours: Some(crate::routes::period::window_hours(self.period.as_deref())),
             query: self.query.clone(),
+            kind: self.kind,
             sort: self.sort,
         }
     }

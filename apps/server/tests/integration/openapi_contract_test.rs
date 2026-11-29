@@ -193,9 +193,9 @@ async fn seed(db: &TestDb) -> (Seed, String) {
     .unwrap();
     let span_row_id = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO spans (id, transaction_id, project_id, span_id, trace_id, op, \
+        "INSERT INTO spans (id, transaction_id, project_id, span_id, trace_id, op, description, \
          start_timestamp, timestamp, duration_ms, tags, data) \
-         VALUES ($1, $2, $3, $4, $5, 'db.query', $6, $6, 2.5, $7, $8)",
+         VALUES ($1, $2, $3, $4, $5, 'db.query', 'SELECT 1', $6, $6, 2.5, $7, $8)",
     )
     .bind(span_row_id)
     .bind(transaction_id)
@@ -289,6 +289,8 @@ fn param_value(name: &str, path: &str, schema: &Value, seed: &Seed) -> String {
         "event_id" if path.contains("/events/sentry/") => seed.sdk_event_id.simple().to_string(),
         "event_id" => seed.event_row_id.to_string(),
         "transaction_id" => seed.transaction_id.to_string(),
+        // The seeded span's `SELECT 1`.
+        "query_id" => rustrak::services::performance::query_id("SELECT ?"),
         "span_id" => seed.span_row_id.to_string(),
         "log_id" => seed.log_id.to_string(),
         "rule_id" => seed.rule_id.to_string(),

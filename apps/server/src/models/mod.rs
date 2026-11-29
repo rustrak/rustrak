@@ -109,6 +109,7 @@ pub mod invitation;
 pub mod issue;
 pub mod log;
 pub mod monitor;
+pub mod performance;
 pub mod project;
 pub mod rbac;
 pub mod release;
