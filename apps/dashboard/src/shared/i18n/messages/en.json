@@ -269,7 +269,12 @@
     "span": "Span",
     "sameTrace": "Logs in this trace",
     "level": "Level",
-    "search": "Search messages, or filter by level: or trace:",
+    "search": "Search messages, or filter by level:, trace: or any attribute:value",
+    "attributeTypes": {
+      "string": "String",
+      "number": "Number",
+      "boolean": "Boolean"
+    },
     "volume": "Logs over time by level",
     "count": "{count, plural, one {# log} other {# logs}}",
     "levels": {

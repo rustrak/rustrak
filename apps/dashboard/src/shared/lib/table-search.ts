@@ -121,6 +121,19 @@ export function tableSearch({
   return { read, write, validate, apply };
 }
 
+/**
+ * One filter's values as the API reads a list, comma-separated (`a,b`), or
+ * its text; `undefined` when it has none.
+ */
+export function filterList(
+  query: DataTableQuery,
+  id: string,
+): string | undefined {
+  const value = query.filters.find((f) => f.id === id)?.value;
+  if (Array.isArray(value)) return value.join(',') || undefined;
+  return typeof value === 'string' && value ? value : undefined;
+}
+
 /** One filter's single value: the first of an options filter, or its text. */
 export function filterValue(
   query: DataTableQuery,

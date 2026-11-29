@@ -953,6 +953,24 @@ export const zLivenessResponse = z.object({
 });
 
 /**
+ * An attribute's type as Sentry's search groups them: `integer` and
+ * `double` are both `number`.
+ */
+export const zLogAttributeType = z.enum([
+    'string',
+    'number',
+    'boolean'
+]);
+
+/**
+ * One attribute key a project's logs carry, and its type.
+ */
+export const zLogAttribute = z.object({
+    key: z.string(),
+    type: zLogAttributeType
+});
+
+/**
  * Response model for a single stored log in the list view.
  */
 export const zLogResponse = z.object({
@@ -4351,6 +4369,25 @@ export const zLogsListResponse = z.object({
     total_count: z.int(),
     total_pages: z.int()
 });
+
+export const zLogsAttributesPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Attribute keys with their types, sorted by key
+ */
+export const zLogsAttributesResponse = z.array(zLogAttribute);
+
+export const zLogsAttributeValuesPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    key: z.string()
+});
+
+/**
+ * The attribute's values, most common first
+ */
+export const zLogsAttributeValuesResponse = z.array(z.string());
 
 export const zLogsVolumePath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))

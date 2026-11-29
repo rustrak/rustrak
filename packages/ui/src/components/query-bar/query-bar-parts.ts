@@ -10,6 +10,11 @@ export interface QueryField {
   icon?: IconComponent;
   /** Read in the suggestion row: "severity of the issue". */
   description?: string;
+  /**
+   * The heading the field is listed under, after the fields with none:
+   * "Attributes" for the keys a product's data brings, beside its own.
+   */
+  group?: string;
   variant: 'options' | 'text' | 'range';
   options?: readonly FilterOption[];
   loadOptions?: () => Promise<FilterOption[]>;

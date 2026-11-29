@@ -541,6 +541,13 @@ async fn test_agent_traces_filter_and_sort() {
         ("tool=lookup_invoice", vec!["staging-trace"]),
         ("errors=true", vec!["staging-trace"]),
         ("tool=search&errors=true", vec![]),
+        // Several values, comma-separated as the query bar writes them: any
+        // of them.
+        ("model=gpt-4o,nope", vec!["agent-trace"]),
+        (
+            "tool=lookup_invoice,search",
+            vec!["agent-trace", "staging-trace"],
+        ),
         ("sort=tokens", vec!["staging-trace", "agent-trace"]),
         ("sort=duration", vec!["staging-trace", "agent-trace"]),
         ("sort=errors", vec!["staging-trace", "agent-trace"]),

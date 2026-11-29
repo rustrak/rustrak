@@ -22,6 +22,7 @@ import {
   filterMonitors,
   MONITOR_STATES,
   monitorHealth,
+  monitorStates,
 } from '@/features/monitor/lib/status';
 import {
   TIMELINE_PERIODS,
@@ -31,7 +32,11 @@ import { CronsEmpty } from '@/features/monitor/ui/components/crons-empty';
 import { MonitorList } from '@/features/monitor/ui/components/monitor-list';
 import { TimelinePeriodFilter } from '@/features/monitor/ui/components/timeline-period';
 import { projectQueries } from '@/features/project/api/queries';
-import { searchOneOf, searchString } from '@/shared/lib/search-params';
+import {
+  searchOneOf,
+  searchSomeOf,
+  searchString,
+} from '@/shared/lib/search-params';
 import { Link } from '@/shared/ui/components/link';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
@@ -46,7 +51,7 @@ const DEFAULT_PERIOD: TimelinePeriod = '24h';
 export const Route = createFileRoute('/_authenticated/projects/$id/crons/')({
   validateSearch: (search: Record<string, unknown>) => ({
     q: searchString(search.q),
-    state: searchOneOf(search.state, MONITOR_STATES),
+    state: searchSomeOf(search.state, MONITOR_STATES),
     period: searchOneOf(search.period, TIMELINE_PERIODS),
   }),
   loaderDeps: ({ search }) => ({ period: search.period }),
@@ -95,7 +100,11 @@ function CronsPage() {
     refetchInterval: (query) =>
       query.state.data?.length === 0 ? EMPTY_POLL_MS : false,
   });
-  const shown = filterMonitors(monitors, search.q ?? '', search.state);
+  const shown = filterMonitors(
+    monitors,
+    search.q ?? '',
+    monitorStates(search.state),
+  );
 
   return (
     <CronsScreen
@@ -133,6 +142,7 @@ function CronsScreen({
   const t = useTranslations('crons');
   const { id: projectId } = Route.useParams();
   const search = Route.useSearch();
+  const states = monitorStates(search.state);
   const navigate = Route.useNavigate();
   const period = search.period ?? DEFAULT_PERIOD;
   const newHref = usePermissionsLater().can('monitors', 'create', projectId)
@@ -145,7 +155,6 @@ function CronsScreen({
       key: 'state',
       label: t('state'),
       variant: 'options',
-      multiple: false,
       options: MONITOR_STATES.map((value) => ({
         value,
         label: t(`health.${value}`),
@@ -197,9 +206,7 @@ function CronsScreen({
             <QueryBar
               className="min-w-0 max-sm:basis-full"
               fields={fields}
-              filters={
-                search.state ? [{ id: 'state', value: [search.state] }] : []
-              }
+              filters={states.length ? [{ id: 'state', value: states }] : []}
               search={search.q ?? ''}
               placeholder={t('search')}
               onChange={(next) => {
@@ -209,7 +216,7 @@ function CronsScreen({
                     ...prev,
                     q: next.search.trim() || undefined,
                     state: Array.isArray(state)
-                      ? searchOneOf(state[0], MONITOR_STATES)
+                      ? searchSomeOf(state.join(','), MONITOR_STATES)
                       : undefined,
                   }),
                   replace: true,

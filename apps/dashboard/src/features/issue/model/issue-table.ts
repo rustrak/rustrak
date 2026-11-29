@@ -82,15 +82,13 @@ const STATUS: Record<IssueView, NonNullable<ListQuery['filter']>> = {
 type Apply = (params: ListQuery, values: unknown[]) => void;
 
 const joined =
-  (key: 'level' | 'priority'): Apply =>
+  (key: 'level' | 'priority' | 'environment' | 'release'): Apply =>
   (params, values) => {
     if (values.length) params[key] = values.join(',');
   };
 
 const single =
-  (
-    key: 'assigned' | 'environment' | 'release' | 'first_seen' | 'last_seen',
-  ): Apply =>
+  (key: 'assigned' | 'first_seen' | 'last_seen'): Apply =>
   (params, [first]) => {
     if (first != null) params[key] = String(first);
   };
@@ -100,8 +98,8 @@ const FILTER_PARAMS: Record<string, Apply> = {
   level: joined('level'),
   priority: joined('priority'),
   assignee: single('assigned'),
-  environment: single('environment'),
-  release: single('release'),
+  environment: joined('environment'),
+  release: joined('release'),
   firstSeen: single('first_seen'),
   lastSeen: single('last_seen'),
   events: (params, [min, max]) => {

@@ -1,6 +1,11 @@
 import type { DataTableQuery } from '@rustrak/ui';
 import { describe, expect, it } from 'vitest';
-import { filterValue, pageBeyondEnd, tableSearch } from './table-search';
+import {
+  filterList,
+  filterValue,
+  pageBeyondEnd,
+  tableSearch,
+} from './table-search';
 
 const codec = tableSearch({
   variants: { environment: 'options' },
@@ -90,6 +95,14 @@ describe('filterValue', () => {
     const query = codec.read({ q: 'environment:prod,staging' });
     expect(filterValue(query, 'environment')).toBe('prod');
     expect(filterValue(query, 'missing')).toBeUndefined();
+  });
+});
+
+describe('filterList', () => {
+  it('takes every option, comma-separated as the API reads a list', () => {
+    const query = codec.read({ q: 'environment:prod,staging' });
+    expect(filterList(query, 'environment')).toBe('prod,staging');
+    expect(filterList(query, 'missing')).toBeUndefined();
   });
 });
 

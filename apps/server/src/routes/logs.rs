@@ -5,7 +5,7 @@ use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::rbac::{Action, Resource};
 #[cfg(feature = "openapi")]
-use crate::models::{LogResponse, LogVolumePoint};
+use crate::models::{LogAttribute, LogResponse, LogVolumePoint};
 use crate::pagination::OffsetPaginatedResponse;
 use crate::services::log::LogService;
 
@@ -35,7 +35,12 @@ pub struct ListLogsQuery {
     /// Only the logs sent from this environment.
     pub environment: Option<String>,
 
-    /// Only the logs whose message contains this, ignoring case.
+    /// Only the logs whose message contains this, ignoring case. A
+    /// `key:value` term filters on the attribute `key`, as Sentry's search
+    /// does: `service:payment-api`, `module:"user auth"`, one of several
+    /// with `service:[a,b]` or `service:a,b`, and a number with
+    /// `tenant_id:>1000` (`>=`, `<`, `<=`) or `tenant_id:100..500`. Several
+    /// terms all hold.
     pub query: Option<String>,
 
     /// Only this window (`24h`, `7d`, `14d`...); all time if absent.
@@ -67,7 +72,12 @@ pub struct LogVolumeQuery {
     /// Only the logs sent from this environment.
     pub environment: Option<String>,
 
-    /// Only the logs whose message contains this, ignoring case.
+    /// Only the logs whose message contains this, ignoring case. A
+    /// `key:value` term filters on the attribute `key`, as Sentry's search
+    /// does: `service:payment-api`, `module:"user auth"`, one of several
+    /// with `service:[a,b]` or `service:a,b`, and a number with
+    /// `tenant_id:>1000` (`>=`, `<`, `<=`) or `tenant_id:100..500`. Several
+    /// terms all hold.
     pub query: Option<String>,
 
     /// Only this window (`24h`, `7d`, `14d`...); since the oldest log if absent.
@@ -163,6 +173,68 @@ pub async fn get_log_volume(
 
 #[cfg_attr(feature = "openapi", utoipa::path(
     get,
+    path = "/api/projects/{project_id}/logs/attributes",
+    operation_id = "logs.attributes",
+    tag = "Logs",
+    params(("project_id" = i32, Path, description = "Project ID")),
+    responses(
+        (status = 200, description = "Attribute keys with their types, sorted by key", body = Vec<LogAttribute>),
+        (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+/// Lists the attributes a project's recent logs carry, each with its type,
+/// for the search to offer as filters.
+pub async fn list_log_attributes(
+    pool: web::Data<DbPool>,
+    path: web::Path<i32>,
+    actor: ApiActor,
+) -> AppResult<HttpResponse> {
+    let project_id = path.into_inner();
+
+    actor.require(Resource::Logs, Action::Read, Some(project_id))?;
+
+    let attributes = LogService::attributes(pool.get_ref(), project_id).await?;
+    Ok(HttpResponse::Ok().json(attributes))
+}
+
+#[cfg_attr(feature = "openapi", utoipa::path(
+    get,
+    path = "/api/projects/{project_id}/logs/attributes/{key}/values",
+    operation_id = "logs.attributeValues",
+    tag = "Logs",
+    params(
+        ("project_id" = i32, Path, description = "Project ID"),
+        ("key" = String, Path, description = "Attribute key"),
+    ),
+    responses(
+        (status = 200, description = "The attribute's values, most common first", body = Vec<String>),
+        (status = 400, description = "Invalid attribute key", body = crate::error::ErrorResponse),
+        (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+/// Lists the values a string attribute takes in a project's recent logs,
+/// the most common first.
+pub async fn list_log_attribute_values(
+    pool: web::Data<DbPool>,
+    path: web::Path<(i32, String)>,
+    actor: ApiActor,
+) -> AppResult<HttpResponse> {
+    let (project_id, key) = path.into_inner();
+
+    actor.require(Resource::Logs, Action::Read, Some(project_id))?;
+
+    let values = LogService::attribute_values(pool.get_ref(), project_id, &key).await?;
+    Ok(HttpResponse::Ok().json(values))
+}
+
+#[cfg_attr(feature = "openapi", utoipa::path(
+    get,
     path = "/api/projects/{project_id}/logs/{log_id}",
     operation_id = "logs.get",
     tag = "Logs",
@@ -195,11 +267,22 @@ pub async fn get_log(
 
 #[cfg(feature = "openapi")]
 #[derive(OpenApi)]
-#[openapi(paths(list_logs, get_log_volume, get_log))]
+#[openapi(paths(
+    list_logs,
+    get_log_volume,
+    list_log_attributes,
+    list_log_attribute_values,
+    get_log
+))]
 pub struct LogsApi;
 
 pub fn configure_project(cfg: &mut web::ServiceConfig) {
     cfg.route("/logs", web::get().to(list_logs))
         .route("/logs/volume", web::get().to(get_log_volume))
+        .route("/logs/attributes", web::get().to(list_log_attributes))
+        .route(
+            "/logs/attributes/{key}/values",
+            web::get().to(list_log_attribute_values),
+        )
         .route("/logs/{log_id}", web::get().to(get_log));
 }

@@ -4,10 +4,14 @@ use chrono::{DateTime, Utc};
 use sqlx::Row;
 use uuid::Uuid;
 
-use crate::db::dialect::{epoch, like_pattern, since};
+use crate::db::dialect::{
+    attribute_compare, attribute_equals, attribute_member, epoch, json_object_members,
+    like_pattern, member_type, since,
+};
 use crate::db::DbPool;
-use crate::error::AppResult;
-use crate::models::{LogResponse, LogVolumePoint};
+use crate::error::{AppError, AppResult};
+use crate::models::{LogAttribute, LogAttributeType, LogResponse, LogVolumePoint};
+use crate::search::{attribute_filter, is_attribute_key, search_tokens, AttributeMatch};
 use crate::services::scope::bucket_hours;
 
 pub struct LogService;
@@ -19,7 +23,9 @@ pub struct LogFilters {
     /// Exact level (trace/debug/info/warn/error/fatal).
     pub level: Option<String>,
     pub trace_id: Option<String>,
-    /// Keeps the logs whose message contains it, ignoring case.
+    /// Keeps the logs whose message contains it, ignoring case; a
+    /// `key:value` term in it filters on the attribute `key` (see
+    /// [`attribute_filter`]).
     pub query: Option<String>,
     /// Exact environment, as the SDK sent it.
     pub environment: Option<String>,
@@ -27,33 +33,117 @@ pub struct LogFilters {
 }
 
 impl LogFilters {
+    /// `query` as Sentry's log search reads it: each `key:value` token
+    /// filters on an attribute, and the rest searches the message.
+    fn search(&self) -> Search<'_> {
+        let query = self.query.as_deref().unwrap_or("");
+        let mut attributes = Vec::new();
+        let mut text = Vec::new();
+        for token in search_tokens(query) {
+            match attribute_filter(token) {
+                Some((key, matches)) => attributes.extend(matches.into_iter().map(|m| (key, m))),
+                None => text.push(token),
+            }
+        }
+        // Without filters the message search is the query, spacing and all.
+        let text = if attributes.is_empty() {
+            query.to_string()
+        } else {
+            text.join(" ")
+        };
+        Search {
+            like: like_pattern(Some(&text)),
+            attributes,
+        }
+    }
+
     /// The condition after `project_id = $1`, binding `$2..=$9`: level, trace
-    /// id, the message pattern and the environment, each twice. Static SQL with positional
+    /// id, the message pattern and the environment, each twice; then each
+    /// attribute filter's key and its values from `$10` on. Positional
     /// binds, so it reads the same on Postgres and SQLite.
-    fn condition(&self) -> String {
-        format!(
+    fn condition(&self, search: &Search) -> String {
+        let mut sql = format!(
             "($2 IS NULL OR level = $3) AND ($4 IS NULL OR trace_id = $5) \
              AND ($6 IS NULL OR LOWER(body) LIKE $7 ESCAPE '\\') \
              AND ($8 IS NULL OR environment = $9) AND {}",
             since("timestamp", self.period_hours)
-        )
+        );
+        let mut key = 10;
+        for (_, matches) in &search.attributes {
+            sql.push_str(" AND ");
+            sql.push_str(&match matches {
+                AttributeMatch::AnyOf(values) => {
+                    let any: Vec<String> = (1..=values.len())
+                        .map(|i| attribute_equals("attributes", key, key + i))
+                        .collect();
+                    format!("({})", any.join(" OR "))
+                }
+                AttributeMatch::Compare(op, _) => attribute_compare("attributes", key, op, key + 1),
+            });
+            key += 1 + binds(matches);
+        }
+        sql
     }
 }
 
-/// Binds `$1..=$9`: the project, then [`LogFilters::condition`]'s pairs.
+/// [`LogFilters::query`] split into the message pattern and the attribute
+/// filters.
+struct Search<'a> {
+    like: Option<String>,
+    attributes: Vec<(&'a str, AttributeMatch)>,
+}
+
+impl Search<'_> {
+    /// The first bind after [`LogFilters::condition`]'s.
+    fn next_param(&self) -> usize {
+        10 + self
+            .attributes
+            .iter()
+            .map(|(_, matches)| 1 + binds(matches))
+            .sum::<usize>()
+    }
+}
+
+/// How many values a filter binds after its key.
+fn binds(matches: &AttributeMatch) -> usize {
+    match matches {
+        AttributeMatch::AnyOf(values) => values.len(),
+        AttributeMatch::Compare(..) => 1,
+    }
+}
+
+/// The newest `$2` logs of project `$1`: what the attribute suggestions
+/// read, so they cost the same however many logs a project keeps.
+const RECENT_LOGS: &str =
+    "SELECT attributes FROM logs WHERE project_id = $1 ORDER BY timestamp DESC LIMIT $2";
+const ATTRIBUTE_SAMPLE: i64 = 1000;
+
+/// Binds the project, then [`LogFilters::condition`]'s binds.
 macro_rules! bind_filters {
-    ($query:expr, $project_id:expr, $filters:expr, $like:expr) => {
-        $query
+    ($query:expr, $project_id:expr, $filters:expr, $search:expr) => {{
+        let mut query = $query
             .bind($project_id)
             .bind($filters.level.as_deref())
             .bind($filters.level.as_deref())
             .bind($filters.trace_id.as_deref())
             .bind($filters.trace_id.as_deref())
-            .bind($like.as_deref())
-            .bind($like.as_deref())
+            .bind($search.like.as_deref())
+            .bind($search.like.as_deref())
             .bind($filters.environment.as_deref())
-            .bind($filters.environment.as_deref())
-    };
+            .bind($filters.environment.as_deref());
+        for (key, matches) in &$search.attributes {
+            query = query.bind(*key);
+            match matches {
+                AttributeMatch::AnyOf(values) => {
+                    for value in values {
+                        query = query.bind(value.as_str());
+                    }
+                }
+                AttributeMatch::Compare(_, number) => query = query.bind(*number),
+            }
+        }
+        query
+    }};
 }
 
 impl LogService {
@@ -70,15 +160,15 @@ impl LogService {
         // can't produce a negative SQL OFFSET (the HTTP route already guards it).
         let page = page.max(1);
         let offset = crate::pagination::offset(page, per_page);
-        let like = like_pattern(filters.query.as_deref());
-        let condition = filters.condition();
+        let search = filters.search();
+        let condition = filters.condition(&search);
 
         let count_sql = format!("SELECT COUNT(*) FROM logs WHERE project_id = $1 AND {condition}");
         let total_count: (i64,) = bind_filters!(
             sqlx::query_as(sqlx::AssertSqlSafe(&*count_sql)),
             project_id,
             filters,
-            like
+            search
         )
         .fetch_one(pool)
         .await?;
@@ -87,13 +177,15 @@ impl LogService {
             "SELECT id, trace_id, span_id, level, severity_number, body, \
                     attributes, environment, timestamp, ingested_at \
              FROM logs WHERE project_id = $1 AND {condition} \
-             ORDER BY timestamp DESC, id DESC LIMIT $10 OFFSET $11"
+             ORDER BY timestamp DESC, id DESC LIMIT ${} OFFSET ${}",
+            search.next_param(),
+            search.next_param() + 1
         );
         let rows = bind_filters!(
             sqlx::query(sqlx::AssertSqlSafe(&*sql)),
             project_id,
             filters,
-            like
+            search
         )
         .bind(per_page)
         .bind(offset)
@@ -101,6 +193,70 @@ impl LogService {
         .await?;
 
         Ok((rows.iter().map(log_response).collect(), total_count.0))
+    }
+
+    /// The attributes a project's recent logs carry, each key with its type,
+    /// sorted by key. Sentry's own `sentry.*` ones are left out: they have
+    /// filters of their own.
+    pub async fn attributes(pool: &DbPool, project_id: i32) -> AppResult<Vec<LogAttribute>> {
+        let sql = format!(
+            "SELECT DISTINCT member.key, {} \
+             FROM ({RECENT_LOGS}) AS recent, {} AS member",
+            member_type("member"),
+            json_object_members("recent.attributes")
+        );
+        let rows: Vec<(String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+            .bind(project_id)
+            .bind(ATTRIBUTE_SAMPLE)
+            .fetch_all(pool)
+            .await?;
+        let mut attributes: Vec<LogAttribute> = rows
+            .into_iter()
+            // Only what search can name: a key outside its grammar would be
+            // offered and then refused.
+            .filter(|(key, _)| !key.starts_with("sentry.") && is_attribute_key(key))
+            .filter_map(|(key, kind)| {
+                let kind = match kind.as_deref()? {
+                    "string" => LogAttributeType::String,
+                    "integer" | "double" => LogAttributeType::Number,
+                    "boolean" => LogAttributeType::Boolean,
+                    _ => return None,
+                };
+                Some(LogAttribute { key, kind })
+            })
+            .collect();
+        // One field per key: a key sent as a string and as a number is
+        // listed as a string, which equality reads for both.
+        attributes.sort();
+        attributes.dedup_by(|next, kept| next.key == kept.key);
+        Ok(attributes)
+    }
+
+    /// The values a string attribute takes in a project's recent logs, the
+    /// most common first. A number or boolean attribute has none to offer.
+    pub async fn attribute_values(
+        pool: &DbPool,
+        project_id: i32,
+        key: &str,
+    ) -> AppResult<Vec<String>> {
+        if !is_attribute_key(key) {
+            return Err(AppError::Validation(format!(
+                "Invalid attribute key: {key}"
+            )));
+        }
+        let member = attribute_member("attributes", 3);
+        let sql = format!(
+            "SELECT {member} ->> 'value' AS value FROM ({RECENT_LOGS}) AS recent \
+             WHERE {member} ->> 'type' = 'string' AND {member} ->> 'value' IS NOT NULL \
+             GROUP BY value ORDER BY COUNT(*) DESC, value LIMIT 20"
+        );
+        let values: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+            .bind(project_id)
+            .bind(ATTRIBUTE_SAMPLE)
+            .bind(key)
+            .fetch_all(pool)
+            .await?;
+        Ok(values.into_iter().map(|(value,)| value).collect())
     }
 
     /// One of a project's logs by id; `None` if it has no such log.
@@ -125,8 +281,8 @@ impl LogService {
         project_id: i32,
         filters: &LogFilters,
     ) -> AppResult<Vec<LogVolumePoint>> {
-        let like = like_pattern(filters.query.as_deref());
-        let condition = filters.condition();
+        let search = filters.search();
+        let condition = filters.condition(&search);
         let epoch = epoch("timestamp");
         let now = Utc::now().timestamp();
 
@@ -139,7 +295,7 @@ impl LogService {
                     sqlx::query_as(sqlx::AssertSqlSafe(&*sql)),
                     project_id,
                     filters,
-                    like
+                    search
                 )
                 .fetch_one(pool)
                 .await?;
@@ -159,7 +315,7 @@ impl LogService {
             sqlx::query_as(sqlx::AssertSqlSafe(&*sql)),
             project_id,
             filters,
-            like
+            search
         )
         .fetch_all(pool)
         .await?;

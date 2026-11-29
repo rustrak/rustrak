@@ -304,3 +304,50 @@ async fn a_stats_page_past_the_last_still_counts_the_endpoints() {
     assert_eq!(body["items"].as_array().unwrap().len(), 0);
     assert_eq!(body["total_count"], 1);
 }
+
+/// Several environments, comma-separated as the query bar writes several
+/// picks: every read of the performance page counts the transactions of
+/// any of them.
+#[actix_web::test]
+async fn transactions_in_several_environments_are_in_any_of_them() {
+    let db = TestDb::new().await;
+    let token = create_test_token(&db.pool).await;
+    let project = create_test_project(&db.pool, "Environments").await;
+    let p = format!("/api/projects/{}", project.id);
+    for environment in ["production", "staging", "development"] {
+        let id = transaction(&db.pool, project.id, Some(10.0)).await;
+        sqlx::query("UPDATE transactions SET environment = $1 WHERE id = $2")
+            .bind(environment)
+            .bind(id)
+            .execute(&db.pool)
+            .await
+            .unwrap();
+    }
+    let env = "environment=production,staging";
+    let group = "name=GET%20/items&op=http.server";
+
+    let list = get(&db.pool, &token, format!("{p}/transactions?{env}")).await;
+    assert_eq!(list["total_count"], 2);
+    let stats = get(&db.pool, &token, format!("{p}/transactions/stats?{env}")).await;
+    assert_eq!(stats["items"][0]["count"], 2);
+    let one = get(
+        &db.pool,
+        &token,
+        format!("{p}/transactions/stats/group?{group}&{env}"),
+    )
+    .await;
+    assert_eq!(one["count"], 2);
+    let trend = get(
+        &db.pool,
+        &token,
+        format!("{p}/transactions/stats/group/timeseries?{group}&{env}"),
+    )
+    .await;
+    let calls: i64 = trend
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|point| point["count"].as_i64().unwrap())
+        .sum();
+    assert_eq!(calls, 2);
+}

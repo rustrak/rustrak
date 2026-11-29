@@ -269,7 +269,12 @@
     "span": "Span",
     "sameTrace": "Registros de esta traza",
     "level": "Nivel",
-    "search": "Busca en los mensajes o filtra por level: o trace:",
+    "search": "Busca en los mensajes o filtra por level:, trace: o cualquier atributo:valor",
+    "attributeTypes": {
+      "string": "Texto",
+      "number": "Número",
+      "boolean": "Booleano"
+    },
     "volume": "Registros a lo largo del tiempo por nivel",
     "count": "{count, plural, one {# registro} other {# registros}}",
     "levels": {

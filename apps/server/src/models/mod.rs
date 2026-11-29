@@ -151,7 +151,7 @@ pub use issue::{
     FeedbackResponse, Issue, IssueResponse, StatusChange, StatusDetailsUpdate, UpdateIssueState,
     STATUS_IGNORED, STATUS_RESOLVED, STATUS_UNRESOLVED,
 };
-pub use log::{LogResponse, LogVolumePoint};
+pub use log::{LogAttribute, LogAttributeType, LogResponse, LogVolumePoint};
 pub use project::{
     CreateProject, Product, Project, ProjectResponse, UpdateProject, MAX_RESOLVE_AGE_HOURS,
     SELECTABLE_PLATFORMS, VALID_PLATFORMS,

@@ -168,6 +168,43 @@ test('a long log attribute opens in full, line breaks kept', async ({
   ).toHaveCount(0);
 });
 
+test('opening another line keeps it where it was clicked', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await sendLogs(
+    request,
+    project.dsn,
+    Array.from({ length: 40 }, (_, i) => ({
+      level: 'info',
+      body: `line ${i}`,
+      environment: 'production',
+    })),
+  );
+
+  await page.goto(`/projects/${project.id}/logs`);
+  const rows = page
+    .getByRole('list', { name: 'Log lines' })
+    .getByRole('listitem');
+  await expect(rows).toHaveCount(40);
+  const row = (n: number) => rows.nth(n).locator('> button');
+
+  // One line open near the top, then scrolled down to another.
+  await row(1).click();
+  await expect(row(1)).toHaveAttribute('aria-expanded', 'true');
+  await row(25).scrollIntoViewIfNeeded();
+  const before = (await row(25).boundingBox())?.y ?? Number.NaN;
+
+  // Opening it closes the first: what disappears above must not move the
+  // line out from under the pointer.
+  await row(25).click();
+  await expect(row(25)).toHaveAttribute('aria-expanded', 'true');
+  await expect(row(1)).toHaveAttribute('aria-expanded', 'false');
+  const after = (await row(25).boundingBox())?.y ?? Number.NaN;
+  expect(Math.abs(after - before)).toBeLessThan(2);
+});
+
 test('resolved feedback leaves the inbox', async ({ page, request }) => {
   const project = await createProject(request);
   await sendFeedback(request, project.dsn, {

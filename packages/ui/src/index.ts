@@ -147,6 +147,7 @@ export type {
 } from './components/data-table/query';
 export {
   formatFilterQuery,
+  parseFilterQuery,
   parseTableQuery,
   serializeTableQuery,
 } from './components/data-table/query';

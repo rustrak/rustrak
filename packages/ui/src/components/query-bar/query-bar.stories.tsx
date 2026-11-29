@@ -59,9 +59,33 @@ const FIELDS: QueryField[] = [
   },
 ];
 
+/** A product's own fields first, then the ones its data brings, grouped. */
+const GROUPED_FIELDS: QueryField[] = [
+  ...FIELDS,
+  {
+    key: 'service',
+    label: 'service',
+    description: 'String',
+    group: 'Attributes',
+    variant: 'options',
+    options: [
+      { value: 'payment-api', label: 'payment-api' },
+      { value: 'auth api', label: 'auth api' },
+    ],
+  },
+  {
+    key: 'tenant_id',
+    label: 'tenant_id',
+    description: 'Number',
+    group: 'Attributes',
+    variant: 'range',
+  },
+];
+
 function Harness({
   initialFilters = [] as ColumnFiltersState,
   initialSearch = '',
+  fields = FIELDS,
 }) {
   const [filters, setFilters] = useState<ColumnFiltersState>(initialFilters);
   const [search, setSearch] = useState(initialSearch);
@@ -69,7 +93,7 @@ function Harness({
   return (
     <div className="flex w-full max-w-160 flex-col gap-4">
       <QueryBar
-        fields={FIELDS}
+        fields={fields}
         filters={filters}
         search={search}
         onChange={(next) => {
@@ -157,6 +181,31 @@ export const CompleteAFilter: Story = {
     );
     await expect(canvas.getByText('level:')).toBeInTheDocument();
     await expect(canvas.getByText('warning')).toBeInTheDocument();
+  },
+};
+
+/**
+ * Fields with a `group` sit under its heading, after the ungrouped ones, and
+ * the keyboard walks across the headings as if they were not there.
+ */
+export const GroupsFieldsUnderTheirHeading: Story = {
+  render: () => <Harness fields={GROUPED_FIELDS} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole('combobox');
+
+    await userEvent.click(input);
+    const group = await canvas.findByRole('group', { name: 'Attributes' });
+    await expect(
+      within(group).getByRole('option', { name: /service/ }),
+    ).toBeInTheDocument();
+    await expect(
+      within(group).queryByRole('option', { name: /Level/ }),
+    ).not.toBeInTheDocument();
+
+    // Level, Release, Events, then the group's first field.
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}');
+    await expect(input).toHaveAttribute('placeholder', 'service…');
   },
 };
 

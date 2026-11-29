@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use chrono::{DateTime, Utc};
 
-use crate::db::dialect::{since, since_day, since_utc};
+use crate::db::dialect::{in_list, json_list, since, since_day, since_utc};
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::session::crash_free_rate;
@@ -513,7 +513,9 @@ impl ReleaseService {
         project_id: i32,
         filter: &SummaryFilter,
     ) -> AppResult<Vec<ReleaseSummary>> {
-        let env = filter.environment.as_deref();
+        // The environments as one JSON list (`$2`), any of them counting.
+        let env = json_list(filter.environment.as_deref());
+        let env_in = in_list("environment", 2);
         let hours = filter.period_hours;
 
         let records: Vec<RecordRow> = sqlx::query_as(
@@ -527,7 +529,7 @@ impl ReleaseService {
         // `WHERE`: a release with nothing in it keeps its row and its dates.
         let events_sql = format!(
             "SELECT release, MIN(ingested_at), MAX(ingested_at), \
-                    COUNT(CASE WHEN {} AND ($2 IS NULL OR environment = $2) THEN 1 END) \
+                    COUNT(CASE WHEN {} AND ($2 IS NULL OR {env_in}) THEN 1 END) \
              FROM events \
              WHERE project_id = $1 AND release <> '' \
              GROUP BY release",
@@ -535,7 +537,7 @@ impl ReleaseService {
         );
         let events: Vec<EventRow> = sqlx::query_as(sqlx::AssertSqlSafe(&*events_sql))
             .bind(project_id)
-            .bind(env)
+            .bind(env.as_deref())
             .fetch_all(pool)
             .await?;
 
@@ -544,25 +546,23 @@ impl ReleaseService {
         // environment, the release has to have brought it there: its first
         // release in it, not the issue reaching it later with another one.
         // Read from `issue_environments`, so retention never shrinks it.
-        let new_issues: Vec<(String, i64)> = sqlx::query_as(
+        let new_issues_sql = format!(
             "SELECT first_release, COUNT(*) FROM issues \
              WHERE project_id = $1 AND first_release IS NOT NULL AND first_release <> '' \
                AND issue_category = 'error' \
                AND ($2 IS NULL OR id IN ( \
                    SELECT issue_id FROM issue_environments \
-                   WHERE project_id = $1 AND environment = $2 \
+                   WHERE project_id = $1 AND {env_in} \
                      AND first_release = issues.first_release)) \
-             GROUP BY first_release",
-        )
-        .bind(project_id)
-        .bind(env)
-        .fetch_all(pool)
-        .await?;
-
-        let in_scope = format!(
-            "{} AND ($2 IS NULL OR environment = $2)",
-            since("bucket", hours)
+             GROUP BY first_release"
         );
+        let new_issues: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(&*new_issues_sql))
+            .bind(project_id)
+            .bind(env.as_deref())
+            .fetch_all(pool)
+            .await?;
+
+        let in_scope = format!("{} AND ($2 IS NULL OR {env_in})", since("bucket", hours));
         let sessions_sql = format!(
             "SELECT release, MIN(bucket), \
                     CAST(SUM(CASE WHEN {in_scope} THEN total ELSE 0 END) AS BIGINT), \
@@ -573,20 +573,20 @@ impl ReleaseService {
         );
         let sessions: Vec<SessionRow> = sqlx::query_as(sqlx::AssertSqlSafe(&*sessions_sql))
             .bind(project_id)
-            .bind(env)
+            .bind(env.as_deref())
             .fetch_all(pool)
             .await?;
 
         let users_sql = format!(
             "SELECT release, COUNT(DISTINCT did), COUNT(DISTINCT CASE WHEN crashed THEN did END) \
              FROM session_users \
-             WHERE project_id = $1 AND ($2 IS NULL OR environment = $2) AND {} \
+             WHERE project_id = $1 AND ($2 IS NULL OR {env_in}) AND {} \
              GROUP BY release",
             since_day("day", hours)
         );
         let users: Vec<(String, i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(&*users_sql))
             .bind(project_id)
-            .bind(env)
+            .bind(env.as_deref())
             .fetch_all(pool)
             .await?;
 

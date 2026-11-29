@@ -147,9 +147,15 @@ describe('filterMonitors', () => {
 
   it('narrows by text and by state', () => {
     expect(filterMonitors(list, 'back').map((m) => m.name)).toEqual(['Backup']);
-    expect(filterMonitors(list, '', 'muted').map((m) => m.name)).toEqual([
+    expect(filterMonitors(list, '', ['muted']).map((m) => m.name)).toEqual([
       'Audit',
     ]);
+  });
+
+  it('keeps a monitor in any of several states', () => {
+    expect(
+      filterMonitors(list, '', ['muted', 'failing']).map((m) => m.name),
+    ).toEqual(['Sync', 'Audit']);
   });
 });
 

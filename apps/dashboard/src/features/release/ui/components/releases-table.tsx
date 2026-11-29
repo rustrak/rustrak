@@ -188,7 +188,6 @@ export function ReleasesTable({
         label: t('environment'),
         icon: EnvironmentIcon,
         variant: 'options',
-        multiple: false,
         options: environments.map((value) => ({ value, label: value })),
       },
     ],

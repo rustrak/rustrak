@@ -12,6 +12,8 @@
 
 use std::collections::HashMap;
 
+use crate::search::search_tokens;
+
 use actix_web::{web, HttpRequest, HttpResponse};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -336,53 +338,6 @@ struct Search {
     category: IssueCategory,
     environment: Option<String>,
     text: Option<String>,
-}
-
-/// Splits a search on whitespace, keeping a double-quoted value whole, as
-/// Sentry's search grammar reads `environment:"Acme Corp"`.
-///
-/// As in that grammar (`quoted_value`, `free_text_unquoted` in
-/// `api/event_search.py`), a quote starts a value only where a term or a
-/// filter value begins, and only when it is closed; `\"` does not close it.
-/// Any other quote is a literal character, so a stray one in error text
-/// cannot swallow the filters after it.
-fn search_tokens(query: &str) -> Vec<&str> {
-    let mut tokens = Vec::new();
-    let mut start = None;
-    let mut chars = query.char_indices().peekable();
-    while let Some((i, c)) = chars.next() {
-        if c.is_whitespace() {
-            if let Some(s) = start.take() {
-                tokens.push(&query[s..i]);
-            }
-            continue;
-        }
-        let token_start = *start.get_or_insert(i);
-        let opens_value = token_start == i || query[..i].ends_with(':');
-        if c == '"' && opens_value {
-            if let Some(close) = closing_quote(&query[i + 1..]).map(|end| i + 1 + end) {
-                while chars.next_if(|&(j, _)| j <= close).is_some() {}
-            }
-        }
-    }
-    if let Some(s) = start {
-        tokens.push(&query[s..]);
-    }
-    tokens
-}
-
-/// Byte offset of the quote that closes a quoted value, skipping `\"`.
-fn closing_quote(rest: &str) -> Option<usize> {
-    let mut escaped = false;
-    for (i, c) in rest.char_indices() {
-        match c {
-            _ if escaped => escaped = false,
-            '\\' => escaped = true,
-            '"' => return Some(i),
-            _ => {}
-        }
-    }
-    None
 }
 
 /// Splits a search query into a status filter, an environment and free

@@ -29,7 +29,7 @@ import {
   periodParam,
 } from '@/shared/lib/period';
 import {
-  filterValue,
+  filterList,
   pageBeyondEnd,
   type TableSearch,
   tableSearch,
@@ -55,20 +55,13 @@ interface PerformanceSearch extends TableSearch {
 const table = tableSearch({
   variants: VARIANTS,
   pageSize: PAGE_SIZE,
-  // The API ranks by one known column, always from the most down, and reads
-  // one environment: a typed `environment:a,b` keeps its first, so the bar
-  // never names one the table is not showing.
+  // The API ranks by one known column, always from the most down.
   normalise: (query) => ({
     ...query,
     sorting: query.sorting
       .filter((s) => SORTS.includes(s.id as StatsSort))
       .slice(0, 1)
       .map((s) => ({ ...s, desc: true })),
-    filters: query.filters.map((filter) =>
-      filter.id === 'environment' && Array.isArray(filter.value)
-        ? { ...filter, value: filter.value.slice(0, 1) }
-        : filter,
-    ),
   }),
   // The ranking the page is about, shown as the sort it is.
   defaultSort: { id: 'time_spent', desc: true },
@@ -79,7 +72,7 @@ function statsParams(
 ): NonNullable<TransactionsGetStatsData['query']> {
   const query = table.read(search);
   return {
-    environment: filterValue(query, 'environment'),
+    environment: filterList(query, 'environment'),
     query: query.search || undefined,
     period: search.period ?? DEFAULT_PERIOD,
     sort: query.sorting[0]?.id as StatsSort,
@@ -194,7 +187,7 @@ function PerformanceScreen({
   const navigate = Route.useNavigate();
   const query = table.read(search);
   const period = search.period ?? DEFAULT_PERIOD;
-  const environment = filterValue(query, 'environment');
+  const environment = filterList(query, 'environment');
 
   // What the bar can suggest: none while they load or when they fail.
   // The skeleton reads nothing: an observer that unmounts mid-flight cancels

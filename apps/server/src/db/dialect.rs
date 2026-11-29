@@ -262,3 +262,100 @@ mod tests {
         assert_eq!(old, 2 * 5 * 11, "the two groups after the edge");
     }
 }
+
+/// `column`'s OTel attribute named by bind `$key`, the `{"value": x,
+/// "type": t}` object, as JSON. The caller keeps `"` out of the key.
+pub(crate) fn attribute_member(column: &str, key: usize) -> String {
+    #[cfg(feature = "postgres")]
+    return format!("({column} -> ${key})");
+    // Quoted in the path, so a dotted key stays one key.
+    #[cfg(not(feature = "postgres"))]
+    return format!("({column} -> ('$.\"' || ${key} || '\"'))");
+}
+
+/// The attribute named by `$key` holds the text bound as `$value`,
+/// whatever its type: `12345` matches the integer and the string alike,
+/// `true` the boolean.
+pub(crate) fn attribute_equals(column: &str, key: usize, value: usize) -> String {
+    let member = attribute_member(column, key);
+    #[cfg(feature = "postgres")]
+    return format!("{member} ->> 'value' = ${value}");
+    // `->` renders the value as JSON: a string comes quoted, anything else
+    // as written.
+    #[cfg(not(feature = "postgres"))]
+    return format!("{member} -> 'value' IN (json_quote(${value}), ${value})");
+}
+
+/// The attribute named by `$key` is a number and compares with `$value`
+/// by `op`; a string that reads as a number is still a string.
+pub(crate) fn attribute_compare(column: &str, key: usize, op: &str, value: usize) -> String {
+    debug_assert!(matches!(op, ">" | ">=" | "<" | "<="), "{op}");
+    let member = attribute_member(column, key);
+    #[cfg(feature = "postgres")]
+    return format!(
+        "CASE WHEN jsonb_typeof({member} -> 'value') = 'number' \
+         THEN ({member} ->> 'value')::float8 END {op} ${value}"
+    );
+    #[cfg(not(feature = "postgres"))]
+    return format!(
+        "CASE WHEN json_type({member} -> 'value') IN ('integer', 'real') \
+         THEN {member} ->> 'value' END {op} ${value}"
+    );
+}
+
+/// The `type` of a [`json_object_members`] row `member` that is a typed
+/// attribute object; `NULL` for a bare value a non-conforming SDK sent,
+/// which SQLite would otherwise fail to read as JSON.
+pub(crate) fn member_type(member: &str) -> String {
+    #[cfg(feature = "postgres")]
+    return format!(
+        "CASE WHEN jsonb_typeof({member}.value) = 'object' THEN {member}.value ->> 'type' END"
+    );
+    #[cfg(not(feature = "postgres"))]
+    return format!("CASE WHEN {member}.type = 'object' THEN {member}.value ->> 'type' END");
+}
+
+/// The members of `column`'s JSON object as rows of `key` and `value`, for
+/// a `FROM`; none when it holds anything but an object.
+pub(crate) fn json_object_members(column: &str) -> String {
+    #[cfg(feature = "postgres")]
+    return format!("jsonb_each(CASE WHEN jsonb_typeof({column}) = 'object' THEN {column} END)");
+    #[cfg(not(feature = "postgres"))]
+    return format!("json_each(CASE WHEN json_type({column}) = 'object' THEN {column} END)");
+}
+
+/// A comma-separated list from the query string (`a,b`, as the query bar
+/// writes several picks) as the JSON array [`in_list`] binds; `None` for
+/// an empty one, so a `$n IS NULL` guard still reads "no filter".
+pub(crate) fn json_list(raw: Option<&str>) -> Option<String> {
+    let values: Vec<&str> = raw
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .collect();
+    (!values.is_empty()).then(|| serde_json::json!(values).to_string())
+}
+
+/// `expr` is one of the values of the JSON array bound as `$param` (see
+/// [`json_list`]): one bind however many values, so a query's positional
+/// binds stay where they are.
+pub(crate) fn in_list(expr: &str, param: usize) -> String {
+    #[cfg(feature = "postgres")]
+    return format!("{expr} IN (SELECT jsonb_array_elements_text(CAST(${param} AS jsonb)))");
+    #[cfg(not(feature = "postgres"))]
+    return format!("{expr} IN (SELECT value FROM json_each(${param}))");
+}
+
+/// [`in_list`] for a [`QueryBuilder`], which numbers its own binds.
+pub(crate) fn push_in_list(qb: &mut QueryBuilder<Db>, expr: &str, list: String) {
+    #[cfg(feature = "postgres")]
+    qb.push(format!("{expr} IN (SELECT jsonb_array_elements_text(CAST("));
+    #[cfg(not(feature = "postgres"))]
+    qb.push(format!("{expr} IN (SELECT value FROM json_each("));
+    qb.push_bind(list);
+    #[cfg(feature = "postgres")]
+    qb.push(" AS jsonb)))");
+    #[cfg(not(feature = "postgres"))]
+    qb.push("))");
+}

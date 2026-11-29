@@ -4,7 +4,7 @@ use crate::error::AppResult;
 use crate::models::session::{
     crash_free_rate, ReleaseHealthRow, SessionSummary, SessionTimeseriesPoint,
 };
-use crate::services::scope::Scope;
+use crate::services::scope::{scope_clause, Scope};
 
 /// `(release, environment, total, errored, crashed, abnormal, users, crashed_users)`.
 type HealthRow = (String, String, i64, i64, i64, i64, i64, i64);
@@ -85,8 +85,7 @@ impl SessionService {
                     COUNT(DISTINCT CASE WHEN total > 0 THEN release END) AS active_releases
                 FROM session_counts
                 WHERE project_id = $1
-                  AND ($2 IS NULL OR environment = $2)
-                  AND ($3 IS NULL OR release = $3)
+                  AND {scope_sql}
                   AND {counts_window}
             ) counts
             CROSS JOIN (
@@ -95,13 +94,13 @@ impl SessionService {
                     COUNT(DISTINCT CASE WHEN crashed THEN did END) AS crashed_users
                 FROM session_users
                 WHERE project_id = $1
-                  AND ($2 IS NULL OR environment = $2)
-                  AND ($3 IS NULL OR release = $3)
+                  AND {scope_sql}
                   AND {users_window}
             ) users
             "#,
             counts_window = since_stored("bucket", period_hours),
             users_window = since_day("day", period_hours),
+            scope_sql = scope_clause(2, 3),
         );
 
         let (total, errored, crashed, abnormal, active_releases, users, crashed_users): (
@@ -114,8 +113,8 @@ impl SessionService {
             i64,
         ) = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
-            .bind(scope.environment)
-            .bind(scope.release)
+            .bind(scope.environments())
+            .bind(scope.releases())
             .fetch_one(pool)
             .await?;
 
@@ -149,20 +148,20 @@ impl SessionService {
                 CAST(SUM(crashed) AS BIGINT) AS crashed
             FROM session_counts
             WHERE project_id = $1
-              AND ($2 IS NULL OR environment = $2)
-              AND ($3 IS NULL OR release = $3)
+              AND {scope_sql}
               AND {window}
             GROUP BY 1
             ORDER BY 1 ASC
             "#,
             bucket = bucket("bucket", interval_hours.max(1) * 3600),
             window = since_stored("bucket", period_hours),
+            scope_sql = scope_clause(2, 3),
         );
 
         let rows: Vec<(i64, i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
-            .bind(scope.environment)
-            .bind(scope.release)
+            .bind(scope.environments())
+            .bind(scope.releases())
             .fetch_all(pool)
             .await?;
 

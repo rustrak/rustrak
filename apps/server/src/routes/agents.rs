@@ -112,10 +112,11 @@ pub struct AgentTracesQuery {
     /// Only the traces where this agent ran.
     pub agent: Option<String>,
 
-    /// Only the traces that called this model (response model, else request).
+    /// Only the traces that called one of these models (response model,
+    /// else request), comma-separated.
     pub model: Option<String>,
 
-    /// Only the traces that used this tool.
+    /// Only the traces that used one of these tools, comma-separated.
     pub tool: Option<String>,
 
     /// Only the traces with a failing AI span.

@@ -187,3 +187,23 @@ impl LogVolumePoint {
         *slot += count;
     }
 }
+
+/// One attribute key a project's logs carry, and its type.
+#[derive(Debug, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct LogAttribute {
+    pub key: String,
+    #[serde(rename = "type")]
+    pub kind: LogAttributeType,
+}
+
+/// An attribute's type as Sentry's search groups them: `integer` and
+/// `double` are both `number`.
+#[derive(Debug, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum LogAttributeType {
+    String,
+    Number,
+    Boolean,
+}

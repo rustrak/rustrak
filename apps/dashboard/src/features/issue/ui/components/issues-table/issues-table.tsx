@@ -138,7 +138,6 @@ export function IssuesTable({
         label: t('table.environment'),
         icon: EnvironmentIcon,
         variant: 'options',
-        multiple: false,
         options: environments.map((value) => ({ value, label: value })),
       },
       {
@@ -146,7 +145,6 @@ export function IssuesTable({
         label: t('table.release'),
         icon: ReleaseIcon,
         variant: 'options',
-        multiple: false,
         options: releases.map((value) => ({ value, label: value })),
       },
     ],

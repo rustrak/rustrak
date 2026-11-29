@@ -1568,6 +1568,20 @@ export type LivenessResponse = {
 };
 
 /**
+ * One attribute key a project's logs carry, and its type.
+ */
+export type LogAttribute = {
+    key: string;
+    type: LogAttributeType;
+};
+
+/**
+ * An attribute's type as Sentry's search groups them: `integer` and
+ * `double` are both `number`.
+ */
+export type LogAttributeType = 'string' | 'number' | 'boolean';
+
+/**
  * Response model for a single stored log in the list view.
  */
 export type LogResponse = {
@@ -5816,12 +5830,14 @@ export type IssuesListAllData = {
          */
         q?: string | null;
         /**
-         * Only issues seen in this environment, with that environment's first
-         * and last seen, event count, users and trend.
+         * Only issues seen in one of these environments, comma-separated, with
+         * their first and last seen, event count, users and trend there (added
+         * up across them).
          */
         environment?: string | null;
         /**
-         * Only issues that had an event in this release.
+         * Only issues that had an event in one of these releases,
+         * comma-separated.
          */
         release?: string | null;
         /**
@@ -6864,11 +6880,12 @@ export type AgentsTracesData = {
          */
         agent?: string | null;
         /**
-         * Only the traces that called this model (response model, else request).
+         * Only the traces that called one of these models (response model,
+         * else request), comma-separated.
          */
         model?: string | null;
         /**
-         * Only the traces that used this tool.
+         * Only the traces that used one of these tools, comma-separated.
          */
         tool?: string | null;
         /**
@@ -7339,11 +7356,11 @@ export type StatsGetEventTimeseriesData = {
          */
         interval?: number;
         /**
-         * Only events from this environment. Omit for every environment.
+         * Only events from one of these environments, comma-separated. Omit for every environment.
          */
         environment?: string;
         /**
-         * Only events from this release. Omit for every release.
+         * Only events from one of these releases, comma-separated. Omit for every release.
          */
         release?: string;
     };
@@ -7674,12 +7691,14 @@ export type IssuesListData = {
          */
         q?: string | null;
         /**
-         * Only issues seen in this environment, with that environment's first
-         * and last seen, event count, users and trend.
+         * Only issues seen in one of these environments, comma-separated, with
+         * their first and last seen, event count, users and trend there (added
+         * up across them).
          */
         environment?: string | null;
         /**
-         * Only issues that had an event in this release.
+         * Only issues that had an event in one of these releases,
+         * comma-separated.
          */
         release?: string | null;
         /**
@@ -8745,7 +8764,12 @@ export type LogsListData = {
          */
         environment?: string | null;
         /**
-         * Only the logs whose message contains this, ignoring case.
+         * Only the logs whose message contains this, ignoring case. A
+         * `key:value` term filters on the attribute `key`, as Sentry's search
+         * does: `service:payment-api`, `module:"user auth"`, one of several
+         * with `service:[a,b]` or `service:a,b`, and a number with
+         * `tenant_id:>1000` (`>=`, `<`, `<=`) or `tenant_id:100..500`. Several
+         * terms all hold.
          */
         query?: string | null;
         /**
@@ -8806,6 +8830,90 @@ export type LogsListResponses = {
 
 export type LogsListResponse = LogsListResponses[keyof LogsListResponses];
 
+export type LogsAttributesData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/logs/attributes';
+};
+
+export type LogsAttributesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type LogsAttributesError = LogsAttributesErrors[keyof LogsAttributesErrors];
+
+export type LogsAttributesResponses = {
+    /**
+     * Attribute keys with their types, sorted by key
+     */
+    200: Array<LogAttribute>;
+};
+
+export type LogsAttributesResponse = LogsAttributesResponses[keyof LogsAttributesResponses];
+
+export type LogsAttributeValuesData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+        /**
+         * Attribute key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/logs/attributes/{key}/values';
+};
+
+export type LogsAttributeValuesErrors = {
+    /**
+     * Invalid attribute key
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type LogsAttributeValuesError = LogsAttributeValuesErrors[keyof LogsAttributeValuesErrors];
+
+export type LogsAttributeValuesResponses = {
+    /**
+     * The attribute's values, most common first
+     */
+    200: Array<string>;
+};
+
+export type LogsAttributeValuesResponse = LogsAttributeValuesResponses[keyof LogsAttributeValuesResponses];
+
 export type LogsVolumeData = {
     body?: never;
     path: {
@@ -8828,7 +8936,12 @@ export type LogsVolumeData = {
          */
         environment?: string | null;
         /**
-         * Only the logs whose message contains this, ignoring case.
+         * Only the logs whose message contains this, ignoring case. A
+         * `key:value` term filters on the attribute `key`, as Sentry's search
+         * does: `service:payment-api`, `module:"user auth"`, one of several
+         * with `service:[a,b]` or `service:a,b`, and a number with
+         * `tenant_id:>1000` (`>=`, `<`, `<=`) or `tenant_id:100..500`. Several
+         * terms all hold.
          */
         query?: string | null;
         /**
@@ -9448,7 +9561,7 @@ export type ReleasesListData = {
     };
     query?: {
         /**
-         * Only the releases seen in this environment, and count only it
+         * Only the releases seen in one of these environments, comma-separated, and count only them
          */
         environment?: string;
         /**
@@ -9548,7 +9661,7 @@ export type ReleasesGetData = {
     };
     query?: {
         /**
-         * Count only this environment
+         * Count only these environments, comma-separated
          */
         environment?: string;
         /**
@@ -9704,11 +9817,11 @@ export type SessionsGetSummaryData = {
          */
         period?: string;
         /**
-         * Only sessions from this environment. Omit for every environment.
+         * Only sessions from one of these environments, comma-separated. Omit for every environment.
          */
         environment?: string;
         /**
-         * Only sessions from this release. Omit for every release.
+         * Only sessions from one of these releases, comma-separated. Omit for every release.
          */
         release?: string;
     };
@@ -9753,11 +9866,11 @@ export type SessionsGetTimeseriesData = {
          */
         interval?: number;
         /**
-         * Only sessions from this environment. Omit for every environment.
+         * Only sessions from one of these environments, comma-separated. Omit for every environment.
          */
         environment?: string;
         /**
-         * Only sessions from this release. Omit for every release.
+         * Only sessions from one of these releases, comma-separated. Omit for every release.
          */
         release?: string;
     };
@@ -9966,11 +10079,11 @@ export type StatsGetSummaryData = {
          */
         period?: string;
         /**
-         * Only events, and issues seen, in this environment. Omit for every environment.
+         * Only events, and issues seen, in one of these environments, comma-separated. Omit for every environment.
          */
         environment?: string;
         /**
-         * Only events, and issues seen, in this release. Omit for every release.
+         * Only events, and issues seen, in one of these releases, comma-separated. Omit for every release.
          */
         release?: string;
     };
@@ -10027,11 +10140,11 @@ export type TransactionsListData = {
          */
         status?: string | null;
         /**
-         * Filter by environment.
+         * Filter by environment: one of these, comma-separated.
          */
         environment?: string | null;
         /**
-         * Filter by release.
+         * Filter by release: one of these, comma-separated.
          */
         release?: string | null;
         /**
@@ -10123,7 +10236,7 @@ export type TransactionsGetStatsData = {
          */
         per_page?: number;
         /**
-         * Only this environment.
+         * Only these environments, comma-separated.
          */
         environment?: string | null;
         /**
@@ -10214,7 +10327,7 @@ export type TransactionsGetStatGroupData = {
          */
         op?: string | null;
         /**
-         * Only this environment.
+         * Only these environments, comma-separated.
          */
         environment?: string | null;
         /**
@@ -10266,7 +10379,7 @@ export type TransactionsGetStatGroupTimeseriesData = {
          */
         op?: string | null;
         /**
-         * Only this environment.
+         * Only these environments, comma-separated.
          */
         environment?: string | null;
         /**

@@ -49,6 +49,7 @@ import {
   searchString,
 } from '@/shared/lib/search-params';
 import {
+  filterList,
   filterValue,
   type TableSearch,
   tableSearch,
@@ -131,8 +132,8 @@ function agentReads(projectId: number, search: AgentsSearch) {
     traces: agentQueries.traces(projectId, {
       ...window,
       agent: filterValue(query, 'agent'),
-      model: filterValue(query, 'model'),
-      tool: filterValue(query, 'tool'),
+      model: filterList(query, 'model'),
+      tool: filterList(query, 'tool'),
       errors: filterValue(query, 'status') === 'failing' || undefined,
       sort: sort === 'newest' ? undefined : sort,
       page: query.pagination.pageIndex + 1,

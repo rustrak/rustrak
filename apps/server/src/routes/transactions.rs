@@ -36,10 +36,10 @@ pub struct ListTransactionsQuery {
     /// Filter by trace status (contexts.trace.status), e.g. `ok`.
     pub status: Option<String>,
 
-    /// Filter by environment.
+    /// Filter by environment: one of these, comma-separated.
     pub environment: Option<String>,
 
-    /// Filter by release.
+    /// Filter by release: one of these, comma-separated.
     pub release: Option<String>,
 
     /// Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
@@ -74,7 +74,7 @@ pub struct TransactionStatsQuery {
     #[cfg_attr(feature = "openapi", param(minimum = 1, maximum = 100))]
     pub per_page: i64,
 
-    /// Only this environment.
+    /// Only these environments, comma-separated.
     pub environment: Option<String>,
 
     /// Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
@@ -109,7 +109,7 @@ pub struct TransactionStatGroupQuery {
     pub name: String,
     /// Trace operation of the group (omit for groups with no op).
     pub op: Option<String>,
-    /// Only this environment.
+    /// Only these environments, comma-separated.
     pub environment: Option<String>,
     /// Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
     /// if absent.

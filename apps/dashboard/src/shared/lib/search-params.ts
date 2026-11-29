@@ -44,6 +44,22 @@ export function searchOneOf<T extends string>(
 }
 
 /**
+ * [`searchOneOf`] for a comma list (`failing,muted`, as the query bar writes
+ * several picks): the allowed values, in the order written, or `undefined`
+ * when none is.
+ */
+export function searchSomeOf<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+): string | undefined {
+  const known = new Set<string>(allowed);
+  const kept = (searchString(value) ?? '')
+    .split(',')
+    .filter((v) => known.has(v));
+  return kept.length ? kept.join(',') : undefined;
+}
+
+/**
  * A record id: a positive safe integer written as one (`3`, never `3abc` or
  * `3.5`). TanStack hands a numeric query value over as a number on a direct
  * page load, so both spellings are read.

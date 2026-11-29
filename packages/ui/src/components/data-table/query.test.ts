@@ -46,6 +46,26 @@ describe('parseFilterQuery', () => {
     expect(search).toBe('error: undefined');
   });
 
+  it('passes an unknown key with a quoted value on as written', () => {
+    // The server reads `service:"auth api"` as one filter; unquoted it
+    // would read `service:auth` and the word `api`.
+    const { search } = parseFilterQuery(
+      'service:"auth api" "connection reset" "tenant:1 x"',
+      variants,
+    );
+
+    expect(search).toBe('service:"auth api" connection reset tenant:1 x');
+  });
+
+  it('reads a Sentry bracket list as its options, unless it is quoted', () => {
+    expect(parseFilterQuery('level:[error,fatal]', variants).filters).toEqual([
+      { id: 'level', value: ['error', 'fatal'] },
+    ]);
+    expect(parseFilterQuery('level:"[error]"', variants).filters).toEqual([
+      { id: 'level', value: ['[error]'] },
+    ]);
+  });
+
   it('drops a known key with nothing after the colon', () => {
     const { filters, search } = parseFilterQuery('level: timeout', variants);
 
@@ -118,6 +138,31 @@ describe('formatFilterQuery', () => {
     const { filters, search } = parseFilterQuery(input, variants);
 
     expect(formatFilterQuery(filters, search, variants)).toBe(input);
+  });
+
+  it('keeps the brackets of a text value, which takes no list', () => {
+    const formatted = formatFilterQuery(
+      [{ id: 'release', value: '[candidate]' }],
+      '',
+      variants,
+    );
+
+    expect(parseFilterQuery(formatted, variants).filters).toEqual([
+      { id: 'release', value: '[candidate]' },
+    ]);
+  });
+
+  it('quotes a bracketed value, so it reads back as itself and not a list', () => {
+    const formatted = formatFilterQuery(
+      [{ id: 'level', value: ['[error]'] }],
+      '',
+      variants,
+    );
+
+    expect(formatted).toBe('level:"[error]"');
+    expect(parseFilterQuery(formatted, variants).filters).toEqual([
+      { id: 'level', value: ['[error]'] },
+    ]);
   });
 
   it('quotes option values with spaces, so they read back whole', () => {

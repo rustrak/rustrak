@@ -62,11 +62,13 @@ const TOKEN = /^([A-Za-z0-9_.-]+):(.*)$/;
  * Splits on spaces, except inside double quotes: `level:"not found"`. A
  * backslash escapes a quote or another backslash inside the quoted section,
  * so `level:"say \"hi\""` keeps its embedded quotes rather than ending early.
+ * Each token also comes as written, `raw`, quotes and all.
  */
-function tokenize(input: string): string[] {
-  const tokens: string[] = [];
+function tokenize(input: string): { value: string; raw: string }[] {
+  const tokens: { value: string; raw: string }[] = [];
   let current = '';
   let quoted = false;
+  let start = 0;
 
   for (let i = 0; i < input.length; i++) {
     const char = input[i];
@@ -80,13 +82,14 @@ function tokenize(input: string): string[] {
     } else if (char === '"') {
       quoted = !quoted;
     } else if (char === ' ' && !quoted) {
-      if (current) tokens.push(current);
+      if (current) tokens.push({ value: current, raw: input.slice(start, i) });
       current = '';
+      start = i + 1;
     } else {
       current += char;
     }
   }
-  if (current) tokens.push(current);
+  if (current) tokens.push({ value: current, raw: input.slice(start) });
   return tokens;
 }
 
@@ -161,8 +164,13 @@ const optionsCodec: FilterCodec = {
   // ponytail: a comma inside a name still splits it; the tokenizer drops the
   // quotes before this parse sees them, so telling the two apart would need
   // per-value quoting through the tokenizer.
-  format: (value) =>
-    Array.isArray(value) && value.length ? quoted(value.join(',')) : null,
+  // A value shaped `[...]` is quoted too: unquoted, the parser reads its
+  // brackets as a list's.
+  format: (value) => {
+    if (!Array.isArray(value) || !value.length) return null;
+    const joined = value.join(',');
+    return /^\[.*\]$/.test(joined) ? quoteValue(joined) : quoted(joined);
+  },
 };
 
 const rangeCodec: FilterCodec = {
@@ -225,10 +233,18 @@ export function parseFilterQuery(
   const filters: ColumnFiltersState = [];
   const text: string[] = [];
 
-  for (const token of tokenize(input)) {
+  for (const { value, raw } of tokenize(input)) {
+    // Sentry writes a list as `key:[a,b]`: unquoted, on a field that takes
+    // several values, the brackets are its syntax, not part of the first and
+    // last values. A text field takes one, brackets and all.
+    const [, key, items] = raw.match(/^([A-Za-z0-9_.-]+):\[(.*)\]$/) ?? [];
+    const token =
+      key && variants[key] === 'options' ? `${key}:${items}` : value;
     const parsed = parseToken(token, variants);
 
-    if (parsed.kind === 'text') text.push(token);
+    // A `key:` no field claims goes on as written, so a server that reads
+    // it (`service:"auth api"`, a log attribute) gets its value whole.
+    if (parsed.kind === 'text') text.push(TOKEN.test(raw) ? raw : token);
     else if (parsed.kind === 'filter') {
       filters.push({ id: parsed.id, value: parsed.value });
     }

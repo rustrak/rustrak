@@ -4,6 +4,7 @@ import {
   searchIds,
   searchOneOf,
   searchPage,
+  searchSomeOf,
   searchString,
 } from './search-params';
 
@@ -61,6 +62,17 @@ describe('searchOneOf', () => {
     expect(searchOneOf('exploded', filters)).toBeUndefined();
     expect(searchOneOf(undefined, filters)).toBeUndefined();
     expect(searchOneOf(7, filters)).toBeUndefined();
+  });
+});
+
+describe('searchSomeOf', () => {
+  const states = ['ok', 'failing', 'muted'] as const;
+
+  it('keeps the allowed values of a comma list, as written', () => {
+    expect(searchSomeOf('failing,muted', states)).toBe('failing,muted');
+    expect(searchSomeOf('failing,exploded', states)).toBe('failing');
+    expect(searchSomeOf('exploded', states)).toBeUndefined();
+    expect(searchSomeOf(undefined, states)).toBeUndefined();
   });
 });
 

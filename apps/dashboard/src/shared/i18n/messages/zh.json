@@ -269,7 +269,12 @@
     "span": "Span",
     "sameTrace": "此追踪的日志",
     "level": "级别",
-    "search": "搜索消息，或按 level: 或 trace: 筛选",
+    "search": "搜索消息，或按 level:、trace: 或 属性:值 筛选",
+    "attributeTypes": {
+      "string": "字符串",
+      "number": "数字",
+      "boolean": "布尔值"
+    },
     "volume": "按级别统计的日志数量",
     "count": "{count} 条日志",
     "levels": {
