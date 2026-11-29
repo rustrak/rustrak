@@ -1283,3 +1283,66 @@ async fn test_a_deleted_projects_buffered_sessions_do_not_block_the_flush() {
     aggregator.flush().await.unwrap();
     assert_eq!(session_rows(&db.pool, bystander.id).await.0, 1);
 }
+
+/// Another writer that commits while a flush waits for SQLite's write lock
+/// does not fail it. The flush reads first (does each project still exist),
+/// so a deferred transaction holds a snapshot it cannot upgrade once that
+/// commit lands: `SQLITE_BUSY_SNAPSHOT`, which `busy_timeout` does not retry.
+#[cfg(feature = "sqlite")]
+#[actix_web::test]
+async fn a_commit_while_a_flush_waits_for_the_write_lock_does_not_fail_it() {
+    use rustrak::digest::session_aggregator::{SessionAggregator, SessionClock};
+    use rustrak::models::session::SessionUpdate;
+
+    let directory = tempfile::TempDir::new().unwrap();
+    let config = rustrak::config::DatabaseConfig {
+        url: format!(
+            "sqlite://{}?mode=rwc",
+            directory.path().join("busy.db").display()
+        ),
+        max_connections: 5,
+        min_connections: 1,
+        acquire_timeout: std::time::Duration::from_secs(10),
+        idle_timeout: std::time::Duration::from_secs(60),
+        max_lifetime: std::time::Duration::from_secs(300),
+    };
+    let pool = rustrak::db::create_pool(&config).await.unwrap();
+    rustrak::db::run_migrations(&pool).await.unwrap();
+    let project = create_test_project(&pool, "Busy").await;
+
+    let aggregator = SessionAggregator::new(pool.clone(), 3600, 1000);
+    let update: SessionUpdate = serde_json::from_value(serde_json::json!({
+        "sid": "s1", "init": true, "status": "ok", "errors": 0,
+        "started": Utc::now().to_rfc3339(), "attrs": { "release": "1.0.0" }
+    }))
+    .unwrap();
+    aggregator
+        .ingest_session(project.id, &update, SessionClock::new(Utc::now(), None))
+        .await;
+
+    // Open the connections first: opening one sets pragmas, which waits for
+    // the write lock too.
+    let open: Vec<_> = futures_util::future::join_all((0..5).map(|_| pool.acquire())).await;
+    let mut other = open.into_iter().next().unwrap().unwrap();
+    let mut writer = sqlx::Connection::begin_with(&mut *other, "BEGIN IMMEDIATE")
+        .await
+        .unwrap();
+    sqlx::query("UPDATE projects SET name = name || 'x' WHERE id = $1")
+        .bind(project.id)
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    let flushing = aggregator.clone();
+    let flush = tokio::spawn(async move { flushing.flush().await });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    writer.commit().await.unwrap();
+
+    flush.await.unwrap().expect("the flush waits for the lock");
+    let total: i64 =
+        sqlx::query_scalar("SELECT SUM(total) FROM session_counts WHERE project_id = $1")
+            .bind(project.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(total, 1);
+}
