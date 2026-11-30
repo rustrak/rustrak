@@ -1,6 +1,7 @@
 import type { Post } from './blog';
 import type { DocPage } from './docs';
 import { HARNESS, label, MEASURED, mb, num, RUNS, SETUP } from './lib/compare';
+import { absoluteLinks } from './lib/trailing-slashes.mjs';
 
 /*
  * The site in the shapes agents read (https://llmstxt.org): each page as
@@ -11,8 +12,7 @@ import { HARNESS, label, MEASURED, mb, num, RUNS, SETUP } from './lib/compare';
 export const SITE = 'https://rustrak.dev';
 
 /** Site links made absolute, so the Markdown works away from the site. */
-const absolute = (markdown: string) =>
-  markdown.replace(/\]\(\/(?!\/)/g, `](${SITE}/`);
+const absolute = (markdown: string) => absoluteLinks(markdown, SITE);
 
 /** A docs page as Markdown: its body, which opens with its `# Title`, less
  * the interactive demos and terminal recordings, which mean nothing as text. */

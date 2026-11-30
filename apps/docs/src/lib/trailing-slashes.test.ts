@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fixHref } from './trailing-slashes.mjs';
+import { absoluteLinks, fixHref } from './trailing-slashes.mjs';
 
 const site = 'https://rustrak.dev';
 const href = (h: string) => fixHref(`<a href="${h}">`, site);
@@ -30,4 +30,14 @@ test('leaves files, slashed paths and other sites alone', () => {
     '#top',
   ])
     assert.equal(href(h), `<a href="${h}">`);
+});
+
+test('makes Markdown site links absolute and slashed', () => {
+  assert.equal(
+    absoluteLinks(
+      '[a](/sdks/client) [b](/x#y) [c](/x.md) [d](/) [e](//cdn.x/a) [f](https://example.com/a)',
+      site,
+    ),
+    '[a](https://rustrak.dev/sdks/client/) [b](https://rustrak.dev/x/#y) [c](https://rustrak.dev/x.md) [d](https://rustrak.dev/) [e](//cdn.x/a) [f](https://example.com/a)',
+  );
 });

@@ -11,13 +11,13 @@ export const GET: APIRoute = async () => {
     ...PAGES.flatMap((item) => {
       const page = docs.get(item.slug);
       return page
-        ? [`<!-- ${SITE}/${item.slug} -->\n\n${docMarkdown(page)}`]
+        ? [`<!-- ${SITE}/${item.slug}/ -->\n\n${docMarkdown(page)}`]
         : [];
     }),
     ...(await getPosts()).map(
-      (post) => `<!-- ${SITE}/blog/${post.id} -->\n\n${postMarkdown(post)}`,
+      (post) => `<!-- ${SITE}/blog/${post.id}/ -->\n\n${postMarkdown(post)}`,
     ),
-    `<!-- ${SITE}/benchmarks -->\n\n${benchmarkMarkdown()}`,
+    `<!-- ${SITE}/benchmarks/ -->\n\n${benchmarkMarkdown()}`,
   ];
   return new Response(
     `# Rustrak documentation\n\n${parts.join('\n\n---\n\n')}\n`,
