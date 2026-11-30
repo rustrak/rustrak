@@ -2,6 +2,7 @@ use actix_web::{web, HttpResponse};
 use uuid::Uuid;
 
 use crate::auth::ApiActor;
+use crate::config::Config;
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::rbac::{Action, Resource};
@@ -252,6 +253,46 @@ pub async fn get_transaction_spans(
     let spans = TransactionService::list_spans(pool.get_ref(), project_id, transaction_id).await?;
 
     Ok(HttpResponse::Ok().json(spans))
+}
+
+#[cfg_attr(feature = "openapi", utoipa::path(
+    get,
+    path = "/api/projects/{project_id}/transactions/{transaction_id}/performance-issues",
+    operation_id = "transactions.getPerformanceIssues",
+    tag = "Transactions",
+    params(
+        ("project_id" = i32, Path, description = "Project ID"),
+        ("transaction_id" = uuid::Uuid, Path, description = "Transaction ID"),
+    ),
+    responses(
+        (status = 200, description = "The transaction's N+1 queries, the slowest first", body = inline(Vec<crate::models::TransactionPerformanceIssue>)),
+        (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+/// Lists the N+1 queries of a transaction, with the spans they repeat and
+/// the performance issue each one is grouped in. Empty when N+1 detection is
+/// turned off.
+pub async fn get_transaction_performance_issues(
+    pool: web::Data<DbPool>,
+    config: web::Data<Config>,
+    path: web::Path<(i32, Uuid)>,
+    actor: ApiActor,
+) -> AppResult<HttpResponse> {
+    let (project_id, transaction_id) = path.into_inner();
+
+    actor.require(Resource::Performance, Action::Read, Some(project_id))?;
+
+    let issues = TransactionService::performance_issues(
+        pool.get_ref(),
+        &config.n_plus_one,
+        project_id,
+        transaction_id,
+    )
+    .await?;
+
+    Ok(HttpResponse::Ok().json(issues))
 }
 
 #[cfg_attr(feature = "openapi", utoipa::path(
@@ -615,6 +656,7 @@ pub async fn get_query(
         list_transactions,
         get_transaction,
         get_transaction_spans,
+        get_transaction_performance_issues,
         get_transaction_stats,
         get_transaction_stat_group,
         get_transaction_stat_group_timeseries,
@@ -624,6 +666,7 @@ pub async fn get_query(
         TransactionResponse,
         TransactionDetailResponse,
         crate::models::SpanResponse,
+        crate::models::TransactionPerformanceIssue,
         crate::models::TransactionStatsResponse,
         crate::models::TransactionTimeseriesPoint,
         crate::models::TransactionOverviewResponse,
@@ -661,5 +704,9 @@ pub fn configure_project(cfg: &mut web::ServiceConfig) {
         .route(
             "/transactions/{transaction_id}/spans",
             web::get().to(get_transaction_spans),
+        )
+        .route(
+            "/transactions/{transaction_id}/performance-issues",
+            web::get().to(get_transaction_performance_issues),
         );
 }

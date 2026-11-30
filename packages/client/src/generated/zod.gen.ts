@@ -1114,6 +1114,22 @@ export const zMonitorEnvironmentStats = z.object({
 });
 
 /**
+ * One N+1 found in a transaction. A query repeated in several places of
+ * the same transaction is one problem: its spans and times add up.
+ */
+export const zNPlusOneQuery = z.object({
+    cause_span_ids: z.array(z.string()),
+    duration_ms: z.number(),
+    offender_span_ids: z.array(z.string()),
+    op: z.string(),
+    parent_span: z.string(),
+    parent_span_id: z.string(),
+    pattern: z.array(z.string()),
+    query: z.string(),
+    repeats: z.int().check(z.gte(0))
+});
+
+/**
  * A connected client, as its user sees it.
  */
 export const zOAuthGrant = z.object({
@@ -2502,6 +2518,13 @@ export const zTransactionDetailResponse = z.object({
     timestamp: z.iso.datetime({ offset: true }),
     transaction_name: z.string()
 });
+
+/**
+ * An N+1 query found in a transaction.
+ */
+export const zTransactionPerformanceIssue = z.intersection(zNPlusOneQuery, z.object({
+    issue_id: z.nullable(z.uuid())
+}));
 
 /**
  * Response model for a single transaction in the list view
@@ -5096,6 +5119,18 @@ export const zTransactionsGetPath = z.object({
  * Full transaction detail
  */
 export const zTransactionsGetResponse = zTransactionDetailResponse;
+
+export const zTransactionsGetPerformanceIssuesPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    transaction_id: z.uuid()
+});
+
+/**
+ * An N+1 query found in a transaction.
+ */
+export const zTransactionsGetPerformanceIssuesResponse = z.array(z.intersection(zNPlusOneQuery, z.object({
+    issue_id: z.nullable(z.uuid())
+})));
 
 export const zTransactionsGetSpansPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),

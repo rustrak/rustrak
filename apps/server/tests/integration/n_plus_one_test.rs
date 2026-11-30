@@ -10,13 +10,14 @@ use rustrak::config::{Config, NPlusOneConfig};
 use rustrak::db::DbPool;
 use rustrak::digest::performance::PerformanceIssues;
 use rustrak::digest::processors::ProcessorCtx;
+use rustrak::models::rbac::{Action, Resource};
 use rustrak::models::{
     AlertRuleChannelInput, AlertType, CreateAlertIntegration, CreateAlertRule, CreateProject,
-    Project, ProviderType,
+    Permission, Project, ProviderType,
 };
 use rustrak::pagination::{IssueCategory, IssueFilter, IssueSort, SortOrder};
 use rustrak::services::scope::Scope;
-use rustrak::services::{AlertService, IssueService, ProjectService, StatsService};
+use rustrak::services::{AlertService, IssueService, ProjectService, RoleService, StatsService};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -660,4 +661,194 @@ async fn the_sentry_api_names_the_issue_type_as_sentry_does() {
     assert_eq!(body[0]["issueType"], "performance_n_plus_one_db_queries");
     assert_eq!(body[0]["issueCategory"], "performance");
     assert_eq!(body[0]["title"], format!("N+1 Query: {AUTHOR_SHAPE}"));
+}
+
+/// `GET .../transactions/{id}/performance-issues` for the project's only
+/// transaction.
+async fn waterfall_issues(s: &Setup, project_id: i32) -> (u16, Value) {
+    let token = crate::common::create_test_token(&s.db.pool).await;
+    waterfall_issues_as(s, project_id, &token).await
+}
+
+async fn waterfall_issues_as(s: &Setup, project_id: i32, token: &str) -> (u16, Value) {
+    let transaction: Uuid = sqlx::query_scalar("SELECT id FROM transactions WHERE project_id = $1")
+        .bind(s.project.id)
+        .fetch_one(&s.db.pool)
+        .await
+        .unwrap();
+    let app = crate::common::app_with(&s.state).await;
+    let request = test::TestRequest::get()
+        .uri(&format!(
+            "/api/projects/{project_id}/transactions/{transaction}/performance-issues"
+        ))
+        .insert_header(crate::common::bearer(token))
+        .to_request();
+    let response = test::call_service(&app, request).await;
+    let status = response.status().as_u16();
+    (status, test::read_body_json(response).await)
+}
+
+#[actix_web::test]
+async fn the_waterfall_marks_the_spans_the_issue_was_raised_for() {
+    let s = setup().await;
+    send(&s, &new_id(), &transaction("PostsController#index", 6)).await;
+    let rows = wait_for_events(&s, 1).await;
+    let evidence: Value = {
+        let id: Uuid = sqlx::query_scalar("SELECT id FROM events WHERE issue_id = $1")
+            .bind(rows[0].id)
+            .fetch_one(&s.db.pool)
+            .await
+            .unwrap();
+        crate::common::stored_json(&s.db.pool, "events", id).await["occurrence"]["evidence"].clone()
+    };
+
+    let (status, body) = waterfall_issues(&s, s.project.id).await;
+
+    assert_eq!(status, 200, "{body}");
+    let found = body.as_array().unwrap();
+    assert_eq!(found.len(), 1, "{body}");
+    assert_eq!(found[0]["issue_id"], json!(rows[0].id));
+    assert_eq!(found[0]["query"], AUTHOR_SHAPE);
+    assert_eq!(found[0]["repeats"], 6);
+    // Found again from the stored spans, they are the ones ingest found.
+    assert_eq!(found[0]["offender_span_ids"], evidence["offender_span_ids"]);
+    assert_eq!(found[0]["cause_span_ids"], evidence["cause_span_ids"]);
+    assert_eq!(found[0]["parent_span_id"], VIEW);
+}
+
+#[actix_web::test]
+async fn a_waterfall_without_an_n_plus_one_marks_nothing() {
+    let s = setup().await;
+    send(&s, &new_id(), &transaction("PostsController#index", 3)).await;
+    let (status, body) = waterfall_issues(&s, s.project.id).await;
+    assert_eq!(status, 200);
+    assert_eq!(body, json!([]));
+}
+
+#[actix_web::test]
+async fn reading_a_waterfalls_n_plus_one_needs_performance_read() {
+    let s = setup().await;
+    send(&s, &new_id(), &transaction("PostsController#index", 6)).await;
+    let user = crate::common::seed_user(
+        &s.db.pool,
+        &format!("{}@example.com", new_id()),
+        rustrak::models::UserRole::Member,
+    )
+    .await;
+    // Sees the project through its issues, not its performance.
+    let role = RoleService::create(
+        &s.db.pool,
+        &format!("issues {}", new_id()),
+        "",
+        vec![Permission {
+            resource: Resource::Issues,
+            action: Action::Read,
+        }],
+        vec![],
+    )
+    .await
+    .unwrap();
+    RoleService::assign(&s.db.pool, user.id, role.id, Some(s.project.id))
+        .await
+        .unwrap();
+    let token = crate::common::token_for(&s.db.pool, user.id).await;
+
+    let (status, _) = waterfall_issues_as(&s, s.project.id, &token).await;
+    assert_eq!(status, 403);
+}
+
+#[actix_web::test]
+async fn another_projects_transaction_is_not_found() {
+    let s = setup().await;
+    send(&s, &new_id(), &transaction("PostsController#index", 6)).await;
+    let other = crate::common::create_test_project(&s.db.pool, "Other").await;
+    let (status, _) = waterfall_issues(&s, other.id).await;
+    assert_eq!(status, 404);
+}
+
+/// A span as an SDK that streams them sends it (#552), its attributes typed.
+fn streamed(span_id: &str, parent: Option<&str>, name: &str, at: f64, ms: f64) -> Value {
+    const SEGMENT: &str = "8632fabd5206435c";
+    let op = if parent.is_some() {
+        "db"
+    } else {
+        "http.server"
+    };
+    let attributes: serde_json::Map<String, Value> = [
+        ("sentry.op", op),
+        ("sentry.segment.id", SEGMENT),
+        ("sentry.segment.name", "GET /posts"),
+        ("db.system", "postgresql"),
+    ]
+    .into_iter()
+    .map(|(key, value)| (key.to_string(), json!({ "value": value, "type": "string" })))
+    .collect();
+    json!({
+        "trace_id": "da245123602b428cb8f92a34062b63c3",
+        "span_id": span_id,
+        "parent_span_id": parent,
+        "name": name,
+        "status": "ok",
+        "is_segment": parent.is_none(),
+        "start_timestamp": at,
+        "end_timestamp": at + ms / 1000.0,
+        "attributes": attributes,
+    })
+}
+
+/// A streamed segment's waterfall reads its spans as they are stored, and
+/// marks the N+1 among them as it does a transaction's.
+#[actix_web::test]
+async fn a_streamed_segment_marks_its_n_plus_one() {
+    use rustrak::digest::processors::{ProcessorCtx, SpanV2Processor};
+
+    let s = setup().await;
+    let root = "8632fabd5206435c";
+    let start = Utc::now().timestamp() as f64 - 10.0;
+    let mut items = vec![
+        streamed(root, None, "GET /posts", start, 1000.0),
+        streamed(
+            "c000000000000000",
+            Some(root),
+            "SELECT * FROM posts WHERE status = 'published'",
+            start + 0.001,
+            4.0,
+        ),
+    ];
+    let offenders: Vec<String> = (1..=6)
+        .map(|i| format!("{:016x}", 0xc000_u64 + i))
+        .collect();
+    for (i, id) in offenders.iter().enumerate() {
+        items.push(streamed(
+            id,
+            Some(root),
+            &format!("SELECT * FROM authors WHERE id = {i}"),
+            start + 0.01 + i as f64 * 0.012,
+            12.0,
+        ));
+    }
+    let body = json!({ "version": 2, "items": items });
+    SpanV2Processor
+        .process(
+            serde_json::to_vec(&body).unwrap().into(),
+            &ProcessorCtx {
+                pool: s.db.pool.clone(),
+                project_id: s.project.id,
+                event_id: Uuid::new_v4(),
+                ingested_at: Utc::now(),
+                remote_addr: None,
+                keep_ai_spans: true,
+            },
+        )
+        .await
+        .unwrap();
+
+    let (status, body) = waterfall_issues(&s, s.project.id).await;
+
+    assert_eq!(status, 200, "{body}");
+    let found = body.as_array().unwrap();
+    assert_eq!(found.len(), 1, "{body}");
+    assert_eq!(found[0]["query"], "SELECT * FROM authors WHERE id = %s");
+    assert_eq!(found[0]["offender_span_ids"], json!(offenders));
+    assert_eq!(found[0]["issue_id"], Value::Null);
 }

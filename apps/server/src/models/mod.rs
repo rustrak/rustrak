@@ -174,7 +174,7 @@ pub use storage::{
 pub use transaction::{
     span_attributes, OverviewFigures, QueryCall, QueryDetailResponse, QueryStatsResponse,
     QueryTransaction, SpanColumns, SpanDetailResponse, SpanResponse, TimeBreakdownResponse,
-    TransactionDetailResponse, TransactionOverviewResponse, TransactionResponse,
-    TransactionStatsResponse, TransactionTimeseriesPoint,
+    TransactionDetailResponse, TransactionOverviewResponse, TransactionPerformanceIssue,
+    TransactionResponse, TransactionStatsResponse, TransactionTimeseriesPoint,
 };
 pub use user::{ChangePasswordRequest, CreateUserRequest, LoginRequest, User, UserRole};

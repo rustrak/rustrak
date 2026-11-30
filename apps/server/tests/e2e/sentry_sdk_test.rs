@@ -1329,6 +1329,30 @@ async fn test_an_n_plus_one_in_a_transaction_becomes_a_performance_issue() {
     assert!(value.ends_with("FROM authors WHERE id = %s"), "{value}");
     server.digested(project.id, 1).await;
 
+    // The trace finds the N+1 again and the issue it is grouped in.
+    let transaction_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM transactions WHERE project_id = $1")
+            .bind(project.id)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    let found: serde_json::Value = reqwest::Client::new()
+        .get(format!(
+            "http://127.0.0.1:{}/api/projects/{}/transactions/{transaction_id}/performance-issues",
+            server.port, project.id
+        ))
+        .bearer_auth(crate::common::create_test_token(&db.pool).await)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(found[0]["repeats"], 6);
+    assert!(found[0]["issue_id"].is_string(), "{found}");
+
     server.shutdown();
 }
 
