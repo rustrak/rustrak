@@ -1,0 +1,44 @@
+---
+version: v0.36.0
+title: Performance Overview
+description: A performance overview split into web and jobs, database queries grouped by shape, and logs filtered by attribute
+date: 2026-11-30
+tags: [performance, logs, alerts, dashboard, mcp]
+---
+
+## Performance Overview
+
+The performance page opens on an overview of the window, compared with the window of the same length just before it.
+
+- **Web or jobs:** a switch narrows every figure to the requests a server answers (`http.server`) or the background jobs a worker runs (`queue.*`)
+- **Figures and trend:** transactions, failure rate, p50 and p95, with the change from the previous window
+- **Slowest queries:** the queries that take the most time are listed on the overview ([@Florian95](https://github.com/Florian95))
+- **Several environments:** the performance endpoints take `?environment=` as a comma-separated list ([@Florian95](https://github.com/Florian95))
+
+## Queries
+
+A new Queries tab groups database spans by the shape of their query, so the same statement with different values counts as one.
+
+- Rank them by time spent, run count, average or slowest single run ([@Florian95](https://github.com/Florian95))
+- Open a query to see its trend, the endpoints that run it and its slowest calls
+- Existing spans are not regrouped: grouping starts with the spans stored after the upgrade
+
+## Endpoint Time Breakdown
+
+An endpoint's page shows where its time goes, averaged over its latest 500 calls: database, outgoing HTTP and the app's own code. Overlapping spans in one category count once.
+
+## Log Attribute Filters
+
+- Filter logs by any attribute: `key:value`, numbers with `>`, `>=`, `<`, `<=` or a `10..20` range, and several values as `key:a,b` or `key:[a,b]`
+- Every filter in the logs bar can pick several values
+- Long attribute values open in full
+
+## Improvements
+
+- Mattermost preset for custom webhook alerts, and Slack's text fallback (push notifications, screen readers) now carries the issue level and details
+- Japanese locale ([@KazuumiN](https://github.com/KazuumiN))
+- With `DASHBOARD_URL` set, the MCP server and its OAuth sign-in live on the dashboard's address. See [Upgrading](/upgrading/) before closing `/mcp` on the ingestion host ([@lutek](https://github.com/lutek))
+- Plugin public files are served on `PUBLIC_URL`, the address in every DSN ([@lutek](https://github.com/lutek))
+- The thread view shows the whole exception chain, and frames, threads and breadcrumbs from sentry-ruby with null fields render ([@Florian95](https://github.com/Florian95))
+- The session aggregator flush takes its write lock up front, so it no longer fails with `SQLITE_BUSY` under load ([@amartidandqdq](https://github.com/amartidandqdq))
+- The projects page has a list layout beside the cards
