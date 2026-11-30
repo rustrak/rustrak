@@ -149,13 +149,17 @@ server {
 }
 ```
 
+The [MCP server](/sdks/mcp) is on the dashboard name too. An assistant calls
+`/mcp`, `/.well-known/oauth-*` and `/api/oauth/token` there itself, so those
+paths have to be reachable from wherever the assistant runs.
+
 ### Dashboard on its own host
 
 Most installations never need this. It is for keeping the machine that holds
 your data from serving any frontend, with the dashboard on another host.
 `rustrak/rustrak-ui` is the same dashboard bundle behind nginx, which proxies
-`/api`, `/auth`, `/health`, `/docs` and `/api-docs` to the server named by
-`RUSTRAK_API_URL`.
+`/api`, `/auth`, `/health`, `/docs`, `/api-docs`, `/mcp`, `/.well-known` and
+`/public` to the server named by `RUSTRAK_API_URL`.
 
 On the server, turn its own copy of the dashboard off and point alert links at
 the dashboard host:

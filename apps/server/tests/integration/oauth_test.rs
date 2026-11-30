@@ -26,6 +26,9 @@ const CLIENT_ID: &str = "https://client.example/oauth/metadata.json";
 const REDIRECT: &str = "https://client.example/callback";
 const ISSUER: &str = "http://localhost:8080";
 const RESOURCE: &str = "http://localhost:8080/mcp";
+/// A dashboard on its own host, for the tests where both addresses are set.
+const DASHBOARD: &str = "https://dashboard.example";
+const DASHBOARD_RESOURCE: &str = "https://dashboard.example/mcp";
 const VERIFIER: &str = "a-verifier-that-is-long-enough-to-be-valid-0123456789";
 
 /// A client whose document registers a script as its redirect.
@@ -139,7 +142,8 @@ where
         .into_owned()
 }
 
-async fn enable_mcp<S>(app: &S, pool: &DbPool)
+/// Turns `/mcp` on and returns the settings the page reads back.
+async fn enable_mcp<S>(app: &S, pool: &DbPool) -> Value
 where
     S: Service<Request, Response = ServiceResponse, Error = actix_web::Error>,
 {
@@ -157,9 +161,14 @@ where
     )
     .await;
     assert_eq!(resp.status(), 200);
+    test::read_body_json(resp).await
 }
 
 fn authorization() -> Value {
+    authorization_for(RESOURCE)
+}
+
+fn authorization_for(resource: &str) -> Value {
     json!({
         "response_type": "code",
         "client_id": CLIENT_ID,
@@ -167,7 +176,7 @@ fn authorization() -> Value {
         "code_challenge": challenge(VERIFIER),
         "code_challenge_method": "S256",
         "state": "xyz",
-        "resource": RESOURCE,
+        "resource": resource,
     })
 }
 
@@ -236,6 +245,13 @@ async fn exchange<S>(app: &S, code: &str) -> (u16, Value)
 where
     S: Service<Request, Response = ServiceResponse, Error = actix_web::Error>,
 {
+    exchange_for(app, code, RESOURCE).await
+}
+
+async fn exchange_for<S>(app: &S, code: &str, resource: &str) -> (u16, Value)
+where
+    S: Service<Request, Response = ServiceResponse, Error = actix_web::Error>,
+{
     token(
         app,
         &[
@@ -244,7 +260,7 @@ where
             ("redirect_uri", REDIRECT),
             ("client_id", CLIENT_ID),
             ("code_verifier", VERIFIER),
-            ("resource", RESOURCE),
+            ("resource", resource),
         ],
     )
     .await
@@ -668,14 +684,15 @@ async fn a_signed_out_caller_is_told_to_sign_in_before_anything_else() {
 }
 
 #[actix_web::test]
-async fn without_a_public_url_there_is_no_oauth_to_discover() {
+async fn without_either_address_there_is_no_oauth_to_discover() {
     let db = TestDb::new().await;
     let app = app_with(&db.pool, None).await;
     enable_mcp(&app, &db.pool).await;
 
     // The issuer has to be an address assistants can reach. The bind address
     // (`0.0.0.0` by default) is not one, and a request's forwarded headers
-    // are the caller's to choose, so without PUBLIC_URL there is none.
+    // are the caller's to choose, so without DASHBOARD_URL or PUBLIC_URL
+    // there is none.
     for path in [
         "/.well-known/oauth-authorization-server",
         "/.well-known/oauth-protected-resource/mcp",
@@ -739,13 +756,33 @@ async fn a_reused_refresh_token_disconnects_the_assistant() {
     assert_eq!(status, 400);
 }
 
-#[actix_web::test]
-async fn consent_happens_where_the_dashboard_is_served() {
-    let db = TestDb::new().await;
+/// `PUBLIC_URL` for the SDKs, `DASHBOARD_URL` for people and their tools.
+fn both_urls() -> Config {
     let mut config = crate::common::config();
     config.public_url = Some(ISSUER.into());
-    config.dashboard.url = Some("https://dashboard.example".into());
-    let app = app_configured(&db.pool, config).await;
+    config.dashboard.url = Some(DASHBOARD.into());
+    config
+}
+
+#[actix_web::test]
+async fn with_a_dashboard_url_mcp_and_its_oauth_follow_the_dashboard() {
+    let db = TestDb::new().await;
+    let app = app_configured(&db.pool, both_urls()).await;
+    let settings = enable_mcp(&app, &db.pool).await;
+
+    // `/mcp` acts as a person, like the API the dashboard calls, so it is
+    // reached where people reach Rustrak; `PUBLIC_URL` is left to the SDKs.
+    assert_eq!(settings["url"], DASHBOARD_RESOURCE);
+
+    let resource: Value = test::call_and_read_body_json(
+        &app,
+        test::TestRequest::get()
+            .uri("/.well-known/oauth-protected-resource/mcp")
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resource["resource"], DASHBOARD_RESOURCE);
+    assert_eq!(resource["authorization_servers"], json!([DASHBOARD]));
 
     let server: Value = test::call_and_read_body_json(
         &app,
@@ -754,17 +791,194 @@ async fn consent_happens_where_the_dashboard_is_served() {
             .to_request(),
     )
     .await;
-    // The consent page is a dashboard route; the issuer and the token
-    // endpoint stay with the API.
+    assert_eq!(server["issuer"], DASHBOARD);
     assert_eq!(
         server["authorization_endpoint"],
-        "https://dashboard.example/oauth/authorize"
+        format!("{DASHBOARD}/oauth/authorize")
     );
-    assert_eq!(server["issuer"], ISSUER);
     assert_eq!(
         server["token_endpoint"],
-        format!("{ISSUER}/api/oauth/token")
+        format!("{DASHBOARD}/api/oauth/token")
     );
+
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::post()
+            .uri("/mcp")
+            .set_payload("{}")
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 401);
+    assert_eq!(
+        resp.headers().get("WWW-Authenticate").unwrap(),
+        format!(
+            "Bearer resource_metadata=\"{DASHBOARD}/.well-known/oauth-protected-resource/mcp\""
+        )
+        .as_str()
+    );
+}
+
+#[actix_web::test]
+async fn with_a_dashboard_url_the_full_flow_binds_the_token_to_it() {
+    let db = TestDb::new().await;
+    let app = app_configured(&db.pool, both_urls()).await;
+    enable_mcp(&app, &db.pool).await;
+    let cookie = signed_in_member(&app, &db.pool).await;
+
+    let back = decide(&app, &cookie, authorization_for(DASHBOARD_RESOURCE), true).await;
+    assert_eq!(param(&back, "iss").as_deref(), Some(DASHBOARD));
+    let code = param(&back, "code").unwrap();
+    let (status, tokens) = exchange_for(&app, &code, DASHBOARD_RESOURCE).await;
+    assert_eq!(status, 200, "{tokens}");
+    let access = tokens["access_token"].as_str().unwrap();
+    assert_eq!(
+        list_projects(&app, access).await,
+        (200, vec!["Mine".to_string()])
+    );
+}
+
+#[actix_web::test]
+async fn a_connection_survives_the_dashboard_getting_its_own_host() {
+    let db = TestDb::new().await;
+    // Connected while `PUBLIC_URL` is the only address, so the token is
+    // bound to `<PUBLIC_URL>/mcp`...
+    let before = app(&db.pool).await;
+    enable_mcp(&before, &db.pool).await;
+    let cookie = signed_in_member(&before, &db.pool).await;
+    let code = param(
+        &decide(&before, &cookie, authorization(), true).await,
+        "code",
+    )
+    .unwrap();
+    let tokens = exchange(&before, &code).await.1;
+    let access = tokens["access_token"].as_str().unwrap();
+    let refresh = tokens["refresh_token"].as_str().unwrap();
+
+    // ...then the operator sets `DASHBOARD_URL`. The token's address is this
+    // server's other one, so the token and its refresh are accepted.
+    let after = app_configured(&db.pool, both_urls()).await;
+    assert_eq!(list_projects(&after, access).await.0, 200);
+    let (status, renewed) = token(&after, &refresh_form(refresh)).await;
+    assert_eq!(status, 200, "{renewed}");
+    let renewed = renewed["access_token"].as_str().unwrap();
+    assert_eq!(list_projects(&after, renewed).await.0, 200);
+}
+
+#[actix_web::test]
+async fn a_client_asking_for_the_public_url_resource_is_let_through() {
+    let db = TestDb::new().await;
+    let app = app_configured(&db.pool, both_urls()).await;
+    enable_mcp(&app, &db.pool).await;
+    let cookie = signed_in_member(&app, &db.pool).await;
+
+    // A client set up with the `PUBLIC_URL` endpoint asks for that resource.
+    // It is this server's, so it is granted, and the token works.
+    let code = param(&decide(&app, &cookie, authorization(), true).await, "code").unwrap();
+    let (status, tokens) = exchange(&app, &code).await;
+    assert_eq!(status, 200, "{tokens}");
+    let access = tokens["access_token"].as_str().unwrap();
+    assert_eq!(list_projects(&app, access).await.0, 200);
+
+    // Any other server's resource is refused.
+    let mut other = authorization();
+    other["resource"] = json!("https://elsewhere.example/mcp");
+    other["approve"] = json!(true);
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::post()
+            .uri("/api/oauth/authorize")
+            .cookie(cookie.clone())
+            .set_json(other)
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 400);
+}
+
+#[actix_web::test]
+async fn a_token_bound_to_neither_address_is_refused() {
+    let db = TestDb::new().await;
+    let issued_here = app(&db.pool).await;
+    enable_mcp(&issued_here, &db.pool).await;
+    let cookie = signed_in_member(&issued_here, &db.pool).await;
+    let code = param(
+        &decide(&issued_here, &cookie, authorization(), true).await,
+        "code",
+    )
+    .unwrap();
+    let tokens = exchange(&issued_here, &code).await.1;
+    let access = tokens["access_token"].as_str().unwrap();
+
+    // The same database behind a server with two other addresses: the
+    // token is bound to `<ISSUER>/mcp`, which is neither of them.
+    let mut config = crate::common::config();
+    config.public_url = Some("https://ingest.other.example".into());
+    config.dashboard.url = Some("https://dashboard.other.example".into());
+    let elsewhere = app_configured(&db.pool, config).await;
+    assert_eq!(list_projects(&elsewhere, access).await.0, 401);
+}
+
+#[actix_web::test]
+async fn a_code_is_exchanged_only_for_the_resource_it_was_granted_for() {
+    let db = TestDb::new().await;
+    let app = app_configured(&db.pool, both_urls()).await;
+    enable_mcp(&app, &db.pool).await;
+    let cookie = signed_in_member(&app, &db.pool).await;
+
+    // Both resources are this server's, but a code granted for one does not
+    // become a token for the other.
+    let back = decide(&app, &cookie, authorization_for(DASHBOARD_RESOURCE), true).await;
+    let code = param(&back, "code").unwrap();
+    let (status, error) = exchange_for(&app, &code, RESOURCE).await;
+    assert_eq!(
+        (status, error["error"].clone()),
+        (400, json!("invalid_target"))
+    );
+}
+
+#[actix_web::test]
+async fn without_a_resource_the_token_is_bound_to_the_issuer() {
+    let db = TestDb::new().await;
+    let app = app_configured(&db.pool, both_urls()).await;
+    enable_mcp(&app, &db.pool).await;
+    let cookie = signed_in_member(&app, &db.pool).await;
+    let mut request = authorization();
+    request.as_object_mut().unwrap().remove("resource");
+
+    let code = param(&decide(&app, &cookie, request.clone(), true).await, "code").unwrap();
+    let (status, error) = exchange_for(&app, &code, RESOURCE).await;
+    assert_eq!(
+        (status, error["error"].clone()),
+        (400, json!("invalid_target")),
+        "the grant is not for `PUBLIC_URL`"
+    );
+
+    let code = param(&decide(&app, &cookie, request, true).await, "code").unwrap();
+    let (status, tokens) = exchange_for(&app, &code, DASHBOARD_RESOURCE).await;
+    assert_eq!(status, 200, "{tokens}");
+    let access = tokens["access_token"].as_str().unwrap();
+    assert_eq!(list_projects(&app, access).await.0, 200);
+}
+
+#[actix_web::test]
+async fn a_dashboard_url_alone_is_enough_for_oauth() {
+    let db = TestDb::new().await;
+    let mut config = crate::common::config();
+    config.dashboard.url = Some(DASHBOARD.into());
+    let app = app_configured(&db.pool, config).await;
+
+    // Like `PUBLIC_URL`, it is an address the operator configured, never one
+    // a request chose.
+    let server: Value = test::call_and_read_body_json(
+        &app,
+        test::TestRequest::get()
+            .uri("/.well-known/oauth-authorization-server")
+            .insert_header(("X-Forwarded-Host", "evil.example"))
+            .to_request(),
+    )
+    .await;
+    assert_eq!(server["issuer"], DASHBOARD);
 }
 
 #[actix_web::test]

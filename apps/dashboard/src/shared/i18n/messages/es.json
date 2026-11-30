@@ -2245,7 +2245,7 @@
         "step2": "Añádela a tu asistente como servidor MCP o conector personalizado.",
         "step3": "Inicia sesión en Rustrak cuando te lo pida y aprueba el acceso.",
         "note": "Actúa con tus permisos. Puedes desconectarlo cuando quieras en Asistentes conectados.",
-        "needsPublicUrl": "El inicio de sesión está desactivado: configura PUBLIC_URL en el servidor con la dirección por la que llegan los asistentes (p. ej. https://rustrak.example.com) y reinícialo. Mientras tanto, usa un token de API."
+        "needsPublicUrl": "El inicio de sesión está desactivado: configura DASHBOARD_URL o PUBLIC_URL en el servidor con la dirección por la que llegan los asistentes (p. ej. https://rustrak.example.com) y reinícialo. Mientras tanto, usa un token de API."
       },
       "token": {
         "title": "Token de API",
@@ -2286,7 +2286,7 @@
         "enable": "Activar",
         "connect": "Conectar un asistente",
         "webHint": "Añade un conector personalizado y pega la URL de arriba. Inicias sesión en Rustrak y lo apruebas.",
-        "tokenHint": "Este servidor no tiene PUBLIC_URL, así que los asistentes se conectan con un token de API.",
+        "tokenHint": "Este servidor no tiene DASHBOARD_URL ni PUBLIC_URL, así que los asistentes se conectan con un token de API.",
         "help": "Cómo funciona",
         "helpTitle": "Dos formas de conectar",
         "helpIntro": "Las dos funcionan a la vez: usa la que admita tu asistente.",
@@ -2298,7 +2298,7 @@
         "token1": "Scripts, CI y clientes sin inicio de sesión",
         "token2": "Pegas un token en el cliente",
         "token3": "Revocar el token lo desconecta",
-        "publicUrl": "Iniciar sesión necesita PUBLIC_URL: la dirección por la que se llega a este servidor.",
+        "publicUrl": "Iniciar sesión necesita DASHBOARD_URL o PUBLIC_URL: la dirección por la que se llega a este servidor.",
         "tokenSetup": "Configurar con un token"
       }
     },

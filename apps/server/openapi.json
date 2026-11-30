@@ -23032,7 +23032,7 @@
               "string",
               "null"
             ],
-            "description": "The configured endpoint (`PUBLIC_URL` + `/mcp`), which OAuth checks\nthe resource against; the browser's own origin may differ. `null`\nwithout `PUBLIC_URL`, when signing in is off."
+            "description": "The endpoint, `/mcp` on `DASHBOARD_URL` or else `PUBLIC_URL`, which\nOAuth checks the resource against; the browser's own origin may\ndiffer. `null` without either, when signing in is off."
           }
         }
       },

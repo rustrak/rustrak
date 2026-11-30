@@ -2245,7 +2245,7 @@
         "step2": "将其作为 MCP 服务器或自定义连接器添加到你的助手中。",
         "step3": "在提示时登录 Rustrak 并批准访问。",
         "note": "它以你的权限执行操作。你可以随时在“已连接的助手”中断开它。",
-        "needsPublicUrl": "登录方式已关闭：请在服务器上将 PUBLIC_URL 设置为助手访问它的地址（例如 https://rustrak.example.com）并重启。在此之前，请使用 API 令牌。"
+        "needsPublicUrl": "登录方式已关闭：请在服务器上将 DASHBOARD_URL 或 PUBLIC_URL 设置为助手访问它的地址（例如 https://rustrak.example.com）并重启。在此之前，请使用 API 令牌。"
       },
       "token": {
         "title": "API 令牌",
@@ -2286,7 +2286,7 @@
         "enable": "开启",
         "connect": "连接助手",
         "webHint": "添加自定义连接器并粘贴上面的 URL。你登录 Rustrak 并批准即可。",
-        "tokenHint": "此服务器未设置 PUBLIC_URL，助手需使用 API 令牌连接。",
+        "tokenHint": "此服务器未设置 DASHBOARD_URL 或 PUBLIC_URL，助手需使用 API 令牌连接。",
         "help": "工作原理",
         "helpTitle": "两种连接方式",
         "helpIntro": "两种方式可同时使用：选择你的助手支持的那一种。",
@@ -2298,7 +2298,7 @@
         "token1": "脚本、CI 及无法登录的客户端",
         "token2": "在客户端中粘贴令牌",
         "token3": "吊销令牌即断开连接",
-        "publicUrl": "登录需要 PUBLIC_URL：访问此服务器的地址。",
+        "publicUrl": "登录需要 DASHBOARD_URL 或 PUBLIC_URL：访问此服务器的地址。",
         "tokenSetup": "使用令牌配置"
       }
     },

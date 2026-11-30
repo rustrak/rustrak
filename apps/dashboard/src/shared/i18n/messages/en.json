@@ -2245,7 +2245,7 @@
         "step2": "Add it to your assistant as an MCP server or custom connector.",
         "step3": "Sign in to Rustrak when it asks, and approve the access.",
         "note": "It acts with your permissions. You can disconnect it at any time under Connected assistants.",
-        "needsPublicUrl": "Signing in is off: set PUBLIC_URL on the server to the address assistants reach it on (e.g. https://rustrak.example.com) and restart. Until then, use an API token."
+        "needsPublicUrl": "Signing in is off: set DASHBOARD_URL or PUBLIC_URL on the server to the address assistants reach it on (e.g. https://rustrak.example.com) and restart. Until then, use an API token."
       },
       "token": {
         "title": "API token",
@@ -2286,7 +2286,7 @@
         "enable": "Turn on",
         "connect": "Connect an assistant",
         "webHint": "Add a custom connector and paste the URL above. You sign in to Rustrak and approve.",
-        "tokenHint": "This server has no PUBLIC_URL, so assistants connect with an API token.",
+        "tokenHint": "This server has neither DASHBOARD_URL nor PUBLIC_URL, so assistants connect with an API token.",
         "help": "How it works",
         "helpTitle": "Two ways to connect",
         "helpIntro": "Both work at the same time: use whichever your assistant supports.",
@@ -2298,7 +2298,7 @@
         "token1": "Scripts, CI, clients that cannot sign in",
         "token2": "You paste a token into the client",
         "token3": "Revoking the token disconnects it",
-        "publicUrl": "Sign in needs PUBLIC_URL: the address this server is reached at.",
+        "publicUrl": "Sign in needs DASHBOARD_URL or PUBLIC_URL: the address this server is reached at.",
         "tokenSetup": "Set up with a token"
       }
     },
