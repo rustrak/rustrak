@@ -125,6 +125,9 @@ const dataTable = tv({
      */
     resizer: [
       'absolute top-0 -right-1 z-10 flex h-full w-2 cursor-col-resize',
+      // The last column's edge is the card's: astride it, the handle would
+      // stick out and scroll the whole table sideways by its half.
+      'group-last/th:right-0 group-last/th:justify-end',
       'touch-none select-none justify-center',
       'after:h-full after:w-px after:bg-transparent',
       'group-hover/th:after:bg-border-strong',

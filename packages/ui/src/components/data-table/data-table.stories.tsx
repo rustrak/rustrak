@@ -881,6 +881,20 @@ export const FitsBeforeTheFirstPaint: Story = {
 };
 
 /**
+ * A table that fits draws no sideways scroll: the last column's resize
+ * handle stays inside the card instead of sitting astride its edge.
+ */
+export const FittedTableDoesNotScrollSideways: Story = {
+  render: () => <FitTable width={600} />,
+  play: async ({ canvasElement }) => {
+    await expect(headerOf(canvasElement, 'Users')).toBeDefined();
+    const scroller = canvasElement.querySelector('table')?.parentElement;
+    if (!scroller) throw new Error('no scroller');
+    await expect(scroller.scrollWidth).toBe(scroller.clientWidth);
+  },
+};
+
+/**
  * Widening an optional column past the fit must not drop that column: its
  * handle holds the focus, and the next key has to be able to undo the last.
  * Once the handle lets go, the fit is decided again.
