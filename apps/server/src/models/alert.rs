@@ -73,31 +73,49 @@ impl ProviderType {
 
     /// Fills the secrets an update left out, or sent back as the mask it read,
     /// from `stored`. Not across a change of Slack `method`, where the old
-    /// method's secret means nothing.
-    pub fn keep_secrets(self, stored: &serde_json::Value, credentials: &mut serde_json::Value) {
-        if stored.get("method") != credentials.get("method") {
-            return;
-        }
-        let (Some(stored), Some(fields)) = (stored.as_object(), credentials.as_object_mut()) else {
-            return;
+    /// method's secret means nothing. A mask with nothing stored behind it is
+    /// refused, never saved: it would go out in place of the credential.
+    pub fn keep_secrets(
+        self,
+        stored: &serde_json::Value,
+        credentials: &mut serde_json::Value,
+    ) -> crate::error::AppResult<()> {
+        let unresolved = |key: &str| {
+            crate::error::AppError::Validation(format!(
+                "credentials.{key}: \"{SECRET_MASK}\" stands for a stored value and there is none; send the real value"
+            ))
+        };
+        let stored = stored
+            .as_object()
+            .filter(|_| stored.get("method") == credentials.get("method"));
+        let Some(fields) = credentials.as_object_mut() else {
+            return Ok(());
         };
         for &key in self.secret_fields() {
-            let Some(old) = stored.get(key) else { continue };
-            match fields.get_mut(key) {
-                None => {
+            let old = stored.and_then(|s| s.get(key));
+            match (fields.get_mut(key), old) {
+                (None, Some(old)) => {
                     fields.insert(key.to_string(), old.clone());
                 }
-                Some(v) if *v == SECRET_MASK => *v = old.clone(),
-                Some(serde_json::Value::Object(headers)) => {
+                (Some(v), Some(old)) if *v == SECRET_MASK && !old.is_object() => *v = old.clone(),
+                (Some(serde_json::Value::Object(headers)), old) => {
                     for (name, v) in headers.iter_mut() {
-                        if let (true, Some(old)) = (*v == SECRET_MASK, old.get(name)) {
-                            *v = old.clone();
+                        if *v != SECRET_MASK {
+                            continue;
                         }
+                        // Header names are case-insensitive.
+                        *v = old
+                            .and_then(|o| o.as_object())
+                            .and_then(|o| o.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)))
+                            .map(|(_, old)| old.clone())
+                            .ok_or_else(|| unresolved(key))?;
                     }
                 }
+                (Some(v), _) if *v == SECRET_MASK => return Err(unresolved(key)),
                 _ => {}
             }
         }
+        Ok(())
     }
 }
 

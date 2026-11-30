@@ -309,6 +309,70 @@ async fn an_update_without_a_secret_keeps_the_stored_one() {
     assert!(stored(id).await.get("token").is_none());
 }
 
+/// A mask is only ever resolved, never saved: a header renamed in case keeps
+/// its value, and one the server cannot resolve is refused (#685 review).
+#[actix_web::test]
+async fn a_mask_that_cannot_be_resolved_is_refused() {
+    use rustrak::models::{CreateAlertIntegration, ProviderType, UpdateAlertIntegration};
+    use rustrak::services::AlertService;
+    let db = TestDb::new().await;
+    let smtp = rustrak::config::SmtpSettings::default();
+    let channel = AlertService::create_channel(
+        &db.pool,
+        &smtp,
+        CreateAlertIntegration {
+            name: "hook".into(),
+            provider_type: ProviderType::Webhook,
+            credentials: serde_json::json!({
+                "url": "https://example.com/a",
+                "headers": { "Authorization": "Bearer REAL" },
+            }),
+            is_enabled: true,
+        },
+    )
+    .await
+    .unwrap();
+    let update = |credentials: Value| {
+        AlertService::update_channel(
+            &db.pool,
+            &smtp,
+            channel.id,
+            UpdateAlertIntegration {
+                name: None,
+                credentials: Some(credentials),
+                is_enabled: None,
+            },
+        )
+    };
+
+    let saved = update(serde_json::json!({
+        "url": "https://example.com/a",
+        "headers": { "authorization": "****" },
+    }))
+    .await
+    .unwrap();
+    assert_eq!(
+        saved.credentials["headers"],
+        serde_json::json!({ "authorization": "Bearer REAL" })
+    );
+
+    for credentials in [
+        serde_json::json!({ "url": "https://example.com/a", "headers": { "X-Other": "****" } }),
+        serde_json::json!({ "url": "https://example.com/a", "secret": "****" }),
+    ] {
+        let err = update(credentials.clone()).await.unwrap_err();
+        assert!(
+            matches!(err, rustrak::error::AppError::Validation(_)),
+            "{credentials}: {err:?}"
+        );
+    }
+    let stored = AlertService::get_channel(&db.pool, channel.id)
+        .await
+        .unwrap()
+        .credentials;
+    assert!(!stored.to_string().contains("****"), "{stored}");
+}
+
 #[actix_web::test]
 async fn a_settings_permission_opens_only_that_settings_area() {
     let db = TestDb::new().await;
