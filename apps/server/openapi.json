@@ -11363,7 +11363,7 @@
         "tags": [
           "Performance"
         ],
-        "summary": "Returns the project's transactions over the window at a glance: how many\nran, their p50 and p95, how many failed, the same for the window of the\nsame length before it, and the trend bucket by bucket.",
+        "summary": "Returns the project's transactions over the window at a glance: how many\nran, their p50 and p95, how many failed, the same for the window of the\nsame length before it when it fits in the 90 days read, and the trend\nbucket by bucket.",
         "operationId": "performance.getOverview",
         "parameters": [
           {
@@ -11435,6 +11435,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -11538,6 +11548,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -11755,8 +11775,28 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid `per_page`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -11848,6 +11888,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {

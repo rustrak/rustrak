@@ -9735,6 +9735,10 @@ export type PerformanceGetOverviewErrors = {
      */
     401: ErrorResponse;
     /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -9783,6 +9787,10 @@ export type PerformanceGetBreakdownErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */
@@ -9840,9 +9848,17 @@ export type PerformanceListQueriesData = {
 
 export type PerformanceListQueriesErrors = {
     /**
+     * Invalid `per_page`
+     */
+    400: ErrorResponse;
+    /**
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */
@@ -9928,6 +9944,10 @@ export type PerformanceGetQueryErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
     /**
      * No call of it in the window
      */

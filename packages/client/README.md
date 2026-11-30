@@ -420,7 +420,7 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 | Method | Endpoint | Description |
 |---|---|---|
 | `performance.getBreakdown({ path, query? })` | `GET /api/projects/{project_id}/performance/breakdown` | Returns where the transactions' time goes over the window and bucket by bucket: database, outgoing HTTP, cache, template rendering and the rest, measured on a sample of up to 2000 transactions (`sampled` of `count`). |
-| `performance.getOverview({ path, query? })` | `GET /api/projects/{project_id}/performance` | Returns the project's transactions over the window at a glance: how many ran, their p50 and p95, how many failed, the same for the window of the same length before it, and the trend bucket by bucket. |
+| `performance.getOverview({ path, query? })` | `GET /api/projects/{project_id}/performance` | Returns the project's transactions over the window at a glance: how many ran, their p50 and p95, how many failed, the same for the window of the same length before it when it fits in the 90 days read, and the trend bucket by bucket. |
 | `performance.getQuery({ path, query? })` | `GET /api/projects/{project_id}/performance/queries/{query_id}` | Returns one database statement shape over the window: its figures with p50 and p95, the slowest call's statement, its trend, the endpoints and jobs it runs in and its slowest calls with their transactions. |
 | `performance.listQueries({ path, query? })` | `GET /api/projects/{project_id}/performance/queries` | Returns the database statements of the window grouped by shape (the same SQL with different values is one), with their calls, time, mean, slowest call and share of all database time, ranked by `sort`. |
 

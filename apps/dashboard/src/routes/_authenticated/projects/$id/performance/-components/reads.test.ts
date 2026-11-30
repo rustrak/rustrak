@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { searchOf, viewQuery } from '@/features/saved-view/model/saved-view';
 import {
   environmentOf,
   isEndpointListAddress,
@@ -7,6 +8,7 @@ import {
   validatePerformanceSearch,
   viewOf,
   withEnvironment,
+  withView,
 } from './reads';
 
 describe('validatePerformanceSearch', () => {
@@ -118,5 +120,28 @@ describe('viewOf', () => {
     expect(viewOf({ sort: '-count' })).toBe('endpoints');
     expect(viewOf({})).toBe('overview');
     expect(viewOf({ view: 'queries', sort: '-mean' })).toBe('queries');
+  });
+
+  it('reads a view saved before the tabs as the address it was saved as', () => {
+    // Saved views match on the address as written: the tab is not added.
+    const opened = validatePerformanceSearch(searchOf('sort=-count'));
+    expect(viewQuery({ ...opened })).toBe('sort=-count');
+  });
+});
+
+describe('withView', () => {
+  it('keeps a change made on a list address with no tab on the list', () => {
+    // A view saved as `q=checkout` opens as it was saved, so it still
+    // matches; clearing the search must not send the list to the overview.
+    const opened = validatePerformanceSearch({ q: 'checkout' });
+    expect(viewOf({ ...withView(opened), q: undefined })).toBe('endpoints');
+  });
+
+  it('leaves the overview and a named tab as they are', () => {
+    expect(withView({ period: '7d' })).toEqual({ period: '7d' });
+    expect(withView({ view: 'queries', sort: '-mean' })).toEqual({
+      view: 'queries',
+      sort: '-mean',
+    });
   });
 });

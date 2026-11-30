@@ -4,7 +4,7 @@
 
 use crate::common::{create_test_project, create_test_token, TestDb};
 use actix_web::test;
-use chrono::{Duration, Utc};
+use chrono::{Duration, DurationRound, Utc};
 use rustrak::db::DbPool;
 use rustrak::digest::processors::{ProcessorCtx, TransactionProcessor};
 use rustrak::models::rbac::{Action, Resource};
@@ -452,15 +452,18 @@ async fn the_breakdown_counts_a_clock_running_ahead_in_the_current_bucket() {
     .await;
     assert_eq!(status, 200, "{breakdown}");
     assert_eq!(breakdown["count"], 2, "{breakdown}");
-    let counts: Vec<i64> = breakdown["points"]
-        .as_array()
-        .unwrap()
+    // Hourly buckets: the current one, and the older transaction's own,
+    // found by its hour since the read's clock is later than the test's.
+    let points = breakdown["points"].as_array().unwrap();
+    assert_eq!(points[points.len() - 1]["count"], 1, "{points:?}");
+    let hour = (now - Duration::hours(3))
+        .duration_trunc(Duration::hours(1))
+        .unwrap();
+    let before = points
         .iter()
-        .map(|p| p["count"].as_i64().unwrap())
-        .collect();
-    // Hourly buckets: the current one and the one three hours before it.
-    assert_eq!(counts[counts.len() - 1], 1, "{counts:?}");
-    assert_eq!(counts[counts.len() - 4], 1, "{counts:?}");
+        .find(|p| p["bucket"].as_str().unwrap().parse() == Ok(hour))
+        .unwrap();
+    assert_eq!(before["count"], 1, "{points:?}");
 }
 
 /// Over 90 days a daily bucket reads 21 of its transactions (2000 / 91

@@ -2878,7 +2878,8 @@ export class Performance extends HeyApiClient {
     /**
      * Returns the project's transactions over the window at a glance: how many
      * ran, their p50 and p95, how many failed, the same for the window of the
-     * same length before it, and the trend bucket by bucket.
+     * same length before it when it fits in the 90 days read, and the trend
+     * bucket by bucket.
      */
     public getOverview<ThrowOnError extends boolean = false>(options: Options<PerformanceGetOverviewData, ThrowOnError>): RequestResult<PerformanceGetOverviewResponses, PerformanceGetOverviewErrors, ThrowOnError> {
         return (options.client ?? this.client).get<PerformanceGetOverviewResponses, PerformanceGetOverviewErrors, ThrowOnError>({

@@ -126,6 +126,17 @@ export function isEndpointListAddress(search: PerformanceSearch): boolean {
 }
 
 /**
+ * The address with its tab named, for a change made on a list. A list
+ * address with no tab is shown as it came, so a view saved before the tabs
+ * still matches it; once its sort or its search is cleared, only the name
+ * says it is the list's.
+ */
+export function withView(search: PerformanceSearch): PerformanceSearch {
+  const view = viewOf(search);
+  return { ...search, view: view === 'overview' ? undefined : view };
+}
+
+/**
  * Another tab, keeping the window and the environment: the search, the sort
  * and the page are the tab's own, and only the overview reads the kind.
  */

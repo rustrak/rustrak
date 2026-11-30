@@ -89,13 +89,15 @@ fn filter_of(environment: &Option<String>, period: &Option<String>) -> Performan
     responses(
         (status = 200, description = "The window's throughput, p50, p95 and failures, the previous window's, and the trend", body = crate::models::performance::PerformanceOverview),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
 ))]
 /// Returns the project's transactions over the window at a glance: how many
 /// ran, their p50 and p95, how many failed, the same for the window of the
-/// same length before it, and the trend bucket by bucket.
+/// same length before it when it fits in the 90 days read, and the trend
+/// bucket by bucket.
 pub async fn get_overview(
     pool: web::Data<DbPool>,
     path: web::Path<i32>,
@@ -121,6 +123,7 @@ pub async fn get_overview(
     responses(
         (status = 200, description = "The transactions' time by category over the window and per bucket", body = crate::models::performance::TimeBreakdown),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -152,7 +155,9 @@ pub async fn get_breakdown(
     ),
     responses(
         (status = 200, description = "Database statements by shape, the most database time first unless `sort` asks otherwise", body = inline(crate::pagination::OffsetPaginatedResponse<crate::models::performance::SlowQuery>)),
+        (status = 400, description = "Invalid `per_page`", body = crate::error::ErrorResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -193,6 +198,7 @@ pub async fn list_queries(
     responses(
         (status = 200, description = "The statement's figures, a sample, its trend, where it runs and its slowest calls", body = crate::models::performance::SlowQueryDetail),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "No call of it in the window", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),

@@ -33,7 +33,6 @@ import { OverviewScopeBar, OverviewTab } from './-components/overview-tab';
 import {
   endpointsTable,
   environmentOf,
-  isEndpointListAddress,
   type PerformanceSearch,
   type PerformanceView,
   performanceReads,
@@ -42,6 +41,7 @@ import {
   switchView,
   validatePerformanceSearch,
   viewOf,
+  withView,
 } from './-components/reads';
 
 /**
@@ -104,17 +104,6 @@ function PerformancePage() {
         to="/projects/$id/performance"
         params={{ id: projectId }}
         search={entry}
-        replace
-      />
-    );
-  }
-
-  if (isEndpointListAddress(live)) {
-    return (
-      <Navigate
-        to="/projects/$id/performance"
-        params={{ id: projectId }}
-        search={{ ...live, view: 'endpoints' }}
         replace
       />
     );
@@ -288,7 +277,7 @@ function TablePeriod({ search }: { search: PerformanceSearch }) {
       onChange={(next) =>
         navigate({
           search: (prev) => ({
-            ...prev,
+            ...withView(prev),
             period: periodParam(next),
             page: undefined,
           }),
@@ -385,7 +374,7 @@ function EndpointsTab({
         onQueryChange={(updater) =>
           navigate({
             search: (prev) => ({
-              ...prev,
+              ...withView(prev),
               ...endpointsTable.apply(updater, prev),
             }),
           })
@@ -466,7 +455,7 @@ function PageAt({
     <Navigate
       to="/projects/$id/performance"
       params={{ id: projectId }}
-      search={{ ...search, page }}
+      search={{ ...withView(search), page }}
       replace
     />
   );

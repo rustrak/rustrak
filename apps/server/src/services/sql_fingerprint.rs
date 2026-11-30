@@ -9,6 +9,10 @@
 //! collapses to one, comments (Rails query log tags among them) are dropped
 //! and whitespace is squeezed. Quoted identifiers and keywords are kept as
 //! written, so `"posts"."status"` stays readable.
+//!
+//! The dialect is not known. Where two read a string differently (`\'`
+//! outside `E'…'`), the rest of the statement becomes one `?`: a shape cut
+//! short rather than a value shown in it.
 
 /// Statements longer than this are cut before scrubbing: a description
 /// that long is an inlined bulk insert, and its head names it well enough.
@@ -61,27 +65,26 @@ fn scrub(sql: &str) -> String {
             push_space(&mut out);
             continue;
         }
-        // A string literal, with `''` or `\'` as an escaped quote, as Relay
-        // reads it. `E'…'` and `N'…'` prefixes go with it.
+        // A string literal, with `''` as an escaped quote. `E'…'` and `N'…'`
+        // prefixes go with it, and `\'` is an escaped quote in `E'…'`.
         if c == '\'' {
+            let mut escapes = false;
             if matches!(out.chars().last(), Some('E' | 'e' | 'N' | 'n'))
                 && !out.chars().rev().nth(1).is_some_and(is_word_char)
             {
-                out.pop();
+                escapes = matches!(out.pop(), Some('E' | 'e'));
             }
             i += 1;
             while i < chars.len() {
-                if chars[i] == '\'' {
-                    if chars.get(i + 1) == Some(&'\'') {
-                        i += 2;
-                        continue;
-                    }
-                    break;
+                match chars[i] {
+                    '\'' if chars.get(i + 1) == Some(&'\'') => i += 2,
+                    '\'' => break,
+                    '\\' if escapes || chars.get(i + 1) != Some(&'\'') => i += 2,
+                    // Elsewhere `\'` ends the string for PostgreSQL and
+                    // escapes the quote for MySQL: the rest goes with it.
+                    '\\' => i = chars.len(),
+                    _ => i += 1,
                 }
-                if chars[i] == '\\' {
-                    i += 1;
-                }
-                i += 1;
             }
             i += 1;
             out.push('?');
@@ -100,6 +103,22 @@ fn scrub(sql: &str) -> String {
                 i += 1;
             }
             continue;
+        }
+        // A `$` inside an identifier is part of its name: `order$old`.
+        if c == '$' && out.chars().last().is_some_and(is_word_char) {
+            while i < chars.len() && (chars[i] == '$' || is_word_char(chars[i])) {
+                out.push(chars[i]);
+                i += 1;
+            }
+            continue;
+        }
+        // A PostgreSQL dollar-quoted string, `$$…$$` or `$tag$…$tag$`.
+        if c == '$' {
+            if let Some(len) = dollar_quote(&chars[i..]) {
+                i += len;
+                out.push('?');
+                continue;
+            }
         }
         // Bind parameters: `$1`, `:name`, `@p1`. A `::` cast is kept.
         if (c == '$' || c == '@') && next.is_some_and(|n| n.is_ascii_alphanumeric()) {
@@ -136,8 +155,12 @@ fn scrub(sql: &str) -> String {
         if (c.is_ascii_digit() || (c == '.' && next.is_some_and(|n| n.is_ascii_digit())))
             && !out.chars().last().is_some_and(is_word_char)
         {
+            let start = i;
             while i < chars.len()
-                && (chars[i].is_ascii_alphanumeric() || chars[i] == '.' || chars[i] == '_')
+                && (chars[i].is_ascii_alphanumeric()
+                    || chars[i] == '.'
+                    || chars[i] == '_'
+                    || is_exponent_sign(&chars[start..], i - start))
             {
                 i += 1;
             }
@@ -155,6 +178,35 @@ fn scrub(sql: &str) -> String {
     out
 }
 
+/// The length of the dollar-quoted string `chars` starts with, if it starts
+/// with one. A string left open, by the cut of a long statement, runs to the
+/// end.
+fn dollar_quote(chars: &[char]) -> Option<usize> {
+    let tag = chars[1..].iter().take_while(|c| is_word_char(**c)).count();
+    if chars.get(1).is_some_and(char::is_ascii_digit) || chars.get(tag + 1) != Some(&'$') {
+        return None;
+    }
+    let delimiter = &chars[..tag + 2];
+    let body = &chars[delimiter.len()..];
+    let end = body
+        .windows(delimiter.len())
+        .position(|window| window == delimiter)
+        .map_or(body.len(), |at| at + delimiter.len());
+    Some(delimiter.len() + end)
+}
+
+/// Whether `number[at]` is the sign of an exponent, as in `1e-3`: after an
+/// `e` that follows digits, and before a digit. `0x1e-3` is a subtraction.
+fn is_exponent_sign(number: &[char], at: usize) -> bool {
+    matches!(number[at], '+' | '-')
+        && at >= 2
+        && matches!(number[at - 1], 'e' | 'E')
+        && number[..at - 1]
+            .iter()
+            .all(|c| c.is_ascii_digit() || *c == '.')
+        && number.get(at + 1).is_some_and(char::is_ascii_digit)
+}
+
 /// Whether what was written so far ends where a value can begin: after an
 /// operator, an opening parenthesis, a comma or a keyword, rather than after
 /// an operand, which would make a `-` that follows a subtraction.
@@ -162,15 +214,9 @@ fn starts_value(out: &str) -> bool {
     let before = out.trim_end();
     match before.chars().last() {
         None => true,
-        Some(c) if is_word_char(c) => {
-            let word = before
-                .rsplit(|c: char| !is_word_char(c))
-                .next()
-                .unwrap_or_default();
-            VALUE_KEYWORDS
-                .iter()
-                .any(|keyword| word.eq_ignore_ascii_case(keyword))
-        }
+        Some(c) if is_word_char(c) => VALUE_KEYWORDS
+            .iter()
+            .any(|keyword| ends_with_word(before, keyword)),
         Some(c) => !matches!(c, ')' | ']' | '?' | '"' | '`'),
     }
 }
@@ -180,6 +226,13 @@ const VALUE_KEYWORDS: &[&str] = &[
     "SELECT", "WHERE", "AND", "OR", "NOT", "IN", "IS", "LIKE", "BETWEEN", "THEN", "ELSE", "WHEN",
     "VALUES", "SET", "LIMIT", "OFFSET", "RETURN", "ON",
 ];
+
+/// Whether `text` ends with the keyword `word`, whatever its case.
+fn ends_with_word(text: &str, word: &str) -> bool {
+    text.rsplit(|c: char| !is_word_char(c))
+        .next()
+        .is_some_and(|last| last.eq_ignore_ascii_case(word))
+}
 
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
@@ -191,32 +244,27 @@ fn push_space(out: &mut String) {
     }
 }
 
-/// `(?, ?, ?)` becomes `(?)`, and `(?), (?), (?)` after `VALUES` becomes
-/// `(?)`, so a list's length does not make a new shape.
+/// `IN (?, ?, ?)` becomes `IN (?)`, and the rows `(?), (?), (?)` of a
+/// `VALUES` or of an `IN ((?, ?), (?, ?))` become `(?)`, so a list's length
+/// does not make a new shape. Other parentheses, a function's arguments
+/// among them, are kept.
 fn collapse_lists(sql: &str) -> String {
     let mut out = String::with_capacity(sql.len());
     let mut rest = sql;
     while let Some(start) = rest.find('(') {
         out.push_str(&rest[..start]);
         let after = &rest[start + 1..];
+        let before = out.trim_end();
+        let row = ends_with_word(before, "VALUES")
+            || before
+                .strip_suffix('(')
+                .is_some_and(|b| ends_with_word(b.trim_end(), "IN"));
         match after.find(')') {
-            Some(end) if is_value_list(&after[..end]) => {
+            Some(end) if (row || ends_with_word(before, "IN")) && is_value_list(&after[..end]) => {
                 out.push_str("(?)");
                 rest = &after[end + 1..];
-                // Further rows of a multi-row VALUES.
-                loop {
-                    let trimmed = rest.trim_start();
-                    let Some(next) = trimmed.strip_prefix(',') else {
-                        break;
-                    };
-                    let next = next.trim_start();
-                    let Some(inner) = next.strip_prefix('(') else {
-                        break;
-                    };
-                    match inner.find(')') {
-                        Some(end) if is_value_list(&inner[..end]) => rest = &inner[end + 1..],
-                        _ => break,
-                    }
+                if row {
+                    rest = skip_rows(rest);
                 }
             }
             _ => {
@@ -227,6 +275,20 @@ fn collapse_lists(sql: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// `rest` past the further rows, `, (?), (?)`, of a list of rows.
+fn skip_rows(mut rest: &str) -> &str {
+    loop {
+        let row = rest.trim_start().strip_prefix(',');
+        let Some(inner) = row.and_then(|row| row.trim_start().strip_prefix('(')) else {
+            return rest;
+        };
+        match inner.find(')') {
+            Some(end) if is_value_list(&inner[..end]) => rest = &inner[end + 1..],
+            _ => return rest,
+        }
+    }
 }
 
 /// Whether a parenthesised list holds only placeholders.
@@ -266,6 +328,20 @@ mod tests {
     }
 
     #[test]
+    fn a_backslash_before_a_quote_never_leaks_the_next_value() {
+        // PostgreSQL ends the first string at the quote, MySQL escapes it.
+        assert_eq!(fingerprint(r"SELECT 'C:\', 'example'"), "SELECT ?");
+        assert_eq!(
+            fingerprint(r"SELECT 'it\'s', 'example' FROM posts"),
+            "SELECT ?"
+        );
+        assert_eq!(
+            fingerprint(r"SELECT 'a\\', 'b' FROM t"),
+            "SELECT ?, ? FROM t"
+        );
+    }
+
+    #[test]
     fn bind_parameters_become_placeholders_and_casts_survive() {
         assert_eq!(
             fingerprint("SELECT * FROM t WHERE a = $1 AND b = :name AND c = @p1 AND d = $2::text"),
@@ -291,6 +367,55 @@ mod tests {
             fingerprint("INSERT INTO t (a, b) VALUES (1, 'x'), (2, 'y'), (3, 'z')"),
             "INSERT INTO t (a, b) VALUES (?)"
         );
+    }
+
+    #[test]
+    fn only_in_lists_and_values_rows_collapse() {
+        assert_eq!(fingerprint("SELECT (1), (2)"), "SELECT (?), (?)");
+        assert_eq!(
+            fingerprint(
+                "SELECT COALESCE(a, 1, 2), MIN(3, 4) FROM t WHERE a in (1, 2) OR b NOT IN(3)"
+            ),
+            "SELECT COALESCE(a, ?, ?), MIN(?, ?) FROM t WHERE a in (?) OR b NOT IN(?)"
+        );
+        assert_eq!(
+            fingerprint("SELECT a IN (1, 2), (3) FROM t"),
+            "SELECT a IN (?), (?) FROM t"
+        );
+        assert_eq!(
+            fingerprint("SELECT * FROM t WHERE (a, b) IN ((1, 2), (3, 4))"),
+            "SELECT * FROM t WHERE (a, b) IN ((?))"
+        );
+        assert_eq!(
+            fingerprint(r#"SELECT "(?, ?)" FROM t"#),
+            r#"SELECT "(?, ?)" FROM t"#
+        );
+    }
+
+    #[test]
+    fn a_dollar_quoted_string_is_one_value() {
+        assert_eq!(fingerprint("SELECT $$hello Alice$$"), "SELECT ?");
+        assert_eq!(
+            fingerprint("SELECT $body$it's $$ here$body$, $1, $2::text"),
+            "SELECT ?, ?, ?::text"
+        );
+        assert_eq!(fingerprint("SELECT $$cut short"), "SELECT ?");
+    }
+
+    #[test]
+    fn a_dollar_inside_an_identifier_is_kept() {
+        assert_eq!(
+            fingerprint("SELECT order$old, t$1 FROM t WHERE a = $1"),
+            "SELECT order$old, t$1 FROM t WHERE a = ?"
+        );
+    }
+
+    #[test]
+    fn a_number_takes_its_signed_exponent() {
+        for sql in ["SELECT 1e-3", "SELECT 2E+10", "SELECT -1.5e-3"] {
+            assert_eq!(fingerprint(sql), "SELECT ?");
+        }
+        assert_eq!(fingerprint("SELECT 0x1e-3"), "SELECT ?-?");
     }
 
     #[test]
