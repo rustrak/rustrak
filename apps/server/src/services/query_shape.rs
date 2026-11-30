@@ -19,23 +19,38 @@ fn re(pattern: &str) -> Regex {
 
 /// Comments, quoted values and quoted names, read in one pass so that a
 /// quote inside a comment, or `--` inside a string or a name, is never taken
-/// for the other. A string
-/// may end the text unclosed: SDKs cut long queries.
+/// for the other. A string may end the text unclosed: SDKs cut long queries.
+/// `STRINGS` is where each dialect's strings go.
 const LEXICAL: &str = concat!(
     r"(?P<comment>(?s:/\*.*?\*/)|--[^\n]*)",
-    r#"|(?P<value>(?i:\{(?:ts|t|d)\s+'[^']*'\})|N?'(?:[^'\\]|\\.|'')*(?:'|$))"#,
+    r#"|(?P<value>(?i:\{(?:ts|t|d)\s+'[^']*'\})|STRINGS)"#,
     // A quoted name, read whole so that `--` inside it is not a comment.
     r#"|(?P<name>"(?:[^"]|"")*"|`(?:[^`]|``)*`)"#,
 );
 
-/// Everywhere but MySQL, a double quote names something.
-static LEXICAL_ANSI: LazyLock<Regex> = LazyLock::new(|| re(LEXICAL));
+/// Everywhere but MySQL a double quote names something. A backslash escapes
+/// what follows it in any string, unless the dialect is known to say
+/// otherwise.
+static LEXICAL_ANSI: LazyLock<Regex> =
+    LazyLock::new(|| re(&LEXICAL.replace("STRINGS", r"N?'(?:[^'\\]|\\.|'')*(?:'|$)")));
 
-/// In MySQL `#` also starts a comment and a double quote is a string.
+/// PostgreSQL escapes with a backslash only in an escape string, `E'...'`.
+static LEXICAL_POSTGRES: LazyLock<Regex> = LazyLock::new(|| {
+    re(&LEXICAL.replace(
+        "STRINGS",
+        r"\b[Ee]'(?:[^'\\]|\\.|'')*(?:'|$)|N?'(?:[^']|'')*(?:'|$)",
+    ))
+});
+
+/// In MySQL `#` also starts a comment, a double quote is a string, and a
+/// backslash escapes in any string.
 static LEXICAL_MYSQL: LazyLock<Regex> = LazyLock::new(|| {
     re(&LEXICAL
         .replace(r"|--[^\n]*)", r"|--[^\n]*|#[^\n]*)")
-        .replace(r"N?'", r#""(?:[^"\\]|\\.|"")*(?:"|$)|N?'"#))
+        .replace(
+            "STRINGS",
+            r#""(?:[^"\\]|\\.|"")*(?:"|$)|N?'(?:[^'\\]|\\.|'')*(?:'|$)"#,
+        ))
 });
 
 /// A savepoint's name, which an ORM makes up for each one.
@@ -116,7 +131,7 @@ static INSERTED_COLUMNS: LazyLock<Regex> =
 /// `%s`, before anything inside them is read as a quote or a comment. One
 /// left open runs to the end: SDKs cut long queries. `$1` is a placeholder,
 /// not a tag, and `$$` inside a string, a quoted name or a comment is text.
-fn dollar_quoted(query: &str) -> Cow<'_, str> {
+fn dollar_quoted(query: &str, backslashes: bool) -> Cow<'_, str> {
     if !query.contains("$") {
         return Cow::Borrowed(query);
     }
@@ -129,7 +144,13 @@ fn dollar_quoted(query: &str) -> Cow<'_, str> {
         let skip_to = |end: Option<usize>| end.unwrap_or(bytes.len());
         let rest = &query[at..];
         at = match bytes[at] {
-            b'\'' => skip_to(closing_quote(query, at)),
+            b'\'' => skip_to(closing_quote(query, at, backslashes)),
+            // A name, `$` included: `foo$$bar$$` is one.
+            _ if rest.starts_with(|c: char| c.is_alphabetic() || c == '_') => {
+                at + rest
+                    .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
+                    .unwrap_or(rest.len())
+            }
             b'"' => skip_to(rest[1..].find('"').map(|e| at + e + 2)),
             b'-' if rest.starts_with("--") => skip_to(rest.find('\n').map(|e| at + e)),
             b'/' if rest.starts_with("/*") => skip_to(rest.find("*/").map(|e| at + e + 2)),
@@ -146,7 +167,7 @@ fn dollar_quoted(query: &str) -> Cow<'_, str> {
                 }
                 None => at + 1,
             },
-            _ => at + 1,
+            _ => at + rest.chars().next().map_or(1, char::len_utf8),
         };
     }
     if copied == 0 {
@@ -157,13 +178,18 @@ fn dollar_quoted(query: &str) -> Cow<'_, str> {
 }
 
 /// Where the string opened by the quote at `at` ends, past its closing
-/// quote: `''` and a backslash escape what follows.
-fn closing_quote(query: &str, at: usize) -> Option<usize> {
+/// quote: `''` escapes a quote, and a backslash what follows it when
+/// `backslashes` says so or in an escape string, `E'...'`.
+fn closing_quote(query: &str, at: usize, backslashes: bool) -> Option<usize> {
     let bytes = query.as_bytes();
+    let before = &query[..at];
+    let escapes = backslashes
+        || (before.ends_with(['E', 'e'])
+            && !before[..before.len() - 1].ends_with(|c: char| c.is_alphanumeric() || c == '_'));
     let mut i = at + 1;
     while i < bytes.len() {
         match bytes[i] {
-            b'\\' => i += 2,
+            b'\\' if escapes => i += 2,
             b'\'' if bytes.get(i + 1) == Some(&b'\'') => i += 2,
             b'\'' => return Some(i + 1),
             _ => i += 1,
@@ -190,13 +216,10 @@ fn dollar_delimiter(query: &str, at: usize) -> Option<&str> {
 /// The query's shape, `None` for an empty one. `db_system` is the span's
 /// `db.system`: MySQL quotes and comments differently.
 pub fn shape(query: &str, db_system: Option<&str>) -> Option<String> {
-    let lexical = match db_system {
-        Some("mysql") => &LEXICAL_MYSQL,
-        _ => &LEXICAL_ANSI,
-    };
-    let query = match db_system {
-        Some("mysql") => Cow::Borrowed(query),
-        _ => dollar_quoted(query),
+    let (lexical, query) = match db_system {
+        Some("mysql") => (&LEXICAL_MYSQL, Cow::Borrowed(query)),
+        Some("postgresql") => (&LEXICAL_POSTGRES, dollar_quoted(query, false)),
+        _ => (&LEXICAL_ANSI, dollar_quoted(query, true)),
     };
     let query = lexical.replace_all(&query, |c: &Captures| {
         if c.name("comment").is_some() {

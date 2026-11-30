@@ -7,6 +7,10 @@ fn s(sql: &str) -> String {
     shape(sql, None).unwrap_or_default()
 }
 
+fn pg(sql: &str) -> String {
+    shape(sql, Some("postgresql")).unwrap_or_default()
+}
+
 fn mysql(sql: &str) -> String {
     shape(sql, Some("mysql")).unwrap_or_default()
 }
@@ -259,4 +263,65 @@ fn dollars_inside_a_string_or_comment_open_nothing() {
         s(r#"SELECT "a$$b" FROM t WHERE x = $$v$$"#),
         r#"SELECT "a$$b" FROM t WHERE x = %s"#
     );
+}
+
+#[test]
+fn text_beyond_ascii_reads_without_breaking() {
+    assert_eq!(
+        s("SELECT café FROM t WHERE id = $1 AND n = 'ñandú $$' AND p > 2€"),
+        "SELECT café FROM t WHERE id = %s AND n = %s AND p > %s€"
+    );
+}
+
+#[test]
+fn postgresql_escapes_with_a_backslash_only_in_an_escape_string() {
+    // `'C:\'` ends at its second quote: the next string's `$$` is text.
+    assert_ne!(
+        pg(r"SELECT 'C:\' || '$$' FROM users WHERE id=1"),
+        pg(r"SELECT 'C:\' || '$$' FROM orders WHERE id=1")
+    );
+    assert_eq!(
+        pg(r"SELECT * FROM t WHERE p = 'C:\' AND id = 1"),
+        "SELECT * FROM t WHERE p = %s AND id = %s"
+    );
+    assert_eq!(
+        pg(r"SELECT * FROM t WHERE p = E'it\'s' AND id = 1"),
+        "SELECT * FROM t WHERE p = %s AND id = %s"
+    );
+    assert_eq!(
+        mysql(r"SELECT * FROM t WHERE p = 'it\'s' AND id = 1"),
+        "SELECT * FROM t WHERE p = %s AND id = %s"
+    );
+}
+
+#[test]
+fn a_dollar_inside_a_name_opens_nothing() {
+    assert_ne!(
+        s("SELECT * FROM foo$$bar$$ WHERE id=1"),
+        s("SELECT * FROM foo$$baz$$ WHERE id=1")
+    );
+    assert_eq!(s("SELECT $$a$$, $$b$$ FROM t"), "SELECT %s, %s FROM t");
+}
+
+#[test]
+fn no_query_breaks_the_reader() {
+    // Every text of up to three of the characters the readers treat apart,
+    // multibyte ones among them: a panic here is a span lost at ingest.
+    let alphabet = [
+        '$', '\'', '"', '`', 'é', '€', '—', 'a', '-', '/', '*', '\\', 'E', ' ', '1', '#',
+    ];
+    let mut texts = vec![String::new()];
+    for _ in 0..3 {
+        let longer: Vec<String> = texts
+            .iter()
+            .flat_map(|t| alphabet.iter().map(move |c| format!("{t}{c}")))
+            .collect();
+        texts.extend(longer);
+        texts.dedup();
+    }
+    for text in &texts {
+        for system in [None, Some("postgresql"), Some("mysql")] {
+            shape(&format!("SELECT {text} FROM t"), system);
+        }
+    }
 }
