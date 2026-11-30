@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.4
+
+### Patch Changes
+
+- [#664](https://github.com/rustrak/rustrak/pull/664) [`d3a26b0`](https://github.com/rustrak/rustrak/commit/d3a26b0614f0c37bcfc7bb1800394819379b5d36) Thanks [@lutek](https://github.com/lutek)! - Say which address `publicUrl()` gives a plugin's public files.
+- Updated dependencies []:
+  - @rustrak/ui@0.35.1
+
 ## 0.19.3
 
 ### Patch Changes

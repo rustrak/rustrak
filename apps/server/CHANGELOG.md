@@ -1,5 +1,11 @@
 # @rustrak/server
 
+## 0.35.1
+
+### Patch Changes
+
+- [#664](https://github.com/rustrak/rustrak/pull/664) [`d3a26b0`](https://github.com/rustrak/rustrak/commit/d3a26b0614f0c37bcfc7bb1800394819379b5d36) Thanks [@lutek](https://github.com/lutek)! - A plugin's public files are addressed on `PUBLIC_URL`. `publicUrl()` used the dashboard's origin, so with the dashboard on a host of its own the snippet a plugin such as Web Traffic shows pointed websites at an address they may not reach. The server now hands plugins its `PUBLIC_URL`, the address in every DSN.
+
 ## 0.35.0
 
 ### Minor Changes
