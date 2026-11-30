@@ -174,7 +174,11 @@ impl AlertService {
         input: UpdateAlertIntegration,
     ) -> AppResult<AlertIntegration> {
         let existing = Self::get_channel(pool, id).await?;
-        if let Some(ref credentials) = input.credentials {
+        let mut input = input;
+        if let Some(ref mut credentials) = input.credentials {
+            existing
+                .provider_type
+                .keep_secrets(&existing.credentials, credentials);
             create_dispatcher(existing.provider_type, smtp).validate_config(credentials)?;
         }
 

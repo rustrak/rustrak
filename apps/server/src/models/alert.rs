@@ -39,6 +39,68 @@ impl std::fmt::Display for ProviderType {
     }
 }
 
+/// What a response shows in place of a secret.
+pub const SECRET_MASK: &str = "****";
+
+impl ProviderType {
+    /// Credential keys that are write-only, like Sentry's `"type": "secret"`
+    /// integration fields: no response returns them, and an update that leaves
+    /// one out keeps the stored value. `headers` is an object: its names stay
+    /// visible, its values (usually tokens) do not.
+    fn secret_fields(self) -> &'static [&'static str] {
+        match self {
+            ProviderType::Email => &["smtp_password"],
+            ProviderType::Slack => &["token"],
+            ProviderType::Webhook | ProviderType::CustomWebhook => &["secret", "headers"],
+        }
+    }
+
+    /// Replaces every secret in `credentials` with [`SECRET_MASK`].
+    pub fn mask_secrets(self, credentials: &mut serde_json::Value) {
+        let Some(fields) = credentials.as_object_mut() else {
+            return;
+        };
+        for &key in self.secret_fields() {
+            match fields.get_mut(key) {
+                Some(serde_json::Value::Object(headers)) => {
+                    headers.values_mut().for_each(|v| *v = SECRET_MASK.into())
+                }
+                Some(v) if !v.is_null() => *v = SECRET_MASK.into(),
+                _ => {}
+            }
+        }
+    }
+
+    /// Fills the secrets an update left out, or sent back as the mask it read,
+    /// from `stored`. Not across a change of Slack `method`, where the old
+    /// method's secret means nothing.
+    pub fn keep_secrets(self, stored: &serde_json::Value, credentials: &mut serde_json::Value) {
+        if stored.get("method") != credentials.get("method") {
+            return;
+        }
+        let (Some(stored), Some(fields)) = (stored.as_object(), credentials.as_object_mut()) else {
+            return;
+        };
+        for &key in self.secret_fields() {
+            let Some(old) = stored.get(key) else { continue };
+            match fields.get_mut(key) {
+                None => {
+                    fields.insert(key.to_string(), old.clone());
+                }
+                Some(v) if *v == SECRET_MASK => *v = old.clone(),
+                Some(serde_json::Value::Object(headers)) => {
+                    for (name, v) in headers.iter_mut() {
+                        if let (true, Some(old)) = (*v == SECRET_MASK, old.get(name)) {
+                            *v = old.clone();
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 /// Type of alert trigger
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]

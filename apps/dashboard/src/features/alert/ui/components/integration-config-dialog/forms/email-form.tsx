@@ -163,7 +163,11 @@ export function EmailForm({
           <form.AppField name="smtp_password">
             {() => (
               <TextInputField
-                label={t('email.passwordLabel')}
+                label={
+                  existingIntegration
+                    ? `${t('email.passwordLabel')} ${t('slack.tokenLabelSuffix')}`
+                    : t('email.passwordLabel')
+                }
                 placeholder={t('email.passwordPlaceholder')}
                 type="password"
                 disabled={isLoading}

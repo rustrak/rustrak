@@ -132,7 +132,181 @@ async fn integration_credentials_are_masked_without_integrations_update() {
         .insert_header(("Authorization", format!("Bearer {writer}")))
         .to_request();
     let full: Value = test::call_and_read_body_json(&app, req).await;
-    assert_eq!(full["credentials"]["secret"], "SECRETVALUE");
+    assert_eq!(full["credentials"]["url"], "https://example.com/SECRETPATH");
+    assert_eq!(full["credentials"]["secret"], "****");
+    assert_eq!(full["credentials"]["headers"]["X-Key"], "****");
+
+    // Not even who may change it reads a secret back, from any route that
+    // returns the channel (#658).
+    let req = test::TestRequest::get()
+        .uri("/api/integrations")
+        .insert_header(("Authorization", format!("Bearer {writer}")))
+        .to_request();
+    let body = test::call_and_read_body(&app, req).await;
+    let text = String::from_utf8_lossy(&body);
+    assert!(
+        !text.contains("SECRETVALUE") && !text.contains("SECRETHEADER"),
+        "{text}"
+    );
+    let text = created.to_string();
+    assert!(
+        !text.contains("SECRETVALUE") && !text.contains("SECRETHEADER"),
+        "{text}"
+    );
+}
+
+/// A secret is write-only, so an update that leaves it out, or sends back the
+/// mask it read, keeps the stored one (#658).
+#[actix_web::test]
+async fn an_update_without_a_secret_keeps_the_stored_one() {
+    let db = TestDb::new().await;
+    let writer = user_with(
+        &db.pool,
+        &[
+            (Resource::Integrations, Action::Create),
+            (Resource::Integrations, Action::Update),
+        ],
+        None,
+    )
+    .await;
+    let app = crate::common::app(&db.pool).await;
+
+    let send = |method: &str, uri: String, body: Value| {
+        match method {
+            "POST" => test::TestRequest::post(),
+            _ => test::TestRequest::patch(),
+        }
+        .uri(&uri)
+        .insert_header(("Authorization", format!("Bearer {writer}")))
+        .set_json(body)
+        .to_request()
+    };
+    let create = |name: &str, provider: &str, credentials: Value| {
+        send(
+            "POST",
+            "/api/integrations".into(),
+            serde_json::json!({ "name": name, "provider_type": provider, "credentials": credentials }),
+        )
+    };
+    let stored = |id: i64| {
+        let pool = db.pool.clone();
+        async move {
+            rustrak::services::AlertService::get_channel(&pool, id as i32)
+                .await
+                .unwrap()
+                .credentials
+        }
+    };
+
+    // Webhook: secret left out, one header sent back masked, one header new.
+    let created: Value = test::call_and_read_body_json(
+        &app,
+        create(
+            "hook",
+            "webhook",
+            serde_json::json!({
+                "url": "https://example.com/a",
+                "secret": "SIGNING",
+                "headers": { "X-Key": "HEADER", "X-Old": "gone" },
+            }),
+        ),
+    )
+    .await;
+    let id = created["id"].as_i64().unwrap();
+    let res = test::call_service(
+        &app,
+        send(
+            "PATCH",
+            format!("/api/integrations/{id}"),
+            serde_json::json!({ "credentials": {
+                "url": "https://example.com/b",
+                "headers": { "X-Key": "****", "X-New": "fresh" },
+            }}),
+        ),
+    )
+    .await;
+    assert_eq!(res.status(), 200);
+    let creds = stored(id).await;
+    assert_eq!(creds["url"], "https://example.com/b");
+    assert_eq!(creds["secret"], "SIGNING");
+    assert_eq!(
+        creds["headers"],
+        serde_json::json!({ "X-Key": "HEADER", "X-New": "fresh" })
+    );
+
+    // Email: what the dashboard sends when the password field stays blank.
+    let created: Value = test::call_and_read_body_json(
+        &app,
+        create(
+            "mail",
+            "email",
+            serde_json::json!({
+                "smtp_host": "smtp.example.com",
+                "smtp_port": 587,
+                "smtp_username": "user",
+                "smtp_password": "PASSWORD",
+                "from_address": "alerts@example.com",
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(created["credentials"]["smtp_password"], "****");
+    let id = created["id"].as_i64().unwrap();
+    let res = test::call_service(
+        &app,
+        send(
+            "PATCH",
+            format!("/api/integrations/{id}"),
+            serde_json::json!({ "credentials": {
+                "smtp_host": "smtp2.example.com",
+                "smtp_port": 587,
+                "smtp_username": "user",
+                "from_address": "alerts@example.com",
+            }}),
+        ),
+    )
+    .await;
+    assert_eq!(res.status(), 200);
+    let creds = stored(id).await;
+    assert_eq!(creds["smtp_host"], "smtp2.example.com");
+    assert_eq!(creds["smtp_password"], "PASSWORD");
+
+    // Slack bot: blank token keeps it; switching to a webhook drops it.
+    let created: Value = test::call_and_read_body_json(
+        &app,
+        create(
+            "slack",
+            "slack",
+            serde_json::json!({ "method": "bot_token", "token": "xoxb-REAL", "channel": "#a" }),
+        ),
+    )
+    .await;
+    let id = created["id"].as_i64().unwrap();
+    let res = test::call_service(
+        &app,
+        send(
+            "PATCH",
+            format!("/api/integrations/{id}"),
+            serde_json::json!({ "credentials": { "method": "bot_token", "channel": "#b" } }),
+        ),
+    )
+    .await;
+    assert_eq!(res.status(), 200);
+    assert_eq!(stored(id).await["token"], "xoxb-REAL");
+    let res = test::call_service(
+        &app,
+        send(
+            "PATCH",
+            format!("/api/integrations/{id}"),
+            serde_json::json!({ "credentials": {
+                "method": "webhook",
+                "webhook_url": "https://hooks.slack.com/services/T/B/X",
+            }}),
+        ),
+    )
+    .await;
+    assert_eq!(res.status(), 200);
+    assert!(stored(id).await.get("token").is_none());
 }
 
 #[actix_web::test]
