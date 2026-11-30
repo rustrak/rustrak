@@ -53,6 +53,7 @@ export const TABS: NavTab[] = [
         title: 'Monitor',
         items: [
           item('usage/performance', 'Performance'),
+          item('usage/n-plus-one-queries', 'N+1 queries'),
           item('usage/web-vitals', 'Web Vitals'),
           item('usage/logs', 'Logs'),
           item('usage/crons', 'Crons'),

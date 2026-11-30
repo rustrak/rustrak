@@ -1,0 +1,69 @@
+---
+description: "Rustrak finds N+1 queries in the transactions Sentry SDKs send, the same database query run once per record of a loop, and raises them as performance issues with alerts."
+---
+
+# N+1 queries
+
+An N+1 is the same database query run once per record of a loop: the page loads twenty posts, then the author of each one, twenty-one queries where two would do. Rustrak looks for them in every transaction your SDK sends with tracing on (see [Performance](/usage/performance)) and raises each one as a **performance issue**, the way Sentry's "N+1 Query" issues work.
+
+An SDK that [streams its spans](/usage/performance#sdks-that-stream-spans) sends a request's spans in several pieces, so no single one holds the loop: the [API](#api) still lists the N+1 queries of such a trace, but no issue is raised for them yet.
+
+## What counts as an N+1
+
+Rustrak walks a transaction's spans as Sentry does, depth first and siblings by start time, and reports two shapes:
+
+- **A query repeated in a row.** After a query that loaded the records, the same query runs five times or more in a row, under the same parent span.
+- **A loop of queries.** A run of up to eight spans holding at least one query (an attachment, its blob and its variant, say) repeats three times or more.
+
+Either one is reported only when the repeated spans took 50 ms or more together. Two queries are the same when their shapes are, the shape the Queries tab of [Performance](/usage/performance) groups by: values written inline (`"id" = 42`, `'published'`, `IN (1, 2, 3)`) and comments (Rails' query log tags) do not count, so `WHERE id = 7` and `WHERE id = 8` are one query. A command of a store that is not SQL (MongoDB, Elasticsearch) is compared as the SDK sent it.
+
+Cached queries, the ones a span marks `cached`, never reached the database: they neither count nor break a run. Redis commands and connection spans are not queries.
+
+The main differences from Sentry:
+
+- Rustrak compares queries by shape. Sentry also wants a query repeated in a row to have the exact same text, so there a value written inline makes it a different query.
+- A loop straight under the transaction is reported: a background job has no other parent to run under.
+- A loop's count is the number of records it ran for.
+- A loop around a query repeated in a row is that same N+1: its spans count once, where Sentry raises an issue for each.
+- Cached queries are left out of loops too, not only of queries repeated in a row.
+- Two cache reads are the same step of a loop only when their keys have the same shape (`cache.key`, with ids, UUIDs and versions taken out). Reading `post/12`, then `post/13`, then `post/14` is a loop; reading three different entries, each served by the same database query, is not. Keys that change by a name rather than a number (`category/books`, `category/music`) are not seen as a loop.
+- Sentry's rule that a loop never starts at a Prisma `serialize` span is not applied.
+- A loop is grouped by the first of its queries in alphabetical order, where Sentry takes the first one it met: the same loop caught one record later stays the same issue.
+
+The thresholds are Sentry's defaults and can be changed with [`RUSTRAK_N_PLUS_ONE_*`](/configuration/environment#n1-queries) variables.
+
+## Performance issues
+
+Issues group as Sentry's do, by where the queries run and what they are, not by transaction: the op and description of the parent span, the query before the repeats and the repeated query. A partial that loads authors one by one is one issue whichever endpoints render it. When the queries run straight under the transaction, as in a background job, the parent is the transaction itself and its name tells the issues apart.
+
+An issue's title is **N+1 Query** and the query's shape; its culprit is the transaction of its latest occurrence.
+
+Performance issues are a category of their own: the error list, its counts and the project overview leave them out.
+
+Each occurrence is an event of the issue. Its `occurrence.evidence` holds:
+
+- the repeated query, or every query of the loop,
+- how many times it ran and the time it took, with the transaction's duration,
+- the span it ran under,
+- the transaction it was found in.
+
+An N+1 issue resolves, archives, regresses and auto-resolves like an error issue. Its occurrences are stored at level `info` and the issue starts at **Low** priority, as in Sentry.
+
+## Alerts
+
+A new N+1 fires the project's **New issue** rules, and one that comes back after being resolved fires its **Regression** rules, as an error would. To keep them out of a rule, set its minimum level to `warning` or above: N+1 occurrences are `info`. To be told only about the N+1 queries that keep happening, give the rule a minimum number of events.
+
+## Volume
+
+Detection never runs while the SDK waits: ingest stores the transaction, puts a copy of its spans on a queue and answers, and a background task reads the queue. The queue holds 256 transactions, and one that arrives while it is full is stored without being looked at. At most 60 occurrences are stored per issue and hour (`RUSTRAK_N_PLUS_ONE_MAX_EVENTS_PER_HOUR`), so a slow endpoint hit every second does not fill the events table. Occurrences do not count against the project's [event quota](/configuration/environment#rate-limiting): they come from transactions already stored, which do not count either. Each server process keeps this count in memory, and it starts over when the process restarts. The transactions themselves are always stored.
+
+## API
+
+List a project's performance issues with an [API token](/usage/tokens) and `category=performance`:
+
+```bash
+curl -H "Authorization: Bearer $RUSTRAK_TOKEN" \
+  "$RUSTRAK_URL/api/projects/3/issues?category=performance"
+```
+
+`GET /api/projects/{id}/transactions/{transaction_id}/performance-issues` returns a transaction's N+1 queries, each with the spans it repeats and the issue it belongs to. Rustrak works them out again from the stored spans with the current settings: after a threshold changes, an older transaction can list an N+1 no issue was raised for, or miss one that was. The Sentry-compatible API reports these issues with `issueCategory: "performance"` and `issueType: "performance_n_plus_one_db_queries"`, and its issue search reads `issue.category:performance`.
