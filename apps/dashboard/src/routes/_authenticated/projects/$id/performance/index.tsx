@@ -46,6 +46,7 @@ import {
   OverviewFigures,
 } from '@/features/transaction/ui/components/overview';
 import { QueriesTable } from '@/features/transaction/ui/components/queries-table';
+import { TopQueries } from '@/features/transaction/ui/components/top-queries';
 import {
   DEFAULT_PERIOD,
   PERFORMANCE_PERIODS,
@@ -65,6 +66,7 @@ import { QueryState } from '@/shared/ui/components/query-state';
 import { useRouter } from '@/shared/ui/hooks/use-router';
 
 const PAGE_SIZE = 25;
+const TOP_QUERIES = 5;
 
 /** `environment:` is the one key the bar takes; the rest is the name. */
 const VARIANTS: FilterVariants = { environment: 'options' };
@@ -145,6 +147,17 @@ function queriesParams(
   };
 }
 
+/** The overview's top queries: the same window and environments, five. */
+function topQueriesParams(
+  search: PerformanceSearch,
+): NonNullable<TransactionsListQueriesData['query']> {
+  return {
+    environment: filterList(table.read(search), 'environment'),
+    period: search.period ?? DEFAULT_PERIOD,
+    per_page: TOP_QUERIES,
+  };
+}
+
 /** The address as typed search; a saved view's text goes through it too. */
 function validatePerformanceSearch(
   search: Record<string, unknown>,
@@ -175,6 +188,9 @@ export const Route = createFileRoute(
         .catch(noop);
       void queryClient
         .query(transactionQueries.overview(projectId, overviewParams(deps)))
+        .catch(noop);
+      void queryClient
+        .query(transactionQueries.queries(projectId, topQueriesParams(deps)))
         .catch(noop);
     }
     void queryClient.query(projectQueries.environments(projectId)).catch(noop);
@@ -444,6 +460,11 @@ function OverviewBody({
     enabled: !!project,
     subscribed: !!project,
   });
+  const topQueries = useQuery({
+    ...transactionQueries.queries(projectId, topQueriesParams(search)),
+    enabled: !!project,
+    subscribed: !!project,
+  });
   const environments = useEnvironments(project);
   const router = useRouter();
 
@@ -490,6 +511,39 @@ function OverviewBody({
             </QueryState>
           </Panel>
         </div>
+        <Panel
+          title={t('overview.topQueries.title')}
+          hint={t('overview.topQueries.hint')}
+          actions={
+            <button
+              type="button"
+              onClick={() =>
+                navigate({ search: (prev) => ({ ...prev, view: 'queries' }) })
+              }
+              className="text-fg-secondary text-meta hover:text-fg"
+            >
+              {t('overview.topQueries.viewAll')}
+            </button>
+          }
+        >
+          <QueryState
+            query={topQueries}
+            placeholder={<PanelPlaceholder height={180} />}
+            title={t('overview.topQueries.title')}
+          >
+            {(data) => (
+              <TopQueries
+                queries={data.items}
+                href={(row) =>
+                  queryHref(projectId, row.group, {
+                    period: search.period,
+                    environment,
+                  })
+                }
+              />
+            )}
+          </QueryState>
+        </Panel>
       </div>
       <section className="flex min-h-96 flex-col gap-3">
         <h2 className="text-fg text-section">

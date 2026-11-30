@@ -3017,6 +3017,12 @@
         "all": "Endpoints et tâches",
         "web": "Endpoints",
         "jobs": "Tâches"
+      },
+      "topQueries": {
+        "title": "Requêtes par temps passé",
+        "hint": "Les requêtes de base de données de toutes les transactions, selon leur part du temps passé en base",
+        "viewAll": "Toutes les requêtes",
+        "empty": "Aucune requête de base de données sur cette période"
       }
     },
     "tabs": {

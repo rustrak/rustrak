@@ -3017,6 +3017,12 @@
         "all": "Endpoints and jobs",
         "web": "Endpoints",
         "jobs": "Jobs"
+      },
+      "topQueries": {
+        "title": "Queries by time spent",
+        "hint": "The database queries of every transaction, by their share of the time spent in the database",
+        "viewAll": "All queries",
+        "empty": "No database query in this window"
       }
     },
     "tabs": {

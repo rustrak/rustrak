@@ -129,6 +129,27 @@ test('the Queries tab groups a query run with other values and opens where it ru
   ).toBeVisible();
 });
 
+test('the overview lists the queries that take the most time and opens one', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await sendTransaction(request, project.dsn, {
+    name: 'GET /carts',
+    durationMs: 200,
+    span: 'SELECT * FROM carts WHERE id = 7',
+  });
+
+  await page.goto(`/projects/${project.id}/performance`);
+  const panel = page
+    .getByRole('heading', { name: 'Queries by time spent' })
+    .locator('xpath=ancestor::section[1]');
+  await panel.getByRole('link', { name: /FROM carts/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'SELECT * FROM carts WHERE id = %s',
+  );
+});
+
 test('the Queries tab ranks by the slowest run when asked', async ({
   page,
   request,

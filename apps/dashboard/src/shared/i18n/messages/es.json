@@ -3017,6 +3017,12 @@
         "all": "Endpoints y tareas",
         "web": "Endpoints",
         "jobs": "Tareas"
+      },
+      "topQueries": {
+        "title": "Queries por tiempo",
+        "hint": "Las queries de base de datos de todas las transacciones, por su parte del tiempo en la base de datos",
+        "viewAll": "Todas las queries",
+        "empty": "Ninguna query de base de datos en este periodo"
       }
     },
     "tabs": {

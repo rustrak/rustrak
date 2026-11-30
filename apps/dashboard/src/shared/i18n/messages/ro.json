@@ -3017,6 +3017,12 @@
         "all": "Endpointuri și joburi",
         "web": "Endpointuri",
         "jobs": "Joburi"
+      },
+      "topQueries": {
+        "title": "Interogări după timp",
+        "hint": "Interogările de bază de date ale tuturor tranzacțiilor, după partea lor din timpul petrecut în baza de date",
+        "viewAll": "Toate interogările",
+        "empty": "Nicio interogare de bază de date în această perioadă"
       }
     },
     "tabs": {
