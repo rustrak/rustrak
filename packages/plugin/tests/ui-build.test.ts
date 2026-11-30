@@ -77,6 +77,7 @@ function render(
         {
           value: {
             pluginId: 'demo',
+            publicUrl: 'https://rustrak.example.com',
             projectId: 7,
             messages: def.messages,
             navigate: () => {},

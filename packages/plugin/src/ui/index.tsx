@@ -37,6 +37,11 @@ export type { Messages, PermissionAction, Scope };
 /** Where a plugin's component is drawn. */
 export interface PluginContextValue {
   pluginId: string;
+  /**
+   * The address websites and SDKs reach the server at, the one in every
+   * DSN: `PUBLIC_URL`. The dashboard may be on a host of its own.
+   */
+  publicUrl: string;
   /** The project, on project pages and widgets. */
   projectId?: number;
   /** The plugin's messages, by language. */
@@ -365,13 +370,13 @@ export function usePluginPermissions(): {
 
 /**
  * The address of one of the plugin's public files (`src/public/`), the
- * one a website loads: absolute, on this Rustrak.
+ * one a website loads: absolute, on the server's `PUBLIC_URL`.
  */
 export function publicUrl(
-  ctx: Pick<PluginContextValue, 'pluginId'>,
+  ctx: Pick<PluginContextValue, 'pluginId' | 'publicUrl'>,
   file: string,
 ): string {
-  return `${window.location.origin}/public/${ctx.pluginId}/${file}`;
+  return `${ctx.publicUrl}/public/${ctx.pluginId}/${file}`;
 }
 
 /** A page's crumbs with their addresses resolved on this plugin. */

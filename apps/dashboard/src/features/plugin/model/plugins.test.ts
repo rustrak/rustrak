@@ -29,6 +29,7 @@ const plugin = (over: Partial<PluginSummary>): PluginSummary => ({
   ui: null,
   verified: false,
   logo: null,
+  publicUrl: 'https://rustrak.example.com',
   settings: [],
   messages: {},
   ...over,

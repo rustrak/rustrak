@@ -2040,6 +2040,12 @@ export type PluginSummary = {
      */
     projects: Array<number>;
     /**
+     * The address websites and SDKs reach this server at: `PUBLIC_URL`, the
+     * one in every DSN. Its public files are served there, not on the
+     * dashboard's own origin.
+     */
+    publicUrl: string;
+    /**
      * Its page in the catalog, Markdown, by language: English always.
      */
     readme: {

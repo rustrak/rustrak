@@ -41,6 +41,7 @@ export function PluginScope({
   const value = useMemo(
     () => ({
       pluginId,
+      publicUrl: plugin?.publicUrl ?? '',
       projectId,
       messages,
       navigate: push,
