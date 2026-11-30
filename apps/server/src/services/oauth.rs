@@ -37,6 +37,10 @@ pub struct ClientMetadata {
     pub redirect_uris: Vec<String>,
     #[serde(default)]
     pub token_endpoint_auth_method: Option<String>,
+    /// Every method the client can use (MCP SEP-3149). When present it wins
+    /// over the singular field, which is then only a preference.
+    #[serde(default)]
+    pub token_endpoint_auth_methods_supported: Option<Vec<String>>,
 }
 
 /// Where a client's metadata document comes from. Production fetches it over
@@ -73,11 +77,14 @@ pub async fn verify_client(
         ));
     }
     // Public clients only: there is no secret a metadata document could hold.
-    if client
-        .token_endpoint_auth_method
-        .as_deref()
-        .is_some_and(|m| m != "none")
-    {
+    let public = match &client.token_endpoint_auth_methods_supported {
+        Some(methods) => methods.iter().any(|m| m == "none"),
+        None => client
+            .token_endpoint_auth_method
+            .as_deref()
+            .is_none_or(|m| m == "none"),
+    };
+    if !public {
         return Err(AppError::Validation(
             "Only public clients (token_endpoint_auth_method \"none\") are supported".into(),
         ));

@@ -39,12 +39,38 @@ const SCRIPT_REDIRECT: &str = "javascript:alert(document.domain)//";
 /// connection's name may hold.
 const LONG_NAME_CLIENT: &str = "https://long.example/oauth/metadata.json";
 
+/// ChatGPT's stable client, whose document prefers `private_key_jwt` in the
+/// legacy singular field but also lists `none` (issue #668).
+const CHATGPT_CLIENT: &str = "https://chatgpt.com/oauth/client.json";
+const CHATGPT_REDIRECT: &str = "https://chatgpt.com/connector_platform_oauth_redirect";
+
+/// A client that can only authenticate with a key, which Rustrak does not
+/// accept. Its singular field says `none`, but the list is what counts.
+const CONFIDENTIAL_CLIENT: &str = "https://confidential.example/oauth/metadata.json";
+
 /// Serves these clients' metadata, and refuses every other `client_id`.
 struct FakeClients;
 
 #[async_trait::async_trait]
 impl ClientMetadataSource for FakeClients {
     async fn fetch(&self, client_id: &str) -> AppResult<ClientMetadata> {
+        if client_id == CHATGPT_CLIENT {
+            // Verbatim from https://chatgpt.com/oauth/client.json, 2026-11-30.
+            return Ok(serde_json::from_str(
+                r#"{"client_id":"https://chatgpt.com/oauth/client.json","client_uri":"https://chatgpt.com/","redirect_uris":["https://chatgpt.com/connector_platform_oauth_redirect"],"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_methods_supported":["none","private_key_jwt"],"grant_types":["authorization_code","refresh_token","urn:ietf:params:oauth:grant-type:jwt-bearer"],"response_types":["code"],"client_name":"ChatGPT","logo_uri":"https://persistent.oaistatic.com/sonic/misc/openai-logo.png","token_endpoint_auth_signing_alg":"RS256","jwks_uri":"https://chatgpt.com/oauth/jwks.json"}"#,
+            )
+            .unwrap());
+        }
+        if client_id == CONFIDENTIAL_CLIENT {
+            return Ok(serde_json::from_value(json!({
+                "client_id": client_id,
+                "client_name": "Confidential",
+                "redirect_uris": [REDIRECT],
+                "token_endpoint_auth_method": "none",
+                "token_endpoint_auth_methods_supported": ["private_key_jwt"]
+            }))
+            .unwrap());
+        }
         let (redirect, name) = match client_id {
             CLIENT_ID => (REDIRECT, "Example Assistant".to_string()),
             SCRIPT_CLIENT => (SCRIPT_REDIRECT, "Example Assistant".to_string()),
@@ -472,6 +498,69 @@ async fn the_full_flow_gives_the_assistant_the_users_own_access() {
         (status, error["error"].clone()),
         (400, json!("invalid_grant"))
     );
+}
+
+#[actix_web::test]
+async fn chatgpt_connects_as_a_public_client() {
+    let db = TestDb::new().await;
+    let app = app(&db.pool).await;
+    enable_mcp(&app, &db.pool).await;
+    let cookie = signed_in_member(&app, &db.pool).await;
+    let mut params = authorization();
+    params["client_id"] = json!(CHATGPT_CLIENT);
+    params["redirect_uri"] = json!(CHATGPT_REDIRECT);
+
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::get()
+            .uri(&format!("/api/oauth/authorize?{}", query(&params)))
+            .cookie(cookie.clone())
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 200);
+    let info: Value = test::read_body_json(resp).await;
+    assert_eq!(info["client_name"], "ChatGPT");
+
+    let code = param(&decide(&app, &cookie, params, true).await, "code").unwrap();
+    // ChatGPT picks `none` from the intersection with our metadata: no
+    // client authentication, just PKCE.
+    let (status, tokens) = token(
+        &app,
+        &[
+            ("grant_type", "authorization_code"),
+            ("code", &code),
+            ("redirect_uri", CHATGPT_REDIRECT),
+            ("client_id", CHATGPT_CLIENT),
+            ("code_verifier", VERIFIER),
+            ("resource", RESOURCE),
+        ],
+    )
+    .await;
+    assert_eq!(status, 200, "{tokens}");
+    assert_eq!(
+        list_projects(&app, tokens["access_token"].as_str().unwrap()).await,
+        (200, vec!["Mine".to_string()])
+    );
+}
+
+#[actix_web::test]
+async fn a_client_that_cannot_be_public_is_refused() {
+    let db = TestDb::new().await;
+    let app = app(&db.pool).await;
+    let cookie = signed_in_member(&app, &db.pool).await;
+    let mut params = authorization();
+    params["client_id"] = json!(CONFIDENTIAL_CLIENT);
+
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::get()
+            .uri(&format!("/api/oauth/authorize?{}", query(&params)))
+            .cookie(cookie)
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 400);
 }
 
 #[actix_web::test]
