@@ -1380,7 +1380,7 @@ export type IssueAggregates = {
  * Which kind of issue a list shows. Feedback is kept out of the default
  * list, as Sentry's `FeedbackGroup` is (`in_default_search=False`).
  */
-export type IssueCategory = 'error' | 'feedback';
+export type IssueCategory = 'error' | 'feedback' | 'performance';
 
 /**
  * Filter for issues listing
@@ -5981,7 +5981,7 @@ export type IssuesListAllData = {
          */
         filter?: IssueFilter;
         /**
-         * Issue category: error (default) or feedback
+         * Issue category: error (default), feedback or performance
          */
         category?: IssueCategory;
         /**
@@ -7842,7 +7842,7 @@ export type IssuesListData = {
          */
         filter?: IssueFilter;
         /**
-         * Issue category: error (default) or feedback
+         * Issue category: error (default), feedback or performance
          */
         category?: IssueCategory;
         /**

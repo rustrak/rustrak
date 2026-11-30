@@ -3789,7 +3789,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Issue category: error (default) or feedback",
+            "description": "Issue category: error (default), feedback or performance",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/IssueCategory"
@@ -7584,7 +7584,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Issue category: error (default) or feedback",
+            "description": "Issue category: error (default), feedback or performance",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/IssueCategory"
@@ -22366,7 +22366,8 @@
         "description": "Which kind of issue a list shows. Feedback is kept out of the default\nlist, as Sentry's `FeedbackGroup` is (`in_default_search=False`).",
         "enum": [
           "error",
-          "feedback"
+          "feedback",
+          "performance"
         ]
       },
       "IssueFilter": {

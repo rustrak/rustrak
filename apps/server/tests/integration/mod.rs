@@ -35,6 +35,7 @@ mod mcp_test;
 mod metrics_test;
 mod monitors_api_test;
 mod monitors_service_test;
+mod n_plus_one_test;
 mod oauth_test;
 mod openapi_contract_test;
 mod org_releases_api_test;

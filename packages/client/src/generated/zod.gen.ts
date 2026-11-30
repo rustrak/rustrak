@@ -797,7 +797,11 @@ export const zIntervalUnit = z.enum([
  * Which kind of issue a list shows. Feedback is kept out of the default
  * list, as Sentry's `FeedbackGroup` is (`in_default_search=False`).
  */
-export const zIssueCategory = z.enum(['error', 'feedback']);
+export const zIssueCategory = z.enum([
+    'error',
+    'feedback',
+    'performance'
+]);
 
 /**
  * Filter for issues listing
