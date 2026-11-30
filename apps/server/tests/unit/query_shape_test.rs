@@ -240,3 +240,23 @@ fn a_comment_marker_inside_a_quoted_name_is_part_of_the_name() {
         "SELECT * FROM orders"
     );
 }
+
+#[test]
+fn dollars_inside_a_string_or_comment_open_nothing() {
+    assert_eq!(
+        s("SELECT * FROM notes WHERE body = 'costs $$5' AND id = 1"),
+        "SELECT * FROM notes WHERE body = %s AND id = %s"
+    );
+    assert_ne!(
+        s("SELECT '$$' FROM users WHERE id=1"),
+        s("SELECT '$$' FROM orders WHERE id=1")
+    );
+    assert_eq!(
+        s("SELECT * FROM t /* $$ */ WHERE id = 1 -- $tag$\n AND a = 2"),
+        "SELECT * FROM t WHERE id = %s AND a = %s"
+    );
+    assert_eq!(
+        s(r#"SELECT "a$$b" FROM t WHERE x = $$v$$"#),
+        r#"SELECT "a$$b" FROM t WHERE x = %s"#
+    );
+}

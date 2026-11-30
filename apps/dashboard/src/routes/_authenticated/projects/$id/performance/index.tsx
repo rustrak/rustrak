@@ -564,10 +564,11 @@ function OverviewBody({
             {(data) => (
               <TopQueries
                 queries={data.items}
+                // Read with the live search, not the endpoints' deferred one.
                 href={(row) =>
                   queryHref(projectId, row.group, {
-                    period: shown.period,
-                    environment: shownEnvironment,
+                    period: search.period,
+                    environment: filterList(table.read(search), 'environment'),
                   })
                 }
               />

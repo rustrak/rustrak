@@ -115,37 +115,76 @@ static INSERTED_COLUMNS: LazyLock<Regex> =
 /// PostgreSQL's dollar-quoted strings, `$$...$$` and `$tag$...$tag$`, as
 /// `%s`, before anything inside them is read as a quote or a comment. One
 /// left open runs to the end: SDKs cut long queries. `$1` is a placeholder,
-/// not a tag.
+/// not a tag, and `$$` inside a string, a quoted name or a comment is text.
 fn dollar_quoted(query: &str) -> Cow<'_, str> {
-    if !query.contains('$') {
+    if !query.contains("$") {
         return Cow::Borrowed(query);
     }
+    let bytes = query.as_bytes();
     let mut out = String::with_capacity(query.len());
-    let mut rest = query;
-    while let Some(at) = rest.find('$') {
-        let after = &rest[at + 1..];
-        let tag_len = after
-            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-            .unwrap_or(after.len());
-        let tag = &after[..tag_len];
-        let opens = after[tag_len..].starts_with('$')
-            && !tag.starts_with(|c: char| c.is_ascii_digit())
-            && !rest[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_');
-        if !opens {
-            out.push_str(&rest[..=at]);
-            rest = after;
-            continue;
-        }
-        let delimiter = &rest[at..at + tag_len + 2];
-        let body = &rest[at + delimiter.len()..];
-        out.push_str(&rest[..at]);
-        out.push_str("%s");
-        rest = body
-            .find(delimiter)
-            .map_or("", |end| &body[end + delimiter.len()..]);
+    // `copied` is where the text not yet in `out` starts.
+    let (mut at, mut copied) = (0, 0);
+    while at < bytes.len() {
+        // The end of a token that holds no dollar quote, if one starts here.
+        let skip_to = |end: Option<usize>| end.unwrap_or(bytes.len());
+        let rest = &query[at..];
+        at = match bytes[at] {
+            b'\'' => skip_to(closing_quote(query, at)),
+            b'"' => skip_to(rest[1..].find('"').map(|e| at + e + 2)),
+            b'-' if rest.starts_with("--") => skip_to(rest.find('\n').map(|e| at + e)),
+            b'/' if rest.starts_with("/*") => skip_to(rest.find("*/").map(|e| at + e + 2)),
+            b'$' => match dollar_delimiter(query, at) {
+                Some(delimiter) => {
+                    out.push_str(&query[copied..at]);
+                    out.push_str("%s");
+                    let body = at + delimiter.len();
+                    let end = query[body..]
+                        .find(delimiter)
+                        .map_or(bytes.len(), |e| body + e + delimiter.len());
+                    copied = end;
+                    end
+                }
+                None => at + 1,
+            },
+            _ => at + 1,
+        };
     }
-    out.push_str(rest);
+    if copied == 0 {
+        return Cow::Borrowed(query);
+    }
+    out.push_str(&query[copied..]);
     Cow::Owned(out)
+}
+
+/// Where the string opened by the quote at `at` ends, past its closing
+/// quote: `''` and a backslash escape what follows.
+fn closing_quote(query: &str, at: usize) -> Option<usize> {
+    let bytes = query.as_bytes();
+    let mut i = at + 1;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' => i += 2,
+            b'\'' if bytes.get(i + 1) == Some(&b'\'') => i += 2,
+            b'\'' => return Some(i + 1),
+            _ => i += 1,
+        }
+    }
+    None
+}
+
+/// The dollar quote's delimiter, `$$` or `$tag$`, that opens at `at`, if one
+/// does: not `$1`, and not a `$` inside a name.
+fn dollar_delimiter(query: &str, at: usize) -> Option<&str> {
+    if query[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
+        return None;
+    }
+    let after = &query[at + 1..];
+    let tag_len = after
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .unwrap_or(after.len());
+    let opens =
+        after[tag_len..].starts_with('$') && !after.starts_with(|c: char| c.is_ascii_digit());
+    opens.then(|| &query[at..at + tag_len + 2])
 }
 
 /// The query's shape, `None` for an empty one. `db_system` is the span's

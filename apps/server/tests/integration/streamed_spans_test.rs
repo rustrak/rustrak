@@ -535,21 +535,19 @@ async fn an_attribute_named_span_id_is_an_attribute() {
 async fn a_segments_streamed_spans_count_in_its_endpoints_breakdown() {
     let db = TestDb::new().await;
     let project = create_test_project(&db.pool, "Streamed breakdown").await;
-    // The root runs 500 ms, a streamed query 100 ms of it.
-    send(
-        &db.pool,
-        project.id,
-        vec![
-            root("aaaaaaaaaaaaaaa1", json!({})),
-            child(
-                "bbbbbbbbbbbbbbb1",
-                "aaaaaaaaaaaaaaa1",
-                "SELECT * FROM items WHERE id = $1",
-                json!({ "sentry.op": "db" }),
-            ),
-        ],
-    )
-    .await;
+    // The root runs 500 ms, a streamed query 100 ms of it, both timed from
+    // one clock reading so a second ticking over between them moves neither.
+    let root = root("aaaaaaaaaaaaaaa1", json!({}));
+    let mut query = child(
+        "bbbbbbbbbbbbbbb1",
+        "aaaaaaaaaaaaaaa1",
+        "SELECT * FROM items WHERE id = $1",
+        json!({ "sentry.op": "db" }),
+    );
+    let start = root["start_timestamp"].as_f64().unwrap();
+    query["start_timestamp"] = json!(start + 0.1);
+    query["end_timestamp"] = json!(start + 0.2);
+    send(&db.pool, project.id, vec![root, query]).await;
 
     let filter = rustrak::services::transaction::StatsFilter {
         period_hours: Some(24),
