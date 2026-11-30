@@ -1647,7 +1647,7 @@ async fn test_session_row_stores_only_a_hash_of_the_id() {
     let store = rustrak::services::DbSessionStore::new(db.pool.clone());
     let key = store
         .save(
-            std::collections::HashMap::new(),
+            serde_json::Map::new(),
             &actix_web::cookie::time::Duration::days(1),
         )
         .await
@@ -1659,6 +1659,32 @@ async fn test_session_row_stores_only_a_hash_of_the_id() {
         .unwrap();
     assert_ne!(id_hash, key.as_ref(), "the raw id is never stored");
     assert_eq!(id_hash, hex::encode(sha2::Sha256::digest(key.as_ref())));
+}
+
+/// Rows keep the format actix-session 0.11 wrote, each value a JSON string,
+/// so sessions signed in before the upgrade still load.
+#[actix_web::test]
+async fn test_session_row_keeps_the_pre_0_12_format() {
+    use actix_session::storage::SessionStore;
+
+    let db = TestDb::new().await;
+    let store = rustrak::services::DbSessionStore::new(db.pool.clone());
+    let user = create_test_user(&db.pool, "legacy@example.com", "password123", false).await;
+    let state = serde_json::json!({ "user_id": user.id })
+        .as_object()
+        .unwrap()
+        .clone();
+    let key = store
+        .save(state.clone(), &actix_web::cookie::time::Duration::days(1))
+        .await
+        .unwrap();
+
+    let data: String = sqlx::query_scalar("SELECT data FROM sessions")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(data, format!(r#"{{"user_id":"{}"}}"#, user.id));
+    assert_eq!(store.load(&key).await.unwrap(), Some(state));
 }
 
 #[actix_web::test]

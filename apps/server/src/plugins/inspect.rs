@@ -38,7 +38,11 @@ pub fn inspect(wasm: &[u8]) -> Result<Code, InspectError> {
                 for import in imports {
                     let import =
                         import.map_err(|e| InspectError(format!("component imports: {e}")))?;
-                    code.sql |= import.name.0.strip_prefix("rustrak:plugin/sql@").is_some();
+                    code.sql |= import
+                        .name
+                        .name
+                        .strip_prefix("rustrak:plugin/sql@")
+                        .is_some();
                 }
             }
             _ => {}
