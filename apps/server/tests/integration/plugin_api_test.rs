@@ -276,6 +276,37 @@ async fn a_plugins_logo_is_served_as_an_inert_image() {
 /// What a plugin hands out to anyone, like a tracker script a website
 /// loads: at a stable address, without a session, from any origin.
 #[actix_web::test]
+async fn a_plugin_is_handed_the_address_websites_reach() {
+    // Its public files are loaded by websites, like an SDK sends events, so
+    // its pages address them on `PUBLIC_URL`, not on the dashboard's host.
+    let db = TestDb::new().await;
+    let mut config = common::config();
+    config.public_url = Some("https://ingest.example.com".into());
+    config.dashboard.url = Some("https://dashboard.example.com".into());
+    let app = common::app_with_config(&db.pool, config).await;
+    let owner = common::create_test_token(&db.pool).await;
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::post()
+            .uri("/api/settings/plugins")
+            .insert_header(crate::common::bearer(&owner))
+            .insert_header(("Content-Type", "application/octet-stream"))
+            .set_payload(hello_rtp())
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    assert_eq!(json(resp).await["publicUrl"], "https://ingest.example.com");
+
+    let list = test::TestRequest::get()
+        .uri("/api/plugins")
+        .insert_header(crate::common::bearer(&owner))
+        .to_request();
+    let plugins = json(test::call_service(&app, list).await).await;
+    assert_eq!(plugins[0]["publicUrl"], "https://ingest.example.com");
+}
+
+#[actix_web::test]
 async fn a_plugins_public_files_are_served_to_anyone() {
     let db = TestDb::new().await;
     let state = common::state(&db.pool, common::config()).await;

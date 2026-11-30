@@ -16,6 +16,7 @@ import {
 
 /** What the dashboard always lends a plugin. */
 const host = {
+  publicUrl: 'https://rustrak.example.com',
   messages: {},
   navigate: () => {},
   can: () => false,
@@ -84,15 +85,19 @@ describe('usePluginPermissions', () => {
 });
 
 describe('publicUrl', () => {
-  it('is where anyone loads one of its public files, on this Rustrak', () => {
+  it("is where anyone loads one of its public files, on the server's PUBLIC_URL", () => {
+    // Not the dashboard's origin: it may be a host only the team can open.
     const original = globalThis.window;
     globalThis.window = {
-      location: { origin: 'https://rustrak.example.com' },
+      location: { origin: 'https://dashboard.example.com' },
     } as never;
     try {
-      expect(publicUrl({ pluginId: 'web-traffic' }, 'script.js')).toBe(
-        'https://rustrak.example.com/public/web-traffic/script.js',
-      );
+      expect(
+        publicUrl(
+          { pluginId: 'web-traffic', publicUrl: 'https://ingest.example.com' },
+          'script.js',
+        ),
+      ).toBe('https://ingest.example.com/public/web-traffic/script.js');
     } finally {
       globalThis.window = original;
     }

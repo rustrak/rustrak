@@ -23223,6 +23223,7 @@
           "repository",
           "icon",
           "logo",
+          "publicUrl",
           "readme",
           "database",
           "permissions",
@@ -23292,6 +23293,10 @@
               "format": "int32"
             },
             "description": "Projects it was turned on in one by one."
+          },
+          "publicUrl": {
+            "type": "string",
+            "description": "The address websites and SDKs reach this server at: `PUBLIC_URL`, the\none in every DSN. Its public files are served there, not on the\ndashboard's own origin."
           },
           "readme": {
             "type": "object",

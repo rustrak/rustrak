@@ -2518,6 +2518,7 @@ export const zPluginSummary = z.object({
     name: z.string(),
     permissions: z.array(zPermissionSpec),
     projects: z.array(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    publicUrl: z.string(),
     readme: z.record(z.string(), z.string()),
     repository: z.nullable(z.string()),
     settings: z.array(zSettingSpec),

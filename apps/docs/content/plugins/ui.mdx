@@ -144,4 +144,6 @@ Files in `src/public/` are served to anyone at `/public/<plugin>/<file>`, with a
 <script src="https://rustrak.example.com/public/my-plugin/track.js" data-key="<key>"></script>
 ```
 
+`publicUrl(ctx, file)` gives that address on `PUBLIC_URL`, the one in every DSN, also when the dashboard runs on a host of its own.
+
 Rustrak's CORS policy lets any origin call a plugin's public routes with the `X-Rustrak-Key` header.

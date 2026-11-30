@@ -201,6 +201,10 @@ pub struct PluginSummary {
     /// Its own logo (`logo.svg` in its package), shown instead of `icon`.
     #[cfg_attr(feature = "openapi", schema(required))]
     pub logo: Option<String>,
+    /// The address websites and SDKs reach this server at: `PUBLIC_URL`, the
+    /// one in every DSN. Its public files are served there, not on the
+    /// dashboard's own origin.
+    pub public_url: String,
     /// Its page in the catalog, Markdown, by language: English always.
     pub readme: BTreeMap<String, String>,
     /// Whether it keeps its own database.
@@ -240,6 +244,8 @@ pub struct PluginHost {
     /// for the engine or its epoch ticker.
     runtime: OnceLock<Arc<Runtime>>,
     dir: PathBuf,
+    /// [`crate::config::Config::base_url`], handed to every plugin's pages.
+    public_url: String,
     host_version: Version,
     installed: RwLock<HashMap<String, Arc<Installed>>>,
     /// Held by every change (install, uninstall, projects, settings) from
@@ -249,10 +255,11 @@ pub struct PluginHost {
 }
 
 impl PluginHost {
-    pub fn new(dir: PathBuf) -> Self {
+    pub fn new(dir: PathBuf, public_url: String) -> Self {
         Self {
             runtime: OnceLock::new(),
             dir,
+            public_url,
             host_version: super::host_version(),
             installed: RwLock::default(),
             writes: tokio::sync::Mutex::default(),
@@ -424,6 +431,7 @@ impl PluginHost {
                         .ui_files
                         .contains_key(LOGO)
                         .then(|| asset_url(&id, tag, LOGO)),
+                    public_url: self.public_url.clone(),
                     readme: installed.readme.clone(),
                     verified: installed.verified,
                     settings: installed.manifest.settings.clone(),
@@ -1168,7 +1176,7 @@ mod tests {
     #[test]
     fn the_runtime_starts_with_the_first_plugin_only() {
         let dir = tempfile::tempdir().unwrap();
-        let host = PluginHost::new(dir.path().into());
+        let host = PluginHost::new(dir.path().into(), String::new());
         assert!(host.runtime.get().is_none());
         host.runtime().unwrap();
         assert!(host.runtime.get().is_some());

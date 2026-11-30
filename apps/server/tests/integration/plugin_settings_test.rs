@@ -167,7 +167,8 @@ async fn settings_survive_a_restart() {
     );
     assert_eq!(status, StatusCode::OK);
 
-    let restarted = rustrak::plugins::host::PluginHost::new(config.plugins_dir.clone());
+    let restarted =
+        rustrak::plugins::host::PluginHost::new(config.plugins_dir.clone(), config.base_url());
     restarted.boot(&db.pool).await.unwrap();
     assert_eq!(
         restarted.get("hello").unwrap().settings(None)["greeting"],
