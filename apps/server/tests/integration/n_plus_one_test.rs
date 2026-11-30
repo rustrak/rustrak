@@ -675,7 +675,7 @@ async fn the_sentry_api_names_the_issue_type_as_sentry_does() {
     let token = crate::common::create_test_token(&s.db.pool).await;
     let request = test::TestRequest::get()
         .uri(&format!(
-            "/api/0/projects/rustrak/{}/issues/?query=issue.category:performance",
+            "/api/0/projects/rustrak/{}/issues/?query=issue.category:db_query",
             s.project.slug
         ))
         .insert_header(crate::common::bearer(&token))
@@ -685,7 +685,7 @@ async fn the_sentry_api_names_the_issue_type_as_sentry_does() {
     let body: Value = test::read_body_json(response).await;
     assert_eq!(body.as_array().unwrap().len(), 1, "{body}");
     assert_eq!(body[0]["issueType"], "performance_n_plus_one_db_queries");
-    assert_eq!(body[0]["issueCategory"], "performance");
+    assert_eq!(body[0]["issueCategory"], "db_query");
     assert_eq!(body[0]["title"], format!("N+1 Query: {AUTHOR_SHAPE}"));
 }
 

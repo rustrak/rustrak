@@ -210,6 +210,22 @@ fn a_span_without_a_start_adds_no_time() {
 }
 
 #[test]
+fn a_span_that_ends_before_it_starts_adds_no_time() {
+    let mut spans = Spans::with_view();
+    spans.query(POSTS, 4.0);
+    (1..=6).for_each(|i| {
+        spans.query(&author(i), 10.0);
+    });
+    let last = spans.spans.last_mut().unwrap();
+    last["start_timestamp"] = json!(last["timestamp"].as_f64().unwrap() + 1.0);
+
+    let problems = spans.detect();
+
+    assert_eq!(problems.len(), 1, "50 ms of well timed repeats");
+    assert!((problems[0].duration_ms - 50.0).abs() < 0.01);
+}
+
+#[test]
 fn repeats_under_different_parents_are_not_one_n_plus_one() {
     let mut spans = Spans::with_view();
     spans.query(POSTS, 4.0);
@@ -727,6 +743,31 @@ fn of_two_spans_with_one_id_the_first_is_the_parent() {
         problems[0].parent_span,
         "template.render_partial - posts/_post.html.erb"
     );
+}
+
+#[test]
+fn of_two_spans_with_one_id_the_first_gives_the_ancestry() {
+    // Each record renders a partial, whose first span has no parent: the
+    // walk puts them at the top, so the loop shares no span. A twin of each
+    // under the view must not lend them one.
+    let mut spans = Spans::with_view();
+    let mut twins = Vec::new();
+    for id in 1..=3 {
+        let partial = spans.add(VIEW, "template.render_partial", "posts/_post.html.erb", 0.0);
+        let first = spans.spans.last_mut().unwrap();
+        twins.push(first.clone());
+        first.as_object_mut().unwrap().remove("parent_span_id");
+        spans.add(&partial, "db.sql.active_record", &author(id), 10.0);
+        spans.add(
+            &partial,
+            "db.sql.active_record",
+            &ATTACHMENTS.replace("= 1", &format!("= {id}")),
+            10.0,
+        );
+    }
+    spans.spans.extend(twins);
+
+    assert_eq!(spans.detect(), vec![]);
 }
 
 #[test]

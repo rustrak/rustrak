@@ -193,7 +193,8 @@ impl Span {
                 .and_then(Value::as_str)
                 .map(str::to_string),
             start,
-            end: end.unwrap_or(start),
+            // A span that ends before it starts takes no time either.
+            end: end.unwrap_or(start).max(start),
             op,
             cached,
             redis,
@@ -388,8 +389,9 @@ struct Walk<'a> {
     trace: &'a Trace,
     steps: Vec<Step<'a>>,
     shapes: Vec<String>,
-    /// Span id to its parent's id, the root's children included.
-    parents: HashMap<&'a str, &'a str>,
+    /// Span id to its parent's id, the root's children included. `None` when
+    /// the first span of that id has no parent.
+    parents: HashMap<&'a str, Option<&'a str>>,
     /// Span id to the span, for a parent's evidence.
     by_id: HashMap<&'a str, &'a Span>,
 }
@@ -442,7 +444,7 @@ impl<'a> Walk<'a> {
             .spans
             .iter()
             .rev()
-            .filter_map(|s| Some((s.span_id.as_str(), s.parent_span_id.as_deref()?)))
+            .map(|s| (s.span_id.as_str(), s.parent_span_id.as_deref()))
             .collect();
         let by_id = trace
             .spans
@@ -858,7 +860,7 @@ fn common_parent<'a>(walk: &Walk<'a>, spans: &[&Step]) -> Option<&'a str> {
         let mut chain = Vec::with_capacity(MAX_PARENT_DEPTH);
         let mut current = step.span.span_id.as_str();
         for _ in 0..MAX_PARENT_DEPTH {
-            let Some(&parent) = walk.parents.get(current) else {
+            let Some(&Some(parent)) = walk.parents.get(current) else {
                 break;
             };
             chain.push(parent);

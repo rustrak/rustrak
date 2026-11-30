@@ -299,7 +299,10 @@ impl SentryIssue {
                 performance::ISSUE_TYPE => performance::SENTRY_ISSUE_TYPE.to_string(),
                 other => other.to_string(),
             },
-            issue_category: issue.issue_category.clone(),
+            issue_category: match issue.issue_category.as_str() {
+                performance::CATEGORY => performance::SENTRY_CATEGORY.to_string(),
+                other => other.to_string(),
+            },
             priority: issue.priority.clone(),
             count: issue.digested_event_count.to_string(),
             user_count,
@@ -389,7 +392,7 @@ fn parse_search(query: Option<&str>) -> AppResult<Search> {
             category = match value {
                 "error" => IssueCategory::Error,
                 "feedback" => IssueCategory::Feedback,
-                "performance" => IssueCategory::Performance,
+                performance::SENTRY_CATEGORY => IssueCategory::Performance,
                 other => {
                     return Err(AppError::Validation(format!(
                         "Error parsing search query: unsupported issue.category:{other}"

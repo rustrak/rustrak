@@ -47,6 +47,9 @@ pub const CATEGORY: &str = "performance";
 /// Sentry's slug for this issue type (`PerformanceNPlusOneGroupType`), what
 /// the Sentry-compatible API reports.
 pub const SENTRY_ISSUE_TYPE: &str = "performance_n_plus_one_db_queries";
+/// Sentry's category for this issue type (`GroupCategory.DB_QUERY`), which
+/// replaced `performance` there.
+pub const SENTRY_CATEGORY: &str = "db_query";
 /// The issue's title, before the query.
 pub const TITLE: &str = "N+1 Query";
 
