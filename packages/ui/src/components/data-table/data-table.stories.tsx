@@ -860,6 +860,40 @@ export const GroupLeavesWithItsLastLeaf: Story = {
   },
 };
 
+/** The columns fit before the first paint, without the observer's callback. */
+export const FitsBeforeTheFirstPaint: Story = {
+  beforeEach: () => {
+    const observer = window.ResizeObserver;
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    return () => {
+      window.ResizeObserver = observer;
+    };
+  },
+  render: () => <FitTable width={562} />,
+  play: async ({ canvasElement }) => {
+    await expect(headerOf(canvasElement, 'Events')).toBeUndefined();
+    await expect(headerOf(canvasElement, 'Users')).toBeDefined();
+  },
+};
+
+/**
+ * A table that fits draws no sideways scroll: the last column's resize
+ * handle stays inside the card instead of sitting astride its edge.
+ */
+export const FittedTableDoesNotScrollSideways: Story = {
+  render: () => <FitTable width={600} />,
+  play: async ({ canvasElement }) => {
+    await expect(headerOf(canvasElement, 'Users')).toBeDefined();
+    const scroller = canvasElement.querySelector('table')?.parentElement;
+    if (!scroller) throw new Error('no scroller');
+    await expect(scroller.scrollWidth).toBe(scroller.clientWidth);
+  },
+};
+
 /**
  * Widening an optional column past the fit must not drop that column: its
  * handle holds the focus, and the next key has to be able to undo the last.

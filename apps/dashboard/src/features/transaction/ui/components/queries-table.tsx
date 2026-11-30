@@ -7,13 +7,13 @@ import {
   DataTable,
   type DataTableQuery,
   EnvironmentIcon,
-  formatSpanDuration,
   QueryBar,
   type QueryField,
   useDataTable,
 } from '@rustrak/ui';
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 import { useStableFormatter } from '@/shared/ui/hooks/use-stable-formatter';
 
 const column = createDataTableColumnHelper<QueryStatsResponse>();
@@ -47,6 +47,7 @@ export function QueriesTable({
 }) {
   const t = useTranslations('performance.queries');
   const format = useStableFormatter();
+  const duration = useDuration();
 
   const columns = useMemo(() => {
     const figure = { align: 'end' as const };
@@ -105,7 +106,7 @@ export function QueriesTable({
         sortDescFirst: true,
         cell: ({ getValue }) => (
           <span className="text-fg-secondary tabular-nums">
-            {formatSpanDuration(getValue())}
+            {duration(getValue())}
           </span>
         ),
         meta: { label: t('columns.avg'), width: 92, mobile: true, ...figure },
@@ -116,7 +117,7 @@ export function QueriesTable({
         sortDescFirst: true,
         cell: ({ getValue }) => (
           <span className="text-fg-secondary tabular-nums">
-            {formatSpanDuration(getValue())}
+            {duration(getValue())}
           </span>
         ),
         meta: { label: t('columns.max'), width: 104, ...figure },
@@ -127,13 +128,13 @@ export function QueriesTable({
         enableSorting: false,
         cell: ({ getValue }) => (
           <span className="text-fg-secondary tabular-nums">
-            {formatSpanDuration(getValue())}
+            {duration(getValue())}
           </span>
         ),
         meta: { label: t('columns.total'), width: 136, ...figure },
       }),
     ]);
-  }, [t, format]);
+  }, [t, format, duration]);
 
   const fields = useMemo<QueryField[]>(
     () => [

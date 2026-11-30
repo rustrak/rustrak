@@ -1,7 +1,7 @@
 import type { QueryStatsResponse } from '@rustrak/client';
-import { formatSpanDuration } from '@rustrak/ui';
 import { useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/components/link';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 import { useStableFormatter } from '@/shared/ui/hooks/use-stable-formatter';
 
 /**
@@ -17,6 +17,7 @@ export function TopQueries({
 }) {
   const t = useTranslations('performance.overview.topQueries');
   const format = useStableFormatter();
+  const duration = useDuration();
   if (queries.length === 0) {
     return <p className="py-6 text-fg-muted text-meta">{t('empty')}</p>;
   }
@@ -47,7 +48,7 @@ export function TopQueries({
               })}
             </span>
             <span className="w-16 shrink-0 text-right text-fg-secondary text-meta tabular-nums">
-              {formatSpanDuration(query.total_ms)}
+              {duration(query.total_ms)}
             </span>
           </Link>
         </li>

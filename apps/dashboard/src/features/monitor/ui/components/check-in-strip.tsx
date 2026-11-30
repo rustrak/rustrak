@@ -2,8 +2,8 @@ import type { MonitorStatsBucket } from '@rustrak/client';
 import { cn, Tooltip } from '@rustrak/ui';
 import { useFormatter, useTranslations } from 'use-intl';
 import { checkInFill } from '@/features/monitor/lib/check-in-fill';
-import { formatRunDuration } from '@/features/monitor/lib/duration';
 import { tickStatus } from '@/features/monitor/lib/timeline';
+import { useRunDuration } from '@/features/monitor/ui/hooks/use-run-duration';
 
 const COUNTED = ['ok', 'error', 'timeout', 'missed', 'in_progress'] as const;
 
@@ -23,6 +23,7 @@ export function CheckInStrip({
   label: string;
 }) {
   const t = useTranslations('crons');
+  const runDuration = useRunDuration();
   const format = useFormatter();
   const width =
     buckets.length > 1
@@ -59,7 +60,7 @@ export function CheckInStrip({
                 <span className="text-fg-subtle">
                   {counts || t('timeline.noRuns')}
                   {bucket.avg_duration_ms !== null
-                    ? ` · ${t('timeline.avg', { duration: formatRunDuration(bucket.avg_duration_ms) })}`
+                    ? ` · ${t('timeline.avg', { duration: runDuration(bucket.avg_duration_ms) })}`
                     : null}
                 </span>
               </span>

@@ -1,5 +1,5 @@
 import type { QueryDetailResponse } from '@rustrak/client';
-import { Figure, FigureStrip, formatSpanDuration } from '@rustrak/ui';
+import { Figure, FigureStrip } from '@rustrak/ui';
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import {
@@ -8,6 +8,7 @@ import {
 } from '@/features/transaction/model/endpoints';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { Link } from '@/shared/ui/components/link';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 
 /*
  * The pieces of one query's page, laid out as an endpoint's: how much it
@@ -24,6 +25,7 @@ export function QueryFigures({
 }) {
   const t = useTranslations('performance.queries');
   const format = useFormatter();
+  const duration = useDuration();
   const figures: [string, ReactNode, ReactNode][] = [
     [
       t('columns.runs'),
@@ -36,10 +38,10 @@ export function QueryFigures({
     ],
     [
       t('columns.avg'),
-      formatSpanDuration(query.avg_ms),
-      t('p95', { time: formatSpanDuration(query.p95_ms) }),
+      duration(query.avg_ms),
+      t('p95', { time: duration(query.p95_ms) }),
     ],
-    [t('columns.total'), formatSpanDuration(query.total_ms), null],
+    [t('columns.total'), duration(query.total_ms), null],
   ];
   return (
     <FigureStrip className="grid-cols-1 sm:grid-cols-3">
@@ -62,6 +64,7 @@ export function QueryEndpoints({
 }) {
   const t = useTranslations('performance.queries');
   const format = useFormatter();
+  const duration = useDuration();
   if (query.transactions.length === 0) {
     return <p className="px-5 text-fg-subtle text-meta">{t('noEndpoints')}</p>;
   }
@@ -103,7 +106,7 @@ export function QueryEndpoints({
               {format.number(row.count, 'compact')}
             </td>
             <td className="px-5 py-2.5 text-right text-fg-secondary tabular-nums">
-              {formatSpanDuration(row.total_ms)}
+              {duration(row.total_ms)}
             </td>
           </tr>
         ))}
@@ -121,6 +124,7 @@ export function QuerySlowest({
   query: QueryDetailResponse;
 }) {
   const t = useTranslations('performance.queries');
+  const duration = useDuration();
   const relativeTime = useRelativeTime();
   return (
     <ul className="divide-y divide-border-divider border-border-divider border-t text-meta">
@@ -128,7 +132,7 @@ export function QuerySlowest({
         const body = (
           <>
             <span className="w-16 shrink-0 text-right font-mono text-fg text-mono-sm tabular-nums">
-              {formatSpanDuration(call.duration_ms)}
+              {duration(call.duration_ms)}
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span

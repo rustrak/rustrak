@@ -1,5 +1,4 @@
 import {
-  formatSpanDuration,
   SegmentedControl,
   SegmentedItem,
   Skeleton,
@@ -8,7 +7,7 @@ import {
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { agentQueries } from '@/features/agent-trace/api/queries';
 import { conversationHref } from '@/features/agent-trace/model/conversation';
 import {
@@ -21,6 +20,7 @@ import { SpanDetailPane } from '@/features/agent-trace/ui/components/span-detail
 import { searchOneOf, searchString } from '@/shared/lib/search-params';
 import { Link } from '@/shared/ui/components/link';
 import { PageLoading } from '@/shared/ui/components/page-loading';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
 
 export const Route = createFileRoute(
@@ -63,6 +63,8 @@ function AgentTraceDetailPage() {
   const view = Route.useSearch({ select: (search) => search.view });
   const tAgents = useTranslations('agents');
   const tCommon = useTranslations('common');
+  const locale = useLocale();
+  const duration = useDuration();
   const format = useFormatter();
   const navigate = Route.useNavigate();
   const spanParam = Route.useSearch({ select: (search) => search.span });
@@ -98,7 +100,7 @@ function AgentTraceDetailPage() {
   const facts: [string, ReactNode][] = [
     [
       tAgents('columns.duration'),
-      summary.duration == null ? '—' : formatSpanDuration(summary.duration),
+      summary.duration == null ? '—' : duration(summary.duration),
     ],
     [tAgents('columns.llmCalls'), format.number(summary.llmCallCount)],
     [tAgents('columns.tools'), format.number(summary.toolCallCount)],
@@ -208,6 +210,7 @@ function AgentTraceDetailPage() {
                 <AgentGraphView spans={spans} />
               ) : (
                 <Waterfall
+                  locale={locale}
                   unfinishedLabel={tCommon('unfinished')}
                   noSpansLabel={tCommon('noSpans')}
                   noSpansHint={tCommon('noSpansHint')}

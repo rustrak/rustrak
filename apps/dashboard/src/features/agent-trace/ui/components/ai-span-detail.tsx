@@ -1,11 +1,5 @@
 import type { SpanDetailResponse } from '@rustrak/client';
-import {
-  cn,
-  FactList,
-  formatSpanDuration,
-  Tag,
-  type TagTone,
-} from '@rustrak/ui';
+import { cn, FactList, Tag, type TagTone } from '@rustrak/ui';
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import {
@@ -17,6 +11,7 @@ import {
   type SpanAttributes,
   tokenBreakdown,
 } from '@/features/agent-trace/model/gen-ai';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 
 /** The four kinds of AI span, in the waterfall's colours. */
 const OPERATION_TONE: Record<string, TagTone> = {
@@ -122,6 +117,7 @@ export function AiSpanDetail({ span }: { span: SpanDetailResponse }) {
 
 function SpanHeader({ span }: { span: SpanDetailResponse }) {
   const failed = span.status != null && span.status !== 'ok';
+  const duration = useDuration();
   return (
     <header className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -140,7 +136,7 @@ function SpanHeader({ span }: { span: SpanDetailResponse }) {
         ) : null}
         {span.duration_ms != null ? (
           <span className="font-mono text-fg-subtle text-mono-sm tabular-nums">
-            {formatSpanDuration(span.duration_ms)}
+            {duration(span.duration_ms)}
           </span>
         ) : null}
       </div>

@@ -43,11 +43,12 @@ export function ScopeSegment({
   actions: MenuAction[];
 }) {
   // Its own box: an open menu puts focus guards beside its trigger, and the
-  // box keeps them from taking part in the bar's gap.
+  // box keeps them from taking part in the bar's gap. On a phone it starts
+  // at its content's width, so a short value never cuts a long one.
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-1 rounded-lg border bg-surface sm:max-w-48 sm:flex-none',
+        'flex min-w-0 flex-auto rounded-lg border bg-surface sm:max-w-48 sm:flex-none',
         active ? 'border-border-strong' : 'border-border-subtle',
       )}
     >

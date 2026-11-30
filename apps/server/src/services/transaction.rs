@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
+use futures_util::TryStreamExt;
 use sqlx::{QueryBuilder, Row};
 use uuid::Uuid;
 
 use crate::config::NPlusOneConfig;
-use crate::db::dialect::{in_list, json_list, like_pattern, push_in_list, since_utc};
+use crate::db::dialect::{epoch, in_list, json_list, like_pattern, push_in_list, since_utc};
 use crate::db::payload::Stored;
 use crate::db::DbPool;
 use crate::digest::performance::grouping_key;
@@ -939,9 +940,13 @@ impl TransactionService {
 
     /// The whole project over the filter's window, against the window of
     /// the same length just before it, and the window's trend.
-    // Reads every sample of both windows and sums them here, as
-    // group_timeseries does; aggregate in SQL if a project's window ever
-    // holds millions of transactions.
+    ///
+    /// Each sample comes back as three numbers and only its duration is
+    /// kept, which exact percentiles need: 8 bytes a transaction. Read as
+    /// rows of a time, a duration and a status, 4M transactions held 1 GB.
+    // Still one duration per transaction of both windows, and reading them
+    // is most of the time (1.9 s for 4M, the SQL alone 0.6 s): percentiles
+    // computed in the database bound both if a window outgrows that.
     pub async fn overview(
         pool: &DbPool,
         project_id: i32,
@@ -949,29 +954,37 @@ impl TransactionService {
     ) -> AppResult<TransactionOverviewResponse> {
         let hours = filter.period_hours;
         let sql = format!(
-            "SELECT timestamp, duration_ms, status FROM transactions \
+            "SELECT {}, duration_ms, CASE WHEN {FAILED} THEN 1 ELSE 0 END FROM transactions \
              WHERE project_id = $1 AND duration_ms IS NOT NULL \
                AND ($2 IS NULL OR {}) AND {} AND {}",
+            epoch("timestamp"),
             in_list("environment", 3),
             filter.kind.condition(),
             since_utc("timestamp", Some(hours * 2))
         );
         let environments = json_list(filter.environment.as_deref());
-        let rows: Vec<Sample> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+        let mut rows = sqlx::query_as::<_, (i64, f64, i32)>(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
             .bind(environments.as_deref())
             .bind(environments.as_deref())
-            .fetch_all(pool)
-            .await?;
+            .fetch(pool);
 
-        let now = Utc::now();
-        let start = now - chrono::Duration::hours(hours);
-        let (current, previous): (Vec<_>, Vec<_>) =
-            rows.into_iter().partition(|(at, ..)| *at >= start);
+        let now = Utc::now().timestamp();
+        let start = now - hours * 3600;
+        let mut trend = Trend::new(hours, now);
+        let mut previous = Window::default();
+        while let Some((at, duration, failed)) = rows.try_next().await? {
+            if at >= start {
+                trend.add(at, duration, failed == 1);
+            } else {
+                previous.add(duration, failed == 1);
+            }
+        }
+        let (series, current) = trend.finish();
         Ok(TransactionOverviewResponse {
-            series: series(&current, hours, now.timestamp()),
-            current: figures(&current),
-            previous: figures(&previous),
+            series,
+            current: current.figures(),
+            previous: previous.figures(),
         })
     }
 }
@@ -987,37 +1000,122 @@ pub(crate) fn series(
     period_hours: i64,
     now: i64,
 ) -> Vec<TransactionTimeseriesPoint> {
-    let interval = bucket_hours(period_hours) * 3600;
-    let align = |ts: i64| ts.div_euclid(interval) * interval;
-    let mut buckets: BTreeMap<i64, (Vec<f64>, i64)> = BTreeMap::new();
-    let mut at = align(now - period_hours * 3600);
-    while at <= align(now) {
-        buckets.insert(at, (Vec::new(), 0));
-        at += interval;
-    }
+    let mut trend = Trend::new(period_hours, now);
     for (timestamp, duration, status) in rows {
-        // A clock running ahead still counts, in the current bucket, as
-        // the stats count it.
-        let at = align(timestamp.timestamp().min(now));
-        if let Some((durations, failures)) = buckets.get_mut(&at) {
-            durations.push(*duration);
-            *failures += i64::from(is_failure(status.as_deref()));
+        trend.add(
+            timestamp.timestamp(),
+            *duration,
+            is_failure(status.as_deref()),
+        );
+    }
+    trend.points()
+}
+
+/// The durations and failures of some samples.
+#[derive(Default)]
+struct Window {
+    durations: Vec<f64>,
+    failures: i64,
+}
+
+impl Window {
+    fn add(&mut self, duration: f64, failed: bool) {
+        self.durations.push(duration);
+        self.failures += i64::from(failed);
+    }
+
+    fn sort(&mut self) {
+        self.durations.sort_by(f64::total_cmp);
+    }
+
+    fn figures(mut self) -> OverviewFigures {
+        self.sort();
+        let count = self.durations.len() as i64;
+        OverviewFigures {
+            count,
+            failure_rate: if count == 0 {
+                0.0
+            } else {
+                self.failures as f64 / count as f64
+            },
+            p50_ms: percentile_cont(&self.durations, 0.50),
+            p95_ms: percentile_cont(&self.durations, 0.95),
+        }
+    }
+}
+
+/// The samples of the last `period_hours` bucket by bucket, every bucket
+/// present.
+struct Trend {
+    interval: i64,
+    now: i64,
+    buckets: BTreeMap<i64, Window>,
+}
+
+impl Trend {
+    fn new(period_hours: i64, now: i64) -> Self {
+        let interval = bucket_hours(period_hours) * 3600;
+        let mut trend = Self {
+            interval,
+            now,
+            buckets: BTreeMap::new(),
+        };
+        let mut at = trend.align(now - period_hours * 3600);
+        while at <= trend.align(now) {
+            trend.buckets.insert(at, Window::default());
+            at += interval;
+        }
+        trend
+    }
+
+    fn align(&self, epoch: i64) -> i64 {
+        epoch.div_euclid(self.interval) * self.interval
+    }
+
+    /// A sample that ended at `epoch` seconds. A clock running ahead still
+    /// counts, in the current bucket, as the stats count it.
+    fn add(&mut self, epoch: i64, duration: f64, failed: bool) {
+        let at = self.align(epoch.min(self.now));
+        if let Some(window) = self.buckets.get_mut(&at) {
+            window.add(duration, failed);
         }
     }
 
-    buckets
-        .into_iter()
-        .map(|(at, (mut durations, failures))| {
-            durations.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-            TransactionTimeseriesPoint {
-                bucket: DateTime::from_timestamp(at, 0).unwrap_or_default(),
-                count: durations.len() as i64,
-                failures,
-                p50_ms: percentile_cont(&durations, 0.50),
-                p95_ms: percentile_cont(&durations, 0.95),
-            }
-        })
-        .collect()
+    /// The trend, oldest bucket first.
+    fn points(self) -> Vec<TransactionTimeseriesPoint> {
+        self.buckets
+            .into_iter()
+            .map(|(at, mut window)| point(at, &mut window))
+            .collect()
+    }
+
+    /// The trend, oldest bucket first, and all its samples.
+    fn finish(self) -> (Vec<TransactionTimeseriesPoint>, Window) {
+        let total = self.buckets.values().map(|w| w.durations.len()).sum();
+        let mut all = Window {
+            durations: Vec::with_capacity(total),
+            failures: 0,
+        };
+        let mut points = Vec::with_capacity(self.buckets.len());
+        for (at, mut window) in self.buckets {
+            points.push(point(at, &mut window));
+            all.failures += window.failures;
+            all.durations.append(&mut window.durations);
+        }
+        (points, all)
+    }
+}
+
+/// One bucket of a trend, its samples sorted.
+fn point(at: i64, window: &mut Window) -> TransactionTimeseriesPoint {
+    window.sort();
+    TransactionTimeseriesPoint {
+        bucket: DateTime::from_timestamp(at, 0).unwrap_or_default(),
+        count: window.durations.len() as i64,
+        failures: window.failures,
+        p50_ms: percentile_cont(&window.durations, 0.50),
+        p95_ms: percentile_cont(&window.durations, 0.95),
+    }
 }
 
 /// The latest calls a breakdown is read from: enough for a steady average,
@@ -1062,26 +1160,6 @@ fn covered(intervals: impl Iterator<Item = (i64, i64)>) -> i64 {
         }
     }
     total + current.map_or(0, |(s, e)| e - s)
-}
-
-/// The figures of a window's samples.
-fn figures(rows: &[Sample]) -> OverviewFigures {
-    let mut durations: Vec<f64> = rows.iter().map(|(_, d, _)| *d).collect();
-    durations.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let failures = rows
-        .iter()
-        .filter(|(.., s)| is_failure(s.as_deref()))
-        .count();
-    OverviewFigures {
-        count: rows.len() as i64,
-        failure_rate: if rows.is_empty() {
-            0.0
-        } else {
-            failures as f64 / rows.len() as f64
-        },
-        p50_ms: percentile_cont(&durations, 0.50),
-        p95_ms: percentile_cont(&durations, 0.95),
-    }
 }
 
 /// Which transactions a read counts: all of them, the web requests a
@@ -1130,6 +1208,9 @@ fn is_failure(status: Option<&str>) -> bool {
 
 /// How many samples failed, as an aggregate.
 const FAILS: &str = "SUM(CASE WHEN status IS NOT NULL AND status NOT IN ('ok', 'cancelled', 'unknown') THEN 1 ELSE 0 END)";
+
+/// Whether a sample failed, as a condition.
+const FAILED: &str = "status IS NOT NULL AND status NOT IN ('ok', 'cancelled', 'unknown')";
 
 /// How the endpoints are ranked.
 #[derive(Debug, Default, Clone, Copy, serde::Deserialize, PartialEq, Eq, schemars::JsonSchema)]

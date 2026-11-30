@@ -57,6 +57,7 @@ watching that test, and only that test, go red.
 | Jobs narrows the performance figures and endpoints, after a reload too | `telemetry` | The kind not sent to one of the two reads |
 | The Queries tab groups a query run with other values, keeps the tab after a reload and opens where it runs | `telemetry` | The tab not read back from the URL, or a row opening the wrong query |
 | The overview lists the queries that take the most time, and one opens its page | `telemetry` | The panel reading nothing, or a row opening the wrong query |
+| The overview shows its four figures whole | `telemetry` | The queries panel under them taking their height, the values cut off |
 | The Queries tab ranks by the slowest run when the address asks for it | `telemetry` | The sort dropped before it reaches the API |
 | Logs can be searched by message | `telemetry` | The search ignored |
 | Logs narrowed to one environment stay narrowed after a reload, and a line opens in place with its attributes | `telemetry` | The environment not sent to the API |
@@ -76,6 +77,7 @@ watching that test, and only that test, go red.
 | An invited member sets a password and is signed in | `team` | Accepting that does not sign in |
 | On a phone, the tab bar reaches an issue | `mobile` | The tab pointing elsewhere |
 | On a phone, a settings header keeps its title whole | `mobile` | Actions crushing the title to an ellipsis (#579) |
+| On a phone, a scope filter shows its whole name | `mobile` | Filters in equal shares, cutting "Environment" beside "14d" |
 
 Not here, on purpose: validation messages, formatting, a component's states,
 every filter and every column. Those are Vitest's (`src/**/*.test.ts`) or the
