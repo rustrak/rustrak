@@ -1,5 +1,12 @@
 # docs
 
+## 0.19.5
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rustrak/ui@0.36.1
+
 ## 0.19.4
 
 ### Patch Changes
