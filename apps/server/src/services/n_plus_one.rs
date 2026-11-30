@@ -36,6 +36,11 @@
 //!   (Sentry looks the parent up among the child spans and never finds the
 //!   root, which leaves background jobs out).
 //! - A cycle's count is the number of records it ran for.
+//! - The span that breaks a cycle may start the next one, and the spans a
+//!   cycle reported do not: Sentry misses a loop that starts at the break,
+//!   and can report the same spans in two cycles.
+//! - A cycle's parent is looked for among all the ancestors of each span,
+//!   so a loop entered one level down still has one.
 //! - A cycle around a plain N+1 the repeats pass found is not reported
 //!   again: its spans count once. Sentry's two detectors each report it.
 //! - Cached queries are skipped by both passes, not only the first.
@@ -152,7 +157,9 @@ impl Span {
                 .and_then(crate::protocol::timestamp_from_value)
                 .map(|t| t.timestamp_micros() as f64 / 1_000_000.0)
         };
-        let start = at("start_timestamp").unwrap_or(0.0);
+        let end = at("timestamp");
+        // Without a start the span is placed at its end and takes no time.
+        let start = at("start_timestamp").or(end).unwrap_or(0.0);
         let attribute = |key: &str| {
             ["data", "tags"]
                 .iter()
@@ -186,7 +193,7 @@ impl Span {
                 .and_then(Value::as_str)
                 .map(str::to_string),
             start,
-            end: at("timestamp").unwrap_or(start),
+            end: end.unwrap_or(start),
             op,
             cached,
             redis,
@@ -205,7 +212,8 @@ impl Span {
 /// The keys of a cache span, a string or a list of them, each with the
 /// values that change from one record to the next written `?`: a UUID, and
 /// any word holding a digit (an id, a version, a digest). The same shape
-/// repeated, as a multi-key read of several records gives, counts once.
+/// repeated, as a multi-key read of several records gives, counts once,
+/// wherever it comes in the list.
 fn cache_key_shape(keys: &Value) -> Option<String> {
     let keys: Vec<&str> = match keys {
         Value::String(key) => vec![key.as_str()],
@@ -213,6 +221,7 @@ fn cache_key_shape(keys: &Value) -> Option<String> {
         _ => return None,
     };
     let mut shapes: Vec<String> = keys.into_iter().map(key_shape).collect();
+    shapes.sort_unstable();
     shapes.dedup();
     let shape = shapes.join(", ");
     (!shape.is_empty()).then_some(shape)
@@ -327,13 +336,16 @@ pub fn detect(trace: &Trace, config: &NPlusOneConfig) -> Vec<Problem> {
     // One per fingerprint: the same loop met twice under the same kind of
     // parent is one N+1, described by its slowest run.
     let mut merged: Vec<Problem> = Vec::new();
+    let mut slowest: Vec<f64> = Vec::new();
     for mut problem in found {
         match merged
-            .iter_mut()
-            .find(|p| p.fingerprint == problem.fingerprint)
+            .iter()
+            .position(|p| p.fingerprint == problem.fingerprint)
         {
-            Some(existing) => {
-                if problem.duration_ms > existing.duration_ms {
+            Some(i) => {
+                let existing = &mut merged[i];
+                if problem.duration_ms > slowest[i] {
+                    slowest[i] = problem.duration_ms;
                     std::mem::swap(existing, &mut problem);
                 }
                 existing.repeats += problem.repeats;
@@ -341,7 +353,10 @@ pub fn detect(trace: &Trace, config: &NPlusOneConfig) -> Vec<Problem> {
                 existing.offender_span_ids.extend(problem.offender_span_ids);
                 existing.cause_span_ids.extend(problem.cause_span_ids);
             }
-            None => merged.push(problem),
+            None => {
+                slowest.push(problem.duration_ms);
+                merged.push(problem);
+            }
         }
     }
     // Spans are timed to the microsecond, in float seconds.
@@ -422,14 +437,17 @@ impl<'a> Walk<'a> {
                 connection,
             });
         }
+        // Reversed: of two spans with one id the first wins, as in the walk.
         let parents = trace
             .spans
             .iter()
+            .rev()
             .filter_map(|s| Some((s.span_id.as_str(), s.parent_span_id.as_deref()?)))
             .collect();
         let by_id = trace
             .spans
             .iter()
+            .rev()
             .map(|s| (s.span_id.as_str(), s))
             .collect();
         Self {
@@ -564,10 +582,16 @@ fn walk_order(spans: &[Span]) -> Vec<usize> {
 /// Time covered by `spans`, overlaps counted once (Sentry's
 /// `total_span_time`), in milliseconds.
 fn covered_ms<'a>(spans: impl IntoIterator<Item = &'a Span>) -> f64 {
-    let mut ranges: Vec<(f64, f64)> = spans.into_iter().map(|s| (s.start, s.end)).collect();
-    ranges.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut total = 0.0;
-    let mut current: Option<(f64, f64)> = None;
+    // In whole microseconds, what spans are timed in: a difference of float
+    // seconds would put a run of exactly the threshold just under it.
+    let micros = |seconds: f64| (seconds * 1_000_000.0).round() as i64;
+    let mut ranges: Vec<(i64, i64)> = spans
+        .into_iter()
+        .map(|s| (micros(s.start), micros(s.end)))
+        .collect();
+    ranges.sort_unstable();
+    let mut total = 0;
+    let mut current: Option<(i64, i64)> = None;
     for (start, end) in ranges {
         current = match current {
             Some((lo, hi)) if start <= hi => Some((lo, hi.max(end))),
@@ -581,7 +605,7 @@ fn covered_ms<'a>(spans: impl IntoIterator<Item = &'a Span>) -> f64 {
     if let Some((lo, hi)) = current {
         total += hi - lo;
     }
-    total * 1000.0
+    total as f64 / 1000.0
 }
 
 /// The plain N+1 pass: Sentry's `NPlusOneDBSpanDetector`.
@@ -699,17 +723,21 @@ fn cycles(walk: &Walk, config: &NPlusOneConfig) -> Vec<Problem> {
                 *at = (*at + 1) % pattern.len();
                 continue;
             }
-            if let Some(problem) = cycle_problem(walk, config, pattern, spans) {
-                found.push(problem);
-            }
-            // The last full pattern may start the next cycle.
-            let context = spans.len().saturating_sub(pattern.len());
+            // The last full pattern may start the next cycle, with this
+            // span: Sentry only remembers it, and misses a loop that
+            // starts right there. Spans just reported are left out, to
+            // count once.
+            let context = match cycle_problem(walk, config, pattern, spans) {
+                Some(problem) => {
+                    let reported = problem.offender_span_ids.len();
+                    found.push(problem);
+                    reported
+                }
+                None => spans.len().saturating_sub(pattern.len()),
+            };
             recent.clear();
-            for s in spans[context..].iter().copied().chain([step]) {
-                remember(&mut recent, s);
-            }
+            recent.extend(&spans[context..]);
             following = None;
-            continue;
         }
 
         if recent.len() <= 1 || step.key.is_none() {
@@ -820,8 +848,9 @@ fn cycle_problem(
 }
 
 /// The nearest span every one of `spans` descends from within
-/// [`MAX_PARENT_DEPTH`] levels (Sentry's `_find_common_parent_span`). The
-/// transaction's root counts.
+/// [`MAX_PARENT_DEPTH`] levels (Sentry's `_find_common_parent_span`, which
+/// stops a span's chain at the first parent already shared and so loses the
+/// ones above it). The transaction's root counts.
 fn common_parent<'a>(walk: &Walk<'a>, spans: &[&Step]) -> Option<&'a str> {
     let mut common: Vec<&str> = Vec::new();
     let mut latest: Vec<&str> = Vec::new();
@@ -833,9 +862,6 @@ fn common_parent<'a>(walk: &Walk<'a>, spans: &[&Step]) -> Option<&'a str> {
                 break;
             };
             chain.push(parent);
-            if common.contains(&parent) {
-                break;
-            }
             current = parent;
         }
         common = if n == 0 {

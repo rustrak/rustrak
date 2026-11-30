@@ -187,6 +187,16 @@ fn n_plus_one_thresholds_are_kept_where_they_mean_something() {
     assert_eq!(config.max_events_per_hour, 0);
 }
 
+/// `NaN` would turn the duration threshold off and `inf` make it unreachable.
+#[test]
+fn an_n_plus_one_duration_that_is_not_finite_is_refused() {
+    let mut env = EnvGuard::new();
+    for value in ["NaN", "inf"] {
+        env.set("RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS", value);
+        assert!(NPlusOneConfig::from_env().is_err(), "{value}");
+    }
+}
+
 #[test]
 fn test_rate_limit_config_zero_values() {
     let mut env = EnvGuard::new();

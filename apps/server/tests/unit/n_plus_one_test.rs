@@ -186,6 +186,30 @@ fn repeats_that_take_too_little_time_are_not_an_n_plus_one() {
 }
 
 #[test]
+fn repeats_that_take_the_threshold_exactly_are_an_n_plus_one() {
+    let mut spans = Spans::with_view();
+    spans.query(POSTS, 4.0);
+    (1..=5).for_each(|i| {
+        spans.query(&author(i), 10.0);
+    });
+    assert_eq!(spans.detect().len(), 1);
+}
+
+#[test]
+fn a_span_without_a_start_adds_no_time() {
+    let mut spans = Spans::with_view();
+    for id in 1..=3 {
+        spans.query(&author(id), 2.0);
+        spans.query(&ATTACHMENTS.replace("= 1", &format!("= {id}")), 2.0);
+    }
+    spans.spans[1]
+        .as_object_mut()
+        .unwrap()
+        .remove("start_timestamp");
+    assert_eq!(spans.detect(), vec![], "10 ms of timed queries");
+}
+
+#[test]
 fn repeats_under_different_parents_are_not_one_n_plus_one() {
     let mut spans = Spans::with_view();
     spans.query(POSTS, 4.0);
@@ -364,6 +388,24 @@ fn a_multi_key_read_is_one_shape_whatever_the_record_count() {
 }
 
 #[test]
+fn a_multi_key_read_of_two_kinds_of_entry_is_one_shape_too() {
+    let mut spans = Spans::with_view();
+    spans.query(POSTS, 4.0);
+    for n in [1, 2, 3] {
+        let keys: Vec<String> = (0..n)
+            .flat_map(|i| {
+                [
+                    format!("author/{}", n * 10 + i),
+                    format!("post/{}", n * 10 + i),
+                ]
+            })
+            .collect();
+        spans.cache_read(json!(keys), 20.0, 8.0);
+    }
+    assert_eq!(spans.detect().len(), 1);
+}
+
+#[test]
 fn cache_reads_without_a_key_are_told_apart_by_their_op_alone() {
     // What Sentry does for every span that is not a query.
     let mut spans = Spans::with_view();
@@ -446,6 +488,76 @@ fn a_loop_run_too_few_times_is_not_an_n_plus_one() {
     spans.query(POSTS, 4.0);
     image_loop(&mut spans, 2, 20.0);
     assert_eq!(spans.detect(), vec![]);
+}
+
+#[test]
+fn a_loop_right_after_a_run_that_did_not_repeat_is_reported() {
+    // A, B, X, A, B, A, B, A, B: the first A after X looks like A, B, X
+    // coming round again, until the second A.
+    let mut spans = Spans::with_view();
+    let pair = |spans: &mut Spans, id: u32| {
+        spans.query(&author(id), 10.0);
+        spans.query(&ATTACHMENTS.replace("= 1", &format!("= {id}")), 10.0);
+    };
+    pair(&mut spans, 1);
+    spans.add(VIEW, "http.client", "GET https://example.com/rates", 10.0);
+    (2..=4).for_each(|id| pair(&mut spans, id));
+
+    let problems = spans.detect();
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].repeats, 3);
+    assert_eq!(problems[0].pattern.len(), 2);
+    assert!((problems[0].duration_ms - 60.0).abs() < 0.01);
+}
+
+#[test]
+fn a_loop_followed_again_after_a_break_counts_each_span_once() {
+    // (A, B) three times, a stray B, then (A, B, B) three times.
+    let mut spans = Spans::with_view();
+    let a = |spans: &mut Spans, id: u32| spans.query(&author(id), 10.0);
+    let b = |spans: &mut Spans, id: u32| {
+        spans.query(&ATTACHMENTS.replace("= 1", &format!("= {id}")), 10.0)
+    };
+    for id in 1..=3 {
+        a(&mut spans, id);
+        b(&mut spans, id);
+    }
+    b(&mut spans, 4);
+    for id in 5..=7 {
+        a(&mut spans, id);
+        b(&mut spans, id);
+        b(&mut spans, id);
+    }
+
+    let problems = spans.detect();
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    let offenders = &problems[0].offender_span_ids;
+    let unique: std::collections::HashSet<&String> = offenders.iter().collect();
+    assert_eq!(unique.len(), offenders.len());
+    assert_eq!(problems[0].repeats, 6);
+    assert!((problems[0].duration_ms - 150.0).abs() < 0.01);
+}
+
+#[test]
+fn a_loop_entered_one_level_down_is_reported_under_the_shared_parent() {
+    let mut spans = Spans::with_view();
+    let partial = spans.add(VIEW, "template.render_partial", "posts/_post.html.erb", 0.0);
+    for (id, parent) in [(1, partial.as_str()), (2, VIEW), (3, VIEW)] {
+        spans.add(parent, "db.sql.active_record", &author(id), 10.0);
+        spans.add(
+            parent,
+            "db.sql.active_record",
+            &ATTACHMENTS.replace("= 1", &format!("= {id}")),
+            10.0,
+        );
+    }
+
+    let problems = spans.detect();
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].parent_span_id, VIEW);
 }
 
 #[test]
@@ -579,6 +691,41 @@ fn queries_straight_under_the_transaction_group_by_its_name() {
     assert_ne!(
         spans.fingerprint_in("FeedJob"),
         spans.fingerprint_in("DigestJob")
+    );
+}
+
+#[test]
+fn a_query_repeated_in_several_places_is_described_by_its_slowest_run() {
+    let mut spans = Spans::with_view();
+    let mut partials = Vec::new();
+    for ms in [12.0, 14.0, 20.0] {
+        let partial = spans.add(VIEW, "template.render_partial", "posts/_post.html.erb", 0.0);
+        spans.add(&partial, "db.sql.active_record", POSTS, 4.0);
+        (1..=5).for_each(|i| {
+            spans.add(&partial, "db.sql.active_record", &author(i), ms);
+        });
+        partials.push(partial);
+    }
+
+    let problems = spans.detect();
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].parent_span_id, partials[2]);
+    assert!((problems[0].duration_ms - 230.0).abs() < 0.01);
+}
+
+#[test]
+fn of_two_spans_with_one_id_the_first_is_the_parent() {
+    let mut spans = partial_n_plus_one("posts/_post.html.erb", POSTS);
+    let mut twin = spans.spans[1].clone();
+    twin["description"] = json!("feed/_entry.html.erb");
+    spans.spans.push(twin);
+
+    let problems = spans.detect();
+
+    assert_eq!(
+        problems[0].parent_span,
+        "template.render_partial - posts/_post.html.erb"
     );
 }
 

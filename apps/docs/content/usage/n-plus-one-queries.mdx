@@ -38,7 +38,7 @@ Issues group as Sentry's do, by where the queries run and what they are, not by 
 
 An issue's title is **N+1 Query** and the query's shape; its culprit is the transaction of its latest occurrence.
 
-Performance issues are a category of their own: the error list, its counts and the project overview leave them out.
+Performance issues are a category of their own: the error list, its counts and the project overview leave them out. Their occurrences are stored events all the same, and count in the project's total of stored events.
 
 Each occurrence is an event of the issue. Its `occurrence.evidence` holds:
 

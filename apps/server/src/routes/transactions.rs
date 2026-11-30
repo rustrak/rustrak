@@ -267,13 +267,14 @@ pub async fn get_transaction_spans(
     responses(
         (status = 200, description = "The transaction's N+1 queries, the slowest first", body = inline(Vec<crate::models::TransactionPerformanceIssue>)),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "No permission to read performance data", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
 ))]
 /// Lists the N+1 queries of a transaction, with the spans they repeat and
-/// the performance issue each one is grouped in. Empty when N+1 detection is
-/// turned off.
+/// the performance issue each one is grouped in, when there is one. Empty
+/// when N+1 detection is turned off.
 pub async fn get_transaction_performance_issues(
     pool: web::Data<DbPool>,
     config: web::Data<Config>,

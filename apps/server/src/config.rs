@@ -298,6 +298,16 @@ impl Default for NPlusOneConfig {
 impl NPlusOneConfig {
     pub fn from_env() -> Result<Self, ConfigError> {
         let defaults = Self::default();
+        const MIN_DURATION_MS: &str = "RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS";
+        let min_duration_ms = env_number(MIN_DURATION_MS, defaults.min_duration_ms)?;
+        // `NaN` and `inf` parse: one would turn the threshold off, the other
+        // put it out of reach.
+        if !min_duration_ms.is_finite() {
+            return Err(ConfigError::InvalidNumber {
+                name: MIN_DURATION_MS.to_string(),
+                value: min_duration_ms.to_string(),
+            });
+        }
         Ok(Self {
             enabled: env_bool("RUSTRAK_N_PLUS_ONE_DETECTION", defaults.enabled)?,
             // Below two nothing repeats.
@@ -307,11 +317,7 @@ impl NPlusOneConfig {
                 defaults.min_cycle_repeats,
             )?
             .max(2),
-            min_duration_ms: env_number(
-                "RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS",
-                defaults.min_duration_ms,
-            )?
-            .max(0.0),
+            min_duration_ms: min_duration_ms.max(0.0),
             max_events_per_hour: env_number(
                 "RUSTRAK_N_PLUS_ONE_MAX_EVENTS_PER_HOUR",
                 defaults.max_events_per_hour,

@@ -3147,8 +3147,8 @@ export class Transactions extends HeyApiClient {
     
     /**
      * Lists the N+1 queries of a transaction, with the spans they repeat and
-     * the performance issue each one is grouped in. Empty when N+1 detection is
-     * turned off.
+     * the performance issue each one is grouped in, when there is one. Empty
+     * when N+1 detection is turned off.
      */
     public getPerformanceIssues<ThrowOnError extends boolean = false>(options: Options<TransactionsGetPerformanceIssuesData, ThrowOnError>): RequestResult<TransactionsGetPerformanceIssuesResponses, TransactionsGetPerformanceIssuesErrors, ThrowOnError> {
         return (options.client ?? this.client).get<TransactionsGetPerformanceIssuesResponses, TransactionsGetPerformanceIssuesErrors, ThrowOnError>({

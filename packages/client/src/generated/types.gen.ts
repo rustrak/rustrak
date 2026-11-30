@@ -10955,6 +10955,10 @@ export type TransactionsGetPerformanceIssuesErrors = {
      */
     401: ErrorResponse;
     /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;

@@ -14078,7 +14078,7 @@
         "tags": [
           "Transactions"
         ],
-        "summary": "Lists the N+1 queries of a transaction, with the spans they repeat and\nthe performance issue each one is grouped in. Empty when N+1 detection is\nturned off.",
+        "summary": "Lists the N+1 queries of a transaction, with the spans they repeat and\nthe performance issue each one is grouped in, when there is one. Empty\nwhen N+1 detection is turned off.",
         "operationId": "transactions.getPerformanceIssues",
         "parameters": [
           {
@@ -14139,6 +14139,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No permission to read performance data",
             "content": {
               "application/json": {
                 "schema": {

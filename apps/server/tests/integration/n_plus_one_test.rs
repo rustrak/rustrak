@@ -357,6 +357,32 @@ async fn an_occurrence_does_not_count_against_the_event_quota() {
 }
 
 #[actix_web::test]
+async fn an_occurrence_counts_among_the_projects_stored_events() {
+    let s = setup().await;
+    let counted = || async {
+        sqlx::query_as::<_, (i32, i32)>(
+            "SELECT stored_event_count, digested_event_count FROM projects WHERE id = $1",
+        )
+        .bind(s.project.id)
+        .fetch_one(&s.db.pool)
+        .await
+        .unwrap()
+    };
+    let error = json!({ "event_id": new_id(), "message": "boom" });
+    post_to(&s, "store", error.to_string()).await;
+    wait_for_events(&s, 1).await;
+    send(&s, &new_id(), &transaction("PostsController#index", 6)).await;
+    let rows = wait_for_events(&s, 2).await;
+    assert_eq!(counted().await, (2, 2));
+
+    // Deleting the issue takes its own event off, and leaves the error's.
+    IssueService::delete(&s.db.pool, rows[1].id, &s.state.processors.errors)
+        .await
+        .unwrap();
+    assert_eq!(counted().await, (1, 1));
+}
+
+#[actix_web::test]
 async fn a_transaction_without_an_n_plus_one_makes_no_issue() {
     let s = setup().await;
     send(&s, &new_id(), &transaction("PostsController#index", 4)).await;

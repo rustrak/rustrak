@@ -375,7 +375,9 @@ async fn write_batch(
     }
 
     // The quota, decided once for the batch in batch order. An N+1
-    // occurrence is admitted without a count, as its transaction was.
+    // occurrence is admitted without a count, as its transaction was. It is
+    // still a stored event of its project, which gives it back when the
+    // issue or the event goes.
     let mut quota = None;
     let mut admitted = Vec::new();
     if !fresh.is_empty() {
@@ -390,6 +392,9 @@ async fn write_batch(
         .into_iter();
         for &i in &fresh {
             let scope = if batch[i].performance {
+                if let Some(row) = rows.projects.get_mut(&batch[i].r.project_id) {
+                    row.admitted += 1;
+                }
                 None
             } else {
                 scopes.next().flatten()

@@ -385,7 +385,7 @@ RUSTRAK_ALERTS_ALLOW_PRIVATE_NETWORKS=on
 | `RUSTRAK_N_PLUS_ONE_MIN_REPEATS` | `5` | Times one query must run in a row (Sentry's `count_threshold`) |
 | `RUSTRAK_N_PLUS_ONE_MIN_CYCLE_REPEATS` | `3` | Times a loop of several queries must run (Sentry's `minimum_occurrences_of_pattern`) |
 | `RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS` | `50` | Time the repeated spans must take together, in milliseconds (Sentry's `duration_threshold`) |
-| `RUSTRAK_N_PLUS_ONE_MAX_EVENTS_PER_HOUR` | `60` | Occurrences stored per issue and hour. `0` stores them all |
+| `RUSTRAK_N_PLUS_ONE_MAX_EVENTS_PER_HOUR` | `60` | Occurrences stored per issue and hour. `0` removes the cap |
 
 The defaults are Sentry's. A small app with fast queries may want a lower `RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS`: a loop of twenty 1 ms queries is an N+1 that 50 ms never reports. The occurrences stored do not count against the [rate limits](#rate-limiting). See [N+1 queries](/usage/n-plus-one-queries).
 
