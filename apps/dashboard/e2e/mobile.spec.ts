@@ -46,3 +46,22 @@ test('on a phone, a settings header keeps its title whole', async ({
   const a = await action.boundingBox();
   expect(a!.y).toBeGreaterThanOrEqual(t!.y + t!.height);
 });
+
+// A scope bar's filters took equal shares of the row: "Environment" was cut
+// to give "14d" room it did not use.
+test('on a phone, a scope filter shows its whole name', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await page.goto(`/projects/${project.id}`);
+  const name = page
+    .getByRole('button', { name: 'Environment' })
+    .getByText('Environment');
+  // Polled: right after it shows, the name can still measure 0 wide.
+  await expect
+    .poll(() =>
+      name.evaluate((n) => n.clientWidth > 0 && n.scrollWidth <= n.clientWidth),
+    )
+    .toBe(true);
+});
