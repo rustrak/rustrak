@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.4
+
+### Patch Changes
+
+- [#663](https://github.com/rustrak/rustrak/pull/663) [`e833a03`](https://github.com/rustrak/rustrak/commit/e833a0354ca3784a4d95090fea818fa2c9503067) Thanks [@lutek](https://github.com/lutek)! - Document that the MCP server is on `DASHBOARD_URL` when it is set, list every path the `rustrak-ui` image proxies, and note the MCP address in Upgrading.
+- Updated dependencies []:
+  - @rustrak/ui@0.36.0
+
 ## 0.19.3
 
 ### Patch Changes
