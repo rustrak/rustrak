@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.4
+
+### Patch Changes
+
+- [`ff901bd`](https://github.com/rustrak/rustrak/commit/ff901bd809acbe8fa49ab20bcf99effb246c72d3) Thanks [@AbianS](https://github.com/AbianS)! - Docs pages link with their trailing slash so search engines keep the canonical URL, a rewritten Cloudflare Access page, and updated MCP, alerts, language and upgrading pages.
+- Updated dependencies []:
+  - @rustrak/ui@0.36.0
+
 ## 0.19.3
 
 ### Patch Changes
