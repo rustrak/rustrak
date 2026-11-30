@@ -17,6 +17,6 @@ export const getStaticPaths = (async () =>
 
 export const GET: APIRoute<{ page: DocPage }> = ({ props: { page } }) =>
   new Response(
-    `---\nurl: ${SITE}/${slugOf(page)}\n---\n\n${docMarkdown(page)}\n`,
+    `---\nurl: ${SITE}/${slugOf(page)}/\n---\n\n${docMarkdown(page)}\n`,
     { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } },
   );

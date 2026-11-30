@@ -31,7 +31,7 @@ export const GET: APIRoute = async ({ site }) => {
   const comparisons = COMPETITORS.map((c) => url(`/vs/${c.slug}`));
   const docs = PAGES.map((page) => url(`/${page.slug}`));
   return new Response(
-    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...pages.map((path) => url(path)), ...docs, ...comparisons, ...posts, ...releases].join('')}</urlset>`,
+    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...new Set([...pages.map((path) => url(path)), ...docs, ...comparisons, ...posts, ...releases])].join('')}</urlset>`,
     { headers: { 'Content-Type': 'application/xml' } },
   );
 };

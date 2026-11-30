@@ -16,12 +16,22 @@ export const fixHref = (html, site) => {
     `href="((?:${origin})?/(?!/)[^"#?]*)([?#][^"]*)?"`,
     'g',
   );
-  return html.replace(link, (all, p, rest = '') =>
-    p.endsWith('/') || path.posix.basename(p).includes('.')
-      ? all
-      : `href="${p}/${rest}"`,
-  );
+  return html.replace(link, (_, p, rest = '') => `href="${slashed(p)}${rest}"`);
 };
+
+const slashed = (p) =>
+  p.endsWith('/') || path.posix.basename(p).includes('.') ? p : `${p}/`;
+
+/**
+ * The same for the Markdown versions (`/x.md`, `llms-full.txt`), whose site
+ * links also become absolute so they work away from the site. An unslashed
+ * one is a redirect Google may pick as the canonical over the page's own.
+ */
+export const absoluteLinks = (markdown, site) =>
+  markdown.replace(
+    /\]\((\/(?!\/)[^)\s#?]*)/g,
+    (_, p) => `](${new URL(site).origin}${slashed(p)}`,
+  );
 
 /**
  * A feed item's `<guid>`, which `@astrojs/rss` takes from its link. The feeds
