@@ -1129,8 +1129,9 @@ export class AlertChannels extends HeyApiClient {
     /**
      * Lists the channels alerts can go through.
      *
-     * `integrations:read` sees their credentials masked, `integrations:update` in
-     * full. Holding an alert-rules permission on any project is enough for the
+     * `integrations:read` sees their credentials masked, `integrations:update`
+     * everything but the secrets (passwords, tokens, signing secrets, header
+     * values), which no response returns. Holding an alert-rules permission on any project is enough for the
      * rest, without them: choosing where a rule notifies takes a channel's name,
      * not its secrets.
      */

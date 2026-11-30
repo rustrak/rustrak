@@ -3018,7 +3018,7 @@
           "Alert Channels"
         ],
         "summary": "Lists the channels alerts can go through.",
-        "description": "`integrations:read` sees their credentials masked, `integrations:update` in\nfull. Holding an alert-rules permission on any project is enough for the\nrest, without them: choosing where a rule notifies takes a channel's name,\nnot its secrets.",
+        "description": "`integrations:read` sees their credentials masked, `integrations:update`\neverything but the secrets (passwords, tokens, signing secrets, header\nvalues), which no response returns. Holding an alert-rules permission on any project is enough for the\nrest, without them: choosing where a rule notifies takes a channel's name,\nnot its secrets.",
         "operationId": "alertChannels.list",
         "responses": {
           "200": {

@@ -39,6 +39,86 @@ impl std::fmt::Display for ProviderType {
     }
 }
 
+/// What a response shows in place of a secret.
+pub const SECRET_MASK: &str = "****";
+
+impl ProviderType {
+    /// Credential keys that are write-only, like Sentry's `"type": "secret"`
+    /// integration fields: no response returns them, and an update that leaves
+    /// one out keeps the stored value. `headers` is an object: its names stay
+    /// visible, its values (usually tokens) do not.
+    fn secret_fields(self) -> &'static [&'static str] {
+        match self {
+            ProviderType::Email => &["smtp_password"],
+            ProviderType::Slack => &["token"],
+            ProviderType::Webhook | ProviderType::CustomWebhook => &["secret", "headers"],
+        }
+    }
+
+    /// Replaces every secret in `credentials` with [`SECRET_MASK`].
+    pub fn mask_secrets(self, credentials: &mut serde_json::Value) {
+        let Some(fields) = credentials.as_object_mut() else {
+            return;
+        };
+        for &key in self.secret_fields() {
+            match fields.get_mut(key) {
+                Some(serde_json::Value::Object(headers)) => {
+                    headers.values_mut().for_each(|v| *v = SECRET_MASK.into())
+                }
+                Some(v) if !v.is_null() => *v = SECRET_MASK.into(),
+                _ => {}
+            }
+        }
+    }
+
+    /// Fills the secrets an update left out, or sent back as the mask it read,
+    /// from `stored`. Not across a change of Slack `method`, where the old
+    /// method's secret means nothing. A mask with nothing stored behind it is
+    /// refused, never saved: it would go out in place of the credential.
+    pub fn keep_secrets(
+        self,
+        stored: &serde_json::Value,
+        credentials: &mut serde_json::Value,
+    ) -> crate::error::AppResult<()> {
+        let unresolved = |key: &str| {
+            crate::error::AppError::Validation(format!(
+                "credentials.{key}: \"{SECRET_MASK}\" stands for a stored value and there is none; send the real value"
+            ))
+        };
+        let stored = stored
+            .as_object()
+            .filter(|_| stored.get("method") == credentials.get("method"));
+        let Some(fields) = credentials.as_object_mut() else {
+            return Ok(());
+        };
+        for &key in self.secret_fields() {
+            let old = stored.and_then(|s| s.get(key));
+            match (fields.get_mut(key), old) {
+                (None, Some(old)) => {
+                    fields.insert(key.to_string(), old.clone());
+                }
+                (Some(v), Some(old)) if *v == SECRET_MASK && !old.is_object() => *v = old.clone(),
+                (Some(serde_json::Value::Object(headers)), old) => {
+                    for (name, v) in headers.iter_mut() {
+                        if *v != SECRET_MASK {
+                            continue;
+                        }
+                        // Header names are case-insensitive.
+                        *v = old
+                            .and_then(|o| o.as_object())
+                            .and_then(|o| o.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)))
+                            .map(|(_, old)| old.clone())
+                            .ok_or_else(|| unresolved(key))?;
+                    }
+                }
+                (Some(v), _) if *v == SECRET_MASK => return Err(unresolved(key)),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Type of alert trigger
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]

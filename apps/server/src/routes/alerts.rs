@@ -23,30 +23,6 @@ use crate::services::{create_dispatcher, AlertService, ProjectService};
 #[cfg(feature = "openapi")]
 use utoipa::OpenApi;
 
-// =============================================================================
-// Token redaction
-// =============================================================================
-
-/// Redacts the bot token in a Slack channel's config before sending the
-/// channel over the API. Replaces `config.token` with `"xoxb-****"` when
-/// `channel_type == slack` and `config.method == "bot_token"`.
-///
-/// This prevents live `xoxb-…` tokens from being exposed via GET responses.
-pub fn redact_slack_bot_token(channel_type: ProviderType, config: &mut serde_json::Value) {
-    if channel_type == ProviderType::Slack
-        && config.get("method").and_then(|v| v.as_str()) == Some("bot_token")
-    {
-        if let Some(obj) = config.as_object_mut() {
-            if obj.contains_key("token") {
-                obj.insert(
-                    "token".to_string(),
-                    serde_json::Value::String("xoxb-****".to_string()),
-                );
-            }
-        }
-    }
-}
-
 /// Validates routing_override for a given provider type and credentials.
 ///
 /// Dispatches to provider-specific rules using the known `provider_type` —
@@ -140,9 +116,10 @@ pub struct TestIntegrationBody {
     pub routing_override: Option<serde_json::Value>,
 }
 
+/// A channel as any response shows it: its secrets are write-only (#658).
 fn channel_to_safe_json(channel: &AlertIntegration) -> AlertIntegration {
     let mut safe = channel.clone();
-    redact_slack_bot_token(safe.provider_type, &mut safe.credentials);
+    safe.provider_type.mask_secrets(&mut safe.credentials);
     safe
 }
 
@@ -182,8 +159,9 @@ fn channel_for(actor: &ApiActor, channel: &AlertIntegration) -> AlertIntegration
 ))]
 /// Lists the channels alerts can go through.
 ///
-/// `integrations:read` sees their credentials masked, `integrations:update` in
-/// full. Holding an alert-rules permission on any project is enough for the
+/// `integrations:read` sees their credentials masked, `integrations:update`
+/// everything but the secrets (passwords, tokens, signing secrets, header
+/// values), which no response returns. Holding an alert-rules permission on any project is enough for the
 /// rest, without them: choosing where a rule notifies takes a channel's name,
 /// not its secrets.
 pub async fn list_channels(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<HttpResponse> {
@@ -866,27 +844,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_redact_slack_bot_token_replaces_token() {
+    fn test_mask_secrets_masks_slack_bot_token() {
         let mut config = serde_json::json!({
             "method": "bot_token",
             "token": "xoxb-real-secret-token",
             "channel": "#alerts"
         });
-        redact_slack_bot_token(ProviderType::Slack, &mut config);
-        assert_eq!(config["token"], "xoxb-****");
-        // Other fields untouched
+        ProviderType::Slack.mask_secrets(&mut config);
+        assert_eq!(config["token"], "****");
         assert_eq!(config["channel"], "#alerts");
         assert_eq!(config["method"], "bot_token");
     }
 
     #[test]
-    fn test_redact_slack_bot_token_noop_for_webhook_method() {
+    fn test_mask_secrets_does_not_synthesise_an_absent_secret() {
         let mut config = serde_json::json!({
             "method": "webhook",
             "webhook_url": "https://hooks.slack.com/services/T/B/X"
         });
-        redact_slack_bot_token(ProviderType::Slack, &mut config);
-        // Must not touch webhook config at all
+        ProviderType::Slack.mask_secrets(&mut config);
         assert!(config.get("token").is_none());
         assert_eq!(
             config["webhook_url"],
@@ -895,26 +871,33 @@ mod tests {
     }
 
     #[test]
-    fn test_redact_slack_bot_token_noop_when_token_key_absent() {
+    fn test_mask_secrets_keeps_header_names() {
         let mut config = serde_json::json!({
-            "method": "bot_token",
-            "channel": "#alerts"
-            // no "token" key — malformed but possible via direct DB insert
+            "url": "https://example.com",
+            "secret": "s",
+            "headers": { "Authorization": "Bearer t" },
+            "template": "{}"
         });
-        redact_slack_bot_token(ProviderType::Slack, &mut config);
-        // must NOT synthesise a fake token key that wasn't there
-        assert!(config.get("token").is_none());
+        ProviderType::CustomWebhook.mask_secrets(&mut config);
+        assert_eq!(
+            config,
+            serde_json::json!({
+                "url": "https://example.com",
+                "secret": "****",
+                "headers": { "Authorization": "****" },
+                "template": "{}"
+            })
+        );
     }
 
     #[test]
-    fn test_redact_slack_bot_token_noop_for_non_slack_channel() {
-        let mut config = serde_json::json!({
-            "method": "bot_token",
-            "token": "xoxb-real-secret"
-        });
-        // Using ProviderType::Webhook — should not redact
-        redact_slack_bot_token(ProviderType::Webhook, &mut config);
-        assert_eq!(config["token"], "xoxb-real-secret");
+    fn test_mask_secrets_masks_smtp_password_only() {
+        let mut config = serde_json::json!({ "smtp_username": "u", "smtp_password": "p" });
+        ProviderType::Email.mask_secrets(&mut config);
+        assert_eq!(
+            config,
+            serde_json::json!({ "smtp_username": "u", "smtp_password": "****" })
+        );
     }
 
     #[test]
