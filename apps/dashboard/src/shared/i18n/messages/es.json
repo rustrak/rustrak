@@ -3034,6 +3034,7 @@
         "timeSpent": "Tiempo total",
         "runs": "Ejecuciones",
         "avg": "Media",
+        "max": "Más lenta",
         "total": "Duración total"
       },
       "perMinute": "{rate} por minuto",

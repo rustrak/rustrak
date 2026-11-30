@@ -2388,6 +2388,10 @@ export type QueryStatsResponse = {
      */
     group: string;
     /**
+     * Its slowest run.
+     */
+    max_ms: number;
+    /**
      * The query with its values, comments and layout taken out.
      */
     shape: string;
@@ -10371,7 +10375,7 @@ export type TransactionsGetOverviewData = {
     };
     query?: {
         /**
-         * Only this environment.
+         * Only these environments, comma-separated.
          */
         environment?: string | null;
         /**
@@ -10428,7 +10432,7 @@ export type TransactionsListQueriesData = {
          */
         per_page?: number;
         /**
-         * Only this environment.
+         * Only these environments, comma-separated.
          */
         environment?: string | null;
         /**
@@ -10440,6 +10444,10 @@ export type TransactionsListQueriesData = {
          * Only the queries whose shape contains this, ignoring case.
          */
         query?: string | null;
+        /**
+         * How the queries are ranked.
+         */
+        sort?: 'time_spent' | 'count' | 'avg' | 'max';
     };
     url: '/api/projects/{project_id}/transactions/queries';
 };
@@ -10472,6 +10480,10 @@ export type TransactionsListQueriesResponses = {
              * The shape's id, 16 hex characters.
              */
             group: string;
+            /**
+             * Its slowest run.
+             */
+            max_ms: number;
             /**
              * The query with its values, comments and layout taken out.
              */
@@ -10508,7 +10520,7 @@ export type TransactionsGetQueryData = {
     };
     query?: {
         /**
-         * Only this environment.
+         * Only these environments, comma-separated.
          */
         environment?: string | null;
         /**
@@ -10708,7 +10720,7 @@ export type TransactionsGetStatGroupBreakdownData = {
          */
         op?: string | null;
         /**
-         * Only this environment.
+         * Only these environments, comma-separated.
          */
         environment?: string | null;
         /**

@@ -23,8 +23,8 @@ const NO_QUERIES: QueryStatsResponse[] = [];
 
 /**
  * The window's database queries by shape, ranked by their share of the time
- * spent in the database: the column the ranking is about carries the one
- * bar, as on the endpoints table.
+ * spent in the database by default, or by runs, average or slowest run: the
+ * share carries the one bar, as on the endpoints table.
  */
 export function QueriesTable({
   page,
@@ -69,7 +69,7 @@ export function QueriesTable({
       column.accessor('time_share', {
         id: 'time_spent',
         header: t('columns.timeSpent'),
-        enableSorting: false,
+        sortDescFirst: true,
         cell: ({ getValue }) => (
           <span className="flex w-full items-center gap-2">
             <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-pill bg-surface-chip">
@@ -91,7 +91,7 @@ export function QueriesTable({
       column.accessor('count', {
         id: 'count',
         header: t('columns.runs'),
-        enableSorting: false,
+        sortDescFirst: true,
         cell: ({ getValue }) => (
           <span className="text-fg-secondary tabular-nums">
             {format.number(getValue(), 'compact')}
@@ -102,13 +102,24 @@ export function QueriesTable({
       column.accessor('avg_ms', {
         id: 'avg',
         header: t('columns.avg'),
-        enableSorting: false,
+        sortDescFirst: true,
         cell: ({ getValue }) => (
           <span className="text-fg-secondary tabular-nums">
             {formatSpanDuration(getValue())}
           </span>
         ),
         meta: { label: t('columns.avg'), width: 92, mobile: true, ...figure },
+      }),
+      column.accessor('max_ms', {
+        id: 'max',
+        header: t('columns.max'),
+        sortDescFirst: true,
+        cell: ({ getValue }) => (
+          <span className="text-fg-secondary tabular-nums">
+            {formatSpanDuration(getValue())}
+          </span>
+        ),
+        meta: { label: t('columns.max'), width: 104, ...figure },
       }),
       column.accessor('total_ms', {
         id: 'total',
@@ -131,7 +142,6 @@ export function QueriesTable({
         label: t('environment'),
         icon: EnvironmentIcon,
         variant: 'options',
-        multiple: false,
         options: environments.map((value) => ({ value, label: value })),
       },
     ],

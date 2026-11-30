@@ -3034,6 +3034,7 @@
         "timeSpent": "所要時間",
         "runs": "実行回数",
         "avg": "平均",
+        "max": "最長",
         "total": "合計時間"
       },
       "perMinute": "1分あたり {rate}",

@@ -6,7 +6,7 @@ use chrono::{Duration, Utc};
 use rustrak::db::DbPool;
 use rustrak::digest::processors::{ProcessorCtx, TransactionProcessor};
 use rustrak::models::CreateProject;
-use rustrak::services::queries::{QueriesFilter, QueryService};
+use rustrak::services::queries::{QueriesFilter, QueryService, QuerySort};
 use rustrak::services::ProjectService;
 use serde_json::json;
 use uuid::Uuid;
@@ -97,6 +97,7 @@ fn last_day() -> QueriesFilter {
         environment: None,
         period_hours: 24,
         query: None,
+        sort: QuerySort::default(),
     }
 }
 
@@ -140,7 +141,10 @@ async fn database_spans_group_by_shape_most_database_time_first() {
         ]
     );
     let users = &rows[1];
-    assert_eq!((users.count, users.total_ms, users.avg_ms), (2, 40.0, 20.0));
+    assert_eq!(
+        (users.count, users.total_ms, users.avg_ms, users.max_ms),
+        (2, 40.0, 20.0, 30.0)
+    );
     assert!((rows[0].time_share - 100.0 / 141.0).abs() < 1e-9);
     assert_ne!(rows[0].group, rows[1].group);
 }
@@ -172,6 +176,11 @@ async fn the_window_environment_and_search_narrow_the_queries() {
         shapes(production).await,
         ["SELECT * FROM users WHERE id = %s"]
     );
+    let both = QueriesFilter {
+        environment: Some("staging,production".into()),
+        ..last_day()
+    };
+    assert_eq!(shapes(both).await.len(), 2);
     let searched = QueriesFilter {
         query: Some("ORDERS".into()),
         ..last_day()
@@ -180,6 +189,38 @@ async fn the_window_environment_and_search_narrow_the_queries() {
         shapes(searched).await,
         ["SELECT * FROM orders WHERE id = %s"]
     );
+}
+
+#[actix_web::test]
+async fn the_queries_rank_by_the_sort_asked_for() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    // Often and fast against once and slow.
+    let often = ("db", "SELECT * FROM users WHERE id = 1", 30.0);
+    send(&db.pool, p, "GET /a", 1, &[often, often, often, often]).await;
+    send(
+        &db.pool,
+        p,
+        "GET /b",
+        1,
+        &[("db", "SELECT * FROM orders WHERE id = 1", 100.0)],
+    )
+    .await;
+    let first = |sort: QuerySort| {
+        let pool = db.pool.clone();
+        async move {
+            let filter = QueriesFilter { sort, ..last_day() };
+            let (rows, _) = QueryService::list(&pool, p, 1, 20, &filter).await.unwrap();
+            rows[0].shape.clone()
+        }
+    };
+    let users = "SELECT * FROM users WHERE id = %s";
+    let orders = "SELECT * FROM orders WHERE id = %s";
+
+    assert_eq!(first(QuerySort::TimeSpent).await, users);
+    assert_eq!(first(QuerySort::Count).await, users);
+    assert_eq!(first(QuerySort::Avg).await, orders);
+    assert_eq!(first(QuerySort::Max).await, orders);
 }
 
 #[actix_web::test]
@@ -230,6 +271,24 @@ async fn a_query_shows_its_trend_where_it_runs_and_its_slowest_calls() {
         ]
     );
     assert_eq!(q.slowest[0].description, "SELECT * FROM users WHERE id = 7");
+
+    // Narrowed to environments, the calls of the others drop out.
+    send_in(&db.pool, p, "GET /s", "staging", 1, &[users(5.0)]).await;
+    let only = |environment: &str| QueriesFilter {
+        environment: Some(environment.into()),
+        ..last_day()
+    };
+    let count = |filter: QueriesFilter| {
+        let (pool, group) = (db.pool.clone(), rows[0].group.clone());
+        async move {
+            let q = QueryService::detail(&pool, p, &group, &filter)
+                .await
+                .unwrap();
+            q.map_or(0, |q| q.count)
+        }
+    };
+    assert_eq!(count(only("staging")).await, 1);
+    assert_eq!(count(only("staging,production")).await, 4);
 }
 
 #[actix_web::test]

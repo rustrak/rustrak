@@ -421,7 +421,7 @@ pub async fn get_transaction_stat_group_breakdown(
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "openapi", derive(utoipa::IntoParams))]
 pub struct TransactionOverviewQuery {
-    /// Only this environment.
+    /// Only these environments, comma-separated.
     pub environment: Option<String>,
     /// The window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days if
     /// absent. It is compared with the window of the same length before it.
@@ -481,20 +481,24 @@ pub struct ListQueriesQuery {
     #[serde(default = "crate::pagination::default_per_page")]
     #[cfg_attr(feature = "openapi", param(minimum = 1, maximum = 100))]
     pub per_page: i64,
-    /// Only this environment.
+    /// Only these environments, comma-separated.
     pub environment: Option<String>,
     /// Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
     /// if absent.
     pub period: Option<String>,
     /// Only the queries whose shape contains this, ignoring case.
     pub query: Option<String>,
+    /// How to rank them; most time spent in all by default.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", param(inline))]
+    pub sort: crate::services::queries::QuerySort,
 }
 
 /// Query parameters for one query shape's page.
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "openapi", derive(utoipa::IntoParams))]
 pub struct QueryDetailQuery {
-    /// Only this environment.
+    /// Only these environments, comma-separated.
     pub environment: Option<String>,
     /// Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
     /// if absent.
@@ -505,11 +509,13 @@ fn queries_filter(
     environment: &Option<String>,
     period: &Option<String>,
     query: Option<String>,
+    sort: crate::services::queries::QuerySort,
 ) -> crate::services::queries::QueriesFilter {
     crate::services::queries::QueriesFilter {
         environment: environment.clone().filter(|e| !e.is_empty()),
         period_hours: crate::routes::period::window_hours(period.as_deref()),
         query,
+        sort,
     }
 }
 
@@ -531,7 +537,8 @@ fn queries_filter(
 ))]
 /// Lists the database queries of a window grouped by their shape (values,
 /// comments and layout taken out), the most time spent in the database
-/// first, with how often each ran, its average and its share of that time.
+/// first, with how often each ran, its average, its slowest run and its
+/// share of that time.
 pub async fn list_queries(
     pool: web::Data<DbPool>,
     path: web::Path<i32>,
@@ -543,7 +550,12 @@ pub async fn list_queries(
 
     let page = query.page.max(1);
     let per_page = crate::pagination::per_page(query.per_page)?;
-    let filter = queries_filter(&query.environment, &query.period, query.query.clone());
+    let filter = queries_filter(
+        &query.environment,
+        &query.period,
+        query.query.clone(),
+        query.sort,
+    );
     let (rows, total) = crate::services::queries::QueryService::list(
         pool.get_ref(),
         project_id,
@@ -583,7 +595,7 @@ pub async fn get_query(
     let (project_id, group) = path.into_inner();
     actor.require(Resource::Performance, Action::Read, Some(project_id))?;
 
-    let filter = queries_filter(&query.environment, &query.period, None);
+    let filter = queries_filter(&query.environment, &query.period, None, Default::default());
     let detail =
         crate::services::queries::QueryService::detail(pool.get_ref(), project_id, &group, &filter)
             .await?

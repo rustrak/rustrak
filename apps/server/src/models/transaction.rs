@@ -387,6 +387,8 @@ pub struct QueryStatsResponse {
     pub avg_ms: f64,
     /// Every run's duration added up.
     pub total_ms: f64,
+    /// Its slowest run.
+    pub max_ms: f64,
     /// Its share, 0 to 1, of the time every query in the same read takes.
     pub time_share: f64,
 }

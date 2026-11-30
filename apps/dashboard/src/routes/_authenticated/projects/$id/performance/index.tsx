@@ -73,6 +73,10 @@ type StatsSort = NonNullable<
   NonNullable<TransactionsGetStatsData['query']>['sort']
 >;
 const SORTS: StatsSort[] = ['time_spent', 'count', 'avg', 'failure_rate'];
+type QuerySort = NonNullable<
+  NonNullable<TransactionsListQueriesData['query']>['sort']
+>;
+const QUERY_SORTS: QuerySort[] = ['time_spent', 'count', 'avg', 'max'];
 
 interface PerformanceSearch extends TableSearch {
   period?: PerformancePeriod;
@@ -83,11 +87,16 @@ interface PerformanceSearch extends TableSearch {
 const table = tableSearch({
   variants: VARIANTS,
   pageSize: PAGE_SIZE,
-  // The API ranks by one known column, always from the most down.
+  // The API ranks by one known column, always from the most down. The two
+  // tabs share the address, so a sort either of them knows is kept.
   normalise: (query) => ({
     ...query,
     sorting: query.sorting
-      .filter((s) => SORTS.includes(s.id as StatsSort))
+      .filter(
+        (s) =>
+          SORTS.includes(s.id as StatsSort) ||
+          QUERY_SORTS.includes(s.id as QuerySort),
+      )
       .slice(0, 1)
       .map((s) => ({ ...s, desc: true })),
   }),
@@ -103,7 +112,7 @@ function statsParams(
     environment: filterList(query, 'environment'),
     query: query.search || undefined,
     period: search.period ?? DEFAULT_PERIOD,
-    sort: query.sorting[0]?.id as StatsSort,
+    sort: SORTS.find((s) => s === query.sorting[0]?.id),
     page: query.pagination.pageIndex + 1,
     per_page: query.pagination.pageSize,
     kind: search.kind,
@@ -130,6 +139,7 @@ function queriesParams(
     environment: filterList(query, 'environment'),
     query: query.search || undefined,
     period: search.period ?? DEFAULT_PERIOD,
+    sort: QUERY_SORTS.find((s) => s === query.sorting[0]?.id),
     page: query.pagination.pageIndex + 1,
     per_page: query.pagination.pageSize,
   };

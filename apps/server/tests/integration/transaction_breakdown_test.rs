@@ -120,6 +120,75 @@ async fn an_endpoints_time_splits_by_what_its_spans_do() {
 }
 
 #[actix_web::test]
+async fn a_controller_action_span_is_the_apps_own_time_not_rendering() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    // Rails names the whole action `view.process_action.action_controller`
+    // and Django its view function `view.render`: neither is a template.
+    send(
+        &db.pool,
+        p,
+        1000.0,
+        &[
+            ("view.process_action.action_controller", 0.0, 1000.0),
+            ("template.render", 100.0, 300.0),
+        ],
+    )
+    .await;
+
+    let b =
+        TransactionService::breakdown(&db.pool, p, "GET /checkout", Some("http.server"), &window())
+            .await
+            .unwrap();
+
+    assert_eq!((b.template_ms, b.app_ms), (200.0, 800.0));
+}
+
+#[actix_web::test]
+async fn several_environments_each_count() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    send(&db.pool, p, 100.0, &[("db", 0.0, 40.0)]).await;
+    sqlx::query("UPDATE transactions SET environment = 'staging'")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    send(&db.pool, p, 100.0, &[("db", 0.0, 20.0)]).await;
+    sqlx::query(
+        "UPDATE transactions SET environment = 'production' WHERE environment <> 'staging'",
+    )
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    let only = |environment: &str| StatsFilter {
+        environment: Some(environment.to_string()),
+        ..window()
+    };
+
+    let both = TransactionService::breakdown(
+        &db.pool,
+        p,
+        "GET /checkout",
+        Some("http.server"),
+        &only("staging,production"),
+    )
+    .await
+    .unwrap();
+    let staging = TransactionService::breakdown(
+        &db.pool,
+        p,
+        "GET /checkout",
+        Some("http.server"),
+        &only("staging"),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!((both.sampled, both.db_ms), (2, 30.0));
+    assert_eq!((staging.sampled, staging.db_ms), (1, 40.0));
+}
+
+#[actix_web::test]
 async fn an_endpoint_with_no_calls_in_the_window_has_nothing_sampled() {
     let db = TestDb::new().await;
     let p = project(&db.pool).await;

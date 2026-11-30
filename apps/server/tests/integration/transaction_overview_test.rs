@@ -145,6 +145,19 @@ async fn an_environment_counts_only_its_own_transactions() {
         .await
         .unwrap();
     assert_eq!((o.current.count, o.current.p50_ms), (1, 10.0));
+
+    sqlx::query("UPDATE transactions SET environment = 'production' WHERE environment IS NULL")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let both = OverviewFilter {
+        environment: Some("staging,production".to_string()),
+        ..last_day(TransactionKind::All)
+    };
+    let o = TransactionService::overview(&db.pool, p, &both)
+        .await
+        .unwrap();
+    assert_eq!(o.current.count, 2);
 }
 
 #[actix_web::test]

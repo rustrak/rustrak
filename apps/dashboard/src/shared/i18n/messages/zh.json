@@ -3034,6 +3034,7 @@
         "timeSpent": "耗时占比",
         "runs": "执行次数",
         "avg": "平均",
+        "max": "最慢",
         "total": "总耗时"
       },
       "perMinute": "每分钟 {rate} 次",

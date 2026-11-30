@@ -1446,6 +1446,7 @@ export const zQueryStatsResponse = z.object({
     avg_ms: z.number(),
     count: z.int(),
     group: z.string(),
+    max_ms: z.number(),
     shape: z.string(),
     time_share: z.number(),
     total_ms: z.number()
@@ -4943,7 +4944,13 @@ export const zTransactionsListQueriesQuery = z.object({
     per_page: z.optional(z.int().check(z.gte(1), z.lte(100))),
     environment: z.nullish(z.string()),
     period: z.nullish(z.string()),
-    query: z.nullish(z.string())
+    query: z.nullish(z.string()),
+    sort: z.optional(z.enum([
+        'time_spent',
+        'count',
+        'avg',
+        'max'
+    ]))
 });
 
 /**
@@ -4954,6 +4961,7 @@ export const zTransactionsListQueriesResponse = z.object({
         avg_ms: z.number(),
         count: z.int(),
         group: z.string(),
+        max_ms: z.number(),
         shape: z.string(),
         time_share: z.number(),
         total_ms: z.number()

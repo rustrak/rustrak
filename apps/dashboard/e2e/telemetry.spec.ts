@@ -129,6 +129,34 @@ test('the Queries tab groups a query run with other values and opens where it ru
   ).toBeVisible();
 });
 
+test('the Queries tab ranks by the slowest run when asked', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  // Often and fast against once and slow: the most time in all is not the
+  // slowest run.
+  for (const id of [1, 2, 3, 4]) {
+    await sendTransaction(request, project.dsn, {
+      name: 'GET /carts',
+      durationMs: 100,
+      span: `SELECT * FROM carts WHERE id = ${id}`,
+    });
+  }
+  await sendTransaction(request, project.dsn, {
+    name: 'GET /orders',
+    durationMs: 300,
+    span: 'SELECT * FROM orders WHERE id = 1',
+  });
+  const first = page.getByRole('row').nth(1);
+
+  await page.goto(`/projects/${project.id}/performance?view=queries`);
+  await expect(first).toContainText('FROM carts');
+
+  await page.goto(`/projects/${project.id}/performance?view=queries&sort=-max`);
+  await expect(first).toContainText('FROM orders');
+});
+
 test('logs can be searched by their message', async ({ page, request }) => {
   const project = await createProject(request);
   await sendLogs(request, project.dsn, [

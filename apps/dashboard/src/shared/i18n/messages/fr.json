@@ -3034,6 +3034,7 @@
         "timeSpent": "Temps passé",
         "runs": "Exécutions",
         "avg": "Moyenne",
+        "max": "La plus lente",
         "total": "Temps total"
       },
       "perMinute": "{rate} par minute",

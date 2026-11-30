@@ -765,8 +765,8 @@ impl TransactionService {
         let calls: Vec<(Uuid, DateTime<Utc>, DateTime<Utc>)> =
             sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
                 .bind(project_id)
-                .bind(filter.environment.as_deref())
-                .bind(filter.environment.as_deref())
+                .bind(filter.environments())
+                .bind(filter.environments())
                 .bind(None::<String>)
                 .bind(None::<String>)
                 .bind(name)
@@ -844,14 +844,16 @@ impl TransactionService {
         let sql = format!(
             "SELECT timestamp, duration_ms, status FROM transactions \
              WHERE project_id = $1 AND duration_ms IS NOT NULL \
-               AND ($2 IS NULL OR environment = $3) AND {} AND {}",
+               AND ($2 IS NULL OR {}) AND {} AND {}",
+            in_list("environment", 3),
             filter.kind.condition(),
             since_utc("timestamp", Some(hours * 2))
         );
+        let environments = json_list(filter.environment.as_deref());
         let rows: Vec<Sample> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
-            .bind(filter.environment.as_deref())
-            .bind(filter.environment.as_deref())
+            .bind(environments.as_deref())
+            .bind(environments.as_deref())
             .fetch_all(pool)
             .await?;
 
@@ -917,6 +919,8 @@ const BREAKDOWN_SAMPLE: i64 = 500;
 
 /// A span's breakdown category by its op: database, outgoing HTTP, cache,
 /// templates; `None` for the rest, which counts as the app's own time.
+/// `view.*` is not rendering: Rails names its whole controller action
+/// `view.process_action.action_controller`, Django its view `view.render`.
 fn span_category(op: Option<&str>) -> Option<usize> {
     let op = op?;
     let is = |prefix: &str| op == prefix || op.starts_with(&format!("{prefix}."));
@@ -926,7 +930,7 @@ fn span_category(op: Option<&str>) -> Option<usize> {
         Some(1)
     } else if is("cache") {
         Some(2)
-    } else if is("template") || is("view") {
+    } else if is("template") {
         Some(3)
     } else {
         None

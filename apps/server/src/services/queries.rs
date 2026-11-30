@@ -1,49 +1,80 @@
 //! The Queries tab's reads: database spans grouped by their query's shape
 //! (`services::query_shape`), as Sentry's Queries module groups them.
 
-use std::collections::HashMap;
-
 use chrono::{DateTime, Utc};
 use sqlx::Row;
 use uuid::Uuid;
 
-use crate::db::dialect::{like_pattern, since_utc};
+use crate::db::dialect::{in_list, json_list, like_pattern, since_utc};
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::{QueryCall, QueryDetailResponse, QueryStatsResponse, QueryTransaction};
 use crate::services::transaction::{percentile_cont, series, Sample};
 
 /// How many endpoints and slowest calls a query's page lists.
-const LISTED: usize = 10;
+const LISTED: i64 = 10;
 
 /// What narrows the queries.
 #[derive(Debug, Clone)]
 pub struct QueriesFilter {
+    /// Any of these environments, comma-separated.
     pub environment: Option<String>,
     pub period_hours: i64,
     /// Keeps the queries whose shape contains it, ignoring case.
     pub query: Option<String>,
+    pub sort: QuerySort,
 }
 
 impl QueriesFilter {
-    /// `FROM` and `WHERE` over the window's grouped spans, binding `$1` to
-    /// `$5`: the project, the environment twice and the search twice. The
-    /// transaction is joined only to read an environment its spans do not
-    /// repeat.
-    fn scope_sql(&self) -> String {
+    /// `FROM` and `WHERE` over the window's spans of one project, binding
+    /// `$1` to `$3`: the project and the environments twice. The transaction
+    /// is joined only to read an environment its spans do not repeat.
+    fn spans_sql(&self) -> String {
         let environment = if self.environment.is_some() {
-            "LEFT JOIN transactions t ON t.id = s.transaction_id \
-             WHERE ($2 IS NULL OR COALESCE(s.environment, t.environment) = $3)"
+            format!(
+                "LEFT JOIN transactions t ON t.id = s.transaction_id \
+                 WHERE ($2 IS NULL OR {})",
+                in_list("COALESCE(s.environment, t.environment)", 3)
+            )
         } else {
-            "WHERE ($2 IS NULL OR $3 IS NULL)"
+            "WHERE ($2 IS NULL OR $3 IS NULL)".to_string()
         };
         format!(
-            "FROM spans s \
-             JOIN query_shapes q ON q.project_id = s.project_id AND q.query_group = s.query_group \
-             {environment} AND s.project_id = $1 AND s.query_group IS NOT NULL \
-               AND {} AND ($4 IS NULL OR LOWER(q.shape) LIKE $5 ESCAPE '\\')",
+            "FROM spans s {environment} AND s.project_id = $1 AND s.query_group IS NOT NULL AND {}",
             since_utc("s.start_timestamp", Some(self.period_hours))
         )
+    }
+
+    /// The environments as the JSON list `in_list` binds.
+    fn environments(&self) -> Option<String> {
+        json_list(self.environment.as_deref())
+    }
+}
+
+/// How the queries are ranked.
+#[derive(Debug, Default, Clone, Copy, serde::Deserialize, PartialEq, Eq, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum QuerySort {
+    /// Most time taken in all, runs times duration.
+    #[default]
+    TimeSpent,
+    /// Most run.
+    Count,
+    /// Slowest on average.
+    Avg,
+    /// Slowest single run.
+    Max,
+}
+
+impl QuerySort {
+    fn column(self) -> &'static str {
+        match self {
+            Self::TimeSpent => "g.total",
+            Self::Count => "g.cnt",
+            Self::Avg => "g.avg",
+            Self::Max => "g.slowest",
+        }
     }
 }
 
@@ -60,17 +91,28 @@ fn group_from_hex(hex: &str) -> Option<i64> {
         .map(|g| g as i64)
 }
 
+/// The window's spans grouped first, then named: the shapes join the few
+/// groups, not every span. Joined the other way round, PostgreSQL without
+/// statistics reads the spans once per shape.
+fn grouped_sql(filter: &QueriesFilter) -> String {
+    format!(
+        "FROM (SELECT s.query_group, COUNT(*) AS cnt, SUM(s.duration_ms) AS total, \
+                      AVG(s.duration_ms) AS avg, MAX(s.duration_ms) AS slowest \
+               {} GROUP BY s.query_group) g \
+         JOIN query_shapes q ON q.project_id = $1 AND q.query_group = g.query_group \
+         WHERE ($4 IS NULL OR LOWER(q.shape) LIKE $5 ESCAPE '\\')",
+        filter.spans_sql()
+    )
+}
+
 /// The list's query, binding `$1` to `$7`.
 fn list_sql(filter: &QueriesFilter) -> String {
     format!(
-        "SELECT s.query_group, q.shape, COUNT(*) AS cnt, \
-                SUM(s.duration_ms) AS total, AVG(s.duration_ms) AS avg, \
-                COUNT(*) OVER () AS groups, SUM(SUM(s.duration_ms)) OVER () AS time \
-         {} \
-         GROUP BY s.query_group, q.shape \
-         ORDER BY total DESC, s.query_group ASC \
-         LIMIT $6 OFFSET $7",
-        filter.scope_sql()
+        "SELECT g.query_group, q.shape, g.cnt, g.total, g.avg, g.slowest, \
+                COUNT(*) OVER () AS groups, SUM(g.total) OVER () AS time \
+         {} ORDER BY {} DESC, g.query_group ASC LIMIT $6 OFFSET $7",
+        grouped_sql(filter),
+        filter.sort.column()
     )
 }
 
@@ -89,10 +131,11 @@ impl QueryService {
         let offset = crate::pagination::offset(page, per_page);
         let sql = list_sql(filter);
         let like = like_pattern(filter.query.as_deref());
+        let environments = filter.environments();
         let rows = sqlx::query(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
-            .bind(filter.environment.as_deref())
-            .bind(filter.environment.as_deref())
+            .bind(environments.as_deref())
+            .bind(environments.as_deref())
             .bind(like.as_deref())
             .bind(like.as_deref())
             .bind(per_page)
@@ -103,14 +146,11 @@ impl QueryService {
         let mut groups = rows.first().map_or(0, |row| row.get("groups"));
         // A page past the last has no row to carry the count.
         if rows.is_empty() && offset > 0 {
-            let sql = format!(
-                "SELECT COUNT(DISTINCT s.query_group) {}",
-                filter.scope_sql()
-            );
+            let sql = format!("SELECT COUNT(*) {}", grouped_sql(filter));
             groups = sqlx::query_scalar(sqlx::AssertSqlSafe(&*sql))
                 .bind(project_id)
-                .bind(filter.environment.as_deref())
-                .bind(filter.environment.as_deref())
+                .bind(environments.as_deref())
+                .bind(environments.as_deref())
                 .bind(like.as_deref())
                 .bind(like.as_deref())
                 .fetch_one(pool)
@@ -127,6 +167,7 @@ impl QueryService {
                     count: row.get("cnt"),
                     avg_ms: row.get("avg"),
                     total_ms,
+                    max_ms: row.get("slowest"),
                     time_share: if time > 0.0 { total_ms / time } else { 0.0 },
                 }
             })
@@ -136,8 +177,11 @@ impl QueryService {
 
     /// One query shape over the window, `None` for a group the project
     /// never stored: its figures, its trend, where it runs, its slowest calls.
-    // Reads every run of the one query in the window and sums them here; move
-    // it into SQL if one query ever runs millions of times in a window.
+    ///
+    /// The runs come back as their id, time and duration only, for the
+    /// trend, the p95 and the slowest; where it runs is ranked in SQL. Two
+    /// reads of the window's spans, and no text per run, so a query run
+    /// constantly is not held in memory with its names.
     pub async fn detail(
         pool: &DbPool,
         project_id: i32,
@@ -157,83 +201,79 @@ impl QueryService {
         let Some(shape) = shape else {
             return Ok(None);
         };
+        let environments = filter.environments();
+        // The group's runs, binding `$1` to `$4`: the project, the
+        // environments twice and the group.
+        let runs = format!(
+            "{} AND s.query_group = $4 AND s.duration_ms IS NOT NULL",
+            filter.spans_sql()
+        );
 
-        let sql = format!(
-            "SELECT s.id, s.start_timestamp, s.duration_ms, s.status, s.transaction_id, \
-                    t.transaction_name, t.op \
-             FROM spans s LEFT JOIN transactions t ON t.id = s.transaction_id \
-             WHERE s.project_id = $1 AND s.query_group = $2 AND s.duration_ms IS NOT NULL \
-               AND s.start_timestamp IS NOT NULL \
-               AND ($3 IS NULL OR COALESCE(s.environment, t.environment) = $4) AND {}",
-            since_utc("s.start_timestamp", Some(filter.period_hours))
-        );
-        type Run = (
-            Uuid,
-            DateTime<Utc>,
-            f64,
-            Option<String>,
-            Option<Uuid>,
-            Option<String>,
-            Option<String>,
-        );
-        let mut runs: Vec<Run> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+        let sql = format!("SELECT s.id, s.start_timestamp, s.duration_ms {runs}");
+        let mut timed: Vec<(Uuid, DateTime<Utc>, f64)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
             .bind(project_id)
+            .bind(environments.as_deref())
+            .bind(environments.as_deref())
             .bind(group_id)
-            .bind(filter.environment.as_deref())
-            .bind(filter.environment.as_deref())
             .fetch_all(pool)
             .await?;
-
-        let samples: Vec<Sample> = runs
-            .iter()
-            .map(|(_, at, ms, status, ..)| (*at, *ms, status.clone()))
-            .collect();
-        let mut durations: Vec<f64> = samples.iter().map(|(_, ms, _)| *ms).collect();
+        let mut durations: Vec<f64> = timed.iter().map(|(.., ms)| *ms).collect();
         durations.sort_by(|a, b| a.total_cmp(b));
+        let samples: Vec<Sample> = timed.iter().map(|(_, at, ms)| (*at, *ms, None)).collect();
+        timed.sort_by(|a, b| b.2.total_cmp(&a.2));
+        timed.truncate(LISTED as usize);
         let count = durations.len() as i64;
         let total_ms: f64 = durations.iter().sum();
 
-        let mut by_transaction: HashMap<(String, Option<String>), (i64, f64)> = HashMap::new();
-        for (_, _, ms, _, _, name, op) in &runs {
-            if let Some(name) = name {
-                let entry = by_transaction
-                    .entry((name.clone(), op.clone()))
-                    .or_default();
-                entry.0 += 1;
-                entry.1 += ms;
-            }
-        }
-        let mut transactions: Vec<QueryTransaction> = by_transaction
+        // Summed per transaction first, so the names are looked up once per
+        // transaction rather than once per run.
+        let sql = format!(
+            "SELECT n.transaction_name, n.op, CAST(SUM(g.cnt) AS BIGINT), SUM(g.total) AS total \
+             FROM (SELECT s.transaction_id, COUNT(*) AS cnt, SUM(s.duration_ms) AS total \
+                   {runs} GROUP BY s.transaction_id) g \
+             JOIN transactions n ON n.id = g.transaction_id \
+             GROUP BY n.transaction_name, n.op \
+             ORDER BY total DESC, n.transaction_name ASC LIMIT {LISTED}"
+        );
+        let transactions: Vec<(String, Option<String>, i64, f64)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+                .bind(project_id)
+                .bind(environments.as_deref())
+                .bind(environments.as_deref())
+                .bind(group_id)
+                .fetch_all(pool)
+                .await?;
+        let transactions = transactions
             .into_iter()
-            .map(
-                |((transaction_name, op), (count, total_ms))| QueryTransaction {
-                    transaction_name,
-                    op,
-                    count,
-                    total_ms,
-                },
-            )
+            .map(|(transaction_name, op, count, total_ms)| QueryTransaction {
+                transaction_name,
+                op,
+                count,
+                total_ms,
+            })
             .collect();
-        transactions.sort_by(|a, b| {
-            b.total_ms
-                .total_cmp(&a.total_ms)
-                .then_with(|| a.transaction_name.cmp(&b.transaction_name))
-        });
-        transactions.truncate(LISTED);
 
-        runs.sort_by(|a, b| b.2.total_cmp(&a.2));
-        runs.truncate(LISTED);
-        let mut slowest = Vec::with_capacity(runs.len());
-        for (id, at, ms, _, transaction_id, transaction_name, _) in runs {
-            let description: Option<String> = sqlx::query_scalar(concat!(
-                "SELECT ",
-                crate::span_description!(),
-                " FROM spans WHERE id = $1"
-            ))
-            .bind(id)
-            .fetch_optional(pool)
-            .await?
-            .flatten();
+        let mut slowest = Vec::with_capacity(timed.len());
+        for (id, at, ms) in timed {
+            let (transaction_id, description): (Option<Uuid>, Option<String>) =
+                sqlx::query_as(concat!(
+                    "SELECT transaction_id, ",
+                    crate::span_description!(),
+                    " FROM spans WHERE id = $1"
+                ))
+                .bind(id)
+                .fetch_optional(pool)
+                .await?
+                .unwrap_or_default();
+            let transaction_name: Option<String> = match transaction_id {
+                Some(t) => {
+                    sqlx::query_scalar("SELECT transaction_name FROM transactions WHERE id = $1")
+                        .bind(t)
+                        .fetch_optional(pool)
+                        .await?
+                }
+                None => None,
+            };
             slowest.push(QueryCall {
                 description: description.unwrap_or_default(),
                 duration_ms: ms,
@@ -281,6 +321,7 @@ mod tests {
             environment: None,
             period_hours: 24,
             query: None,
+            sort: QuerySort::default(),
         };
         let sql = format!("EXPLAIN QUERY PLAN {}", list_sql(&filter));
         let rows: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))

@@ -3034,6 +3034,7 @@
         "timeSpent": "Timp petrecut",
         "runs": "Rulări",
         "avg": "Medie",
+        "max": "Cea mai lentă",
         "total": "Timp total"
       },
       "perMinute": "{rate} pe minut",

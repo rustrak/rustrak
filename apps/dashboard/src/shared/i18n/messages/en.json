@@ -3034,6 +3034,7 @@
         "timeSpent": "Time spent",
         "runs": "Runs",
         "avg": "Average",
+        "max": "Slowest",
         "total": "Total time"
       },
       "perMinute": "{rate} per minute",

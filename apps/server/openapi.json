@@ -13022,7 +13022,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only this environment.",
+            "description": "Only these environments, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -13103,7 +13103,7 @@
         "tags": [
           "Transactions"
         ],
-        "summary": "Lists the database queries of a window grouped by their shape (values,\ncomments and layout taken out), the most time spent in the database\nfirst, with how often each ran, its average and its share of that time.",
+        "summary": "Lists the database queries of a window grouped by their shape (values,\ncomments and layout taken out), the most time spent in the database\nfirst, with how often each ran, its average, its slowest run and its\nshare of that time.",
         "operationId": "transactions.listQueries",
         "parameters": [
           {
@@ -13142,7 +13142,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only this environment.",
+            "description": "Only these environments, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -13174,6 +13174,22 @@
                 "null"
               ]
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "How to rank them; most time spent in all by default.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "How the queries are ranked.",
+              "enum": [
+                "time_spent",
+                "count",
+                "avg",
+                "max"
+              ]
+            }
           }
         ],
         "responses": {
@@ -13203,6 +13219,7 @@
                           "count",
                           "avg_ms",
                           "total_ms",
+                          "max_ms",
                           "time_share"
                         ],
                         "properties": {
@@ -13218,6 +13235,11 @@
                           "group": {
                             "type": "string",
                             "description": "The shape's id, 16 hex characters."
+                          },
+                          "max_ms": {
+                            "type": "number",
+                            "format": "double",
+                            "description": "Its slowest run."
                           },
                           "shape": {
                             "type": "string",
@@ -13315,7 +13337,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only this environment.",
+            "description": "Only these environments, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -13766,7 +13788,7 @@
           {
             "name": "environment",
             "in": "query",
-            "description": "Only this environment.",
+            "description": "Only these environments, comma-separated.",
             "required": false,
             "schema": {
               "type": [
@@ -24547,6 +24569,7 @@
           "count",
           "avg_ms",
           "total_ms",
+          "max_ms",
           "time_share"
         ],
         "properties": {
@@ -24562,6 +24585,11 @@
           "group": {
             "type": "string",
             "description": "The shape's id, 16 hex characters."
+          },
+          "max_ms": {
+            "type": "number",
+            "format": "double",
+            "description": "Its slowest run."
           },
           "shape": {
             "type": "string",
