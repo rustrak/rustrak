@@ -80,6 +80,8 @@ RUSTRAK_DASHBOARD=off
 
 The issue links in alert notifications follow `PUBLIC_URL`, because the server serves the dashboard itself. Set `DASHBOARD_URL` only when people open the dashboard on a different host than `PUBLIC_URL`: a separate ingestion hostname, or a `rustrak-ui` container. With neither set, the links use the server's bind address.
 
+The [MCP server](/sdks/mcp) and its sign-in use the same address: `DASHBOARD_URL` when it is set, `PUBLIC_URL` otherwise.
+
 ### RUSTRAK_DASHBOARD_DIR
 
 The image already puts the dashboard at `/app/static`, which is what the default resolves to, so you do not normally set this. The dashboard is mounted when the directory holds an `index.html` and skipped when it does not.

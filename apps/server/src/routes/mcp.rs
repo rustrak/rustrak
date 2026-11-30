@@ -40,9 +40,9 @@ pub struct McpSettings {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct McpStatus {
     pub enabled: bool,
-    /// The configured endpoint (`PUBLIC_URL` + `/mcp`), which OAuth checks
-    /// the resource against; the browser's own origin may differ. `null`
-    /// without `PUBLIC_URL`, when signing in is off.
+    /// The endpoint, `/mcp` on `DASHBOARD_URL` or else `PUBLIC_URL`, which
+    /// OAuth checks the resource against; the browser's own origin may
+    /// differ. `null` without either, when signing in is off.
     #[cfg_attr(feature = "openapi", schema(required))]
     pub url: Option<String>,
 }
@@ -121,7 +121,7 @@ pub async fn update_settings(
 async fn caller(
     req: &HttpRequest,
     pool: &DbPool,
-    resource: Option<&str>,
+    resources: &[String],
 ) -> AppResult<Option<ApiActor>> {
     let Some(token) = req
         .headers()
@@ -135,10 +135,10 @@ async fn caller(
     // it was created with.
     let actor = if token.starts_with(ACCESS_PREFIX) {
         // Without an issuer no OAuth token was ever valid here.
-        let Some(resource) = resource else {
+        if resources.is_empty() {
             return Ok(None);
-        };
-        match OAuthService::authenticate(pool, token.trim(), resource).await? {
+        }
+        match OAuthService::authenticate(pool, token.trim(), resources).await? {
             Some(user_id) => ApiActor::for_token(pool, Some(user_id)).await,
             None => return Ok(None),
         }
@@ -166,8 +166,8 @@ pub async fn serve(
         return Err(AppError::NotFound("Not found".to_string()));
     }
     let base = oauth::issuer(&config);
-    let resource = base.map(oauth::mcp_resource);
-    let Some(actor) = caller(&req, pool.get_ref(), resource.as_deref()).await? else {
+    let resources = oauth::accepted_resources(&config);
+    let Some(actor) = caller(&req, pool.get_ref(), &resources).await? else {
         // RFC 9728: tells an OAuth client where to start authorizing, when
         // there is an issuer to send it to.
         let challenge = match base {

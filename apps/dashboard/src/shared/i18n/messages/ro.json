@@ -2245,7 +2245,7 @@
         "step2": "Adaugă-l în asistent ca server MCP sau conector personalizat.",
         "step3": "Autentifică-te în Rustrak când ți se cere și aprobă accesul.",
         "note": "Acționează cu permisiunile tale. Îl poți deconecta oricând din Asistenți conectați.",
-        "needsPublicUrl": "Autentificarea este dezactivată: setează PUBLIC_URL pe server la adresa la care îl accesează asistenții (de ex. https://rustrak.example.com) și repornește-l. Până atunci, folosește un token API."
+        "needsPublicUrl": "Autentificarea este dezactivată: setează DASHBOARD_URL sau PUBLIC_URL pe server la adresa la care îl accesează asistenții (de ex. https://rustrak.example.com) și repornește-l. Până atunci, folosește un token API."
       },
       "token": {
         "title": "Token API",
@@ -2286,7 +2286,7 @@
         "enable": "Pornește",
         "connect": "Conectează un asistent",
         "webHint": "Adaugă un conector personalizat și lipește URL-ul de mai sus. Te autentifici în Rustrak și aprobi.",
-        "tokenHint": "Acest server nu are PUBLIC_URL, așa că asistenții se conectează cu un token API.",
+        "tokenHint": "Acest server nu are nici DASHBOARD_URL, nici PUBLIC_URL, așa că asistenții se conectează cu un token API.",
         "help": "Cum funcționează",
         "helpTitle": "Două moduri de conectare",
         "helpIntro": "Ambele funcționează în același timp: folosește-l pe cel acceptat de asistentul tău.",
@@ -2298,7 +2298,7 @@
         "token1": "Scripturi, CI, clienți fără autentificare",
         "token2": "Lipești un token în client",
         "token3": "Revocarea tokenului îl deconectează",
-        "publicUrl": "Autentificarea necesită PUBLIC_URL: adresa la care se ajunge la acest server.",
+        "publicUrl": "Autentificarea necesită DASHBOARD_URL sau PUBLIC_URL: adresa la care se ajunge la acest server.",
         "tokenSetup": "Configurează cu un token"
       }
     },

@@ -28,18 +28,35 @@ use crate::services::oauth::{
     pkce_matches, same_resource, verify_client, ClientMetadata, ClientMetadataSource, OAuthService,
 };
 
-/// The issuer, and the base of the resource tokens are bound to: `PUBLIC_URL`,
-/// or nothing. Not what a request says (`Host`, `X-Forwarded-Host` are the
-/// caller's to choose, and a cache in front would serve metadata naming the
-/// caller's server to everyone), and not the bind address (`0.0.0.0` by
-/// default, which no assistant can reach). Without it there is no OAuth, and
-/// assistants connect with API tokens.
+/// The issuer, and the base of the resource tokens are bound to: the
+/// dashboard's address, `DASHBOARD_URL`, else `PUBLIC_URL`, else nothing.
+/// `/mcp` acts as the token's owner, like the API the dashboard calls, so it
+/// is served with the dashboard rather than on an ingestion host.
+///
+/// Not what a request says (`Host`, `X-Forwarded-Host` are the caller's to
+/// choose, and a cache in front would serve metadata naming the caller's
+/// server to everyone), and not the bind address (`0.0.0.0` by default, which
+/// no assistant can reach). Without either there is no OAuth, and assistants
+/// connect with API tokens.
 pub fn issuer(config: &Config) -> Option<&str> {
-    config.public_url.as_deref()
+    config.public_dashboard_url()
+}
+
+/// Every resource a token for `/mcp` here may be bound to: the issuer's
+/// first, then `PUBLIC_URL`'s. Both are this server's own addresses, so a
+/// token bound to either one is accepted.
+pub fn accepted_resources(config: &Config) -> Vec<String> {
+    let mut resources: Vec<String> = issuer(config)
+        .into_iter()
+        .chain(config.public_url.as_deref())
+        .map(mcp_resource)
+        .collect();
+    resources.dedup();
+    resources
 }
 
 fn no_issuer() -> AppError {
-    AppError::NotFound("Signing in needs PUBLIC_URL set on the server".to_string())
+    AppError::NotFound("Signing in needs DASHBOARD_URL or PUBLIC_URL set on the server".to_string())
 }
 
 /// The resource a token for `/mcp` is issued for (RFC 8707).
@@ -64,13 +81,10 @@ async fn protected_resource(config: web::Data<Config>) -> AppResult<HttpResponse
 
 async fn authorization_server(config: web::Data<Config>) -> AppResult<HttpResponse> {
     let base = issuer(&config).ok_or_else(no_issuer)?;
-    // The consent page is a dashboard route, so it lives wherever the
-    // dashboard is served (`DASHBOARD_URL` for one on its own host); the
-    // issuer and the token endpoint stay with the API.
-    let dashboard = config.dashboard_url();
+    // The consent page is a dashboard route, served where the issuer is.
     Ok(HttpResponse::Ok().json(json!({
         "issuer": base,
-        "authorization_endpoint": format!("{dashboard}/oauth/authorize"),
+        "authorization_endpoint": format!("{base}/oauth/authorize"),
         "token_endpoint": format!("{base}/api/oauth/token"),
         "response_types_supported": ["code"],
         "grant_types_supported": ["authorization_code", "refresh_token"],
@@ -128,7 +142,7 @@ type Clients = web::Data<Arc<dyn ClientMetadataSource>>;
 /// resource the token will be bound to.
 async fn verify(
     request: &AuthorizationRequest,
-    base: &str,
+    resources: &[String],
     clients: &dyn ClientMetadataSource,
 ) -> AppResult<(ClientMetadata, String)> {
     let invalid = |why: &str| Err(AppError::Validation(why.to_string()));
@@ -138,14 +152,17 @@ async fn verify(
     if request.code_challenge_method != "S256" || request.code_challenge.len() != 43 {
         return invalid("A PKCE code_challenge with method S256 is required");
     }
-    let resource = mcp_resource(base);
-    if let Some(asked) = &request.resource {
-        if !same_resource(asked, &resource) {
-            return invalid("resource must be this server's MCP endpoint");
-        }
-    }
+    // The one asked for, when it is any of this server's; the issuer's when
+    // none is asked for.
+    let resource = match &request.resource {
+        None => resources.first(),
+        Some(asked) => resources.iter().find(|r| same_resource(asked, r)),
+    };
+    let Some(resource) = resource else {
+        return invalid("resource must be this server's MCP endpoint");
+    };
     let client = verify_client(clients, &request.client_id, &request.redirect_uri).await?;
-    Ok((client, resource))
+    Ok((client, resource.clone()))
 }
 
 #[cfg_attr(feature = "openapi", utoipa::path(
@@ -168,8 +185,11 @@ pub async fn get_authorization(
     _user: AuthenticatedUser,
     query: web::Query<AuthorizationRequest>,
 ) -> AppResult<HttpResponse> {
-    let base = issuer(&config).ok_or_else(no_issuer)?;
-    let (client, _) = verify(&query, base, clients.get_ref().as_ref()).await?;
+    if issuer(&config).is_none() {
+        return Err(no_issuer());
+    }
+    let resources = accepted_resources(&config);
+    let (client, _) = verify(&query, &resources, clients.get_ref().as_ref()).await?;
     let redirect_host = url::Url::parse(&query.redirect_uri)
         .ok()
         .and_then(|u| u.host_str().map(str::to_string))
@@ -204,7 +224,8 @@ pub async fn decide_authorization(
     let base = issuer(&config).ok_or_else(no_issuer)?;
     let request = &body.request;
     // Verified again: the page could have been handed anything since.
-    let (client, resource) = verify(request, base, clients.get_ref().as_ref()).await?;
+    let resources = accepted_resources(&config);
+    let (client, resource) = verify(request, &resources, clients.get_ref().as_ref()).await?;
 
     let mut redirect = url::Url::parse(&request.redirect_uri)
         .map_err(|_| AppError::Validation("redirect_uri is not a URL".into()))?;

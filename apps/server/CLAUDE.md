@@ -104,21 +104,26 @@ one module per area, mirroring `routes/`.
   cookie is refused, so a browser tab cannot call tools for its user. The
   tools act as the token's owner.
 - **OAuth** (`routes/oauth.rs`, `services/oauth.rs`): Rustrak is its own
-  authorization server, **only with `PUBLIC_URL`**: the issuer and the
+  authorization server, **only with `DASHBOARD_URL` or `PUBLIC_URL`**
+  (`oauth::issuer`, the first of the two that is set): `/mcp` acts as the
+  token's owner, like the API the dashboard calls, so it is served with the
+  dashboard. The issuer, the consent page, the token endpoint and the
   resource are named after it, never after a request's headers or the bind
-  address. Without it discovery is a 404 and `/mcp` challenges with plain
-  `Bearer`.
+  address. Without either, discovery is a 404 and `/mcp` challenges with
+  plain `Bearer`.
   - Clients identify with a Client ID Metadata Document, fetched only from
     public addresses (`is_public`, which also unwraps NAT64/6to4; IP pinned,
     no redirects, one 5 s budget). Redirects must be https, http on
     loopback (any port), or an app's own scheme; never `javascript:` and
     the like (`redirect_allowed`).
   - PKCE S256 is required; codes and tokens are stored as SHA-256 hashes; an
-    access token is bound to `<PUBLIC_URL>/mcp` and refused everywhere else.
+    access token is bound to `<issuer>/mcp` and refused everywhere else.
+    `oauth::accepted_resources` also accepts `<PUBLIC_URL>/mcp`, the server's
+    other address.
   - Refresh tokens rotate inside one write transaction, and every spent one
     is kept in `oauth_spent_refresh_tokens`: one presented again revokes the
     grant (RFC 9700 4.14.2).
-  - `/oauth/authorize` is a dashboard page at `dashboard_url()` (consent every
+  - `/oauth/authorize` is a dashboard page at the issuer (consent every
     time), and the shell is served with `frame-ancestors 'none'` so it
     cannot be clickjacked. A request whose client or redirect does not
     verify is never redirected.

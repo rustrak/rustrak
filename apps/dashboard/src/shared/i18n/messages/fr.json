@@ -2245,7 +2245,7 @@
         "step2": "Ajoutez-la à votre assistant comme serveur MCP ou connecteur personnalisé.",
         "step3": "Connectez-vous à Rustrak quand il le demande et approuvez l'accès.",
         "note": "Il agit avec vos droits. Vous pouvez le déconnecter à tout moment dans Assistants connectés.",
-        "needsPublicUrl": "La connexion est désactivée : définissez PUBLIC_URL sur le serveur avec l'adresse par laquelle les assistants le joignent (p. ex. https://rustrak.example.com) et redémarrez-le. En attendant, utilisez un jeton d'API."
+        "needsPublicUrl": "La connexion est désactivée : définissez DASHBOARD_URL ou PUBLIC_URL sur le serveur avec l'adresse par laquelle les assistants le joignent (p. ex. https://rustrak.example.com) et redémarrez-le. En attendant, utilisez un jeton d'API."
       },
       "token": {
         "title": "Jeton d'API",
@@ -2286,7 +2286,7 @@
         "enable": "Activer",
         "connect": "Connecter un assistant",
         "webHint": "Ajoutez un connecteur personnalisé et collez l’URL ci-dessus. Vous vous connectez à Rustrak et approuvez.",
-        "tokenHint": "Ce serveur n’a pas de PUBLIC_URL : les assistants se connectent avec un jeton d’API.",
+        "tokenHint": "Ce serveur n’a ni DASHBOARD_URL ni PUBLIC_URL : les assistants se connectent avec un jeton d’API.",
         "help": "Comment ça marche",
         "helpTitle": "Deux façons de se connecter",
         "helpIntro": "Les deux fonctionnent en même temps : utilisez celle que votre assistant prend en charge.",
@@ -2298,7 +2298,7 @@
         "token1": "Scripts, CI, clients sans connexion",
         "token2": "Vous collez un jeton dans le client",
         "token3": "Révoquer le jeton le déconnecte",
-        "publicUrl": "La connexion nécessite PUBLIC_URL : l’adresse de ce serveur.",
+        "publicUrl": "La connexion nécessite DASHBOARD_URL ou PUBLIC_URL : l’adresse de ce serveur.",
         "tokenSetup": "Configurer avec un jeton"
       }
     },

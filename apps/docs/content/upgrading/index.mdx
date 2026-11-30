@@ -19,10 +19,11 @@ order.
 
 ## For API client and MCP users
 
-Two earlier releases changed what code that talks to Rustrak uses, and 0.25 changes the member and token endpoints (see [its guide](/upgrading/0-25#other-api-changes)). Only the MCP change needs a step on the server: an owner turns the MCP server on, since it starts off.
+Some releases changed what code and assistants that talk to Rustrak use, and 0.25 changes the member and token endpoints (see [its guide](/upgrading/0-25#other-api-changes)). The 0.19 MCP change needs a step on the server: an owner turns the MCP server on, since it starts off.
 
 - **0.19**: `@rustrak/client` is generated from the server's OpenAPI spec. Every method takes one `{ path, query, body }` object, and several methods and types were renamed. See [@rustrak/client](/sdks/client).
 - **0.19**: the MCP server moved inside Rustrak, at `/mcp`. The separate `@rustrak/mcp` package is no longer published; see [MCP server](/sdks/mcp) to connect an assistant to the built-in one.
+- **0.36**: with `DASHBOARD_URL` set, the MCP server and its sign-in moved from `PUBLIC_URL` to `DASHBOARD_URL`. Assistants already connected keep working; connect new ones to the endpoint on **Settings → AI assistants (MCP)**. A proxy in front of the dashboard host has to pass `/mcp`, `/.well-known/oauth-*` and `/api/oauth/token`.
 
 ## Versions you cannot skip
 

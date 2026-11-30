@@ -51,7 +51,7 @@ const CLIENTS: readonly Client[] = ['web', 'claudeCode', 'json', 'vscode'];
  *
  * Signing in is the way in whenever the server can offer it, so it is the
  * only one shown; the API token appears only on a server without
- * `PUBLIC_URL`, where signing in cannot work.
+ * `DASHBOARD_URL` or `PUBLIC_URL`, where signing in cannot work.
  */
 export function McpSettings({
   settings,

@@ -480,11 +480,11 @@ impl OAuthService {
     }
 
     /// The user an access token acts for, if it is current and was issued for
-    /// `resource`.
+    /// one of `resources`.
     pub async fn authenticate(
         pool: &DbPool,
         access_token: &str,
-        resource: &str,
+        resources: &[String],
     ) -> AppResult<Option<i32>> {
         let grant = sqlx::query_as::<_, GrantRow>(
             "SELECT id, user_id, client_id, resource, access_expires_at, refresh_expires_at \
@@ -494,7 +494,10 @@ impl OAuthService {
         .fetch_optional(pool)
         .await?;
         Ok(grant
-            .filter(|g| g.access_expires_at > Utc::now() && same_resource(&g.resource, resource))
+            .filter(|g| {
+                g.access_expires_at > Utc::now()
+                    && resources.iter().any(|r| same_resource(&g.resource, r))
+            })
             .map(|g| g.user_id))
     }
 

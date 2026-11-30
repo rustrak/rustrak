@@ -1663,9 +1663,9 @@ export type McpSettings = {
 export type McpStatus = {
     enabled: boolean;
     /**
-     * The configured endpoint (`PUBLIC_URL` + `/mcp`), which OAuth checks
-     * the resource against; the browser's own origin may differ. `null`
-     * without `PUBLIC_URL`, when signing in is off.
+     * The endpoint, `/mcp` on `DASHBOARD_URL` or else `PUBLIC_URL`, which
+     * OAuth checks the resource against; the browser's own origin may
+     * differ. `null` without either, when signing in is off.
      */
     url: string | null;
 };

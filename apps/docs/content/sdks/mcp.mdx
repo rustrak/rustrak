@@ -38,7 +38,7 @@ Under the hood this is the OAuth 2.1 flow the MCP specification asks for, with R
 
 Every connection is listed under **Settings → AI assistants (MCP) → Connected assistants**, where disconnecting one cuts it off at once. A refresh token presented twice means it was stolen, and ends the connection for whoever holds it.
 
-> **Signing in needs `PUBLIC_URL`**, set to the address assistants reach Rustrak on (for example `https://rustrak.example.com`). The authorization server and the resource the tokens are bound to are both named after it, never after the request or the bind address. Without it there is no sign-in to discover, and the settings page says so; API tokens still work. The consent screen is a dashboard page, served at `DASHBOARD_URL` when the dashboard runs on its own host, so an API-only deployment connects with tokens.
+> **Signing in needs `DASHBOARD_URL` or `PUBLIC_URL`.** The MCP server is on the dashboard's address: `DASHBOARD_URL` when it is set, `PUBLIC_URL` otherwise. The settings page shows the endpoint URL to give your assistant. The authorization server, the consent screen, the token endpoint and the resource the tokens are bound to are all named after that address, never after the request or the bind address. Without either address there is no sign-in to discover, and the settings page says so; API tokens still work.
 
 #### Desktop and CLI clients: an API token (Claude Code, Cursor, VS Code)
 
