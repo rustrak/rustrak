@@ -27,6 +27,7 @@ mod plugin_manifest_test;
 mod plugin_package_test;
 mod plugin_settings_test;
 mod plugin_store_test;
+mod query_shape_test;
 mod rbac_test;
 mod release_resolution_test;
 mod schedule_test;

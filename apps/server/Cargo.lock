@@ -5144,6 +5144,7 @@ dependencies = [
  "proguard",
  "proptest",
  "rand 0.10.4",
+ "regex",
  "reqwest",
  "rmcp",
  "rsa 0.10.0",

@@ -172,7 +172,9 @@ pub use storage::{
     SourceMapGcResult, SourceMapStorage, StorageAge, StorageSummary, TableSize, AGE_BUCKET_DAYS,
 };
 pub use transaction::{
-    span_attributes, SpanColumns, SpanDetailResponse, SpanResponse, TransactionDetailResponse,
-    TransactionResponse, TransactionStatsResponse, TransactionTimeseriesPoint,
+    span_attributes, OverviewFigures, QueryCall, QueryDetailResponse, QueryStatsResponse,
+    QueryTransaction, SpanColumns, SpanDetailResponse, SpanResponse, TimeBreakdownResponse,
+    TransactionDetailResponse, TransactionOverviewResponse, TransactionResponse,
+    TransactionStatsResponse, TransactionTimeseriesPoint,
 };
 pub use user::{ChangePasswordRequest, CreateUserRequest, LoginRequest, User, UserRole};

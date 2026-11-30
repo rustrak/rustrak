@@ -1879,6 +1879,23 @@ export type OrgReleaseResponse = {
 };
 
 /**
+ * A window's figures for the whole project, or for its web requests or
+ * jobs only.
+ */
+export type OverviewFigures = {
+    /**
+     * How many transactions ran.
+     */
+    count: number;
+    /**
+     * Fraction (0.0–1.0) that failed, as [`TransactionStatsResponse::failure_rate`].
+     */
+    failure_rate: number;
+    p50_ms: number;
+    p95_ms: number;
+};
+
+/**
  * A vital's value at one percentile.
  */
 export type PercentileValue = {
@@ -2316,6 +2333,91 @@ export type ProjectStorage = {
  * Type of notification provider (replaces ChannelType)
  */
 export type ProviderType = 'webhook' | 'email' | 'slack' | 'custom_webhook';
+
+/**
+ * One run of a query: the query as it ran, how long it took, and the
+ * transaction it ran in (none for a span sent on its own).
+ */
+export type QueryCall = {
+    description: string;
+    duration_ms: number;
+    /**
+     * The span's id, unique to this call.
+     */
+    span_id: string;
+    timestamp: string;
+    transaction_id: string | null;
+    transaction_name: string | null;
+};
+
+/**
+ * One query shape over a window: its figures, its trend, where it runs and
+ * its slowest calls.
+ */
+export type QueryDetailResponse = {
+    avg_ms: number;
+    count: number;
+    group: string;
+    p95_ms: number;
+    /**
+     * Every bucket of the window, oldest first. `failures` counts spans
+     * whose status is a failure.
+     */
+    series: Array<TransactionTimeseriesPoint>;
+    shape: string;
+    /**
+     * Its slowest calls, the slowest first; ten at most.
+     */
+    slowest: Array<QueryCall>;
+    total_ms: number;
+    /**
+     * The endpoints and jobs it runs in, the most time it takes there
+     * first; ten at most.
+     */
+    transactions: Array<QueryTransaction>;
+};
+
+/**
+ * One query shape's figures over a window: the database spans whose query
+ * reduces to it.
+ */
+export type QueryStatsResponse = {
+    avg_ms: number;
+    /**
+     * How many times it ran.
+     */
+    count: number;
+    /**
+     * The shape's id, 16 hex characters.
+     */
+    group: string;
+    /**
+     * Its slowest run.
+     */
+    max_ms: number;
+    /**
+     * The query with its values, comments and layout taken out.
+     */
+    shape: string;
+    /**
+     * Its share, 0 to 1, of the time every query in the same read takes.
+     */
+    time_share: number;
+    /**
+     * Every run's duration added up.
+     */
+    total_ms: number;
+};
+
+/**
+ * An endpoint or job a query runs in, and what the query costs there.
+ */
+export type QueryTransaction = {
+    count: number;
+    op: string | null;
+    total_ms: number;
+    transaction_name: string;
+};
 
 /**
  * The server's per-project event limits (`MAX_EVENTS_PER_PROJECT_*`).
@@ -3271,6 +3373,44 @@ export type TestIntegrationBody = {
 };
 
 /**
+ * Where one endpoint's time goes, averaged per call over its latest calls
+ * in a window: each category is the time its spans cover, overlaps counted
+ * once, and the app's own code is the rest of the call.
+ */
+export type TimeBreakdownResponse = {
+    /**
+     * The rest of the call: the app's own code, and spans of no category.
+     */
+    app_ms: number;
+    /**
+     * Their average duration. The parts can add up to more: spans of two
+     * categories that run at once count in both, as in Sentry's span
+     * operation breakdown. Within one category, overlaps count once.
+     */
+    avg_ms: number;
+    /**
+     * `cache.*` spans.
+     */
+    cache_ms: number;
+    /**
+     * `db` and `db.*` spans.
+     */
+    db_ms: number;
+    /**
+     * Outgoing `http.*` spans.
+     */
+    http_ms: number;
+    /**
+     * How many calls the averages are over: the latest, 500 at most.
+     */
+    sampled: number;
+    /**
+     * `template.*` spans.
+     */
+    template_ms: number;
+};
+
+/**
  * Body for toggling a per-user flag (bookmark/subscription).
  */
 export type ToggleRequest = {
@@ -3308,6 +3448,19 @@ export type TransactionDetailResponse = {
     start_timestamp: string | null;
     timestamp: string;
     transaction_name: string;
+};
+
+/**
+ * The performance overview: a window's figures, the same figures for the
+ * window of the same length just before it, and the window's trend.
+ */
+export type TransactionOverviewResponse = {
+    current: OverviewFigures;
+    previous: OverviewFigures;
+    /**
+     * Every bucket of the window, oldest first.
+     */
+    series: Array<TransactionTimeseriesPoint>;
 };
 
 /**
@@ -10218,6 +10371,211 @@ export type TransactionsListResponses = {
 
 export type TransactionsListResponse = TransactionsListResponses[keyof TransactionsListResponses];
 
+export type TransactionsGetOverviewData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query?: {
+        /**
+         * Only these environments, comma-separated.
+         */
+        environment?: string | null;
+        /**
+         * The window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days if
+         * absent. It is compared with the window of the same length before it.
+         */
+        period?: string | null;
+        /**
+         * Which transactions a read counts: all of them, the web requests a
+         * server answers, or the background jobs a worker runs.
+         */
+        kind?: 'all' | 'web' | 'jobs';
+    };
+    url: '/api/projects/{project_id}/transactions/overview';
+};
+
+export type TransactionsGetOverviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type TransactionsGetOverviewError = TransactionsGetOverviewErrors[keyof TransactionsGetOverviewErrors];
+
+export type TransactionsGetOverviewResponses = {
+    /**
+     * The window's figures, the previous window's and the trend
+     */
+    200: TransactionOverviewResponse;
+};
+
+export type TransactionsGetOverviewResponse = TransactionsGetOverviewResponses[keyof TransactionsGetOverviewResponses];
+
+export type TransactionsListQueriesData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query?: {
+        /**
+         * Page number (1-indexed, default: 1)
+         */
+        page?: number;
+        /**
+         * Items per page (default: 20, max: 100)
+         */
+        per_page?: number;
+        /**
+         * Only these environments, comma-separated.
+         */
+        environment?: string | null;
+        /**
+         * Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
+         * if absent.
+         */
+        period?: string | null;
+        /**
+         * Only the queries whose shape contains this, ignoring case.
+         */
+        query?: string | null;
+        /**
+         * How the queries are ranked.
+         */
+        sort?: 'time_spent' | 'count' | 'avg' | 'max';
+    };
+    url: '/api/projects/{project_id}/transactions/queries';
+};
+
+export type TransactionsListQueriesErrors = {
+    /**
+     * `per_page` outside 1 to 100
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type TransactionsListQueriesError = TransactionsListQueriesErrors[keyof TransactionsListQueriesErrors];
+
+export type TransactionsListQueriesResponses = {
+    /**
+     * Offset-based paginated response wrapper
+     */
+    200: {
+        items: Array<{
+            avg_ms: number;
+            /**
+             * How many times it ran.
+             */
+            count: number;
+            /**
+             * The shape's id, 16 hex characters.
+             */
+            group: string;
+            /**
+             * Its slowest run.
+             */
+            max_ms: number;
+            /**
+             * The query with its values, comments and layout taken out.
+             */
+            shape: string;
+            /**
+             * Its share, 0 to 1, of the time every query in the same read takes.
+             */
+            time_share: number;
+            /**
+             * Every run's duration added up.
+             */
+            total_ms: number;
+        }>;
+        page: number;
+        per_page: number;
+        total_count: number;
+        total_pages: number;
+    };
+};
+
+export type TransactionsListQueriesResponse = TransactionsListQueriesResponses[keyof TransactionsListQueriesResponses];
+
+export type TransactionsGetQueryData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+        /**
+         * The query shape's group, 16 hex characters
+         */
+        group: string;
+    };
+    query?: {
+        /**
+         * Only these environments, comma-separated.
+         */
+        environment?: string | null;
+        /**
+         * Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
+         * if absent.
+         */
+        period?: string | null;
+    };
+    url: '/api/projects/{project_id}/transactions/queries/{group}';
+};
+
+export type TransactionsGetQueryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
+    /**
+     * Query not found
+     */
+    404: ErrorResponse;
+};
+
+export type TransactionsGetQueryError = TransactionsGetQueryErrors[keyof TransactionsGetQueryErrors];
+
+export type TransactionsGetQueryResponses = {
+    /**
+     * The query's figures, trend, endpoints and slowest calls
+     */
+    200: QueryDetailResponse;
+};
+
+export type TransactionsGetQueryResponse = TransactionsGetQueryResponses[keyof TransactionsGetQueryResponses];
+
 export type TransactionsGetStatsData = {
     body?: never;
     path: {
@@ -10252,6 +10610,11 @@ export type TransactionsGetStatsData = {
          * How the endpoints are ranked.
          */
         sort?: 'time_spent' | 'count' | 'avg' | 'failure_rate';
+        /**
+         * Which transactions a read counts: all of them, the web requests a
+         * server answers, or the background jobs a worker runs.
+         */
+        kind?: 'all' | 'web' | 'jobs';
     };
     url: '/api/projects/{project_id}/transactions/stats';
 };
@@ -10360,6 +10723,62 @@ export type TransactionsGetStatGroupResponses = {
 };
 
 export type TransactionsGetStatGroupResponse = TransactionsGetStatGroupResponses[keyof TransactionsGetStatGroupResponses];
+
+export type TransactionsGetStatGroupBreakdownData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query: {
+        /**
+         * Exact transaction name of the group.
+         */
+        name: string;
+        /**
+         * Trace operation of the group (omit for groups with no op).
+         */
+        op?: string | null;
+        /**
+         * Only these environments, comma-separated.
+         */
+        environment?: string | null;
+        /**
+         * Only this window (`24h`, `7d`, `14d`...): 90 days at most, and 90 days
+         * if absent.
+         */
+        period?: string | null;
+    };
+    url: '/api/projects/{project_id}/transactions/stats/group/breakdown';
+};
+
+export type TransactionsGetStatGroupBreakdownErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type TransactionsGetStatGroupBreakdownError = TransactionsGetStatGroupBreakdownErrors[keyof TransactionsGetStatGroupBreakdownErrors];
+
+export type TransactionsGetStatGroupBreakdownResponses = {
+    /**
+     * Where the endpoint's time goes, per call
+     */
+    200: TimeBreakdownResponse;
+};
+
+export type TransactionsGetStatGroupBreakdownResponse = TransactionsGetStatGroupBreakdownResponses[keyof TransactionsGetStatGroupBreakdownResponses];
 
 export type TransactionsGetStatGroupTimeseriesData = {
     body?: never;

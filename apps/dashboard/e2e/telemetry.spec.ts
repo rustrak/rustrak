@@ -55,6 +55,137 @@ test('a transaction shows up with its duration and its spans', async ({
   await expect(page.getByText('SELECT * FROM carts').first()).toBeVisible();
 });
 
+test('the Jobs switch narrows the figures and the endpoints to jobs, after a reload too', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await sendTransaction(request, project.dsn, {
+    name: 'GET /checkout',
+    durationMs: 800,
+    span: 'SELECT * FROM carts',
+  });
+  await sendTransaction(request, project.dsn, {
+    name: 'send_receipt',
+    durationMs: 300,
+    span: 'SMTP send',
+    op: 'queue.process',
+  });
+
+  await page.goto(`/projects/${project.id}/performance`);
+  const rows = page.getByRole('row');
+  await expect(rows.filter({ hasText: 'GET /checkout' })).toBeVisible();
+  await expect(rows.filter({ hasText: 'send_receipt' })).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Jobs' }).click();
+  const p50 = page.locator('dl > div').filter({
+    has: page.getByRole('term').getByText('p50', { exact: true }),
+  });
+  const narrowed = async () => {
+    await expect(rows.filter({ hasText: 'send_receipt' })).toBeVisible();
+    await expect(rows.filter({ hasText: 'GET /checkout' })).toHaveCount(0);
+    // The project's p50 is the job's own, not the middle of both.
+    await expect(p50.getByRole('definition').first()).toHaveText('300 ms');
+  };
+  await narrowed();
+
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Jobs' })).toBeChecked();
+  await narrowed();
+});
+
+test('the Queries tab groups a query run with other values and opens where it runs', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  for (const id of [1, 2]) {
+    await sendTransaction(request, project.dsn, {
+      name: 'GET /checkout',
+      durationMs: 100 * id,
+      span: `SELECT * FROM carts WHERE id = ${id}`,
+    });
+  }
+
+  await page.goto(`/projects/${project.id}/performance`);
+  await page.getByRole('tab', { name: 'Queries' }).click();
+  await page.reload();
+  const row = page
+    .getByRole('row')
+    .filter({ hasText: 'SELECT * FROM carts WHERE id = %s' });
+  // Both runs in one row, the tab kept across the reload.
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('cell', { name: '2', exact: true })).toBeVisible();
+
+  await row.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'SELECT * FROM carts WHERE id = %s',
+  );
+  await expect(
+    page.getByRole('link', { name: /GET \/checkout/ }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText('SELECT * FROM carts WHERE id = 2'),
+  ).toBeVisible();
+});
+
+test('the overview lists the queries that take the most time and opens one', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await sendTransaction(request, project.dsn, {
+    name: 'GET /carts',
+    durationMs: 200,
+    span: 'SELECT * FROM carts WHERE id = 7',
+  });
+
+  await page.goto(`/projects/${project.id}/performance`);
+  const panel = page
+    .getByRole('heading', { name: 'Queries by time spent' })
+    .locator('xpath=ancestor::section[1]');
+  await panel.getByRole('link', { name: /FROM carts/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'SELECT * FROM carts WHERE id = %s',
+  );
+
+  // With the endpoints searched by name, all queries still lists the query:
+  // the name is not searched for among the query shapes.
+  await page.goto(`/projects/${project.id}/performance?q=carts%20GET`);
+  await page.getByRole('button', { name: 'All queries' }).click();
+  await expect(
+    page.getByRole('row').filter({ hasText: 'FROM carts' }),
+  ).toHaveCount(1);
+});
+
+test('the Queries tab ranks by the slowest run when asked', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  // Often and fast against once and slow: the most time in all is not the
+  // slowest run.
+  for (const id of [1, 2, 3, 4]) {
+    await sendTransaction(request, project.dsn, {
+      name: 'GET /carts',
+      durationMs: 100,
+      span: `SELECT * FROM carts WHERE id = ${id}`,
+    });
+  }
+  await sendTransaction(request, project.dsn, {
+    name: 'GET /orders',
+    durationMs: 300,
+    span: 'SELECT * FROM orders WHERE id = 1',
+  });
+  const first = page.getByRole('row').nth(1);
+
+  await page.goto(`/projects/${project.id}/performance?view=queries`);
+  await expect(first).toContainText('FROM carts');
+
+  await page.goto(`/projects/${project.id}/performance?view=queries&sort=-max`);
+  await expect(first).toContainText('FROM orders');
+});
+
 test('logs can be searched by their message', async ({ page, request }) => {
   const project = await createProject(request);
   await sendLogs(request, project.dsn, [

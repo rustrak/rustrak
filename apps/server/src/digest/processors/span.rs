@@ -5,6 +5,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::SpanColumns;
 use crate::protocol::{clamp_opt, extract_timestamp, infer_span_op, is_stale};
 use crate::services::gen_ai::{extract_gen_ai_columns, is_ai_span, GenAiColumns};
+use crate::services::query_shape::group_of;
 use crate::services::span_description::hex_id;
 use crate::services::web_vitals::{reports_vitals, span_browser, PageVitals, Targets, Vital};
 use bytes::Bytes;
@@ -30,6 +31,8 @@ pub(crate) struct SpanRow {
     /// The stored copy this span's description is read from, when it is not
     /// in `description` (see `services::span_description`).
     pub description_id: Option<i64>,
+    /// The query's shape, for a database span (`services::query_shape`).
+    pub query_shape: Option<String>,
     pub status: Option<String>,
     pub segment_id: Option<String>,
     pub is_segment: bool,
@@ -86,6 +89,14 @@ impl SpanRow {
             // The spec promises an object; anything else is dropped.
             tags: span.get("tags").filter(|t| t.is_object()).cloned(),
         };
+        let query_shape = crate::services::query_shape::of_span(
+            columns.op.as_deref(),
+            columns.description.as_deref(),
+            // `db.system` is the older name of `db.system.name`.
+            span.get("data")
+                .and_then(|d| d.get("db.system").or_else(|| d.get("db.system.name")))
+                .and_then(|v| v.as_str()),
+        );
         let trace_id = text(&span, "trace_id", 64);
         let is_segment = span
             .get("is_segment")
@@ -120,6 +131,7 @@ impl SpanRow {
             parent_span_id,
             description,
             description_id: None,
+            query_shape,
             status,
             segment_id,
             is_segment,
@@ -147,7 +159,7 @@ impl SpanRow {
     }
 }
 
-/// Rows per INSERT. A span is 34 binds, so 256 stays well under both SQLite's
+/// Rows per INSERT. A span is 35 binds, so 256 stays well under both SQLite's
 /// 32,766 and Postgres's 65,535 bind limits.
 const SPAN_ROWS_PER_INSERT: usize = 256;
 
@@ -169,6 +181,7 @@ pub(crate) async fn encode_span_rows(
     // Before anything of a span is stored, its description included.
     rows.retain(|row| keep_ai_spans || !row.is_ai());
     crate::services::span_description::intern(pool, project_id, &mut rows).await?;
+    crate::services::query_shape::remember(pool, project_id, &rows).await?;
     let encoder = Encoder::current(pool, Column::Spans).await?;
     let mut compressor = encoder.compressor();
     Ok(rows
@@ -200,7 +213,7 @@ pub(crate) async fn insert_span_rows(
             r#"INSERT INTO spans (
                 id, transaction_id, project_id,
                 span_id, trace_id, parent_span_id,
-                op, description, description_id, status,
+                op, description, description_id, query_group, status,
                 start_timestamp, timestamp, duration_ms, exclusive_time_ms,
                 is_segment, segment_id, parent_span_id_int, segment_id_int,
                 platform, release, environment,
@@ -228,6 +241,7 @@ pub(crate) async fn insert_span_rows(
                     .push_bind(span.op)
                     .push_bind(span.description)
                     .push_bind(span.description_id)
+                    .push_bind(span.query_shape.as_deref().map(group_of))
                     .push_bind(span.status)
                     .push_bind(span.start_timestamp)
                     .push_bind(span.timestamp)

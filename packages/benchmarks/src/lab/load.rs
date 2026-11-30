@@ -124,6 +124,72 @@ impl Template {
             bytes.push(b'\n');
         }
         let head = bytes.len().min(event.len() + 4096);
+        Self::marked(bytes, head, groups)
+    }
+
+    /// An envelope holding one transaction with `spans` children, a third
+    /// of them database queries over seven tables whose literal values
+    /// change with every request, as an ORM inlines them. Its name is the
+    /// group: one endpoint per group.
+    pub fn transaction(spans: usize, groups: u32) -> Self {
+        let start = 1_700_000_000.0;
+        let children: Vec<_> = (0..spans)
+            .map(|i| {
+                let at = start + i as f64 * 0.001;
+                let (op, description) = match i % 3 {
+                    0 => (
+                        "db",
+                        format!("SELECT * FROM table_{} WHERE ref = '{ID_MARK}'", i / 3 % 7),
+                    ),
+                    1 => (
+                        "http.client",
+                        "GET https://api.internal/v1/items".to_string(),
+                    ),
+                    _ => ("cache.get", "orders:pending".to_string()),
+                };
+                serde_json::json!({
+                    "span_id": format!("{:016x}", i + 1),
+                    "parent_span_id": "fa90fdead5f74052",
+                    "trace_id": "4c79f60c11214eb38604f4ae0781bfb2",
+                    "op": op,
+                    "description": description,
+                    "status": "ok",
+                    "start_timestamp": at,
+                    "timestamp": at + 0.001,
+                    "data": {"db.system": "postgresql"},
+                })
+            })
+            .collect();
+        let event = serde_json::json!({
+            "event_id": ID_MARK,
+            "type": "transaction",
+            "transaction": format!("/api/endpoint/{GROUP_MARK}"),
+            "platform": "python",
+            "release": format!("backend@1.4.{RELEASE_MARK}"),
+            "environment": ENV_MARK,
+            "start_timestamp": start,
+            "timestamp": start + 0.25,
+            "contexts": {"trace": {
+                "trace_id": "4c79f60c11214eb38604f4ae0781bfb2",
+                "span_id": "fa90fdead5f74052",
+                "op": "http.server",
+                "status": "ok",
+            }},
+            "spans": children,
+            "sdk": {"name": "sentry.python", "version": "2.19.0"},
+        })
+        .to_string();
+        let bytes = format!(
+            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"2024-01-01T00:00:00Z\"}}\n{{\"type\":\"transaction\",\"length\":{}}}\n{event}\n",
+            event.len()
+        )
+        .into_bytes();
+        let head = bytes.len();
+        Self::marked(bytes, head, groups)
+    }
+
+    /// The template, its marks found in the first `head` bytes.
+    fn marked(bytes: Vec<u8>, head: usize, groups: u32) -> Self {
         Self {
             ids: offsets(&bytes[..head], ID_MARK),
             group: offsets(&bytes[..head], GROUP_MARK),
@@ -379,6 +445,27 @@ mod tests {
         assert!(ENVIRONMENTS.contains(&event["environment"].as_str().unwrap()));
         let (other, _) = parse(&template.render(&mut rng));
         assert_ne!(other["event_id"], header["event_id"]);
+    }
+
+    #[test]
+    fn a_transaction_carries_its_spans_and_sql_with_fresh_values() {
+        let template = Template::transaction(30, 2000);
+        let mut rng = 5;
+        let (header, txn) = parse(&template.render(&mut rng));
+        let (_, other) = parse(&template.render(&mut rng));
+        assert_eq!(txn["type"], "transaction");
+        assert_eq!(header["event_id"], txn["event_id"]);
+        let spans = txn["spans"].as_array().unwrap();
+        assert_eq!(spans.len(), 30);
+        let sql: Vec<_> = spans
+            .iter()
+            .filter(|s| s["op"] == "db")
+            .map(|s| s["description"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(sql.len(), 10);
+        // The same queries with other values, as an ORM inlines them.
+        assert_ne!(sql[0], other["spans"][0]["description"].as_str().unwrap());
+        assert!(sql[0].starts_with("SELECT * FROM table_0 WHERE ref = '"));
     }
 
     #[test]

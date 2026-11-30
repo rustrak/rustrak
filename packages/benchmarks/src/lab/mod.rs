@@ -61,6 +61,10 @@ pub struct LabArgs {
     pub event_size: usize,
     #[arg(long, default_value_t = 2000)]
     pub groups: u32,
+    /// Send transactions with this many spans, a third of them database
+    /// queries, instead of error events. 0: errors.
+    #[arg(long, default_value_t = 0)]
+    pub transaction_spans: usize,
     /// Idle phase before the load; idle memory is the median of its last 3 s.
     #[arg(long, default_value_t = 5)]
     pub idle_secs: u64,
@@ -261,7 +265,7 @@ impl Timeline {
 /// it drained (or gave up) and how many acknowledged events are left.
 async fn wait_drained(server: &Server, polls: &Mutex<Vec<Poll>>, acked: u64, timeout: Duration) {
     let started = Instant::now();
-    let mut last = (u64::MAX, Instant::now());
+    let mut last = ((u64::MAX, u64::MAX), Instant::now());
     loop {
         let poll = server.poll().await;
         if let Some(poll) = poll {
@@ -270,10 +274,15 @@ async fn wait_drained(server: &Server, polls: &Mutex<Vec<Poll>>, acked: u64, tim
             if poll.pending == 0 && done >= acked {
                 return;
             }
-            if done != last.0 {
-                last = (done, Instant::now());
+            // The spool shrinking is progress too: it is the only sign of
+            // it for transactions, which the digest counters leave out.
+            if (done, poll.pending) != last.0 {
+                last = ((done, poll.pending), Instant::now());
             } else if last.1.elapsed() > Duration::from_secs(15) {
-                eprintln!("  drain stopped moving at {done}/{acked}");
+                eprintln!(
+                    "  drain stopped moving at {done}/{acked}, {} pending",
+                    poll.pending
+                );
                 return;
             }
         }
@@ -376,13 +385,16 @@ async fn run_once(
     };
     let load_end = server.t();
     let acked = stats.ok();
+    // Transactions are not in the digest counters: with them, drained means
+    // the spool is empty, and `leftover` and the digest rates read nothing.
+    let digest_counts = if args.transaction_spans > 0 { 0 } else { acked };
     let max_ms = stats.latency_us.max() as f64 / 1000.0;
     let stalled = max_ms > args.stall_max_ms as f64 || stats.slow > args.stall_slow;
 
     wait_drained(
         &server,
         &polls,
-        acked,
+        digest_counts,
         Duration::from_secs(args.drain_timeout),
     )
     .await;
@@ -415,7 +427,10 @@ async fn run_once(
     ));
     row.push(("drain_s", Some(drained - load_end)));
     // Acknowledged and never stored: a dropped digest is a lost event too.
-    row.push(("leftover", Some(acked.saturating_sub(last.digested) as f64)));
+    row.push((
+        "leftover",
+        Some(digest_counts.saturating_sub(last.digested) as f64),
+    ));
     row.push(("dropped", Some(last.dropped as f64)));
     timeline.memory(&mut row);
     timeline.per_event(&mut row, acked as f64);
@@ -582,11 +597,19 @@ pub async fn run(args: LabArgs) -> anyhow::Result<()> {
             bail!("{}: no binary at {}", v.name, v.bin.display());
         }
     }
+    // Large ends on one ~64 MiB error envelope and counts errors stored:
+    // transactions would mix two workloads and blind that count.
+    if args.transaction_spans > 0 && matches!(args.scenario, Scenario::Large) {
+        bail!("--transaction-spans does not apply to --scenario large");
+    }
     let size = match args.scenario {
         Scenario::Large => 4 * 1024 * 1024 - 65_536,
         _ => args.event_size,
     };
-    let template = Arc::new(Template::new(size, 0, 0, args.groups));
+    let template = Arc::new(match args.transaction_spans {
+        0 => Template::new(size, 0, 0, args.groups),
+        spans => Template::transaction(spans, args.groups),
+    });
     println!(
         "lab: scenario {:?}, {} variant(s) x {} round(s), envelope {} bytes",
         args.scenario,
