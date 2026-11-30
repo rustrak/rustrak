@@ -13080,6 +13080,16 @@
               }
             }
           },
+          "403": {
+            "description": "No permission to read performance data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -13279,8 +13289,28 @@
               }
             }
           },
+          "400": {
+            "description": "`per_page` outside 1 to 100",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No permission to read performance data",
             "content": {
               "application/json": {
                 "schema": {
@@ -13372,6 +13402,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No permission to read performance data",
             "content": {
               "application/json": {
                 "schema": {
@@ -13823,6 +13863,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No permission to read performance data",
             "content": {
               "application/json": {
                 "schema": {
@@ -24467,6 +24517,7 @@
         "type": "object",
         "description": "One run of a query: the query as it ran, how long it took, and the\ntransaction it ran in (none for a span sent on its own).",
         "required": [
+          "span_id",
           "description",
           "duration_ms",
           "timestamp",
@@ -24480,6 +24531,11 @@
           "duration_ms": {
             "type": "number",
             "format": "double"
+          },
+          "span_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The span's id, unique to this call."
           },
           "timestamp": {
             "type": "string",
@@ -26987,7 +27043,7 @@
           "avg_ms": {
             "type": "number",
             "format": "double",
-            "description": "Their average duration, which the parts add up to."
+            "description": "Their average duration. The parts can add up to more: spans of two\ncategories that run at once count in both, as in Sentry's span\noperation breakdown. Within one category, overlaps count once."
           },
           "cache_ms": {
             "type": "number",
@@ -27012,7 +27068,7 @@
           "template_ms": {
             "type": "number",
             "format": "double",
-            "description": "`template.*` and `view.*` spans."
+            "description": "`template.*` spans."
           }
         }
       },

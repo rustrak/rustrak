@@ -92,8 +92,9 @@ impl SpanRow {
         let query_shape = crate::services::query_shape::of_span(
             columns.op.as_deref(),
             columns.description.as_deref(),
+            // `db.system` is the older name of `db.system.name`.
             span.get("data")
-                .and_then(|d| d.get("db.system"))
+                .and_then(|d| d.get("db.system").or_else(|| d.get("db.system.name")))
                 .and_then(|v| v.as_str()),
         );
         let trace_id = text(&span, "trace_id", 64);

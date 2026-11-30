@@ -597,6 +597,11 @@ pub async fn run(args: LabArgs) -> anyhow::Result<()> {
             bail!("{}: no binary at {}", v.name, v.bin.display());
         }
     }
+    // Large ends on one ~64 MiB error envelope and counts errors stored:
+    // transactions would mix two workloads and blind that count.
+    if args.transaction_spans > 0 && matches!(args.scenario, Scenario::Large) {
+        bail!("--transaction-spans does not apply to --scenario large");
+    }
     let size = match args.scenario {
         Scenario::Large => 4 * 1024 * 1024 - 65_536,
         _ => args.event_size,

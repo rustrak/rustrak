@@ -264,7 +264,12 @@ function OverviewTab({
   }
   return (
     <PerformanceScreen project={project} count={page.total_count}>
-      <OverviewBody project={project} page={page} loading={search !== live} />
+      <OverviewBody
+        project={project}
+        page={page}
+        scope={search}
+        loading={search !== live}
+      />
     </PerformanceScreen>
   );
 }
@@ -298,7 +303,12 @@ function QueriesTab({
   }
   return (
     <PerformanceScreen project={project} count={page.total_count}>
-      <QueriesBody project={project} page={page} loading={search !== live} />
+      <QueriesBody
+        project={project}
+        page={page}
+        scope={search}
+        loading={search !== live}
+      />
     </PerformanceScreen>
   );
 }
@@ -442,10 +452,13 @@ function useEnvironments(project?: ProjectResponse) {
 function OverviewBody({
   project,
   page,
+  scope,
   loading,
 }: {
   project?: ProjectResponse;
   page?: TransactionsGetStatsResponse;
+  /** The search the rows were read with: their links keep its scope. */
+  scope?: PerformanceSearch;
   loading: boolean;
 }) {
   const t = useTranslations('performance');
@@ -454,7 +467,8 @@ function OverviewBody({
   const navigate = Route.useNavigate();
   const query = table.read(search);
   const period = search.period ?? DEFAULT_PERIOD;
-  const environment = filterList(query, 'environment');
+  const shown = scope ?? search;
+  const shownEnvironment = filterList(table.read(shown), 'environment');
   const overview = useQuery({
     ...transactionQueries.overview(projectId, overviewParams(search)),
     enabled: !!project,
@@ -518,7 +532,23 @@ function OverviewBody({
             <button
               type="button"
               onClick={() =>
-                navigate({ search: (prev) => ({ ...prev, view: 'queries' }) })
+                navigate({
+                  // The environments and period stay; the endpoints' name
+                  // search, sort and page are theirs, not the queries'.
+                  search: (prev) => ({
+                    ...prev,
+                    ...table.apply(
+                      (q) => ({
+                        ...q,
+                        search: '',
+                        sorting: [],
+                        pagination: { ...q.pagination, pageIndex: 0 },
+                      }),
+                      prev,
+                    ),
+                    view: 'queries',
+                  }),
+                })
               }
               className="text-fg-secondary text-meta hover:text-fg"
             >
@@ -536,8 +566,8 @@ function OverviewBody({
                 queries={data.items}
                 href={(row) =>
                   queryHref(projectId, row.group, {
-                    period: search.period,
-                    environment,
+                    period: shown.period,
+                    environment: shownEnvironment,
                   })
                 }
               />
@@ -562,8 +592,8 @@ function OverviewBody({
                 // The page's own period: the endpoint page reads a missing
                 // one as the default.
                 {
-                  period: search.period,
-                  environment,
+                  period: shown.period,
+                  environment: shownEnvironment,
                 },
               ),
             )
@@ -586,10 +616,13 @@ function OverviewBody({
 function QueriesBody({
   project,
   page,
+  scope,
   loading,
 }: {
   project?: ProjectResponse;
   page?: TransactionsListQueriesResponse;
+  /** The search the rows were read with: their links keep its scope. */
+  scope?: PerformanceSearch;
   loading: boolean;
 }) {
   const { id: projectId } = Route.useParams();
@@ -608,8 +641,11 @@ function QueriesBody({
         onOpen={(row) =>
           router.push(
             queryHref(projectId, row.group, {
-              period: search.period,
-              environment: filterList(query, 'environment'),
+              period: (scope ?? search).period,
+              environment: filterList(
+                table.read(scope ?? search),
+                'environment',
+              ),
             }),
           )
         }

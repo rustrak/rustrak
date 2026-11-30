@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Row};
@@ -756,25 +756,31 @@ impl TransactionService {
         filter: &StatsFilter,
     ) -> AppResult<TimeBreakdownResponse> {
         let sql = format!(
-            "SELECT id, start_timestamp, timestamp FROM transactions \
+            "SELECT id, start_timestamp, timestamp, trace_id, span_id FROM transactions \
              WHERE project_id = $1 AND {} \
                AND transaction_name = $6 AND (op = $7 OR (op IS NULL AND $8 IS NULL)) \
              ORDER BY timestamp DESC LIMIT $9",
             filter.condition()
         );
-        let calls: Vec<(Uuid, DateTime<Utc>, DateTime<Utc>)> =
-            sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
-                .bind(project_id)
-                .bind(filter.environments())
-                .bind(filter.environments())
-                .bind(None::<String>)
-                .bind(None::<String>)
-                .bind(name)
-                .bind(op)
-                .bind(op)
-                .bind(BREAKDOWN_SAMPLE)
-                .fetch_all(pool)
-                .await?;
+        type Call = (
+            Uuid,
+            DateTime<Utc>,
+            DateTime<Utc>,
+            Option<String>,
+            Option<String>,
+        );
+        let calls: Vec<Call> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+            .bind(project_id)
+            .bind(filter.environments())
+            .bind(filter.environments())
+            .bind(None::<String>)
+            .bind(None::<String>)
+            .bind(name)
+            .bind(op)
+            .bind(op)
+            .bind(BREAKDOWN_SAMPLE)
+            .fetch_all(pool)
+            .await?;
         if calls.is_empty() {
             return Ok(TimeBreakdownResponse::default());
         }
@@ -790,7 +796,40 @@ impl TransactionService {
         }
         query.push(")");
         type TimedSpan = (Uuid, Option<String>, DateTime<Utc>, DateTime<Utc>);
-        let spans: Vec<TimedSpan> = query.build_query_as().fetch_all(pool).await?;
+        let mut spans: Vec<TimedSpan> = query.build_query_as().fetch_all(pool).await?;
+        // A call made from a streamed segment has none of its own: its
+        // spans are the segment's ([`Self::add_segment`]), but for the root,
+        // which is the call itself. Sentry breaks a segment down the same way.
+        // One read per such call, 500 at most: join them if streamed segments
+        // ever make most calls.
+        let with_spans: HashSet<Uuid> = spans.iter().map(|(id, ..)| *id).collect();
+        for (id, _, _, trace_id, root) in &calls {
+            let (Some(trace_id), Some(root)) = (trace_id, root) else {
+                continue;
+            };
+            if with_spans.contains(id) {
+                continue;
+            }
+            let segment: Vec<(Option<String>, DateTime<Utc>, DateTime<Utc>)> =
+                sqlx::query_as(concat!(
+                    "SELECT op, start_timestamp, timestamp ",
+                    spans_of_segment!(),
+                    " AND span_id <> $3 AND start_timestamp IS NOT NULL \
+                     AND timestamp IS NOT NULL LIMIT $5"
+                ))
+                .bind(project_id)
+                .bind(trace_id)
+                .bind(root)
+                .bind(hex_id(root))
+                .bind(SEGMENT_SPANS)
+                .fetch_all(pool)
+                .await?;
+            spans.extend(
+                segment
+                    .into_iter()
+                    .map(|(op, start, end)| (*id, op, start, end)),
+            );
+        }
         let mut by_call: HashMap<Uuid, Vec<(usize, i64, i64)>> = HashMap::new();
         for (id, op, start, end) in spans {
             if let Some(category) = span_category(op.as_deref()) {
@@ -806,7 +845,7 @@ impl TransactionService {
         // The duration in the same microseconds, so the parts add up to it.
         let mut sums = [0i64; 5];
         let mut total = 0i64;
-        for (id, start, end) in &calls {
+        for (id, start, end, ..) in &calls {
             let (start, end) = (start.timestamp_micros(), end.timestamp_micros());
             let spans = by_call.remove(id).unwrap_or_default();
             let clamp = |s: &(usize, i64, i64)| (s.1.max(start), s.2.min(end));

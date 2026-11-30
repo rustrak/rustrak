@@ -199,3 +199,44 @@ fn an_update_collapses_only_a_plain_list_of_columns() {
         "UPDATE t SET a = %s, b = b + %s WHERE id = %s"
     );
 }
+
+#[test]
+fn spacing_around_operators_and_commas_reads_the_same() {
+    assert_eq!(
+        s("SELECT * FROM t WHERE id=1 AND n>=2 AND f(a,b) <> 3"),
+        s("SELECT * FROM t WHERE id = 7 AND n >= 8 AND f(a, b)<>9")
+    );
+    assert_eq!(
+        s("SELECT * FROM t WHERE id=1"),
+        "SELECT * FROM t WHERE id = %s"
+    );
+}
+
+#[test]
+fn dollar_quoted_strings_are_values() {
+    assert_eq!(
+        s("SELECT * FROM notes WHERE body = $$it's -- not a comment$$ AND id = $1"),
+        "SELECT * FROM notes WHERE body = %s AND id = %s"
+    );
+    assert_eq!(
+        s("SELECT * FROM notes WHERE body = $tag$a $$ b$tag$"),
+        "SELECT * FROM notes WHERE body = %s"
+    );
+}
+
+#[test]
+fn a_comment_marker_inside_a_quoted_name_is_part_of_the_name() {
+    assert_ne!(
+        s(r#"SELECT * FROM "orders--archive" WHERE id = 1"#),
+        s(r#"SELECT * FROM "orders--active" WHERE id = 1"#)
+    );
+    assert_ne!(
+        mysql("SELECT * FROM `orders--archive` WHERE id = 1"),
+        mysql("SELECT * FROM `orders--active` WHERE id = 1")
+    );
+    // Outside the name it still is a comment.
+    assert_eq!(
+        s(r#"SELECT * FROM "orders" -- by id"#),
+        "SELECT * FROM orders"
+    );
+}

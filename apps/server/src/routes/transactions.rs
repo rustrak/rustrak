@@ -390,6 +390,7 @@ pub async fn get_transaction_stat_group_timeseries(
     responses(
         (status = 200, description = "Where the endpoint's time goes, per call", body = crate::models::TimeBreakdownResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "No permission to read performance data", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -444,6 +445,7 @@ pub struct TransactionOverviewQuery {
     responses(
         (status = 200, description = "The window's figures, the previous window's and the trend", body = crate::models::TransactionOverviewResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "No permission to read performance data", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -531,6 +533,8 @@ fn queries_filter(
     responses(
         (status = 200, description = "Query shapes, the most database time first", body = inline(crate::pagination::OffsetPaginatedResponse<crate::models::QueryStatsResponse>)),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 400, description = "`per_page` outside 1 to 100", body = crate::error::ErrorResponse),
+        (status = 403, description = "No permission to read performance data", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -580,6 +584,7 @@ pub async fn list_queries(
     responses(
         (status = 200, description = "The query's figures, trend, endpoints and slowest calls", body = crate::models::QueryDetailResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "No permission to read performance data", body = crate::error::ErrorResponse),
         (status = 404, description = "Query not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),

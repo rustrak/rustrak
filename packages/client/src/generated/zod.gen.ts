@@ -1433,6 +1433,7 @@ export const zCreateAlertIntegration = z.object({
 export const zQueryCall = z.object({
     description: z.string(),
     duration_ms: z.number(),
+    span_id: z.uuid(),
     timestamp: z.iso.datetime({ offset: true }),
     transaction_id: z.nullable(z.uuid()),
     transaction_name: z.nullable(z.string())

@@ -359,7 +359,9 @@ pub struct TransactionStatsResponse {
 pub struct TimeBreakdownResponse {
     /// How many calls the averages are over: the latest, 500 at most.
     pub sampled: i64,
-    /// Their average duration, which the parts add up to.
+    /// Their average duration. The parts can add up to more: spans of two
+    /// categories that run at once count in both, as in Sentry's span
+    /// operation breakdown. Within one category, overlaps count once.
     pub avg_ms: f64,
     /// `db` and `db.*` spans.
     pub db_ms: f64,
@@ -367,7 +369,7 @@ pub struct TimeBreakdownResponse {
     pub http_ms: f64,
     /// `cache.*` spans.
     pub cache_ms: f64,
-    /// `template.*` and `view.*` spans.
+    /// `template.*` spans.
     pub template_ms: f64,
     /// The rest of the call: the app's own code, and spans of no category.
     pub app_ms: f64,
@@ -430,6 +432,8 @@ pub struct QueryTransaction {
 #[derive(Debug, Serialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct QueryCall {
+    /// The span's id, unique to this call.
+    pub span_id: uuid::Uuid,
     pub description: String,
     pub duration_ms: f64,
     pub timestamp: DateTime<Utc>,

@@ -2,6 +2,7 @@
 //! and keyword case taken out, so the same query run with other values
 //! groups as one, as Sentry's Queries module groups them (`span.group`).
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
 
@@ -16,12 +17,15 @@ fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a valid pattern")
 }
 
-/// Comments and quoted values, read in one pass so that a quote inside a
-/// comment, or `--` inside a string, is never taken for the other. A string
+/// Comments, quoted values and quoted names, read in one pass so that a
+/// quote inside a comment, or `--` inside a string or a name, is never taken
+/// for the other. A string
 /// may end the text unclosed: SDKs cut long queries.
 const LEXICAL: &str = concat!(
     r"(?P<comment>(?s:/\*.*?\*/)|--[^\n]*)",
     r#"|(?P<value>(?i:\{(?:ts|t|d)\s+'[^']*'\})|N?'(?:[^'\\]|\\.|'')*(?:'|$))"#,
+    // A quoted name, read whole so that `--` inside it is not a comment.
+    r#"|(?P<name>"(?:[^"]|"")*"|`(?:[^`]|``)*`)"#,
 );
 
 /// Everywhere but MySQL, a double quote names something.
@@ -66,6 +70,12 @@ static QUALIFIED_WILDCARD: LazyLock<Regex> = LazyLock::new(|| re(r"\b(?:\w+\.)+\
 static QUALIFIED_NAME: LazyLock<Regex> = LazyLock::new(|| re(r"\b(?:\w+\.)+(\w+)\b"));
 
 static SPACES: LazyLock<Regex> = LazyLock::new(|| re(r"\s+"));
+
+/// An operator, with or without spaces around it: `id=1` reads as `id = 1`.
+static OPERATORS: LazyLock<Regex> = LazyLock::new(|| re(r"\s*(->>|->|=>|<=|>=|<>|!=|=|<|>)\s*"));
+
+/// A comma, with or without spaces around it.
+static COMMAS: LazyLock<Regex> = LazyLock::new(|| re(r"\s*,\s*"));
 static SPACE_IN_PARENS: LazyLock<Regex> = LazyLock::new(|| re(r"\(\s+|\s+\)"));
 
 /// The keywords whose case varies between apps and ORMs.
@@ -102,6 +112,42 @@ static SELECTED_COLUMNS: LazyLock<Regex> = LazyLock::new(|| {
 static INSERTED_COLUMNS: LazyLock<Regex> =
     LazyLock::new(|| re(r"\b(INSERT INTO \w+ ?)\(\w+(?: ?, ?\w+)*\)"));
 
+/// PostgreSQL's dollar-quoted strings, `$$...$$` and `$tag$...$tag$`, as
+/// `%s`, before anything inside them is read as a quote or a comment. One
+/// left open runs to the end: SDKs cut long queries. `$1` is a placeholder,
+/// not a tag.
+fn dollar_quoted(query: &str) -> Cow<'_, str> {
+    if !query.contains('$') {
+        return Cow::Borrowed(query);
+    }
+    let mut out = String::with_capacity(query.len());
+    let mut rest = query;
+    while let Some(at) = rest.find('$') {
+        let after = &rest[at + 1..];
+        let tag_len = after
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(after.len());
+        let tag = &after[..tag_len];
+        let opens = after[tag_len..].starts_with('$')
+            && !tag.starts_with(|c: char| c.is_ascii_digit())
+            && !rest[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_');
+        if !opens {
+            out.push_str(&rest[..=at]);
+            rest = after;
+            continue;
+        }
+        let delimiter = &rest[at..at + tag_len + 2];
+        let body = &rest[at + delimiter.len()..];
+        out.push_str(&rest[..at]);
+        out.push_str("%s");
+        rest = body
+            .find(delimiter)
+            .map_or("", |end| &body[end + delimiter.len()..]);
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
+}
+
 /// The query's shape, `None` for an empty one. `db_system` is the span's
 /// `db.system`: MySQL quotes and comments differently.
 pub fn shape(query: &str, db_system: Option<&str>) -> Option<String> {
@@ -109,11 +155,17 @@ pub fn shape(query: &str, db_system: Option<&str>) -> Option<String> {
         Some("mysql") => &LEXICAL_MYSQL,
         _ => &LEXICAL_ANSI,
     };
-    let query = lexical.replace_all(query, |c: &Captures| {
+    let query = match db_system {
+        Some("mysql") => Cow::Borrowed(query),
+        _ => dollar_quoted(query),
+    };
+    let query = lexical.replace_all(&query, |c: &Captures| {
         if c.name("comment").is_some() {
-            " "
+            " ".to_string()
+        } else if c.name("name").is_some() {
+            c[0].to_string()
         } else {
-            "%s"
+            "%s".to_string()
         }
     });
     let query = query.trim();
@@ -129,6 +181,8 @@ pub fn shape(query: &str, db_system: Option<&str>) -> Option<String> {
     let query = QUALIFIED_NAME.replace_all(&query, "$1");
     let query = SPACES.replace_all(&query, " ");
     let query = SPACE_IN_PARENS.replace_all(&query, |c: &Captures| c[0].trim().to_string());
+    let query = OPERATORS.replace_all(&query, " $1 ");
+    let query = COMMAS.replace_all(&query, ", ");
     let query = KEYWORDS.replace_all(&query, |c: &Captures| c[0].to_uppercase());
     let query = VALUE_LISTS.replace_all(&query, "(%s)");
     let query = CURSOR_NAME.replace_all(&query, "$1 %s");
@@ -179,6 +233,10 @@ static KNOWN: LazyLock<Mutex<Vec<Known>>> = LazyLock::new(Default::default);
 /// One database's stored groups, by project.
 type Known = (Weak<ConnectOptions>, HashSet<(i32, i64)>);
 
+/// Shapes per INSERT, so a transaction of thousands of new ones stays under
+/// the bind limits.
+const SHAPES_PER_INSERT: usize = 1000;
+
 /// Groups remembered per database before the memory starts over.
 const MAX_KNOWN: usize = 100_000;
 
@@ -214,13 +272,18 @@ pub(crate) async fn remember(pool: &DbPool, project_id: i32, rows: &[SpanRow]) -
         return Ok(());
     }
     let groups: Vec<i64> = shapes.iter().map(|(group, _)| *group).collect();
-    let mut query =
-        sqlx::QueryBuilder::new("INSERT INTO query_shapes (project_id, query_group, shape) ");
-    query.push_values(shapes, |mut row, (group, shape)| {
-        row.push_bind(project_id).push_bind(group).push_bind(shape);
-    });
-    query.push(" ON CONFLICT (project_id, query_group) DO NOTHING");
-    query.build().persistent(false).execute(pool).await?;
+    // Three binds a shape: well under SQLite's 32,766 per statement.
+    for chunk in shapes.chunks(SHAPES_PER_INSERT) {
+        let mut query =
+            sqlx::QueryBuilder::new("INSERT INTO query_shapes (project_id, query_group, shape) ");
+        query.push_values(chunk, |mut row, (group, shape)| {
+            row.push_bind(project_id)
+                .push_bind(*group)
+                .push_bind(*shape);
+        });
+        query.push(" ON CONFLICT (project_id, query_group) DO NOTHING");
+        query.build().persistent(false).execute(pool).await?;
+    }
 
     let mut all = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
     let known = known_of(&mut all, pool);

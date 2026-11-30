@@ -148,6 +148,14 @@ test('the overview lists the queries that take the most time and opens one', asy
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'SELECT * FROM carts WHERE id = %s',
   );
+
+  // With the endpoints searched by name, all queries still lists the query:
+  // the name is not searched for among the query shapes.
+  await page.goto(`/projects/${project.id}/performance?q=carts%20GET`);
+  await page.getByRole('button', { name: 'All queries' }).click();
+  await expect(
+    page.getByRole('row').filter({ hasText: 'FROM carts' }),
+  ).toHaveCount(1);
 });
 
 test('the Queries tab ranks by the slowest run when asked', async ({

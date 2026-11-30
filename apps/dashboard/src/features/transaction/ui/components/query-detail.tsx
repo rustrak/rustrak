@@ -147,10 +147,7 @@ export function QuerySlowest({
           </>
         );
         return (
-          <li
-            key={`${call.transaction_id}-${call.timestamp}-${call.duration_ms}`}
-            className="relative hover:bg-surface-hover"
-          >
+          <li key={call.span_id} className="relative hover:bg-surface-hover">
             {call.transaction_id ? (
               // The transaction's page, where the call sits in its trace.
               <Link

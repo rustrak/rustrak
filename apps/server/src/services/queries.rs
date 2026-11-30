@@ -26,8 +26,9 @@ pub struct QueriesFilter {
 }
 
 impl QueriesFilter {
-    /// `FROM` and `WHERE` over the window's spans of one project, binding
-    /// `$1` to `$3`: the project and the environments twice. The transaction
+    /// `FROM` and `WHERE` over the window's timed spans of one project,
+    /// binding `$1` to `$3`: the project and the environments twice. A span
+    /// stored with no end has no duration, and would make a group's sums NULL. The transaction
     /// is joined only to read an environment its spans do not repeat.
     fn spans_sql(&self) -> String {
         let environment = if self.environment.is_some() {
@@ -40,7 +41,8 @@ impl QueriesFilter {
             "WHERE ($2 IS NULL OR $3 IS NULL)".to_string()
         };
         format!(
-            "FROM spans s {environment} AND s.project_id = $1 AND s.query_group IS NOT NULL AND {}",
+            "FROM spans s {environment} AND s.project_id = $1 AND s.query_group IS NOT NULL \
+             AND s.duration_ms IS NOT NULL AND {}",
             since_utc("s.start_timestamp", Some(self.period_hours))
         )
     }
@@ -204,22 +206,30 @@ impl QueryService {
         let environments = filter.environments();
         // The group's runs, binding `$1` to `$4`: the project, the
         // environments twice and the group.
-        let runs = format!(
-            "{} AND s.query_group = $4 AND s.duration_ms IS NOT NULL",
-            filter.spans_sql()
-        );
+        let runs = format!("{} AND s.query_group = $4", filter.spans_sql());
 
-        let sql = format!("SELECT s.id, s.start_timestamp, s.duration_ms {runs}");
-        let mut timed: Vec<(Uuid, DateTime<Utc>, f64)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
-            .bind(project_id)
-            .bind(environments.as_deref())
-            .bind(environments.as_deref())
-            .bind(group_id)
-            .fetch_all(pool)
-            .await?;
-        let mut durations: Vec<f64> = timed.iter().map(|(.., ms)| *ms).collect();
+        // Whether each run failed, as a flag: its status text is not kept.
+        let sql = format!(
+            "SELECT s.id, s.start_timestamp, s.duration_ms, \
+                    CASE WHEN s.status IS NOT NULL \
+                          AND s.status NOT IN ('ok', 'cancelled', 'unknown') \
+                         THEN 1 ELSE 0 END AS failed {runs}"
+        );
+        let mut timed: Vec<(Uuid, DateTime<Utc>, f64, i32)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+                .bind(project_id)
+                .bind(environments.as_deref())
+                .bind(environments.as_deref())
+                .bind(group_id)
+                .fetch_all(pool)
+                .await?;
+        let mut durations: Vec<f64> = timed.iter().map(|(_, _, ms, _)| *ms).collect();
         durations.sort_by(|a, b| a.total_cmp(b));
-        let samples: Vec<Sample> = timed.iter().map(|(_, at, ms)| (*at, *ms, None)).collect();
+        // `series` reads a status: any failing one counts the same.
+        let samples: Vec<Sample> = timed
+            .iter()
+            .map(|(_, at, ms, failed)| (*at, *ms, (*failed == 1).then(|| "error".to_string())))
+            .collect();
         timed.sort_by(|a, b| b.2.total_cmp(&a.2));
         timed.truncate(LISTED as usize);
         let count = durations.len() as i64;
@@ -254,7 +264,7 @@ impl QueryService {
             .collect();
 
         let mut slowest = Vec::with_capacity(timed.len());
-        for (id, at, ms) in timed {
+        for (id, at, ms, _) in timed {
             let (transaction_id, description): (Option<Uuid>, Option<String>) =
                 sqlx::query_as(concat!(
                     "SELECT transaction_id, ",
@@ -275,6 +285,7 @@ impl QueryService {
                 None => None,
             };
             slowest.push(QueryCall {
+                span_id: id,
                 description: description.unwrap_or_default(),
                 duration_ms: ms,
                 timestamp: at,

@@ -2341,6 +2341,10 @@ export type ProviderType = 'webhook' | 'email' | 'slack' | 'custom_webhook';
 export type QueryCall = {
     description: string;
     duration_ms: number;
+    /**
+     * The span's id, unique to this call.
+     */
+    span_id: string;
     timestamp: string;
     transaction_id: string | null;
     transaction_name: string | null;
@@ -3379,7 +3383,9 @@ export type TimeBreakdownResponse = {
      */
     app_ms: number;
     /**
-     * Their average duration, which the parts add up to.
+     * Their average duration. The parts can add up to more: spans of two
+     * categories that run at once count in both, as in Sentry's span
+     * operation breakdown. Within one category, overlaps count once.
      */
     avg_ms: number;
     /**
@@ -3399,7 +3405,7 @@ export type TimeBreakdownResponse = {
      */
     sampled: number;
     /**
-     * `template.*` and `view.*` spans.
+     * `template.*` spans.
      */
     template_ms: number;
 };
@@ -10398,6 +10404,10 @@ export type TransactionsGetOverviewErrors = {
      */
     401: ErrorResponse;
     /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -10454,9 +10464,17 @@ export type TransactionsListQueriesData = {
 
 export type TransactionsListQueriesErrors = {
     /**
+     * `per_page` outside 1 to 100
+     */
+    400: ErrorResponse;
+    /**
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */
@@ -10537,6 +10555,10 @@ export type TransactionsGetQueryErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
     /**
      * Query not found
      */
@@ -10737,6 +10759,10 @@ export type TransactionsGetStatGroupBreakdownErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */

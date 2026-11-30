@@ -191,6 +191,125 @@ async fn the_window_environment_and_search_narrow_the_queries() {
     );
 }
 
+/// A transaction with database spans that carry span data.
+async fn send_with_data(pool: &DbPool, project_id: i32, data: serde_json::Value, queries: &[&str]) {
+    let end = Utc::now().timestamp_millis() as f64 / 1000.0 - 60.0;
+    let spans: Vec<_> = queries
+        .iter()
+        .enumerate()
+        .map(|(i, q)| {
+            json!({
+                "span_id": format!("{:016x}", i + 1),
+                "parent_span_id": "bbbbbbbbbbbbbbbb",
+                "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "op": "db",
+                "description": q,
+                "start_timestamp": end - 0.5,
+                "timestamp": end - 0.4,
+                "data": data,
+            })
+        })
+        .collect();
+    let payload = json!({
+        "event_id": Uuid::new_v4().simple().to_string(),
+        "type": "transaction",
+        "transaction": "GET /data",
+        "start_timestamp": end - 1.0,
+        "timestamp": end,
+        "contexts": { "trace": {
+            "trace_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "span_id": "bbbbbbbbbbbbbbbb",
+            "op": "http.server",
+        } },
+        "spans": spans,
+    });
+    let ctx = ProcessorCtx {
+        pool: pool.clone(),
+        project_id,
+        event_id: Uuid::new_v4(),
+        ingested_at: Utc::now(),
+        remote_addr: None,
+        keep_ai_spans: true,
+    };
+    TransactionProcessor
+        .process(
+            bytes::Bytes::from(serde_json::to_vec(&payload).unwrap()),
+            &ctx,
+        )
+        .await
+        .unwrap();
+}
+
+#[actix_web::test]
+async fn a_span_with_no_duration_is_left_out_of_the_list() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    send(
+        &db.pool,
+        p,
+        "GET /a",
+        1,
+        &[
+            ("db", "SELECT * FROM users WHERE id = 1", 10.0),
+            ("db", "SELECT * FROM orders WHERE id = 1", 10.0),
+        ],
+    )
+    .await;
+    // A span stored with no end has no duration; its query alone in its group.
+    sqlx::query("UPDATE spans SET duration_ms = NULL WHERE description LIKE '%orders%'")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+
+    let (rows, total) = QueryService::list(&db.pool, p, 1, 20, &last_day())
+        .await
+        .unwrap();
+
+    assert_eq!(total, 1);
+    assert_eq!(rows[0].shape, "SELECT * FROM users WHERE id = %s");
+}
+
+#[actix_web::test]
+async fn the_newer_db_system_name_reads_as_db_system() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    // A double-quoted string is a value in MySQL only.
+    send_with_data(
+        &db.pool,
+        p,
+        json!({ "db.system.name": "mysql" }),
+        &[
+            r#"SELECT * FROM users WHERE name = "alice""#,
+            r#"SELECT * FROM users WHERE name = "bob""#,
+        ],
+    )
+    .await;
+
+    let (_, total) = QueryService::list(&db.pool, p, 1, 20, &last_day())
+        .await
+        .unwrap();
+
+    assert_eq!(total, 1);
+}
+
+#[actix_web::test]
+async fn a_transaction_of_many_new_shapes_is_stored_whole() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    // More shapes than one statement can bind on SQLite.
+    let queries: Vec<String> = (0..11_000)
+        .map(|i| format!("SELECT * FROM t{i} WHERE id = 1"))
+        .collect();
+    let queries: Vec<&str> = queries.iter().map(String::as_str).collect();
+    send_with_data(&db.pool, p, json!({}), &queries).await;
+
+    let (_, total) = QueryService::list(&db.pool, p, 1, 20, &last_day())
+        .await
+        .unwrap();
+
+    assert_eq!(total, 11_000);
+}
+
 #[actix_web::test]
 async fn the_queries_rank_by_the_sort_asked_for() {
     let db = TestDb::new().await;
@@ -271,6 +390,11 @@ async fn a_query_shows_its_trend_where_it_runs_and_its_slowest_calls() {
         ]
     );
     assert_eq!(q.slowest[0].description, "SELECT * FROM users WHERE id = 7");
+    assert_eq!(q.series.iter().map(|b| b.failures).sum::<i64>(), 0);
+    // Each call is its own span, even two alike.
+    let mut ids: Vec<_> = q.slowest.iter().map(|c| c.span_id).collect();
+    ids.dedup();
+    assert_eq!(ids.len(), 3);
 
     // Narrowed to environments, the calls of the others drop out.
     send_in(&db.pool, p, "GET /s", "staging", 1, &[users(5.0)]).await;
@@ -288,6 +412,17 @@ async fn a_query_shows_its_trend_where_it_runs_and_its_slowest_calls() {
         }
     };
     assert_eq!(count(only("staging")).await, 1);
+
+    // A failed run shows in the trend as one.
+    sqlx::query("UPDATE spans SET status = 'internal_error' WHERE duration_ms = 90")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let q = QueryService::detail(&db.pool, p, &rows[0].group, &last_day())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(q.series.iter().map(|b| b.failures).sum::<i64>(), 1);
     assert_eq!(count(only("staging,production")).await, 4);
 }
 
