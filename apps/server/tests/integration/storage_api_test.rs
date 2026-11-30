@@ -384,6 +384,35 @@ async fn seed_old_log(pool: &DbPool, project_id: i32, days_ago: i64) {
     .expect("seed log");
 }
 
+async fn seed_old_metric(pool: &DbPool, project_id: i32, days_ago: i64) {
+    let old = Utc::now() - chrono::Duration::days(days_ago);
+    sqlx::query(
+        "INSERT INTO trace_metrics (id, project_id, trace_id, name, metric_type, value, \
+         attributes, timestamp, ingested_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(project_id)
+    .bind("5b8efff798038103d269b633813fc60c")
+    .bind("jobs.processed")
+    .bind("counter")
+    .bind(1.0_f64)
+    .bind(json!({"queue": {"value": "emails", "type": "string"}}))
+    .bind(old)
+    .bind(old)
+    .execute(pool)
+    .await
+    .expect("seed metric");
+}
+
+async fn project_metric_count(pool: &DbPool, project_id: i32) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM trace_metrics WHERE project_id = $1")
+        .bind(project_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
 async fn log_count(pool: &DbPool) -> i64 {
     sqlx::query_scalar("SELECT COUNT(*) FROM logs")
         .fetch_one(pool)
@@ -471,7 +500,7 @@ async fn retention_keeps_everything_forever_by_default() {
     assert_eq!(
         body["settings"],
         json!({
-            "defaults": {"events_days": null, "transactions_days": null, "logs_days": null},
+            "defaults": {"events_days": null, "transactions_days": null, "logs_days": null, "metrics_days": null},
             "overrides": [],
             "frequency": "daily",
             "hour": 3,
@@ -492,9 +521,9 @@ async fn retention_settings_are_saved() {
     let app = storage_app(&db.pool, None).await;
 
     let settings = json!({
-        "defaults": {"events_days": 90, "transactions_days": 30, "logs_days": null},
+        "defaults": {"events_days": 90, "transactions_days": 30, "logs_days": null, "metrics_days": 14},
         "overrides": [
-            {"project_id": project, "events_days": 365, "transactions_days": null, "logs_days": 7}
+            {"project_id": project, "events_days": 365, "transactions_days": null, "logs_days": 7, "metrics_days": null}
         ],
         "frequency": "weekly",
         "hour": 4,
@@ -550,6 +579,7 @@ async fn retention_rejects_settings_that_cannot_run() {
     let cases = [
         ("events_days", json!({"defaults": {"events_days": 0}})),
         ("logs_days", json!({"defaults": {"logs_days": i64::MAX}})),
+        ("metrics_days", json!({"defaults": {"metrics_days": 0}})),
         ("hour", json!({"hour": 24})),
         ("weekday", json!({"weekday": 7})),
         ("overrides", json!({"overrides": twice})),
@@ -658,6 +688,133 @@ async fn the_retention_job_applies_each_projects_own_windows() {
     let status = cleanup.status();
     assert_eq!(status.state, rustrak::models::CleanupState::Completed);
     assert_eq!(status.removed.logs, 3);
+}
+
+#[actix_web::test]
+async fn metrics_keep_their_own_retention_window() {
+    let db = TestDb::new().await;
+    let admin = seed_user(&db.pool, "admin@x.com", UserRole::Admin).await;
+    let token = token_for(&db.pool, admin.id).await;
+    let default_project = create_test_project(&db.pool, "default").await.id;
+    let custom = create_test_project(&db.pool, "custom").await.id;
+    let forever = create_test_project(&db.pool, "forever").await.id;
+    for project in [default_project, custom, forever] {
+        seed_old_metric(&db.pool, project, 40).await;
+        seed_old_metric(&db.pool, project, 5).await;
+        seed_old_log(&db.pool, project, 40).await;
+    }
+    // Logs are kept forever: the metrics window must not reach them.
+    let settings = json!({
+        "defaults": {"events_days": null, "transactions_days": null, "logs_days": null, "metrics_days": 30},
+        "overrides": [
+            {"project_id": custom, "events_days": null, "transactions_days": null, "logs_days": null, "metrics_days": 1},
+            {"project_id": forever, "events_days": null, "transactions_days": null, "logs_days": null, "metrics_days": null}
+        ],
+    });
+    let app = storage_app(&db.pool, None).await;
+
+    let req = test::TestRequest::post()
+        .uri("/api/storage/retention/preview")
+        .insert_header(bearer(&token))
+        .set_json(&settings)
+        .to_request();
+    let preview: Value = test::call_and_read_body_json(&app, req).await;
+    assert_eq!(preview["metrics"], 3, "the preview counts what would go");
+    assert_eq!(preview["logs"], 0);
+    assert_eq!(
+        project_metric_count(&db.pool, custom).await,
+        2,
+        "and deletes nothing"
+    );
+
+    rustrak::scheduler::engine::Scheduler::update_settings(
+        &db.pool,
+        rustrak::scheduler::jobs::StorageCleanupJob::KEY,
+        settings,
+    )
+    .await
+    .unwrap();
+    let cleanup = web::Data::new(CleanupJob::default());
+
+    run_retention_job(&db.pool, cleanup.clone()).await;
+
+    assert_eq!(project_metric_count(&db.pool, default_project).await, 1);
+    assert_eq!(project_metric_count(&db.pool, custom).await, 0);
+    assert_eq!(project_metric_count(&db.pool, forever).await, 2);
+    assert_eq!(log_count(&db.pool).await, 3, "logs untouched");
+    assert_eq!(cleanup.status().removed.metrics, 3);
+}
+
+#[actix_web::test]
+async fn a_cleanup_now_deletes_metrics_only_when_asked() {
+    let db = TestDb::new().await;
+    let admin = seed_user(&db.pool, "admin@x.com", UserRole::Admin).await;
+    let token = token_for(&db.pool, admin.id).await;
+    let project = create_test_project(&db.pool, "metrics-now").await.id;
+    seed_old_metric(&db.pool, project, 60).await;
+    seed_old_log(&db.pool, project, 60).await;
+    let app = storage_app(&db.pool, None).await;
+
+    for (include_metrics, metrics_left, logs_left) in [(false, 1, 0), (true, 0, 0)] {
+        let req = test::TestRequest::post()
+            .uri("/api/storage/cleanup")
+            .insert_header(bearer(&token))
+            .set_json(json!({
+                "older_than_days": 30,
+                "include_events": false,
+                "include_transactions": false,
+                "include_logs": true,
+                "include_metrics": include_metrics,
+            }))
+            .to_request();
+        assert_eq!(test::call_service(&app, req).await.status(), 202);
+        let body = wait_for_cleanup(&app, &token).await;
+        assert_eq!(body["state"], "completed");
+        assert_eq!(body["removed"]["metrics"], 1 - metrics_left);
+        assert_eq!(project_metric_count(&db.pool, project).await, metrics_left);
+        assert_eq!(project_log_count(&db.pool, project).await, logs_left);
+    }
+}
+
+#[actix_web::test]
+async fn the_storage_figures_count_metrics() {
+    let db = TestDb::new().await;
+    let admin = seed_user(&db.pool, "admin@x.com", UserRole::Admin).await;
+    let token = token_for(&db.pool, admin.id).await;
+    let project = create_test_project(&db.pool, "metrics-only").await.id;
+    for days in [5, 40] {
+        seed_old_metric(&db.pool, project, days).await;
+    }
+    let app = storage_app(&db.pool, None).await;
+    let get = |uri: &'static str| {
+        test::TestRequest::get()
+            .uri(uri)
+            .insert_header(bearer(&token))
+            .to_request()
+    };
+
+    let summary: Value = test::call_and_read_body_json(&app, get("/api/storage/summary")).await;
+    assert_eq!(summary["metrics_count"], 2);
+
+    let projects: Value = test::call_and_read_body_json(&app, get("/api/storage/projects")).await;
+    let row = projects
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["project_id"] == project)
+        .unwrap();
+    assert_eq!(row["metrics_count"], 2);
+    assert!(row["metrics_bytes"].as_i64().unwrap() > 0);
+    assert_eq!(row["estimated_bytes"], row["metrics_bytes"]);
+
+    let age: Value = test::call_and_read_body_json(&app, get("/api/storage/age")).await;
+    let row = age["projects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["project_id"] == project)
+        .unwrap();
+    assert_eq!(row["metrics"]["counts"], json!([1, 0, 0, 1, 0, 0, 0]));
 }
 
 #[actix_web::test]
@@ -1489,13 +1646,13 @@ async fn a_compaction_that_cannot_lock_a_table_fails_and_changes_nothing() {
     let pool = &db.pool;
     let admin = seed_user(pool, "admin@x.com", UserRole::Admin).await;
     let token = token_for(pool, admin.id).await;
-    let tables = ["logs", "events", "transactions", "spans"];
+    let tables = ["logs", "events", "transactions", "spans", "trace_metrics"];
     let mut before = Vec::new();
     for table in tables {
         before.push(total_size(pool, table).await);
     }
     let mut reader = pool.begin().await.unwrap();
-    sqlx::query("LOCK TABLE logs, events, transactions, spans IN ACCESS SHARE MODE")
+    sqlx::query("LOCK TABLE logs, events, transactions, spans, trace_metrics IN ACCESS SHARE MODE")
         .execute(&mut *reader)
         .await
         .unwrap();

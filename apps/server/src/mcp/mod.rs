@@ -34,6 +34,7 @@ mod events;
 mod health;
 mod issues;
 mod logs;
+mod metrics;
 mod monitors;
 mod projects;
 mod schedules;
@@ -43,6 +44,7 @@ mod stats;
 mod storage;
 mod team;
 mod tokens;
+mod traces;
 mod transactions;
 
 const INSTRUCTIONS: &str = "Rustrak is a self-hosted, Sentry-compatible error tracker. \
@@ -60,6 +62,7 @@ static TOOLS: LazyLock<ToolRouter<RustrakMcp>> = LazyLock::new(|| {
         + RustrakMcp::health_tools()
         + RustrakMcp::issue_tools()
         + RustrakMcp::log_tools()
+        + RustrakMcp::metric_tools()
         + RustrakMcp::monitor_tools()
         + RustrakMcp::project_tools()
         + RustrakMcp::schedule_tools()
@@ -69,6 +72,7 @@ static TOOLS: LazyLock<ToolRouter<RustrakMcp>> = LazyLock::new(|| {
         + RustrakMcp::storage_tools()
         + RustrakMcp::team_tools()
         + RustrakMcp::token_tools()
+        + RustrakMcp::trace_tools()
         + RustrakMcp::transaction_tools()
 });
 

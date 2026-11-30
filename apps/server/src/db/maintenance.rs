@@ -133,7 +133,7 @@ pub async fn compaction(pool: &DbPool) -> AppResult<Compaction> {
 /// The tables retention deletes from: where the space a cleanup frees is,
 /// and what a compaction rewrites.
 #[cfg(feature = "postgres")]
-const RETAINED_TABLES: [&str; 4] = ["events", "transactions", "spans", "logs"];
+const RETAINED_TABLES: [&str; 5] = ["events", "transactions", "spans", "logs", "trace_metrics"];
 
 /// The [`RETAINED_TABLES`], smallest first: each table rewritten gives its
 /// free space back before the next, larger one needs room for its copy.

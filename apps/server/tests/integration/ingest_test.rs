@@ -93,6 +93,203 @@ async fn test_ingest_log_envelope_stores_rows() {
     assert_eq!(count, 2, "two-item log container → two stored rows");
 }
 
+/// One `trace_metric` item per envelope, with its item headers.
+fn trace_metric_item(container: &str) -> String {
+    format!(
+        "{{\"type\":\"trace_metric\",\"item_count\":1,\"content_type\":\"application/vnd.sentry.items.trace-metric+json\",\"length\":{}}}\n{}",
+        container.len(),
+        container
+    )
+}
+
+async fn send_envelope(
+    app: &impl actix_web::dev::Service<
+        actix_http::Request,
+        Response = actix_web::dev::ServiceResponse,
+        Error = actix_web::Error,
+    >,
+    project_id: i32,
+    sentry_key: &str,
+    envelope: String,
+) -> actix_web::http::StatusCode {
+    let req = test::TestRequest::post()
+        .uri(&format!("/api/{}/envelope/", project_id))
+        .insert_header((
+            "X-Sentry-Auth",
+            format!("Sentry sentry_key={}, sentry_version=7", sentry_key),
+        ))
+        .insert_header(("Content-Type", "application/x-sentry-envelope"))
+        .set_payload(envelope.into_bytes())
+        .to_request();
+    test::call_service(app, req).await.status()
+}
+
+#[actix_web::test]
+async fn test_ingest_trace_metric_envelope_stores_one_row_per_metric() {
+    let db = TestDb::new().await;
+    let (project_id, sentry_key) = create_ingest_project(&db.pool, "Metrics Project").await;
+    let app = crate::common::app_with_config(&db.pool, create_test_config()).await;
+
+    let now = chrono::Utc::now().timestamp();
+    let container = &format!(
+        r#"{{"version":2,"items":[{{"timestamp":{now},"trace_id":"5b8efff798038103d269b633813fc60c","span_id":"b0e6f15b45c36b12","name":"jobs processed","type":"counter","value":3,"attributes":{{"sentry.environment":{{"value":"production","type":"string"}},"queue":{{"value":"emails","type":"string"}}}}}},{{"timestamp":{now},"trace_id":"5b8efff798038103d269b633813fc60c","name":"api.response_time","type":"distribution","value":125.5,"unit":"ms"}},{{"timestamp":{now},"trace_id":"5b8efff798038103d269b633813fc60c","name":"bad","type":"set","value":1}}]}}"#
+    );
+    let envelope = format!("{{}}\n{}", trace_metric_item(container));
+
+    let status = send_envelope(&app, project_id, &sentry_key, envelope).await;
+    assert!(
+        status.is_success(),
+        "trace_metric envelope should return 200"
+    );
+
+    type Row = (
+        String,
+        String,
+        Option<String>,
+        f64,
+        String,
+        Option<String>,
+        Option<String>,
+    );
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT name, metric_type, unit, value, trace_id, span_id, environment \
+         FROM trace_metrics WHERE project_id = $1 ORDER BY name",
+    )
+    .bind(project_id)
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+
+    assert_eq!(
+        rows,
+        vec![
+            (
+                "api.response_time".into(),
+                "distribution".into(),
+                Some("millisecond".into()),
+                125.5,
+                "5b8efff798038103d269b633813fc60c".into(),
+                None,
+                None,
+            ),
+            (
+                "jobs_processed".into(),
+                "counter".into(),
+                None,
+                3.0,
+                "5b8efff798038103d269b633813fc60c".into(),
+                Some("b0e6f15b45c36b12".into()),
+                Some("production".into()),
+            ),
+        ],
+        "the invalid metric is dropped alone, the rest normalized"
+    );
+
+    // An SDK retry of the same envelope stores nothing new.
+    let envelope = format!("{{}}\n{}", trace_metric_item(container));
+    let status = send_envelope(&app, project_id, &sentry_key, envelope).await;
+    assert!(status.is_success());
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM trace_metrics WHERE project_id = $1")
+        .bind(project_id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 2, "a retried envelope is deduplicated");
+}
+
+#[actix_web::test]
+async fn test_ingest_moves_a_trace_metric_from_the_future_to_when_it_arrived() {
+    // Relay's `eap::time::normalize` with `max_secs_in_future` (60s, shift):
+    // a sample stamped further ahead is read as clock drift and moved to its
+    // receive time; one within the minute is kept as sent.
+    let db = TestDb::new().await;
+    let (project_id, sentry_key) = create_ingest_project(&db.pool, "Metrics Project").await;
+    let app = crate::common::app_with_config(&db.pool, create_test_config()).await;
+    let now = chrono::Utc::now().timestamp() as f64;
+    let container = format!(
+        r#"{{"items":[{{"timestamp":{},"trace_id":"5b8efff798038103d269b633813fc60c","name":"ahead","type":"counter","value":1}},{{"timestamp":{},"trace_id":"5b8efff798038103d269b633813fc60c","name":"close","type":"counter","value":1}}]}}"#,
+        now + 86_400.0,
+        now + 30.0,
+    );
+    let envelope = format!("{{}}\n{}", trace_metric_item(&container));
+    assert!(send_envelope(&app, project_id, &sentry_key, envelope)
+        .await
+        .is_success());
+
+    let rows: Vec<(
+        String,
+        chrono::DateTime<chrono::Utc>,
+        chrono::DateTime<chrono::Utc>,
+    )> = sqlx::query_as(
+        "SELECT name, timestamp, ingested_at FROM trace_metrics \
+             WHERE project_id = $1 ORDER BY name",
+    )
+    .bind(project_id)
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(rows[0].0, "ahead");
+    assert_eq!(rows[0].1, rows[0].2, "moved to when it arrived");
+    assert_eq!(rows[1].0, "close");
+    assert_eq!(rows[1].1.timestamp() as f64, now + 30.0, "kept as sent");
+
+    // A device two hours behind says so in `sent_at`: its samples move up.
+    let behind = now - 7200.0;
+    let sent_at = chrono::DateTime::from_timestamp(behind as i64, 0)
+        .unwrap()
+        .to_rfc3339();
+    let container = format!(
+        r#"{{"items":[{{"timestamp":{},"trace_id":"5b8efff798038103d269b633813fc60c","name":"drifted","type":"counter","value":1}}]}}"#,
+        behind - 60.0,
+    );
+    let envelope = format!(
+        "{{\"sent_at\":\"{sent_at}\"}}\n{}",
+        trace_metric_item(&container)
+    );
+    assert!(send_envelope(&app, project_id, &sentry_key, envelope)
+        .await
+        .is_success());
+    let (stored, ingested): (chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>) =
+        sqlx::query_as("SELECT timestamp, ingested_at FROM trace_metrics WHERE name = 'drifted'")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    let off = (ingested - stored).num_seconds();
+    assert!(
+        (58..=62).contains(&off),
+        "a minute before it arrived, not {off}s"
+    );
+}
+
+#[actix_web::test]
+async fn test_ingest_rejects_every_trace_metric_when_an_envelope_has_two_containers() {
+    // Relay's `validate::invalid`: more than one container in an envelope is
+    // `DuplicateItem`, and the whole set is dropped, the first one included.
+    let db = TestDb::new().await;
+    let (project_id, sentry_key) = create_ingest_project(&db.pool, "Dup Metrics").await;
+    let app = crate::common::app_with_config(&db.pool, create_test_config()).await;
+
+    let container = &format!(
+        r#"{{"items":[{{"timestamp":{},"trace_id":"5b8efff798038103d269b633813fc60c","name":"m","type":"gauge","value":1}}]}}"#,
+        chrono::Utc::now().timestamp()
+    );
+    let envelope = format!(
+        "{{}}\n{}\n{}",
+        trace_metric_item(container),
+        trace_metric_item(container)
+    );
+
+    let status = send_envelope(&app, project_id, &sentry_key, envelope).await;
+    assert!(status.is_success(), "the envelope itself is accepted");
+
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM trace_metrics WHERE project_id = $1")
+        .bind(project_id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+}
+
 #[actix_web::test]
 async fn test_ingest_standalone_span_envelope_without_trace_header_stores_row() {
     // AC #3: a standalone span must be accepted WITHOUT a `trace` envelope

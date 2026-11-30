@@ -56,6 +56,50 @@ impl ScheduledJob for MonitorSweepJob {
     }
 }
 
+/// Metric monitors: reads each over its window once a minute, the finest
+/// window a monitor takes.
+pub struct MetricMonitorJob {
+    processors: Arc<Processors>,
+}
+
+impl MetricMonitorJob {
+    pub const KEY: &'static str = "metric_monitors";
+
+    pub fn new(processors: Arc<Processors>) -> Self {
+        Self { processors }
+    }
+}
+
+#[async_trait]
+impl ScheduledJob for MetricMonitorJob {
+    fn key(&self) -> &'static str {
+        Self::KEY
+    }
+
+    fn schedule(&self, _settings: &Value) -> Option<(Schedule, Tz)> {
+        Some((
+            Schedule::Interval {
+                value: 1,
+                unit: IntervalUnit::Minute,
+            },
+            Tz::UTC,
+        ))
+    }
+
+    /// Each run reads the window ending at its own time: after downtime one
+    /// run is the present, and the minutes missed are not worth replaying.
+    fn misfire(&self) -> Misfire {
+        Misfire::RunOnce
+    }
+
+    async fn run(&self, ctx: JobContext<'_>) -> AppResult<Value> {
+        let breaches =
+            crate::ingest::pipeline::run_metric_monitors(&self.processors, ctx.pool, ctx.now)
+                .await?;
+        Ok(json!({ "breaches": breaches }))
+    }
+}
+
 /// Deletes the sign-in sessions that expired or went idle, hourly. Expired
 /// rows are already refused; this only keeps the table small.
 pub struct SessionPurgeJob;

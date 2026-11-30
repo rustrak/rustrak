@@ -539,6 +539,7 @@ export type CleanupCounts = {
     events: number;
     issues_removed: number;
     logs: number;
+    metrics: number;
     /**
      * Plugins' history rows deleted; only a retention cleanup removes them.
      */
@@ -580,6 +581,10 @@ export type CleanupRequest = {
      * Whether to purge logs. Defaults to `true`.
      */
     include_logs?: boolean;
+    /**
+     * Whether to purge application metrics. Defaults to `true`.
+     */
+    include_metrics?: boolean;
     /**
      * Whether to purge transactions (and their cascaded spans). Defaults to `true`.
      */
@@ -740,6 +745,11 @@ export type Compaction = {
      */
     tables: Array<TableSize>;
 };
+
+/**
+ * Which side of the threshold is the problem.
+ */
+export type Comparison = 'above' | 'below';
 
 export type ConfigurePlugin = {
     /**
@@ -1699,6 +1709,37 @@ export type MemberRole = {
 };
 
 /**
+ * How a metric's samples are folded into one value per bucket: Sentry's
+ * Explore → Metrics aggregations.
+ */
+export type MetricAggregate = 'sum' | 'per_second' | 'per_minute' | 'min' | 'max' | 'avg' | 'count' | 'p50' | 'p75' | 'p90' | 'p95' | 'p99';
+
+/**
+ * One group's aggregates.
+ */
+export type MetricAggregateRow = {
+    /**
+     * The attribute's value; null for the samples without it, or with no
+     * `group_by`.
+     */
+    group: string | null;
+    /**
+     * One value per requested aggregate, in their order.
+     */
+    values: Array<number | null>;
+};
+
+/**
+ * Each of a metric's aggregates over the whole window, one row per group.
+ */
+export type MetricAggregates = {
+    /**
+     * One row, or with `group_by` the groups with most samples, most first.
+     */
+    rows: Array<MetricAggregateRow>;
+};
+
+/**
  * A counter measured over the requested window alongside the same counter
  * over the window immediately before it.
  *
@@ -1709,6 +1750,252 @@ export type MemberRole = {
 export type MetricDelta = {
     current: number;
     previous: number | null;
+};
+
+/**
+ * A monitor as the API reads and writes it: the query, the rule, and (read
+ * only) where it stands.
+ */
+export type MetricMonitor = {
+    aggregate: MetricAggregate;
+    comparison: Comparison;
+    created_at: string;
+    environment: string | null;
+    id: string;
+    last_evaluated_at: string | null;
+    /**
+     * The aggregate at the last evaluation; null before the first, and for
+     * a window that held nothing to aggregate.
+     */
+    last_value: number | null;
+    metric_name: string;
+    metric_type: MetricType;
+    /**
+     * The metric's unit, `none` for samples sent without one; null reads
+     * any unit.
+     */
+    metric_unit: string | null;
+    name: string;
+    project_id: number;
+    /**
+     * `key:value` attribute filters, all of which must hold.
+     */
+    query: string | null;
+    status: MetricMonitorStatus;
+    threshold: number;
+    updated_at: string;
+    window_minutes: number;
+};
+
+/**
+ * What a monitor is: the body of a create, and of an update, which
+ * replaces it whole.
+ */
+export type MetricMonitorInput = {
+    /**
+     * One the metric type offers, as in the metrics timeseries.
+     */
+    aggregate: MetricAggregate;
+    /**
+     * `above` or `below`.
+     */
+    comparison: Comparison;
+    environment?: string | null;
+    metric_name: string;
+    /**
+     * `counter`, `gauge` or `distribution`.
+     */
+    metric_type: MetricType;
+    /**
+     * The metric's unit, `none` for samples sent without one; any unit if
+     * absent.
+     */
+    metric_unit?: string | null;
+    name: string;
+    /**
+     * `key:value` attribute filters, space separated.
+     */
+    query?: string | null;
+    threshold: number;
+    /**
+     * 5, 10, 15, 30, 60, 120, 180, 240, 360, 720 or 1440.
+     */
+    window_minutes: number;
+};
+
+/**
+ * Where a monitor stood at its last evaluation.
+ */
+export type MetricMonitorStatus = 'ok' | 'triggered';
+
+/**
+ * One bucket of a metric series.
+ */
+export type MetricPoint = {
+    /**
+     * Where the bucket starts.
+     */
+    bucket: string;
+    /**
+     * The aggregate over the bucket's samples. A sum, count or rate of an
+     * empty bucket is 0; any other aggregate of one is null, a gap.
+     */
+    value: number | null;
+};
+
+/**
+ * One sample as the SDK sent it.
+ */
+export type MetricSample = {
+    /**
+     * The typed attribute map (`{"key":{"value":x,"type":"string"}}`).
+     */
+    attributes: {
+        [key: string]: unknown;
+    };
+    environment: string | null;
+    id: string;
+    metric_type: MetricType;
+    name: string;
+    span_id: string | null;
+    timestamp: string;
+    trace_id: string;
+    unit: string | null;
+    value: number;
+};
+
+/**
+ * The order of a metric's samples.
+ */
+export type MetricSampleSort = '-timestamp' | 'timestamp' | '-value' | 'value';
+
+/**
+ * One line of the chart: all the samples, or those of one group.
+ */
+export type MetricSeries = {
+    /**
+     * The aggregate this line folds the samples into.
+     */
+    aggregate: MetricAggregate;
+    /**
+     * The `group_by` attribute's value; null for the samples without it,
+     * and for the one series of an ungrouped query.
+     */
+    group: string | null;
+    points: Array<MetricPoint>;
+};
+
+/**
+ * One metric a project sends, as the metric picker lists it. A name sent
+ * as two types is two metrics, as in Sentry.
+ */
+export type MetricSummary = {
+    /**
+     * Samples in the window.
+     */
+    count: number;
+    /**
+     * The latest sample's timestamp.
+     */
+    last_seen: string;
+    metric_type: MetricType;
+    name: string;
+    /**
+     * Its unit; null for samples sent without one. A name sent in two
+     * units is two metrics, as in Sentry.
+     */
+    unit: string | null;
+};
+
+/**
+ * A metric's aggregate over time.
+ */
+export type MetricTimeseries = {
+    /**
+     * The buckets' width.
+     */
+    interval_seconds: number;
+    /**
+     * One series, or with `group_by` the five groups with most samples.
+     */
+    series: Array<MetricSeries>;
+};
+
+/**
+ * One metric's samples per bucket.
+ */
+export type MetricTrend = {
+    /**
+     * Samples per bucket, aligned with the overview's `series`.
+     */
+    counts: Array<number>;
+    metric_type: MetricType;
+    name: string;
+    /**
+     * Its unit; null for samples sent without one.
+     */
+    unit: string | null;
+};
+
+/**
+ * Relay's `MetricType`. An unknown type is `InvalidTraceMetric`.
+ */
+export type MetricType = 'counter' | 'gauge' | 'distribution';
+
+/**
+ * A project's metrics at a glance: the window against the one before it,
+ * the samples per bucket by type, and each metric's samples per bucket.
+ */
+export type MetricsOverview = {
+    /**
+     * The window.
+     */
+    current: MetricsWindow;
+    /**
+     * The buckets' width, the same as a timeseries over the window.
+     */
+    interval_seconds: number;
+    /**
+     * The window of the same length just before it.
+     */
+    previous: MetricsWindow;
+    /**
+     * Every bucket of the window, the empty ones too.
+     */
+    series: Array<MetricsVolumePoint>;
+    /**
+     * One per metric seen in the window, ordered as the list; each count is
+     * the bucket of `series` at the same index.
+     */
+    trends: Array<MetricTrend>;
+};
+
+/**
+ * One bucket's samples by metric type.
+ */
+export type MetricsVolumePoint = {
+    /**
+     * Where the bucket starts.
+     */
+    bucket: string;
+    counter: number;
+    distribution: number;
+    gauge: number;
+};
+
+/**
+ * What a window received.
+ */
+export type MetricsWindow = {
+    /**
+     * The latest sample's timestamp; null when the window has none.
+     */
+    last_seen: string | null;
+    /**
+     * Distinct metrics (name, type and unit).
+     */
+    metrics: number;
+    samples: number;
 };
 
 /**
@@ -2111,11 +2398,12 @@ export type PreviewTemplateResponse = {
  * with a 200 as Relay drops filtered data, so nothing new is stored and the
  * SDK does not retry. What was already stored stays.
  */
-export type Product = 'issues' | 'feedback' | 'releases' | 'performance' | 'agents' | 'logs' | 'crons';
+export type Product = 'issues' | 'feedback' | 'releases' | 'performance' | 'agents' | 'logs' | 'metrics' | 'crons';
 
 export type ProjectAge = {
     events: KindAge;
     logs: KindAge;
+    metrics: KindAge;
     project_id: number;
     /**
      * Transactions; their spans are as old.
@@ -2271,6 +2559,10 @@ export type ProjectResponse = {
 export type ProjectRetention = {
     events_days: number | null;
     logs_days: number | null;
+    /**
+     * Missing in settings saved before metrics existed: kept forever.
+     */
+    metrics_days: number | null;
     project_id: number;
     transactions_days: number | null;
 };
@@ -2314,7 +2606,7 @@ export type ProjectStatsSummary = {
  */
 export type ProjectStorage = {
     /**
-     * `events_bytes + transactions_bytes + logs_bytes`.
+     * `events_bytes + transactions_bytes + logs_bytes + metrics_bytes`.
      */
     estimated_bytes: number;
     /**
@@ -2324,6 +2616,8 @@ export type ProjectStorage = {
     events_count: number;
     logs_bytes: number;
     logs_count: number;
+    metrics_bytes: number;
+    metrics_count: number;
     project_id: number;
     project_name: string;
     source_maps_count: number;
@@ -2589,7 +2883,7 @@ export type RepoCommit = {
 /**
  * Every resource a permission can name.
  */
-export type Resource = 'projects' | 'users' | 'invitations' | 'roles' | 'api-tokens' | 'integrations' | 'github-app' | 'storage' | 'mcp' | 'telemetry' | 'issues' | 'performance' | 'logs' | 'sessions' | 'releases' | 'source-maps' | 'alert-rules' | 'monitors' | 'project' | 'client-keys' | 'project-members' | 'project-github';
+export type Resource = 'projects' | 'users' | 'invitations' | 'roles' | 'api-tokens' | 'integrations' | 'github-app' | 'storage' | 'mcp' | 'telemetry' | 'issues' | 'performance' | 'logs' | 'metrics' | 'sessions' | 'releases' | 'source-maps' | 'alert-rules' | 'monitors' | 'project' | 'client-keys' | 'project-members' | 'project-github';
 
 export type RetentionResponse = {
     last_run: RetentionRun | null;
@@ -2651,6 +2945,7 @@ export type RetentionWindows = {
      */
     events_days: number | null;
     logs_days: number | null;
+    metrics_days: number | null;
     /**
      * Transactions with their spans.
      */
@@ -3273,6 +3568,7 @@ export type StorageAge = {
 export type StorageSummary = {
     events_count: number;
     logs_count: number;
+    metrics_count: number;
     /**
      * Exact source-map weight + file count.
      */
@@ -3421,6 +3717,26 @@ export type TimeBreakdownResponse = {
  */
 export type ToggleRequest = {
     enabled?: boolean | null;
+};
+
+/**
+ * What a project stored for one trace, each count `null` when the caller
+ * cannot read that data.
+ */
+export type TraceSummary = {
+    /**
+     * Error events sent in the trace.
+     */
+    errors: number | null;
+    logs: number | null;
+    /**
+     * Metric samples.
+     */
+    metrics: number | null;
+    /**
+     * Stored spans, a transaction's own root span aside.
+     */
+    spans: number | null;
 };
 
 /**
@@ -9331,6 +9647,643 @@ export type MembersRemoveResponses = {
 
 export type MembersRemoveResponse = MembersRemoveResponses[keyof MembersRemoveResponses];
 
+export type MetricMonitorsListData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/metric-monitors';
+};
+
+export type MetricMonitorsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricMonitorsListError = MetricMonitorsListErrors[keyof MetricMonitorsListErrors];
+
+export type MetricMonitorsListResponses = {
+    /**
+     * The project's metric monitors, by name
+     */
+    200: Array<MetricMonitor>;
+};
+
+export type MetricMonitorsListResponse = MetricMonitorsListResponses[keyof MetricMonitorsListResponses];
+
+export type MetricMonitorsCreateData = {
+    body: MetricMonitorInput;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/metric-monitors';
+};
+
+export type MetricMonitorsCreateErrors = {
+    /**
+     * A field the evaluator could not run
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricMonitorsCreateError = MetricMonitorsCreateErrors[keyof MetricMonitorsCreateErrors];
+
+export type MetricMonitorsCreateResponses = {
+    /**
+     * The monitor, evaluated from the next minute
+     */
+    201: MetricMonitor;
+};
+
+export type MetricMonitorsCreateResponse = MetricMonitorsCreateResponses[keyof MetricMonitorsCreateResponses];
+
+export type MetricMonitorsDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+        /**
+         * Metric monitor ID
+         */
+        monitor_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/metric-monitors/{monitor_id}';
+};
+
+export type MetricMonitorsDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricMonitorsDeleteError = MetricMonitorsDeleteErrors[keyof MetricMonitorsDeleteErrors];
+
+export type MetricMonitorsDeleteResponses = {
+    /**
+     * Deleted; its issue stays
+     */
+    204: void;
+};
+
+export type MetricMonitorsDeleteResponse = MetricMonitorsDeleteResponses[keyof MetricMonitorsDeleteResponses];
+
+export type MetricMonitorsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+        /**
+         * Metric monitor ID
+         */
+        monitor_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/metric-monitors/{monitor_id}';
+};
+
+export type MetricMonitorsGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricMonitorsGetError = MetricMonitorsGetErrors[keyof MetricMonitorsGetErrors];
+
+export type MetricMonitorsGetResponses = {
+    /**
+     * The metric monitor
+     */
+    200: MetricMonitor;
+};
+
+export type MetricMonitorsGetResponse = MetricMonitorsGetResponses[keyof MetricMonitorsGetResponses];
+
+export type MetricMonitorsUpdateData = {
+    body: MetricMonitorInput;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+        /**
+         * Metric monitor ID
+         */
+        monitor_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/metric-monitors/{monitor_id}';
+};
+
+export type MetricMonitorsUpdateErrors = {
+    /**
+     * A field the evaluator could not run
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricMonitorsUpdateError = MetricMonitorsUpdateErrors[keyof MetricMonitorsUpdateErrors];
+
+export type MetricMonitorsUpdateResponses = {
+    /**
+     * The monitor as it now is
+     */
+    200: MetricMonitor;
+};
+
+export type MetricMonitorsUpdateResponse = MetricMonitorsUpdateResponses[keyof MetricMonitorsUpdateResponses];
+
+export type MetricsListData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query?: {
+        /**
+         * Only this window (`24h`, `7d`...); the last 90 days if absent.
+         */
+        period?: string | null;
+        /**
+         * Only the samples sent from this environment.
+         */
+        environment?: string | null;
+    };
+    url: '/api/projects/{project_id}/metrics';
+};
+
+export type MetricsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricsListError = MetricsListErrors[keyof MetricsListErrors];
+
+export type MetricsListResponses = {
+    /**
+     * The metrics, by name then type
+     */
+    200: Array<MetricSummary>;
+};
+
+export type MetricsListResponse = MetricsListResponses[keyof MetricsListResponses];
+
+export type MetricsAggregatesData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query: {
+        /**
+         * The metric's name.
+         */
+        name: string;
+        /**
+         * The metric's type.
+         */
+        type: MetricType;
+        /**
+         * The metric's unit, `none` for samples sent without one; any unit if
+         * absent.
+         */
+        unit?: string | null;
+        /**
+         * How each bucket's samples are folded, one or more, comma separated,
+         * each its own series: `sum`, `per_second` or
+         * `per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the
+         * rates for a gauge; any of those or `p50`...`p99` for a distribution.
+         */
+        aggregate: string;
+        /**
+         * An attribute to split the series by, keeping the values with most
+         * samples: five series in all, one value at least per aggregate, on a
+         * timeseries; fifty rows in the aggregates.
+         */
+        group_by?: string | null;
+        /**
+         * `key:value` attribute filters, space separated, all of which must hold.
+         */
+        query?: string | null;
+        /**
+         * Only this window (`24h`, `7d`...); the last 90 days if absent.
+         */
+        period?: string | null;
+        /**
+         * Only the samples sent from this environment.
+         */
+        environment?: string | null;
+    };
+    url: '/api/projects/{project_id}/metrics/aggregates';
+};
+
+export type MetricsAggregatesErrors = {
+    /**
+     * Unknown type, an aggregate the type has not, or a malformed query
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricsAggregatesError = MetricsAggregatesErrors[keyof MetricsAggregatesErrors];
+
+export type MetricsAggregatesResponses = {
+    /**
+     * The aggregates over the window, per group
+     */
+    200: MetricAggregates;
+};
+
+export type MetricsAggregatesResponse = MetricsAggregatesResponses[keyof MetricsAggregatesResponses];
+
+export type MetricsAttributesData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query: {
+        /**
+         * The metric's name.
+         */
+        name: string;
+        /**
+         * The metric's type.
+         */
+        type: MetricType;
+        /**
+         * The metric's unit, `none` for samples sent without one; any unit if
+         * absent.
+         */
+        unit?: string | null;
+        /**
+         * `key:value` attribute filters, space separated, all of which must hold.
+         */
+        query?: string | null;
+        /**
+         * Only this window (`24h`, `7d`...); the last 90 days if absent.
+         */
+        period?: string | null;
+        /**
+         * Only the samples sent from this environment.
+         */
+        environment?: string | null;
+    };
+    url: '/api/projects/{project_id}/metrics/attributes';
+};
+
+export type MetricsAttributesErrors = {
+    /**
+     * Unknown type or a malformed query
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricsAttributesError = MetricsAttributesErrors[keyof MetricsAttributesErrors];
+
+export type MetricsAttributesResponses = {
+    /**
+     * Attribute keys, sorted
+     */
+    200: Array<string>;
+};
+
+export type MetricsAttributesResponse = MetricsAttributesResponses[keyof MetricsAttributesResponses];
+
+export type MetricsOverviewData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query?: {
+        /**
+         * Only this window (`24h`, `7d`...); the last 90 days if absent.
+         */
+        period?: string | null;
+        /**
+         * Only the samples sent from this environment.
+         */
+        environment?: string | null;
+    };
+    url: '/api/projects/{project_id}/metrics/overview';
+};
+
+export type MetricsOverviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricsOverviewError = MetricsOverviewErrors[keyof MetricsOverviewErrors];
+
+export type MetricsOverviewResponses = {
+    /**
+     * The window against the one before, samples per bucket by type and per metric
+     */
+    200: MetricsOverview;
+};
+
+export type MetricsOverviewResponse = MetricsOverviewResponses[keyof MetricsOverviewResponses];
+
+export type MetricsSamplesData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query: {
+        /**
+         * The metric's name.
+         */
+        name: string;
+        /**
+         * The metric's type.
+         */
+        type: MetricType;
+        /**
+         * The metric's unit, `none` for samples sent without one; any unit if
+         * absent.
+         */
+        unit?: string | null;
+        /**
+         * `key:value` attribute filters, space separated, all of which must hold.
+         */
+        query?: string | null;
+        /**
+         * Only this window (`24h`, `7d`...); the last 90 days if absent.
+         */
+        period?: string | null;
+        /**
+         * Only the samples sent from this environment.
+         */
+        environment?: string | null;
+        /**
+         * Page number (1-indexed, default: 1)
+         */
+        page?: number;
+        /**
+         * Items per page (default: 20, max: 100)
+         */
+        per_page?: number;
+        /**
+         * The samples' order: `-timestamp` (newest first, the default),
+         * `timestamp`, `-value` or `value`.
+         */
+        sort?: MetricSampleSort;
+    };
+    url: '/api/projects/{project_id}/metrics/samples';
+};
+
+export type MetricsSamplesErrors = {
+    /**
+     * Unknown type or sort, or a malformed query
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricsSamplesError = MetricsSamplesErrors[keyof MetricsSamplesErrors];
+
+export type MetricsSamplesResponses = {
+    /**
+     * Offset-based paginated response wrapper
+     */
+    200: {
+        items: Array<{
+            /**
+             * The typed attribute map (`{"key":{"value":x,"type":"string"}}`).
+             */
+            attributes: {
+                [key: string]: unknown;
+            };
+            environment: string | null;
+            id: string;
+            metric_type: MetricType;
+            name: string;
+            span_id: string | null;
+            timestamp: string;
+            trace_id: string;
+            unit: string | null;
+            value: number;
+        }>;
+        page: number;
+        per_page: number;
+        total_count: number;
+        total_pages: number;
+    };
+};
+
+export type MetricsSamplesResponse = MetricsSamplesResponses[keyof MetricsSamplesResponses];
+
+export type MetricsTimeseriesData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+    };
+    query: {
+        /**
+         * The metric's name.
+         */
+        name: string;
+        /**
+         * The metric's type.
+         */
+        type: MetricType;
+        /**
+         * The metric's unit, `none` for samples sent without one; any unit if
+         * absent.
+         */
+        unit?: string | null;
+        /**
+         * How each bucket's samples are folded, one or more, comma separated,
+         * each its own series: `sum`, `per_second` or
+         * `per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the
+         * rates for a gauge; any of those or `p50`...`p99` for a distribution.
+         */
+        aggregate: string;
+        /**
+         * An attribute to split the series by, keeping the values with most
+         * samples: five series in all, one value at least per aggregate, on a
+         * timeseries; fifty rows in the aggregates.
+         */
+        group_by?: string | null;
+        /**
+         * `key:value` attribute filters, space separated, all of which must hold.
+         */
+        query?: string | null;
+        /**
+         * Only this window (`24h`, `7d`...); the last 90 days if absent.
+         */
+        period?: string | null;
+        /**
+         * Only the samples sent from this environment.
+         */
+        environment?: string | null;
+    };
+    url: '/api/projects/{project_id}/metrics/timeseries';
+};
+
+export type MetricsTimeseriesErrors = {
+    /**
+     * Unknown type, an aggregate the type has not, or a malformed query
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type MetricsTimeseriesError = MetricsTimeseriesErrors[keyof MetricsTimeseriesErrors];
+
+export type MetricsTimeseriesResponses = {
+    /**
+     * The aggregate bucket by bucket
+     */
+    200: MetricTimeseries;
+};
+
+export type MetricsTimeseriesResponse = MetricsTimeseriesResponses[keyof MetricsTimeseriesResponses];
+
 export type MonitorsStatsData = {
     body?: never;
     path: {
@@ -10268,6 +11221,44 @@ export type StatsGetSummaryResponses = {
 };
 
 export type StatsGetSummaryResponse = StatsGetSummaryResponses[keyof StatsGetSummaryResponses];
+
+export type TracesSummaryData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+        /**
+         * Trace ID
+         */
+        trace_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/traces/{trace_id}/summary';
+};
+
+export type TracesSummaryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type TracesSummaryError = TracesSummaryErrors[keyof TracesSummaryErrors];
+
+export type TracesSummaryResponses = {
+    /**
+     * The trace's counts
+     */
+    200: TraceSummary;
+};
+
+export type TracesSummaryResponse = TracesSummaryResponses[keyof TracesSummaryResponses];
 
 export type TransactionsListData = {
     body?: never;
@@ -12375,7 +13366,7 @@ export type StorageGetProjectsResponses = {
      */
     200: Array<{
         /**
-         * `events_bytes + transactions_bytes + logs_bytes`.
+         * `events_bytes + transactions_bytes + logs_bytes + metrics_bytes`.
          */
         estimated_bytes: number;
         /**
@@ -12385,6 +13376,8 @@ export type StorageGetProjectsResponses = {
         events_count: number;
         logs_bytes: number;
         logs_count: number;
+        metrics_bytes: number;
+        metrics_count: number;
         project_id: number;
         project_name: string;
         source_maps_count: number;

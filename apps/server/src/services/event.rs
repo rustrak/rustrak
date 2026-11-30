@@ -270,6 +270,7 @@ pub struct EventRow {
     pub remote_addr: Option<String>,
     pub event_type: &'static str,
     pub user_identity: Option<String>,
+    pub trace_id: Option<String>,
 }
 
 /// The `events` columns the digest decides: the row's id and where it groups.
@@ -329,6 +330,10 @@ impl EventRow {
             user_identity: event_data
                 .get("user")
                 .and_then(crate::services::issue::user_identity_from_user_field),
+            trace_id: event_data
+                .pointer("/contexts/trace/trace_id")
+                .and_then(|v| v.as_str())
+                .map(|t| clamp(t, 64)),
         }
     }
 
@@ -349,7 +354,7 @@ impl EventRow {
                 last_frame_filename, last_frame_module, last_frame_function,
                 level, platform, release, environment, server_name,
                 sdk_name, sdk_version, remote_addr, alert_type, issue_event_count, event_type,
-                user_identity
+                user_identity, trace_id
             ) "#,
         );
         insert.push_values(rows, |mut b, (row, link)| {
@@ -379,7 +384,8 @@ impl EventRow {
                 .push_bind(link.alert_type)
                 .push_bind(link.issue_event_count)
                 .push_bind(row.event_type)
-                .push_bind(&row.user_identity);
+                .push_bind(&row.user_identity)
+                .push_bind(&row.trace_id);
         });
         insert
             .push(" ON CONFLICT (project_id, event_id) DO NOTHING RETURNING project_id, event_id");

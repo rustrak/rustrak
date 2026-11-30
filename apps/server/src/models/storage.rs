@@ -26,6 +26,9 @@ pub struct CleanupRequest {
     /// Whether to purge logs. Defaults to `true`.
     #[serde(default = "default_true")]
     pub include_logs: bool,
+    /// Whether to purge application metrics. Defaults to `true`.
+    #[serde(default = "default_true")]
+    pub include_metrics: bool,
     /// Plugins whose history (their tables with `created_at`) goes too, older
     /// than the same window. Only for every project: their history has no
     /// project Rustrak knows.
@@ -53,6 +56,7 @@ impl CleanupRequest {
             include_events: self.include_events,
             include_transactions: self.include_transactions,
             include_logs: self.include_logs,
+            include_metrics: self.include_metrics,
         }
     }
 }
@@ -81,6 +85,7 @@ pub struct CleanupFilter {
     pub include_events: bool,
     pub include_transactions: bool,
     pub include_logs: bool,
+    pub include_metrics: bool,
 }
 
 impl CleanupFilter {
@@ -90,6 +95,7 @@ impl CleanupFilter {
             include_events: true,
             include_transactions: true,
             include_logs: true,
+            include_metrics: true,
         }
     }
 }
@@ -108,6 +114,7 @@ pub struct StorageSummary {
     pub transactions_count: i64,
     pub spans_count: i64,
     pub logs_count: i64,
+    pub metrics_count: i64,
     /// Exact source-map weight + file count.
     pub source_maps: SourceMapStorage,
 }
@@ -124,6 +131,7 @@ pub struct CleanupCounts {
     pub transactions: i64,
     pub spans: i64,
     pub logs: i64,
+    pub metrics: i64,
     pub issues_removed: i64,
     /// Unused source maps deleted; only a retention cleanup removes them.
     #[serde(default)]
@@ -142,6 +150,7 @@ impl std::ops::AddAssign for CleanupCounts {
         self.transactions += other.transactions;
         self.spans += other.spans;
         self.logs += other.logs;
+        self.metrics += other.metrics;
         self.issues_removed += other.issues_removed;
         self.source_maps += other.source_maps;
     }
@@ -290,14 +299,16 @@ pub struct ProjectStorage {
     pub transactions_count: i64,
     pub spans_count: i64,
     pub logs_count: i64,
+    pub metrics_count: i64,
     pub source_maps_count: i64,
-    /// `events_bytes + transactions_bytes + logs_bytes`.
+    /// `events_bytes + transactions_bytes + logs_bytes + metrics_bytes`.
     pub estimated_bytes: i64,
     /// Events with their attachments.
     pub events_bytes: i64,
     /// Transactions with their spans.
     pub transactions_bytes: i64,
     pub logs_bytes: i64,
+    pub metrics_bytes: i64,
 }
 
 /// Upper bounds, in days, of the age buckets: under 7 days, 7–14, 14–30,
@@ -323,6 +334,7 @@ pub struct ProjectAge {
     /// Transactions; their spans are as old.
     pub transactions: KindAge,
     pub logs: KindAge,
+    pub metrics: KindAge,
 }
 
 /// The age of everything the instance holds, by project and kind, keyed on
@@ -369,27 +381,37 @@ pub struct RetentionWindows {
     #[cfg_attr(feature = "openapi", schema(required))]
     #[schemars(description = "Logs")]
     pub logs_days: Option<i64>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    #[schemars(description = "Application metrics")]
+    pub metrics_days: Option<i64>,
 }
 
 impl RetentionWindows {
     /// Whether anything is ever deleted.
     pub fn deletes_anything(&self) -> bool {
-        self.events_days.is_some() || self.transactions_days.is_some() || self.logs_days.is_some()
+        self.events_days.is_some()
+            || self.transactions_days.is_some()
+            || self.logs_days.is_some()
+            || self.metrics_days.is_some()
     }
 
     /// One `(days, filter)` per kind with a window: each kind has its own
     /// cutoff, so each is its own purge.
     pub fn steps(&self) -> impl Iterator<Item = (i64, CleanupFilter)> {
-        let only = |events, transactions, logs| CleanupFilter {
+        let only = |events, transactions, logs, metrics| CleanupFilter {
             include_events: events,
             include_transactions: transactions,
             include_logs: logs,
+            include_metrics: metrics,
         };
         [
-            self.events_days.map(|d| (d, only(true, false, false))),
+            self.events_days
+                .map(|d| (d, only(true, false, false, false))),
             self.transactions_days
-                .map(|d| (d, only(false, true, false))),
-            self.logs_days.map(|d| (d, only(false, false, true))),
+                .map(|d| (d, only(false, true, false, false))),
+            self.logs_days.map(|d| (d, only(false, false, true, false))),
+            self.metrics_days
+                .map(|d| (d, only(false, false, false, true))),
         ]
         .into_iter()
         .flatten()
@@ -401,6 +423,7 @@ impl RetentionWindows {
             ("events_days", self.events_days),
             ("transactions_days", self.transactions_days),
             ("logs_days", self.logs_days),
+            ("metrics_days", self.metrics_days),
         ] {
             if let Some(days) = days {
                 validate_retention(days)
@@ -423,6 +446,10 @@ pub struct ProjectRetention {
     pub transactions_days: Option<i64>,
     #[cfg_attr(feature = "openapi", schema(required))]
     pub logs_days: Option<i64>,
+    /// Missing in settings saved before metrics existed: kept forever.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub metrics_days: Option<i64>,
 }
 
 impl ProjectRetention {
@@ -431,6 +458,7 @@ impl ProjectRetention {
             events_days: self.events_days,
             transactions_days: self.transactions_days,
             logs_days: self.logs_days,
+            metrics_days: self.metrics_days,
         }
     }
 }

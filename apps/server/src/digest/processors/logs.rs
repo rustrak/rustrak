@@ -112,8 +112,9 @@ fn attributes_json(log: &LogItem) -> serde_json::Value {
     }
 }
 
-/// The `sentry.environment` attribute SDKs send each log with, or `None`.
-fn environment(attributes: &serde_json::Value) -> Option<String> {
+/// The `sentry.environment` attribute SDKs send each log and metric with, or
+/// `None`.
+pub(crate) fn environment(attributes: &serde_json::Value) -> Option<String> {
     let value = attributes
         .get("sentry.environment")?
         .get("value")?

@@ -13,6 +13,7 @@ fn item_type(kind: &EnvelopeItemKind) -> &str {
         EnvelopeItemKind::Session(_) => "session",
         EnvelopeItemKind::Sessions(_) => "sessions",
         EnvelopeItemKind::Log(_) => "log",
+        EnvelopeItemKind::TraceMetric(_) => "trace_metric",
         EnvelopeItemKind::Span(_) => "span",
         EnvelopeItemKind::SpanV2Batch(_) => "span_v2",
         EnvelopeItemKind::CheckIn(_) => "check_in",
@@ -29,6 +30,7 @@ fn raw_payload(kind: &EnvelopeItemKind) -> Option<&[u8]> {
         EnvelopeItemKind::Event(p)
         | EnvelopeItemKind::Transaction(p)
         | EnvelopeItemKind::Log(p)
+        | EnvelopeItemKind::TraceMetric(p)
         | EnvelopeItemKind::Span(p)
         | EnvelopeItemKind::SpanV2Batch(p)
         | EnvelopeItemKind::CheckIn(p)
@@ -68,6 +70,28 @@ fn test_parse_log_item_maps_to_log_variant() {
         "expected Log variant, got {:?}",
         item_type(&result.items[0])
     );
+    assert_eq!(raw_payload(&result.items[0]).unwrap(), body);
+}
+
+#[test]
+fn test_parse_trace_metric_item_maps_to_trace_metric_variant() {
+    let body = br#"{"items":[{"timestamp":1544719860.0,"trace_id":"5b8efff798038103d269b633813fc60c","name":"jobs.processed","type":"counter","value":1}]}"#;
+    let data = envelope_with_item(
+        "trace_metric",
+        "application/vnd.sentry.items.trace-metric+json",
+        body,
+    );
+
+    let mut parser = EnvelopeParser::new(bytes::Bytes::copy_from_slice(&data));
+    let result = parser.parse().unwrap();
+
+    assert_eq!(result.items.len(), 1);
+    assert!(
+        matches!(result.items[0], EnvelopeItemKind::TraceMetric(_)),
+        "expected TraceMetric variant, got {:?}",
+        item_type(&result.items[0])
+    );
+    assert!(!result.items[0].requires_event());
     assert_eq!(raw_payload(&result.items[0]).unwrap(), body);
 }
 

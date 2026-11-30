@@ -503,6 +503,7 @@ async fn test_retention_purges_standalone_spans_past_the_transactions_window() {
             events_days: None,
             transactions_days: None,
             logs_days: None,
+            metrics_days: None,
         }],
         ..Default::default()
     };
@@ -889,6 +890,7 @@ async fn test_execute_cleanup_with_only_events_selected_spares_transactions_and_
             include_events: true,
             include_transactions: false,
             include_logs: false,
+            include_metrics: false,
         },
     )
     .await
@@ -936,6 +938,7 @@ async fn test_preview_cleanup_respects_filter_without_mutating() {
             include_events: false,
             include_transactions: true,
             include_logs: false,
+            include_metrics: false,
         },
     )
     .await
@@ -988,6 +991,7 @@ async fn test_execute_cleanup_with_only_logs_selected_spares_events_and_transact
             include_events: false,
             include_transactions: false,
             include_logs: true,
+            include_metrics: false,
         },
     )
     .await
@@ -1508,6 +1512,7 @@ async fn test_execute_cleanup_in_small_batches_removes_everything_and_keeps_coun
             transactions: 3,
             spans: 3,
             logs: 3,
+            metrics: 0,
             issues_removed: 2,
             source_maps: 0,
             plugin_rows: 0,

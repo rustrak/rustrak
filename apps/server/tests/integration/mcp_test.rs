@@ -596,3 +596,61 @@ async fn list_agent_traces_narrows_and_ranks() {
             .await;
     assert_eq!(ids(&body), ["large", "small"], "{body}");
 }
+
+#[actix_web::test]
+async fn the_metric_and_trace_tools_answer_through_their_handlers() {
+    let db = TestDb::new().await;
+    let admin = create_test_token(&db.pool).await;
+    let project = seed_project(&db.pool, "Shop").await;
+    let app = crate::common::app(&db.pool).await;
+    test::call_service(&app, set_mcp(&admin, true).to_request()).await;
+    let call = |name: &'static str, args: Value| call_tool(Some(&admin), name, args);
+
+    let body: Value = test::call_and_read_body_json(
+        &app,
+        call(
+            "get_metrics_overview",
+            json!({ "project_id": project, "period": "24h" }),
+        )
+        .to_request(),
+    )
+    .await;
+    let overview = tool_output(&body);
+    assert_eq!(overview["current"]["samples"], json!(0), "{body}");
+    assert!(
+        overview["series"].as_array().is_some_and(|s| !s.is_empty()),
+        "{body}"
+    );
+
+    let body: Value = test::call_and_read_body_json(
+        &app,
+        call(
+            "get_metric_aggregates",
+            json!({ "project_id": project, "name": "jobs", "type": "counter", "aggregate": "sum,per_minute" }),
+        )
+        .to_request(),
+    )
+    .await;
+    let rows = tool_output(&body)["rows"].clone();
+    assert_eq!(rows.as_array().map(Vec::len), Some(1), "{body}");
+    assert_eq!(
+        rows[0]["values"].as_array().map(Vec::len),
+        Some(2),
+        "{body}"
+    );
+
+    let body: Value = test::call_and_read_body_json(
+        &app,
+        call(
+            "get_trace_summary",
+            json!({ "project_id": project, "trace_id": "5b8efff798038103d269b633813fc60c" }),
+        )
+        .to_request(),
+    )
+    .await;
+    assert_eq!(
+        tool_output(&body),
+        json!({ "errors": 0, "logs": 0, "spans": 0, "metrics": 0 }),
+        "{body}"
+    );
+}

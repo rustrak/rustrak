@@ -70,7 +70,7 @@ const SIZE_SAMPLE_ROWS: i64 = 200;
 /// order, which yields whichever rows a plan reaches first.
 /// `length(CAST(.. AS TEXT))` is the character length, the same measure on
 /// both backends; a compressed payload counts its bytes (`length` of a blob).
-/// Logs are stored one way and keep their newest rows.
+/// Logs and metrics are stored one way and keep their newest rows.
 macro_rules! payload_sample {
     ($from:literal) => {
         concat!(
@@ -88,6 +88,9 @@ const SPANS_SAMPLE: &str = payload_sample!("spans WHERE project_id = $1 ORDER BY
 const LOGS_SAMPLE: &str = "SELECT COALESCE(SUM(COALESCE(length(CAST(body AS TEXT)), 0) \
      + COALESCE(length(CAST(attributes AS TEXT)), 0)), 0), COUNT(*) \
      FROM (SELECT body, attributes FROM logs WHERE project_id = $1 ORDER BY ingested_at DESC LIMIT $2) AS sample";
+const METRICS_SAMPLE: &str = "SELECT COALESCE(SUM(length(name) \
+     + COALESCE(length(CAST(attributes AS TEXT)), 0)), 0), COUNT(*) \
+     FROM (SELECT name, attributes FROM trace_metrics WHERE project_id = $1 ORDER BY ingested_at DESC LIMIT $2) AS sample";
 
 /// One table's rows per project newer than each of the six age cuts (`$1`
 /// to `$6`), its total and its oldest ingest time.
@@ -1011,6 +1014,28 @@ impl StorageService {
                 }
             }
 
+            if filter.include_metrics {
+                loop {
+                    let metrics = sqlx::query(
+                        "DELETE FROM trace_metrics WHERE id IN ( \
+                             SELECT id FROM trace_metrics \
+                             WHERE project_id = $1 AND ingested_at < $2 LIMIT $3)",
+                    )
+                    .bind(project_id)
+                    .bind(cutoff)
+                    .bind(batch_size)
+                    .execute(pool)
+                    .await?
+                    .rows_affected() as i64;
+                    if metrics == 0 {
+                        break;
+                    }
+                    counts.metrics += metrics;
+                    on_batch(counts);
+                    crate::db::maintenance::yield_to_writers().await;
+                }
+            }
+
             // Events (and the issue bookkeeping they drive) only when in scope:
             // a transaction- or log-only purge leaves error history, its issues
             // and the denormalized counters untouched.
@@ -1198,7 +1223,7 @@ impl StorageService {
         project_id: Option<i32>,
         filter: CleanupFilter,
     ) -> AppResult<CleanupCounts> {
-        let (events, issues_removed, logs): (i64, i64, i64) = sqlx::query_as(
+        let (events, issues_removed, logs, metrics): (i64, i64, i64, i64) = sqlx::query_as(
             r#"
             SELECT
                 (SELECT COUNT(*) FROM events e
@@ -1212,7 +1237,10 @@ impl StorageService {
                       )),
                 (SELECT COUNT(*) FROM logs l
                     WHERE l.ingested_at < $7
-                      AND l.project_id IN (SELECT id FROM projects WHERE $8 IS NULL OR id = $9))
+                      AND l.project_id IN (SELECT id FROM projects WHERE $8 IS NULL OR id = $9)),
+                (SELECT COUNT(*) FROM trace_metrics m
+                    WHERE m.ingested_at < $10
+                      AND m.project_id IN (SELECT id FROM projects WHERE $11 IS NULL OR id = $12))
             "#,
         )
         .bind(cutoff)
@@ -1221,6 +1249,9 @@ impl StorageService {
         .bind(project_id)
         .bind(project_id)
         .bind(cutoff)
+        .bind(cutoff)
+        .bind(project_id)
+        .bind(project_id)
         .bind(cutoff)
         .bind(project_id)
         .bind(project_id)
@@ -1265,6 +1296,7 @@ impl StorageService {
             transactions,
             spans,
             logs: if filter.include_logs { logs } else { 0 },
+            metrics: if filter.include_metrics { metrics } else { 0 },
             issues_removed: if filter.include_events {
                 issues_removed
             } else {
@@ -1290,6 +1322,7 @@ impl StorageService {
             transactions_count: sum(|p| p.transactions_count),
             spans_count: sum(|p| p.spans_count),
             logs_count: sum(|p| p.logs_count),
+            metrics_count: sum(|p| p.metrics_count),
             source_maps: Self::source_map_storage(pool).await?,
         };
         Ok(StorageSnapshot {
@@ -1356,6 +1389,7 @@ impl StorageService {
             let events_count = total(|a| &a.events);
             let transactions_count = total(|a| &a.transactions);
             let logs_count = total(|a| &a.logs);
+            let metrics_count = total(|a| &a.metrics);
             let spans_count = standalone_spans
                 + Self::estimate_transaction_spans(
                     pool,
@@ -1377,6 +1411,8 @@ impl StorageService {
                     + Self::estimate_bytes(pool, SPANS_SAMPLE, project_id, spans_count).await?;
             let logs_bytes =
                 Self::estimate_bytes(pool, LOGS_SAMPLE, project_id, logs_count).await?;
+            let metrics_bytes =
+                Self::estimate_bytes(pool, METRICS_SAMPLE, project_id, metrics_count).await?;
             breakdown.push(ProjectStorage {
                 project_id,
                 project_name,
@@ -1384,11 +1420,13 @@ impl StorageService {
                 transactions_count,
                 spans_count,
                 logs_count,
+                metrics_count,
                 source_maps_count,
-                estimated_bytes: events_bytes + transactions_bytes + logs_bytes,
+                estimated_bytes: events_bytes + transactions_bytes + logs_bytes + metrics_bytes,
                 events_bytes,
                 transactions_bytes,
                 logs_bytes,
+                metrics_bytes,
             });
         }
         Ok(breakdown)
@@ -1462,12 +1500,14 @@ impl StorageService {
                 events: empty_age(),
                 transactions: empty_age(),
                 logs: empty_age(),
+                metrics: empty_age(),
             })
             .collect();
         for (table, sql) in [
             ("events", age_sql!("events")),
             ("transactions", age_sql!("transactions")),
             ("logs", age_sql!("logs")),
+            ("trace_metrics", age_sql!("trace_metrics")),
         ] {
             // (project, newer than each cut, total, oldest)
             type AgeRow = (
@@ -1501,7 +1541,8 @@ impl StorageService {
                 match table {
                     "events" => row.events = age,
                     "transactions" => row.transactions = age,
-                    _ => row.logs = age,
+                    "logs" => row.logs = age,
+                    _ => row.metrics = age,
                 }
             }
         }
