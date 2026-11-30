@@ -262,6 +262,29 @@ async fn a_scope_a_child_span_names_gives_way_to_its_transactions() {
 }
 
 #[actix_web::test]
+async fn a_database_query_keeps_its_transactions_environment() {
+    // The Queries tab narrows a window's queries by environment from the
+    // spans' time index alone, as the agents pages do for AI spans.
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Query scope").await;
+    transaction(
+        &db.pool,
+        project.id,
+        "app@1.4.2",
+        json!([{ "span_id": "b000000000000001", "parent_span_id": ROOT, "op": "db",
+                 "description": "SELECT * FROM users WHERE id = 1" }]),
+    )
+    .await;
+    let kept: (Option<String>, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT platform, release, environment FROM spans WHERE span_id = 'b000000000000001'",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(kept, (None, None, Some("production".to_string())));
+}
+
+#[actix_web::test]
 async fn a_span_item_keeps_the_scope_it_names() {
     // No transaction to read it from.
     let db = TestDb::new().await;

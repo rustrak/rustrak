@@ -28,21 +28,24 @@ pub struct QueriesFilter {
 impl QueriesFilter {
     /// `FROM` and `WHERE` over the window's timed spans of one project,
     /// binding `$1` to `$3`: the project and the environments twice. A span
-    /// stored with no end has no duration, and would make a group's sums NULL. The transaction
-    /// is joined only to read an environment its spans do not repeat.
+    /// stored with no end has no duration, and would make a group's sums
+    /// NULL. What is read is in `idx_spans_project_start`, the environment
+    /// too: a database span keeps its transaction's. One grouped before it
+    /// did, with none, is read from its transaction.
     fn spans_sql(&self) -> String {
         let environment = if self.environment.is_some() {
             format!(
-                "LEFT JOIN transactions t ON t.id = s.transaction_id \
-                 WHERE ($2 IS NULL OR {})",
-                in_list("COALESCE(s.environment, t.environment)", 3)
+                "{} OR (s.environment IS NULL AND EXISTS (SELECT 1 FROM transactions t \
+                 WHERE t.id = s.transaction_id AND {}))",
+                in_list("s.environment", 3),
+                in_list("t.environment", 3)
             )
         } else {
-            "WHERE ($2 IS NULL OR $3 IS NULL)".to_string()
+            "$3 IS NULL".to_string()
         };
         format!(
-            "FROM spans s {environment} AND s.project_id = $1 AND s.query_group IS NOT NULL \
-             AND s.duration_ms IS NOT NULL AND {}",
+            "FROM spans s WHERE ($2 IS NULL OR {environment}) AND s.project_id = $1 \
+             AND s.query_group IS NOT NULL AND s.duration_ms IS NOT NULL AND {}",
             since_utc("s.start_timestamp", Some(self.period_hours))
         )
     }
@@ -316,20 +319,10 @@ impl QueryService {
 mod tests {
     use super::*;
 
-    /// A migrated database that was never analyzed, as a new install's is,
-    /// reads only the window's spans, through the project's time index. No
-    /// index of its own: one cost 4% of transaction ingest on Linux, an
-    /// extra write per database span.
-    #[tokio::test]
-    async fn the_list_reads_only_the_windows_spans() {
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        crate::db::run_migrations(&pool).await.unwrap();
+    /// The list, read as an install that never analyzed its database does.
+    async fn plan(pool: &DbPool, environment: Option<&str>) -> Vec<String> {
         let filter = QueriesFilter {
-            environment: None,
+            environment: environment.map(str::to_string),
             period_hours: 24,
             query: None,
             sort: QuerySort::default(),
@@ -337,20 +330,106 @@ mod tests {
         let sql = format!("EXPLAIN QUERY PLAN {}", list_sql(&filter));
         let rows: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
             .bind(1)
-            .bind(None::<String>)
-            .bind(None::<String>)
+            .bind(filter.environments())
+            .bind(filter.environments())
             .bind(None::<String>)
             .bind(None::<String>)
             .bind(20)
             .bind(0)
-            .fetch_all(&pool)
+            .fetch_all(pool)
             .await
             .unwrap();
-        let plan: Vec<String> = rows.into_iter().map(|r| r.3).collect();
+        rows.into_iter().map(|r| r.3).collect()
+    }
+
+    async fn migrated() -> DbPool {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        crate::db::run_migrations(&pool).await.unwrap();
+        pool
+    }
+
+    /// Only the window's spans, from the project's time index alone. No
+    /// index of its own: one cost 4% of transaction ingest on Linux, an
+    /// extra write per database span. Read through the table, 90 days of 24M
+    /// spans took 43 s; from the index, 3 s.
+    #[tokio::test]
+    async fn the_list_reads_only_the_windows_spans_from_their_index() {
+        let pool = migrated().await;
+        let plan = plan(&pool, None).await;
+        assert!(
+            plan.iter()
+                .any(|p| p.contains("USING COVERING INDEX idx_spans_project_start")),
+            "{plan:?}"
+        );
+    }
+
+    /// Narrowed to environments, the same index: a transaction is looked up
+    /// by its id only for a span that has no environment of its own, which
+    /// SQLite reads from the table only then.
+    #[tokio::test]
+    async fn the_environments_are_read_from_the_same_index() {
+        let pool = migrated().await;
+        let plan = plan(&pool, Some("production")).await;
         assert!(
             plan.iter()
                 .any(|p| p.contains("USING INDEX idx_spans_project_start")),
             "{plan:?}"
         );
+        assert!(
+            plan.iter()
+                .any(|p| p.contains("SEARCH t USING INDEX sqlite_autoindex_transactions_1 (id=?)")),
+            "{plan:?}"
+        );
+        assert!(
+            !plan
+                .iter()
+                .any(|p| p.starts_with("SCAN s") || p.starts_with("SCAN t")),
+            "{plan:?}"
+        );
+    }
+
+    /// The database spans grouped before they kept their transaction's
+    /// environment are of their transaction's.
+    #[tokio::test]
+    async fn a_query_grouped_with_no_environment_is_of_its_transactions() {
+        let pool = migrated().await;
+        let now = "strftime('%Y-%m-%dT%H:%M:%S', 'now')";
+        for sql in [
+            "INSERT INTO projects (id, name, slug, sentry_key) VALUES (1, 'p', 'p', 'k')".into(),
+            "INSERT INTO query_shapes (project_id, query_group, shape) \
+             VALUES (1, 7, 'SELECT old'), (1, 8, 'SELECT new')"
+                .into(),
+            format!(
+                "INSERT INTO transactions (id, event_id, project_id, timestamp, environment, data) \
+                 VALUES ('t1', 'e1', 1, {now}, 'production', '{{}}'), \
+                        ('t2', 'e2', 1, {now}, 'staging', '{{}}')"
+            ),
+            format!(
+                "INSERT INTO spans (id, transaction_id, project_id, query_group, environment, \
+                                    start_timestamp, duration_ms, data) \
+                 VALUES ('old', 't1', 1, 7, NULL, {now}, 5.0, '{{}}'), \
+                        ('new', 't2', 1, 8, 'staging', {now}, 5.0, '{{}}')"
+            ),
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        for (environment, shape) in [("production", "SELECT old"), ("staging", "SELECT new")] {
+            let filter = QueriesFilter {
+                environment: Some(environment.to_string()),
+                period_hours: 24,
+                query: None,
+                sort: QuerySort::default(),
+            };
+            let (rows, _) = QueryService::list(&pool, 1, 1, 20, &filter).await.unwrap();
+            let shapes: Vec<_> = rows.into_iter().map(|r| r.shape).collect();
+            assert_eq!(shapes, [shape], "{environment}");
+        }
     }
 }
