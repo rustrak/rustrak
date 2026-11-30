@@ -1,0 +1,95 @@
+---
+description: "Send counters, gauges and distributions from Sentry SDKs to Rustrak and chart them per project, split and filtered by their attributes."
+---
+
+# Metrics
+
+Metrics are the numbers your app counts as it runs: jobs processed, queue depth, how long a checkout took. Rustrak keeps them per project under **Metrics** and charts them over time, with the samples behind each chart one click away.
+
+## Send metrics
+
+Sentry SDKs send metrics as soon as you call them; there is nothing to turn on. They need the JavaScript SDK 10.25.0 or later, or the Python SDK 2.44.0 or later.
+
+```javascript
+import * as Sentry from '@sentry/node';
+
+Sentry.metrics.count('jobs.processed', 1, { attributes: { queue: 'emails' } });
+Sentry.metrics.gauge('queue.depth', 42);
+Sentry.metrics.distribution('checkout.duration', 245.7, { unit: 'millisecond' });
+```
+
+```python
+import sentry_sdk
+
+sentry_sdk.metrics.count("jobs.processed", 1, attributes={"queue": "emails"})
+sentry_sdk.metrics.gauge("queue.depth", 42)
+sentry_sdk.metrics.distribution("checkout.duration", 245.7, unit="millisecond")
+```
+
+There are three types:
+
+| Type | For | Example |
+|---|---|---|
+| `counter` | How many times something happened | `jobs.processed`, `checkout.failed` |
+| `gauge` | A level that goes up and down | `queue.depth`, `pool.in_use` |
+| `distribution` | Values you want percentiles of | `checkout.duration`, `file.size` |
+
+The SDK sends metrics in batches, so they show up a few seconds later; call `Sentry.flush()` before a script exits. Every call is kept as its own sample, with its value, timestamp, attributes and the trace it was recorded in, the way Sentry keeps them.
+
+Rustrak checks each metric the way Sentry does. A name keeps letters, digits, `_` and `.`, and any other run of characters becomes one `_`, so `jobs processed` is stored as `jobs_processed`. A metric without a name, a type or a numeric value is dropped on its own. A unit Sentry knows (`millisecond`, `byte`, `percent` and the like) is kept; any other unit is dropped and the value kept.
+
+The SDK adds `sentry.environment` and `sentry.release` to every metric. Rustrak reads the environment into a field of its own, so the page can be filtered by it.
+
+A project that does not want metrics can turn them off in its settings, under **Products**: they are then accepted and not stored.
+
+## Read a metric
+
+**Metrics** opens on the first metric the project sends. Each control above the chart is in the address, so a reload or a shared link shows the same chart.
+
+- **Metric** picks another one. The same name sent as two types is two metrics.
+- **Aggregate** sets how each interval's samples are folded into one value:
+
+  | Type | Aggregates |
+  |---|---|
+  | `counter` | `sum`, per second, per minute |
+  | `gauge` | `avg`, `min`, `max`, per second, per minute |
+  | `distribution` | `p95`, `p50`, `p75`, `p90`, `p99`, `avg`, `sum`, `min`, `max`, `count`, per second, per minute |
+
+  A counter's rate is of its sum; a gauge's or a distribution's, of how many samples arrived. Percentiles interpolate between the two samples around them, like the ones under **Performance**.
+- **Group by** draws one line per value of an attribute, for the five values with most samples. Samples without that attribute are a line of their own.
+- The filter bar keeps the samples whose attributes match: `queue:emails`, or `route:"/api/users"` for a value with a space. Several filters must all match.
+- **Environment** and the window button (`14d` by default, 90 days at most) set where and how far back to look.
+
+An interval with no samples reads as 0 for a sum, a count or a rate, and as a gap in the line for anything else.
+
+Below the chart, the samples are listed newest first, with their value, attributes and trace. The trace opens that trace's logs.
+
+## API
+
+Read metrics with an [API token](/usage/tokens):
+
+```bash
+curl -H "Authorization: Bearer $RUSTRAK_TOKEN" \
+  "$RUSTRAK_URL/api/projects/3/metrics/timeseries?name=checkout.duration&type=distribution&aggregate=p95&group_by=route&period=7d"
+```
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/projects/{id}/metrics` | Each metric with its type, unit, sample count and latest sample |
+| `GET /api/projects/{id}/metrics/timeseries` | One metric's aggregate per interval, one series per group |
+| `GET /api/projects/{id}/metrics/samples` | One metric's samples, newest first, paginated |
+| `GET /api/projects/{id}/metrics/attributes` | The attribute keys of a metric's latest samples |
+
+| Parameter | What it does |
+|---|---|
+| `name`, `type` | The metric |
+| `aggregate` | How each interval folds, from the table above |
+| `group_by` | An attribute to split the series by |
+| `query` | `key:value` attribute filters, space separated |
+| `environment` | One environment, as the SDK sent it |
+| `period` | Window such as `24h`, `7d`. 90 days when absent |
+| `page`, `per_page` | Pagination of the samples. `per_page` is 20 by default, at most 100 |
+
+Reading metrics needs the `metrics` permission, which every role that could read logs was given. The [MCP server](/sdks/mcp) reads metrics too.
+
+Every sample takes a few hundred bytes. A counter called on every request adds up quickly, so give metrics a retention window of their own under [Storage](/usage/storage).
