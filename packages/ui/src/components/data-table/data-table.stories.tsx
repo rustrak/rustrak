@@ -860,6 +860,26 @@ export const GroupLeavesWithItsLastLeaf: Story = {
   },
 };
 
+/** The columns fit before the first paint, without the observer's callback. */
+export const FitsBeforeTheFirstPaint: Story = {
+  beforeEach: () => {
+    const observer = window.ResizeObserver;
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    return () => {
+      window.ResizeObserver = observer;
+    };
+  },
+  render: () => <FitTable width={562} />,
+  play: async ({ canvasElement }) => {
+    await expect(headerOf(canvasElement, 'Events')).toBeUndefined();
+    await expect(headerOf(canvasElement, 'Users')).toBeDefined();
+  },
+};
+
 /**
  * Widening an optional column past the fit must not drop that column: its
  * handle holds the focus, and the next key has to be able to undo the last.
