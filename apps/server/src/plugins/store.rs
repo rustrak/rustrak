@@ -158,7 +158,7 @@ pub struct PluginDb {
 
 impl PluginDb {
     pub fn open(path: &Path, storage_mb: u32) -> rusqlite::Result<Self> {
-        let conn = Connection::open(path)?;
+        let mut conn = Connection::open(path)?;
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
              PRAGMA synchronous = NORMAL;
@@ -231,29 +231,34 @@ impl PluginDb {
         let deadline = Instant::now() + limit;
         conn.progress_handler(1_000, Some(move || Instant::now() > deadline))
             .map_err(host)?;
+        // Opened by hand: swapping the authorizer needs `&mut Connection`,
+        // which a rusqlite `Transaction` does not lend.
         let result = (|| {
-            let tx = conn.transaction().map_err(host)?;
+            conn.execute_batch("BEGIN").map_err(host)?;
             for m in pending {
-                tx.authorizer(Some(strict)).map_err(host)?;
-                let applied = tx.execute_batch(&m.sql);
-                tx.authorizer(Some(fence)).map_err(host)?;
+                conn.authorizer(Some(strict)).map_err(host)?;
+                let applied = conn.execute_batch(&m.sql);
+                conn.authorizer(Some(fence)).map_err(host)?;
                 applied.map_err(|e| {
                     MigrationError(format!("migration {:04}_{}: {e}", m.version, m.name))
                 })?;
                 // The ledger is the host's: lift the fence for this one write.
-                tx.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
+                conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
                     .map_err(host)?;
-                let recorded = tx.execute(
+                let recorded = conn.execute(
                     &format!("INSERT INTO {LEDGER} (version, name, checksum, applied_at) VALUES (?1, ?2, ?3, unixepoch())"),
                     rusqlite::params![m.version, m.name, m.checksum],
                 );
-                tx.authorizer(Some(fence)).map_err(host)?;
+                conn.authorizer(Some(fence)).map_err(host)?;
                 recorded.map_err(host)?;
             }
-            tx.commit().map_err(host)
+            conn.execute_batch("COMMIT").map_err(host)
         })();
         conn.progress_handler(0, None::<fn() -> bool>)
             .map_err(host)?;
+        if !conn.is_autocommit() {
+            conn.execute_batch("ROLLBACK").map_err(host)?;
+        }
         result
     }
 
@@ -266,7 +271,7 @@ impl PluginDb {
     pub fn query(&self, sql: &str, params: &[Value], budget: Duration) -> Result<Rows, SqlError> {
         self.with_deadline(Instant::now() + budget, |conn| {
             let mut stmt = conn.prepare(sql)?;
-            let columns: Vec<String> = stmt.column_names().iter().map(|c| c.to_string()).collect();
+            let columns: Vec<String> = stmt.column_names().map(|c| c.to_string()).collect();
             let width = columns.len();
             let mut rows = Vec::new();
             // What the result will take in the plugin's memory, roughly: it
@@ -301,15 +306,17 @@ impl PluginDb {
         budget: Duration,
     ) -> Result<(), SqlError> {
         self.with_deadline(Instant::now() + budget, |conn| {
-            let tx = conn.unchecked_transaction()?;
-            tx.authorizer(Some(strict))?;
+            // By hand, as in `migrate_within`; a failure is rolled back by
+            // `with_deadline`.
+            conn.execute_batch("BEGIN")?;
+            conn.authorizer(Some(strict))?;
             let ran = statements.iter().try_for_each(|(sql, params)| {
-                tx.execute(sql, rusqlite::params_from_iter(params))
+                conn.execute(sql, rusqlite::params_from_iter(params))
                     .map(drop)
             });
-            tx.authorizer(Some(fence))?;
+            conn.authorizer(Some(fence))?;
             ran?;
-            tx.commit()?;
+            conn.execute_batch("COMMIT")?;
             Ok(())
         })
     }
@@ -361,11 +368,11 @@ impl PluginDb {
     fn with_deadline<T>(
         &self,
         deadline: Instant,
-        f: impl FnOnce(&Connection) -> Result<T, SqlError>,
+        f: impl FnOnce(&mut Connection) -> Result<T, SqlError>,
     ) -> Result<T, SqlError> {
         // The wait for the lock (housekeeping holds it for minutes) is part
         // of the budget: nothing interrupts a host call blocked in `lock()`.
-        let conn = loop {
+        let mut conn = loop {
             match self.conn.try_lock() {
                 Ok(conn) => break conn,
                 Err(TryLockError::Poisoned(p)) => break p.into_inner(),
@@ -377,7 +384,7 @@ impl PluginDb {
             }
         };
         conn.progress_handler(1_000, Some(move || Instant::now() > deadline))?;
-        let result = f(&conn);
+        let result = f(&mut conn);
         conn.progress_handler(0, None::<fn() -> bool>)?;
         // A plugin's `BEGIN` ends with its call: left open, it would hold
         // every later write, the host's included, in a transaction never

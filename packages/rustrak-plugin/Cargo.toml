@@ -18,4 +18,4 @@ serde_urlencoded = "0.7.1"
 members = [".", "macros"]
 
 [dev-dependencies]
-trybuild = "1.0.125"
+trybuild = "1.0.126"
