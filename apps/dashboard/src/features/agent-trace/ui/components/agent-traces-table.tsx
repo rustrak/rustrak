@@ -3,7 +3,6 @@ import {
   createDataTableColumnHelper,
   DataTable,
   type DataTableQuery,
-  formatSpanDuration,
   QueryBar,
   type QueryField,
   Tag,
@@ -12,6 +11,7 @@ import {
 import { type ReactNode, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 import { RelativeTime } from '@/shared/ui/components/relative-time';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 import { useStableFormatter } from '@/shared/ui/hooks/use-stable-formatter';
 
 const column = createDataTableColumnHelper<AgentTraceSummary>();
@@ -50,6 +50,7 @@ export function AgentTracesTable({
 }) {
   const t = useTranslations('agents');
   const format = useStableFormatter();
+  const duration = useDuration();
 
   const columns = useMemo(() => {
     const figure = { align: 'end' as const };
@@ -94,7 +95,7 @@ export function AgentTracesTable({
           const ms = getValue();
           return (
             <span className="text-fg-secondary tabular-nums">
-              {ms == null ? '—' : formatSpanDuration(ms)}
+              {ms == null ? '—' : duration(ms)}
             </span>
           );
         },
@@ -181,7 +182,7 @@ export function AgentTracesTable({
         },
       }),
     ]);
-  }, [t, format]);
+  }, [t, format, duration]);
 
   const fields = useMemo<QueryField[]>(
     () => [

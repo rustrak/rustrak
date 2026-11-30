@@ -22,4 +22,10 @@ describe('formatRunDuration', () => {
     expect(formatRunDuration(120_000)).toBe('2m');
     expect(formatRunDuration(7_200_000)).toBe('2h');
   });
+
+  it('writes its decimal the reader’s way', () => {
+    const fr = (value: number) => new Intl.NumberFormat('fr').format(value);
+    expect(formatRunDuration(12_500, fr)).toBe('12,5s');
+    expect(formatRunDuration(200_000, fr)).toBe('3m 20s');
+  });
 });

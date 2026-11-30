@@ -1,9 +1,11 @@
 import {
   type CSSProperties,
+  createContext,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  useContext,
   useMemo,
   useRef,
   useState,
@@ -592,8 +594,16 @@ interface WaterfallBaseProps {
   noSpansHint: string;
   /** Names the column splitter: "Resize the name column". */
   resizeLabel: string;
+  /** BCP 47 tag the durations are written in; English without one. */
+  locale?: string;
   className?: string;
 }
+
+/**
+ * The waterfall's locale, for the duration beside every bar: read where it is
+ * drawn rather than handed down through each kind of row.
+ */
+const DurationLocale = createContext<string | undefined>(undefined);
 
 const MIN_SPLIT = 0.15;
 const MAX_SPLIT = 0.85;
@@ -609,6 +619,7 @@ export function Waterfall(props: WaterfallProps) {
     noSpansLabel,
     noSpansHint,
     resizeLabel,
+    locale,
     className,
   } = props;
   // The gap rows' name, or null when they are off.
@@ -731,7 +742,7 @@ export function Waterfall(props: WaterfallProps) {
 
   const gutterWidth = `${split * 100}%`;
 
-  return (
+  const trace = (
     <figure
       ref={rootRef}
       style={{ '--wf-gutter': gutterWidth } as CSSProperties}
@@ -743,7 +754,9 @@ export function Waterfall(props: WaterfallProps) {
           <div className="w-(--wf-gutter) shrink-0 @max-2xl:hidden" />
           <div className={styles.rulerTrack()}>
             {[0, 0.25, 0.5, 0.75, 1].map((fraction) => (
-              <span key={fraction}>{formatSpanDuration(total * fraction)}</span>
+              <span key={fraction}>
+                {formatSpanDuration(total * fraction, locale)}
+              </span>
             ))}
           </div>
         </div>
@@ -808,6 +821,9 @@ export function Waterfall(props: WaterfallProps) {
         ))}
       </div>
     </figure>
+  );
+  return (
+    <DurationLocale.Provider value={locale}>{trace}</DurationLocale.Provider>
   );
 }
 
@@ -1204,6 +1220,7 @@ function DurationLabel({
   unfinishedLabel?: string;
   failed?: boolean;
 }) {
+  const locale = useContext(DurationLocale);
   const inside = left + width > 82;
   return (
     <span
@@ -1216,7 +1233,7 @@ function DurationLabel({
       }
       className={styles.duration()}
     >
-      {unfinished ? unfinishedLabel : formatSpanDuration(ms)}
+      {unfinished ? unfinishedLabel : formatSpanDuration(ms, locale)}
     </span>
   );
 }

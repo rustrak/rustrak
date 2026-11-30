@@ -3,10 +3,14 @@
  * nightly backup is "1h 5m", not "3,900,000 ms". Rounded to the smaller unit
  * before it is split, so a remainder never reads "60s".
  */
-export function formatRunDuration(ms: number): string {
+export function formatRunDuration(
+  ms: number,
+  /** Writes the one number with a decimal: `12,5s` in French. */
+  number: (value: number) => string = String,
+): string {
   if (Math.round(ms) < 1_000) return `${Math.round(ms)}ms`;
   const tenths = Math.round(ms / 100);
-  if (tenths < 600) return `${tenths / 10}s`;
+  if (tenths < 600) return `${number(tenths / 10)}s`;
   const seconds = Math.round(ms / 1_000);
   const [total, perUnit, bigUnit, smallUnit] =
     seconds < 3_600

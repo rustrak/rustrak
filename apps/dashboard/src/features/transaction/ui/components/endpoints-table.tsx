@@ -8,7 +8,6 @@ import {
   DataTableColumnsButton,
   type DataTableQuery,
   EnvironmentIcon,
-  formatSpanDuration,
   QueryBar,
   type QueryField,
   useDataTable,
@@ -20,6 +19,7 @@ import {
   failureTone,
 } from '@/features/transaction/model/endpoints';
 import { RelativeTime } from '@/shared/ui/components/relative-time';
+import { useDuration } from '@/shared/ui/hooks/use-duration';
 import { useStableFormatter } from '@/shared/ui/hooks/use-stable-formatter';
 
 const column = createDataTableColumnHelper<TransactionStatsResponse>();
@@ -62,12 +62,11 @@ export function EndpointsTable({
 }) {
   const t = useTranslations('performance');
   const format = useStableFormatter();
+  const spanDuration = useDuration();
 
   const columns = useMemo(() => {
     const duration = (ms: number) => (
-      <span className="text-fg-secondary tabular-nums">
-        {formatSpanDuration(ms)}
-      </span>
+      <span className="text-fg-secondary tabular-nums">{spanDuration(ms)}</span>
     );
     const figure = { align: 'end' as const };
     // The server ranks from the most down; both directions read the same.
@@ -209,7 +208,7 @@ export function EndpointsTable({
         meta: { label: t('columns.lastSeen'), width: 128, ...figure },
       }),
     ]);
-  }, [t, format]);
+  }, [t, format, spanDuration]);
 
   const fields = useMemo<QueryField[]>(
     () => [

@@ -9,7 +9,6 @@ import {
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { checkInFill } from '@/features/monitor/lib/check-in-fill';
-import { formatRunDuration } from '@/features/monitor/lib/duration';
 import {
   lastCheckIn,
   NEXT_TONE,
@@ -19,6 +18,7 @@ import {
 } from '@/features/monitor/lib/status';
 import { successRate, windowDuration } from '@/features/monitor/lib/timeline';
 import { ScheduleText } from '@/features/monitor/ui/components/schedule-text';
+import { useRunDuration } from '@/features/monitor/ui/hooks/use-run-duration';
 import { useNow, useRelativeTime } from '@/shared/i18n/use-now';
 import { isDaily } from '@/shared/lib/chart-format';
 import { useBucketLabel } from '@/shared/ui/hooks/use-bucket-label';
@@ -37,6 +37,7 @@ export function MonitorFigures({
   stats: MonitorEnvironmentStats[];
 }) {
   const t = useTranslations('crons');
+  const runDuration = useRunDuration();
   const format = useFormatter();
   const relativeTime = useRelativeTime();
   const now = useNow().getTime();
@@ -60,7 +61,7 @@ export function MonitorFigures({
       t('detail.lastCheckIn'),
       last ? relativeTime(new Date(last)) : '—',
       lastRun?.duration_ms != null
-        ? t('detail.took', { duration: formatRunDuration(lastRun.duration_ms) })
+        ? t('detail.took', { duration: runDuration(lastRun.duration_ms) })
         : null,
     ],
     [
@@ -83,8 +84,8 @@ export function MonitorFigures({
     ],
     [
       t('detail.avgDuration'),
-      duration === null ? '—' : formatRunDuration(duration),
-      t('detail.ofMax', { duration: formatRunDuration(maxRuntime) }),
+      duration === null ? '—' : runDuration(duration),
+      t('detail.ofMax', { duration: runDuration(maxRuntime) }),
     ],
   ];
 
@@ -168,6 +169,7 @@ export function MonitorTimeline({
 /** How long the runs took, bucket by bucket, one line per environment. */
 export function DurationChart({ stats }: { stats: MonitorEnvironmentStats[] }) {
   const t = useTranslations('crons');
+  const runDuration = useRunDuration();
   const bucketLabel = useBucketLabel(isDaily(stats[0]?.buckets ?? []));
   // Series keyed by position, not by name: an environment named `t` would
   // otherwise overwrite the timestamp the axis reads.
@@ -192,7 +194,7 @@ export function DurationChart({ stats }: { stats: MonitorEnvironmentStats[] }) {
       xKey="t"
       height={180}
       formatX={bucketLabel}
-      formatY={formatRunDuration}
+      formatY={runDuration}
       label={t('detail.duration')}
     />
   );
