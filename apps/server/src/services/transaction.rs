@@ -940,7 +940,7 @@ pub(crate) fn series(
             is_failure(status.as_deref()),
         );
     }
-    trend.finish().0
+    trend.points()
 }
 
 /// The durations and failures of some samples.
@@ -1013,6 +1013,14 @@ impl Trend {
         }
     }
 
+    /// The trend, oldest bucket first.
+    fn points(self) -> Vec<TransactionTimeseriesPoint> {
+        self.buckets
+            .into_iter()
+            .map(|(at, mut window)| point(at, &mut window))
+            .collect()
+    }
+
     /// The trend, oldest bucket first, and all its samples.
     fn finish(self) -> (Vec<TransactionTimeseriesPoint>, Window) {
         let total = self.buckets.values().map(|w| w.durations.len()).sum();
@@ -1022,18 +1030,23 @@ impl Trend {
         };
         let mut points = Vec::with_capacity(self.buckets.len());
         for (at, mut window) in self.buckets {
-            window.sort();
-            points.push(TransactionTimeseriesPoint {
-                bucket: DateTime::from_timestamp(at, 0).unwrap_or_default(),
-                count: window.durations.len() as i64,
-                failures: window.failures,
-                p50_ms: percentile_cont(&window.durations, 0.50),
-                p95_ms: percentile_cont(&window.durations, 0.95),
-            });
+            points.push(point(at, &mut window));
             all.failures += window.failures;
             all.durations.append(&mut window.durations);
         }
         (points, all)
+    }
+}
+
+/// One bucket of a trend, its samples sorted.
+fn point(at: i64, window: &mut Window) -> TransactionTimeseriesPoint {
+    window.sort();
+    TransactionTimeseriesPoint {
+        bucket: DateTime::from_timestamp(at, 0).unwrap_or_default(),
+        count: window.durations.len() as i64,
+        failures: window.failures,
+        p50_ms: percentile_cont(&window.durations, 0.50),
+        p95_ms: percentile_cont(&window.durations, 0.95),
     }
 }
 
