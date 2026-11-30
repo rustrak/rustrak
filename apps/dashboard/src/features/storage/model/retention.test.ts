@@ -23,12 +23,28 @@ import {
   windowsFor,
 } from './retention';
 
-const forever = { events_days: null, transactions_days: null, logs_days: null };
+const forever = {
+  events_days: null,
+  transactions_days: null,
+  logs_days: null,
+  metrics_days: null,
+};
 
 const settings: RetentionSettings = {
-  defaults: { events_days: 90, transactions_days: 30, logs_days: null },
+  defaults: {
+    events_days: 90,
+    transactions_days: 30,
+    logs_days: null,
+    metrics_days: null,
+  },
   overrides: [
-    { project_id: 2, events_days: 365, transactions_days: null, logs_days: 7 },
+    {
+      project_id: 2,
+      events_days: 365,
+      transactions_days: null,
+      logs_days: 7,
+      metrics_days: null,
+    },
   ],
   frequency: 'daily',
   hour: 3,
@@ -49,11 +65,13 @@ const project = (patch: Partial<ProjectStorage>): ProjectStorage => ({
   transactions_count: 0,
   spans_count: 0,
   logs_count: 0,
+  metrics_count: 0,
   source_maps_count: 0,
   estimated_bytes: 0,
   events_bytes: 0,
   transactions_bytes: 0,
   logs_bytes: 0,
+  metrics_bytes: 0,
   ...patch,
 });
 
@@ -88,12 +106,14 @@ const age: StorageAge = {
       events: { counts: [5, 0, 0, 0, 0, 0, 5], oldest: '2024-01-01T00:00:00Z' },
       transactions: none,
       logs: { counts: [0, 0, 0, 4, 0, 0, 0], oldest: '2026-01-01T00:00:00Z' },
+      metrics: none,
     },
     {
       project_id: 2,
       events: none,
       transactions: none,
       logs: { counts: [0, 2, 0, 0, 0, 0, 0], oldest: '2026-03-01T00:00:00Z' },
+      metrics: none,
     },
   ],
 };
@@ -105,6 +125,7 @@ describe('windowsFor', () => {
       events_days: 365,
       transactions_days: null,
       logs_days: 7,
+      metrics_days: null,
     });
     expect(windowsFor(settings, 1)).toEqual(settings.defaults);
   });
@@ -203,6 +224,7 @@ describe('estimateSize', () => {
     transactions: 0,
     spans: 0,
     logs: 3,
+    metrics: 0,
     issues_removed: 0,
     source_maps: 0,
     plugin_rows: 0,
@@ -229,6 +251,7 @@ describe('estimateBytes', () => {
           transactions: 0,
           spans: 0,
           logs: 3,
+          metrics: 0,
           issues_removed: 0,
           source_maps: 0,
           plugin_rows: 0,
@@ -246,6 +269,7 @@ describe('removedParts', () => {
       transactions: 0,
       spans: 0,
       logs: 3,
+      metrics: 5,
       issues_removed: 1,
       source_maps: 4,
       plugin_rows: 0,
@@ -253,6 +277,7 @@ describe('removedParts', () => {
     expect(removedParts(counts, (key) => key)).toEqual([
       'unit.errors',
       'unit.logs',
+      'unit.metrics',
       'unit.emptyIssues',
       'unit.sourceMaps',
     ]);

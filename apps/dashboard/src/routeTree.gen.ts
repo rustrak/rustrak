@@ -51,6 +51,8 @@ import { Route as AuthenticatedProjectsIdCronsIndexRouteImport } from './routes/
 import { Route as AuthenticatedProjectsIdCronsNewRouteImport } from './routes/_authenticated/projects/$id/crons/new';
 import { Route as AuthenticatedProjectsIdFeedbackIndexRouteImport } from './routes/_authenticated/projects/$id/feedback/index';
 import { Route as AuthenticatedProjectsIdIssuesIndexRouteImport } from './routes/_authenticated/projects/$id/issues/index';
+import { Route as AuthenticatedProjectsIdMetricsIndexRouteImport } from './routes/_authenticated/projects/$id/metrics/index';
+import { Route as AuthenticatedProjectsIdMetricsSummaryRouteImport } from './routes/_authenticated/projects/$id/metrics/summary';
 import { Route as AuthenticatedProjectsIdPerformanceIndexRouteImport } from './routes/_authenticated/projects/$id/performance/index';
 import { Route as AuthenticatedProjectsIdPerformanceTxnIdRouteImport } from './routes/_authenticated/projects/$id/performance/$txnId';
 import { Route as AuthenticatedProjectsIdPerformanceSummaryRouteImport } from './routes/_authenticated/projects/$id/performance/summary';
@@ -75,6 +77,7 @@ import { Route as AuthenticatedProjectsIdIssuesIssueIdIndexRouteImport } from '.
 import { Route as AuthenticatedProjectsIdPerformanceQueriesGroupRouteImport } from './routes/_authenticated/projects/$id/performance/queries/$group';
 import { Route as AuthenticatedProjectsIdPluginsPluginSplatRouteImport } from './routes/_authenticated/projects/$id/plugins/$plugin/$';
 import { Route as AuthenticatedSettingsPluginsPluginIdProjectsProjectIdRouteImport } from './routes/_authenticated/settings/plugins/$pluginId_/projects/$projectId';
+import { Route as AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRouteImport } from './routes/_authenticated/projects/$id/alerts/monitors/$monitorId/edit';
 import { Route as AuthenticatedProjectsIdCronsMSlugIndexRouteImport } from './routes/_authenticated/projects/$id/crons/m/$slug/index';
 import { Route as AuthenticatedProjectsIdCronsMSlugEditRouteImport } from './routes/_authenticated/projects/$id/crons/m/$slug/edit';
 import { Route as AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRouteImport } from './routes/_authenticated/projects/$id/issues/$issueId/events/$eventId';
@@ -323,6 +326,18 @@ const AuthenticatedProjectsIdIssuesIndexRoute =
     path: '/issues/',
     getParentRoute: () => AuthenticatedProjectsIdRoute,
   } as any);
+const AuthenticatedProjectsIdMetricsIndexRoute =
+  AuthenticatedProjectsIdMetricsIndexRouteImport.update({
+    id: '/metrics/',
+    path: '/metrics/',
+    getParentRoute: () => AuthenticatedProjectsIdRoute,
+  } as any);
+const AuthenticatedProjectsIdMetricsSummaryRoute =
+  AuthenticatedProjectsIdMetricsSummaryRouteImport.update({
+    id: '/metrics/summary',
+    path: '/metrics/summary',
+    getParentRoute: () => AuthenticatedProjectsIdRoute,
+  } as any);
 const AuthenticatedProjectsIdPerformanceIndexRoute =
   AuthenticatedProjectsIdPerformanceIndexRouteImport.update({
     id: '/performance/',
@@ -467,6 +482,12 @@ const AuthenticatedSettingsPluginsPluginIdProjectsProjectIdRoute =
     path: '/plugins/$pluginId/projects/$projectId',
     getParentRoute: () => AuthenticatedSettingsRoute,
   } as any);
+const AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRoute =
+  AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRouteImport.update({
+    id: '/alerts/monitors/$monitorId/edit',
+    path: '/alerts/monitors/$monitorId/edit',
+    getParentRoute: () => AuthenticatedProjectsIdRoute,
+  } as any);
 const AuthenticatedProjectsIdCronsMSlugIndexRoute =
   AuthenticatedProjectsIdCronsMSlugIndexRouteImport.update({
     id: '/crons/m/$slug/',
@@ -529,6 +550,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id/agents/$traceId': typeof AuthenticatedProjectsIdAgentsTraceIdRoute;
   '/projects/$id/alerts/new': typeof AuthenticatedProjectsIdAlertsNewRoute;
   '/projects/$id/crons/new': typeof AuthenticatedProjectsIdCronsNewRoute;
+  '/projects/$id/metrics/summary': typeof AuthenticatedProjectsIdMetricsSummaryRoute;
   '/projects/$id/performance/$txnId': typeof AuthenticatedProjectsIdPerformanceTxnIdRoute;
   '/projects/$id/performance/summary': typeof AuthenticatedProjectsIdPerformanceSummaryRoute;
   '/projects/$id/releases/$release': typeof AuthenticatedProjectsIdReleasesReleaseRoute;
@@ -546,6 +568,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id/crons/': typeof AuthenticatedProjectsIdCronsIndexRoute;
   '/projects/$id/feedback/': typeof AuthenticatedProjectsIdFeedbackIndexRoute;
   '/projects/$id/issues/': typeof AuthenticatedProjectsIdIssuesIndexRoute;
+  '/projects/$id/metrics/': typeof AuthenticatedProjectsIdMetricsIndexRoute;
   '/projects/$id/performance/': typeof AuthenticatedProjectsIdPerformanceIndexRoute;
   '/projects/$id/releases/': typeof AuthenticatedProjectsIdReleasesIndexRoute;
   '/projects/$id/settings/': typeof AuthenticatedProjectsIdSettingsIndexRoute;
@@ -558,6 +581,7 @@ export interface FileRoutesByFullPath {
   '/settings/plugins/$pluginId/projects/$projectId': typeof AuthenticatedSettingsPluginsPluginIdProjectsProjectIdRoute;
   '/projects/$id/alerts/$ruleId/': typeof AuthenticatedProjectsIdAlertsRuleIdIndexRoute;
   '/projects/$id/issues/$issueId/': typeof AuthenticatedProjectsIdIssuesIssueIdIndexRoute;
+  '/projects/$id/alerts/monitors/$monitorId/edit': typeof AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRoute;
   '/projects/$id/crons/m/$slug/edit': typeof AuthenticatedProjectsIdCronsMSlugEditRoute;
   '/projects/$id/issues/$issueId/events/$eventId': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute;
   '/projects/$id/issues/$issueId/events/empty': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute;
@@ -597,6 +621,7 @@ export interface FileRoutesByTo {
   '/projects/$id/agents/$traceId': typeof AuthenticatedProjectsIdAgentsTraceIdRoute;
   '/projects/$id/alerts/new': typeof AuthenticatedProjectsIdAlertsNewRoute;
   '/projects/$id/crons/new': typeof AuthenticatedProjectsIdCronsNewRoute;
+  '/projects/$id/metrics/summary': typeof AuthenticatedProjectsIdMetricsSummaryRoute;
   '/projects/$id/performance/$txnId': typeof AuthenticatedProjectsIdPerformanceTxnIdRoute;
   '/projects/$id/performance/summary': typeof AuthenticatedProjectsIdPerformanceSummaryRoute;
   '/projects/$id/releases/$release': typeof AuthenticatedProjectsIdReleasesReleaseRoute;
@@ -614,6 +639,7 @@ export interface FileRoutesByTo {
   '/projects/$id/crons': typeof AuthenticatedProjectsIdCronsIndexRoute;
   '/projects/$id/feedback': typeof AuthenticatedProjectsIdFeedbackIndexRoute;
   '/projects/$id/issues': typeof AuthenticatedProjectsIdIssuesIndexRoute;
+  '/projects/$id/metrics': typeof AuthenticatedProjectsIdMetricsIndexRoute;
   '/projects/$id/performance': typeof AuthenticatedProjectsIdPerformanceIndexRoute;
   '/projects/$id/releases': typeof AuthenticatedProjectsIdReleasesIndexRoute;
   '/projects/$id/settings': typeof AuthenticatedProjectsIdSettingsIndexRoute;
@@ -626,6 +652,7 @@ export interface FileRoutesByTo {
   '/settings/plugins/$pluginId/projects/$projectId': typeof AuthenticatedSettingsPluginsPluginIdProjectsProjectIdRoute;
   '/projects/$id/alerts/$ruleId': typeof AuthenticatedProjectsIdAlertsRuleIdIndexRoute;
   '/projects/$id/issues/$issueId': typeof AuthenticatedProjectsIdIssuesIssueIdIndexRoute;
+  '/projects/$id/alerts/monitors/$monitorId/edit': typeof AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRoute;
   '/projects/$id/crons/m/$slug/edit': typeof AuthenticatedProjectsIdCronsMSlugEditRoute;
   '/projects/$id/issues/$issueId/events/$eventId': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute;
   '/projects/$id/issues/$issueId/events/empty': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute;
@@ -670,6 +697,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$id/agents/$traceId': typeof AuthenticatedProjectsIdAgentsTraceIdRoute;
   '/_authenticated/projects/$id/alerts/new': typeof AuthenticatedProjectsIdAlertsNewRoute;
   '/_authenticated/projects/$id/crons/new': typeof AuthenticatedProjectsIdCronsNewRoute;
+  '/_authenticated/projects/$id/metrics/summary': typeof AuthenticatedProjectsIdMetricsSummaryRoute;
   '/_authenticated/projects/$id/performance/$txnId': typeof AuthenticatedProjectsIdPerformanceTxnIdRoute;
   '/_authenticated/projects/$id/performance/summary': typeof AuthenticatedProjectsIdPerformanceSummaryRoute;
   '/_authenticated/projects/$id/releases/$release': typeof AuthenticatedProjectsIdReleasesReleaseRoute;
@@ -687,6 +715,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$id/crons/': typeof AuthenticatedProjectsIdCronsIndexRoute;
   '/_authenticated/projects/$id/feedback/': typeof AuthenticatedProjectsIdFeedbackIndexRoute;
   '/_authenticated/projects/$id/issues/': typeof AuthenticatedProjectsIdIssuesIndexRoute;
+  '/_authenticated/projects/$id/metrics/': typeof AuthenticatedProjectsIdMetricsIndexRoute;
   '/_authenticated/projects/$id/performance/': typeof AuthenticatedProjectsIdPerformanceIndexRoute;
   '/_authenticated/projects/$id/releases/': typeof AuthenticatedProjectsIdReleasesIndexRoute;
   '/_authenticated/projects/$id/settings/': typeof AuthenticatedProjectsIdSettingsIndexRoute;
@@ -699,6 +728,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/plugins/$pluginId_/projects/$projectId': typeof AuthenticatedSettingsPluginsPluginIdProjectsProjectIdRoute;
   '/_authenticated/projects/$id/alerts/$ruleId/': typeof AuthenticatedProjectsIdAlertsRuleIdIndexRoute;
   '/_authenticated/projects/$id/issues/$issueId/': typeof AuthenticatedProjectsIdIssuesIssueIdIndexRoute;
+  '/_authenticated/projects/$id/alerts/monitors/$monitorId/edit': typeof AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRoute;
   '/_authenticated/projects/$id/crons/m/$slug/edit': typeof AuthenticatedProjectsIdCronsMSlugEditRoute;
   '/_authenticated/projects/$id/issues/$issueId/events/$eventId': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute;
   '/_authenticated/projects/$id/issues/$issueId/events/empty': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute;
@@ -743,6 +773,7 @@ export interface FileRouteTypes {
     | '/projects/$id/agents/$traceId'
     | '/projects/$id/alerts/new'
     | '/projects/$id/crons/new'
+    | '/projects/$id/metrics/summary'
     | '/projects/$id/performance/$txnId'
     | '/projects/$id/performance/summary'
     | '/projects/$id/releases/$release'
@@ -760,6 +791,7 @@ export interface FileRouteTypes {
     | '/projects/$id/crons/'
     | '/projects/$id/feedback/'
     | '/projects/$id/issues/'
+    | '/projects/$id/metrics/'
     | '/projects/$id/performance/'
     | '/projects/$id/releases/'
     | '/projects/$id/settings/'
@@ -772,6 +804,7 @@ export interface FileRouteTypes {
     | '/settings/plugins/$pluginId/projects/$projectId'
     | '/projects/$id/alerts/$ruleId/'
     | '/projects/$id/issues/$issueId/'
+    | '/projects/$id/alerts/monitors/$monitorId/edit'
     | '/projects/$id/crons/m/$slug/edit'
     | '/projects/$id/issues/$issueId/events/$eventId'
     | '/projects/$id/issues/$issueId/events/empty'
@@ -811,6 +844,7 @@ export interface FileRouteTypes {
     | '/projects/$id/agents/$traceId'
     | '/projects/$id/alerts/new'
     | '/projects/$id/crons/new'
+    | '/projects/$id/metrics/summary'
     | '/projects/$id/performance/$txnId'
     | '/projects/$id/performance/summary'
     | '/projects/$id/releases/$release'
@@ -828,6 +862,7 @@ export interface FileRouteTypes {
     | '/projects/$id/crons'
     | '/projects/$id/feedback'
     | '/projects/$id/issues'
+    | '/projects/$id/metrics'
     | '/projects/$id/performance'
     | '/projects/$id/releases'
     | '/projects/$id/settings'
@@ -840,6 +875,7 @@ export interface FileRouteTypes {
     | '/settings/plugins/$pluginId/projects/$projectId'
     | '/projects/$id/alerts/$ruleId'
     | '/projects/$id/issues/$issueId'
+    | '/projects/$id/alerts/monitors/$monitorId/edit'
     | '/projects/$id/crons/m/$slug/edit'
     | '/projects/$id/issues/$issueId/events/$eventId'
     | '/projects/$id/issues/$issueId/events/empty'
@@ -883,6 +919,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$id/agents/$traceId'
     | '/_authenticated/projects/$id/alerts/new'
     | '/_authenticated/projects/$id/crons/new'
+    | '/_authenticated/projects/$id/metrics/summary'
     | '/_authenticated/projects/$id/performance/$txnId'
     | '/_authenticated/projects/$id/performance/summary'
     | '/_authenticated/projects/$id/releases/$release'
@@ -900,6 +937,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$id/crons/'
     | '/_authenticated/projects/$id/feedback/'
     | '/_authenticated/projects/$id/issues/'
+    | '/_authenticated/projects/$id/metrics/'
     | '/_authenticated/projects/$id/performance/'
     | '/_authenticated/projects/$id/releases/'
     | '/_authenticated/projects/$id/settings/'
@@ -912,6 +950,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/plugins/$pluginId_/projects/$projectId'
     | '/_authenticated/projects/$id/alerts/$ruleId/'
     | '/_authenticated/projects/$id/issues/$issueId/'
+    | '/_authenticated/projects/$id/alerts/monitors/$monitorId/edit'
     | '/_authenticated/projects/$id/crons/m/$slug/edit'
     | '/_authenticated/projects/$id/issues/$issueId/events/$eventId'
     | '/_authenticated/projects/$id/issues/$issueId/events/empty'
@@ -1223,6 +1262,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsIdIssuesIndexRouteImport;
       parentRoute: typeof AuthenticatedProjectsIdRoute;
     };
+    '/_authenticated/projects/$id/metrics/': {
+      id: '/_authenticated/projects/$id/metrics/';
+      path: '/metrics';
+      fullPath: '/projects/$id/metrics/';
+      preLoaderRoute: typeof AuthenticatedProjectsIdMetricsIndexRouteImport;
+      parentRoute: typeof AuthenticatedProjectsIdRoute;
+    };
+    '/_authenticated/projects/$id/metrics/summary': {
+      id: '/_authenticated/projects/$id/metrics/summary';
+      path: '/metrics/summary';
+      fullPath: '/projects/$id/metrics/summary';
+      preLoaderRoute: typeof AuthenticatedProjectsIdMetricsSummaryRouteImport;
+      parentRoute: typeof AuthenticatedProjectsIdRoute;
+    };
     '/_authenticated/projects/$id/performance/': {
       id: '/_authenticated/projects/$id/performance/';
       path: '/performance';
@@ -1391,6 +1444,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsPluginsPluginIdProjectsProjectIdRouteImport;
       parentRoute: typeof AuthenticatedSettingsRoute;
     };
+    '/_authenticated/projects/$id/alerts/monitors/$monitorId/edit': {
+      id: '/_authenticated/projects/$id/alerts/monitors/$monitorId/edit';
+      path: '/alerts/monitors/$monitorId/edit';
+      fullPath: '/projects/$id/alerts/monitors/$monitorId/edit';
+      preLoaderRoute: typeof AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRouteImport;
+      parentRoute: typeof AuthenticatedProjectsIdRoute;
+    };
     '/_authenticated/projects/$id/crons/m/$slug/': {
       id: '/_authenticated/projects/$id/crons/m/$slug/';
       path: '/crons/m/$slug';
@@ -1522,6 +1582,7 @@ interface AuthenticatedProjectsIdRouteChildren {
   AuthenticatedProjectsIdAgentsTraceIdRoute: typeof AuthenticatedProjectsIdAgentsTraceIdRoute;
   AuthenticatedProjectsIdAlertsNewRoute: typeof AuthenticatedProjectsIdAlertsNewRoute;
   AuthenticatedProjectsIdCronsNewRoute: typeof AuthenticatedProjectsIdCronsNewRoute;
+  AuthenticatedProjectsIdMetricsSummaryRoute: typeof AuthenticatedProjectsIdMetricsSummaryRoute;
   AuthenticatedProjectsIdPerformanceTxnIdRoute: typeof AuthenticatedProjectsIdPerformanceTxnIdRoute;
   AuthenticatedProjectsIdPerformanceSummaryRoute: typeof AuthenticatedProjectsIdPerformanceSummaryRoute;
   AuthenticatedProjectsIdReleasesReleaseRoute: typeof AuthenticatedProjectsIdReleasesReleaseRoute;
@@ -1532,6 +1593,7 @@ interface AuthenticatedProjectsIdRouteChildren {
   AuthenticatedProjectsIdCronsIndexRoute: typeof AuthenticatedProjectsIdCronsIndexRoute;
   AuthenticatedProjectsIdFeedbackIndexRoute: typeof AuthenticatedProjectsIdFeedbackIndexRoute;
   AuthenticatedProjectsIdIssuesIndexRoute: typeof AuthenticatedProjectsIdIssuesIndexRoute;
+  AuthenticatedProjectsIdMetricsIndexRoute: typeof AuthenticatedProjectsIdMetricsIndexRoute;
   AuthenticatedProjectsIdPerformanceIndexRoute: typeof AuthenticatedProjectsIdPerformanceIndexRoute;
   AuthenticatedProjectsIdReleasesIndexRoute: typeof AuthenticatedProjectsIdReleasesIndexRoute;
   AuthenticatedProjectsIdWebVitalsIndexRoute: typeof AuthenticatedProjectsIdWebVitalsIndexRoute;
@@ -1542,6 +1604,7 @@ interface AuthenticatedProjectsIdRouteChildren {
   AuthenticatedProjectsIdPluginsPluginSplatRoute: typeof AuthenticatedProjectsIdPluginsPluginSplatRoute;
   AuthenticatedProjectsIdAlertsRuleIdIndexRoute: typeof AuthenticatedProjectsIdAlertsRuleIdIndexRoute;
   AuthenticatedProjectsIdIssuesIssueIdIndexRoute: typeof AuthenticatedProjectsIdIssuesIssueIdIndexRoute;
+  AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRoute: typeof AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRoute;
   AuthenticatedProjectsIdCronsMSlugEditRoute: typeof AuthenticatedProjectsIdCronsMSlugEditRoute;
   AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute: typeof AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute;
   AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute: typeof AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute;
@@ -1559,6 +1622,8 @@ const AuthenticatedProjectsIdRouteChildren: AuthenticatedProjectsIdRouteChildren
     AuthenticatedProjectsIdAlertsNewRoute:
       AuthenticatedProjectsIdAlertsNewRoute,
     AuthenticatedProjectsIdCronsNewRoute: AuthenticatedProjectsIdCronsNewRoute,
+    AuthenticatedProjectsIdMetricsSummaryRoute:
+      AuthenticatedProjectsIdMetricsSummaryRoute,
     AuthenticatedProjectsIdPerformanceTxnIdRoute:
       AuthenticatedProjectsIdPerformanceTxnIdRoute,
     AuthenticatedProjectsIdPerformanceSummaryRoute:
@@ -1579,6 +1644,8 @@ const AuthenticatedProjectsIdRouteChildren: AuthenticatedProjectsIdRouteChildren
       AuthenticatedProjectsIdFeedbackIndexRoute,
     AuthenticatedProjectsIdIssuesIndexRoute:
       AuthenticatedProjectsIdIssuesIndexRoute,
+    AuthenticatedProjectsIdMetricsIndexRoute:
+      AuthenticatedProjectsIdMetricsIndexRoute,
     AuthenticatedProjectsIdPerformanceIndexRoute:
       AuthenticatedProjectsIdPerformanceIndexRoute,
     AuthenticatedProjectsIdReleasesIndexRoute:
@@ -1599,6 +1666,8 @@ const AuthenticatedProjectsIdRouteChildren: AuthenticatedProjectsIdRouteChildren
       AuthenticatedProjectsIdAlertsRuleIdIndexRoute,
     AuthenticatedProjectsIdIssuesIssueIdIndexRoute:
       AuthenticatedProjectsIdIssuesIssueIdIndexRoute,
+    AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRoute:
+      AuthenticatedProjectsIdAlertsMonitorsMonitorIdEditRoute,
     AuthenticatedProjectsIdCronsMSlugEditRoute:
       AuthenticatedProjectsIdCronsMSlugEditRoute,
     AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute:

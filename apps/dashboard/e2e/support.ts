@@ -269,6 +269,42 @@ export async function sendLogs(
   expect(response.ok()).toBe(true);
 }
 
+/** Application metrics in one `trace_metric` container, as an SDK flushes them. */
+export async function sendMetrics(
+  request: APIRequestContext,
+  dsn: string,
+  metrics: {
+    name: string;
+    type: 'counter' | 'gauge' | 'distribution';
+    value: number;
+    attributes?: Record<string, string>;
+  }[],
+) {
+  const response = await sendEnvelope(request, dsn, [
+    [
+      {
+        type: 'trace_metric',
+        item_count: metrics.length,
+        content_type: 'application/vnd.sentry.items.trace-metric+json',
+      },
+      {
+        items: metrics.map(({ attributes = {}, ...metric }) => ({
+          ...metric,
+          timestamp: Date.now() / 1000,
+          trace_id: hex(16),
+          attributes: Object.fromEntries(
+            Object.entries(attributes).map(([key, value]) => [
+              key,
+              { value, type: 'string' },
+            ]),
+          ),
+        })),
+      },
+    ],
+  ]);
+  expect(response.ok()).toBe(true);
+}
+
 export async function sendFeedback(
   request: APIRequestContext,
   dsn: string,

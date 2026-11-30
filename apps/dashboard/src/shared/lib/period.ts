@@ -33,6 +33,22 @@ export function performancePeriod(
   return PERFORMANCE_PERIODS.find((period) => period === value);
 }
 
+/**
+ * The windows of the metrics page: the performance ones, and the last hour
+ * and six, which the server reads in minutes, so a spike that just happened
+ * can be seen.
+ */
+export const METRICS_PERIODS = ['1h', '6h', ...PERFORMANCE_PERIODS] as const;
+export type MetricsPeriod = (typeof METRICS_PERIODS)[number];
+
+/** `?period=` as the metrics page reads it. */
+export function metricsPeriod(value: unknown): MetricsPeriod | undefined {
+  return (
+    METRICS_PERIODS.find((period) => period === value) ??
+    performancePeriod(value)
+  );
+}
+
 /** The `period` the API takes: all time is no period at all. */
 export function apiPeriod(choice: PeriodChoice): OverviewPeriod | undefined {
   return choice === 'all' ? undefined : choice;

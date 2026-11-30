@@ -48,7 +48,10 @@
     "expandSidebar": "Extinde bara laterală",
     "account": "Cont: {name}",
     "openNavigation": "Deschide navigarea",
-    "closeNavigation": "Închide navigarea"
+    "closeNavigation": "Închide navigarea",
+    "attributes": "Atribute",
+    "ownAttributes": "proprii",
+    "filterByValue": "Filtrează după această valoare"
   },
   "theme": {
     "light": "Luminos",
@@ -152,6 +155,7 @@
     "webVitalsDescription": "Cât de repede se încarcă și răspunde fiecare pagină pentru utilizatori reali.",
     "agentsDescription": "Trace-urile agenților AI și span-urile din interiorul lor.",
     "logsDescription": "Fluxul brut de jurnale, exact cum sosesc.",
+    "metricsDescription": "Contoarele, gauge-urile și distribuțiile trimise de aplicație.",
     "generalDescription": "Numele, slug-ul, platforma și zona de risc.",
     "alertsDescription": "Reguli care se declanșează când ceva se strică.",
     "membersDescription": "Cine are acces la acest proiect și cu ce rol.",
@@ -254,7 +258,6 @@
     "emptyValue": "(gol)",
     "volumeFailed": "Graficul de volum nu a putut fi încărcat",
     "lineFailed": "Această linie nu a putut fi deschisă. Poate a fost ștearsă.",
-    "attributes": "Atribute",
     "empty": {
       "title": "Niciun jurnal nu corespunde acestei căutări în această perioadă"
     },
@@ -289,7 +292,171 @@
     "sameEnvironment": "Logurile din acest mediu",
     "copyJson": "Copiază JSON",
     "message": "Mesaj",
-    "ownAttributes": "proprii"
+    "attributes": "Atribute"
+  },
+  "metrics": {
+    "count": "{count, plural, one {# metrică} few {# metrici} other {# de metrici}}",
+    "groupBy": "Grupează după",
+    "noGroup": "Fără grupare",
+    "noValue": "(fără valoare)",
+    "search": "Filtrează după agregare, grup sau atribut",
+    "chartFailed": "Graficul nu a putut fi încărcat",
+    "chartOf": "{aggregate} pentru {name}",
+    "emptyWindow": "Nicio mostră în această perioadă",
+    "traceLogs": "Logurile acestui trace",
+    "types": {
+      "counter": "contor",
+      "gauge": "gauge",
+      "distribution": "distribuție"
+    },
+    "columns": {
+      "time": "Ora",
+      "value": "Valoare",
+      "trace": "Trace",
+      "attributes": "Atribute",
+      "metric": "Metrică",
+      "unit": "Unitate",
+      "samples": "Eșantioane",
+      "lastSeen": "Văzut ultima dată",
+      "type": "Tip",
+      "activity": "Activitate"
+    },
+    "aggregates": {
+      "sum": "Sumă",
+      "per_second": "Pe secundă",
+      "per_minute": "Pe minut",
+      "min": "Min",
+      "max": "Max",
+      "avg": "Medie",
+      "count": "Număr",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "Metrică",
+      "aggregate": "Agregare"
+    },
+    "monitors": {
+      "create": "Creează monitor",
+      "emptyTitle": "Încă nu există monitoare de metrici",
+      "emptyDescription": "Deschide o metrică în pagina <link>Metrici</link> și creează un monitor pentru ce vezi.",
+      "loadFailed": "Monitoarele de metrici nu au putut fi încărcate",
+      "status": {
+        "ok": "OK",
+        "triggered": "Peste prag"
+      },
+      "comparison": {
+        "above": "peste",
+        "below": "sub"
+      },
+      "rule": "{comparison} {threshold} în {window}",
+      "table": {
+        "monitor": "Monitor",
+        "reads": "Citește",
+        "rule": "Regulă",
+        "filters": "Filtre",
+        "lastValue": "Ultima valoare",
+        "lastRun": "Ultima citire",
+        "noFilters": "Toate mostrele",
+        "notYet": "Încă nu"
+      },
+      "form": {
+        "title": "Creează monitor de metrică",
+        "editTitle": "Editează monitorul de metrică",
+        "description": "Se citește pe fereastra sa, cu atât mai des cu cât e mai scurtă. Depășirea pragului deschide o problemă; revenirea la normal o rezolvă.",
+        "name": "Nume",
+        "namePlaceholder": "Checkout lent",
+        "when": "Când este",
+        "threshold": "Prag",
+        "window": "În ultimele",
+        "issueHint": "Issue-ul trece prin regulile de alertă ca oricare altul: issue nou prima dată, regresie după o revenire.",
+        "saveFailed": "Monitorul nu a putut fi salvat",
+        "saved": "Monitor salvat",
+        "created": "Monitor creat",
+        "delete": "Șterge",
+        "deleted": "Monitor șters",
+        "deleteFailed": "Monitorul nu a putut fi șters",
+        "cancel": "Anulează",
+        "save": "Salvează",
+        "create": "Creează monitorul",
+        "metric": "Metrică",
+        "metricHint": "Ce se citește și cum se agregă mostrele.",
+        "metricPlaceholder": "Alege o metrică",
+        "aggregate": "Agregare",
+        "filters": "Filtre",
+        "filtersHint": "Doar mostrele ale căror atribute se potrivesc, ca în pagina de metrici.",
+        "environment": "Mediu",
+        "allEnvironments": "Toate mediile",
+        "condition": "Condiție",
+        "conditionHint": "Se citește pe fereastra care tocmai s-a încheiat: în fiecare minut sub 30 de minute, la fiecare 15 pentru o zi.",
+        "over": "în ultimele",
+        "summary": "Rezumat",
+        "summaryEmpty": "Alege o metrică și un prag."
+      },
+      "validation": {
+        "nameRequired": "Dă un nume monitorului",
+        "nameTooLong": "Cel mult {max} caractere",
+        "threshold": "Introdu un număr",
+        "window": "Alege o fereastră",
+        "metric": "Alege o metrică",
+        "aggregate": "Alege o agregare pe care o are metrica",
+        "query": "Scrie filtrele ca cheie:valoare"
+      },
+      "window": "{minutes, select, 60 {1 oră} 120 {2 ore} 180 {3 ore} 240 {4 ore} 360 {6 ore} 720 {12 ore} 1440 {1 zi} other {{minutes} min}}",
+      "sentence": "Deschide un issue când {aggregate} pentru {name} este {comparison} {threshold} în ultimele {window}."
+    },
+    "chartKind": "Tip de grafic",
+    "chartKinds": {
+      "area": "Arie",
+      "bars": "Bare"
+    },
+    "samples": "Eșantioane",
+    "sortBy": "Sortează după {column}",
+    "pageOf": "Pagina {page} din {total}",
+    "previousPage": "Pagina anterioară",
+    "nextPage": "Pagina următoare",
+    "aggregatesFailed": "Agregatele nu au putut fi încărcate",
+    "detail": {
+      "time": "Ora",
+      "environment": "Mediu",
+      "trace": "Trace",
+      "span": "Span",
+      "sameEnvironment": "Arată doar acest mediu",
+      "inTrace": "În acest trace",
+      "errors": "{count, plural, one {# eroare} few {# erori} other {# de erori}}",
+      "logs": "{count, plural, one {# log} few {# loguri} other {# de loguri}}",
+      "spans": "{count, plural, one {# span} few {# span-uri} other {# de span-uri}}",
+      "metrics": "{count, plural, one {# metrică} few {# metrici} other {# de metrici}}",
+      "summaryFailed": "Rezumatul trace-ului nu a putut fi încărcat",
+      "allEnvironments": "Toate mediile",
+      "noKeys": "Eșantioanele sale nu au atribute",
+      "groupByKey": "Împarte graficul după {key}",
+      "grouped": "împărțit",
+      "figures": "Cifre",
+      "splitBy": "Împărțit după {group}, valorile cu cele mai multe eșantioane",
+      "byGroup": "După {group}",
+      "byGroupHint": "Pe toată perioada, întâi valorile cu cele mai multe eșantioane",
+      "samplesHint": "Fiecare valoare trimisă de SDK; un rând o deschide",
+      "details": "Detalii"
+    },
+    "searchList": "Caută metrici după nume, tip sau mediu",
+    "overview": {
+      "title": "Rezumat",
+      "metrics": "Metrici",
+      "samplesPerMinute": "Eșantioane pe minut",
+      "samples": "Eșantioane",
+      "lastSample": "Ultimul eșantion",
+      "vsPrevious": "{change} față de perioada anterioară",
+      "noPrevious": "Încă nu există cu ce compara",
+      "samplesChart": "Eșantioane",
+      "samplesHint": "Eșantioane primite, după tipul metricii",
+      "topMetrics": "Cele mai active metrici",
+      "topMetricsHint": "Metricile care au trimis cele mai multe eșantioane, după partea lor din total",
+      "all": "Toate metricile"
+    }
   },
   "issues": {
     "columns": {
@@ -703,6 +870,7 @@
       "webVitals": "Web Vitals",
       "agents": "Agenți",
       "logs": "Jurnale",
+      "metrics": "Metrici",
       "settings": "Setări",
       "crons": "Crons",
       "feedback": "Feedback utilizatori",
@@ -1102,6 +1270,10 @@
       "new_feedback": {
         "name": "Feedback nou",
         "description": "Un utilizator trimite feedback din aplicație."
+      },
+      "metric_monitor": {
+        "name": "Prag de metrică",
+        "description": "O metrică depășește un prag într-o fereastră. Deschide un issue."
       }
     },
     "sentence": {
@@ -1188,7 +1360,8 @@
       "noRules": "Nu există încă reguli de alertă.",
       "failedCount": "{count, plural, one {# trimitere eșuată} few {# trimiteri eșuate} other {# de trimiteri eșuate}}",
       "tabRules": "Alerte",
-      "tabDeliveries": "Trimiteri"
+      "tabDeliveries": "Trimiteri",
+      "tabMonitors": "Monitoare de metrici"
     },
     "history": {
       "title": "Trimiteri",
@@ -1217,7 +1390,8 @@
     "starters": {
       "new_issue": "Să aflu de probleme noi",
       "regression": "Să aflu de regresii",
-      "new_feedback": "Să aflu de feedback-ul utilizatorilor"
+      "new_feedback": "Să aflu de feedback-ul utilizatorilor",
+      "metric_monitor": "Când o metrică depășește un prag"
     },
     "table": {
       "alert": "Alertă",
@@ -1640,6 +1814,7 @@
       "events": "Erori",
       "transactions": "Tranzacții",
       "logs": "Loguri",
+      "metrics": "Metrici",
       "sourceMaps": "Source maps"
     },
     "overview": {
@@ -1738,6 +1913,7 @@
       "transactions": "{count, plural, =1 {# tranzacție} other {# tranzacții}}",
       "spans": "{count, plural, =1 {# span} other {# spanuri}}",
       "logs": "{count, plural, =1 {# log} other {# loguri}}",
+      "metrics": "{count, plural, =1 {# metrică} other {# metrici}}",
       "emptyIssues": "{count, plural, =1 {# issue gol} other {# issues goale}}",
       "sourceMaps": "{count, plural, =1 {# source map nefolosit} other {# source maps nefolosite}}",
       "pluginRows": "{count, plural, =1 {# rând de plugin} few {# rânduri de pluginuri} other {# de rânduri de pluginuri}}"
@@ -1746,7 +1922,8 @@
     "kindHint": {
       "events": "Evenimente de eroare și issues rămase fără niciunul",
       "transactions": "Trasee de performanță cu spanurile lor",
-      "logs": "Linii de log structurate"
+      "logs": "Linii de log structurate",
+      "metrics": "Contoare, gauge-uri și distribuții"
     },
     "delete": {
       "title": "Șterge date acum",
@@ -1982,6 +2159,8 @@
       "noEnvironments": "Încă nu există medii",
       "noReleases": "Încă nu există release-uri",
       "periods": {
+        "1h": "Ultima oră",
+        "6h": "Ultimele 6 ore",
         "24h": "Ultimele 24 de ore",
         "7d": "Ultimele 7 zile",
         "14d": "Ultimele 14 zile",
@@ -2004,6 +2183,14 @@
       "title": "Jurnale",
       "emptyTitle": "Încă nu există jurnale",
       "emptyDescription": "Trimite jurnale structurate din SDK-ul tău (de ex. <code>Sentry.logger.info(...)</code>) pentru a începe colectarea lor aici."
+    },
+    "metrics": {
+      "meta": {
+        "title": "Metrici | {project} | Rustrak"
+      },
+      "title": "Metrici",
+      "emptyTitle": "Încă nu există metrici",
+      "emptyDescription": "Trimite contoare, gauge-uri și distribuții din SDK (de ex. <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>) ca să le vezi aici."
     },
     "performance": {
       "meta": {
@@ -2124,7 +2311,12 @@
       "openIssue": "Deschide ca problemă",
       "back": "Înapoi la listă"
     },
-    "spanCount": "{count, plural, one {# span} few {# span-uri} other {# de span-uri}}"
+    "spanCount": "{count, plural, one {# span} few {# span-uri} other {# de span-uri}}",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | Metrici | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2384,6 +2576,7 @@
         "releases": "Sănătatea versiunilor, din sesiuni.",
         "performance": "Tranzacții și span-uri.",
         "logs": "Loguri structurate din SDK.",
+        "metrics": "Contoare, gauge-uri și distribuții trimise de SDK.",
         "crons": "Check-in-uri ale sarcinilor programate.",
         "agents": "Urme ale agenților AI: span-urile gen_ai din datele de performanță."
       }
@@ -3096,6 +3289,7 @@
       "issues": "Probleme și evenimente",
       "performance": "Performanță și agenți",
       "logs": "Jurnale",
+      "metrics": "Metrici",
       "sessions": "Sănătatea versiunilor",
       "releases": "Versiuni",
       "source-maps": "Source maps și fișiere de depanare",
@@ -3181,6 +3375,7 @@
       "issues": "Erori și evenimentele lor: vezi, rezolvă, ignoră, asignează, unește și șterge.",
       "performance": "Tranzacții, spanuri, endpointuri și trace-uri de agenți AI.",
       "logs": "Fluxul de jurnale al proiectului.",
+      "metrics": "Metricile aplicației: contoare, gauge-uri și distribuții.",
       "sessions": "Sănătatea release-urilor: sesiuni și utilizatori fără crash.",
       "releases": "Release-uri, commiturile și deploy-urile lor.",
       "source-maps": "Source maps și fișiere de depanare pentru stack trace-uri lizibile.",

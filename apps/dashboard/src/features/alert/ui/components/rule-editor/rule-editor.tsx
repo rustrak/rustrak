@@ -6,7 +6,7 @@ import type {
 import { Button, cn, Input, Skeleton, TestIcon, Text } from '@rustrak/ui';
 import { useSelector } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
-import { type ReactNode, useMemo, useState, useTransition } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 import { alertMutations } from '@/features/alert/api/mutations';
@@ -39,6 +39,7 @@ import {
   revalidateLogic,
   useAppForm,
 } from '@/shared/ui/components/app-form';
+import { ChoiceChip, FormRow } from '@/shared/ui/components/form-row';
 import { Link } from '@/shared/ui/components/link';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 import { RuleSentence } from '../rule-sentence';
@@ -54,6 +55,7 @@ export function RuleEditor({
   projectId,
   rule,
   initialType,
+  metricMonitorHref,
   integrations,
   environments,
   onSaved,
@@ -63,6 +65,8 @@ export function RuleEditor({
   rule: AlertRuleResponse | null;
   /** The trigger a new alert starts on. */
   initialType: AlertType;
+  /** A new alert can be a metric monitor instead: where its form is. */
+  metricMonitorHref?: string;
   integrations: AlertIntegration[];
   /** The project's environments, offered as choices. */
   environments: string[];
@@ -191,7 +195,7 @@ export function RuleEditor({
             {(field) => {
               const error = fieldErrorText(field.state.meta.errors);
               return (
-                <Row label={t('editor.name')}>
+                <FormRow label={t('editor.name')}>
                   <Input
                     name={field.name}
                     placeholder={t('editor.namePlaceholder')}
@@ -201,12 +205,15 @@ export function RuleEditor({
                     onBlur={field.handleBlur}
                   />
                   <FieldMessage error={error} />
-                </Row>
+                </FormRow>
               );
             }}
           </form.Field>
 
-          <TriggerRow form={form} />
+          <TriggerRow
+            form={form}
+            metricMonitorHref={rule ? undefined : metricMonitorHref}
+          />
           <EnvironmentsRow form={form} environments={environments} />
           <LevelRow form={form} />
 
@@ -215,7 +222,7 @@ export function RuleEditor({
               {(field) => {
                 const error = fieldErrorText(field.state.meta.errors);
                 return (
-                  <Row
+                  <FormRow
                     label={t('editor.minEvents')}
                     hint={t('editor.minEventsHint')}
                   >
@@ -232,13 +239,13 @@ export function RuleEditor({
                       onBlur={field.handleBlur}
                     />
                     <FieldMessage error={error} />
-                  </Row>
+                  </FormRow>
                 );
               }}
             </form.Field>
           ) : null}
 
-          <Row
+          <FormRow
             label={t('editor.notify')}
             hint={t.rich('editor.notifyHint', {
               link: (chunks) => (
@@ -269,7 +276,7 @@ export function RuleEditor({
                 )}
               </form.Field>
             )}
-          </Row>
+          </FormRow>
 
           <FrequencyRow form={form} />
         </div>
@@ -334,9 +341,9 @@ export function RuleEditorSkeleton() {
     <div className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
       <div className="flex min-w-0 flex-1 flex-col divide-y divide-border-divider lg:overflow-y-auto">
         {rows.map(([label, size]) => (
-          <Row key={label} label={label}>
+          <FormRow key={label} label={label}>
             <Skeleton className={cn('max-w-full', size)} />
-          </Row>
+          </FormRow>
         ))}
       </div>
       <aside className="flex flex-col gap-4 border-border-divider bg-aside px-5 py-5 max-lg:border-t lg:w-88 lg:shrink-0 lg:border-l xl:w-96">
@@ -376,11 +383,18 @@ function FieldMessage({ error }: { error: string | undefined }) {
 }
 
 /** What the alert fires on, one card per trigger. */
-function TriggerRow({ form }: { form: RuleForm }) {
+function TriggerRow({
+  form,
+  metricMonitorHref,
+}: {
+  form: RuleForm;
+  /** A new alert only: a metric threshold, which is its own form. */
+  metricMonitorHref?: string;
+}) {
   const t = useTranslations('alerts');
   const current = useSelector(form.store, (state) => state.values.alert_type);
   return (
-    <Row label={t('editor.when')}>
+    <FormRow label={t('editor.when')}>
       <div className="grid gap-2 sm:grid-cols-2">
         {alertTypes.map(({ type }) => (
           <button
@@ -414,8 +428,21 @@ function TriggerRow({ form }: { form: RuleForm }) {
             </span>
           </button>
         ))}
+        {metricMonitorHref ? (
+          <Link
+            href={metricMonitorHref}
+            className="flex flex-col gap-0.5 rounded-lg border border-border px-3 py-2 text-left transition-colors hover:bg-surface-hover"
+          >
+            <span className="font-medium text-body text-fg">
+              {t('types.metric_monitor.name')}
+            </span>
+            <span className="text-fg-subtle text-hint">
+              {t('types.metric_monitor.description')}
+            </span>
+          </Link>
+        ) : null}
       </div>
-    </Row>
+    </FormRow>
   );
 }
 
@@ -446,13 +473,16 @@ function EnvironmentsRow({
     setDraft('');
   };
   return (
-    <Row label={t('editor.environments')} hint={t('editor.environmentsHint')}>
+    <FormRow
+      label={t('editor.environments')}
+      hint={t('editor.environmentsHint')}
+    >
       <div className="flex flex-wrap items-center gap-1.5">
-        <Chip selected={chosen.size === 0} onClick={() => setEnvs([])}>
+        <ChoiceChip selected={chosen.size === 0} onClick={() => setEnvs([])}>
           {t('editor.allEnvironments')}
-        </Chip>
+        </ChoiceChip>
         {envOptions.map((env) => (
-          <Chip
+          <ChoiceChip
             key={env}
             mono
             selected={chosen.has(env)}
@@ -465,7 +495,7 @@ function EnvironmentsRow({
             }
           >
             {env}
-          </Chip>
+          </ChoiceChip>
         ))}
         <Input
           value={draft}
@@ -489,7 +519,7 @@ function EnvironmentsRow({
           }
         />
       </div>
-    </Row>
+    </FormRow>
   );
 }
 
@@ -500,10 +530,10 @@ function LevelRow({ form }: { form: RuleForm }) {
   const minLevel = useSelector(form.store, (state) => state.values.min_level);
   if (type === 'new_feedback') return null;
   return (
-    <Row label={t('editor.level')}>
+    <FormRow label={t('editor.level')}>
       <div className="flex flex-wrap gap-1.5">
         {(['any', ...levels] as const).map((level) => (
-          <Chip
+          <ChoiceChip
             key={level}
             selected={minLevel === level}
             onClick={() => form.setFieldValue('min_level', level)}
@@ -511,10 +541,10 @@ function LevelRow({ form }: { form: RuleForm }) {
             {level === 'any'
               ? t('editor.anyLevel')
               : t('editor.levelOrHigher', { level })}
-          </Chip>
+          </ChoiceChip>
         ))}
       </div>
-    </Row>
+    </FormRow>
   );
 }
 
@@ -526,12 +556,15 @@ function FrequencyRow({ form }: { form: RuleForm }) {
       {(field) => {
         const error = fieldErrorText(field.state.meta.errors);
         return (
-          <Row label={t('editor.frequency')} hint={t('editor.frequencyHint')}>
+          <FormRow
+            label={t('editor.frequency')}
+            hint={t('editor.frequencyHint')}
+          >
             <div className="flex flex-wrap items-center gap-1.5">
               {COOLDOWN_PRESETS.map((minutes) => {
                 const unit = cooldownUnit(minutes);
                 return (
-                  <Chip
+                  <ChoiceChip
                     key={minutes}
                     selected={field.state.value === minutes}
                     onClick={() => field.handleChange(minutes)}
@@ -539,7 +572,7 @@ function FrequencyRow({ form }: { form: RuleForm }) {
                     {unit
                       ? t(`editor.every.${unit.unit}`, { count: unit.value })
                       : t('editor.everyTime')}
-                  </Chip>
+                  </ChoiceChip>
                 );
               })}
               <Input
@@ -560,55 +593,9 @@ function FrequencyRow({ form }: { form: RuleForm }) {
               />
             </div>
             <FieldMessage error={error} />
-          </Row>
+          </FormRow>
         );
       }}
     </form.Field>
-  );
-}
-
-/** One question of the form: its label on the left, its answer on the right. */
-function Row({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid gap-2 px-page-gutter py-5 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-8">
-      <div className="flex flex-col gap-0.5 pt-1">
-        <span className="font-medium text-body text-fg">{label}</span>
-        {hint ? <span className="text-fg-subtle text-hint">{hint}</span> : null}
-      </div>
-      <div className="flex min-w-0 flex-col gap-2">{children}</div>
-    </div>
-  );
-}
-
-/** One option of a choice, pressed or not. */
-function Chip({
-  selected,
-  mono,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  mono?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Button
-      size="sm"
-      variant={selected ? 'secondary' : 'ghost'}
-      selected={selected}
-      onClick={onClick}
-      className={cn(mono && 'font-mono', !selected && 'border border-border')}
-    >
-      {children}
-    </Button>
   );
 }

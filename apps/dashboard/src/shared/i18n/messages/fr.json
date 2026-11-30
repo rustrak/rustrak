@@ -48,7 +48,10 @@
     "expandSidebar": "Développer la barre latérale",
     "account": "Compte : {name}",
     "openNavigation": "Ouvrir la navigation",
-    "closeNavigation": "Fermer la navigation"
+    "closeNavigation": "Fermer la navigation",
+    "attributes": "Attributs",
+    "ownAttributes": "personnalisés",
+    "filterByValue": "Filtrer sur cette valeur"
   },
   "theme": {
     "light": "Clair",
@@ -152,6 +155,7 @@
     "webVitalsDescription": "La vitesse de chargement et de réponse de chaque page pour de vrais utilisateurs.",
     "agentsDescription": "Traces d’agents IA et spans qu’elles contiennent.",
     "logsDescription": "Le flux brut des journaux au fil de leur arrivée.",
+    "metricsDescription": "Les compteurs, jauges et distributions envoyés par votre app.",
     "generalDescription": "Nom, slug, plateforme et zone de danger.",
     "alertsDescription": "Règles qui se déclenchent quand quelque chose casse.",
     "membersDescription": "Qui a accès à ce projet, et avec quel rôle.",
@@ -254,7 +258,6 @@
     "emptyValue": "(vide)",
     "volumeFailed": "Impossible de charger le graphique de volume",
     "lineFailed": "Impossible d’ouvrir cette ligne. Elle a peut-être été supprimée.",
-    "attributes": "Attributs",
     "empty": {
       "title": "Aucun journal ne correspond à cette recherche sur cette période"
     },
@@ -289,7 +292,171 @@
     "sameEnvironment": "Logs de cet environnement",
     "copyJson": "Copier le JSON",
     "message": "Message",
-    "ownAttributes": "personnalisés"
+    "attributes": "Attributs"
+  },
+  "metrics": {
+    "count": "{count, plural, =1 {# métrique} other {# métriques}}",
+    "groupBy": "Grouper par",
+    "noGroup": "Sans regroupement",
+    "noValue": "(aucune valeur)",
+    "search": "Filtrer par agrégat, groupe ou attribut",
+    "chartFailed": "Impossible de charger le graphique",
+    "chartOf": "{aggregate} de {name}",
+    "emptyWindow": "Aucun échantillon sur cette période",
+    "traceLogs": "Logs de cette trace",
+    "types": {
+      "counter": "compteur",
+      "gauge": "jauge",
+      "distribution": "distribution"
+    },
+    "columns": {
+      "time": "Heure",
+      "value": "Valeur",
+      "trace": "Trace",
+      "attributes": "Attributs",
+      "metric": "Métrique",
+      "unit": "Unité",
+      "samples": "Échantillons",
+      "lastSeen": "Vu pour la dernière fois",
+      "type": "Type",
+      "activity": "Activité"
+    },
+    "aggregates": {
+      "sum": "Somme",
+      "per_second": "Par seconde",
+      "per_minute": "Par minute",
+      "min": "Min",
+      "max": "Max",
+      "avg": "Moyenne",
+      "count": "Nombre",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "Métrique",
+      "aggregate": "Agrégation"
+    },
+    "monitors": {
+      "create": "Créer un moniteur",
+      "emptyTitle": "Aucun moniteur de métrique pour l’instant",
+      "emptyDescription": "Ouvrez une métrique sur la page <link>Métriques</link> et créez un moniteur de ce que vous voyez.",
+      "loadFailed": "Impossible de charger les moniteurs de métriques",
+      "status": {
+        "ok": "OK",
+        "triggered": "Au-delà du seuil"
+      },
+      "comparison": {
+        "above": "au-dessus de",
+        "below": "en dessous de"
+      },
+      "rule": "{comparison} {threshold} sur {window}",
+      "table": {
+        "monitor": "Moniteur",
+        "reads": "Lit",
+        "rule": "Règle",
+        "filters": "Filtres",
+        "lastValue": "Dernière valeur",
+        "lastRun": "Dernière lecture",
+        "noFilters": "Tous les échantillons",
+        "notYet": "Pas encore"
+      },
+      "form": {
+        "title": "Créer un moniteur de métrique",
+        "editTitle": "Modifier le moniteur de métrique",
+        "description": "Lu sur sa fenêtre, d’autant plus souvent qu’elle est courte. Franchir le seuil ouvre un problème ; revenir à la normale le résout.",
+        "name": "Nom",
+        "namePlaceholder": "Paiement lent",
+        "when": "Quand elle est",
+        "threshold": "Seuil",
+        "window": "Sur les dernières",
+        "issueHint": "L’issue passe par vos règles d’alerte comme les autres : nouvelle issue la première fois, régression après un rétablissement.",
+        "saveFailed": "Impossible d’enregistrer le moniteur",
+        "saved": "Moniteur enregistré",
+        "created": "Moniteur créé",
+        "delete": "Supprimer",
+        "deleted": "Moniteur supprimé",
+        "deleteFailed": "Impossible de supprimer le moniteur",
+        "cancel": "Annuler",
+        "save": "Enregistrer",
+        "create": "Créer le moniteur",
+        "metric": "Métrique",
+        "metricHint": "Ce qui est lu, et comment ses échantillons sont agrégés.",
+        "metricPlaceholder": "Choisissez une métrique",
+        "aggregate": "Agrégation",
+        "filters": "Filtres",
+        "filtersHint": "Seulement les échantillons dont les attributs correspondent, comme sur la page des métriques.",
+        "environment": "Environnement",
+        "allEnvironments": "Tous les environnements",
+        "condition": "Condition",
+        "conditionHint": "Lu sur la fenêtre qui vient de se terminer : chaque minute sous 30 minutes, toutes les 15 pour une journée.",
+        "over": "sur les dernières",
+        "summary": "Résumé",
+        "summaryEmpty": "Choisissez une métrique et un seuil."
+      },
+      "validation": {
+        "nameRequired": "Donnez un nom au moniteur",
+        "nameTooLong": "{max} caractères au plus",
+        "threshold": "Saisissez un nombre",
+        "window": "Choisissez une fenêtre",
+        "metric": "Choisissez une métrique",
+        "aggregate": "Choisissez une agrégation de cette métrique",
+        "query": "Écrivez les filtres en clé:valeur"
+      },
+      "window": "{minutes, select, 60 {1 heure} 120 {2 heures} 180 {3 heures} 240 {4 heures} 360 {6 heures} 720 {12 heures} 1440 {1 jour} other {{minutes} min}}",
+      "sentence": "Ouvre une issue quand {aggregate} de {name} est {comparison} {threshold} sur {window}."
+    },
+    "chartKind": "Type de graphique",
+    "chartKinds": {
+      "area": "Aire",
+      "bars": "Barres"
+    },
+    "samples": "Échantillons",
+    "sortBy": "Trier par {column}",
+    "pageOf": "Page {page} sur {total}",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "aggregatesFailed": "Impossible de charger les agrégats",
+    "detail": {
+      "time": "Heure",
+      "environment": "Environnement",
+      "trace": "Trace",
+      "span": "Span",
+      "sameEnvironment": "Afficher seulement cet environnement",
+      "inTrace": "Dans cette trace",
+      "errors": "{count, plural, =1 {# erreur} other {# erreurs}}",
+      "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "spans": "{count, plural, =1 {# span} other {# spans}}",
+      "metrics": "{count, plural, =1 {# métrique} other {# métriques}}",
+      "summaryFailed": "Impossible de charger le résumé de la trace",
+      "allEnvironments": "Tous les environnements",
+      "noKeys": "Ses échantillons ne portent aucun attribut",
+      "groupByKey": "Répartir le graphique par {key}",
+      "grouped": "réparti",
+      "figures": "Chiffres",
+      "splitBy": "Réparti par {group}, les valeurs les plus fréquentes",
+      "byGroup": "Par {group}",
+      "byGroupHint": "Sur toute la période, les valeurs les plus fréquentes en premier",
+      "samplesHint": "Chaque valeur envoyée par le SDK ; une ligne l’ouvre",
+      "details": "Détails"
+    },
+    "searchList": "Rechercher des métriques par nom, type ou environnement",
+    "overview": {
+      "title": "Vue d’ensemble",
+      "metrics": "Métriques",
+      "samplesPerMinute": "Échantillons par minute",
+      "samples": "Échantillons",
+      "lastSample": "Dernier échantillon",
+      "vsPrevious": "{change} par rapport à la période précédente",
+      "noPrevious": "Rien à comparer pour l’instant",
+      "samplesChart": "Échantillons",
+      "samplesHint": "Échantillons reçus, par type de métrique",
+      "topMetrics": "Métriques les plus actives",
+      "topMetricsHint": "Les métriques qui ont envoyé le plus d’échantillons, par leur part du total",
+      "all": "Toutes les métriques"
+    }
   },
   "issues": {
     "columns": {
@@ -703,6 +870,7 @@
       "webVitals": "Web Vitals",
       "agents": "Agents",
       "logs": "Logs",
+      "metrics": "Métriques",
       "settings": "Paramètres",
       "crons": "Crons",
       "feedback": "Retours utilisateurs",
@@ -1102,6 +1270,10 @@
       "new_feedback": {
         "name": "Nouveau retour",
         "description": "Un utilisateur envoie un retour depuis votre app."
+      },
+      "metric_monitor": {
+        "name": "Seuil de métrique",
+        "description": "Une métrique franchit un seuil sur une fenêtre. Ouvre une issue."
       }
     },
     "sentence": {
@@ -1188,7 +1360,8 @@
       "noRules": "Aucune règle d'alerte pour le moment.",
       "failedCount": "{count, plural, one {# envoi en échec} other {# envois en échec}}",
       "tabRules": "Alertes",
-      "tabDeliveries": "Envois"
+      "tabDeliveries": "Envois",
+      "tabMonitors": "Moniteurs de métriques"
     },
     "history": {
       "title": "Envois",
@@ -1217,7 +1390,8 @@
     "starters": {
       "new_issue": "Être prévenu des nouveaux problèmes",
       "regression": "Être prévenu des régressions",
-      "new_feedback": "Être prévenu des retours utilisateurs"
+      "new_feedback": "Être prévenu des retours utilisateurs",
+      "metric_monitor": "Quand une métrique franchit un seuil"
     },
     "table": {
       "alert": "Alerte",
@@ -1640,6 +1814,7 @@
       "events": "Erreurs",
       "transactions": "Transactions",
       "logs": "Logs",
+      "metrics": "Métriques",
       "sourceMaps": "Source maps"
     },
     "overview": {
@@ -1738,6 +1913,7 @@
       "transactions": "{count, plural, =1 {# transaction} other {# transactions}}",
       "spans": "{count, plural, =1 {# span} other {# spans}}",
       "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "metrics": "{count, plural, =1 {# métrique} other {# métriques}}",
       "emptyIssues": "{count, plural, =1 {# issue vide} other {# issues vides}}",
       "sourceMaps": "{count, plural, =1 {# source map inutilisée} other {# source maps inutilisées}}",
       "pluginRows": "{count, plural, =1 {# ligne de plugin} other {# lignes de plugins}}"
@@ -1746,7 +1922,8 @@
     "kindHint": {
       "events": "Événements d’erreur, et les issues qui n’en ont plus",
       "transactions": "Traces de performance avec leurs spans",
-      "logs": "Lignes de log structurées"
+      "logs": "Lignes de log structurées",
+      "metrics": "Compteurs, jauges et distributions"
     },
     "delete": {
       "title": "Supprimer des données maintenant",
@@ -1982,6 +2159,8 @@
       "noEnvironments": "Pas encore d’environnements",
       "noReleases": "Pas encore de releases",
       "periods": {
+        "1h": "Dernière heure",
+        "6h": "6 dernières heures",
         "24h": "Dernières 24 heures",
         "7d": "7 derniers jours",
         "14d": "14 derniers jours",
@@ -2004,6 +2183,14 @@
       "title": "Logs",
       "emptyTitle": "Aucun journal pour le moment",
       "emptyDescription": "Envoyez des journaux structurés depuis votre SDK (ex. <code>Sentry.logger.info(...)</code>) pour commencer à les collecter ici."
+    },
+    "metrics": {
+      "meta": {
+        "title": "Métriques | {project} | Rustrak"
+      },
+      "title": "Métriques",
+      "emptyTitle": "Aucune métrique pour l’instant",
+      "emptyDescription": "Envoyez des compteurs, jauges et distributions depuis votre SDK (par ex. <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>) pour les voir ici."
     },
     "performance": {
       "meta": {
@@ -2124,7 +2311,12 @@
       "openIssue": "Ouvrir comme ticket",
       "back": "Retour à la liste"
     },
-    "spanCount": "{count, plural, =1 {# span} other {# spans}}"
+    "spanCount": "{count, plural, =1 {# span} other {# spans}}",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | Métriques | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2384,6 +2576,7 @@
         "releases": "Santé des versions, à partir des sessions.",
         "performance": "Transactions et spans.",
         "logs": "Logs structurés du SDK.",
+        "metrics": "Compteurs, jauges et distributions envoyés par le SDK.",
         "crons": "Check-ins des tâches planifiées.",
         "agents": "Traces d’agents IA : les spans gen_ai des données de performance."
       }
@@ -3096,6 +3289,7 @@
       "issues": "Problèmes et événements",
       "performance": "Performance et agents",
       "logs": "Journaux",
+      "metrics": "Métriques",
       "sessions": "Santé des versions",
       "releases": "Versions",
       "source-maps": "Source maps et fichiers de débogage",
@@ -3181,6 +3375,7 @@
       "issues": "Erreurs et leurs événements : voir, résoudre, ignorer, assigner, fusionner et supprimer.",
       "performance": "Transactions, spans, endpoints et traces d’agents IA.",
       "logs": "Flux de journaux du projet.",
+      "metrics": "Métriques applicatives : compteurs, jauges et distributions.",
       "sessions": "Santé des releases : sessions et utilisateurs sans crash.",
       "releases": "Releases, leurs commits et déploiements.",
       "source-maps": "Source maps et fichiers de débogage pour des stack traces lisibles.",

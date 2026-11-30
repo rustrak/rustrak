@@ -60,6 +60,8 @@ watching that test, and only that test, go red.
 | The Queries tab ranks by the slowest run when the address asks for it | `telemetry` | The sort dropped before it reaches the API |
 | Logs can be searched by message | `telemetry` | The search ignored |
 | Logs narrowed to one environment stay narrowed after a reload, and a line opens in place with its attributes | `telemetry` | The environment not sent to the API |
+| A metric is listed with its samples and opens on its page; an attribute splits it and sums each value, filtering by it narrows the samples and survives a reload, and a sample opens its trace's logs | `telemetry` | The attribute filter not sent to the API, or the split's sums |
+| A monitor made from the metric on screen opens the alerts form filled in, and is listed under alerts with its rule and its filters | `telemetry` | The monitor saved without the query it was made from |
 | A long log attribute opens in full from its row, line breaks kept | `telemetry` | A stack trace cut to one line with an ellipsis (#649) |
 | Opening another log line keeps it where it was clicked, with one open above it | `telemetry` | The router's scroll restoration moving the list on `?selected=` |
 | Resolved feedback leaves the inbox | `telemetry` | Feedback muted instead of resolved |

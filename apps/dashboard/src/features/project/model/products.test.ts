@@ -9,6 +9,7 @@ describe('orderedProducts', () => {
       'feedback',
       'releases',
       'performance',
+      'metrics',
       'crons',
       'agents',
     ]);

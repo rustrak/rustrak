@@ -2,6 +2,7 @@ import type {
   AlertHistory,
   AlertIntegration,
   AlertRuleResponse,
+  MetricMonitor,
   ProjectResponse,
 } from '@rustrak/client';
 import {
@@ -38,6 +39,9 @@ import {
   AlertStarters,
   RulesTable,
 } from '@/features/alert/ui/components/rule-list';
+import { metricQueries } from '@/features/metric/api/queries';
+import { monitorEditHref, newMonitorHref } from '@/features/metric/lib/href';
+import { MetricMonitorsTable } from '@/features/metric/ui/components/metric-monitors-table';
 import { projectQueries } from '@/features/project/api/queries';
 import type { ApiError } from '@/shared/api/query';
 import { searchOneOf } from '@/shared/lib/search-params';
@@ -47,7 +51,7 @@ import { QueryState } from '@/shared/ui/components/query-state';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
-const VIEWS = ['rules', 'deliveries'] as const;
+const VIEWS = ['rules', 'monitors', 'deliveries'] as const;
 const HISTORY = { limit: 100 };
 
 /**
@@ -61,8 +65,12 @@ export const Route = createFileRoute('/_authenticated/projects/$id/alerts/')({
   }),
   // The deliveries are read on both tabs: their own, and the failures counted
   // in the header of the rules tab.
-  loader: ({ context: { queryClient }, params }) => {
+  loaderDeps: ({ search }) => ({ view: search.view }),
+  loader: ({ context: { queryClient }, params, deps }) => {
     const projectId = params.id;
+    if (deps.view === 'monitors') {
+      void queryClient.query(metricQueries.monitors(projectId)).catch(noop);
+    }
     void queryClient.query(alertQueries.ruleList(projectId)).catch(noop);
     void queryClient.query(alertQueries.integrations()).catch(noop);
     void queryClient
@@ -96,6 +104,44 @@ function AlertsLoading() {
   );
 }
 
+/** The header's line: the project, its active rules and failed deliveries. */
+function summary(
+  t: ReturnType<typeof useTranslations<'alerts'>>,
+  failed: number,
+  project?: ProjectResponse,
+  rules?: AlertRuleResponse[],
+) {
+  if (!(project && rules)) {
+    return [<Skeleton key="summary" className="h-4 w-56" />];
+  }
+  return [
+    project.name,
+    t('overview.activeCount', {
+      count: rules.filter((r) => r.is_enabled).length,
+    }),
+    failed > 0 ? (
+      <span className="text-sev-error-fg">
+        {t('overview.failedCount', { count: failed })}
+      </span>
+    ) : null,
+  ];
+}
+
+/**
+ * Metric monitors are monitors over a metric: the API asks for both
+ * permissions, and so does their tab.
+ */
+function canMetricMonitors(
+  permissions: ReturnType<typeof usePermissionsLater>,
+  action: 'read' | 'create',
+  projectId: number,
+) {
+  return (
+    permissions.can('metrics', 'read', projectId) &&
+    permissions.can('monitors', action, projectId)
+  );
+}
+
 function AlertsScreen({
   project,
   rules,
@@ -120,6 +166,8 @@ function AlertsScreen({
   const update = useMutation(alertMutations.updateRule(projectId));
   const permissions = usePermissionsLater();
   const canCreate = permissions.can('alert-rules', 'create', projectId);
+  const canReadMonitors = canMetricMonitors(permissions, 'read', projectId);
+  const canCreateMonitors = canMetricMonitors(permissions, 'create', projectId);
   // Who cannot manage channels sees their names, and no way into settings.
   const canManageChannels = permissions.can('integrations', 'read');
   // A paused or resumed rule is an update; without it the switches stay put.
@@ -145,21 +193,7 @@ function AlertsScreen({
       <title>{t('overview.metaTitle')}</title>
       <PageHeader
         title={t('overview.title')}
-        summary={
-          project && rules
-            ? [
-                project.name,
-                t('overview.activeCount', {
-                  count: rules.filter((r) => r.is_enabled).length,
-                }),
-                failed > 0 ? (
-                  <span className="text-sev-error-fg">
-                    {t('overview.failedCount', { count: failed })}
-                  </span>
-                ) : null,
-              ]
-            : [<Skeleton key="summary" className="h-4 w-56" />]
-        }
+        summary={summary(t, failed, project, rules)}
         actions={
           <div className="flex items-center gap-2">
             {canManageChannels ? (
@@ -177,7 +211,10 @@ function AlertsScreen({
             onValueChange={(next) =>
               navigate({
                 search: {
-                  view: next === 'rules' ? undefined : (next as 'deliveries'),
+                  view:
+                    next === 'rules'
+                      ? undefined
+                      : (next as 'monitors' | 'deliveries'),
                 },
               })
             }
@@ -186,6 +223,9 @@ function AlertsScreen({
               <Tab value="rules">
                 {t('overview.tabRules', { count: rules?.length ?? 0 })}
               </Tab>
+              {canReadMonitors ? (
+                <Tab value="monitors">{t('overview.tabMonitors')}</Tab>
+              ) : null}
               <Tab value="deliveries">{t('overview.tabDeliveries')}</Tab>
             </TabList>
           </Tabs>
@@ -195,7 +235,9 @@ function AlertsScreen({
         {integrations?.length === 0 && canManageChannels ? (
           <NoChannels href={channelsHref(projectId)} />
         ) : null}
-        {view === 'deliveries' ? (
+        {view === 'monitors' ? (
+          <MetricMonitorsPane projectId={projectId} />
+        ) : view === 'deliveries' ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-panel">
             <Deliveries projectId={projectId} rules={rules} history={history} />
           </div>
@@ -205,12 +247,54 @@ function AlertsScreen({
             rules={rules}
             integrations={integrations}
             canCreate={canCreate}
+            metricMonitorHref={
+              canCreateMonitors ? newMonitorHref(projectId) : undefined
+            }
             busy={busy}
             onToggle={toggle}
           />
         )}
       </Page>
     </div>
+  );
+}
+
+/**
+ * The project's metric monitors: each crossing of its threshold opens an
+ * issue, which the rules notify of. A row opens its form.
+ */
+function MetricMonitorsPane({ projectId }: { projectId: number }) {
+  const tMetrics = useTranslations('metrics');
+  const monitors = useQuery(metricQueries.monitors(projectId));
+  const href = (monitor: MetricMonitor) =>
+    monitorEditHref(projectId, monitor.id);
+  if (monitors.data?.length === 0) {
+    return (
+      <div className="flex flex-col gap-1 py-16 text-center">
+        <Text variant="body">{tMetrics('monitors.emptyTitle')}</Text>
+        <Text variant="meta" tone="subtle">
+          {tMetrics.rich('monitors.emptyDescription', {
+            link: (chunks) => (
+              <Link
+                href={newMonitorHref(projectId)}
+                className="text-fg underline"
+              >
+                {chunks}
+              </Link>
+            ),
+          })}
+        </Text>
+      </div>
+    );
+  }
+  return (
+    <QueryState
+      query={monitors}
+      placeholder={<MetricMonitorsTable href={href} />}
+      title={tMetrics('monitors.loadFailed')}
+    >
+      {(rows) => <MetricMonitorsTable monitors={rows} href={href} />}
+    </QueryState>
   );
 }
 
@@ -239,6 +323,7 @@ function RulesPane({
   rules,
   integrations,
   canCreate,
+  metricMonitorHref,
   busy,
   onToggle,
 }: {
@@ -246,13 +331,18 @@ function RulesPane({
   rules?: AlertRuleResponse[];
   integrations?: AlertIntegration[];
   canCreate: boolean;
+  /** Where a metric monitor is made, for who may make one. */
+  metricMonitorHref?: string;
   busy: boolean;
   onToggle: (rule: AlertRuleResponse, enabled: boolean) => void;
 }) {
   const t = useTranslations('alerts');
   if (rules?.length === 0) {
     return canCreate ? (
-      <AlertStarters projectId={projectId} />
+      <AlertStarters
+        projectId={projectId}
+        metricMonitorHref={metricMonitorHref}
+      />
     ) : (
       <p className="py-16 text-center text-fg-subtle text-meta">
         {t('overview.noRules')}

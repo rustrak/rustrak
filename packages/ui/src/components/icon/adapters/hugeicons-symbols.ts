@@ -29,6 +29,7 @@ export {
   CalendarCheckOut01Icon as CalendarClock,
   Cancel01Icon as X,
   CancelCircleIcon as CircleX,
+  ChartLineData01Icon as ChartLine,
   CheckmarkCircle02Icon as CircleCheck,
   CircleIcon as Circle,
   Clock01Icon as Clock,

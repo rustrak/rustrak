@@ -12,27 +12,35 @@ import type { Translate } from '@/shared/lib/error-copy';
 import { formatBytes } from '@/shared/lib/utils';
 
 /** The kinds of data a retention window applies to. */
-export type Kind = 'events' | 'transactions' | 'logs';
+export type Kind = 'events' | 'transactions' | 'logs' | 'metrics';
 
-export const KINDS: readonly Kind[] = ['events', 'transactions', 'logs'];
+export const KINDS: readonly Kind[] = [
+  'events',
+  'transactions',
+  'logs',
+  'metrics',
+];
 
 /** The settings field that holds each kind's window. */
 export const WINDOW_FIELD = {
   events: 'events_days',
   transactions: 'transactions_days',
   logs: 'logs_days',
+  metrics: 'metrics_days',
 } as const satisfies Record<Kind, keyof RetentionWindows>;
 
 const BYTES_FIELD = {
   events: 'events_bytes',
   transactions: 'transactions_bytes',
   logs: 'logs_bytes',
+  metrics: 'metrics_bytes',
 } as const satisfies Record<Kind, keyof ProjectStorage>;
 
 const COUNT_FIELD = {
   events: 'events_count',
   transactions: 'transactions_count',
   logs: 'logs_count',
+  metrics: 'metrics_count',
 } as const satisfies Record<Kind, keyof ProjectStorage>;
 
 /**
@@ -129,7 +137,12 @@ export interface StorageData {
   settings: RetentionSettings;
 }
 
-const zero = (): KindBytes => ({ events: 0, transactions: 0, logs: 0 });
+const zero = (): KindBytes => ({
+  events: 0,
+  transactions: 0,
+  logs: 0,
+  metrics: 0,
+});
 
 /**
  * One project's rows priced into the age buckets (which it adds to), at its
@@ -171,6 +184,7 @@ export function summarize(data: StorageData): Summary {
     events: { bytes: 0, rows: 0 },
     transactions: { bytes: 0, rows: 0 },
     logs: { bytes: 0, rows: 0 },
+    metrics: { bytes: 0, rows: 0 },
   };
   const projects: ProjectShare[] = data.projects.map((p) => {
     addToBuckets(p, data, buckets);
@@ -274,6 +288,7 @@ export function removedParts(removed: CleanupCounts, t: Translate): string[] {
     [removed.transactions, 'unit.transactions'],
     [removed.spans, 'unit.spans'],
     [removed.logs, 'unit.logs'],
+    [removed.metrics, 'unit.metrics'],
     [removed.issues_removed, 'unit.emptyIssues'],
     [removed.source_maps, 'unit.sourceMaps'],
     [removed.plugin_rows, 'unit.pluginRows'],
