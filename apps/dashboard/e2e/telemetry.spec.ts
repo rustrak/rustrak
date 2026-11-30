@@ -158,6 +158,28 @@ test('the overview lists the queries that take the most time and opens one', asy
   ).toHaveCount(1);
 });
 
+// The queries panel asked for the whole height of the column it shares with
+// the figures, and the strip gave up more than half of its own to make room.
+test('the overview shows its figures whole', async ({ page, request }) => {
+  const project = await createProject(request);
+  await sendTransaction(request, project.dsn, {
+    name: 'GET /carts',
+    durationMs: 200,
+    span: 'SELECT * FROM carts WHERE id = 7',
+  });
+
+  await page.goto(`/projects/${project.id}/performance`);
+  const p50 = page.getByRole('term').getByText('p50', { exact: true });
+  await expect(p50).toBeVisible();
+  // Not clipped: the strip is as tall as its cells.
+  expect(
+    await page
+      .locator('dl')
+      .filter({ has: p50 })
+      .evaluate((strip) => strip.scrollHeight <= strip.clientHeight),
+  ).toBeTruthy();
+});
+
 test('the Queries tab ranks by the slowest run when asked', async ({
   page,
   request,

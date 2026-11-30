@@ -491,8 +491,10 @@ function OverviewBody({
   return (
     <Page className="max-lg:flex-none max-lg:overflow-visible">
       {/* The page scrolls: the figures and charts keep their height
-          rather than shrinking to fit it. */}
-      <div className="flex shrink-0 flex-col gap-4">
+          rather than shrinking to fit it. A grid, not a flex column: there
+          the queries panel's `h-full` asks for the whole column's height
+          and the figures shrink to make room. */}
+      <div className="grid shrink-0 gap-4">
         <QueryState
           query={overview}
           placeholder={<PanelPlaceholder height={104} />}
