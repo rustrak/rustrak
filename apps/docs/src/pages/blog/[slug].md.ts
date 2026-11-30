@@ -15,6 +15,6 @@ export const getStaticPaths = (async () =>
 
 export const GET: APIRoute<{ post: Post }> = ({ props: { post } }) =>
   new Response(
-    `---\nurl: ${SITE}/blog/${post.id}\n---\n\n${postMarkdown(post)}\n`,
+    `---\nurl: ${SITE}/blog/${post.id}/\n---\n\n${postMarkdown(post)}\n`,
     { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } },
   );
