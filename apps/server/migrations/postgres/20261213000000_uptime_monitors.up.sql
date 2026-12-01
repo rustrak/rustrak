@@ -43,3 +43,6 @@ CREATE TABLE uptime_checks (
 CREATE INDEX idx_uptime_checks_monitor_date ON uptime_checks(monitor_id, created_at DESC);
 -- Retention purge and the storage page.
 CREATE INDEX idx_uptime_checks_date ON uptime_checks(created_at);
+
+-- An outage's issue has Sentry's `uptime_domain_failure` type, 21 characters.
+ALTER TABLE issues ALTER COLUMN issue_type TYPE VARCHAR(32);

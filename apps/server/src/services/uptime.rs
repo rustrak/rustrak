@@ -459,11 +459,12 @@ async fn record(
     let scheduled_at = monitor.next_check_at.unwrap_or(now);
     // When it ran: a check that waited for a slot ran after the tick.
     let checked_at = now.max(Utc::now());
-    // After downtime, resume from the check instead of replaying every slot
-    // missed; the next check is always after this one.
+    // After downtime, resume from this tick instead of replaying every slot
+    // missed. The tick, not the wall clock: the scheduler's clock is whole
+    // minutes, and a next time a few seconds past one would skip a tick.
     let next = Some(scheduled_at + interval)
-        .filter(|next| *next > checked_at)
-        .unwrap_or(checked_at + interval);
+        .filter(|next| *next > now)
+        .unwrap_or(now + interval);
     let (reason_type, reason) = match &outcome.failure {
         Some((kind, reason)) => (Some(*kind), Some(reason.clone())),
         None => (None, None),
@@ -531,10 +532,10 @@ async fn record(
                 None
             }
         }
-        // Every failure while down is reported, as a cron monitor's: the
-        // issue never ages out mid-outage, one resolved by hand reopens, and
-        // an event lost to a restart is sent again by the next failure.
-        (UptimeStatus::Failed, Some(reason)) => Some(report(reason)),
+        // One event per outage, as Sentry's detector sends one occurrence
+        // when it goes down: its issue is kept out of resolution by age
+        // (`UPTIME_ISSUE_TYPE`), so nothing needs to keep it fresh.
+        (UptimeStatus::Failed, Some(_)) => None,
         (UptimeStatus::Failed, None) => {
             if successes as u32 >= config.recovery_threshold {
                 set_uptime_status(&mut tx, monitor.id, UptimeStatus::Ok).await?;

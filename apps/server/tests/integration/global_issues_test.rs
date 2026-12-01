@@ -57,6 +57,7 @@ async fn seed_feedback(pool: &DbPool, project_id: i32, message: &str) -> Issue {
         Some("info"),
         None,
         "feedback",
+        "feedback",
     )
     .await
     .expect("seed feedback")

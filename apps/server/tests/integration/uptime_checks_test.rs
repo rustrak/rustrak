@@ -208,8 +208,8 @@ async fn downtime_opens_one_issue_after_the_threshold_and_recovery_resolves_it()
     let at = run_minutes(&s, start, 2).await;
     assert!(issue_status(&s.db.pool, s.project_id).await.is_empty());
 
-    // The third opens the issue; each later failure while down adds an event
-    // to it, like a cron monitor's, so it never ages out mid-outage.
+    // The third opens the issue; later failures while down add nothing, as
+    // Sentry's detector sends one occurrence per outage.
     let at = run_minutes(&s, at, 3).await;
     assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
     let monitor = UptimeService::get(&s.db.pool, s.project_id, id)
@@ -221,7 +221,7 @@ async fn downtime_opens_one_issue_after_the_threshold_and_recovery_resolves_it()
         .fetch_one(&s.db.pool)
         .await
         .unwrap();
-    assert_eq!(events, 3);
+    assert_eq!(events, 1);
 
     target.answer(200);
     run_minutes(&s, at, 1).await;
@@ -405,24 +405,57 @@ async fn a_streak_survives_check_retention() {
     assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
 }
 
-/// An issue resolved by hand (or by age) while the URL is still down opens
-/// again on the next failed check.
+/// Sentry's uptime issues have `enable_auto_resolve = False`: an outage
+/// sends one event, so resolving by age would close it while still down.
 #[actix_web::test]
-async fn an_issue_resolved_while_still_down_reopens() {
+async fn an_uptime_issue_is_never_resolved_by_age() {
     let s = setup().await;
     let target = Target::start().await;
     create(&s, config(&target.url)).await;
     target.answer(500);
-    let at = run_minutes(&s, Utc::now(), 3).await;
-    sqlx::query("UPDATE issues SET status = 'resolved' WHERE project_id = $1")
+    run_minutes(&s, Utc::now(), 3).await;
+    sqlx::query("UPDATE projects SET resolve_age = 1 WHERE id = $1")
         .bind(s.project_id)
         .execute(&s.db.pool)
         .await
         .unwrap();
 
-    run_minutes(&s, at, 1).await;
+    rustrak::services::IssueService::resolve_by_age(
+        &s.db.pool,
+        Utc::now() + Duration::hours(3),
+        100,
+    )
+    .await
+    .unwrap();
     assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
-    assert_eq!(events_count(&s.db.pool, s.project_id).await, 2);
+    let kind: String = sqlx::query_scalar("SELECT issue_type FROM issues WHERE project_id = $1")
+        .bind(s.project_id)
+        .fetch_one(&s.db.pool)
+        .await
+        .unwrap();
+    assert_eq!(kind, "uptime_domain_failure");
+}
+
+/// The next check of a minutely monitor falls on the next tick, even when
+/// this one ran seconds after its tick: the scheduler's clock is whole
+/// minutes, so a next time taken from the wall clock would skip a tick.
+#[actix_web::test]
+async fn a_minutely_monitor_runs_on_every_tick() {
+    use chrono::DurationRound;
+    let s = setup().await;
+    let target = Target::start().await;
+    let id = create(&s, config(&target.url)).await;
+    // Overdue, so the next check counts from this run, not the old slot.
+    sqlx::query("UPDATE uptime_monitors SET next_check_at = $2 WHERE id = $1")
+        .bind(id)
+        .bind(Utc::now() - Duration::minutes(10))
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+    // A tick of the minute that started before now, as the scheduler's.
+    let tick = Utc::now().duration_trunc(Duration::minutes(1)).unwrap();
+    assert_eq!(run(&s, tick).await, 1);
+    assert_eq!(run(&s, tick + Duration::minutes(1)).await, 1);
 }
 
 /// A failure digested after the recovery (a replay) leaves its issue open;

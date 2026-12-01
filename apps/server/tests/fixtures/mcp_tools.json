@@ -371,7 +371,7 @@
     ]
   },
   "list_uptime_monitors": {
-    "description": "List the uptime monitors of a project (Sentry Uptime Monitoring): each URL Rustrak requests on an interval, with its config (header values masked), whether it is active or disabled, and its uptime_status (ok, or failed while an incident is open).",
+    "description": "List the uptime monitors of a project (Sentry Uptime Monitoring): each URL Rustrak requests on an interval, with its config (header values masked), whether it is active or disabled, and its uptime_status: the monitor's health (failed after downtime_threshold failed checks in a row, ok again after recovery_threshold successful ones), not the state of its issue.",
     "required": [
       "project_id"
     ]

@@ -42,7 +42,7 @@ Each check is one request. It counts as up when the answer has a `2xx` status wi
 | `connection_error` | The connection was refused or dropped |
 | `redirect_error` | More than ten redirects, or a redirect to another origin for a monitor with headers |
 
-Every request carries these headers, so a firewall or a bot filter in front of the URL can let it through:
+Every request carries these headers, so a firewall or a bot filter in front of the URL can let it through. The `User-Agent` is the default: a monitor can set its own in **Headers**, and then that one is sent.
 
 ```http
 User-Agent: RustrakUptimeBot/1.0 (+https://rustrak.dev)
@@ -53,7 +53,7 @@ If the app behind the URL runs a Sentry SDK, `sentry-trace` makes its transactio
 
 ## When a URL goes down
 
-After **Down after** failed checks in a row, the monitor shows **Down** and one issue opens, titled `Downtime detected for <url>`. It goes through the same pipeline as any error, so alerts fire for it. Every further failed check while the URL stays down adds an event to that issue, as a cron monitor's failures do, so an issue resolved by hand during the outage opens again. After **Up after** successful checks, the issue resolves itself and the monitor shows **Up** again. The next outage of the same monitor reopens that issue as a regression.
+After **Down after** failed checks in a row, the monitor shows **Down** and one issue opens, titled `Downtime detected for <url>`. It goes through the same pipeline as any error, so alerts fire for it. As in Sentry, an outage sends that one event: further failed checks add nothing, and the project's automatic resolution by age never closes an uptime issue while it waits. After **Up after** successful checks, the issue resolves itself and the monitor shows **Up** again. The next outage of the same monitor reopens that issue as a regression.
 
 The monitor's page lists every check, newest first, with its status code, duration and reason.
 

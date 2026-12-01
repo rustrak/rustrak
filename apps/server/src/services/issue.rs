@@ -540,6 +540,7 @@ impl IssueService {
             level,
             platform,
             category,
+            category,
         )
         .await
     }
@@ -555,6 +556,7 @@ impl IssueService {
         level: Option<&str>,
         platform: Option<&str>,
         category: &str,
+        issue_type: &str,
     ) -> AppResult<Issue> {
         let max_order: Option<i32> =
             sqlx::query_scalar("SELECT MAX(digest_order) FROM issues WHERE project_id = $1")
@@ -573,7 +575,7 @@ impl IssueService {
             )
             VALUES (
                 $1, $2, $3, $4, $4, 1, 1, $5, $6, $7, $8, $9, $10, $11, $12,
-                'unresolved', 'new', $13, $14, $15, $16, $16, $17, $17, {NEXT_NUMERIC_ID}
+                'unresolved', 'new', $13, $14, $15, $16, $16, $18, $17, {NEXT_NUMERIC_ID}
             )
             RETURNING *
             "#,
@@ -595,6 +597,7 @@ impl IssueService {
         .bind(&denormalized.logger)
         .bind(&denormalized.release)
         .bind(category)
+        .bind(issue_type)
         .fetch_one(&mut *conn)
         .await?)
     }
@@ -704,6 +707,7 @@ impl IssueService {
                 "UPDATE issues SET status = 'resolved', substatus = NULL, status_details = '{{}}' \
                  WHERE status = 'unresolved' AND {} AND id IN (SELECT id FROM issues \
                      WHERE project_id = $1 AND status = 'unresolved' AND issue_category = 'error' \
+                     AND issue_type <> 'uptime_domain_failure' \
                      AND EXISTS (SELECT 1 FROM projects p WHERE p.id = $1 AND p.deleted_at IS NULL \
                          AND p.resolve_age = $4) \
                      AND {} AND NOT EXISTS (SELECT 1 FROM issue_activity a \

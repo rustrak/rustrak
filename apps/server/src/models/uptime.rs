@@ -437,11 +437,20 @@ pub struct UptimeFailure {
     pub occurred_at: DateTime<Utc>,
 }
 
+/// The `issues.issue_type` of an outage's issue: Sentry's
+/// `uptime_domain_failure` group type. Like Sentry's
+/// (`enable_auto_resolve = False`), such an issue is never resolved by age:
+/// an outage sends one event, so it would age out while still down.
+pub const UPTIME_ISSUE_TYPE: &str = "uptime_domain_failure";
+
+/// The grouping key of every outage issue starts with this.
+pub const FINGERPRINT_PREFIX: &str = "uptime:";
+
 impl UptimeFailure {
     /// One fingerprint per monitor: every incident of a monitor lands in the
     /// same issue, which regresses when it goes down again.
     pub fn fingerprint(monitor_id: uuid::Uuid) -> String {
-        format!("uptime:{monitor_id}")
+        format!("{FINGERPRINT_PREFIX}{monitor_id}")
     }
 
     /// The synthetic error event that carries the incident through the
