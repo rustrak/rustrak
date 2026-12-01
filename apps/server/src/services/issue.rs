@@ -539,8 +539,7 @@ impl IssueService {
             denormalized,
             level,
             platform,
-            category,
-            category,
+            (category, category),
         )
         .await
     }
@@ -548,6 +547,7 @@ impl IssueService {
     /// Creates an issue for its first event on the caller's connection, so
     /// the digest creates it in the transaction that groups the event. The
     /// caller serialises writers per project: `digest_order` is the next one.
+    /// `kind` is the issue's `(issue_category, issue_type)`.
     pub async fn create_in(
         conn: &mut <Db as sqlx::Database>::Connection,
         project_id: i32,
@@ -555,8 +555,7 @@ impl IssueService {
         denormalized: &DenormalizedFields,
         level: Option<&str>,
         platform: Option<&str>,
-        category: &str,
-        issue_type: &str,
+        (category, issue_type): (&str, &str),
     ) -> AppResult<Issue> {
         let max_order: Option<i32> =
             sqlx::query_scalar("SELECT MAX(digest_order) FROM issues WHERE project_id = $1")

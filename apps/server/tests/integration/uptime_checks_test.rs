@@ -379,14 +379,6 @@ async fn old_checks_are_left_to_the_storage_retention() {
     assert_eq!(check_statuses(&s.db.pool, id).await.len(), 3);
 }
 
-async fn events_count(pool: &DbPool, project_id: i32) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM events WHERE project_id = $1")
-        .bind(project_id)
-        .fetch_one(pool)
-        .await
-        .unwrap()
-}
-
 /// The streak lives on the monitor: storage retention deleting checks never
 /// resets it.
 #[actix_web::test]

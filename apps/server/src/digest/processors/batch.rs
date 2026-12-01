@@ -810,8 +810,7 @@ async fn create_group(conn: &mut DbConn, e: &PreparedEvent) -> AppResult<(Issue,
         &e.denormalized,
         e.level,
         e.platform.as_deref(),
-        category,
-        issue_type,
+        (category, issue_type),
     )
     .await?;
     let grouping = insert_grouping(
