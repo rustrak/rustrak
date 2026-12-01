@@ -188,9 +188,10 @@ impl PerformanceIssues {
             if processors.admit(pending).is_err() {
                 return Ok(());
             }
+            let now = Utc::now();
             if !processors
                 .performance
-                .take_slot(detection.project_id, &key_hash, Utc::now())
+                .take_slot(detection.project_id, &key_hash, now)
             {
                 continue;
             }
@@ -202,14 +203,24 @@ impl PerformanceIssues {
                 ingested_at: detection.ingested_at,
                 remote_addr: None,
             };
-            crate::ingest::pipeline::enqueue_uncounted(
+            let spooled = crate::ingest::pipeline::enqueue_uncounted(
                 processors,
                 pool,
                 event_id,
                 metadata,
                 bytes::Bytes::from(event.to_string()),
             )
-            .await?;
+            .await;
+            if let Err(e) = spooled {
+                // The file is written atomically, so a failure almost
+                // always left none: the slot goes to the issue's next
+                // occurrence. Only a failed directory sync leaves one, which
+                // recovery stores one over the cap.
+                processors
+                    .performance
+                    .give_back_slot(detection.project_id, &key_hash, now);
+                return Err(e);
+            }
         }
         Ok(())
     }
@@ -236,6 +247,18 @@ impl PerformanceIssues {
         }
         *count += 1;
         true
+    }
+
+    /// Gives back the slot [`Self::take_slot`] counted at `now` for an
+    /// occurrence that never reached the spool.
+    fn give_back_slot(&self, project_id: i32, key_hash: &str, now: DateTime<Utc>) {
+        let hour = now.timestamp() / 3600;
+        let mut stored = self.stored.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((h, count)) = stored.get_mut(&(project_id, key_hash.to_string())) {
+            if *h == hour {
+                *count = count.saturating_sub(1);
+            }
+        }
     }
 }
 
@@ -335,5 +358,36 @@ impl Occurrence {
             grouping_key: grouping_key(fingerprint),
             query: occurrence.get("subtitle")?.as_str()?.to_string(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Half past `hour`, counted from the epoch.
+    fn at(hour: i64) -> DateTime<Utc> {
+        DateTime::from_timestamp(hour * 3600 + 1800, 0).unwrap()
+    }
+
+    #[test]
+    fn a_slot_given_back_goes_to_the_issues_next_occurrence() {
+        let issues = PerformanceIssues::new(&NPlusOneConfig {
+            max_events_per_hour: 1,
+            ..NPlusOneConfig::default()
+        });
+        assert!(issues.take_slot(1, "key", at(10)));
+        assert!(!issues.take_slot(1, "key", at(10)));
+        assert!(
+            issues.take_slot(2, "key", at(10)),
+            "another project's issue"
+        );
+
+        issues.give_back_slot(1, "key", at(10));
+        assert!(issues.take_slot(1, "key", at(10)));
+        // A slot of the hour before is not this hour's to give back.
+        issues.give_back_slot(1, "key", at(9));
+        assert!(!issues.take_slot(1, "key", at(10)));
+        assert!(issues.take_slot(1, "key", at(11)));
     }
 }
