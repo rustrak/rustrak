@@ -201,9 +201,11 @@ impl QueryService {
     /// never stored: its figures, its trend, where it runs, its slowest calls.
     ///
     /// The runs come back as their id, time and duration only, for the
-    /// trend, the p95 and the slowest; where it runs is ranked in SQL. Two
-    /// reads of the window's spans and one of the names, and no text per
-    /// run, so a query run constantly is not held in memory with its names.
+    /// trend, the p95 and the slowest; where it runs is summed per
+    /// transaction, then per name. Three reads of the window's spans and its
+    /// names, and no text per run, so a query run constantly is not held in
+    /// memory with its names. Every run is summed before `LISTED` cuts the
+    /// endpoints, never before: an endpoint's totals are all of its runs.
     pub async fn detail(
         pool: &DbPool,
         project_id: i32,
@@ -259,15 +261,16 @@ impl QueryService {
         // transaction rather than once per run. A streamed span keeps no
         // transaction id (`digest::processors::span_v2`): the transaction it
         // ran in is its segment's root, whose id is made from its trace and
-        // segment, so both are grouped by too and that id is made here. Only
-        // the LISTED groups worth naming are named, in one read of
-        // `transactions`.
+        // segment, so both are grouped by too and that id is made here.
+        //
+        // No `LIMIT` here: every one of these groups has to be summed before
+        // an endpoint's totals and its rank are known, and `LISTED` cuts
+        // endpoints, not the runs they are made of.
         let sql = format!(
             "SELECT g.transaction_id, g.trace_id, g.segment, g.cnt, g.total \
              FROM (SELECT s.transaction_id, s.trace_id, {} AS segment, \
                           COUNT(*) AS cnt, SUM(s.duration_ms) AS total \
-                   {runs} GROUP BY s.transaction_id, s.trace_id, segment) g \
-             ORDER BY g.total DESC LIMIT {LISTED}",
+                   {runs} GROUP BY s.transaction_id, s.trace_id, segment) g",
             crate::span_segment_id!()
         );
         let groups: Vec<Group> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
@@ -293,12 +296,15 @@ impl QueryService {
         ids.sort_unstable();
         ids.dedup();
         let mut names: HashMap<Uuid, (String, Option<String>)> = HashMap::new();
-        if !ids.is_empty() {
+        // In batches, so a window with more segments than a statement has
+        // binds still names all of them.
+        const NAMED_AT_ONCE: usize = 500;
+        for batch in ids.chunks(NAMED_AT_ONCE) {
             let mut query = QueryBuilder::new(
                 "SELECT id, transaction_name, op FROM transactions WHERE id IN (",
             );
             let mut list = query.separated(", ");
-            for id in &ids {
+            for id in batch {
                 list.push_bind(*id);
             }
             list.push_unseparated(")");
@@ -647,5 +653,64 @@ mod tests {
             detail.slowest[0].transaction_name.as_deref(),
             Some("POST /orders")
         );
+    }
+
+    /// An endpoint is the runs it is made of: the `LISTED` cut picks the
+    /// endpoints, never their runs, so twelve runs under one name are twelve
+    /// and the one slow run still ranks first.
+    #[tokio::test]
+    async fn every_run_of_an_endpoint_is_summed_before_the_listed_cut() {
+        let pool = migrated().await;
+        let at = Utc::now().to_rfc3339();
+        let mut statements = vec![
+            "INSERT INTO projects (id, name, slug, sentry_key) VALUES (1, 'p', 'p', 'k')"
+                .to_string(),
+            "INSERT INTO query_shapes (project_id, query_group, shape) VALUES (1, 9, 'SELECT 3')"
+                .to_string(),
+        ];
+        let runs = std::iter::repeat_n(("GET /invoices", 1.0_f64), 12)
+            .chain(std::iter::once(("POST /orders", 50.0)));
+        for (index, (name, ms)) in runs.enumerate() {
+            let transaction =
+                Uuid::from_u128(0x018f_0000_0000_7000_8000_0000_0000_0100 + index as u128);
+            let span = Uuid::from_u128(0x018f_0000_0000_7000_8000_0000_0000_0200 + index as u128);
+            let trace = format!("trace-{index}");
+            statements.push(format!(
+                "INSERT INTO transactions (id, event_id, project_id, transaction_name, op, \
+                                          trace_id, span_id, timestamp, data) \
+                 VALUES ({}, {}, 1, '{name}', 'http.server', '{trace}', 'd000000000000001', \
+                         '{at}', '{{}}')",
+                blob(transaction),
+                blob(transaction)
+            ));
+            statements.push(format!(
+                "INSERT INTO spans (id, transaction_id, project_id, span_id, trace_id, \
+                                    query_group, start_timestamp, duration_ms, data) \
+                 VALUES ({}, {}, 1, 'e000000000000001', '{trace}', 9, '{at}', {ms}, '{{}}')",
+                blob(span),
+                blob(transaction)
+            ));
+        }
+        for statement in statements {
+            sqlx::query(sqlx::AssertSqlSafe(statement))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let detail = QueryService::detail(&pool, 1, &group_hex(9), &window())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(detail.count, 13);
+        assert_eq!(
+            detail
+                .transactions
+                .iter()
+                .map(|t| (t.transaction_name.as_str(), t.count))
+                .collect::<Vec<_>>(),
+            [("POST /orders", 1), ("GET /invoices", 12)]
+        );
+        assert_eq!(detail.transactions[0].total_ms, 50.0);
+        assert_eq!(detail.transactions[1].total_ms, 12.0);
     }
 }
