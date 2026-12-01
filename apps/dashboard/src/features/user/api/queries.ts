@@ -53,6 +53,12 @@ export const userQueries = {
       queryFn: ({ signal }) =>
         orThrow(api().invitations.emailStatus({ signal })),
     }),
+  /** Whether the signed-in user has two-factor sign-in on. */
+  twoFactor: () =>
+    queryOptions({
+      queryKey: ['auth', 'two-factor'],
+      queryFn: ({ signal }) => orThrow(api().auth.getTwoFactor({ signal })),
+    }),
   /** The instance's users with their global role and status. */
   team: () =>
     queryOptions({

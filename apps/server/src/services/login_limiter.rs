@@ -16,9 +16,16 @@ use std::time::{Duration, Instant};
 const LIMIT: u32 = 10;
 const WINDOW: Duration = Duration::from_secs(60);
 
-#[derive(Default)]
 pub struct LoginLimiter {
+    limit: u32,
+    window: Duration,
     state: Mutex<State>,
+}
+
+impl Default for LoginLimiter {
+    fn default() -> Self {
+        Self::new(LIMIT, WINDOW)
+    }
 }
 
 #[derive(Default)]
@@ -28,6 +35,14 @@ struct State {
 }
 
 impl LoginLimiter {
+    fn new(limit: u32, window: Duration) -> Self {
+        Self {
+            limit,
+            window,
+            state: Mutex::default(),
+        }
+    }
+
     /// Records one attempt for `email`. `Err` holds the seconds until the
     /// next attempt is allowed.
     pub fn attempt(&self, email: &str) -> Result<(), u64> {
@@ -35,32 +50,68 @@ impl LoginLimiter {
     }
 
     fn attempt_at(&self, email: &str, now: Instant) -> Result<(), u64> {
+        let key = Sha256::digest(crate::models::User::normalize_email(email)).into();
+        self.attempt_key(key, now)
+    }
+
+    fn attempt_key(&self, key: [u8; 32], now: Instant) -> Result<(), u64> {
+        let (limit, window) = (self.limit, self.window);
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let State {
             attempts,
             last_sweep,
         } = &mut *state;
-        let sweep_due = last_sweep.is_none_or(|at| now.duration_since(at) >= WINDOW);
+        let sweep_due = last_sweep.is_none_or(|at| now.duration_since(at) >= window);
         if sweep_due {
-            attempts.retain(|_, (start, _)| now.duration_since(*start) < WINDOW);
+            attempts.retain(|_, (start, _)| now.duration_since(*start) < window);
             *last_sweep = Some(now);
         }
-        let key = Sha256::digest(crate::models::User::normalize_email(email)).into();
         let (start, count) = attempts.entry(key).or_insert((now, 0));
-        if now.duration_since(*start) >= WINDOW {
+        if now.duration_since(*start) >= window {
             (*start, *count) = (now, 0);
         }
         *count += 1;
-        if *count <= LIMIT {
+        if *count <= limit {
             return Ok(());
         }
-        let left = WINDOW.saturating_sub(now.duration_since(*start));
+        let left = window.saturating_sub(now.duration_since(*start));
         Err(left.as_secs_f64().ceil().max(1.0) as u64)
     }
 
     #[cfg(test)]
     fn len(&self) -> usize {
         self.state.lock().unwrap().attempts.len()
+    }
+}
+
+/// Codes typed at the second step of a password login, per account: five
+/// every fifteen minutes. A six-digit code with one step of drift either way
+/// is guessed with 3 in 1,000,000 odds a try, so this keeps a month of
+/// non-stop guessing under 5%, where ten a minute reached 70%.
+///
+/// Its own map, keyed by user id: on the email limiter's map a login with a
+/// crafted "email" could spend another account's budget.
+pub struct TwoFactorLimiter(LoginLimiter);
+
+const TWO_FACTOR_LIMIT: u32 = 5;
+const TWO_FACTOR_WINDOW: Duration = Duration::from_secs(15 * 60);
+
+impl Default for TwoFactorLimiter {
+    fn default() -> Self {
+        Self(LoginLimiter::new(TWO_FACTOR_LIMIT, TWO_FACTOR_WINDOW))
+    }
+}
+
+impl TwoFactorLimiter {
+    /// Records one code for `user_id`. `Err` holds the seconds until the
+    /// next one is allowed.
+    pub fn attempt(&self, user_id: i32) -> Result<(), u64> {
+        self.attempt_at(user_id, Instant::now())
+    }
+
+    fn attempt_at(&self, user_id: i32, now: Instant) -> Result<(), u64> {
+        self.0
+            .attempt_key(Sha256::digest(user_id.to_be_bytes()).into(), now)
     }
 }
 
@@ -81,6 +132,18 @@ mod tests {
             Err(15)
         );
         assert!(limiter.attempt_at("a@example.com", t0 + WINDOW).is_ok());
+    }
+
+    #[test]
+    fn two_factor_codes_allow_five_per_fifteen_minutes() {
+        let limiter = TwoFactorLimiter::default();
+        let t0 = Instant::now();
+        for _ in 0..TWO_FACTOR_LIMIT {
+            assert!(limiter.attempt_at(7, t0).is_ok());
+        }
+        assert_eq!(limiter.attempt_at(7, t0), Err(900));
+        assert!(limiter.attempt_at(8, t0).is_ok(), "per account");
+        assert!(limiter.attempt_at(7, t0 + TWO_FACTOR_WINDOW).is_ok());
     }
 
     #[test]

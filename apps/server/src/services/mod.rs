@@ -43,6 +43,7 @@ pub mod span_description;
 pub mod stats;
 pub mod storage;
 pub mod transaction;
+pub mod two_factor;
 pub mod users;
 pub mod web_vitals;
 
@@ -63,7 +64,7 @@ pub use invitation::InvitationService;
 pub use issue::IssueService;
 pub use issue_social::IssueSocialService;
 pub use log::{LogFilters, LogService};
-pub use login_limiter::LoginLimiter;
+pub use login_limiter::{LoginLimiter, TwoFactorLimiter};
 pub use notification::{create_dispatcher, NotificationDispatcher, NotificationResult};
 pub use project::ProjectService;
 pub use project_deletion::ProjectDeletions;
@@ -77,6 +78,7 @@ pub use span::{SpanFilters, SpanService};
 pub use stats::StatsService;
 pub use storage::{CleanupJob, StorageService};
 pub use transaction::{TransactionFilters, TransactionService};
+pub use two_factor::TwoFactorService;
 pub use users::{OidcLinkPolicy, OidcOutcome, UsersService};
 
 pub use grouping_v1::calculate_grouping_key_v1;

@@ -9,7 +9,7 @@ use crate::db::DbPool;
 use crate::error::{AppError, AppResult, FieldErrorCode};
 use crate::models::rbac::{Action, Resource};
 use crate::models::{User, UserRole};
-use crate::services::UsersService;
+use crate::services::{TwoFactorService, UsersService};
 
 #[cfg(feature = "openapi")]
 use utoipa::OpenApi;
@@ -29,11 +29,14 @@ pub struct TeamMemberResponse {
     pub created_at: DateTime<Utc>,
     #[cfg_attr(feature = "openapi", schema(required))]
     pub last_login: Option<DateTime<Utc>>,
+    /// Whether the user signs in with a second factor.
+    pub two_factor_enabled: bool,
 }
 
 impl TeamMemberResponse {
-    fn from_user(u: User, primary_id: Option<i32>) -> Self {
+    fn from_user(u: User, primary_id: Option<i32>, two_factor: &[i32]) -> Self {
         Self {
+            two_factor_enabled: two_factor.contains(&u.id),
             is_primary: primary_id == Some(u.id),
             id: u.id,
             email: u.email,
@@ -72,9 +75,10 @@ pub async fn list_team(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<Ht
 
     let primary_id = UsersService::primary_user_id(pool.get_ref()).await?;
     let users = UsersService::list(pool.get_ref()).await?;
+    let two_factor = TwoFactorService::enabled_user_ids(pool.get_ref()).await?;
     let responses: Vec<TeamMemberResponse> = users
         .into_iter()
-        .map(|u| TeamMemberResponse::from_user(u, primary_id))
+        .map(|u| TeamMemberResponse::from_user(u, primary_id, &two_factor))
         .collect();
 
     Ok(HttpResponse::Ok().json(responses))
@@ -228,6 +232,10 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         web::scope("/api/team")
             .route("", web::get().to(list_team))
             .route("/{user_id}/role", web::patch().to(update_team_role))
-            .route("/{user_id}", web::delete().to(delete_user)),
+            .route("/{user_id}", web::delete().to(delete_user))
+            .route(
+                "/{user_id}/two-factor",
+                web::delete().to(super::two_factor::reset_for_user),
+            ),
     );
 }

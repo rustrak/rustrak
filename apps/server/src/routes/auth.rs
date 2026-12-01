@@ -16,8 +16,8 @@ use utoipa::OpenApi;
 
 #[derive(Serialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-struct AuthResponse {
-    user: UserResponse,
+pub(crate) struct AuthResponse {
+    pub(crate) user: UserResponse,
 }
 
 #[derive(Serialize)]
@@ -31,7 +31,7 @@ struct AcceptInvitationResponse {
 
 #[derive(Serialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-struct UserResponse {
+pub(crate) struct UserResponse {
     id: i32,
     email: String,
     #[cfg_attr(feature = "openapi", schema(value_type = crate::models::UserRole))]
@@ -239,13 +239,15 @@ pub async fn get_invitation(
     request_body = LoginRequest,
     responses(
         (status = 200, description = "Logged in", body = AuthResponse),
+        (status = 202, description = "Password accepted; the account has two-factor sign-in on, so `POST /auth/login/two-factor` completes it", body = super::two_factor::TwoFactorChallengeResponse),
         (status = 401, description = "Invalid credentials", body = crate::error::ErrorResponse),
         (status = 403, description = "Password login is disabled; use SSO", body = crate::error::ErrorResponse),
         (status = 429, description = "Ten attempts for this email in the last minute; `Retry-After` says when to try again", body = crate::error::ErrorResponse),
     ),
     security(()),
 ))]
-/// Authenticate user and create session
+/// Authenticate user and create session. For an account with two-factor
+/// sign-in on, answers 202 and the session waits for the code.
 pub async fn login(
     pool: web::Data<crate::db::DbPool>,
     oidc: web::Data<OidcState>,
@@ -293,6 +295,17 @@ pub async fn login(
         return Err(AppError::Forbidden(
             "Password login is disabled; sign in through SSO".to_string(),
         ));
+    }
+
+    // With two-factor sign-in on, the password only opens the second step:
+    // the session holds a pending sign-in, never the user id.
+    if crate::services::TwoFactorService::is_enabled(pool.get_ref(), user.id).await? {
+        super::two_factor::start_pending_sign_in(&session, user.id)?;
+        return Ok(
+            HttpResponse::Accepted().json(super::two_factor::TwoFactorChallengeResponse {
+                two_factor_required: true,
+            }),
+        );
     }
 
     // Update last login
@@ -815,6 +828,10 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .route("/accept-invitation", web::post().to(accept_invitation))
             .route("/invitation/{token}", web::get().to(get_invitation))
             .route("/login", web::post().to(login))
+            .route(
+                "/login/two-factor",
+                web::post().to(super::two_factor::complete_sign_in),
+            )
             .route("/sso/config", web::get().to(sso_config))
             .route("/sso/start", web::post().to(sso_start))
             .route("/sso/callback", web::get().to(sso_callback))
@@ -823,6 +840,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .route("/logout", web::post().to(logout))
             .route("/me", web::get().to(get_current_user))
             .route("/me", web::patch().to(update_current_user))
-            .route("/me/password", web::post().to(change_password)),
+            .route("/me/password", web::post().to(change_password))
+            .configure(super::two_factor::configure_me),
     );
 }

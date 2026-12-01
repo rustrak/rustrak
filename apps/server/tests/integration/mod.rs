@@ -88,4 +88,5 @@ mod transaction_overview_test;
 mod transaction_queries_test;
 mod transaction_stats_test;
 mod transactions_api_test;
+mod two_factor_test;
 mod web_vitals_test;

@@ -339,11 +339,17 @@ Every method, grouped as it hangs off the client.
 |---|---|---|
 | `auth.acceptInvitation({ body })` | `POST /auth/accept-invitation` | Accept a pending invitation: creates the user (with the invite's email + role) and logs in. |
 | `auth.changePassword({ body })` | `POST /auth/me/password` | Change the current user's password. |
+| `auth.completeTwoFactorLogin({ body })` | `POST /auth/login/two-factor` | Complete a password login with a code from the authenticator app or a recovery code. |
 | `auth.confirmSsoLink({ body })` | `POST /auth/sso/link` | Link the pending SSO identity to its account once the account's password is given, and sign in. |
+| `auth.disableTwoFactor({ body })` | `POST /auth/me/two-factor/disable` | Turn the current user's two-factor sign-in off. |
+| `auth.enableTwoFactor({ body })` | `POST /auth/me/two-factor/enable` | Turn two-factor sign-in on with a code from the secret of the setup. |
 | `auth.getCurrentUser()` | `GET /auth/me` | Get current authenticated user |
 | `auth.getInvitation({ path })` | `GET /auth/invitation/{token}` | Returns the invitation's details if it is still acceptable (for the accept page). |
-| `auth.login({ body })` | `POST /auth/login` | Authenticate user and create session |
+| `auth.getTwoFactor()` | `GET /auth/me/two-factor` | Whether the current user has two-factor sign-in on. |
+| `auth.login({ body })` | `POST /auth/login` | Authenticate user and create session. |
 | `auth.logout()` | `POST /auth/logout` | Clear session |
+| `auth.regenerateRecoveryCodes({ body })` | `POST /auth/me/two-factor/recovery-codes` | Replace the current user's recovery codes. |
+| `auth.setupTwoFactor({ body })` | `POST /auth/me/two-factor/setup` | Start turning two-factor sign-in on: a new secret for the authenticator app, kept in this session until `POST /auth/me/two-factor/enable` confirms a code from it. |
 | `auth.ssoCallback({ query? })` | `GET /auth/sso/callback` | Validate the provider response, resolve or provision the local account, and establish the normal Rustrak session. |
 | `auth.ssoConfig()` | `GET /auth/sso/config` | Public, non-sensitive information used to render the login page. |
 | `auth.ssoLink()` | `GET /auth/sso/link` | The account an SSO login matched, shown while its owner confirms. |
@@ -609,6 +615,7 @@ Every method, grouped as it hangs off the client.
 |---|---|---|
 | `team.deleteUser({ path })` | `DELETE /api/team/{user_id}` | Remove a user from the instance (needs `users:delete`) |
 | `team.list()` | `GET /api/team` | List all users (needs `users:read`) |
+| `team.resetTwoFactor({ path })` | `DELETE /api/team/{user_id}/two-factor` | Turn off a user's two-factor sign-in, for someone who lost their authenticator and recovery codes (needs `users:update`). |
 | `team.updateRole({ path, body })` | `PATCH /api/team/{user_id}/role` | Change a user's global role (needs `users:update`) |
 
 ### Telemetry

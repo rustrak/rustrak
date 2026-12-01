@@ -464,6 +464,10 @@ export const zConfigurePlugin = z.object({
     projects: z.optional(z.array(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))))
 });
 
+export const zConfirmPasswordRequest = z.object({
+    password: z.string()
+});
+
 export const zConfirmSsoLinkRequest = z.object({
     password: z.string()
 });
@@ -1488,6 +1492,10 @@ export const zReadinessChecks = z.object({
 export const zReadinessResponse = z.object({
     checks: zReadinessChecks,
     status: z.string()
+});
+
+export const zRecoveryCodesResponse = z.object({
+    recovery_codes: z.array(z.string())
 });
 
 /**
@@ -2575,6 +2583,28 @@ export const zTransactionOverviewResponse = z.object({
     series: z.array(zTransactionTimeseriesPoint)
 });
 
+/**
+ * The answer to a correct password for an account with two-factor sign-in.
+ */
+export const zTwoFactorChallengeResponse = z.object({
+    two_factor_required: z.boolean()
+});
+
+export const zTwoFactorCodeRequest = z.object({
+    code: z.string()
+});
+
+export const zTwoFactorSetupResponse = z.object({
+    otpauth_uri: z.string(),
+    secret: z.string()
+});
+
+export const zTwoFactorStatusResponse = z.object({
+    enabled: z.boolean(),
+    enabled_at: z.nullable(z.iso.datetime({ offset: true })),
+    recovery_codes_remaining: z.int()
+});
+
 export const zUiPage = z.object({
     path: z.string(),
     requires: z.nullish(z.string()),
@@ -2809,7 +2839,8 @@ export const zTeamMemberResponse = z.object({
     is_active: z.boolean(),
     is_primary: z.boolean(),
     last_login: z.nullable(z.iso.datetime({ offset: true })),
-    role: zUserRole
+    role: zUserRole,
+    two_factor_enabled: z.boolean()
 });
 
 /**
@@ -5575,6 +5606,15 @@ export const zTeamUpdateRolePath = z.object({
  */
 export const zTeamUpdateRoleResponse = z.void();
 
+export const zTeamResetTwoFactorPath = z.object({
+    user_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Two-factor sign-in is off for the user
+ */
+export const zTeamResetTwoFactorResponse = z.void();
+
 /**
  * What the next heartbeat would carry
  */
@@ -5691,10 +5731,17 @@ export const zAuthGetInvitationResponse = zInvitationInfoResponse;
 
 export const zAuthLoginBody = zLoginRequest;
 
+export const zAuthLoginResponse = z.union([
+    zAuthResponse,
+    zTwoFactorChallengeResponse
+]);
+
+export const zAuthCompleteTwoFactorLoginBody = zTwoFactorCodeRequest;
+
 /**
  * Logged in
  */
-export const zAuthLoginResponse = zAuthResponse;
+export const zAuthCompleteTwoFactorLoginResponse = zAuthResponse;
 
 /**
  * Logged out
@@ -5719,6 +5766,39 @@ export const zAuthChangePasswordBody = zChangePasswordRequest;
  * Password changed
  */
 export const zAuthChangePasswordResponse = z.void();
+
+/**
+ * Two-factor state of the current user
+ */
+export const zAuthGetTwoFactorResponse = zTwoFactorStatusResponse;
+
+export const zAuthDisableTwoFactorBody = zConfirmPasswordRequest;
+
+/**
+ * Two-factor sign-in is off
+ */
+export const zAuthDisableTwoFactorResponse = z.void();
+
+export const zAuthEnableTwoFactorBody = zTwoFactorCodeRequest;
+
+/**
+ * Two-factor sign-in is on; the recovery codes are shown this once
+ */
+export const zAuthEnableTwoFactorResponse = zRecoveryCodesResponse;
+
+export const zAuthRegenerateRecoveryCodesBody = zConfirmPasswordRequest;
+
+/**
+ * New recovery codes; the old ones stop working
+ */
+export const zAuthRegenerateRecoveryCodesResponse = zRecoveryCodesResponse;
+
+export const zAuthSetupTwoFactorBody = zConfirmPasswordRequest;
+
+/**
+ * A new secret, not active until a code confirms it
+ */
+export const zAuthSetupTwoFactorResponse = zTwoFactorSetupResponse;
 
 export const zAuthSsoCallbackQuery = z.object({
     code: z.nullish(z.string()),

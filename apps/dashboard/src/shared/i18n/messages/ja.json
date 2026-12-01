@@ -531,7 +531,9 @@
       "emailFailedHint": "配信に失敗しました — 招待リンクをコピーしてご自身で共有してください。",
       "resendSent": "招待メールを再送信しました",
       "resendSentHint": "新しい招待メールを {email} に送信中です。",
-      "resendFailed": "招待メールの再送信に失敗しました"
+      "resendFailed": "招待メールの再送信に失敗しました",
+      "twoFactorReset": "2要素認証をリセットしました",
+      "twoFactorResetFailed": "2要素認証をリセットできませんでした"
     },
     "member": {
       "updatedDescription": "{email} は {role} になりました。"
@@ -593,7 +595,8 @@
       "neverLoggedIn": "ログイン履歴なし",
       "lastLogin": "最終ログイン",
       "never": "なし",
-      "changeRole": "ロールを変更"
+      "changeRole": "ロールを変更",
+      "twoFactor": "2要素認証オン"
     },
     "membersList": {
       "empty": "チームメンバーはまだいません",
@@ -607,6 +610,11 @@
     "roles": {
       "admin": "オーナー",
       "member": "メンバー"
+    },
+    "resetTwoFactor": {
+      "title": "{email} の2要素認証をリセットしますか？",
+      "description": "パスワードだけでサインインするようになり、再度オンにできます。セッションは終了します。",
+      "confirm": "2要素認証をリセット"
     }
   },
   "projects": {
@@ -1881,6 +1889,17 @@
     "panel": {
       "title": "セルフホスト型のエラー監視。",
       "subtitle": "Sentry SDK 互換。あなたのインフラ、あなたのデータ。"
+    },
+    "twoFactor": {
+      "title": "2要素認証",
+      "subtitle": "認証アプリに表示される6桁のコードを入力してください。",
+      "codeLabel": "認証コード",
+      "codeRequired": "アプリのコードを入力してください。",
+      "invalidCode": "コードが正しくありません。5分以上経過した場合は、戻ってもう一度サインインしてください。",
+      "recoveryHint": "デバイスを紛失した場合は、リカバリーコードを入力してください。",
+      "verify": "確認",
+      "verifying": "確認中…",
+      "back": "戻る"
     }
   },
   "invite": {
@@ -2341,6 +2360,37 @@
         "dialogDescription": "現在のパスワードを入力し、新しいパスワードを 2 回入力してください。",
         "cancel": "キャンセル",
         "incorrect": "現在のパスワードが正しくありません。"
+      },
+      "twoFactor": {
+        "title": "2要素認証",
+        "description": "オフ。サインイン時に認証アプリのコードを要求します。",
+        "since": "{date} からオン · リカバリーコード残り {count} 個",
+        "enable": "2要素認証をオンにする",
+        "passwordDescription": "続行するにはパスワードを確認してください。",
+        "continue": "続行",
+        "scanTitle": "QRコードをスキャン",
+        "scanDescription": "認証アプリ（1Password、Google Authenticator、Authy など）でスキャンし、表示されたコードを入力してください。",
+        "qrLabel": "認証アプリ用のQRコード",
+        "manualEntry": "スキャンできない場合は、このキーを入力してください:",
+        "copySecret": "キーをコピー",
+        "copied": "コピーしました",
+        "codeLabel": "アプリのコード",
+        "codeInvalid": "アプリの6桁の数字を入力してください。",
+        "codeIncorrect": "コードが正しくありません。現在のコードを入力してください。",
+        "verify": "確認してオンにする",
+        "enabled": "2要素認証がオンになりました",
+        "recoveryCodesTitle": "リカバリーコードを保存",
+        "recoveryCodesDescription": "デバイスを紛失した場合、各コードで1回サインインできます。安全な場所に保管してください。再表示はされません。",
+        "copy": "コピー",
+        "download": "ダウンロード",
+        "done": "完了",
+        "regenerate": "リカバリーコード",
+        "regenerateDescription": "現在のリカバリーコードは使えなくなります。続行するにはパスワードを確認してください。",
+        "disable": "オフにする",
+        "disableDescription": "パスワードだけでサインインできるようになります。続行するにはパスワードを確認してください。",
+        "disabled": "2要素認証がオフになりました",
+        "loadFailed": "2要素認証の状態を読み込めませんでした。",
+        "disableTitle": "2要素認証をオフにしますか？"
       }
     },
     "appearance": {

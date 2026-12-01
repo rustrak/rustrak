@@ -105,6 +105,7 @@ function TeamPage() {
         currentUserId={user.id}
         isOwner={permissions.isOwner}
         canDelete={permissions.can('users', 'delete')}
+        canUpdate={permissions.can('users', 'update')}
         canInvite={canInvite}
         inviting={inviting}
         onInvitingChange={setInviting}
@@ -121,6 +122,7 @@ function TeamAccess({
   currentUserId,
   isOwner,
   canDelete,
+  canUpdate,
   canInvite,
   canSeeInvitations,
   canReadRoles,
@@ -133,6 +135,7 @@ function TeamAccess({
   currentUserId: number;
   isOwner: boolean;
   canDelete: boolean;
+  canUpdate: boolean;
   canInvite: boolean;
   canSeeInvitations: boolean;
   canReadRoles: boolean;
@@ -170,6 +173,7 @@ function TeamAccess({
           currentUserId={currentUserId}
           isOwner={isOwner}
           canDelete={canDelete}
+          canUpdate={canUpdate}
         />
       ) : null}
       {canSeeInvitations ? (
@@ -184,10 +188,12 @@ function TeamRoster({
   currentUserId,
   isOwner,
   canDelete,
+  canUpdate,
 }: {
   currentUserId: number;
   isOwner: boolean;
   canDelete: boolean;
+  canUpdate: boolean;
 }) {
   const { data: members } = useSuspenseQuery(userQueries.team());
   return (
@@ -196,6 +202,7 @@ function TeamRoster({
       currentUserId={currentUserId}
       isOwner={isOwner}
       canDelete={canDelete}
+      canUpdate={canUpdate}
     />
   );
 }

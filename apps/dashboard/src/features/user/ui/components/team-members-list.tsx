@@ -26,6 +26,8 @@ interface TeamMembersListProps {
   isOwner: boolean;
   /** `users:delete`. */
   canDelete: boolean;
+  /** `users:update`: resets someone's two-factor sign-in. */
+  canUpdate: boolean;
 }
 
 const USER_ROLES: UserRole[] = ['admin', 'member'];
@@ -45,13 +47,16 @@ export function TeamMembersList({
   currentUserId,
   isOwner,
   canDelete,
+  canUpdate,
 }: TeamMembersListProps) {
   const t = useTranslations('user');
   const toastFailure = useToastFailure();
   const format = useFormatter();
   const updateRole = useMutation(userMutations.updateUserRole());
   const remove = useMutation(userMutations.removeFromTeam());
-  const isPending = updateRole.isPending || remove.isPending;
+  const resetTwoFactor = useMutation(userMutations.resetTwoFactor());
+  const isPending =
+    updateRole.isPending || remove.isPending || resetTwoFactor.isPending;
 
   const handleRoleChange = (member: TeamMemberResponse, role: UserRole) => {
     updateRole.mutate(
@@ -90,6 +95,24 @@ export function TeamMembersList({
     });
   };
 
+  const handleResetTwoFactor = async (member: TeamMemberResponse) => {
+    const ok = await confirm({
+      title: t('resetTwoFactor.title', { email: member.email }),
+      description: t('resetTwoFactor.description'),
+      tone: 'danger',
+      confirmLabel: t('resetTwoFactor.confirm'),
+      cancelLabel: t('cancel'),
+    });
+    if (!ok) return;
+    resetTwoFactor.mutate(member.id, {
+      onSuccess: () =>
+        toast.success(t('toast.twoFactorReset'), {
+          description: member.email,
+        }),
+      onError: (error) => toastFailure(t('toast.twoFactorResetFailed'), error),
+    });
+  };
+
   const actionsFor = (member: TeamMemberResponse) => {
     return [
       ...(isOwner
@@ -108,6 +131,18 @@ export function TeamMembersList({
                   }
                 },
               })),
+            },
+          ]
+        : []),
+      ...(canUpdate &&
+      member.two_factor_enabled &&
+      (isOwner || member.role !== 'admin')
+        ? [
+            {
+              id: 'reset-two-factor',
+              label: t('resetTwoFactor.confirm'),
+              disabled: isPending,
+              onSelect: () => handleResetTwoFactor(member),
             },
           ]
         : []),
@@ -172,6 +207,7 @@ export function TeamMembersList({
               description={
                 <>
                   {member.is_active ? t('table.active') : t('table.inactive')}
+                  {member.two_factor_enabled && ` · ${t('table.twoFactor')}`}
                   {' · '}
                   {member.last_login
                     ? t('table.lastLoginAt', {

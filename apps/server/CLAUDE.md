@@ -51,6 +51,14 @@ Session auth is better UX for people; token auth is the standard for machines.
 
 DSN format: `http://<sentry_key>@<host>/<project_id>`.
 
+**Two-factor sign-in** (`routes/two_factor.rs`, `services/two_factor.rs`) is
+TOTP plus one-time recovery codes, and only password sign-in asks for it: an
+SSO login leaves the second factor to the identity provider. A correct
+password for such an account answers `202` and keeps a pending sign-in in the
+session, never `user_id`; `POST /auth/login/two-factor` completes it. Codes go
+through `TwoFactorLimiter`, a map of its own keyed by user id, never the
+email-keyed `LoginLimiter`, whose keys a caller chooses.
+
 ## Permissions (`src/models/rbac.rs`)
 
 A person's access is set on one page: a role and where it applies, or

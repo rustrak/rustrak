@@ -24,6 +24,9 @@ import { api } from '@/shared/api/rustrak';
 import { session } from '@/shared/api/session';
 import { userQueries } from './queries';
 
+/** What a correct password led to: signed in, or waiting for a code. */
+export type LoginOutcome = { twoFactorRequired: boolean };
+
 export const userMutations = {
   /**
    * The server answers the same `unauthenticated` whether the email is
@@ -32,11 +35,63 @@ export const userMutations = {
    */
   login: () =>
     mutationOptions({
-      mutationFn: async (credentials: LoginRequest) => {
-        const { user } = await orThrow(api().auth.login({ body: credentials }));
+      mutationFn: async (credentials: LoginRequest): Promise<LoginOutcome> => {
+        const answer = await orThrow(api().auth.login({ body: credentials }));
+        // 202: the password was right, and the session now waits for a code.
+        if (!('user' in answer)) return { twoFactorRequired: true };
+        session.set({ state: 'authenticated', user: answer.user });
+        return { twoFactorRequired: false };
+      },
+    }),
+  /** The second step of a password login: a TOTP or recovery code. */
+  completeTwoFactorLogin: () =>
+    mutationOptions({
+      mutationFn: async (code: string) => {
+        const { user } = await orThrow(
+          api().auth.completeTwoFactorLogin({ body: { code } }),
+        );
         session.set({ state: 'authenticated', user });
         return user;
       },
+    }),
+  /** A new secret for the authenticator app, kept server-side until enabled. */
+  setupTwoFactor: () =>
+    mutationOptions({
+      mutationFn: (password: string) =>
+        orThrow(api().auth.setupTwoFactor({ body: { password } })),
+    }),
+  /** Turn two-factor sign-in on; resolves to the recovery codes. */
+  enableTwoFactor: () =>
+    mutationOptions({
+      mutationFn: async (code: string) =>
+        (await orThrow(api().auth.enableTwoFactor({ body: { code } })))
+          .recovery_codes,
+      meta: { invalidates: [userQueries.twoFactor().queryKey] },
+    }),
+  /** New recovery codes in place of the old ones. */
+  regenerateRecoveryCodes: () =>
+    mutationOptions({
+      mutationFn: async (password: string) =>
+        (
+          await orThrow(
+            api().auth.regenerateRecoveryCodes({ body: { password } }),
+          )
+        ).recovery_codes,
+      meta: { invalidates: [userQueries.twoFactor().queryKey] },
+    }),
+  /** Turn two-factor sign-in off, given the password. */
+  disableTwoFactor: () =>
+    mutationOptions({
+      mutationFn: (password: string) =>
+        orThrow(api().auth.disableTwoFactor({ body: { password } })),
+      meta: { invalidates: [userQueries.twoFactor().queryKey] },
+    }),
+  /** An admin turns off someone's two-factor sign-in; their sessions end. */
+  resetTwoFactor: () =>
+    mutationOptions({
+      mutationFn: (userId: number) =>
+        orThrow(api().team.resetTwoFactor({ path: { user_id: userId } })),
+      meta: { invalidates: [userQueries.team().queryKey] },
     }),
   /** Start OIDC login; resolves to the URL to send the browser to. */
   startSso: () =>

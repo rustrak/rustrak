@@ -757,6 +757,13 @@ export type ConfigurePlugin = {
     projects?: Array<number>;
 };
 
+export type ConfirmPasswordRequest = {
+    /**
+     * The signed-in user's current password.
+     */
+    password: string;
+};
+
 export type ConfirmSsoLinkRequest = {
     password: string;
 };
@@ -2462,6 +2469,13 @@ export type ReadinessResponse = {
     status: string;
 };
 
+export type RecoveryCodesResponse = {
+    /**
+     * Shown this once: only their hashes are kept.
+     */
+    recovery_codes: Array<string>;
+};
+
 /**
  * A ref to a repository's commit range, Sentry's `ReleaseHeadCommitSerializer`.
  */
@@ -3341,6 +3355,10 @@ export type TeamMemberResponse = {
     is_primary: boolean;
     last_login: string | null;
     role: UserRole;
+    /**
+     * Whether the user signs in with a second factor.
+     */
+    two_factor_enabled: boolean;
 };
 
 export type TelemetryPreview = {
@@ -3543,6 +3561,47 @@ export type TransactionTimeseriesPoint = {
     failures: number;
     p50_ms: number;
     p95_ms: number;
+};
+
+/**
+ * The answer to a correct password for an account with two-factor sign-in.
+ */
+export type TwoFactorChallengeResponse = {
+    /**
+     * Always true: the code from the authenticator app, or a recovery
+     * code, goes to `POST /auth/login/two-factor`.
+     */
+    two_factor_required: boolean;
+};
+
+export type TwoFactorCodeRequest = {
+    /**
+     * Six digits from the authenticator app, or a recovery code.
+     */
+    code: string;
+};
+
+export type TwoFactorSetupResponse = {
+    /**
+     * The `otpauth://` URI to show as a QR code.
+     */
+    otpauth_uri: string;
+    /**
+     * The base32 secret, for typing into an app that cannot scan.
+     */
+    secret: string;
+};
+
+export type TwoFactorStatusResponse = {
+    enabled: boolean;
+    /**
+     * When it was turned on, or `null` while it is off.
+     */
+    enabled_at: string | null;
+    /**
+     * Recovery codes not used yet; 0 while it is off.
+     */
+    recovery_codes_remaining: number;
 };
 
 export type UiPage = {
@@ -12720,6 +12779,44 @@ export type TeamUpdateRoleResponses = {
 
 export type TeamUpdateRoleResponse = TeamUpdateRoleResponses[keyof TeamUpdateRoleResponses];
 
+export type TeamResetTwoFactorData = {
+    body?: never;
+    path: {
+        /**
+         * User ID
+         */
+        user_id: number;
+    };
+    query?: never;
+    url: '/api/team/{user_id}/two-factor';
+};
+
+export type TeamResetTwoFactorErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden, or the caller's own account
+     */
+    403: ErrorResponse;
+    /**
+     * User not found, or two-factor sign-in was off
+     */
+    404: ErrorResponse;
+};
+
+export type TeamResetTwoFactorError = TeamResetTwoFactorErrors[keyof TeamResetTwoFactorErrors];
+
+export type TeamResetTwoFactorResponses = {
+    /**
+     * Two-factor sign-in is off for the user
+     */
+    204: void;
+};
+
+export type TeamResetTwoFactorResponse = TeamResetTwoFactorResponses[keyof TeamResetTwoFactorResponses];
+
 export type TelemetryPreviewData = {
     body?: never;
     path?: never;
@@ -13235,9 +13332,42 @@ export type AuthLoginResponses = {
      * Logged in
      */
     200: AuthResponse;
+    /**
+     * Password accepted; the account has two-factor sign-in on, so `POST /auth/login/two-factor` completes it
+     */
+    202: TwoFactorChallengeResponse;
 };
 
 export type AuthLoginResponse = AuthLoginResponses[keyof AuthLoginResponses];
+
+export type AuthCompleteTwoFactorLoginData = {
+    body: TwoFactorCodeRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/login/two-factor';
+};
+
+export type AuthCompleteTwoFactorLoginErrors = {
+    /**
+     * Wrong, reused or expired code, or no sign-in is waiting for one
+     */
+    401: ErrorResponse;
+    /**
+     * Five codes for this account in the last fifteen minutes; `Retry-After` says when to try again
+     */
+    429: ErrorResponse;
+};
+
+export type AuthCompleteTwoFactorLoginError = AuthCompleteTwoFactorLoginErrors[keyof AuthCompleteTwoFactorLoginErrors];
+
+export type AuthCompleteTwoFactorLoginResponses = {
+    /**
+     * Logged in
+     */
+    200: AuthResponse;
+};
+
+export type AuthCompleteTwoFactorLoginResponse = AuthCompleteTwoFactorLoginResponses[keyof AuthCompleteTwoFactorLoginResponses];
 
 export type AuthLogoutData = {
     body?: never;
@@ -13337,6 +13467,167 @@ export type AuthChangePasswordResponses = {
 };
 
 export type AuthChangePasswordResponse = AuthChangePasswordResponses[keyof AuthChangePasswordResponses];
+
+export type AuthGetTwoFactorData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/auth/me/two-factor';
+};
+
+export type AuthGetTwoFactorErrors = {
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+};
+
+export type AuthGetTwoFactorError = AuthGetTwoFactorErrors[keyof AuthGetTwoFactorErrors];
+
+export type AuthGetTwoFactorResponses = {
+    /**
+     * Two-factor state of the current user
+     */
+    200: TwoFactorStatusResponse;
+};
+
+export type AuthGetTwoFactorResponse = AuthGetTwoFactorResponses[keyof AuthGetTwoFactorResponses];
+
+export type AuthDisableTwoFactorData = {
+    body: ConfirmPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/me/two-factor/disable';
+};
+
+export type AuthDisableTwoFactorErrors = {
+    /**
+     * Wrong password
+     */
+    400: ErrorResponse;
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Two-factor sign-in was already off
+     */
+    404: ErrorResponse;
+};
+
+export type AuthDisableTwoFactorError = AuthDisableTwoFactorErrors[keyof AuthDisableTwoFactorErrors];
+
+export type AuthDisableTwoFactorResponses = {
+    /**
+     * Two-factor sign-in is off
+     */
+    204: void;
+};
+
+export type AuthDisableTwoFactorResponse = AuthDisableTwoFactorResponses[keyof AuthDisableTwoFactorResponses];
+
+export type AuthEnableTwoFactorData = {
+    body: TwoFactorCodeRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/me/two-factor/enable';
+};
+
+export type AuthEnableTwoFactorErrors = {
+    /**
+     * Wrong code
+     */
+    400: ErrorResponse;
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * No setup is in progress in this session
+     */
+    404: ErrorResponse;
+    /**
+     * Two-factor sign-in is already on
+     */
+    409: ErrorResponse;
+};
+
+export type AuthEnableTwoFactorError = AuthEnableTwoFactorErrors[keyof AuthEnableTwoFactorErrors];
+
+export type AuthEnableTwoFactorResponses = {
+    /**
+     * Two-factor sign-in is on; the recovery codes are shown this once
+     */
+    200: RecoveryCodesResponse;
+};
+
+export type AuthEnableTwoFactorResponse = AuthEnableTwoFactorResponses[keyof AuthEnableTwoFactorResponses];
+
+export type AuthRegenerateRecoveryCodesData = {
+    body: ConfirmPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/me/two-factor/recovery-codes';
+};
+
+export type AuthRegenerateRecoveryCodesErrors = {
+    /**
+     * Wrong password
+     */
+    400: ErrorResponse;
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Two-factor sign-in is off
+     */
+    404: ErrorResponse;
+};
+
+export type AuthRegenerateRecoveryCodesError = AuthRegenerateRecoveryCodesErrors[keyof AuthRegenerateRecoveryCodesErrors];
+
+export type AuthRegenerateRecoveryCodesResponses = {
+    /**
+     * New recovery codes; the old ones stop working
+     */
+    200: RecoveryCodesResponse;
+};
+
+export type AuthRegenerateRecoveryCodesResponse = AuthRegenerateRecoveryCodesResponses[keyof AuthRegenerateRecoveryCodesResponses];
+
+export type AuthSetupTwoFactorData = {
+    body: ConfirmPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/me/two-factor/setup';
+};
+
+export type AuthSetupTwoFactorErrors = {
+    /**
+     * Wrong password
+     */
+    400: ErrorResponse;
+    /**
+     * Not authenticated
+     */
+    401: ErrorResponse;
+    /**
+     * Two-factor sign-in is already on
+     */
+    409: ErrorResponse;
+};
+
+export type AuthSetupTwoFactorError = AuthSetupTwoFactorErrors[keyof AuthSetupTwoFactorErrors];
+
+export type AuthSetupTwoFactorResponses = {
+    /**
+     * A new secret, not active until a code confirms it
+     */
+    200: TwoFactorSetupResponse;
+};
+
+export type AuthSetupTwoFactorResponse = AuthSetupTwoFactorResponses[keyof AuthSetupTwoFactorResponses];
 
 export type AuthSsoCallbackData = {
     body?: never;

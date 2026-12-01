@@ -133,6 +133,96 @@ function PasswordLoginDisabled({
   );
 }
 
+/**
+ * The second step of a password login for an account with two-factor
+ * sign-in: a code from the authenticator app, or a recovery code. The server
+ * keeps the pending sign-in for five minutes; after that every code is
+ * refused and "Back" starts over.
+ */
+function TwoFactorStep({ onBack }: { onBack: () => void }) {
+  const t = useTranslations('auth');
+  const router = useRouter();
+  const complete = useMutation(userMutations.completeTwoFactorLogin());
+  const isPending = stillBusy(complete);
+
+  const form = useAppForm({
+    defaultValues: { code: '' },
+    validationLogic: revalidateLogic(),
+    validators: {
+      onDynamic: z.object({
+        code: z.string().trim().min(1, t('twoFactor.codeRequired')),
+      }),
+    },
+    onSubmit: ({ value }) => {
+      if (isPending) return;
+      complete.mutate(value.code.trim(), {
+        onSuccess: () => router.push('/'),
+        onError: ({ error }) =>
+          setServerErrors(
+            form,
+            error.kind === 'unauthenticated'
+              ? { fields: { code: t('twoFactor.invalidCode') } }
+              : { form: loginFailureMessage(error, t) },
+          ),
+      });
+    },
+  });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-fg text-page-title">{t('twoFactor.title')}</h1>
+        <Text render={<p />} tone="muted">
+          {t('twoFactor.subtitle')}
+        </Text>
+      </div>
+
+      <form.AppForm>
+        <form.Form className="flex flex-col gap-4">
+          <form.AppField name="code">
+            {(field) => (
+              <field.TextField
+                label={t('twoFactor.codeLabel')}
+                placeholder="123456"
+                autoComplete="one-time-code"
+                autoFocus
+                disabled={isPending}
+              />
+            )}
+          </form.AppField>
+
+          <Text variant="hint" tone="muted" render={<p />}>
+            {t('twoFactor.recoveryHint')}
+          </Text>
+
+          <form.RootError />
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            className="mt-2 w-full"
+            loading={isPending}
+            disabled={isPending}
+          >
+            {isPending ? t('twoFactor.verifying') : t('twoFactor.verify')}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            className="w-full"
+            disabled={isPending}
+            onClick={onBack}
+          >
+            {t('twoFactor.back')}
+          </Button>
+        </form.Form>
+      </form.AppForm>
+    </div>
+  );
+}
+
 export function LoginForm({
   ssoConfig,
   ssoFailed,
@@ -148,6 +238,7 @@ export function LoginForm({
   const isSsoPending = stillBusy(sso);
   const busy = isPending || isSsoPending;
   const [showPassword, setShowPassword] = useState(false);
+  const [awaitingCode, setAwaitingCode] = useState(false);
   // Not `useState(ssoFailed)`: a callback failure arrives as `?error=sso`, so
   // the prop is the source of truth and copying it into state would freeze it
   // at the value the first render saw. These two flags only record what the
@@ -178,7 +269,10 @@ export function LoginForm({
       if (busy) return;
 
       login.mutate(value, {
-        onSuccess: () => router.push('/'),
+        onSuccess: ({ twoFactorRequired }) => {
+          if (twoFactorRequired) setAwaitingCode(true);
+          else router.push('/');
+        },
         onError: ({ error }) => setServerErrors(form, loginFailure(error, t)),
       });
     },
@@ -190,6 +284,18 @@ export function LoginForm({
       onSuccess: (url) => window.location.assign(url),
     });
   };
+
+  if (awaitingCode) {
+    return (
+      <TwoFactorStep
+        onBack={() => {
+          login.reset();
+          form.reset();
+          setAwaitingCode(false);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">

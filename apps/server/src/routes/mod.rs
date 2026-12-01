@@ -32,6 +32,7 @@ pub mod team;
 pub mod telemetry;
 pub mod tokens;
 pub mod transactions;
+pub mod two_factor;
 pub mod web_vitals;
 
 use actix_web::web;

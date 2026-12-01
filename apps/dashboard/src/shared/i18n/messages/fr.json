@@ -531,7 +531,9 @@
       "emailFailedHint": "L'envoi a échoué — copiez le lien d'invitation et partagez-le vous-même.",
       "resendSent": "E-mail d'invitation renvoyé",
       "resendSentHint": "Un nouvel e-mail d'invitation part vers {email}.",
-      "resendFailed": "Échec du renvoi de l'e-mail d'invitation"
+      "resendFailed": "Échec du renvoi de l'e-mail d'invitation",
+      "twoFactorReset": "Double authentification réinitialisée",
+      "twoFactorResetFailed": "Impossible de réinitialiser la double authentification"
     },
     "member": {
       "updatedDescription": "{email} est maintenant {role}."
@@ -593,7 +595,8 @@
       "neverLoggedIn": "Jamais connecté",
       "lastLogin": "Dernière connexion",
       "never": "Jamais",
-      "changeRole": "Changer le rôle"
+      "changeRole": "Changer le rôle",
+      "twoFactor": "Double authentification activée"
     },
     "membersList": {
       "empty": "Aucun membre dans l’équipe pour le moment",
@@ -607,6 +610,11 @@
     "roles": {
       "admin": "Propriétaire",
       "member": "Membre"
+    },
+    "resetTwoFactor": {
+      "title": "Réinitialiser la double authentification de {email} ?",
+      "description": "Cette personne se connectera avec son seul mot de passe et pourra la réactiver. Ses sessions prennent fin.",
+      "confirm": "Réinitialiser la double authentification"
     }
   },
   "projects": {
@@ -1881,6 +1889,17 @@
     "panel": {
       "title": "Surveillance des erreurs auto-hébergée.",
       "subtitle": "Compatible avec les SDK Sentry. Votre infrastructure, vos données."
+    },
+    "twoFactor": {
+      "title": "Authentification à deux facteurs",
+      "subtitle": "Saisissez le code à six chiffres de votre application d’authentification.",
+      "codeLabel": "Code d’authentification",
+      "codeRequired": "Saisissez le code de votre application.",
+      "invalidCode": "Ce code n’a pas fonctionné. Si plus de cinq minutes se sont écoulées, revenez en arrière et reconnectez-vous.",
+      "recoveryHint": "Appareil perdu ? Saisissez plutôt l’un de vos codes de récupération.",
+      "verify": "Vérifier",
+      "verifying": "Vérification…",
+      "back": "Retour"
     }
   },
   "invite": {
@@ -2341,6 +2360,37 @@
         "dialogDescription": "Saisissez votre mot de passe actuel, puis le nouveau deux fois.",
         "cancel": "Annuler",
         "incorrect": "Le mot de passe actuel est incorrect."
+      },
+      "twoFactor": {
+        "title": "Authentification à deux facteurs",
+        "description": "Désactivée. Demande un code d’une application d’authentification à la connexion.",
+        "since": "Activée depuis le {date} · {count, plural, =1 {# code de récupération restant} other {# codes de récupération restants}}",
+        "enable": "Activer la double authentification",
+        "passwordDescription": "Confirmez votre mot de passe pour continuer.",
+        "continue": "Continuer",
+        "scanTitle": "Scannez le code QR",
+        "scanDescription": "Scannez-le avec une application d’authentification (1Password, Google Authenticator, Authy…), puis saisissez le code affiché.",
+        "qrLabel": "Code QR pour votre application d’authentification",
+        "manualEntry": "Impossible de scanner ? Saisissez cette clé :",
+        "copySecret": "Copier la clé",
+        "copied": "Copié",
+        "codeLabel": "Code de l’application",
+        "codeInvalid": "Saisissez les six chiffres de votre application.",
+        "codeIncorrect": "Ce code est incorrect. Essayez le code actuel.",
+        "verify": "Vérifier et activer",
+        "enabled": "L’authentification à deux facteurs est activée",
+        "recoveryCodesTitle": "Enregistrez vos codes de récupération",
+        "recoveryCodesDescription": "Chaque code vous connecte une fois si vous perdez votre appareil. Conservez-les en lieu sûr : ils ne seront plus affichés.",
+        "copy": "Copier",
+        "download": "Télécharger",
+        "done": "Terminé",
+        "regenerate": "Codes de récupération",
+        "regenerateDescription": "Vos codes de récupération actuels cesseront de fonctionner. Confirmez votre mot de passe pour continuer.",
+        "disable": "Désactiver",
+        "disableDescription": "Votre mot de passe suffira de nouveau pour vous connecter. Confirmez votre mot de passe pour continuer.",
+        "disabled": "L’authentification à deux facteurs est désactivée",
+        "loadFailed": "Impossible de charger l’état de la double authentification.",
+        "disableTitle": "Désactiver l’authentification à deux facteurs ?"
       }
     },
     "appearance": {

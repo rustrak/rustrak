@@ -17720,6 +17720,67 @@
         ]
       }
     },
+    "/api/team/{user_id}/two-factor": {
+      "delete": {
+        "tags": [
+          "Team"
+        ],
+        "summary": "Turn off a user's two-factor sign-in, for someone who lost their\nauthenticator and recovery codes (needs `users:update`). Their sessions\nend.",
+        "operationId": "team.resetTwoFactor",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Two-factor sign-in is off for the user"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden, or the caller's own account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found, or two-factor sign-in was off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/api/telemetry/preview": {
       "get": {
         "tags": [
@@ -18599,7 +18660,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Authenticate user and create session",
+        "summary": "Authenticate user and create session. For an account with two-factor\nsign-in on, answers 202 and the session waits for the code.",
         "operationId": "auth.login",
         "requestBody": {
           "content": {
@@ -18618,6 +18679,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Password accepted; the account has two-factor sign-in on, so `POST /auth/login/two-factor` completes it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorChallengeResponse"
                 }
               }
             }
@@ -18644,6 +18715,60 @@
           },
           "429": {
             "description": "Ten attempts for this email in the last minute; `Retry-After` says when to try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/auth/login/two-factor": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Complete a password login with a code from the authenticator app or a\nrecovery code. A recovery code works once.",
+        "operationId": "auth.completeTwoFactorLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong, reused or expired code, or no sign-in is waiting for one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Five codes for this account in the last fifteen minutes; `Retry-After` says when to try again",
             "content": {
               "application/json": {
                 "schema": {
@@ -18800,6 +18925,309 @@
           },
           "401": {
             "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
+    "/auth/me/two-factor": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Whether the current user has two-factor sign-in on.",
+        "operationId": "auth.getTwoFactor",
+        "responses": {
+          "200": {
+            "description": "Two-factor state of the current user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
+    "/auth/me/two-factor/disable": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Turn the current user's two-factor sign-in off.",
+        "operationId": "auth.disableTwoFactor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Two-factor sign-in is off"
+          },
+          "400": {
+            "description": "Wrong password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Two-factor sign-in was already off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
+    "/auth/me/two-factor/enable": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Turn two-factor sign-in on with a code from the secret of the setup.",
+        "operationId": "auth.enableTwoFactor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Two-factor sign-in is on; the recovery codes are shown this once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No setup is in progress in this session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Two-factor sign-in is already on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
+    "/auth/me/two-factor/recovery-codes": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Replace the current user's recovery codes.",
+        "operationId": "auth.regenerateRecoveryCodes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "New recovery codes; the old ones stop working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Two-factor sign-in is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
+    "/auth/me/two-factor/setup": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Start turning two-factor sign-in on: a new secret for the authenticator\napp, kept in this session until `POST /auth/me/two-factor/enable` confirms\na code from it.",
+        "operationId": "auth.setupTwoFactor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A new secret, not active until a code confirms it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorSetupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Two-factor sign-in is already on",
             "content": {
               "application/json": {
                 "schema": {
@@ -21011,6 +21439,18 @@
               "format": "int32"
             },
             "description": "The projects it runs in one by one; left out, they stay as they are."
+          }
+        }
+      },
+      "ConfirmPasswordRequest": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The signed-in user's current password."
           }
         }
       },
@@ -24778,6 +25218,21 @@
           }
         }
       },
+      "RecoveryCodesResponse": {
+        "type": "object",
+        "required": [
+          "recovery_codes"
+        ],
+        "properties": {
+          "recovery_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Shown this once: only their hashes are kept."
+          }
+        }
+      },
       "RefInput": {
         "type": "object",
         "description": "A ref to a repository's commit range, Sentry's `ReleaseHeadCommitSerializer`.",
@@ -26935,7 +27390,8 @@
           "is_active",
           "is_primary",
           "created_at",
-          "last_login"
+          "last_login",
+          "two_factor_enabled"
         ],
         "properties": {
           "created_at": {
@@ -26965,6 +27421,10 @@
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
+          },
+          "two_factor_enabled": {
+            "type": "boolean",
+            "description": "Whether the user signs in with a second factor."
           }
         }
       },
@@ -27355,6 +27815,74 @@
           "p95_ms": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "TwoFactorChallengeResponse": {
+        "type": "object",
+        "description": "The answer to a correct password for an account with two-factor sign-in.",
+        "required": [
+          "two_factor_required"
+        ],
+        "properties": {
+          "two_factor_required": {
+            "type": "boolean",
+            "description": "Always true: the code from the authenticator app, or a recovery\ncode, goes to `POST /auth/login/two-factor`."
+          }
+        }
+      },
+      "TwoFactorCodeRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six digits from the authenticator app, or a recovery code."
+          }
+        }
+      },
+      "TwoFactorSetupResponse": {
+        "type": "object",
+        "required": [
+          "secret",
+          "otpauth_uri"
+        ],
+        "properties": {
+          "otpauth_uri": {
+            "type": "string",
+            "description": "The `otpauth://` URI to show as a QR code."
+          },
+          "secret": {
+            "type": "string",
+            "description": "The base32 secret, for typing into an app that cannot scan."
+          }
+        }
+      },
+      "TwoFactorStatusResponse": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "enabled_at",
+          "recovery_codes_remaining"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "enabled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was turned on, or `null` while it is off."
+          },
+          "recovery_codes_remaining": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Recovery codes not used yet; 0 while it is off."
           }
         }
       },
