@@ -121,7 +121,7 @@ pub struct UptimeConfigInput {
     /// values must be sent again. `host`, `content-length`,
     /// `transfer-encoding` and `sentry-trace` are refused.
     #[schemars(
-        description = "Extra request headers as [name, value] pairs; **** keeps a stored value"
+        description = "Extra request headers as [name, value] pairs. A value sent as **** keeps the stored one, unless the URL moves to another scheme, host or port or the number of headers of that name changes: then send the values again. Left out, the headers stay; [] removes them all"
     )]
     pub headers: Option<Vec<(String, String)>>,
     #[schemars(description = "Request body")]

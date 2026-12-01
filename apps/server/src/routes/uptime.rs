@@ -20,6 +20,7 @@ pub struct ListChecksQuery {
     pub page: i64,
     /// Items per page (default: 50, max: 100)
     #[serde(default = "default_per_page")]
+    #[cfg_attr(feature = "openapi", param(minimum = 1, maximum = 100))]
     pub per_page: i64,
 }
 

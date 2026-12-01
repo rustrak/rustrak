@@ -41,7 +41,7 @@ export function uptimeFormSchema(t: Translate) {
       .string()
       .trim()
       .max(255, t('validation.tooLong', { max: 255 }))
-      .regex(/^https?:\/\/\S+$/i, t('validation.urlInvalid')),
+      .refine(isHttpUrl, t('validation.urlInvalid')),
     method: z.enum(METHODS),
     interval_seconds: z.union(INTERVALS.map((i) => z.literal(i))),
     timeout_ms: count(1000, 60_000),
@@ -121,4 +121,11 @@ export function inputFromForm(
       trace_sampling: data.trace_sampling,
     },
   };
+}
+
+/** An absolute http(s) URL with a host, as the server will request it. */
+function isHttpUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const { protocol, hostname } = new URL(value);
+  return (protocol === 'http:' || protocol === 'https:') && hostname !== '';
 }

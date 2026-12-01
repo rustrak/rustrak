@@ -5330,7 +5330,7 @@ export const zUptimeListChecksPath = z.object({
 
 export const zUptimeListChecksQuery = z.object({
     page: z.optional(z.int()),
-    per_page: z.optional(z.int())
+    per_page: z.optional(z.int().check(z.gte(1), z.lte(100)))
 });
 
 /**

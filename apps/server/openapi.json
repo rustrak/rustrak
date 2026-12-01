@@ -14784,7 +14784,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "format": "int64"
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1
             }
           }
         ],
