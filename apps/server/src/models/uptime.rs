@@ -18,6 +18,8 @@ pub const MAX_URL_LENGTH: usize = 255;
 pub const MAX_REQUEST_SIZE_BYTES: usize = 1_000;
 pub const DEFAULT_DOWNTIME_THRESHOLD: u32 = 3;
 pub const DEFAULT_RECOVERY_THRESHOLD: u32 = 1;
+/// Bounds of the thresholds, as a cron monitor's.
+pub const MAX_THRESHOLD: u32 = crate::models::monitor::MAX_THRESHOLD as u32;
 
 /// Sentry's `SupportedHTTPMethods`.
 #[derive(
@@ -153,23 +155,45 @@ impl UptimeConfigInput {
             )));
         }
 
-        let mut headers = self
-            .headers
-            .or_else(|| existing.map(|c| c.headers.clone()))
-            .unwrap_or_default();
+        let mask = crate::models::alert::SECRET_MASK;
+        // Stored values never follow the monitor to another origin: whoever
+        // edits it may not be allowed to read them, and would otherwise
+        // send them to a server of their own.
+        let same_origin = existing.is_none_or(|c| origin(&c.url) == origin(&url));
+        let stored: &[(String, String)] = match existing {
+            Some(c) if same_origin => &c.headers,
+            _ => &[],
+        };
+        let mut headers = match self.headers {
+            Some(headers) => headers,
+            None if same_origin => stored.to_vec(),
+            None if existing.is_some_and(|c| !c.headers.is_empty()) => {
+                return Err(invalid(
+                    "the URL moved to another origin: send the headers again",
+                ))
+            }
+            None => Vec::new(),
+        };
         // A value sent back as the mask a response showed keeps the stored
-        // one, as an alert webhook's headers do. Names are case-insensitive.
-        for (name, value) in &mut headers {
-            if value != crate::models::alert::SECRET_MASK {
+        // one, as an alert webhook's headers do: the nth occurrence of a name
+        // (case-insensitive) takes the nth stored value of that name.
+        for i in 0..headers.len() {
+            if headers[i].1 != mask {
                 continue;
             }
-            *value = existing
-                .and_then(|c| c.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)))
+            let name = headers[i].0.clone();
+            let nth = headers[..i]
+                .iter()
+                .filter(|(n, _)| n.eq_ignore_ascii_case(&name))
+                .count();
+            headers[i].1 = stored
+                .iter()
+                .filter(|(n, _)| n.eq_ignore_ascii_case(&name))
+                .nth(nth)
                 .map(|(_, v)| v.clone())
                 .ok_or_else(|| {
                     invalid(&format!(
-                        "header {name:?}: \"{}\" stands for a stored value and there is none; send the real value",
-                        crate::models::alert::SECRET_MASK
+                        "header {name:?}: \"{mask}\" stands for a stored value and there is none; send the real value"
                     ))
                 })?;
         }
@@ -188,8 +212,10 @@ impl UptimeConfigInput {
                 .or(current)
                 .unwrap_or(default)
             {
-                0 => Err(invalid(&format!("{name} must be at least 1"))),
-                n => Ok(n),
+                n if (1..=MAX_THRESHOLD).contains(&n) => Ok(n),
+                _ => Err(invalid(&format!(
+                    "{name} must be between 1 and {MAX_THRESHOLD}"
+                ))),
             };
 
         let config = UptimeConfig {
@@ -230,6 +256,16 @@ impl UptimeConfigInput {
         }
         Ok(config)
     }
+}
+
+/// Scheme, host and port: where a request goes.
+fn origin(url: &str) -> Option<(String, String, Option<u16>)> {
+    let u = url::Url::parse(url).ok()?;
+    Some((
+        u.scheme().to_string(),
+        u.host_str()?.to_ascii_lowercase(),
+        u.port_or_known_default(),
+    ))
 }
 
 fn validate_url(url: &str) -> AppResult<()> {
@@ -386,16 +422,39 @@ impl UptimeFailure {
     }
 }
 
+/// The result of a check, as `UptimeCheckResponse.status` holds it.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum UptimeCheckStatus {
+    Success,
+    Failure,
+}
+
+/// Why a check failed, Sentry's `CheckStatusReasonType`.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum UptimeCheckReason {
+    Timeout,
+    DnsError,
+    TlsError,
+    ConnectionError,
+    RedirectError,
+    /// A non-2xx answer.
+    Failure,
+}
+
 /// One check, as the dashboard reads it: Sentry's uptime check entry.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct UptimeCheckResponse {
     pub id: uuid::Uuid,
-    /// `success` or `failure`.
+    #[cfg_attr(feature = "openapi", schema(value_type = UptimeCheckStatus))]
     pub status: String,
     /// `timeout`, `dns_error`, `tls_error`, `connection_error`,
     /// `redirect_error` or `failure`; null on success.
-    #[cfg_attr(feature = "openapi", schema(required))]
+    #[cfg_attr(feature = "openapi", schema(value_type = Option<UptimeCheckReason>, required))]
     pub status_reason_type: Option<String>,
     #[cfg_attr(feature = "openapi", schema(required))]
     pub status_reason: Option<String>,

@@ -189,3 +189,61 @@ fn the_request_is_at_most_1000_bytes() {
     v["headers"] = json!([["X-Big", "y".repeat(1000)]]);
     assert!(input(v).validate(None).is_err());
 }
+
+#[test]
+fn thresholds_are_at_most_720() {
+    for field in ["downtime_threshold", "recovery_threshold"] {
+        let mut v = minimal();
+        v[field] = json!(720);
+        assert!(input(v.clone()).validate(None).is_ok());
+        v[field] = json!(721);
+        assert!(input(v).validate(None).is_err(), "{field} 721 is refused");
+    }
+}
+
+/// Each masked occurrence of a repeated header keeps its own stored value.
+#[test]
+fn repeated_masked_headers_keep_their_own_values() {
+    let mut v = minimal();
+    v["headers"] = json!([["X-Tag", "a"], ["X-Tag", "b"]]);
+    let existing = input(v).validate(None).unwrap();
+    let updated = input(json!({"headers": [["X-Tag", "****"], ["X-Tag", "****"]]}))
+        .validate(Some(&existing))
+        .unwrap();
+    assert_eq!(updated.headers, existing.headers);
+}
+
+/// Stored header values never follow the monitor to another origin: someone
+/// who cannot read them could otherwise send them to a server of theirs.
+#[test]
+fn a_new_origin_needs_the_header_values_again() {
+    let mut v = minimal();
+    v["headers"] = json!([["Authorization", "Bearer secret"]]);
+    let existing = input(v).validate(None).unwrap();
+
+    // Same origin, another path: the masks still resolve.
+    let same =
+        input(json!({"url": "https://example.com/other", "headers": [["Authorization", "****"]]}))
+            .validate(Some(&existing))
+            .unwrap();
+    assert_eq!(same.headers[0].1, "Bearer secret");
+
+    for update in [
+        json!({"url": "https://attacker.example/x", "headers": [["Authorization", "****"]]}),
+        json!({"url": "https://attacker.example/x"}),
+        json!({"url": "http://example.com/health"}),
+        json!({"url": "https://example.com:8443/health"}),
+    ] {
+        assert!(
+            input(update.clone()).validate(Some(&existing)).is_err(),
+            "{update}"
+        );
+    }
+
+    let fresh = input(
+        json!({"url": "https://other.example", "headers": [["Authorization", "Bearer new"]]}),
+    )
+    .validate(Some(&existing))
+    .unwrap();
+    assert_eq!(fresh.headers[0].1, "Bearer new");
+}

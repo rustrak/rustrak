@@ -2018,3 +2018,42 @@ async fn test_retention_deletes_cron_check_ins_past_their_window() {
         .unwrap();
     assert_eq!(cron_check_in_count(&db.pool, project).await, 1);
 }
+
+/// A run still in progress is never deleted by retention: its result would
+/// have nothing to update. The timeout sweep ends it first.
+#[tokio::test]
+async fn test_cleanup_keeps_cron_check_ins_still_in_progress() {
+    use rustrak::models::monitor::{CheckIn, CheckInStatus};
+    let db = TestDb::new().await;
+    let project = uptime_project(&db, "crons-in-progress").await;
+    let config = serde_json::from_value(serde_json::json!({
+        "schedule": {"type": "crontab", "value": "0 * * * *"}, "max_runtime": 10080
+    }))
+    .unwrap();
+    rustrak::services::monitor::MonitorService::process_check_in(
+        &db.pool,
+        project,
+        CheckIn::new(
+            Uuid::new_v4(),
+            "long",
+            CheckInStatus::InProgress,
+            None,
+            None,
+            Some(config),
+            None,
+        )
+        .unwrap(),
+        Utc::now() - chrono::Duration::days(3),
+    )
+    .await
+    .unwrap();
+
+    let preview = StorageService::preview_cleanup(&db.pool, 1, None, CleanupFilter::all())
+        .await
+        .unwrap();
+    assert_eq!(preview.cron_checkins, 0);
+    StorageService::execute_cleanup(&db.pool, 1, None, CleanupFilter::all())
+        .await
+        .unwrap();
+    assert_eq!(cron_check_in_count(&db.pool, project).await, 1);
+}

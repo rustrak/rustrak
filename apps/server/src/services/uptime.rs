@@ -261,6 +261,7 @@ impl UptimeService {
             Some(environment) => validate_environment(&environment)?,
             None => current.environment,
         };
+        let old_interval = current.config.0.interval_seconds;
         let config = match input.config {
             Some(config) => config
                 .validate(Some(&current.config.0))
@@ -268,8 +269,13 @@ impl UptimeService {
             None => current.config.0,
         };
         let status = input.status.unwrap_or(current_status);
+        // Enabled again, or on another interval: check at the next tick
+        // rather than wait out the old schedule.
         let next_check_at = match (current_status, status) {
             (UptimeMonitorStatus::Disabled, UptimeMonitorStatus::Active) => Some(Utc::now()),
+            (_, UptimeMonitorStatus::Active) if config.interval_seconds != old_interval => {
+                Some(Utc::now())
+            }
             _ => current.next_check_at,
         };
         let row = sqlx::query_as::<_, MonitorRow>(
@@ -391,60 +397,62 @@ async fn record(
     .bind(now)
     .execute(&mut *tx)
     .await?;
-    let uptime_status: String = sqlx::query_scalar(
+    // The streaks live on the monitor, so storage retention deleting old
+    // checks never shortens one.
+    let failed = reason.is_some();
+    let (uptime_status, failures, successes): (String, i32, i32) = sqlx::query_as(
         r#"
-        UPDATE uptime_monitors SET last_checked_at = $2, next_check_at = $3
+        UPDATE uptime_monitors SET last_checked_at = $2, next_check_at = $3,
+            consecutive_failures = CASE WHEN $4 THEN consecutive_failures + 1 ELSE 0 END,
+            consecutive_successes = CASE WHEN $4 THEN 0 ELSE consecutive_successes + 1 END
         WHERE id = $1
-        RETURNING uptime_status
+        RETURNING uptime_status, consecutive_failures, consecutive_successes
         "#,
     )
     .bind(monitor.id)
     .bind(now)
     .bind(next)
+    .bind(failed)
     .fetch_one(&mut *tx)
     .await?;
 
+    let report = |reason: String| UptimeFailure {
+        project_id: monitor.project_id,
+        monitor_id: monitor.id,
+        url: config.url.clone(),
+        environment: monitor.environment.clone(),
+        reason,
+        occurred_at: now,
+    };
     let failure = match (UptimeStatus::parse(&uptime_status), reason) {
         (UptimeStatus::Ok, Some(reason)) => {
-            let threshold = config.downtime_threshold as i64;
-            if all_recent(&mut tx, monitor.id, threshold, "failure").await? {
+            if failures as u32 >= config.downtime_threshold {
                 set_uptime_status(&mut tx, monitor.id, UptimeStatus::Failed).await?;
-                Some(UptimeFailure {
-                    project_id: monitor.project_id,
-                    monitor_id: monitor.id,
-                    url: config.url.clone(),
-                    environment: monitor.environment.clone(),
-                    reason,
-                    occurred_at: now,
-                })
+                Some(report(reason))
             } else {
                 None
             }
         }
+        // Every failure while down is reported, as a cron monitor's: the
+        // issue never ages out mid-outage, one resolved by hand reopens, and
+        // an event lost to a restart is sent again by the next failure.
+        (UptimeStatus::Failed, Some(reason)) => Some(report(reason)),
         (UptimeStatus::Failed, None) => {
-            let threshold = config.recovery_threshold as i64;
-            if all_recent(&mut tx, monitor.id, threshold, "success").await? {
+            if successes as u32 >= config.recovery_threshold {
                 set_uptime_status(&mut tx, monitor.id, UptimeStatus::Ok).await?;
                 resolve_issue(&mut tx, monitor.project_id, monitor.id).await?;
             }
             None
         }
-        _ => None,
+        // Already up: a failure digested after the recovery (a replay) can
+        // have left the issue open; close it, as a cron monitor does.
+        (UptimeStatus::Ok, None) => {
+            resolve_issue(&mut tx, monitor.project_id, monitor.id).await?;
+            None
+        }
     };
     tx.commit().await?;
     Ok(failure)
-}
-
-/// Whether the `n` newest checks all have `status`.
-async fn all_recent(tx: &mut Tx<'_>, monitor_id: Uuid, n: i64, status: &str) -> AppResult<bool> {
-    let statuses: Vec<String> = sqlx::query_scalar(
-        "SELECT status FROM uptime_checks WHERE monitor_id = $1 ORDER BY created_at DESC LIMIT $2",
-    )
-    .bind(monitor_id)
-    .bind(n)
-    .fetch_all(&mut **tx)
-    .await?;
-    Ok(statuses.len() as i64 == n && statuses.iter().all(|s| s == status))
 }
 
 async fn set_uptime_status(

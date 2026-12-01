@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { tv } from '../../lib/tv';
-import type { IconComponent } from '../icon/icon';
 import { EmptyIcon } from '../icon/icon-catalog';
 import { Text } from '../text/text';
 
@@ -16,19 +15,13 @@ const emptyState = tv({
 export interface EmptyStateProps {
   title: ReactNode;
   description: ReactNode;
-  /** The product the page belongs to; a generic empty box by default. */
-  icon?: IconComponent;
 }
 
-export function EmptyState({
-  title,
-  description,
-  icon: Icon = EmptyIcon,
-}: EmptyStateProps) {
+export function EmptyState({ title, description }: EmptyStateProps) {
   const s = emptyState();
   return (
     <div className={s.root()}>
-      <Icon size="xl" className={s.icon()} />
+      <EmptyIcon size="xl" className={s.icon()} />
       <Text variant="body">{title}</Text>
       <Text variant="meta" tone="subtle" className={s.description()}>
         {description}

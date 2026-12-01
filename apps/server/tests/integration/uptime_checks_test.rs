@@ -201,7 +201,8 @@ async fn downtime_opens_one_issue_after_the_threshold_and_recovery_resolves_it()
     let at = run_minutes(&s, start, 2).await;
     assert!(issue_status(&s.db.pool, s.project_id).await.is_empty());
 
-    // The third opens the issue; more failures add nothing new.
+    // The third opens the issue; each later failure while down adds an event
+    // to it, like a cron monitor's, so it never ages out mid-outage.
     let at = run_minutes(&s, at, 3).await;
     assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
     let monitor = UptimeService::get(&s.db.pool, s.project_id, id)
@@ -213,7 +214,7 @@ async fn downtime_opens_one_issue_after_the_threshold_and_recovery_resolves_it()
         .fetch_one(&s.db.pool)
         .await
         .unwrap();
-    assert_eq!(events, 1);
+    assert_eq!(events, 3);
 
     target.answer(200);
     run_minutes(&s, at, 1).await;
@@ -369,4 +370,93 @@ async fn old_checks_are_left_to_the_storage_retention() {
 
     // Both old checks and the one just run.
     assert_eq!(check_statuses(&s.db.pool, id).await.len(), 3);
+}
+
+async fn events_count(pool: &DbPool, project_id: i32) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM events WHERE project_id = $1")
+        .bind(project_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// The streak lives on the monitor: storage retention deleting checks never
+/// resets it.
+#[actix_web::test]
+async fn a_streak_survives_check_retention() {
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+    target.answer(500);
+    let at = run_minutes(&s, Utc::now(), 2).await;
+    sqlx::query("DELETE FROM uptime_checks")
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+
+    run_minutes(&s, at, 1).await;
+    assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
+}
+
+/// An issue resolved by hand (or by age) while the URL is still down opens
+/// again on the next failed check.
+#[actix_web::test]
+async fn an_issue_resolved_while_still_down_reopens() {
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+    target.answer(500);
+    let at = run_minutes(&s, Utc::now(), 3).await;
+    sqlx::query("UPDATE issues SET status = 'resolved' WHERE project_id = $1")
+        .bind(s.project_id)
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+
+    run_minutes(&s, at, 1).await;
+    assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
+    assert_eq!(events_count(&s.db.pool, s.project_id).await, 2);
+}
+
+/// A failure digested after the recovery (a replay) leaves its issue open;
+/// the next healthy check closes it, as a cron monitor's does.
+#[actix_web::test]
+async fn a_healthy_check_resolves_an_issue_left_open() {
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+    target.answer(500);
+    let at = run_minutes(&s, Utc::now(), 3).await;
+    target.answer(200);
+    let at = run_minutes(&s, at, 1).await;
+    sqlx::query("UPDATE issues SET status = 'unresolved' WHERE project_id = $1")
+        .bind(s.project_id)
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+
+    run_minutes(&s, at, 1).await;
+    assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["resolved"]);
+}
+
+/// A shorter interval applies at once, not after the old one runs out.
+#[actix_web::test]
+async fn a_shorter_interval_checks_soon() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let mut c = config(&target.url);
+    c["interval_seconds"] = json!(3600);
+    let id = create(&s, c).await;
+    let now = Utc::now();
+    assert_eq!(run(&s, now).await, 1);
+
+    UptimeService::update(
+        &s.db.pool,
+        s.project_id,
+        id,
+        serde_json::from_value(json!({"config": {"interval_seconds": 60}})).unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(run(&s, now + Duration::seconds(61)).await, 1);
 }

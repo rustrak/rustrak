@@ -1378,10 +1378,10 @@ export const zProjectStatsSummary = z.object({
  * Per-project storage breakdown, one row per project (including empty ones).
  *
  * Counts are exact. `estimated_bytes` estimates the JSON payload length this
- * project holds across events, transactions, spans and logs: a sample of its
- * newest rows per table (spans, which have no ingest time, are sampled in no
- * particular order), scaled by the row count. It is exact for a project with
- * no more rows than the sample.
+ * project holds across events, transactions, spans, logs, uptime checks and
+ * cron check-ins: a sample of its newest rows per table (spans, which have no
+ * ingest time, are sampled in no particular order), scaled by the row count.
+ * It is exact for a project with no more rows than the sample.
  */
 export const zProjectStorage = z.object({
     cron_checkins_count: z.int(),
@@ -2744,6 +2744,23 @@ export const zUpdateRelease = z.object({
 });
 
 /**
+ * Why a check failed, Sentry's `CheckStatusReasonType`.
+ */
+export const zUptimeCheckReason = z.enum([
+    'timeout',
+    'dns_error',
+    'tls_error',
+    'connection_error',
+    'redirect_error',
+    'failure'
+]);
+
+/**
+ * The result of a check, as `UptimeCheckResponse.status` holds it.
+ */
+export const zUptimeCheckStatus = z.enum(['success', 'failure']);
+
+/**
  * One check, as the dashboard reads it: Sentry's uptime check entry.
  */
 export const zUptimeCheckResponse = z.object({
@@ -2752,9 +2769,9 @@ export const zUptimeCheckResponse = z.object({
     http_status_code: z.nullable(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
     id: z.uuid(),
     scheduled_at: z.iso.datetime({ offset: true }),
-    status: z.string(),
+    status: zUptimeCheckStatus,
     status_reason: z.nullable(z.string()),
-    status_reason_type: z.nullable(z.string()),
+    status_reason_type: z.nullable(zUptimeCheckReason),
     trace_id: z.string()
 });
 
@@ -5323,9 +5340,9 @@ export const zUptimeListChecksResponse = z.object({
         http_status_code: z.nullable(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
         id: z.uuid(),
         scheduled_at: z.iso.datetime({ offset: true }),
-        status: z.string(),
+        status: zUptimeCheckStatus,
         status_reason: z.nullable(z.string()),
-        status_reason_type: z.nullable(z.string()),
+        status_reason_type: z.nullable(zUptimeCheckReason),
         trace_id: z.string()
     })),
     page: z.int(),

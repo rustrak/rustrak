@@ -4,6 +4,12 @@ import { projectScope } from '@/shared/api/keys';
 import { orThrow } from '@/shared/api/query';
 import { api } from '@/shared/api/rustrak';
 
+/**
+ * The runner checks at most once a minute; asking every 30 s shows a check
+ * within half a minute of it running, while the page stays open.
+ */
+const REFRESH_MS = 30_000;
+
 export const uptimeQueries = {
   all: (projectId: number) => [...projectScope(projectId), 'uptime'] as const,
   list: (projectId: number) =>
@@ -11,6 +17,7 @@ export const uptimeQueries = {
       queryKey: [...uptimeQueries.all(projectId), 'list'],
       queryFn: ({ signal }) =>
         orThrow(api().uptime.list({ path: { project_id: projectId }, signal })),
+      refetchInterval: REFRESH_MS,
     }),
   /** One monitor: its detail and its checks. */
   monitor: (projectId: number, id: string) =>
@@ -25,6 +32,7 @@ export const uptimeQueries = {
             signal,
           }),
         ),
+      refetchInterval: REFRESH_MS,
     }),
   checks: (
     projectId: number,
@@ -41,5 +49,7 @@ export const uptimeQueries = {
             signal,
           }),
         ),
+      // Only the newest page gains rows; an older one stays as it is.
+      refetchInterval: (query.page ?? 1) === 1 ? REFRESH_MS : false,
     }),
 };

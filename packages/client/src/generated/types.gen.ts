@@ -2347,10 +2347,10 @@ export type ProjectStatsSummary = {
  * Per-project storage breakdown, one row per project (including empty ones).
  *
  * Counts are exact. `estimated_bytes` estimates the JSON payload length this
- * project holds across events, transactions, spans and logs: a sample of its
- * newest rows per table (spans, which have no ingest time, are sampled in no
- * particular order), scaled by the row count. It is exact for a project with
- * no more rows than the sample.
+ * project holds across events, transactions, spans, logs, uptime checks and
+ * cron check-ins: a sample of its newest rows per table (spans, which have no
+ * ingest time, are sampled in no particular order), scaled by the row count.
+ * It is exact for a project with no more rows than the sample.
  */
 export type ProjectStorage = {
     cron_checkins_count: number;
@@ -3815,6 +3815,11 @@ export type UpdateUserRole = {
 };
 
 /**
+ * Why a check failed, Sentry's `CheckStatusReasonType`.
+ */
+export type UptimeCheckReason = 'timeout' | 'dns_error' | 'tls_error' | 'connection_error' | 'redirect_error' | 'failure';
+
+/**
  * One check, as the dashboard reads it: Sentry's uptime check entry.
  */
 export type UptimeCheckResponse = {
@@ -3823,21 +3828,19 @@ export type UptimeCheckResponse = {
     http_status_code: number | null;
     id: string;
     scheduled_at: string;
-    /**
-     * `success` or `failure`.
-     */
-    status: string;
+    status: UptimeCheckStatus;
     status_reason: string | null;
-    /**
-     * `timeout`, `dns_error`, `tls_error`, `connection_error`,
-     * `redirect_error` or `failure`; null on success.
-     */
-    status_reason_type: string | null;
+    status_reason_type: UptimeCheckReason | null;
     /**
      * The trace of the `sentry-trace` header the request carried.
      */
     trace_id: string;
 };
+
+/**
+ * The result of a check, as `UptimeCheckResponse.status` holds it.
+ */
+export type UptimeCheckStatus = 'success' | 'failure';
 
 /**
  * A validated uptime check, every default filled in.
@@ -11149,6 +11152,10 @@ export type UptimeListErrors = {
      */
     401: ErrorResponse;
     /**
+     * Lacks the uptime permission
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -11186,6 +11193,10 @@ export type UptimeCreateErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Lacks the uptime permission
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */
@@ -11225,6 +11236,10 @@ export type UptimeDeleteErrors = {
      */
     401: ErrorResponse;
     /**
+     * Lacks the uptime permission
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -11262,6 +11277,10 @@ export type UptimeGetErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Lacks the uptime permission
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */
@@ -11304,6 +11323,10 @@ export type UptimeUpdateErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Lacks the uptime permission
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */
@@ -11352,6 +11375,10 @@ export type UptimeListChecksErrors = {
      */
     401: ErrorResponse;
     /**
+     * Lacks the uptime permission
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -11370,16 +11397,9 @@ export type UptimeListChecksResponses = {
             http_status_code: number | null;
             id: string;
             scheduled_at: string;
-            /**
-             * `success` or `failure`.
-             */
-            status: string;
+            status: UptimeCheckStatus;
             status_reason: string | null;
-            /**
-             * `timeout`, `dns_error`, `tls_error`, `connection_error`,
-             * `redirect_error` or `failure`; null on success.
-             */
-            status_reason_type: string | null;
+            status_reason_type: UptimeCheckReason | null;
             /**
              * The trace of the `sentry-trace` header the request carried.
              */

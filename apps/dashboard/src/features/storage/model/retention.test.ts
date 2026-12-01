@@ -236,7 +236,7 @@ describe('estimateSize', () => {
     source_maps: 0,
     plugin_rows: 0,
     uptime_checks: 0,
-      cron_checkins: 0,
+    cron_checkins: 0,
   };
 
   it('is not guessed before the figures to price it are in', () => {
@@ -264,7 +264,7 @@ describe('estimateBytes', () => {
           source_maps: 0,
           plugin_rows: 0,
           uptime_checks: 0,
-      cron_checkins: 0,
+          cron_checkins: 0,
         },
         projects,
       ),

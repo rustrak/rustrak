@@ -1062,12 +1062,15 @@ impl StorageService {
                 }
             }
 
+            // A run still in progress stays: its result would have nothing
+            // to update. The timeout sweep ends it first.
             if filter.include_crons {
                 loop {
                     let checkins = sqlx::query(
                         "DELETE FROM monitor_checkins WHERE id IN ( \
                              SELECT id FROM monitor_checkins \
-                             WHERE project_id = $1 AND date_added < $2 LIMIT $3)",
+                             WHERE project_id = $1 AND date_added < $2 \
+                             AND status <> 'in_progress' LIMIT $3)",
                     )
                     .bind(project_id)
                     .bind(cutoff)
@@ -1296,7 +1299,7 @@ impl StorageService {
                     WHERE u.created_at < $10
                       AND u.project_id IN (SELECT id FROM projects WHERE $11 IS NULL OR id = $12)),
                 (SELECT COUNT(*) FROM monitor_checkins c
-                    WHERE c.date_added < $13
+                    WHERE c.date_added < $13 AND c.status <> 'in_progress'
                       AND c.project_id IN (SELECT id FROM projects WHERE $14 IS NULL OR id = $15))
             "#,
         )

@@ -75,6 +75,12 @@ export function UptimeChecksTable({
                       ? 'checkStatus.failure'
                       : 'checkStatus.success',
                   )}
+                  {/* The reason column steps aside on a phone; it shows here. */}
+                  {check.status_reason ? (
+                    <span className="block max-w-48 truncate text-fg-subtle text-hint md:hidden">
+                      {check.status_reason}
+                    </span>
+                  ) : null}
                 </td>
                 <td className={cn(cell, 'text-fg-secondary tabular-nums')}>
                   {format.dateTime(new Date(check.created_at), 'precise')}
@@ -111,7 +117,8 @@ export function UptimeChecksTable({
           </tbody>
         </table>
       </div>
-      {page.total_pages > 1 ? (
+      {/* Past the last page too, or nothing would lead back. */}
+      {page.total_pages > 1 || currentPage > 1 ? (
         <div className="flex items-center justify-between gap-2 border-border-divider border-t px-5 pt-3">
           <Text variant="meta" tone="subtle">
             {t('pageOf', { page: currentPage, total: page.total_pages })}

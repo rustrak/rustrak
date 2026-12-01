@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { NetworkIcon } from '../icon/icon-catalog';
 import { EmptyState } from './empty-state';
 
 const meta = {
@@ -15,19 +14,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A page with nothing in it, with the generic icon and with its product's. */
+/** One page with nothing in it: the only state it has. */
 export const States: Story = {
   parameters: { layout: 'padded' },
-  render: (args) => (
-    <div className="flex gap-6">
-      <EmptyState {...args} />
-      <EmptyState
-        {...args}
-        icon={NetworkIcon}
-        title="No uptime monitors yet"
-      />
-    </div>
-  ),
 };
 
 /** It says what is missing and how to get it, as text a reader hears. */

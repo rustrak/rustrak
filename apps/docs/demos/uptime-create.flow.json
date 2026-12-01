@@ -10,8 +10,16 @@
       "tooltip": "Every URL Rustrak watches in this project, and whether it answers"
     },
     { "action": "wait", "for": { "role": "button", "name": "Create monitor" } },
-    { "action": "fill", "target": { "role": "textbox", "name": "Name" }, "value": "Basket" },
-    { "action": "fill", "target": { "role": "textbox", "name": "URL" }, "value": "https://shop.linden.example/basket" },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "Name" },
+      "value": "Basket"
+    },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "URL" },
+      "value": "https://shop.linden.example/basket"
+    },
     {
       "action": "click",
       "target": { "role": "spinbutton", "name": "Down after" },

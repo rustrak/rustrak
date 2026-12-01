@@ -16,12 +16,28 @@
       "tooltip": "Every check, newest first. A failed one says why: an error status or a timeout",
       "zoom": 1.6
     },
-    { "action": "click", "target": { "role": "link", "name": "Issues" }, "hotspot": false },
     {
       "action": "click",
-      "target": { "role": "link", "name": "Downtime detected for https://shop.linden.example/checkout", "exact": false },
+      "target": { "role": "link", "name": "Issues" },
+      "hotspot": false
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "name": "Downtime detected for https://shop.linden.example/checkout",
+        "exact": false
+      },
       "tooltip": "The outage opened one issue, so your alerts fire. It resolves once the URL answers again"
     },
-    { "action": "wait", "for": { "role": "heading", "name": "Downtime detected", "exact": false, "nth": 0 } }
+    {
+      "action": "wait",
+      "for": {
+        "role": "heading",
+        "name": "Downtime detected",
+        "exact": false,
+        "nth": 0
+      }
+    }
   ]
 }

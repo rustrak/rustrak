@@ -11,6 +11,10 @@ CREATE TABLE uptime_monitors (
     status          VARCHAR(16) NOT NULL DEFAULT 'active',
     -- ok | failed (incident open)
     uptime_status   VARCHAR(16) NOT NULL DEFAULT 'ok',
+    -- Checks in a row with the latest result, for the thresholds: kept on
+    -- the monitor so storage retention never shortens a streak.
+    consecutive_failures  INTEGER NOT NULL DEFAULT 0,
+    consecutive_successes INTEGER NOT NULL DEFAULT 0,
     next_check_at   TEXT,
     last_checked_at TEXT,
     created_at      TEXT NOT NULL DEFAULT (datetime('now'))

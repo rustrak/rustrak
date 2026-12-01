@@ -352,6 +352,8 @@ impl Modify for SecurityAddon {
         crate::models::monitor::MonitorResponse,
         crate::models::uptime::UptimeMonitorResponse,
         crate::models::uptime::UptimeCheckResponse,
+        crate::models::uptime::UptimeCheckStatus,
+        crate::models::uptime::UptimeCheckReason,
         crate::models::uptime::UptimeConfig,
         crate::models::uptime::UptimeConfigInput,
         crate::models::uptime::UptimeMethod,

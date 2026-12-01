@@ -14382,6 +14382,16 @@
               }
             }
           },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -14458,6 +14468,16 @@
               }
             }
           },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -14518,6 +14538,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -14612,6 +14642,16 @@
               }
             }
           },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not found",
             "content": {
@@ -14663,6 +14703,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -14798,8 +14848,7 @@
                             "format": "date-time"
                           },
                           "status": {
-                            "type": "string",
-                            "description": "`success` or `failure`."
+                            "$ref": "#/components/schemas/UptimeCheckStatus"
                           },
                           "status_reason": {
                             "type": [
@@ -14808,11 +14857,15 @@
                             ]
                           },
                           "status_reason_type": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error` or `failure`; null on success."
+                            "oneOf": [
+                              {
+                                "$ref": "#/components/schemas/UptimeCheckReason",
+                                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error` or `failure`; null on success."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "trace_id": {
                             "type": "string",
@@ -14844,6 +14897,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17625,7 +17688,7 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans and logs: a sample of its\nnewest rows per table (spans, which have no ingest time, are sampled in no\nparticular order), scaled by the row count. It is exact for a project with\nno more rows than the sample.",
+                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
                     "required": [
                       "project_id",
                       "project_name",
@@ -25075,7 +25138,7 @@
       },
       "ProjectStorage": {
         "type": "object",
-        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans and logs: a sample of its\nnewest rows per table (spans, which have no ingest time, are sampled in no\nparticular order), scaled by the row count. It is exact for a project with\nno more rows than the sample.",
+        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
         "required": [
           "project_id",
           "project_name",
@@ -28530,6 +28593,18 @@
           }
         }
       },
+      "UptimeCheckReason": {
+        "type": "string",
+        "description": "Why a check failed, Sentry's `CheckStatusReasonType`.",
+        "enum": [
+          "timeout",
+          "dns_error",
+          "tls_error",
+          "connection_error",
+          "redirect_error",
+          "failure"
+        ]
+      },
       "UptimeCheckResponse": {
         "type": "object",
         "description": "One check, as the dashboard reads it: Sentry's uptime check entry.",
@@ -28572,8 +28647,7 @@
             "format": "date-time"
           },
           "status": {
-            "type": "string",
-            "description": "`success` or `failure`."
+            "$ref": "#/components/schemas/UptimeCheckStatus"
           },
           "status_reason": {
             "type": [
@@ -28582,17 +28656,29 @@
             ]
           },
           "status_reason_type": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error` or `failure`; null on success."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UptimeCheckReason",
+                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error` or `failure`; null on success."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "trace_id": {
             "type": "string",
             "description": "The trace of the `sentry-trace` header the request carried."
           }
         }
+      },
+      "UptimeCheckStatus": {
+        "type": "string",
+        "description": "The result of a check, as `UptimeCheckResponse.status` holds it.",
+        "enum": [
+          "success",
+          "failure"
+        ]
       },
       "UptimeConfig": {
         "type": "object",

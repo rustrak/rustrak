@@ -3197,7 +3197,7 @@
       "source-maps": "用于显示可读堆栈的 Source Map 和调试文件。",
       "alert-rules": "满足条件时通过 Slack、Webhook 或邮件发送通知的规则。",
       "monitors": "Cron 监控及其签到。",
-      "uptime": "可用性监控",
+      "uptime": "可用性监控及其检查。创建和编辑后，服务器会请求你输入的任意 URL",
       "project": "项目名称、平台、数据和产品。删除操作将永久移除项目及其数据。",
       "client-keys": "应用用于发送事件的 SDK 密钥（DSN）。编辑权限可轮换或禁用密钥。",
       "project-members": "项目成员及其角色。编辑权限可在此项目中分配和移除角色。",
