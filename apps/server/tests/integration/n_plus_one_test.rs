@@ -340,10 +340,10 @@ async fn an_occurrence_does_not_count_against_the_event_quota() {
 
     // Held in the spool, the occurrence is not among the pending events
     // the ingest check adds to the counters.
-    let slot = std::sync::Arc::clone(&s.state.processors.processing_slot);
-    let paused = slot
-        .clone()
-        .try_acquire_many_owned(slot.available_permits() as u32)
+    // The digest's one commit permit, waited for while it still holds it.
+    let paused = std::sync::Arc::clone(&s.state.processors.processing_slot)
+        .acquire_owned()
+        .await
         .unwrap();
     hand_over(&s, &transaction("PostsController#index", 6)).await;
     assert!(crate::common::has_files(s._ingest.path()));
@@ -430,13 +430,18 @@ async fn an_issue_stores_at_most_its_hourly_share_of_occurrences() {
         ..NPlusOneConfig::default()
     })
     .await;
+    let hour = || Utc::now().timestamp() / 3600;
+    let started = hour();
     for _ in 0..4 {
         send(&s, &new_id(), &transaction("PostsController#index", 6)).await;
     }
     wait_for_digest(&s).await;
     let rows = wait_for_events(&s, 2).await;
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].digested_event_count, 2);
+    // Sent across the turn of an hour, each hour rightly stores its share.
+    if hour() == started {
+        assert_eq!(rows[0].digested_event_count, 2);
+    }
     let transactions: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM transactions WHERE project_id = $1")
             .bind(s.project.id)
@@ -465,9 +470,21 @@ async fn a_full_spool_leaves_the_hours_occurrences_to_later_transactions() {
     hand_over(&s, &transaction("PostsController#index", 6)).await;
     pending.remove(s.project.id, waiting);
 
-    send(&s, &new_id(), &transaction("PostsController#index", 6)).await;
+    let later = new_id();
+    send(&s, &later, &transaction("PostsController#index", 6)).await;
     let rows = wait_for_events(&s, 1).await;
     assert_eq!(rows[0].digested_event_count, 1);
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM events WHERE issue_id = $1")
+        .bind(rows[0].id)
+        .fetch_one(&s.db.pool)
+        .await
+        .unwrap();
+    let data = crate::common::stored_json(&s.db.pool, "events", id).await;
+    assert_eq!(
+        data["occurrence"]["evidence"]["transaction_event_id"],
+        json!(later),
+        "the later transaction's occurrence"
+    );
 }
 
 async fn rule(s: &Setup, alert_type: AlertType, conditions: Value) {
