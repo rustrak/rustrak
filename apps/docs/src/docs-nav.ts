@@ -72,6 +72,7 @@ export const TABS: NavTab[] = [
         title: 'Organization',
         items: [
           item('usage/team', 'Team & access'),
+          item('usage/two-factor', 'Two-factor authentication'),
           item('usage/roles', 'Roles & permissions'),
           item('usage/tokens', 'API tokens'),
           item('usage/storage', 'Storage'),

@@ -1,0 +1,50 @@
+---
+description: "Turn on two-factor sign-in in Rustrak with an authenticator app, keep recovery codes, and reset it for a member who lost their device."
+---
+
+# Two-factor authentication
+
+With two-factor sign-in on, a password alone no longer signs you in: Rustrak also asks for the six-digit code your authenticator app shows. Any app that reads a QR code works, such as 1Password, Google Authenticator or Authy.
+
+It applies to password sign-in only. Single sign-on leaves the second factor to your identity provider, so turn it on there for [SSO](/configuration/sso) accounts.
+
+## Turn it on
+
+1. Go to **Settings → Profile** and click **Turn on two-factor**.
+2. Enter your password.
+3. Scan the QR code with your app, or type the key shown under it.
+4. Enter the code the app shows and click **Verify and turn on**.
+5. Save the ten **recovery codes**: copy them or download them as a text file. Rustrak shows them this once.
+
+## Sign in
+
+After your password, Rustrak asks for the code from your app. Each code works once, so if one was just used, wait for the next. The step stays open for five minutes; after that, enter your password again.
+
+Lost your device? Enter one of your recovery codes instead. Each one works once, and the profile counts how many are left. **Recovery codes** there gives you ten new ones and stops the old ones.
+
+Rustrak accepts five codes per account every fifteen minutes and then answers `429` with `Retry-After`.
+
+## Turn it off
+
+In **Settings → Profile**, click **Turn off** and enter your password.
+
+## Reset it for someone
+
+When a member has lost both their device and their recovery codes, anyone with the **Users** permission with **Edit** can open the **Actions** menu next to them in **Settings → Members** and pick **Reset two-factor**. Their sessions end, and they sign in with their password alone until they turn it on again. Only an owner can reset an owner, and nobody resets their own: use **Turn off**.
+
+## API
+
+```bash
+# Is it on for me, and how many recovery codes are left?
+curl -b cookies.txt https://rustrak.example.com/auth/me/two-factor
+
+# A password login for such an account answers 202; send the code next
+curl -b cookies.txt -c cookies.txt -X POST https://rustrak.example.com/auth/login/two-factor \
+  -H "Content-Type: application/json" -d '{"code": "123456"}'
+
+# Reset it for user 2 (needs users:update)
+curl -X DELETE https://rustrak.example.com/api/team/2/two-factor \
+  -H "Authorization: Bearer $RUSTRAK_TOKEN"
+```
+
+The rest is in the [API reference](/api-reference).
