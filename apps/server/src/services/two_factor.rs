@@ -212,6 +212,7 @@ impl TwoFactorService {
         step: i64,
     ) -> AppResult<Vec<String>> {
         let mut tx = pool.begin().await?;
+        Self::lock_user(&mut tx, user_id).await?;
         let inserted = sqlx::query(
             "INSERT INTO user_totp (user_id, secret, last_step, enabled_at) VALUES ($1, $2, $3, $4)
              ON CONFLICT (user_id) DO NOTHING",
@@ -235,9 +236,28 @@ impl TwoFactorService {
     /// New recovery codes in place of the old ones, used or not.
     pub async fn regenerate_recovery_codes(pool: &DbPool, user_id: i32) -> AppResult<Vec<String>> {
         let mut tx = pool.begin().await?;
+        Self::lock_user(&mut tx, user_id).await?;
         let codes = Self::replace_codes(&mut tx, user_id).await?;
         tx.commit().await?;
         Ok(codes)
+    }
+
+    /// Queues writers to one user's two-factor state on PostgreSQL, where two
+    /// overlapping regenerations would otherwise each delete only the codes
+    /// committed before them and both sets would stay valid. SQLite runs one
+    /// writer at a time already.
+    async fn lock_user(
+        tx: &mut sqlx::Transaction<'_, crate::db::Db>,
+        user_id: i32,
+    ) -> AppResult<()> {
+        #[cfg(feature = "postgres")]
+        sqlx::query("SELECT id FROM users WHERE id = $1 FOR UPDATE")
+            .bind(user_id)
+            .execute(&mut **tx)
+            .await?;
+        #[cfg(not(feature = "postgres"))]
+        let _ = (tx, user_id);
+        Ok(())
     }
 
     async fn replace_codes(
@@ -265,15 +285,38 @@ impl TwoFactorService {
     /// when it was not on.
     pub async fn disable(pool: &DbPool, user_id: i32) -> AppResult<bool> {
         let mut tx = pool.begin().await?;
+        let disabled = Self::disable_in(&mut tx, user_id).await?;
+        tx.commit().await?;
+        Ok(disabled)
+    }
+
+    /// An admin's reset: turns it off and ends the user's sessions in one
+    /// transaction, so a failure leaves both as they were and a retry does
+    /// both again. `false`, with nothing changed, when it was not on.
+    pub async fn reset(pool: &DbPool, user_id: i32) -> AppResult<bool> {
+        let mut tx = pool.begin().await?;
+        if !Self::disable_in(&mut tx, user_id).await? {
+            return Ok(false);
+        }
+        // Whoever made the reset necessary may hold a session.
+        crate::services::AuthSessionService::revoke_user_sessions(&mut *tx, user_id).await?;
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    async fn disable_in(
+        tx: &mut sqlx::Transaction<'_, crate::db::Db>,
+        user_id: i32,
+    ) -> AppResult<bool> {
+        Self::lock_user(tx, user_id).await?;
         let deleted = sqlx::query("DELETE FROM user_totp WHERE user_id = $1")
             .bind(user_id)
-            .execute(&mut *tx)
+            .execute(&mut **tx)
             .await?;
         sqlx::query("DELETE FROM user_recovery_codes WHERE user_id = $1")
             .bind(user_id)
-            .execute(&mut *tx)
+            .execute(&mut **tx)
             .await?;
-        tx.commit().await?;
         Ok(deleted.rows_affected() > 0)
     }
 
@@ -295,22 +338,25 @@ impl TwoFactorService {
                 .bind(user_id)
                 .fetch_optional(pool)
                 .await?;
-        let Some((secret, last_step)) = row else {
+        let Some((secret_text, last_step)) = row else {
             return Ok(false);
         };
-        let secret = base32_decode(&secret)
+        let secret = base32_decode(&secret_text)
             .ok_or_else(|| AppError::Internal("Stored TOTP secret is not base32".to_string()))?;
         let Some(step) = matching_step(&secret, code, step_at(Utc::now().timestamp()), last_step)
         else {
             return Ok(false);
         };
-        // Only the request that moves `last_step` forward wins a race.
+        // Only the request that moves `last_step` forward wins a race, and
+        // only on the secret the code was checked against: one turned off
+        // and on again in between is another authenticator.
         let updated = sqlx::query(
             "UPDATE user_totp SET last_step = $1
-             WHERE user_id = $2 AND (last_step IS NULL OR last_step < $1)",
+             WHERE user_id = $2 AND secret = $3 AND (last_step IS NULL OR last_step < $1)",
         )
         .bind(step)
         .bind(user_id)
+        .bind(&secret_text)
         .execute(pool)
         .await?;
         Ok(updated.rows_affected() == 1)

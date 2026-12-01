@@ -488,3 +488,41 @@ async fn a_setup_belongs_to_the_user_who_started_it() {
     .await;
     assert_eq!(resp.status(), 404);
 }
+
+/// A pending sign-in holds no `user_id`, so revoking sessions on a new
+/// password cannot reach it: it ends because the password it was started with
+/// is not the account's any more, and spends no code doing so.
+#[actix_web::test]
+async fn a_new_password_ends_a_pending_sign_in() {
+    let db = TestDb::new().await;
+    let kai = seed_user(&db.pool, "kai@x.com", UserRole::Member).await;
+    let app = crate::common::app(&db.pool).await;
+    let cookie = login(&app, "kai@x.com").await;
+    let (_, codes, _) = enable(&app, &cookie).await;
+
+    let (status, pending, _) = password_step(&app, "kai@x.com").await;
+    assert_eq!(status, 202);
+
+    let kai = rustrak::services::UsersService::get_by_id(&db.pool, kai.id)
+        .await
+        .unwrap()
+        .unwrap();
+    rustrak::services::UsersService::change_password(&db.pool, kai, "password123", "new-one")
+        .await
+        .unwrap();
+
+    let resp = post(
+        &app,
+        "/auth/login/two-factor",
+        pending.as_ref(),
+        json!({ "code": codes[0] }),
+    )
+    .await;
+    assert_eq!(resp.status(), 401);
+    let left: (i64,) =
+        sqlx::query_as("SELECT COUNT(*) FROM user_recovery_codes WHERE used_at IS NULL")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(left.0, 10, "no code spent");
+}

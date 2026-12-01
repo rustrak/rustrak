@@ -532,8 +532,8 @@
       "resendSent": "Correo de invitación reenviado",
       "resendSentHint": "Un nuevo correo de invitación va en camino a {email}.",
       "resendFailed": "No se pudo reenviar el correo de invitación",
-      "twoFactorReset": "Dos pasos restablecida",
-      "twoFactorResetFailed": "No se pudo restablecer dos pasos"
+      "twoFactorReset": "Autenticación en dos pasos restablecida",
+      "twoFactorResetFailed": "No se pudo restablecer la autenticación en dos pasos"
     },
     "member": {
       "updatedDescription": "{email} ahora es {role}."
@@ -596,7 +596,7 @@
       "lastLogin": "Último inicio de sesión",
       "never": "Nunca",
       "changeRole": "Cambiar rol",
-      "twoFactor": "Dos pasos activada"
+      "twoFactor": "Autenticación en dos pasos activada"
     },
     "membersList": {
       "empty": "Aún no hay miembros en el equipo",
@@ -612,9 +612,9 @@
       "member": "Miembro"
     },
     "resetTwoFactor": {
-      "title": "¿Restablecer dos pasos de {email}?",
+      "title": "¿Restablecer la autenticación en dos pasos de {email}?",
       "description": "Iniciará sesión solo con su contraseña y podrá activarla de nuevo. Sus sesiones terminan.",
-      "confirm": "Restablecer dos pasos"
+      "confirm": "Restablecer la autenticación en dos pasos"
     }
   },
   "projects": {
@@ -2365,7 +2365,7 @@
         "title": "Autenticación en dos pasos",
         "description": "Desactivada. Pide un código de una aplicación de autenticación al iniciar sesión.",
         "since": "Activada desde el {date} · {count, plural, =1 {queda # código de recuperación} other {quedan # códigos de recuperación}}",
-        "enable": "Activar dos pasos",
+        "enable": "Activar la autenticación en dos pasos",
         "passwordDescription": "Confirma tu contraseña para continuar.",
         "continue": "Continuar",
         "scanTitle": "Escanea el código QR",

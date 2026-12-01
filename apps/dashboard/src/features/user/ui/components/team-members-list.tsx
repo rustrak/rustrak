@@ -38,9 +38,10 @@ const userRoleLabel = (role: UserRole) =>
 /**
  * The instance's people, one row each.
  *
- * "Locked" is the member the reader is, and the primary account. Neither can
- * have their role changed or be removed, so their row has no menu at all
- * rather than a menu of actions that silently fail.
+ * "Locked" is the member the reader is: nobody changes their own access
+ * here. The primary account keeps its role and cannot be removed, so its menu
+ * offers only what is left, a two-factor reset; a row with nothing to offer
+ * has no menu at all rather than one of actions that silently fail.
  */
 export function TeamMembersList({
   members,
@@ -115,7 +116,7 @@ export function TeamMembersList({
 
   const actionsFor = (member: TeamMemberResponse) => {
     return [
-      ...(isOwner
+      ...(isOwner && !member.is_primary
         ? [
             {
               id: 'role',
@@ -146,7 +147,9 @@ export function TeamMembersList({
             },
           ]
         : []),
-      ...(canDelete && (isOwner || member.role !== 'admin')
+      ...(canDelete &&
+      !member.is_primary &&
+      (isOwner || member.role !== 'admin')
         ? [
             {
               id: 'remove',
@@ -176,8 +179,9 @@ export function TeamMembersList({
         members.map((member) => {
           const isSelf = member.id === currentUserId;
           const actions = actionsFor(member);
-          const locked =
-            isSelf || member.is_primary === true || actions.length === 0;
+          // The primary account keeps its role and cannot be removed, but
+          // another owner can still reset its two-factor sign-in.
+          const locked = isSelf || actions.length === 0;
           return (
             <SettingsListItem
               key={member.id}

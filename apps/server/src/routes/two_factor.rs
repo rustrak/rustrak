@@ -9,6 +9,7 @@ use actix_session::Session;
 use actix_web::{web, HttpResponse};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::auth::{self, ApiActor, AuthenticatedUser};
 use crate::db::DbPool;
@@ -43,6 +44,14 @@ struct PendingSetup {
 struct PendingSignIn {
     user_id: i32,
     expires_at: i64,
+    /// SHA-256 of the password hash the password was checked against. The
+    /// session holds no `user_id` yet, so revoking the user's sessions on a
+    /// new password cannot reach it; a changed hash ends it instead.
+    password: String,
+}
+
+fn password_fingerprint(user: &User) -> String {
+    hex::encode(Sha256::digest(user.password_hash.as_bytes()))
 }
 
 /// The answer to a correct password for an account with two-factor sign-in.
@@ -97,15 +106,16 @@ pub struct RecoveryCodesResponse {
 
 /// Opens the code step for `user_id`, under a fresh session id. Whoever was
 /// signed in in this browser before is signed out.
-pub(crate) fn start_pending_sign_in(session: &Session, user_id: i32) -> AppResult<()> {
+pub(crate) fn start_pending_sign_in(session: &Session, user: &User) -> AppResult<()> {
     session.remove(auth::session::SESSION_USER_ID_KEY);
     session.renew();
     session
         .insert(
             PENDING_KEY,
             PendingSignIn {
-                user_id,
+                user_id: user.id,
                 expires_at: Utc::now().timestamp() + PENDING_TTL_SECONDS,
+                password: password_fingerprint(user),
             },
         )
         .map_err(|e| AppError::Internal(format!("Failed to store pending sign-in: {e}")))
@@ -173,14 +183,21 @@ pub async fn complete_sign_in(
         .attempt(pending.user_id)
         .map_err(AppError::TooManyRequests)?;
 
-    if !TwoFactorService::verify(pool.get_ref(), pending.user_id, &body.code).await? {
-        return Err(incorrect_code());
-    }
-
+    // Before the code, so a code is not spent on a sign-in that cannot end.
     let user = UsersService::get_by_id(pool.get_ref(), pending.user_id)
         .await?
         .ok_or_else(|| AppError::Unauthorized("User not found".to_string()))?;
     user.ensure_active()?;
+    if password_fingerprint(&user) != pending.password {
+        session.remove(PENDING_KEY);
+        return Err(AppError::Unauthorized(
+            "The password changed; enter the new one".to_string(),
+        ));
+    }
+
+    if !TwoFactorService::verify(pool.get_ref(), pending.user_id, &body.code).await? {
+        return Err(incorrect_code());
+    }
 
     session.remove(PENDING_KEY);
     UsersService::update_last_login(pool.get_ref(), user.id).await?;
@@ -417,13 +434,11 @@ pub async fn reset_for_user(
             "Only an owner can reset an owner's two-factor sign-in".to_string(),
         ));
     }
-    if !TwoFactorService::disable(pool.get_ref(), user_id).await? {
+    if !TwoFactorService::reset(pool.get_ref(), user_id).await? {
         return Err(AppError::NotFound(
             "Two-factor sign-in is off for this user".to_string(),
         ));
     }
-    // Whoever made the reset necessary may hold a session.
-    crate::services::AuthSessionService::revoke_user_sessions(pool.get_ref(), user_id).await?;
     Ok(HttpResponse::NoContent().finish())
 }
 

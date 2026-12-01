@@ -9,6 +9,7 @@ import {
   DialogHeader,
   SelectedIcon,
   SettingRow,
+  Skeleton,
   Text,
 } from '@rustrak/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -22,6 +23,7 @@ import { userQueries } from '@/features/user/api/queries';
 import type { ApiError } from '@/shared/api/query';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import { revalidateLogic, useAppForm } from '@/shared/ui/components/app-form';
+import { QueryState } from '@/shared/ui/components/query-state';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 
 type SettingsTranslator = ReturnType<typeof useTranslations<'settings'>>;
@@ -449,13 +451,11 @@ export function TwoFactorSettings() {
   const format = useFormatter();
   const status = useQuery(userQueries.twoFactor());
   const data = status.data;
-  const enabled = data?.enabled === true;
 
+  // Nothing until the state is known: "Off" while loading would be a claim.
   const description = !data
-    ? status.isError
-      ? t('account.twoFactor.loadFailed')
-      : t('account.twoFactor.description')
-    : enabled
+    ? undefined
+    : data.enabled
       ? t('account.twoFactor.since', {
           date: data.enabled_at
             ? format.dateTime(new Date(data.enabled_at), 'date')
@@ -466,27 +466,33 @@ export function TwoFactorSettings() {
 
   return (
     <SettingRow title={t('account.twoFactor.title')} description={description}>
-      {data && (
-        <div className="flex flex-wrap items-center gap-2">
-          {enabled && (
-            <>
-              <PasswordActionDialog
-                action="regenerate"
-                label={t('account.twoFactor.regenerate')}
-                description={t('account.twoFactor.regenerateDescription')}
-              />
-              <PasswordActionDialog
-                action="disable"
-                danger
-                label={t('account.twoFactor.disable')}
-                title={t('account.twoFactor.disableTitle')}
-                description={t('account.twoFactor.disableDescription')}
-              />
-            </>
-          )}
-          <EnableDialog showTrigger={!enabled} />
-        </div>
-      )}
+      <QueryState
+        query={status}
+        placeholder={<Skeleton className="h-8 w-36" />}
+        title={t('account.twoFactor.loadFailed')}
+      >
+        {({ enabled }) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {enabled && (
+              <>
+                <PasswordActionDialog
+                  action="regenerate"
+                  label={t('account.twoFactor.regenerate')}
+                  description={t('account.twoFactor.regenerateDescription')}
+                />
+                <PasswordActionDialog
+                  action="disable"
+                  danger
+                  label={t('account.twoFactor.disable')}
+                  title={t('account.twoFactor.disableTitle')}
+                  description={t('account.twoFactor.disableDescription')}
+                />
+              </>
+            )}
+            <EnableDialog showTrigger={!enabled} />
+          </div>
+        )}
+      </QueryState>
     </SettingRow>
   );
 }

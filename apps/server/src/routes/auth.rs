@@ -300,7 +300,7 @@ pub async fn login(
     // With two-factor sign-in on, the password only opens the second step:
     // the session holds a pending sign-in, never the user id.
     if crate::services::TwoFactorService::is_enabled(pool.get_ref(), user.id).await? {
-        super::two_factor::start_pending_sign_in(&session, user.id)?;
+        super::two_factor::start_pending_sign_in(&session, &user)?;
         return Ok(
             HttpResponse::Accepted().json(super::two_factor::TwoFactorChallengeResponse {
                 two_factor_required: true,

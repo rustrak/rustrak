@@ -532,8 +532,8 @@
       "resendSent": "E-mail de invitație retrimis",
       "resendSentHint": "Un nou e-mail de invitație pleacă către {email}.",
       "resendFailed": "Retrimitera e-mailului de invitație a eșuat",
-      "twoFactorReset": "Doi pași resetată",
-      "twoFactorResetFailed": "Nu s-a putut reseta doi pași"
+      "twoFactorReset": "Autentificarea în doi pași a fost resetată",
+      "twoFactorResetFailed": "Nu s-a putut reseta autentificarea în doi pași"
     },
     "member": {
       "updatedDescription": "{email} are acum rolul {role}."
@@ -596,7 +596,7 @@
       "lastLogin": "Ultima autentificare",
       "never": "Niciodată",
       "changeRole": "Schimbă rolul",
-      "twoFactor": "Doi pași activată"
+      "twoFactor": "Autentificare în doi pași activată"
     },
     "membersList": {
       "empty": "Încă nu există membri în echipă",
@@ -612,9 +612,9 @@
       "member": "Membru"
     },
     "resetTwoFactor": {
-      "title": "Resetezi doi pași pentru {email}?",
+      "title": "Resetezi autentificarea în doi pași pentru {email}?",
       "description": "Se va conecta doar cu parola și o poate reactiva. Sesiunile sale se încheie.",
-      "confirm": "Resetează doi pași"
+      "confirm": "Resetează autentificarea în doi pași"
     }
   },
   "projects": {
@@ -2365,7 +2365,7 @@
         "title": "Autentificare în doi pași",
         "description": "Dezactivată. Cere un cod dintr-o aplicație de autentificare la conectare.",
         "since": "Activată din {date} · {count, plural, one {# cod de recuperare rămas} few {# coduri de recuperare rămase} other {# de coduri de recuperare rămase}}",
-        "enable": "Activează doi pași",
+        "enable": "Activează autentificarea în doi pași",
         "passwordDescription": "Confirmă parola pentru a continua.",
         "continue": "Continuă",
         "scanTitle": "Scanează codul QR",
