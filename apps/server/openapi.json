@@ -17844,7 +17844,7 @@
             }
           },
           "400": {
-            "description": "An expiry that is not in the future",
+            "description": "An expiry that is not in the future, or a permission its resource does not support",
             "content": {
               "application/json": {
                 "schema": {
@@ -18108,7 +18108,7 @@
             }
           },
           "400": {
-            "description": "Unknown role, or personal permissions with no project",
+            "description": "Unknown role, personal permissions with no project, or one its resource does not support",
             "content": {
               "application/json": {
                 "schema": {

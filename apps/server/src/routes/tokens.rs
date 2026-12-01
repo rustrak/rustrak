@@ -63,7 +63,7 @@ pub async fn list_tokens(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<
     request_body = CreateAuthToken,
     responses(
         (status = 201, description = "Token created (full token shown once)", body = AuthTokenCreatedResponse),
-        (status = 400, description = "An expiry that is not in the future", body = crate::error::ErrorResponse),
+        (status = 400, description = "An expiry that is not in the future, or a permission its resource does not support", body = crate::error::ErrorResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
         (status = 403, description = "Called with a token, missing api-tokens:create, or a permission the caller lacks", body = crate::error::ErrorResponse),
     ),
@@ -84,6 +84,9 @@ pub async fn create_token(
         ));
     }
     actor.require(Resource::ApiTokens, Action::Create, None)?;
+    if let Some(permissions) = &body.permissions {
+        crate::services::role::check_supported(permissions)?;
+    }
     let lacking = body
         .permissions
         .iter()
