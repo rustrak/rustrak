@@ -379,7 +379,8 @@ struct Step<'a> {
     /// The interned (op, shape-or-description) key two equivalent spans
     /// share; `None` for a span that can be equivalent to nothing.
     key: Option<u32>,
-    /// The interned shape of a query, for the plain N+1 pass.
+    /// The interned shape of a query, whatever its op: Sentry's span hash is
+    /// of the description alone.
     shape: Option<u32>,
     /// A query whose description is complete (not cut with `...`).
     complete: bool,
@@ -391,6 +392,7 @@ struct Step<'a> {
 struct Walk<'a> {
     trace: &'a Trace,
     steps: Vec<Step<'a>>,
+    /// The interned texts: query shapes, and the cycle pass's keys.
     shapes: Vec<String>,
     /// Span id to its parent's id, the root's children included. `None` when
     /// the first span of that id has no parent.
@@ -420,12 +422,13 @@ impl<'a> Walk<'a> {
             let db = is_query_op(&span.op) && !span.redis;
             let connection =
                 span.op.starts_with("db") && CONNECTION_DESCRIPTIONS.contains(&description);
-            let shape = (db && !connection && !description.is_empty())
-                .then(|| intern(format!("{}\u{0}{}", span.op, shape_of(span))));
+            let shape_text = (db && !connection && !description.is_empty()).then(|| shape_of(span));
+            let shape = shape_text.clone().map(&mut intern);
             let key = if span.op.is_empty() {
                 None
             } else if span.op.starts_with("db") {
-                Some(shape.unwrap_or_else(|| intern(format!("{}\u{0}{description}", span.op))))
+                let text = shape_text.as_deref().unwrap_or(description);
+                Some(intern(format!("{}\u{0}{text}", span.op)))
             } else if span.op == "default" {
                 Some(intern(format!("default\u{0}{description}")))
             } else if let Some(keys) = &span.cache_key {
@@ -464,11 +467,9 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// A shape as reported, without the op it was keyed with.
+    /// The text of the shape `id`.
     fn shape(&self, id: u32) -> &str {
-        let text = &self.shapes[id as usize];
-        text.split_once('\u{0}')
-            .map_or(text.as_str(), |(_, shape)| shape)
+        &self.shapes[id as usize]
     }
 
     /// The parent span's op and hash, the first half of a fingerprint. The

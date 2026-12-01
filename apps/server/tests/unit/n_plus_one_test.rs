@@ -196,6 +196,25 @@ fn repeats_that_take_the_threshold_exactly_are_an_n_plus_one() {
 }
 
 #[test]
+fn a_query_is_the_same_whatever_its_op() {
+    // Sentry's span hash is of the description alone: the same query under
+    // another op is not the query that came before a run of repeats.
+    let mut spans = Spans::with_view();
+    spans.add(VIEW, "db.sql.query", &author(0), 4.0);
+    (1..=6).for_each(|i| {
+        spans.query(&author(i), 12.0);
+    });
+    assert_eq!(spans.detect(), vec![]);
+
+    let mut spans = Spans::with_view();
+    spans.add(VIEW, "db.sql.query", POSTS, 4.0);
+    (1..=6).for_each(|i| {
+        spans.query(&author(i), 12.0);
+    });
+    assert_eq!(spans.detect().len(), 1, "another query, whatever its op");
+}
+
+#[test]
 fn a_span_without_a_start_adds_no_time() {
     let mut spans = Spans::with_view();
     for id in 1..=3 {
