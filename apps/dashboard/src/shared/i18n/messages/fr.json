@@ -1622,7 +1622,7 @@
       "description": "Cette action supprimera définitivement ce jeton. Les services qui l’utilisent perdront immédiatement l’accès. Elle est irréversible.",
       "cancel": "Annuler",
       "confirm": "Supprimer",
-      "cascade": "{count, plural, one {Il révoque aussi le jeton qu’il a créé.} other {Il révoque aussi les # jetons qu’il a créés, et les leurs.}}"
+      "cascade": "{count, plural, one {Il révoque aussi le jeton créé à partir de lui.} other {Il révoque aussi les # jetons créés à partir de lui, directement ou par d’autres.}}"
     },
     "scope": {
       "allPermissions": "Toutes les permissions du compte",

@@ -22,6 +22,9 @@ pub struct AuthToken {
     pub all_permissions: bool,
     /// The token that created it, if a token did.
     pub parent_token_id: Option<i32>,
+    /// How many tokens up its chain goes: 0 for one created from a session.
+    #[serde(skip)]
+    pub depth: i32,
     pub all_projects: bool,
     #[sqlx(skip)]
     pub permissions: Vec<Permission>,

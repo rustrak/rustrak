@@ -384,11 +384,27 @@ async fn revoking_a_token_revokes_the_tokens_it_created() {
     assert_eq!(status(&app, "/api/tokens", &owner).await, 200);
 }
 
+/// A chain of tokens is bounded, so revoking its root always cascades:
+/// SQLite stops a cascade 1000 levels down and rolls the revocation back.
+#[actix_web::test]
+async fn a_chain_of_minted_tokens_stops_at_sixteen() {
+    let db = TestDb::new().await;
+    let (_, mut token) = owner_token(&db.pool).await;
+    let app = crate::common::app(&db.pool).await;
+    for _ in 0..16 {
+        let (code, body) = mint(&app, &token, json!({})).await;
+        assert_eq!(code, 201, "{body}");
+        token = body["token"].as_str().unwrap().to_string();
+    }
+    let (code, _) = mint(&app, &token, json!({})).await;
+    assert_eq!(code, 400);
+}
+
 /// The listing says which token made which, so revoking one warns first.
 #[actix_web::test]
 async fn a_token_shows_the_token_that_created_it() {
     let db = TestDb::new().await;
-    let (_, owner) = owner_token(&db.pool).await;
+    let (owner_id, owner) = owner_token(&db.pool).await;
     let app = crate::common::app(&db.pool).await;
     let (_, parent) = mint(&app, &owner, json!({})).await;
     let (_, child) = mint(&app, parent["token"].as_str().unwrap(), json!({})).await;
@@ -400,6 +416,8 @@ async fn a_token_shows_the_token_that_created_it() {
     let listed: Vec<Value> = test::read_body_json(test::call_service(&app, req).await).await;
     let of = |id: &Value| listed.iter().find(|t| &t["id"] == id).unwrap().clone();
     assert_eq!(of(&child["id"])["parent_token_id"], parent["id"]);
+    // Its owner's: one with none would be a legacy token, holding everything.
+    assert_eq!(of(&child["id"])["user_id"], owner_id);
     let unparented = listed.iter().filter(|t| t["parent_token_id"].is_null());
     assert_eq!(
         unparented.count(),

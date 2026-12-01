@@ -1622,7 +1622,7 @@
       "description": "这将永久删除此令牌，使用它的服务将立即失去访问权限，且无法撤销。",
       "cancel": "取消",
       "confirm": "删除",
-      "cascade": "它创建的 {count} 个令牌（及其创建的令牌）也会被撤销。"
+      "cascade": "由它直接或间接创建的 {count} 个令牌也会被撤销。"
     },
     "scope": {
       "allPermissions": "账户的全部权限",

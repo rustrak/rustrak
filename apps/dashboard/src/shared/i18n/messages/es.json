@@ -1622,7 +1622,7 @@
       "description": "Esto eliminará definitivamente este token. Los servicios que lo usen perderán el acceso inmediatamente. La acción no se puede deshacer.",
       "cancel": "Cancelar",
       "confirm": "Eliminar",
-      "cascade": "{count, plural, one {También revoca el token que creó.} other {También revoca los # tokens que creó, y los suyos.}}"
+      "cascade": "{count, plural, one {También revoca el token creado a partir de él.} other {También revoca los # tokens creados a partir de él, directamente o a través de otros.}}"
     },
     "scope": {
       "allPermissions": "Todos los permisos de la cuenta",

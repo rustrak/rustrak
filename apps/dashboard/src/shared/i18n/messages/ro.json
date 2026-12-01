@@ -1622,7 +1622,7 @@
       "description": "Aceasta va șterge definitiv acest token. Orice serviciu care îl folosește va pierde accesul imediat. Acțiunea nu poate fi anulată.",
       "cancel": "Anulează",
       "confirm": "Șterge",
-      "cascade": "{count, plural, one {Revocă și tokenul pe care l-a creat.} few {Revocă și cele # tokenuri pe care le-a creat, și pe ale lor.} other {Revocă și cele # de tokenuri pe care le-a creat, și pe ale lor.}}"
+      "cascade": "{count, plural, one {Revocă și tokenul creat pornind de la el.} few {Revocă și cele # tokenuri create pornind de la el, direct sau prin altele.} other {Revocă și cele # de tokenuri create pornind de la el, direct sau prin altele.}}"
     },
     "scope": {
       "allPermissions": "Toate permisiunile contului",

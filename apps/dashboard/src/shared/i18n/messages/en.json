@@ -1622,7 +1622,7 @@
       "description": "This will permanently delete this token. Any services using it will lose access immediately. This action cannot be undone.",
       "cancel": "Cancel",
       "confirm": "Delete",
-      "cascade": "{count, plural, one {It also revokes the token it created.} other {It also revokes the # tokens it created, and theirs.}}"
+      "cascade": "{count, plural, one {It also revokes the token created from it.} other {It also revokes the # tokens created from it, directly or through others.}}"
     },
     "scope": {
       "allPermissions": "All account permissions",

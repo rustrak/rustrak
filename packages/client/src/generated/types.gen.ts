@@ -12787,7 +12787,7 @@ export type TokensCreateData = {
 
 export type TokensCreateErrors = {
     /**
-     * An expiry that is not in the future or later than the creating token's, or a permission its resource does not support
+     * An expiry that is not in the future or later than the creating token's, a permission its resource does not support, or a token too far down a chain to create more
      */
     400: ErrorResponse;
     /**

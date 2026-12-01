@@ -55,6 +55,10 @@ pub async fn list_tokens(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<
     Ok(HttpResponse::Ok().json(responses))
 }
 
+/// How long a chain of tokens creating tokens may grow, so revoking its
+/// first one always cascades to the last.
+const MAX_TOKEN_DEPTH: i32 = 16;
+
 #[cfg_attr(feature = "openapi", utoipa::path(
     post,
     path = "/api/tokens",
@@ -63,7 +67,7 @@ pub async fn list_tokens(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<
     request_body = CreateAuthToken,
     responses(
         (status = 201, description = "Token created (full token shown once)", body = AuthTokenCreatedResponse),
-        (status = 400, description = "An expiry that is not in the future or later than the creating token's, or a permission its resource does not support", body = crate::error::ErrorResponse),
+        (status = 400, description = "An expiry that is not in the future or later than the creating token's, a permission its resource does not support, or a token too far down a chain to create more", body = crate::error::ErrorResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
         (status = 403, description = "Missing api-tokens:create, or a permission or project the caller lacks", body = crate::error::ErrorResponse),
     ),
@@ -85,6 +89,11 @@ pub async fn create_token(
     }
     let mut body = body.into_inner();
     if let Some(parent) = &actor.token {
+        if parent.depth >= MAX_TOKEN_DEPTH {
+            return Err(AppError::Validation(format!(
+                "A token {MAX_TOKEN_DEPTH} tokens down a chain cannot create more"
+            )));
+        }
         body.parent_token_id = Some(parent.id);
         if body.permissions.is_none() && !parent.all_permissions {
             body.permissions = Some(parent.permissions.clone());
