@@ -158,7 +158,7 @@ impl RustrakMcp {
         ApiActor {
             user: self.actor.user.clone(),
             access: self.actor.access.clone(),
-            via_session: false,
+            token: self.actor.token.clone(),
         }
     }
 

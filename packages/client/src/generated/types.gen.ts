@@ -337,6 +337,11 @@ export type AuthTokenResponse = {
     id: number;
     last_used_at: string | null;
     /**
+     * The token that created it: revoking that one revokes this one too.
+     * `null`: created from a session.
+     */
+    parent_token_id: number | null;
+    /**
      * `null`: everything its owner may do.
      */
     permissions: Array<Permission> | null;
@@ -12782,7 +12787,7 @@ export type TokensCreateData = {
 
 export type TokensCreateErrors = {
     /**
-     * An expiry that is not in the future, or a permission its resource does not support
+     * An expiry that is not in the future or later than the creating token's, a permission its resource does not support, or a token too far down a chain to create more
      */
     400: ErrorResponse;
     /**
@@ -12790,7 +12795,7 @@ export type TokensCreateErrors = {
      */
     401: ErrorResponse;
     /**
-     * Called with a token, missing api-tokens:create, or a permission the caller lacks
+     * Missing api-tokens:create, or a permission or project the caller lacks
      */
     403: ErrorResponse;
 };

@@ -1621,7 +1621,8 @@
       "title": "Delete Token?",
       "description": "This will permanently delete this token. Any services using it will lose access immediately. This action cannot be undone.",
       "cancel": "Cancel",
-      "confirm": "Delete"
+      "confirm": "Delete",
+      "cascade": "{count, plural, one {It also revokes the token created from it.} other {It also revokes the # tokens created from it, directly or through others.}}"
     },
     "scope": {
       "allPermissions": "All account permissions",
@@ -1630,7 +1631,8 @@
       "projects": "{count, plural, one {# project} other {# projects}}",
       "noExpiry": "no expiration",
       "expired": "expired",
-      "expires": "expires {date}"
+      "expires": "expires {date}",
+      "createdBy": "Created by {label}"
     }
   },
   "storage": {

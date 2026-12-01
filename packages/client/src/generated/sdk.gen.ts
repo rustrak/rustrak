@@ -3950,10 +3950,11 @@ export class Tokens extends HeyApiClient {
     }
     
     /**
-     * Create a new token (from a signed-in session only)
+     * Create a new token
      *
-     * A token cannot create tokens: a limited or expiring one could otherwise
-     * mint itself a way out of its limits.
+     * From a session, or from another token: then the new one never holds more
+     * permissions or projects, nor lives longer, than the token creating it, and
+     * inherits what it leaves out. Revoking the creating token revokes it too.
      */
     public create<ThrowOnError extends boolean = false>(options: Options<TokensCreateData, ThrowOnError>): RequestResult<TokensCreateResponses, TokensCreateErrors, ThrowOnError> {
         return (options.client ?? this.client).post<TokensCreateResponses, TokensCreateErrors, ThrowOnError>({

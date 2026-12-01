@@ -55,6 +55,10 @@ pub async fn list_tokens(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<
     Ok(HttpResponse::Ok().json(responses))
 }
 
+/// How long a chain of tokens creating tokens may grow, so revoking its
+/// first one always cascades to the last.
+const MAX_TOKEN_DEPTH: i32 = 16;
+
 #[cfg_attr(feature = "openapi", utoipa::path(
     post,
     path = "/api/tokens",
@@ -63,29 +67,54 @@ pub async fn list_tokens(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<
     request_body = CreateAuthToken,
     responses(
         (status = 201, description = "Token created (full token shown once)", body = AuthTokenCreatedResponse),
-        (status = 400, description = "An expiry that is not in the future, or a permission its resource does not support", body = crate::error::ErrorResponse),
+        (status = 400, description = "An expiry that is not in the future or later than the creating token's, a permission its resource does not support, or a token too far down a chain to create more", body = crate::error::ErrorResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
-        (status = 403, description = "Called with a token, missing api-tokens:create, or a permission the caller lacks", body = crate::error::ErrorResponse),
+        (status = 403, description = "Missing api-tokens:create, or a permission or project the caller lacks", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
 ))]
-/// Create a new token (from a signed-in session only)
+/// Create a new token
 ///
-/// A token cannot create tokens: a limited or expiring one could otherwise
-/// mint itself a way out of its limits.
+/// From a session, or from another token: then the new one never holds more
+/// permissions or projects, nor lives longer, than the token creating it, and
+/// inherits what it leaves out. Revoking the creating token revokes it too.
 pub async fn create_token(
     pool: web::Data<DbPool>,
     actor: ApiActor,
     body: web::Json<CreateAuthToken>,
 ) -> AppResult<HttpResponse> {
-    if !actor.via_session {
-        return Err(AppError::Forbidden(
-            "API tokens can only be created from a signed-in session".to_string(),
-        ));
-    }
     actor.require(Resource::ApiTokens, Action::Create, None)?;
     if let Some(permissions) = &body.permissions {
         crate::services::role::check_supported(permissions)?;
+    }
+    let mut body = body.into_inner();
+    if let Some(parent) = &actor.token {
+        if parent.depth >= MAX_TOKEN_DEPTH {
+            return Err(AppError::Validation(format!(
+                "A token {MAX_TOKEN_DEPTH} tokens down a chain cannot create more"
+            )));
+        }
+        body.parent_token_id = Some(parent.id);
+        if body.permissions.is_none() && !parent.all_permissions {
+            body.permissions = Some(parent.permissions.clone());
+            body.plugin_permissions = parent.plugin_permissions.clone();
+        }
+        if !parent.all_projects {
+            let ids = body
+                .project_ids
+                .get_or_insert_with(|| parent.project_ids.clone());
+            if ids.iter().any(|id| !parent.project_ids.contains(id)) {
+                return Err(crate::services::role::beyond_your_own());
+            }
+        }
+        if let Some(limit) = parent.expires_at {
+            if *body.expires_at.get_or_insert(limit) > limit {
+                return Err(AppError::Validation(
+                    "expires_at cannot be later than the creating token's".to_string(),
+                )
+                .with_field("expires_at", crate::error::FieldErrorCode::Invalid));
+            }
+        }
     }
     let lacking = body
         .permissions
@@ -105,9 +134,7 @@ pub async fn create_token(
                 .with_field("expires_at", crate::error::FieldErrorCode::Invalid),
         );
     }
-    let token =
-        AuthTokenService::create_for_user(pool.get_ref(), body.into_inner(), actor.user_id())
-            .await?;
+    let token = AuthTokenService::create_for_user(pool.get_ref(), body, actor.user_id()).await?;
 
     // Return full token (only time it's visible!)
     Ok(HttpResponse::Created().json(token.to_created_response()))

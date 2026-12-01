@@ -1678,6 +1678,7 @@ export const zAuthTokenResponse = z.object({
     expires_at: z.nullable(z.iso.datetime({ offset: true })),
     id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     last_used_at: z.nullable(z.iso.datetime({ offset: true })),
+    parent_token_id: z.nullable(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
     permissions: z.nullable(z.array(zPermission)),
     plugin_permissions: z.array(zPluginGrant),
     project_ids: z.nullable(z.array(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })))),
