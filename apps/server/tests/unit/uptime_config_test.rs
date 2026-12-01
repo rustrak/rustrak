@@ -1,0 +1,191 @@
+//! Validation of an uptime monitor's configuration. Limits mirror Sentry's
+//! `uptime/endpoints/validators.py` and `uptime/types.py`.
+
+use rustrak::models::uptime::{UptimeConfigInput, UptimeMethod};
+use serde_json::json;
+
+fn input(value: serde_json::Value) -> UptimeConfigInput {
+    serde_json::from_value(value).unwrap()
+}
+
+fn minimal() -> serde_json::Value {
+    json!({"url": "https://example.com/health", "interval_seconds": 60, "timeout_ms": 5000})
+}
+
+#[test]
+fn missing_fields_take_sentry_defaults() {
+    let c = input(minimal()).validate(None).unwrap();
+    assert_eq!(c.url, "https://example.com/health");
+    assert_eq!(c.method, UptimeMethod::Get);
+    assert!(c.headers.is_empty());
+    assert_eq!(c.body, None);
+    assert_eq!(c.downtime_threshold, 3);
+    assert_eq!(c.recovery_threshold, 1);
+    assert!(!c.trace_sampling);
+}
+
+#[test]
+fn url_interval_and_timeout_are_required_on_create() {
+    for field in ["url", "interval_seconds", "timeout_ms"] {
+        let mut v = minimal();
+        v.as_object_mut().unwrap().remove(field);
+        assert!(input(v).validate(None).is_err(), "{field} must be required");
+    }
+}
+
+#[test]
+fn interval_must_be_one_of_sentrys() {
+    for ok in [60, 300, 600, 1200, 1800, 3600] {
+        let mut v = minimal();
+        v["interval_seconds"] = json!(ok);
+        assert!(input(v).validate(None).is_ok(), "{ok}s is allowed");
+    }
+    for bad in [0, 30, 61, 120, 7200] {
+        let mut v = minimal();
+        v["interval_seconds"] = json!(bad);
+        assert!(input(v).validate(None).is_err(), "{bad}s is refused");
+    }
+}
+
+#[test]
+fn timeout_is_between_one_and_sixty_seconds() {
+    for (ms, ok) in [(999, false), (1000, true), (60_000, true), (60_001, false)] {
+        let mut v = minimal();
+        v["timeout_ms"] = json!(ms);
+        assert_eq!(input(v).validate(None).is_ok(), ok, "timeout {ms}ms");
+    }
+}
+
+#[test]
+fn url_must_be_http_and_at_most_255_characters() {
+    for (url, ok) in [
+        ("http://example.com", true),
+        ("ftp://example.com", false),
+        ("not a url", false),
+        ("javascript:alert(1)", false),
+    ] {
+        let mut v = minimal();
+        v["url"] = json!(url);
+        assert_eq!(input(v).validate(None).is_ok(), ok, "{url}");
+    }
+    let mut v = minimal();
+    v["url"] = json!(format!("https://example.com/{}", "a".repeat(240)));
+    assert!(input(v).validate(None).is_err());
+}
+
+#[test]
+fn thresholds_are_at_least_one() {
+    for field in ["downtime_threshold", "recovery_threshold"] {
+        let mut v = minimal();
+        v[field] = json!(0);
+        assert!(input(v).validate(None).is_err(), "{field} 0 is refused");
+    }
+}
+
+#[test]
+fn method_is_one_of_sentrys() {
+    let mut v = minimal();
+    v["method"] = json!("POST");
+    assert_eq!(input(v).validate(None).unwrap().method, UptimeMethod::Post);
+    let mut v = minimal();
+    v["method"] = json!("TRACE");
+    assert!(serde_json::from_value::<UptimeConfigInput>(v).is_err());
+}
+
+#[test]
+fn headers_must_be_valid_http_headers() {
+    let mut v = minimal();
+    v["headers"] = json!([["Authorization", "Bearer x"]]);
+    assert_eq!(input(v).validate(None).unwrap().headers.len(), 1);
+    let mut v = minimal();
+    v["headers"] = json!([["Bad Header", "x"]]);
+    assert!(input(v).validate(None).is_err());
+}
+
+#[test]
+fn update_keeps_the_fields_it_leaves_out() {
+    let mut v = minimal();
+    v["method"] = json!("HEAD");
+    v["downtime_threshold"] = json!(5);
+    let existing = input(v).validate(None).unwrap();
+
+    let updated = input(json!({"timeout_ms": 2000}))
+        .validate(Some(&existing))
+        .unwrap();
+    assert_eq!(updated.timeout_ms, 2000);
+    assert_eq!(updated.method, UptimeMethod::Head);
+    assert_eq!(updated.downtime_threshold, 5);
+    assert_eq!(updated.url, existing.url);
+}
+
+#[test]
+fn an_empty_body_clears_it() {
+    let mut v = minimal();
+    v["body"] = json!("ping");
+    let existing = input(v).validate(None).unwrap();
+    assert_eq!(existing.body.as_deref(), Some("ping"));
+
+    let kept = input(json!({})).validate(Some(&existing)).unwrap();
+    assert_eq!(kept.body.as_deref(), Some("ping"));
+    let cleared = input(json!({"body": ""}))
+        .validate(Some(&existing))
+        .unwrap();
+    assert_eq!(cleared.body, None);
+}
+
+/// Header values are secrets, like an alert webhook's: an update that sends
+/// back the mask it read keeps the stored value.
+#[test]
+fn a_masked_header_keeps_its_stored_value() {
+    let mut v = minimal();
+    v["headers"] = json!([["Authorization", "Bearer secret"], ["X-Env", "prod"]]);
+    let existing = input(v).validate(None).unwrap();
+
+    let updated = input(json!({"headers": [["authorization", "****"], ["X-Env", "staging"]]}))
+        .validate(Some(&existing))
+        .unwrap();
+    assert_eq!(
+        updated.headers,
+        vec![
+            ("authorization".to_string(), "Bearer secret".to_string()),
+            ("X-Env".to_string(), "staging".to_string()),
+        ]
+    );
+}
+
+#[test]
+fn a_mask_with_nothing_stored_behind_it_is_refused() {
+    let mut v = minimal();
+    v["headers"] = json!([["Authorization", "****"]]);
+    assert!(input(v.clone()).validate(None).is_err());
+
+    let existing = input(minimal()).validate(None).unwrap();
+    let mut update = json!({});
+    update["headers"] = v["headers"].clone();
+    assert!(input(update).validate(Some(&existing)).is_err());
+}
+
+#[test]
+fn the_config_masks_header_values_for_responses() {
+    let mut v = minimal();
+    v["headers"] = json!([["Authorization", "Bearer secret"]]);
+    let masked = input(v).validate(None).unwrap().masked();
+    assert_eq!(
+        masked.headers,
+        vec![("Authorization".to_string(), "****".to_string())]
+    );
+}
+
+/// Sentry's `MAX_REQUEST_SIZE_BYTES`: request line, headers and body.
+#[test]
+fn the_request_is_at_most_1000_bytes() {
+    let mut v = minimal();
+    v["body"] = json!("x".repeat(900));
+    assert!(input(v).validate(None).is_ok());
+    let mut v = minimal();
+    v["body"] = json!("x".repeat(1000));
+    assert!(input(v).validate(None).is_err());
+    let mut v = minimal();
+    v["headers"] = json!([["X-Big", "y".repeat(1000)]]);
+    assert!(input(v).validate(None).is_err());
+}

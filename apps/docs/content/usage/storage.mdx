@@ -1,18 +1,18 @@
 ---
-description: "See how much disk your Rustrak instance uses, set retention per data type, and delete old errors, transactions, logs and source maps."
+description: "See how much disk your Rustrak instance uses, set retention per data type, and delete old errors, transactions, logs, uptime checks, cron check-ins and source maps."
 ---
 
 # Storage
 
-Every error, transaction, log and source map takes disk space. **Settings → Storage** shows what the instance holds, sets how long each kind of data is kept, and deletes old data. Seeing it takes the **Storage and retention** permission, so by default only owners do: every cleanup deletes for good.
+Every error, transaction, log, uptime check, cron check-in and source map takes disk space. **Settings → Storage** shows what the instance holds, sets how long each kind of data is kept, and deletes old data. Seeing it takes the **Storage and retention** permission, so by default only owners do: every cleanup deletes for good.
 
 ## Usage
 
-- **Storage used**: the total, one bar split by kind (errors, transactions, logs, source maps) with what each weighs and how many rows or files it is, and a line saying when the next cleanup runs and roughly how much it frees.
+- **Storage used**: the total, one bar split by kind (errors, transactions, logs, uptime checks, cron check-ins, source maps) with what each weighs and how many rows or files it is, and a line saying when the next cleanup runs and roughly how much it frees.
 - **Age of the data**: bytes by how long ago they arrived (under 7 days, 7–14, 14–30, 30–90, 90–180, 180 days to a year, over a year), stacked by kind. What the next cleanup deletes is hatched.
 - **Projects**: what each one holds, largest first, its size per kind, and whether it uses the general retention or its own.
 
-Sizes of errors, transactions and logs are the length of the payloads Rustrak holds, estimated from a sample of each project's rows and scaled by how many it has, so the page stays fast however much data there is: the newest rows for errors, transactions and logs, and for spans a random sample of the project's transactions. Source-map sizes are exact, summed from the stored file sizes. Row counts are exact, except spans, which are estimated from that sample. Ages are keyed on **ingestion time** (when Rustrak received the data), not on the client-supplied timestamp, like retention itself.
+Sizes of errors, transactions and logs are the length of the payloads Rustrak holds, estimated from a sample of each project's rows and scaled by how many it has, so the page stays fast however much data there is: the newest rows for errors, transactions and logs, and for spans a random sample of the project's transactions. Source-map sizes are exact, summed from the stored file sizes. Row counts are exact, except spans, which are estimated from that sample. Ages are keyed on **ingestion time** (when Rustrak received the data), not on the client-supplied timestamp, like retention itself. Uptime checks and cron check-ins carry no payload: their size is estimated from their columns, and their age is when the check ran or the check-in arrived.
 
 ## Retention
 
@@ -25,11 +25,11 @@ Both say what the next cleanup would delete with your changes before you save. *
 
 ### Deleting now
 
-**Delete data now**, beside **Configure retention**, deletes without waiting for the cleanup: pick the kinds (errors, transactions, logs), how old (older than 1 to 365 days) and where (every project or one). The dialog counts what goes as you choose, and the button says how much. It runs in the background like the cleanup, and only one of them runs at a time. It can also delete the source maps no upload uses. If the server restarts while it runs, what it already deleted stays deleted, but nothing picks the rest up: run it again (the cleanup, by contrast, finishes the rest on its next run).
+**Delete data now**, beside **Configure retention**, deletes without waiting for the cleanup: pick the kinds (errors, transactions, logs, uptime checks, cron check-ins), how old (older than 1 to 365 days) and where (every project or one). The dialog counts what goes as you choose, and the button says how much. It runs in the background like the cleanup, and only one of them runs at a time. It can also delete the source maps no upload uses. If the server restarts while it runs, what it already deleted stays deleted, but nothing picks the rest up: run it again (the cleanup, by contrast, finishes the rest on its next run).
 
 What a cleanup does:
 
-- Deletes **events**, **transactions** (their **spans** go with them) and **logs** older than each project's period for that kind.
+- Deletes **events**, **transactions** (their **spans** go with them), **logs**, **uptime checks** and **cron check-ins** older than each project's period for that kind.
 - Removes any **issue** left with zero events, and keeps the event counts on projects and issues in sync.
 - Deletes the **source maps no upload references** any more, for example the ones a deleted project left behind. Referenced files are never touched.
 - Works in small batches, each committed on its own, so ingestion keeps working. If the server restarts mid-cleanup, what was already deleted stays deleted and the next run finishes the rest. If the server was down at run time, it runs once when it comes back.
@@ -82,13 +82,13 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
   http://localhost:8080/api/storage/retention
 curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"defaults": {"events_days": 90, "transactions_days": 30, "logs_days": 14},
+  -d '{"defaults": {"events_days": 90, "transactions_days": 30, "logs_days": 14, "uptime_days": 30, "crons_days": 90},
        "overrides": [{"project_id": 1, "events_days": 365, "transactions_days": null, "logs_days": 7}],
        "frequency": "daily", "hour": 3, "weekday": 0}' \
   http://localhost:8080/api/storage/retention/preview
 curl -X PUT -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"defaults": {"events_days": 90, "transactions_days": 30, "logs_days": 14},
+  -d '{"defaults": {"events_days": 90, "transactions_days": 30, "logs_days": 14, "uptime_days": 30, "crons_days": 90},
        "overrides": [], "frequency": "weekly", "hour": 4, "weekday": 0}' \
   http://localhost:8080/api/storage/retention
 
@@ -102,7 +102,7 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
 The preview returns the counts a cleanup would remove:
 
 ```json
-{ "events": 1240, "transactions": 80000, "spans": 1200000, "logs": 5000, "issues_removed": 37 }
+{ "events": 1240, "transactions": 80000, "spans": 1200000, "logs": 5000, "uptime_checks": 86400, "cron_checkins": 720, "issues_removed": 37 }
 ```
 
 Starting a cleanup and asking for its status both return the job. `state` is `idle` (none since the server started), `running`, `completed` or `failed`, and `removed` has the same shape as the preview: the rows deleted so far while it runs, the total once it has finished.
@@ -110,7 +110,7 @@ Starting a cleanup and asking for its status both return the job. `state` is `id
 ```json
 {
   "state": "completed",
-  "removed": { "events": 1240, "transactions": 80000, "spans": 1200000, "logs": 5000, "issues_removed": 37 },
+  "removed": { "events": 1240, "transactions": 80000, "spans": 1200000, "logs": 5000, "uptime_checks": 86400, "cron_checkins": 720, "issues_removed": 37 },
   "started_at": "2026-10-07T10:00:00Z",
   "finished_at": "2026-10-07T10:04:12Z",
   "error": null

@@ -64,6 +64,14 @@
       "name"
     ]
   },
+  "create_uptime_monitor": {
+    "description": "Create an uptime monitor: Rustrak requests the URL every interval_seconds (60, 300, 600, 1200, 1800 or 3600) and opens an issue after downtime_threshold consecutive failures (default 3), resolving it after recovery_threshold successes (default 1). url, interval_seconds and timeout_ms are required.",
+    "required": [
+      "config",
+      "name",
+      "project_id"
+    ]
+  },
   "delete_issue": {
     "description": "Permanently delete an issue and all its events.",
     "required": [
@@ -76,6 +84,13 @@
     "required": [
       "project_id",
       "slug"
+    ]
+  },
+  "delete_uptime_monitor": {
+    "description": "Permanently delete an uptime monitor and its checks. The issues it opened stay.",
+    "required": [
+      "monitor_id",
+      "project_id"
     ]
   },
   "execute_storage_cleanup": {
@@ -208,7 +223,7 @@
     ]
   },
   "get_retention": {
-    "description": "Get the storage retention (needs storage:read): how many days each kind of data (error events, transactions with their spans, logs) is kept by default and per project (null keeps it forever), when the cleanup that enforces it runs (daily or weekly at an hour, UTC), when it runs next and how its last run went.",
+    "description": "Get the storage retention (needs storage:read): how many days each kind of data (error events, transactions with their spans, logs, uptime checks, cron check-ins) is kept by default and per project (null keeps it forever), when the cleanup that enforces it runs (daily or weekly at an hour, UTC), when it runs next and how its last run went.",
     "required": []
   },
   "get_server_version": {
@@ -224,7 +239,7 @@
     "required": []
   },
   "get_storage_summary": {
-    "description": "Get the instance-wide Rustrak storage summary (needs storage:read): total database size, row counts for events, transactions, spans and logs, and the exact source-map weight. Use this to see what is consuming storage before cleaning up.",
+    "description": "Get the instance-wide Rustrak storage summary (needs storage:read): total database size, row counts for events, transactions, spans, logs, uptime checks and cron check-ins, and the exact source-map weight. Use this to see what is consuming storage before cleaning up.",
     "required": []
   },
   "get_token": {
@@ -250,6 +265,13 @@
   "get_transaction_stats": {
     "description": "Get aggregate performance stats for a Rustrak project, grouped by transaction name + operation: throughput (count), p50/p95/p99 latency, and failure rate. Offset-paginated, most time-consuming first, over the last 90 days unless a shorter period is given. This is the performance overview — use it to find slow or failing transactions, then list_transactions with name+op to inspect samples.",
     "required": [
+      "project_id"
+    ]
+  },
+  "get_uptime_monitor": {
+    "description": "Get one uptime monitor: its URL, method, interval, timeout, thresholds, uptime_status and when it was last and will next be checked.",
+    "required": [
+      "monitor_id",
       "project_id"
     ]
   },
@@ -341,6 +363,19 @@
       "project_id"
     ]
   },
+  "list_uptime_checks": {
+    "description": "List the checks of an uptime monitor, newest first: status (success or failure), the reason a check failed (timeout, dns_error, tls_error, connection_error, redirect_error or failure for a non-2xx answer), the HTTP status code, duration and trace_id.",
+    "required": [
+      "monitor_id",
+      "project_id"
+    ]
+  },
+  "list_uptime_monitors": {
+    "description": "List the uptime monitors of a project (Sentry Uptime Monitoring): each URL Rustrak requests on an interval, with its config (header values masked), whether it is active or disabled, and its uptime_status (ok, or failed while an incident is open).",
+    "required": [
+      "project_id"
+    ]
+  },
   "list_user_reports": {
     "description": "List user feedback reports attached to an issue.",
     "required": [
@@ -385,7 +420,7 @@
     ]
   },
   "preview_storage_cleanup": {
-    "description": "Dry-run a Rustrak retention cleanup (needs storage:read): report how many events, transactions, spans, logs and issues would be removed if data older than `older_than_days` were deleted, optionally scoped to one project and to specific data categories. Mutates nothing — always run this before execute_storage_cleanup.",
+    "description": "Dry-run a Rustrak retention cleanup (needs storage:read): report how many events, transactions, spans, logs, uptime checks, cron check-ins and issues would be removed if data older than `older_than_days` were deleted, optionally scoped to one project and to specific data categories. Mutates nothing — always run this before execute_storage_cleanup.",
     "required": [
       "older_than_days"
     ]
@@ -508,6 +543,13 @@
       "hour",
       "overrides",
       "weekday"
+    ]
+  },
+  "update_uptime_monitor": {
+    "description": "Rename, reconfigure, disable or enable an uptime monitor. Config fields left out keep their value; a header value sent as \"****\" keeps the stored one. A disabled monitor runs no checks.",
+    "required": [
+      "monitor_id",
+      "project_id"
     ]
   }
 }

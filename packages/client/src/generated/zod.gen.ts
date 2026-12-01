@@ -340,13 +340,15 @@ export const zChunkUploadOptions = z.object({
  * be left with zero events and therefore deleted.
  */
 export const zCleanupCounts = z.object({
+    cron_checkins: z.int(),
     events: z.int(),
     issues_removed: z.int(),
     logs: z.int(),
     plugin_rows: z.int(),
     source_maps: z.int(),
     spans: z.int(),
-    transactions: z.int()
+    transactions: z.int(),
+    uptime_checks: z.int()
 });
 
 /**
@@ -368,9 +370,11 @@ export const zCleanupKind = z.enum(['cleanup', 'compaction']);
  * purge the entire dataset.
  */
 export const zCleanupRequest = z.object({
+    include_crons: z.optional(z.boolean()),
     include_events: z.optional(z.boolean()),
     include_logs: z.optional(z.boolean()),
     include_transactions: z.optional(z.boolean()),
+    include_uptime: z.optional(z.boolean()),
     older_than_days: z.int().check(z.gte(1)),
     plugins: z.optional(z.array(z.string())),
     project_id: z.nullish(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })))
@@ -1219,10 +1223,12 @@ export const zProduct = z.enum([
 ]);
 
 export const zProjectAge = z.object({
+    crons: zKindAge,
     events: zKindAge,
     logs: zKindAge,
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
-    transactions: zKindAge
+    transactions: zKindAge,
+    uptime: zKindAge
 });
 
 /**
@@ -1340,10 +1346,12 @@ export const zProjectResponse = z.object({
  * kind is set: an override replaces the defaults whole.
  */
 export const zProjectRetention = z.object({
+    crons_days: z.nullable(z.int()),
     events_days: z.nullable(z.int()),
     logs_days: z.nullable(z.int()),
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
-    transactions_days: z.nullable(z.int())
+    transactions_days: z.nullable(z.int()),
+    uptime_days: z.nullable(z.int())
 });
 
 /**
@@ -1376,6 +1384,8 @@ export const zProjectStatsSummary = z.object({
  * no more rows than the sample.
  */
 export const zProjectStorage = z.object({
+    cron_checkins_count: z.int(),
+    crons_bytes: z.int(),
     estimated_bytes: z.int(),
     events_bytes: z.int(),
     events_count: z.int(),
@@ -1386,7 +1396,9 @@ export const zProjectStorage = z.object({
     source_maps_count: z.int(),
     spans_count: z.int(),
     transactions_bytes: z.int(),
-    transactions_count: z.int()
+    transactions_count: z.int(),
+    uptime_bytes: z.int(),
+    uptime_checks_count: z.int()
 });
 
 /**
@@ -1641,6 +1653,7 @@ export const zResource = z.enum([
     'source-maps',
     'alert-rules',
     'monitors',
+    'uptime',
     'project',
     'client-keys',
     'project-members',
@@ -1737,9 +1750,11 @@ export const zRetentionRun = z.object({
  * How long each kind of data is kept, in days. `None` keeps it forever.
  */
 export const zRetentionWindows = z.object({
+    crons_days: z._default(z.nullable(z.int()), null),
     events_days: z._default(z.nullable(z.int()), null),
     logs_days: z._default(z.nullable(z.int()), null),
-    transactions_days: z._default(z.nullable(z.int()), null)
+    transactions_days: z._default(z.nullable(z.int()), null),
+    uptime_days: z._default(z.nullable(z.int()), null)
 });
 
 /**
@@ -1750,9 +1765,11 @@ export const zRetentionWindows = z.object({
  */
 export const zRetentionSettings = z.object({
     defaults: z._default(zRetentionWindows, {
+        crons_days: null,
         events_days: null,
         logs_days: null,
-        transactions_days: null
+        transactions_days: null,
+        uptime_days: null
     }),
     frequency: z._default(zCleanupFrequency, 'daily'),
     hour: z._default(z.int().check(z.gte(0), z.lte(23)), 3),
@@ -2364,12 +2381,14 @@ export const zStorageAge = z.object({
  * while `source_maps` is exact (summed `size` columns).
  */
 export const zStorageSummary = z.object({
+    cron_checkins_count: z.int(),
     events_count: z.int(),
     logs_count: z.int(),
     source_maps: zSourceMapStorage,
     spans_count: z.int(),
     total_db_size_bytes: z.int(),
-    transactions_count: z.int()
+    transactions_count: z.int(),
+    uptime_checks_count: z.int()
 });
 
 export const zSubscriptionResponse = z.object({
@@ -2722,6 +2741,107 @@ export const zUpdateRelease = z.object({
     dateReleased: z.nullish(z.iso.datetime({ offset: true })),
     ref: z.nullish(z.string()),
     url: z.nullish(z.string())
+});
+
+/**
+ * One check, as the dashboard reads it: Sentry's uptime check entry.
+ */
+export const zUptimeCheckResponse = z.object({
+    created_at: z.iso.datetime({ offset: true }),
+    duration_ms: z.nullable(z.int()),
+    http_status_code: z.nullable(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    id: z.uuid(),
+    scheduled_at: z.iso.datetime({ offset: true }),
+    status: z.string(),
+    status_reason: z.nullable(z.string()),
+    status_reason_type: z.nullable(z.string()),
+    trace_id: z.string()
+});
+
+/**
+ * Sentry's `SupportedHTTPMethods`.
+ */
+export const zUptimeMethod = z.enum([
+    'GET',
+    'POST',
+    'HEAD',
+    'PUT',
+    'DELETE',
+    'PATCH',
+    'OPTIONS'
+]);
+
+/**
+ * A validated uptime check, every default filled in.
+ */
+export const zUptimeConfig = z.object({
+    body: z.nullable(z.string()),
+    downtime_threshold: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    headers: z.array(z.tuple([z.string(), z.string()])),
+    interval_seconds: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    method: zUptimeMethod,
+    recovery_threshold: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    timeout_ms: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    trace_sampling: z.boolean(),
+    url: z.string()
+});
+
+/**
+ * An uptime check as the dashboard sends it: every field optional.
+ */
+export const zUptimeConfigInput = z.object({
+    body: z.nullish(z.string()),
+    downtime_threshold: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    headers: z.nullish(z.array(z.tuple([z.string(), z.string()]))),
+    interval_seconds: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    method: z.nullish(zUptimeMethod),
+    recovery_threshold: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    timeout_ms: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    trace_sampling: z.nullish(z.boolean()),
+    url: z.nullish(z.string())
+});
+
+/**
+ * Body of `POST /api/projects/{project_id}/uptime`.
+ */
+export const zCreateUptimeMonitor = z.object({
+    config: zUptimeConfigInput,
+    environment: z.nullish(z.string()),
+    name: z.string()
+});
+
+/**
+ * Whether a monitor runs its checks.
+ */
+export const zUptimeMonitorStatus = z.enum(['active', 'disabled']);
+
+/**
+ * Body of `PUT /api/projects/{project_id}/uptime/{id}`. Fields left out keep
+ * their value, including each field of `config`.
+ */
+export const zUpdateUptimeMonitor = z.object({
+    config: z.nullish(zUptimeConfigInput),
+    environment: z.nullish(z.string()),
+    name: z.nullish(z.string()),
+    status: z.nullish(zUptimeMonitorStatus)
+});
+
+/**
+ * Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means an
+ * incident is open.
+ */
+export const zUptimeStatus = z.enum(['ok', 'failed']);
+
+export const zUptimeMonitorResponse = z.object({
+    config: zUptimeConfig,
+    created_at: z.iso.datetime({ offset: true }),
+    environment: z.string(),
+    id: z.uuid(),
+    last_checked_at: z.nullable(z.iso.datetime({ offset: true })),
+    name: z.string(),
+    next_check_at: z.nullable(z.iso.datetime({ offset: true })),
+    status: zUptimeMonitorStatus,
+    uptime_status: zUptimeStatus
 });
 
 /**
@@ -5131,6 +5251,89 @@ export const zTransactionsGetSpansResponse = z.array(z.object({
     transaction_id: z.nullable(z.uuid())
 }));
 
+export const zUptimeListPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Every uptime monitor of the project
+ */
+export const zUptimeListResponse = z.array(zUptimeMonitorResponse);
+
+export const zUptimeCreateBody = zCreateUptimeMonitor;
+
+export const zUptimeCreatePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Created
+ */
+export const zUptimeCreateResponse = zUptimeMonitorResponse;
+
+export const zUptimeDeletePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+/**
+ * Deleted with its checks; its issues stay
+ */
+export const zUptimeDeleteResponse = z.void();
+
+export const zUptimeGetPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+/**
+ * The monitor
+ */
+export const zUptimeGetResponse = zUptimeMonitorResponse;
+
+export const zUptimeUpdateBody = zUpdateUptimeMonitor;
+
+export const zUptimeUpdatePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+/**
+ * Updated
+ */
+export const zUptimeUpdateResponse = zUptimeMonitorResponse;
+
+export const zUptimeListChecksPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+export const zUptimeListChecksQuery = z.object({
+    page: z.optional(z.int()),
+    per_page: z.optional(z.int())
+});
+
+/**
+ * Offset-based paginated response wrapper
+ */
+export const zUptimeListChecksResponse = z.object({
+    items: z.array(z.object({
+        created_at: z.iso.datetime({ offset: true }),
+        duration_ms: z.nullable(z.int()),
+        http_status_code: z.nullable(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+        id: z.uuid(),
+        scheduled_at: z.iso.datetime({ offset: true }),
+        status: z.string(),
+        status_reason: z.nullable(z.string()),
+        status_reason_type: z.nullable(z.string()),
+        trace_id: z.string()
+    })),
+    page: z.int(),
+    per_page: z.int(),
+    total_count: z.int(),
+    total_pages: z.int()
+});
+
 export const zSavedViewsListPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
@@ -5498,6 +5701,8 @@ export const zStorageGetPluginsResponse = z.array(zPluginStorage);
  * Per-project storage breakdown
  */
 export const zStorageGetProjectsResponse = z.array(z.object({
+    cron_checkins_count: z.int(),
+    crons_bytes: z.int(),
     estimated_bytes: z.int(),
     events_bytes: z.int(),
     events_count: z.int(),
@@ -5508,7 +5713,9 @@ export const zStorageGetProjectsResponse = z.array(z.object({
     source_maps_count: z.int(),
     spans_count: z.int(),
     transactions_bytes: z.int(),
-    transactions_count: z.int()
+    transactions_count: z.int(),
+    uptime_bytes: z.int(),
+    uptime_checks_count: z.int()
 }));
 
 /**

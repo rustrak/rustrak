@@ -503,6 +503,8 @@ async fn test_retention_purges_standalone_spans_past_the_transactions_window() {
             events_days: None,
             transactions_days: None,
             logs_days: None,
+            uptime_days: None,
+            crons_days: None,
         }],
         ..Default::default()
     };
@@ -889,6 +891,8 @@ async fn test_execute_cleanup_with_only_events_selected_spares_transactions_and_
             include_events: true,
             include_transactions: false,
             include_logs: false,
+            include_uptime: false,
+            include_crons: false,
         },
     )
     .await
@@ -936,6 +940,8 @@ async fn test_preview_cleanup_respects_filter_without_mutating() {
             include_events: false,
             include_transactions: true,
             include_logs: false,
+            include_uptime: false,
+            include_crons: false,
         },
     )
     .await
@@ -988,6 +994,8 @@ async fn test_execute_cleanup_with_only_logs_selected_spares_events_and_transact
             include_events: false,
             include_transactions: false,
             include_logs: true,
+            include_uptime: false,
+            include_crons: false,
         },
     )
     .await
@@ -1511,6 +1519,8 @@ async fn test_execute_cleanup_in_small_batches_removes_everything_and_keeps_coun
             issues_removed: 2,
             source_maps: 0,
             plugin_rows: 0,
+            uptime_checks: 0,
+            cron_checkins: 0,
         }
     );
     assert!(progress.len() > 3, "progress is reported batch by batch");
@@ -1738,4 +1748,273 @@ async fn test_source_map_storage_sums_chunk_and_source_file_sizes() {
     assert_eq!(storage.source_file_bytes, 300);
     assert_eq!(storage.total_bytes, 650);
     assert_eq!(storage.file_count, 1, "one source_file row");
+}
+
+/// One uptime check of a fresh monitor, checked at `created_at`.
+async fn seed_uptime_check_at(
+    pool: &rustrak::db::DbPool,
+    project_id: i32,
+    created_at: chrono::DateTime<Utc>,
+) {
+    let monitor = rustrak::services::uptime::UptimeService::create(
+        pool,
+        project_id,
+        serde_json::from_value(serde_json::json!({
+            "name": "Health",
+            "config": {"url": "https://example.com", "interval_seconds": 60, "timeout_ms": 1000}
+        }))
+        .unwrap(),
+    )
+    .await
+    .unwrap();
+    sqlx::query(
+        r#"
+        INSERT INTO uptime_checks (id, project_id, monitor_id, status, trace_id,
+                                   scheduled_at, created_at)
+        VALUES ($1, $2, $3, 'success', $4, $5, $5)
+        "#,
+    )
+    .bind(Uuid::new_v4())
+    .bind(project_id)
+    .bind(monitor.id)
+    .bind("0".repeat(32))
+    .bind(created_at)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn uptime_check_count(pool: &rustrak::db::DbPool, project_id: i32) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM uptime_checks WHERE project_id = $1")
+        .bind(project_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn uptime_project(db: &TestDb, name: &str) -> i32 {
+    ProjectService::create(
+        &db.pool,
+        CreateProject {
+            name: name.to_string(),
+            slug: None,
+            platform: None,
+        },
+    )
+    .await
+    .unwrap()
+    .id
+}
+
+#[tokio::test]
+async fn test_cleanup_counts_and_deletes_old_uptime_checks() {
+    let db = TestDb::new().await;
+    let project = uptime_project(&db, "uptime-cleanup").await;
+    seed_uptime_check_at(&db.pool, project, Utc::now() - chrono::Duration::days(60)).await;
+    seed_uptime_check_at(&db.pool, project, Utc::now()).await;
+
+    // Left out of the cleanup: kept.
+    let without = CleanupFilter {
+        include_uptime: false,
+        ..CleanupFilter::all()
+    };
+    let preview = StorageService::preview_cleanup(&db.pool, 30, None, without)
+        .await
+        .unwrap();
+    assert_eq!(preview.uptime_checks, 0);
+    StorageService::execute_cleanup(&db.pool, 30, None, without)
+        .await
+        .unwrap();
+    assert_eq!(uptime_check_count(&db.pool, project).await, 2);
+
+    let preview = StorageService::preview_cleanup(&db.pool, 30, None, CleanupFilter::all())
+        .await
+        .unwrap();
+    assert_eq!(preview.uptime_checks, 1, "one check older than 30d");
+    let removed = StorageService::execute_cleanup(&db.pool, 30, None, CleanupFilter::all())
+        .await
+        .unwrap();
+    assert_eq!(removed.uptime_checks, 1);
+    assert_eq!(uptime_check_count(&db.pool, project).await, 1);
+}
+
+#[tokio::test]
+async fn test_storage_summary_by_project_and_age_include_uptime_checks() {
+    let db = TestDb::new().await;
+    let project = uptime_project(&db, "uptime-storage-count").await;
+    seed_uptime_check_at(&db.pool, project, Utc::now()).await;
+    seed_uptime_check_at(&db.pool, project, Utc::now() - chrono::Duration::days(10)).await;
+
+    let snapshot = StorageService::snapshot(&db.pool).await.unwrap();
+    assert_eq!(snapshot.summary.uptime_checks_count, 2);
+    let p = snapshot
+        .projects
+        .iter()
+        .find(|r| r.project_id == project)
+        .unwrap();
+    assert_eq!(p.uptime_checks_count, 2);
+    assert!(p.uptime_bytes > 0);
+    assert_eq!(
+        p.estimated_bytes,
+        p.events_bytes + p.transactions_bytes + p.logs_bytes + p.uptime_bytes + p.crons_bytes
+    );
+    let age = snapshot
+        .age
+        .projects
+        .iter()
+        .find(|a| a.project_id == project)
+        .unwrap();
+    // Under 7 days, and 7 to 14.
+    assert_eq!(age.uptime.counts[..2], [1, 1]);
+}
+
+#[tokio::test]
+async fn test_retention_deletes_uptime_checks_past_their_window() {
+    let db = TestDb::new().await;
+    let project = uptime_project(&db, "uptime-retention").await;
+    seed_uptime_check_at(&db.pool, project, Utc::now() - chrono::Duration::days(60)).await;
+    seed_uptime_check_at(&db.pool, project, Utc::now()).await;
+
+    let settings = RetentionSettings {
+        defaults: RetentionWindows {
+            uptime_days: Some(30),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    assert!(settings.deletes_anything());
+    let preview = StorageService::preview_retention(&db.pool, &settings)
+        .await
+        .unwrap();
+    assert_eq!(preview.uptime_checks, 1);
+    StorageService::apply_retention_in_batches(&db.pool, &settings, 100, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(uptime_check_count(&db.pool, project).await, 1);
+}
+
+/// One cron check-in, through the service like an SDK's, at `at`.
+async fn seed_cron_check_in_at(
+    pool: &rustrak::db::DbPool,
+    project_id: i32,
+    at: chrono::DateTime<Utc>,
+) {
+    use rustrak::models::monitor::{CheckIn, CheckInStatus};
+    let config = serde_json::from_value(serde_json::json!({
+        "schedule": {"type": "crontab", "value": "0 * * * *"}
+    }))
+    .unwrap();
+    rustrak::services::monitor::MonitorService::process_check_in(
+        pool,
+        project_id,
+        CheckIn::new(
+            Uuid::new_v4(),
+            "job",
+            CheckInStatus::Ok,
+            None,
+            None,
+            Some(config),
+            None,
+        )
+        .unwrap(),
+        at,
+    )
+    .await
+    .unwrap();
+}
+
+async fn cron_check_in_count(pool: &rustrak::db::DbPool, project_id: i32) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM monitor_checkins WHERE project_id = $1")
+        .bind(project_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn test_cleanup_counts_and_deletes_old_cron_check_ins() {
+    let db = TestDb::new().await;
+    let project = uptime_project(&db, "crons-cleanup").await;
+    seed_cron_check_in_at(&db.pool, project, Utc::now() - chrono::Duration::days(60)).await;
+    seed_cron_check_in_at(&db.pool, project, Utc::now()).await;
+
+    let without = CleanupFilter {
+        include_crons: false,
+        ..CleanupFilter::all()
+    };
+    let preview = StorageService::preview_cleanup(&db.pool, 30, None, without)
+        .await
+        .unwrap();
+    assert_eq!(preview.cron_checkins, 0);
+    StorageService::execute_cleanup(&db.pool, 30, None, without)
+        .await
+        .unwrap();
+    assert_eq!(cron_check_in_count(&db.pool, project).await, 2);
+
+    let preview = StorageService::preview_cleanup(&db.pool, 30, None, CleanupFilter::all())
+        .await
+        .unwrap();
+    assert_eq!(preview.cron_checkins, 1);
+    let removed = StorageService::execute_cleanup(&db.pool, 30, None, CleanupFilter::all())
+        .await
+        .unwrap();
+    assert_eq!(removed.cron_checkins, 1);
+    assert_eq!(cron_check_in_count(&db.pool, project).await, 1);
+}
+
+#[tokio::test]
+async fn test_storage_summary_by_project_and_age_include_cron_check_ins() {
+    let db = TestDb::new().await;
+    let project = uptime_project(&db, "crons-storage-count").await;
+    seed_cron_check_in_at(&db.pool, project, Utc::now()).await;
+    seed_cron_check_in_at(&db.pool, project, Utc::now() - chrono::Duration::days(10)).await;
+
+    let snapshot = StorageService::snapshot(&db.pool).await.unwrap();
+    assert_eq!(snapshot.summary.cron_checkins_count, 2);
+    let p = snapshot
+        .projects
+        .iter()
+        .find(|r| r.project_id == project)
+        .unwrap();
+    assert_eq!(p.cron_checkins_count, 2);
+    assert!(p.crons_bytes > 0);
+    assert_eq!(
+        p.estimated_bytes,
+        p.events_bytes + p.transactions_bytes + p.logs_bytes + p.uptime_bytes + p.crons_bytes
+    );
+    let age = snapshot
+        .age
+        .projects
+        .iter()
+        .find(|a| a.project_id == project)
+        .unwrap();
+    assert_eq!(age.crons.counts[..2], [1, 1]);
+}
+
+#[tokio::test]
+async fn test_retention_deletes_cron_check_ins_past_their_window() {
+    let db = TestDb::new().await;
+    let project = uptime_project(&db, "crons-retention").await;
+    seed_cron_check_in_at(&db.pool, project, Utc::now() - chrono::Duration::days(60)).await;
+    seed_cron_check_in_at(&db.pool, project, Utc::now()).await;
+
+    let settings = RetentionSettings {
+        defaults: RetentionWindows {
+            crons_days: Some(30),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    assert!(settings.deletes_anything());
+    assert_eq!(
+        StorageService::preview_retention(&db.pool, &settings)
+            .await
+            .unwrap()
+            .cron_checkins,
+        1
+    );
+    StorageService::apply_retention_in_batches(&db.pool, &settings, 100, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(cron_check_in_count(&db.pool, project).await, 1);
 }

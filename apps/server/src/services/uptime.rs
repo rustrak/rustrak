@@ -1,0 +1,513 @@
+//! Uptime monitors: CRUD, the checks the server runs and their incidents.
+//!
+//! Mirrors Sentry's `uptime/` app: the checks are what its `uptime-checker`
+//! service does, and the thresholds are its `UptimeDetectorHandler`'s.
+
+use chrono::{DateTime, Duration, Utc};
+use futures_util::StreamExt;
+use sqlx::types::Json;
+use uuid::Uuid;
+
+use crate::db::{begin_write, Db, DbPool};
+use crate::error::{AppError, AppResult, FieldErrorCode};
+use crate::models::monitor::{validate_monitor_name, MAX_ENVIRONMENT_LENGTH};
+use crate::models::uptime::{
+    CreateUptimeMonitor, UpdateUptimeMonitor, UptimeCheckResponse, UptimeConfig, UptimeFailure,
+    UptimeMonitorResponse, UptimeMonitorStatus, UptimeStatus,
+};
+use crate::services::hash_grouping_key;
+
+type Tx<'a> = sqlx::Transaction<'a, Db>;
+
+const DEFAULT_ENVIRONMENT: &str = "production";
+/// Checks in flight at once.
+const MAX_CONCURRENT_CHECKS: usize = 32;
+/// Redirects followed, reqwest's default as in Sentry's `uptime-checker`.
+const MAX_REDIRECTS: usize = 10;
+const USER_AGENT: &str = "RustrakUptimeBot/1.0 (+https://rustrak.dev)";
+
+/// What one request found: Sentry's `CheckResult`.
+struct CheckOutcome {
+    /// `None` is a success.
+    failure: Option<(&'static str, String)>,
+    http_status_code: Option<i32>,
+    duration_ms: i64,
+    trace_id: String,
+}
+
+/// The client every check goes through. Private and loopback addresses are
+/// allowed, unlike alerts (#504): watching the services on its own network is
+/// what a self-hosted monitor is for, only who may create a monitor
+/// (`uptime:create`) chooses the URL, and a check keeps no response body.
+fn http_client() -> &'static reqwest::Client {
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .redirect(reqwest::redirect::Policy::limited(MAX_REDIRECTS))
+            .no_proxy()
+            .build()
+            .expect("the uptime HTTP client could not be built")
+    })
+}
+
+/// Requests the URL once, as Sentry's `uptime-checker` does: the configured
+/// method, headers and body, a `sentry-trace` header, and a 2xx answer within
+/// the timeout counts as up.
+async fn perform(config: &UptimeConfig) -> CheckOutcome {
+    let trace_id = Uuid::new_v4().simple().to_string();
+    let span_id = &Uuid::new_v4().simple().to_string()[..16];
+    let sampled = if config.trace_sampling { 1 } else { 0 };
+    let started = std::time::Instant::now();
+    let outcome = |failure, http_status_code| CheckOutcome {
+        failure,
+        http_status_code,
+        duration_ms: started.elapsed().as_millis() as i64,
+        trace_id: trace_id.clone(),
+    };
+
+    let url = match url::Url::parse(&config.url) {
+        Ok(url) => url,
+        Err(e) => return outcome(Some(("failure", e.to_string())), None),
+    };
+    let mut request = http_client()
+        .request(config.method.as_reqwest(), url)
+        .timeout(std::time::Duration::from_millis(config.timeout_ms as u64))
+        .header("sentry-trace", format!("{trace_id}-{span_id}-{sampled}"));
+    for (name, value) in &config.headers {
+        request = request.header(name, value);
+    }
+    if let Some(body) = &config.body {
+        request = request.body(body.clone());
+    }
+    match request.send().await {
+        Ok(response) => {
+            let code = response.status().as_u16();
+            let failure = (!response.status().is_success())
+                .then(|| ("failure", format!("Got non 2xx status: {code}")));
+            outcome(failure, Some(code as i32))
+        }
+        Err(e) => outcome(Some(classify(&e)), None),
+    }
+}
+
+/// Sentry's `CheckStatusReasonType` for a request that got no answer.
+fn classify(e: &reqwest::Error) -> (&'static str, String) {
+    if e.is_timeout() {
+        return ("timeout", "Request timed out".to_string());
+    }
+    if e.is_redirect() {
+        return ("redirect_error", "Too many redirects".to_string());
+    }
+    let mut chain = String::new();
+    let mut source = std::error::Error::source(e);
+    while let Some(err) = source {
+        chain.push_str(&err.to_string());
+        chain.push_str(": ");
+        source = err.source();
+    }
+    let chain = chain.trim_end_matches(": ").to_string();
+    let lower = chain.to_lowercase();
+    if lower.contains("dns") || lower.contains("failed to lookup") {
+        ("dns_error", chain)
+    } else if lower.contains("certificate") || lower.contains("tls") {
+        ("tls_error", chain)
+    } else if e.is_connect() {
+        ("connection_error", chain)
+    } else {
+        (
+            "failure",
+            if chain.is_empty() {
+                e.to_string()
+            } else {
+                chain
+            },
+        )
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct DueRow {
+    id: Uuid,
+    project_id: i32,
+    environment: String,
+    config: Json<UptimeConfig>,
+    next_check_at: Option<DateTime<Utc>>,
+}
+
+#[derive(sqlx::FromRow)]
+struct MonitorRow {
+    id: Uuid,
+    name: String,
+    environment: String,
+    config: Json<UptimeConfig>,
+    status: String,
+    uptime_status: String,
+    next_check_at: Option<DateTime<Utc>>,
+    last_checked_at: Option<DateTime<Utc>>,
+    created_at: DateTime<Utc>,
+}
+
+impl From<MonitorRow> for UptimeMonitorResponse {
+    fn from(row: MonitorRow) -> Self {
+        Self {
+            id: row.id,
+            name: row.name,
+            environment: row.environment,
+            status: UptimeMonitorStatus::parse(&row.status),
+            uptime_status: UptimeStatus::parse(&row.uptime_status),
+            // Header values are secrets: no response returns them.
+            config: row.config.0.masked(),
+            next_check_at: row.next_check_at,
+            last_checked_at: row.last_checked_at,
+            created_at: row.created_at,
+        }
+    }
+}
+
+fn validate_environment(environment: &str) -> AppResult<String> {
+    let environment = environment.trim();
+    if environment.is_empty() || environment.chars().count() > MAX_ENVIRONMENT_LENGTH {
+        return Err(AppError::Validation(format!(
+            "Environment must be 1 to {MAX_ENVIRONMENT_LENGTH} characters"
+        ))
+        .with_field("environment", FieldErrorCode::Invalid));
+    }
+    Ok(environment.to_string())
+}
+
+fn not_found(id: Uuid) -> AppError {
+    AppError::NotFound(format!("Uptime monitor {id} not found"))
+}
+
+pub struct UptimeService;
+
+impl UptimeService {
+    pub async fn list(pool: &DbPool, project_id: i32) -> AppResult<Vec<UptimeMonitorResponse>> {
+        let rows = sqlx::query_as::<_, MonitorRow>(
+            "SELECT id, name, environment, config, status, uptime_status, next_check_at, last_checked_at, created_at FROM uptime_monitors WHERE project_id = $1 ORDER BY name, id",
+        )
+        .bind(project_id)
+        .fetch_all(pool)
+        .await?;
+        Ok(rows.into_iter().map(Into::into).collect())
+    }
+
+    pub async fn get(pool: &DbPool, project_id: i32, id: Uuid) -> AppResult<UptimeMonitorResponse> {
+        Ok(Self::row(pool, project_id, id).await?.into())
+    }
+
+    /// The stored monitor, its secrets unmasked.
+    async fn row(pool: &DbPool, project_id: i32, id: Uuid) -> AppResult<MonitorRow> {
+        sqlx::query_as::<_, MonitorRow>(
+            "SELECT id, name, environment, config, status, uptime_status, next_check_at, last_checked_at, created_at FROM uptime_monitors WHERE project_id = $1 AND id = $2",
+        )
+        .bind(project_id)
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| not_found(id))
+    }
+
+    /// Creates a monitor. Its first check runs on the runner's next tick.
+    pub async fn create(
+        pool: &DbPool,
+        project_id: i32,
+        input: CreateUptimeMonitor,
+    ) -> AppResult<UptimeMonitorResponse> {
+        let name = validate_monitor_name(&input.name)?;
+        let environment =
+            validate_environment(input.environment.as_deref().unwrap_or(DEFAULT_ENVIRONMENT))?;
+        let config = input
+            .config
+            .validate(None)
+            .map_err(|e| e.with_field("config", FieldErrorCode::Invalid))?;
+        let now = Utc::now();
+        let row = sqlx::query_as::<_, MonitorRow>(
+            r#"
+            INSERT INTO uptime_monitors
+                (id, project_id, name, environment, config, status, uptime_status,
+                 next_check_at, created_at)
+            VALUES ($1, $2, $3, $4, $5, 'active', 'ok', $6, $6)
+            RETURNING id, name, environment, config, status, uptime_status, next_check_at, last_checked_at, created_at
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(project_id)
+        .bind(&name)
+        .bind(&environment)
+        .bind(Json(&config))
+        .bind(now)
+        .fetch_one(pool)
+        .await?;
+        Ok(row.into())
+    }
+
+    /// Renames, reconfigures, enables or disables a monitor. Enabling it runs
+    /// a check on the next tick.
+    pub async fn update(
+        pool: &DbPool,
+        project_id: i32,
+        id: Uuid,
+        input: UpdateUptimeMonitor,
+    ) -> AppResult<UptimeMonitorResponse> {
+        let current = Self::row(pool, project_id, id).await?;
+        let current_status = UptimeMonitorStatus::parse(&current.status);
+        let name = match input.name {
+            Some(name) => validate_monitor_name(&name)?,
+            None => current.name,
+        };
+        let environment = match input.environment {
+            Some(environment) => validate_environment(&environment)?,
+            None => current.environment,
+        };
+        let config = match input.config {
+            Some(config) => config
+                .validate(Some(&current.config.0))
+                .map_err(|e| e.with_field("config", FieldErrorCode::Invalid))?,
+            None => current.config.0,
+        };
+        let status = input.status.unwrap_or(current_status);
+        let next_check_at = match (current_status, status) {
+            (UptimeMonitorStatus::Disabled, UptimeMonitorStatus::Active) => Some(Utc::now()),
+            _ => current.next_check_at,
+        };
+        let row = sqlx::query_as::<_, MonitorRow>(
+            r#"
+            UPDATE uptime_monitors
+            SET name = $3, environment = $4, config = $5, status = $6, next_check_at = $7
+            WHERE project_id = $1 AND id = $2
+            RETURNING id, name, environment, config, status, uptime_status, next_check_at, last_checked_at, created_at
+            "#,
+        )
+        .bind(project_id)
+        .bind(id)
+        .bind(&name)
+        .bind(&environment)
+        .bind(Json(&config))
+        .bind(status.as_str())
+        .bind(next_check_at)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| not_found(id))?;
+        Ok(row.into())
+    }
+
+    /// Deletes a monitor and its checks. Its issues stay.
+    pub async fn delete(pool: &DbPool, project_id: i32, id: Uuid) -> AppResult<()> {
+        let done = sqlx::query("DELETE FROM uptime_monitors WHERE project_id = $1 AND id = $2")
+            .bind(project_id)
+            .bind(id)
+            .execute(pool)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Err(not_found(id));
+        }
+        Ok(())
+    }
+}
+
+impl UptimeService {
+    /// Runs every check due at `now`, at most [`MAX_CONCURRENT_CHECKS`] at
+    /// once. Returns how many ran and the monitors that went down.
+    pub async fn run_due(
+        pool: &DbPool,
+        now: DateTime<Utc>,
+    ) -> AppResult<(usize, Vec<UptimeFailure>)> {
+        let due = sqlx::query_as::<_, DueRow>(
+            r#"
+            SELECT id, project_id, environment, config, next_check_at
+            FROM uptime_monitors
+            WHERE status = 'active' AND next_check_at <= $1
+            "#,
+        )
+        .bind(now)
+        .fetch_all(pool)
+        .await?;
+        let ran = due.len();
+
+        let mut results = futures_util::stream::iter(due)
+            .map(|monitor| async move {
+                let outcome = perform(&monitor.config.0).await;
+                (monitor, outcome)
+            })
+            .buffer_unordered(MAX_CONCURRENT_CHECKS);
+        let mut failures = Vec::new();
+        while let Some((monitor, outcome)) = results.next().await {
+            // Each check commits on its own, so one whose monitor was deleted
+            // mid-request is logged and skipped.
+            match record(pool, &monitor, outcome, now).await {
+                Ok(failure) => failures.extend(failure),
+                Err(e) => log::error!("Uptime check of monitor {} not recorded: {e}", monitor.id),
+            }
+        }
+
+        Ok((ran, failures))
+    }
+}
+
+/// Stores a check, schedules the next one and applies the thresholds.
+async fn record(
+    pool: &DbPool,
+    monitor: &DueRow,
+    outcome: CheckOutcome,
+    now: DateTime<Utc>,
+) -> AppResult<Option<UptimeFailure>> {
+    let config = &monitor.config.0;
+    let interval = Duration::seconds(config.interval_seconds as i64);
+    let scheduled_at = monitor.next_check_at.unwrap_or(now);
+    // After downtime, resume from now instead of replaying every slot missed.
+    let next = Some(scheduled_at + interval)
+        .filter(|next| *next > now)
+        .unwrap_or(now + interval);
+    let (reason_type, reason) = match &outcome.failure {
+        Some((kind, reason)) => (Some(*kind), Some(reason.clone())),
+        None => (None, None),
+    };
+
+    let mut tx = begin_write(pool).await?;
+    sqlx::query(
+        r#"
+        INSERT INTO uptime_checks (
+            id, project_id, monitor_id, status, status_reason_type, status_reason,
+            http_status_code, duration_ms, trace_id, scheduled_at, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        "#,
+    )
+    .bind(Uuid::new_v4())
+    .bind(monitor.project_id)
+    .bind(monitor.id)
+    .bind(if outcome.failure.is_some() {
+        "failure"
+    } else {
+        "success"
+    })
+    .bind(reason_type)
+    .bind(&reason)
+    .bind(outcome.http_status_code)
+    .bind(outcome.duration_ms)
+    .bind(&outcome.trace_id)
+    .bind(scheduled_at)
+    .bind(now)
+    .execute(&mut *tx)
+    .await?;
+    let uptime_status: String = sqlx::query_scalar(
+        r#"
+        UPDATE uptime_monitors SET last_checked_at = $2, next_check_at = $3
+        WHERE id = $1
+        RETURNING uptime_status
+        "#,
+    )
+    .bind(monitor.id)
+    .bind(now)
+    .bind(next)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let failure = match (UptimeStatus::parse(&uptime_status), reason) {
+        (UptimeStatus::Ok, Some(reason)) => {
+            let threshold = config.downtime_threshold as i64;
+            if all_recent(&mut tx, monitor.id, threshold, "failure").await? {
+                set_uptime_status(&mut tx, monitor.id, UptimeStatus::Failed).await?;
+                Some(UptimeFailure {
+                    project_id: monitor.project_id,
+                    monitor_id: monitor.id,
+                    url: config.url.clone(),
+                    environment: monitor.environment.clone(),
+                    reason,
+                    occurred_at: now,
+                })
+            } else {
+                None
+            }
+        }
+        (UptimeStatus::Failed, None) => {
+            let threshold = config.recovery_threshold as i64;
+            if all_recent(&mut tx, monitor.id, threshold, "success").await? {
+                set_uptime_status(&mut tx, monitor.id, UptimeStatus::Ok).await?;
+                resolve_issue(&mut tx, monitor.project_id, monitor.id).await?;
+            }
+            None
+        }
+        _ => None,
+    };
+    tx.commit().await?;
+    Ok(failure)
+}
+
+/// Whether the `n` newest checks all have `status`.
+async fn all_recent(tx: &mut Tx<'_>, monitor_id: Uuid, n: i64, status: &str) -> AppResult<bool> {
+    let statuses: Vec<String> = sqlx::query_scalar(
+        "SELECT status FROM uptime_checks WHERE monitor_id = $1 ORDER BY created_at DESC LIMIT $2",
+    )
+    .bind(monitor_id)
+    .bind(n)
+    .fetch_all(&mut **tx)
+    .await?;
+    Ok(statuses.len() as i64 == n && statuses.iter().all(|s| s == status))
+}
+
+async fn set_uptime_status(
+    tx: &mut Tx<'_>,
+    monitor_id: Uuid,
+    status: UptimeStatus,
+) -> AppResult<()> {
+    sqlx::query("UPDATE uptime_monitors SET uptime_status = $2 WHERE id = $1")
+        .bind(monitor_id)
+        .bind(status.as_str())
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
+/// Resolves the monitor's issue, as Sentry resolves the uptime issue when the
+/// detector goes back to OK.
+async fn resolve_issue(tx: &mut Tx<'_>, project_id: i32, monitor_id: Uuid) -> AppResult<()> {
+    let key_hash = hash_grouping_key(&UptimeFailure::fingerprint(monitor_id));
+    sqlx::query(
+        r#"
+        UPDATE issues SET status = 'resolved', substatus = NULL, status_details = '{}'
+        WHERE status = 'unresolved' AND id IN (
+            SELECT issue_id FROM groupings WHERE project_id = $1 AND grouping_key_hash = $2
+        )
+        "#,
+    )
+    .bind(project_id)
+    .bind(key_hash)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+impl UptimeService {
+    /// A monitor's checks, newest first, with their total.
+    pub async fn list_checks(
+        pool: &DbPool,
+        project_id: i32,
+        id: Uuid,
+        page: i64,
+        per_page: i64,
+    ) -> AppResult<(Vec<UptimeCheckResponse>, i64)> {
+        Self::get(pool, project_id, id).await?;
+        let total: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM uptime_checks WHERE monitor_id = $1")
+                .bind(id)
+                .fetch_one(pool)
+                .await?;
+        let rows = sqlx::query_as::<_, UptimeCheckResponse>(
+            r#"
+            SELECT id, status, status_reason_type, status_reason, http_status_code,
+                   duration_ms, trace_id, scheduled_at, created_at
+            FROM uptime_checks WHERE monitor_id = $1
+            ORDER BY created_at DESC, id DESC
+            LIMIT $2 OFFSET $3
+            "#,
+        )
+        .bind(id)
+        .bind(per_page)
+        .bind(crate::pagination::offset(page.max(1), per_page))
+        .fetch_all(pool)
+        .await?;
+        Ok((rows, total))
+    }
+}

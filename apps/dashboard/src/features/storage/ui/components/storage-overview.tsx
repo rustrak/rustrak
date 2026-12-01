@@ -17,7 +17,10 @@ const SEGMENTS = [
   { key: 'events', color: 'bg-chart-1' },
   { key: 'transactions', color: 'bg-chart-2' },
   { key: 'logs', color: 'bg-chart-3' },
-  { key: 'sourceMaps', color: 'bg-chart-4' },
+  { key: 'uptime', color: 'bg-chart-5' },
+  { key: 'crons', color: 'bg-chart-4' },
+  // Not a retention kind: the neutral slot.
+  { key: 'sourceMaps', color: 'bg-chart-muted' },
 ] as const;
 
 /**
@@ -61,7 +64,7 @@ export function StorageOverview({ summary }: { summary: Summary }) {
           ) : null,
         )}
       </div>
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         {SEGMENTS.map((s) => (
           <div key={s.key} className="flex gap-2">
             <span

@@ -471,7 +471,7 @@ async fn retention_keeps_everything_forever_by_default() {
     assert_eq!(
         body["settings"],
         json!({
-            "defaults": {"events_days": null, "transactions_days": null, "logs_days": null},
+            "defaults": {"events_days": null, "transactions_days": null, "logs_days": null, "uptime_days": null, "crons_days": null},
             "overrides": [],
             "frequency": "daily",
             "hour": 3,
@@ -508,7 +508,13 @@ async fn retention_settings_are_saved() {
         .insert_header(bearer(&token))
         .to_request();
     let body: Value = test::call_and_read_body_json(&app, req).await;
-    assert_eq!(body["settings"], settings);
+    // A client from before uptime monitors leaves `uptime_days` out: forever.
+    let mut saved = settings.clone();
+    for kind in ["uptime_days", "crons_days"] {
+        saved["defaults"][kind] = Value::Null;
+        saved["overrides"][0][kind] = Value::Null;
+    }
+    assert_eq!(body["settings"], saved);
     // Scheduled on save, not on the scheduler's next tick: Saturday 04:00.
     let next: chrono::DateTime<chrono::Utc> =
         serde_json::from_value(body["next_run_at"].clone()).expect("next_run_at is set");

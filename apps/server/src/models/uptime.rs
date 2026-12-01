@@ -1,0 +1,410 @@
+//! Uptime monitors (Sentry Uptime Monitoring).
+//!
+//! The server requests a URL on an interval and opens an issue when it stops
+//! answering. Sentry runs the requests in its `uptime-checker` service; the
+//! configuration and its limits mirror Sentry's `uptime/types.py` and
+//! `uptime/endpoints/validators.py`.
+
+use crate::error::{AppError, AppResult};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+/// Sentry's `CheckInterval`.
+pub const INTERVALS: [u32; 6] = [60, 300, 600, 1200, 1800, 3600];
+pub const MIN_TIMEOUT_MS: u32 = 1_000;
+pub const MAX_TIMEOUT_MS: u32 = 60_000;
+pub const MAX_URL_LENGTH: usize = 255;
+/// Sentry's `MAX_REQUEST_SIZE_BYTES`: request line, headers and body.
+pub const MAX_REQUEST_SIZE_BYTES: usize = 1_000;
+pub const DEFAULT_DOWNTIME_THRESHOLD: u32 = 3;
+pub const DEFAULT_RECOVERY_THRESHOLD: u32 = 1;
+
+/// Sentry's `SupportedHTTPMethods`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "UPPERCASE")]
+pub enum UptimeMethod {
+    #[default]
+    Get,
+    Post,
+    Head,
+    Put,
+    Delete,
+    Patch,
+    Options,
+}
+
+impl UptimeMethod {
+    pub fn as_reqwest(self) -> reqwest::Method {
+        match self {
+            Self::Get => reqwest::Method::GET,
+            Self::Post => reqwest::Method::POST,
+            Self::Head => reqwest::Method::HEAD,
+            Self::Put => reqwest::Method::PUT,
+            Self::Delete => reqwest::Method::DELETE,
+            Self::Patch => reqwest::Method::PATCH,
+            Self::Options => reqwest::Method::OPTIONS,
+        }
+    }
+}
+
+/// A validated uptime check, every default filled in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct UptimeConfig {
+    pub url: String,
+    pub method: UptimeMethod,
+    /// `[name, value]` pairs, sent as given.
+    pub headers: Vec<(String, String)>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub body: Option<String>,
+    /// One of 60, 300, 600, 1200, 1800 or 3600.
+    pub interval_seconds: u32,
+    pub timeout_ms: u32,
+    /// Consecutive failed checks before the monitor is down.
+    pub downtime_threshold: u32,
+    /// Consecutive successful checks before it is up again.
+    pub recovery_threshold: u32,
+    /// Sends the request's `sentry-trace` header as sampled.
+    pub trace_sampling: bool,
+}
+
+impl UptimeConfig {
+    /// Sentry's `compute_http_request_size`.
+    fn request_size(&self) -> usize {
+        let method = serde_json::to_value(self.method)
+            .ok()
+            .and_then(|m| m.as_str().map(str::len))
+            .unwrap_or(0);
+        let line = method + 1 + self.url.len() + " HTTP/1.1\r\n".len();
+        let headers: usize = self
+            .headers
+            .iter()
+            .map(|(name, value)| name.len() + value.len() + 2)
+            .sum();
+        let body = self.body.as_ref().map_or(0, |b| b.len() + 2);
+        line + headers + body
+    }
+
+    /// The config as a response shows it: header values masked.
+    pub fn masked(mut self) -> Self {
+        for (_, value) in &mut self.headers {
+            *value = crate::models::alert::SECRET_MASK.to_string();
+        }
+        self
+    }
+}
+
+/// An uptime check as the dashboard sends it: every field optional.
+#[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct UptimeConfigInput {
+    #[schemars(description = "http(s) URL to request (max 255 characters); required on create")]
+    pub url: Option<String>,
+    #[schemars(description = "HTTP method (default GET)")]
+    pub method: Option<UptimeMethod>,
+    #[schemars(description = "Extra request headers as [name, value] pairs")]
+    pub headers: Option<Vec<(String, String)>>,
+    #[schemars(description = "Request body")]
+    pub body: Option<String>,
+    #[schemars(description = "Seconds between checks: 60, 300, 600, 1200, 1800 or 3600")]
+    pub interval_seconds: Option<u32>,
+    #[schemars(description = "Request timeout in ms (1000-60000)")]
+    pub timeout_ms: Option<u32>,
+    #[schemars(description = "Consecutive failures before the monitor is down (default 3)")]
+    pub downtime_threshold: Option<u32>,
+    #[schemars(description = "Consecutive successes before it recovers (default 1)")]
+    pub recovery_threshold: Option<u32>,
+    #[schemars(description = "Send the sentry-trace header as sampled")]
+    pub trace_sampling: Option<bool>,
+}
+
+impl UptimeConfigInput {
+    /// Validates the input. A field left out keeps its value in `existing`,
+    /// and otherwise takes Sentry's default.
+    pub fn validate(self, existing: Option<&UptimeConfig>) -> AppResult<UptimeConfig> {
+        let required = |name: &str| invalid(&format!("{name} is required"));
+
+        let url = self
+            .url
+            .or_else(|| existing.map(|c| c.url.clone()))
+            .ok_or_else(|| required("url"))?;
+        validate_url(&url)?;
+
+        let interval_seconds = self
+            .interval_seconds
+            .or_else(|| existing.map(|c| c.interval_seconds))
+            .ok_or_else(|| required("interval_seconds"))?;
+        if !INTERVALS.contains(&interval_seconds) {
+            return Err(invalid(
+                "interval_seconds must be one of 60, 300, 600, 1200, 1800 or 3600",
+            ));
+        }
+
+        let timeout_ms = self
+            .timeout_ms
+            .or_else(|| existing.map(|c| c.timeout_ms))
+            .ok_or_else(|| required("timeout_ms"))?;
+        if !(MIN_TIMEOUT_MS..=MAX_TIMEOUT_MS).contains(&timeout_ms) {
+            return Err(invalid(&format!(
+                "timeout_ms must be between {MIN_TIMEOUT_MS} and {MAX_TIMEOUT_MS}"
+            )));
+        }
+
+        let mut headers = self
+            .headers
+            .or_else(|| existing.map(|c| c.headers.clone()))
+            .unwrap_or_default();
+        // A value sent back as the mask a response showed keeps the stored
+        // one, as an alert webhook's headers do. Names are case-insensitive.
+        for (name, value) in &mut headers {
+            if value != crate::models::alert::SECRET_MASK {
+                continue;
+            }
+            *value = existing
+                .and_then(|c| c.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)))
+                .map(|(_, v)| v.clone())
+                .ok_or_else(|| {
+                    invalid(&format!(
+                        "header {name:?}: \"{}\" stands for a stored value and there is none; send the real value",
+                        crate::models::alert::SECRET_MASK
+                    ))
+                })?;
+        }
+        for (name, value) in &headers {
+            if reqwest::header::HeaderName::try_from(name.as_str()).is_err()
+                || reqwest::header::HeaderValue::from_str(value).is_err()
+            {
+                return Err(invalid(&format!(
+                    "header {name:?} is not a valid HTTP header"
+                )));
+            }
+        }
+
+        let threshold =
+            |input: Option<u32>, current: Option<u32>, default: u32, name: &str| match input
+                .or(current)
+                .unwrap_or(default)
+            {
+                0 => Err(invalid(&format!("{name} must be at least 1"))),
+                n => Ok(n),
+            };
+
+        let config = UptimeConfig {
+            url,
+            method: self
+                .method
+                .or_else(|| existing.map(|c| c.method))
+                .unwrap_or_default(),
+            headers,
+            // An empty body clears the one there was.
+            body: match self.body {
+                Some(body) => Some(body).filter(|b| !b.is_empty()),
+                None => existing.and_then(|c| c.body.clone()),
+            },
+            interval_seconds,
+            timeout_ms,
+            downtime_threshold: threshold(
+                self.downtime_threshold,
+                existing.map(|c| c.downtime_threshold),
+                DEFAULT_DOWNTIME_THRESHOLD,
+                "downtime_threshold",
+            )?,
+            recovery_threshold: threshold(
+                self.recovery_threshold,
+                existing.map(|c| c.recovery_threshold),
+                DEFAULT_RECOVERY_THRESHOLD,
+                "recovery_threshold",
+            )?,
+            trace_sampling: self
+                .trace_sampling
+                .or_else(|| existing.map(|c| c.trace_sampling))
+                .unwrap_or(false),
+        };
+        if config.request_size() > MAX_REQUEST_SIZE_BYTES {
+            return Err(invalid(&format!(
+                "the request is larger than {MAX_REQUEST_SIZE_BYTES} bytes"
+            )));
+        }
+        Ok(config)
+    }
+}
+
+fn validate_url(url: &str) -> AppResult<()> {
+    if url.chars().count() > MAX_URL_LENGTH {
+        return Err(invalid(&format!(
+            "url is longer than {MAX_URL_LENGTH} characters"
+        )));
+    }
+    match url::Url::parse(url) {
+        Ok(u) if matches!(u.scheme(), "http" | "https") && u.host().is_some() => Ok(()),
+        _ => Err(invalid("url must be an http or https URL")),
+    }
+}
+
+fn invalid(message: &str) -> AppError {
+    AppError::Validation(format!("Invalid uptime monitor: {message}"))
+}
+
+/// Whether a monitor runs its checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum UptimeMonitorStatus {
+    Active,
+    Disabled,
+}
+
+impl UptimeMonitorStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Disabled => "disabled",
+        }
+    }
+
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "disabled" => Self::Disabled,
+            _ => Self::Active,
+        }
+    }
+}
+
+/// Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means an
+/// incident is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum UptimeStatus {
+    Ok,
+    Failed,
+}
+
+impl UptimeStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ok => "ok",
+            Self::Failed => "failed",
+        }
+    }
+
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "failed" => Self::Failed,
+            _ => Self::Ok,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct UptimeMonitorResponse {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub environment: String,
+    pub status: UptimeMonitorStatus,
+    pub uptime_status: UptimeStatus,
+    pub config: UptimeConfig,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub next_check_at: Option<DateTime<Utc>>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub last_checked_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+}
+
+/// Body of `POST /api/projects/{project_id}/uptime`.
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct CreateUptimeMonitor {
+    #[schemars(description = "Display name (max 128 characters)")]
+    pub name: String,
+    /// The environment of the issues it opens; `production` when left out.
+    pub environment: Option<String>,
+    #[schemars(description = "The check; url, interval_seconds and timeout_ms are required")]
+    pub config: UptimeConfigInput,
+}
+
+/// Body of `PUT /api/projects/{project_id}/uptime/{id}`. Fields left out keep
+/// their value, including each field of `config`.
+#[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct UpdateUptimeMonitor {
+    #[schemars(description = "New name")]
+    pub name: Option<String>,
+    #[schemars(description = "New environment")]
+    pub environment: Option<String>,
+    #[schemars(description = "active or disabled")]
+    pub status: Option<UptimeMonitorStatus>,
+    #[schemars(description = "Config fields to change")]
+    pub config: Option<UptimeConfigInput>,
+}
+
+/// A monitor that just went down: reported once per incident as an issue
+/// event, Sentry's `uptime_domain_failure` occurrence.
+#[derive(Debug, Clone)]
+pub struct UptimeFailure {
+    pub project_id: i32,
+    pub monitor_id: uuid::Uuid,
+    pub url: String,
+    pub environment: String,
+    /// The failing check's reason.
+    pub reason: String,
+    pub occurred_at: DateTime<Utc>,
+}
+
+impl UptimeFailure {
+    /// One fingerprint per monitor: every incident of a monitor lands in the
+    /// same issue, which regresses when it goes down again.
+    pub fn fingerprint(monitor_id: uuid::Uuid) -> String {
+        format!("uptime:{monitor_id}")
+    }
+
+    /// The synthetic error event that carries the incident through the
+    /// regular digest: grouping, issue creation, regressions and alerts.
+    pub fn to_event(&self, event_id: uuid::Uuid) -> serde_json::Value {
+        serde_json::json!({
+            "event_id": event_id.simple().to_string(),
+            "timestamp": self.occurred_at.timestamp() as f64,
+            "platform": "other",
+            "level": "error",
+            "environment": self.environment,
+            "transaction": self.url,
+            "fingerprint": [Self::fingerprint(self.monitor_id)],
+            "exception": {"values": [{
+                "type": format!("Downtime detected for {}", self.url),
+                "value": self.reason,
+                "mechanism": {"type": "uptime_monitor", "handled": false},
+            }]},
+            "tags": {
+                "uptime.monitor_id": self.monitor_id.to_string(),
+                "url": self.url,
+            },
+        })
+    }
+}
+
+/// One check, as the dashboard reads it: Sentry's uptime check entry.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct UptimeCheckResponse {
+    pub id: uuid::Uuid,
+    /// `success` or `failure`.
+    pub status: String,
+    /// `timeout`, `dns_error`, `tls_error`, `connection_error`,
+    /// `redirect_error` or `failure`; null on success.
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub status_reason_type: Option<String>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub status_reason: Option<String>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub http_status_code: Option<i32>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub duration_ms: Option<i64>,
+    /// The trace of the `sentry-trace` header the request carried.
+    pub trace_id: String,
+    pub scheduled_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+}

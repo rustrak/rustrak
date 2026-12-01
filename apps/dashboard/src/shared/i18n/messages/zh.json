@@ -185,6 +185,7 @@
     "close": "关闭",
     "hidePages": "隐藏页面",
     "cronsDescription": "定时任务及其运行情况。",
+    "uptimeDescription": "服务器请求的 URL 及其是否响应。",
     "feedbackDescription": "用户在应用中提交的反馈。",
     "rolesDescription": "定义每个角色可以执行的操作",
     "mcpDescription": "通过 MCP 连接 AI 助手",
@@ -705,6 +706,7 @@
       "logs": "日志",
       "settings": "设置",
       "crons": "Crons",
+      "uptime": "可用性",
       "feedback": "用户反馈",
       "groupTriage": "分诊",
       "groupMonitor": "监控",
@@ -1642,6 +1644,8 @@
       "events": "错误",
       "transactions": "事务",
       "logs": "日志",
+      "uptime": "可用性检查",
+      "crons": "Cron 签到",
       "sourceMaps": "Source map"
     },
     "overview": {
@@ -1740,6 +1744,8 @@
       "transactions": "{count} 个事务",
       "spans": "{count} 个 span",
       "logs": "{count} 条日志",
+      "uptimeChecks": "{count, plural, other {# 次可用性检查}}",
+      "cronCheckIns": "{count, plural, other {# 次 cron 签到}}",
       "emptyIssues": "{count} 个空 issue",
       "sourceMaps": "{count} 个未使用的 source map",
       "pluginRows": "{count} 行插件数据"
@@ -1748,7 +1754,9 @@
     "kindHint": {
       "events": "错误事件，以及因此变为空的 issue",
       "transactions": "性能追踪及其 span",
-      "logs": "结构化日志"
+      "logs": "结构化日志",
+      "uptime": "对受监控 URL 的请求",
+      "crons": "定时任务上报的运行记录"
     },
     "delete": {
       "title": "立即删除数据",
@@ -3103,6 +3111,7 @@
       "source-maps": "Source map 与调试文件",
       "alert-rules": "告警规则",
       "monitors": "Cron 监控",
+      "uptime": "可用性监控",
       "project": "项目设置",
       "client-keys": "SDK 密钥（DSN）",
       "project-members": "项目成员",
@@ -3188,6 +3197,7 @@
       "source-maps": "用于显示可读堆栈的 Source Map 和调试文件。",
       "alert-rules": "满足条件时通过 Slack、Webhook 或邮件发送通知的规则。",
       "monitors": "Cron 监控及其签到。",
+      "uptime": "可用性监控",
       "project": "项目名称、平台、数据和产品。删除操作将永久移除项目及其数据。",
       "client-keys": "应用用于发送事件的 SDK 密钥（DSN）。编辑权限可轮换或禁用密钥。",
       "project-members": "项目成员及其角色。编辑权限可在此项目中分配和移除角色。",
@@ -3384,6 +3394,130 @@
         "加快页面背后的后端处理和数据库查询。",
         "尽可能流式传输 HTML 或静态提供。"
       ]
+    }
+  },
+  "uptime": {
+    "title": "可用性",
+    "newMonitor": "新建监控",
+    "count": "{count, plural, other {# 个监控}}",
+    "downCount": "{count, plural, other {# 个宕机}}",
+    "never": "从未",
+    "lastChecked": "上次检查 {when}",
+    "ms": "{ms} 毫秒",
+    "checksCount": "{count, plural, other {# 次检查}}",
+    "yes": "是",
+    "no": "否",
+    "pageOf": "第 {page} 页,共 {total} 页",
+    "newer": "较新",
+    "older": "较旧",
+    "meta": {
+      "listTitle": "可用性 · {project}",
+      "newTitle": "新建可用性监控 · {project}",
+      "detailTitle": "{monitor} · 可用性",
+      "editTitle": "编辑 {monitor} · 可用性"
+    },
+    "empty": {
+      "title": "在 URL 无响应时第一时间知道",
+      "description": "Rustrak 定期请求一个 URL，连续多次失败时会创建一个问题。点击新建监控添加一个。"
+    },
+    "status": {
+      "up": "正常",
+      "down": "宕机",
+      "pending": "等待中",
+      "disabled": "已停用"
+    },
+    "columns": {
+      "monitor": "监控",
+      "status": "状态",
+      "interval": "间隔",
+      "lastCheck": "上次检查"
+    },
+    "checkColumns": {
+      "status": "状态",
+      "time": "时间",
+      "code": "HTTP",
+      "duration": "耗时",
+      "reason": "原因"
+    },
+    "checkStatus": {
+      "success": "正常",
+      "failure": "失败"
+    },
+    "intervals": {
+      "60": "每分钟",
+      "300": "每 5 分钟",
+      "600": "每 10 分钟",
+      "1200": "每 20 分钟",
+      "1800": "每 30 分钟",
+      "3600": "每小时"
+    },
+    "detail": {
+      "checks": "检查",
+      "checksHint": "每次请求,最新的在前。",
+      "noChecks": "还没有检查。第一次检查将在一分钟内运行。",
+      "config": "配置"
+    },
+    "actions": {
+      "edit": "编辑",
+      "enable": "启用",
+      "disable": "停用",
+      "enabled": "监控已启用",
+      "disabled": "监控已停用",
+      "updateFailed": "无法更新监控",
+      "more": "更多操作",
+      "delete": "删除",
+      "deleteTitle": "删除 {monitor}?",
+      "deleteDescription": "其检查会一并删除,问题会保留。",
+      "confirmDelete": "删除",
+      "cancel": "取消",
+      "deleted": "监控已删除",
+      "deleteFailed": "无法删除监控"
+    },
+    "form": {
+      "newTitle": "新建可用性监控",
+      "newDescription": "服务器定期请求的 URL。",
+      "editTitle": "编辑 {monitor}",
+      "editDescription": "更改从下一次检查起生效。",
+      "sectionMonitor": "监控",
+      "sectionRequest": "请求",
+      "sectionSchedule": "频率与阈值",
+      "name": "名称",
+      "namePlaceholder": "API 健康",
+      "environment": "环境",
+      "url": "URL",
+      "method": "方法",
+      "headers": "请求头",
+      "headerName": "名称",
+      "headerValue": "值",
+      "addHeader": "添加请求头",
+      "removeHeader": "移除请求头",
+      "body": "请求体",
+      "bodyHint": "每次请求原样发送。",
+      "interval": "间隔",
+      "timeout": "超时",
+      "timeoutHint": "请求在判定失败前可持续的时间。",
+      "msSuffix": "毫秒",
+      "downtimeThreshold": "宕机判定",
+      "downtimeThresholdHint": "连续失败多少次后创建问题。",
+      "recoveryThreshold": "恢复判定",
+      "recoveryThresholdHint": "连续成功多少次后解决问题。",
+      "checksSuffix": "次检查",
+      "traceSampling": "采样追踪",
+      "traceSamplingHint": "以采样方式发送 sentry-trace 请求头,使请求显示为追踪。",
+      "cancel": "取消",
+      "create": "创建监控",
+      "save": "保存",
+      "created": "监控已创建",
+      "saved": "监控已保存",
+      "saveFailed": "无法保存监控"
+    },
+    "validation": {
+      "nameRequired": "请输入名称。",
+      "tooLong": "最多 {max} 个字符。",
+      "numberRange": "请输入 {min} 到 {max} 之间的整数。",
+      "urlInvalid": "请输入 http 或 https URL。",
+      "headerName": "每个请求头都需要名称。",
+      "environmentRequired": "请输入环境。"
     }
   }
 }

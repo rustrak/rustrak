@@ -1,0 +1,128 @@
+import type { UptimeMonitorResponse } from '@rustrak/client';
+import { describe, expect, it } from 'vitest';
+import type { Translate } from '@/shared/lib/error-copy';
+import {
+  DEFAULT_UPTIME_FORM,
+  formFromMonitor,
+  inputFromForm,
+  uptimeFormSchema,
+} from './uptime-form';
+
+const t: Translate = (key) => key;
+const schema = uptimeFormSchema(t);
+
+const filled = {
+  ...DEFAULT_UPTIME_FORM,
+  name: 'API',
+  url: 'https://example.com/health',
+};
+
+describe('uptimeFormSchema', () => {
+  it("accepts Sentry's defaults with a name and a URL", () => {
+    expect(schema.safeParse(filled).success).toBe(true);
+    expect(DEFAULT_UPTIME_FORM).toMatchObject({
+      method: 'GET',
+      interval_seconds: 60,
+      timeout_ms: 5000,
+      downtime_threshold: 3,
+      recovery_threshold: 1,
+      trace_sampling: false,
+    });
+  });
+
+  it("explains every rule in the reader's language", () => {
+    const parsed = schema.safeParse({
+      ...filled,
+      name: ' ',
+      url: 'ftp://example.com',
+      timeout_ms: 500,
+      downtime_threshold: 0,
+      recovery_threshold: Number.NaN,
+      environment: '',
+    });
+    const messages = Object.fromEntries(
+      (parsed.error?.issues ?? []).map((i) => [i.path[0], i.message]),
+    );
+    expect(messages).toEqual({
+      name: 'validation.nameRequired',
+      url: 'validation.urlInvalid',
+      timeout_ms: 'validation.numberRange',
+      downtime_threshold: 'validation.numberRange',
+      recovery_threshold: 'validation.numberRange',
+      environment: 'validation.environmentRequired',
+    });
+  });
+
+  it('refuses a header row without a name', () => {
+    const parsed = schema.safeParse({
+      ...filled,
+      headers: [{ name: '', value: 'x' }],
+    });
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe('inputFromForm', () => {
+  // An empty body is sent as one: the server keeps a body left out.
+  it('trims and drops empty header rows', () => {
+    expect(
+      inputFromForm({
+        ...filled,
+        name: ' API ',
+        url: ' https://example.com/health ',
+        headers: [
+          { name: 'X-Probe', value: 'yes' },
+          { name: ' ', value: '' },
+        ],
+        body: '',
+      }),
+    ).toEqual({
+      name: 'API',
+      environment: 'production',
+      config: {
+        url: 'https://example.com/health',
+        method: 'GET',
+        headers: [['X-Probe', 'yes']],
+        body: '',
+        interval_seconds: 60,
+        timeout_ms: 5000,
+        downtime_threshold: 3,
+        recovery_threshold: 1,
+        trace_sampling: false,
+      },
+    });
+  });
+});
+
+describe('formFromMonitor', () => {
+  it('round-trips a saved monitor', () => {
+    const monitor = {
+      id: '00000000-0000-0000-0000-000000000001',
+      name: 'API',
+      environment: 'staging',
+      status: 'active',
+      uptime_status: 'ok',
+      next_check_at: null,
+      last_checked_at: null,
+      created_at: '2026-01-01T00:00:00Z',
+      config: {
+        url: 'https://example.com',
+        method: 'POST',
+        headers: [['A', 'b']],
+        body: 'ping',
+        interval_seconds: 300,
+        timeout_ms: 2000,
+        downtime_threshold: 2,
+        recovery_threshold: 2,
+        trace_sampling: true,
+      },
+    } satisfies UptimeMonitorResponse;
+    const form = formFromMonitor(monitor);
+    expect(form.headers).toEqual([{ name: 'A', value: 'b' }]);
+    expect(inputFromForm(form)).toEqual({
+      name: 'API',
+      environment: 'staging',
+      config: monitor.config,
+    });
+  });
+});

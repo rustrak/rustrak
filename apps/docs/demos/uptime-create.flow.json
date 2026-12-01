@@ -1,0 +1,28 @@
+{
+  "title": "Create an uptime monitor",
+  "url": "http://localhost:8090/projects/1/uptime",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "for": { "role": "link", "name": "New monitor" } },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "New monitor" },
+      "tooltip": "Every URL Rustrak watches in this project, and whether it answers"
+    },
+    { "action": "wait", "for": { "role": "button", "name": "Create monitor" } },
+    { "action": "fill", "target": { "role": "textbox", "name": "Name" }, "value": "Basket" },
+    { "action": "fill", "target": { "role": "textbox", "name": "URL" }, "value": "https://shop.linden.example/basket" },
+    {
+      "action": "click",
+      "target": { "role": "spinbutton", "name": "Down after" },
+      "tooltip": "Three failed checks in a row open an issue. One success resolves it",
+      "zoom": 1.6
+    },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "Create monitor" },
+      "tooltip": "Save it. The first check runs within a minute"
+    },
+    { "action": "wait", "for": { "role": "heading", "name": "Basket" } }
+  ]
+}

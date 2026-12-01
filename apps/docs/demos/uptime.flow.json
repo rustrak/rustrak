@@ -1,0 +1,27 @@
+{
+  "title": "Check an uptime monitor",
+  "url": "http://localhost:8090/projects/1/uptime",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "for": { "role": "link", "name": "New monitor" } },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Checkout" },
+      "tooltip": "Checkout stopped answering, so it shows Down"
+    },
+    { "action": "wait", "for": { "role": "heading", "name": "Checks" } },
+    {
+      "action": "click",
+      "target": { "role": "cell", "name": "Request timed out", "nth": 0 },
+      "tooltip": "Every check, newest first. A failed one says why: an error status or a timeout",
+      "zoom": 1.6
+    },
+    { "action": "click", "target": { "role": "link", "name": "Issues" }, "hotspot": false },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Downtime detected for https://shop.linden.example/checkout", "exact": false },
+      "tooltip": "The outage opened one issue, so your alerts fire. It resolves once the URL answers again"
+    },
+    { "action": "wait", "for": { "role": "heading", "name": "Downtime detected", "exact": false, "nth": 0 } }
+  ]
+}
