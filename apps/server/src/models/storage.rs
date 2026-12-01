@@ -26,12 +26,15 @@ pub struct CleanupRequest {
     /// Whether to purge logs. Defaults to `true`.
     #[serde(default = "default_true")]
     pub include_logs: bool,
-    /// Whether to purge uptime checks. Defaults to `true`.
-    #[serde(default = "default_true")]
-    pub include_uptime: bool,
-    /// Whether to purge cron check-ins. Defaults to `true`.
-    #[serde(default = "default_true")]
-    pub include_crons: bool,
+    /// Whether to purge uptime checks. Left out, it follows the other flags:
+    /// `true` only when none of them leaves a kind out, so a cleanup scoped
+    /// by a client from before this kind never reaches it.
+    #[serde(default)]
+    pub include_uptime: Option<bool>,
+    /// Whether to purge cron check-ins. Left out, it follows the other flags
+    /// as `include_uptime` does.
+    #[serde(default)]
+    pub include_crons: Option<bool>,
     /// Plugins whose history (their tables with `created_at`) goes too, older
     /// than the same window. Only for every project: their history has no
     /// project Rustrak knows.
@@ -55,12 +58,13 @@ impl CleanupRequest {
 
     /// The data-category selection this request describes.
     pub fn filter(&self) -> CleanupFilter {
+        let everything = self.include_events && self.include_transactions && self.include_logs;
         CleanupFilter {
             include_events: self.include_events,
             include_transactions: self.include_transactions,
             include_logs: self.include_logs,
-            include_uptime: self.include_uptime,
-            include_crons: self.include_crons,
+            include_uptime: self.include_uptime.unwrap_or(everything),
+            include_crons: self.include_crons.unwrap_or(everything),
         }
     }
 }

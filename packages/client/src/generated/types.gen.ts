@@ -578,9 +578,10 @@ export type CleanupKind = 'cleanup' | 'compaction';
  */
 export type CleanupRequest = {
     /**
-     * Whether to purge cron check-ins. Defaults to `true`.
+     * Whether to purge cron check-ins. Left out, it follows the other flags
+     * as `include_uptime` does.
      */
-    include_crons?: boolean;
+    include_crons?: boolean | null;
     /**
      * Whether to purge error events (and the issues they empty). Defaults to
      * `true` so an older client that omits it keeps the "delete everything"
@@ -596,9 +597,11 @@ export type CleanupRequest = {
      */
     include_transactions?: boolean;
     /**
-     * Whether to purge uptime checks. Defaults to `true`.
+     * Whether to purge uptime checks. Left out, it follows the other flags:
+     * `true` only when none of them leaves a kind out, so a cleanup scoped
+     * by a client from before this kind never reaches it.
      */
-    include_uptime?: boolean;
+    include_uptime?: boolean | null;
     older_than_days: number;
     /**
      * Plugins whose history (their tables with `created_at`) goes too, older
@@ -3916,8 +3919,9 @@ export type UptimeMonitorResponse = {
 export type UptimeMonitorStatus = 'active' | 'disabled';
 
 /**
- * Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means an
- * incident is open.
+ * Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means its last
+ * `downtime_threshold` checks failed. It is the monitor's health, not the
+ * state of its issue, which can be resolved by hand while it is down.
  */
 export type UptimeStatus = 'ok' | 'failed';
 
@@ -11370,6 +11374,10 @@ export type UptimeListChecksData = {
 };
 
 export type UptimeListChecksErrors = {
+    /**
+     * per_page out of range
+     */
+    400: ErrorResponse;
     /**
      * Unauthorized
      */

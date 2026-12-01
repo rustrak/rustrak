@@ -35,11 +35,18 @@ impl Target {
                 };
                 let (s, r) = (s.clone(), r.clone());
                 tokio::spawn(async move {
-                    let mut buf = vec![0u8; 8192];
-                    let n = socket.read(&mut buf).await.unwrap_or(0);
+                    // Up to the end of the head: one read can return part of it.
+                    let mut head = Vec::new();
+                    let mut buf = [0u8; 4096];
+                    while !head.windows(4).any(|w| w == b"\r\n\r\n") && head.len() < 65_536 {
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => head.extend_from_slice(&buf[..n]),
+                        }
+                    }
                     r.lock()
                         .unwrap()
-                        .push(String::from_utf8_lossy(&buf[..n]).to_string());
+                        .push(String::from_utf8_lossy(&head).to_string());
                     let code = s.load(Ordering::SeqCst);
                     let reply = format!(
                         "HTTP/1.1 {code} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
@@ -309,7 +316,7 @@ async fn the_checks_run_as_a_scheduled_job() {
     let state = Scheduler::job(&s.db.pool, UptimeCheckJob::KEY)
         .await
         .unwrap();
-    assert_eq!(state.last_result, Some(json!({"checks": 1, "failures": 0})));
+    assert_eq!(state.last_result, Some(json!({"checks": 1, "reports": 0})));
     assert_eq!(target.requests.lock().unwrap().len(), 1);
 }
 
@@ -459,4 +466,63 @@ async fn a_shorter_interval_checks_soon() {
     .await
     .unwrap();
     assert_eq!(run(&s, now + Duration::seconds(61)).await, 1);
+}
+
+/// A target answering with a redirect to `to`.
+async fn redirect_to(to: &str) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let location = to.to_string();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            let location = location.clone();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                let _ = socket.read(&mut buf).await;
+                let reply = format!(
+                    "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                );
+                let _ = socket.write_all(reply.as_bytes()).await;
+            });
+        }
+    });
+    url
+}
+
+/// Configured headers (often credentials) never follow a redirect to
+/// another origin: the check fails instead of sending them there.
+#[actix_web::test]
+async fn headers_never_follow_a_redirect_to_another_origin() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let from = redirect_to(&target.url).await;
+    let mut with_headers = config(&from);
+    with_headers["headers"] = json!([["X-Token", "secret"]]);
+    let id = create(&s, with_headers).await;
+    run(&s, Utc::now()).await;
+
+    let reason: Option<String> =
+        sqlx::query_scalar("SELECT status_reason_type FROM uptime_checks WHERE monitor_id = $1")
+            .bind(id)
+            .fetch_one(&s.db.pool)
+            .await
+            .unwrap();
+    assert_eq!(reason.as_deref(), Some("redirect_error"));
+    assert!(target.requests.lock().unwrap().is_empty());
+}
+
+/// Without configured headers a redirect is followed, wherever it goes.
+#[actix_web::test]
+async fn a_redirect_is_followed_without_headers() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let from = redirect_to(&target.url).await;
+    let id = create(&s, config(&from)).await;
+    run(&s, Utc::now()).await;
+
+    assert_eq!(check_statuses(&s.db.pool, id).await, ["success"]);
+    assert_eq!(target.requests.lock().unwrap().len(), 1);
 }

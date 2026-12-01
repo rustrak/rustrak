@@ -29,7 +29,7 @@ Both say what the next cleanup would delete with your changes before you save. *
 
 What a cleanup does:
 
-- Deletes **events**, **transactions** (their **spans** go with them), **logs**, **uptime checks** and **cron check-ins** older than each project's period for that kind.
+- Deletes **events**, **transactions** (their **spans** go with them), **logs**, **uptime checks** and **cron check-ins** older than each project's period for that kind. Two kinds of cron check-in stay whatever their age: a run still in progress, and the newest 720 of each monitor environment, the most a failure threshold can count.
 - Removes any **issue** left with zero events, and keeps the event counts on projects and issues in sync.
 - Deletes the **source maps no upload references** any more, for example the ones a deleted project left behind. Referenced files are never touched.
 - Works in small batches, each committed on its own, so ingestion keeps working. If the server restarts mid-cleanup, what was already deleted stays deleted and the next run finishes the rest. If the server was down at run time, it runs once when it comes back.
@@ -77,13 +77,13 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
 
 # Retention: read it, see what new settings would delete, save them.
 # A null period keeps that kind forever; an override replaces the defaults
-# for its project.
+# whole for its project, so a kind it leaves out is kept forever there.
 curl -H "Authorization: Bearer YOUR_TOKEN" \
   http://localhost:8080/api/storage/retention
 curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"defaults": {"events_days": 90, "transactions_days": 30, "logs_days": 14, "uptime_days": 30, "crons_days": 90},
-       "overrides": [{"project_id": 1, "events_days": 365, "transactions_days": null, "logs_days": 7}],
+       "overrides": [{"project_id": 1, "events_days": 365, "transactions_days": null, "logs_days": 7, "uptime_days": 30, "crons_days": 90}],
        "frequency": "daily", "hour": 3, "weekday": 0}' \
   http://localhost:8080/api/storage/retention/preview
 curl -X PUT -H "Authorization: Bearer YOUR_TOKEN" \

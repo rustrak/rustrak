@@ -1129,25 +1129,23 @@ pub async fn run_monitor_sweep(
 }
 
 /// Runs the uptime checks due at `now` and reports the monitors that went
-/// down. Returns how many checks ran and how many monitors went down.
+/// down, each as soon as its check is recorded. Returns how many checks ran
+/// and how many failures were reported (one per failed check while down).
 pub async fn run_uptime_checks(
     processors: &Processors,
     pool: &DbPool,
     now: chrono::DateTime<Utc>,
 ) -> AppResult<(usize, usize)> {
-    let (ran, failures) = crate::services::uptime::UptimeService::run_due(pool, now).await?;
-    let down = failures.len();
-    report_failure_events(
-        processors,
-        pool,
-        failures.into_iter().map(|f| {
-            (f.project_id, f.monitor_id.to_string(), move |id| {
+    crate::services::uptime::UptimeService::run_due(pool, now, |f| {
+        report_failure_events(
+            processors,
+            pool,
+            std::iter::once((f.project_id, f.monitor_id.to_string(), move |id| {
                 f.to_event(id)
-            })
-        }),
-    )
-    .await;
-    Ok((ran, down))
+            })),
+        )
+    })
+    .await
 }
 
 /// Sends each failure through the error digest as a synthetic event, so a

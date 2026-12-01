@@ -247,3 +247,27 @@ fn a_new_origin_needs_the_header_values_again() {
     .unwrap();
     assert_eq!(fresh.headers[0].1, "Bearer new");
 }
+
+/// Removing one of two same-named headers would shift the masks onto the
+/// wrong stored values: the remaining ones must be sent again.
+#[test]
+fn removing_a_repeated_header_needs_the_others_again() {
+    let mut v = minimal();
+    v["headers"] = json!([["X-Key", "a"], ["X-Key", "b"]]);
+    let existing = input(v).validate(None).unwrap();
+    assert!(input(json!({"headers": [["X-Key", "****"]]}))
+        .validate(Some(&existing))
+        .is_err());
+    let resent = input(json!({"headers": [["X-Key", "b"]]}))
+        .validate(Some(&existing))
+        .unwrap();
+    assert_eq!(resent.headers[0].1, "b");
+}
+
+/// Rustrak sends its own `sentry-trace`; a second one would split the trace.
+#[test]
+fn a_sentry_trace_header_is_refused() {
+    let mut v = minimal();
+    v["headers"] = json!([["Sentry-Trace", "abc"]]);
+    assert!(input(v).validate(None).is_err());
+}

@@ -1495,16 +1495,26 @@ async fn a_compaction_that_cannot_lock_a_table_fails_and_changes_nothing() {
     let pool = &db.pool;
     let admin = seed_user(pool, "admin@x.com", UserRole::Admin).await;
     let token = token_for(pool, admin.id).await;
-    let tables = ["logs", "events", "transactions", "spans"];
+    let tables = [
+        "logs",
+        "events",
+        "transactions",
+        "spans",
+        "uptime_checks",
+        "monitor_checkins",
+    ];
     let mut before = Vec::new();
     for table in tables {
         before.push(total_size(pool, table).await);
     }
     let mut reader = pool.begin().await.unwrap();
-    sqlx::query("LOCK TABLE logs, events, transactions, spans IN ACCESS SHARE MODE")
-        .execute(&mut *reader)
-        .await
-        .unwrap();
+    sqlx::query(
+        "LOCK TABLE logs, events, transactions, spans, uptime_checks, monitor_checkins \
+         IN ACCESS SHARE MODE",
+    )
+    .execute(&mut *reader)
+    .await
+    .unwrap();
     let app = storage_app(pool, None).await;
 
     assert_eq!(post_compaction(&app, &token).await.status(), 202);

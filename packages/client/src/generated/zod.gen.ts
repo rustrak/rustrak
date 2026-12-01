@@ -370,11 +370,11 @@ export const zCleanupKind = z.enum(['cleanup', 'compaction']);
  * purge the entire dataset.
  */
 export const zCleanupRequest = z.object({
-    include_crons: z.optional(z.boolean()),
+    include_crons: z.nullish(z.boolean()),
     include_events: z.optional(z.boolean()),
     include_logs: z.optional(z.boolean()),
     include_transactions: z.optional(z.boolean()),
-    include_uptime: z.optional(z.boolean()),
+    include_uptime: z.nullish(z.boolean()),
     older_than_days: z.int().check(z.gte(1)),
     plugins: z.optional(z.array(z.string())),
     project_id: z.nullish(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })))
@@ -2844,8 +2844,9 @@ export const zUpdateUptimeMonitor = z.object({
 });
 
 /**
- * Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means an
- * incident is open.
+ * Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means its last
+ * `downtime_threshold` checks failed. It is the monitor's health, not the
+ * state of its issue, which can be resolved by hand while it is down.
  */
 export const zUptimeStatus = z.enum(['ok', 'failed']);
 

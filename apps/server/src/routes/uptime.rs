@@ -188,6 +188,7 @@ pub async fn delete_uptime_monitor(
     ),
     responses(
         (status = 200, description = "Checks, newest first", body = inline(crate::pagination::OffsetPaginatedResponse<UptimeCheckResponse>)),
+        (status = 400, description = "per_page out of range", body = crate::error::ErrorResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
         (status = 403, description = "Lacks the uptime permission", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),

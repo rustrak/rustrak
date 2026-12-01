@@ -93,9 +93,9 @@ impl ScheduledJob for UptimeCheckJob {
     }
 
     async fn run(&self, ctx: JobContext<'_>) -> AppResult<Value> {
-        let (checks, failures) =
+        let (checks, reports) =
             crate::ingest::pipeline::run_uptime_checks(&self.processors, ctx.pool, ctx.now).await?;
-        Ok(json!({ "checks": checks, "failures": failures }))
+        Ok(json!({ "checks": checks, "reports": reports }))
     }
 }
 

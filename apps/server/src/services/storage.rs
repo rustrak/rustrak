@@ -1063,14 +1063,20 @@ impl StorageService {
             }
 
             // A run still in progress stays: its result would have nothing
-            // to update. The timeout sweep ends it first.
+            // to update. The timeout sweep ends it first. So do the newest
+            // 720 of each environment (`MAX_THRESHOLD`), the most a failure
+            // threshold counts: without them a failing job never opens its
+            // issue.
             if filter.include_crons {
                 loop {
                     let checkins = sqlx::query(
                         "DELETE FROM monitor_checkins WHERE id IN ( \
-                             SELECT id FROM monitor_checkins \
-                             WHERE project_id = $1 AND date_added < $2 \
-                             AND status <> 'in_progress' LIMIT $3)",
+                             SELECT id FROM monitor_checkins c \
+                             WHERE c.project_id = $1 AND c.date_added < $2 \
+                             AND c.status <> 'in_progress' \
+                             AND (SELECT COUNT(*) FROM monitor_checkins n \
+                                  WHERE n.monitor_environment_id = c.monitor_environment_id \
+                                  AND n.date_added > c.date_added) >= 720 LIMIT $3)",
                     )
                     .bind(project_id)
                     .bind(cutoff)
@@ -1300,6 +1306,9 @@ impl StorageService {
                       AND u.project_id IN (SELECT id FROM projects WHERE $11 IS NULL OR id = $12)),
                 (SELECT COUNT(*) FROM monitor_checkins c
                     WHERE c.date_added < $13 AND c.status <> 'in_progress'
+                      AND (SELECT COUNT(*) FROM monitor_checkins n
+                           WHERE n.monitor_environment_id = c.monitor_environment_id
+                           AND n.date_added > c.date_added) >= 720
                       AND c.project_id IN (SELECT id FROM projects WHERE $14 IS NULL OR id = $15))
             "#,
         )

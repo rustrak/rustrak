@@ -1931,12 +1931,41 @@ async fn cron_check_in_count(pool: &rustrak::db::DbPool, project_id: i32) -> i64
         .unwrap()
 }
 
+/// `n` more ok check-ins of the project's cron monitor, each a minute apart
+/// up to now: enough recent history that older ones may go.
+async fn fill_recent_check_ins(pool: &rustrak::db::DbPool, project_id: i32, n: i64) {
+    let (monitor, env): (Uuid, Uuid) = sqlx::query_as(
+        "SELECT monitor_id, monitor_environment_id FROM monitor_checkins WHERE project_id = $1 LIMIT 1",
+    )
+    .bind(project_id)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    for i in 0..n {
+        let at = Utc::now() - chrono::Duration::minutes(i + 1);
+        sqlx::query(
+            "INSERT INTO monitor_checkins (id, guid, project_id, monitor_id, monitor_environment_id, status, date_added, date_updated) \
+             VALUES ($1, $2, $3, $4, $5, 'ok', $6, $6)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(Uuid::new_v4())
+        .bind(project_id)
+        .bind(monitor)
+        .bind(env)
+        .bind(at)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+}
+
 #[tokio::test]
 async fn test_cleanup_counts_and_deletes_old_cron_check_ins() {
     let db = TestDb::new().await;
     let project = uptime_project(&db, "crons-cleanup").await;
     seed_cron_check_in_at(&db.pool, project, Utc::now() - chrono::Duration::days(60)).await;
     seed_cron_check_in_at(&db.pool, project, Utc::now()).await;
+    fill_recent_check_ins(&db.pool, project, 720).await;
 
     let without = CleanupFilter {
         include_crons: false,
@@ -1949,7 +1978,7 @@ async fn test_cleanup_counts_and_deletes_old_cron_check_ins() {
     StorageService::execute_cleanup(&db.pool, 30, None, without)
         .await
         .unwrap();
-    assert_eq!(cron_check_in_count(&db.pool, project).await, 2);
+    assert_eq!(cron_check_in_count(&db.pool, project).await, 722);
 
     let preview = StorageService::preview_cleanup(&db.pool, 30, None, CleanupFilter::all())
         .await
@@ -1959,7 +1988,28 @@ async fn test_cleanup_counts_and_deletes_old_cron_check_ins() {
         .await
         .unwrap();
     assert_eq!(removed.cron_checkins, 1);
-    assert_eq!(cron_check_in_count(&db.pool, project).await, 1);
+    assert_eq!(cron_check_in_count(&db.pool, project).await, 721);
+}
+
+/// The newest 720 check-ins of a monitor environment, the most a failure
+/// threshold can count, stay whatever their age: deleting them would keep a
+/// failing job from ever opening its issue.
+#[tokio::test]
+async fn test_cleanup_keeps_the_check_ins_a_threshold_counts() {
+    let db = TestDb::new().await;
+    let project = uptime_project(&db, "crons-threshold").await;
+    for days in [60, 59, 58] {
+        seed_cron_check_in_at(&db.pool, project, Utc::now() - chrono::Duration::days(days)).await;
+    }
+
+    let preview = StorageService::preview_cleanup(&db.pool, 30, None, CleanupFilter::all())
+        .await
+        .unwrap();
+    assert_eq!(preview.cron_checkins, 0);
+    StorageService::execute_cleanup(&db.pool, 30, None, CleanupFilter::all())
+        .await
+        .unwrap();
+    assert_eq!(cron_check_in_count(&db.pool, project).await, 3);
 }
 
 #[tokio::test]
@@ -1997,6 +2047,7 @@ async fn test_retention_deletes_cron_check_ins_past_their_window() {
     let project = uptime_project(&db, "crons-retention").await;
     seed_cron_check_in_at(&db.pool, project, Utc::now() - chrono::Duration::days(60)).await;
     seed_cron_check_in_at(&db.pool, project, Utc::now()).await;
+    fill_recent_check_ins(&db.pool, project, 720).await;
 
     let settings = RetentionSettings {
         defaults: RetentionWindows {
@@ -2016,7 +2067,7 @@ async fn test_retention_deletes_cron_check_ins_past_their_window() {
     StorageService::apply_retention_in_batches(&db.pool, &settings, 100, |_| {})
         .await
         .unwrap();
-    assert_eq!(cron_check_in_count(&db.pool, project).await, 1);
+    assert_eq!(cron_check_in_count(&db.pool, project).await, 721);
 }
 
 /// A run still in progress is never deleted by retention: its result would
@@ -2056,4 +2107,29 @@ async fn test_cleanup_keeps_cron_check_ins_still_in_progress() {
         .await
         .unwrap();
     assert_eq!(cron_check_in_count(&db.pool, project).await, 1);
+}
+
+/// A cleanup scoped to some kinds never reaches a kind newer than its client:
+/// an omitted uptime or cron flag follows the others, all of them only when
+/// nothing was left out.
+#[test]
+fn test_an_omitted_new_flag_follows_the_selection() {
+    let filter = |body: serde_json::Value| {
+        serde_json::from_value::<rustrak::models::CleanupRequest>(body)
+            .unwrap()
+            .filter()
+    };
+    let all = filter(serde_json::json!({"older_than_days": 30}));
+    assert!(all.include_uptime && all.include_crons);
+
+    let events_only = filter(serde_json::json!({
+        "older_than_days": 30, "include_events": true,
+        "include_transactions": false, "include_logs": false
+    }));
+    assert!(!events_only.include_uptime && !events_only.include_crons);
+
+    let explicit = filter(serde_json::json!({
+        "older_than_days": 30, "include_events": false, "include_uptime": true
+    }));
+    assert!(explicit.include_uptime && !explicit.include_crons);
 }

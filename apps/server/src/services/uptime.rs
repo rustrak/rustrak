@@ -35,20 +35,58 @@ struct CheckOutcome {
     trace_id: String,
 }
 
-/// The client every check goes through. Private and loopback addresses are
+/// A redirect to another origin of a check that carries configured headers.
+#[derive(Debug)]
+struct CrossOrigin;
+
+impl std::fmt::Display for CrossOrigin {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Redirected to another origin, where the configured headers are not sent")
+    }
+}
+
+impl std::error::Error for CrossOrigin {}
+
+/// Scheme, host and port: where a request goes.
+fn origin(url: &url::Url) -> (&str, Option<&str>, Option<u16>) {
+    (url.scheme(), url.host_str(), url.port_or_known_default())
+}
+
+/// The clients every check goes through. Private and loopback addresses are
 /// allowed, unlike alerts (#504): watching the services on its own network is
 /// what a self-hosted monitor is for, only who may create a monitor
 /// (`uptime:create`) chooses the URL, and a check keeps no response body.
-fn http_client() -> &'static reqwest::Client {
-    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
-    CLIENT.get_or_init(|| {
+///
+/// Redirects are followed, up to ten. A check with configured headers
+/// (often credentials) stops at a redirect to another origin instead:
+/// reqwest drops only the standard sensitive headers there, not custom ones.
+fn http_client(same_origin_only: bool) -> &'static reqwest::Client {
+    static ANY: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    static SAME: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    let build = |policy| {
         reqwest::Client::builder()
             .user_agent(USER_AGENT)
-            .redirect(reqwest::redirect::Policy::limited(MAX_REDIRECTS))
+            .redirect(policy)
             .no_proxy()
             .build()
             .expect("the uptime HTTP client could not be built")
-    })
+    };
+    if same_origin_only {
+        SAME.get_or_init(|| {
+            build(reqwest::redirect::Policy::custom(|attempt| {
+                let first = attempt.previous().first().map(origin);
+                if attempt.previous().len() >= MAX_REDIRECTS {
+                    attempt.error("Too many redirects")
+                } else if first != Some(origin(attempt.url())) {
+                    attempt.error(CrossOrigin)
+                } else {
+                    attempt.follow()
+                }
+            }))
+        })
+    } else {
+        ANY.get_or_init(|| build(reqwest::redirect::Policy::limited(MAX_REDIRECTS)))
+    }
 }
 
 /// Requests the URL once, as Sentry's `uptime-checker` does: the configured
@@ -70,7 +108,7 @@ async fn perform(config: &UptimeConfig) -> CheckOutcome {
         Ok(url) => url,
         Err(e) => return outcome(Some(("failure", e.to_string())), None),
     };
-    let mut request = http_client()
+    let mut request = http_client(!config.headers.is_empty())
         .request(config.method.as_reqwest(), url)
         .timeout(std::time::Duration::from_millis(config.timeout_ms as u64))
         .header("sentry-trace", format!("{trace_id}-{span_id}-{sampled}"));
@@ -93,6 +131,13 @@ async fn perform(config: &UptimeConfig) -> CheckOutcome {
 
 /// Sentry's `CheckStatusReasonType` for a request that got no answer.
 fn classify(e: &reqwest::Error) -> (&'static str, String) {
+    let mut source = std::error::Error::source(e);
+    while let Some(err) = source {
+        if err.is::<CrossOrigin>() {
+            return ("redirect_error", CrossOrigin.to_string());
+        }
+        source = err.source();
+    }
     if e.is_timeout() {
         return ("timeout", "Request timed out".to_string());
     }
@@ -315,11 +360,18 @@ impl UptimeService {
 
 impl UptimeService {
     /// Runs every check due at `now`, at most [`MAX_CONCURRENT_CHECKS`] at
-    /// once. Returns how many ran and the monitors that went down.
-    pub async fn run_due(
+    /// once, handing each failure to `report` as soon as its check is
+    /// recorded rather than after the whole batch. Returns how many checks
+    /// ran and how many failures were reported.
+    pub async fn run_due<F, Fut>(
         pool: &DbPool,
         now: DateTime<Utc>,
-    ) -> AppResult<(usize, Vec<UptimeFailure>)> {
+        mut report: F,
+    ) -> AppResult<(usize, usize)>
+    where
+        F: FnMut(UptimeFailure) -> Fut,
+        Fut: std::future::Future<Output = ()>,
+    {
         let due = sqlx::query_as::<_, DueRow>(
             r#"
             SELECT id, project_id, environment, config, next_check_at
@@ -330,25 +382,43 @@ impl UptimeService {
         .bind(now)
         .fetch_all(pool)
         .await?;
-        let ran = due.len();
-
         let mut results = futures_util::stream::iter(due)
             .map(|monitor| async move {
-                let outcome = perform(&monitor.config.0).await;
+                // A monitor disabled or deleted while it waited for a slot
+                // is not requested.
+                let still_active = sqlx::query_scalar::<_, String>(
+                    "SELECT status FROM uptime_monitors WHERE id = $1",
+                )
+                .bind(monitor.id)
+                .fetch_optional(pool)
+                .await
+                .ok()
+                .flatten()
+                .is_some_and(|s| s == "active");
+                let outcome = match still_active {
+                    true => Some(perform(&monitor.config.0).await),
+                    false => None,
+                };
                 (monitor, outcome)
             })
             .buffer_unordered(MAX_CONCURRENT_CHECKS);
-        let mut failures = Vec::new();
+        let (mut ran, mut reported) = (0, 0);
         while let Some((monitor, outcome)) = results.next().await {
+            let Some(outcome) = outcome else { continue };
+            ran += 1;
             // Each check commits on its own, so one whose monitor was deleted
             // mid-request is logged and skipped.
             match record(pool, &monitor, outcome, now).await {
-                Ok(failure) => failures.extend(failure),
+                Ok(Some(failure)) => {
+                    report(failure).await;
+                    reported += 1;
+                }
+                Ok(None) => {}
                 Err(e) => log::error!("Uptime check of monitor {} not recorded: {e}", monitor.id),
             }
         }
 
-        Ok((ran, failures))
+        Ok((ran, reported))
     }
 }
 
@@ -366,6 +436,8 @@ async fn record(
     let next = Some(scheduled_at + interval)
         .filter(|next| *next > now)
         .unwrap_or(now + interval);
+    // When it ran: a check that waited for a slot ran after the tick.
+    let checked_at = now.max(Utc::now());
     let (reason_type, reason) = match &outcome.failure {
         Some((kind, reason)) => (Some(*kind), Some(reason.clone())),
         None => (None, None),
@@ -394,7 +466,7 @@ async fn record(
     .bind(outcome.duration_ms)
     .bind(&outcome.trace_id)
     .bind(scheduled_at)
-    .bind(now)
+    .bind(checked_at)
     .execute(&mut *tx)
     .await?;
     // The streaks live on the monitor, so storage retention deleting old
@@ -410,7 +482,7 @@ async fn record(
         "#,
     )
     .bind(monitor.id)
-    .bind(now)
+    .bind(checked_at)
     .bind(next)
     .bind(failed)
     .fetch_one(&mut *tx)
@@ -422,7 +494,7 @@ async fn record(
         url: config.url.clone(),
         environment: monitor.environment.clone(),
         reason,
-        occurred_at: now,
+        occurred_at: checked_at,
     };
     let failure = match (UptimeStatus::parse(&uptime_status), reason) {
         (UptimeStatus::Ok, Some(reason)) => {

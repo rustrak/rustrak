@@ -18,7 +18,7 @@ Open a project, go to **Uptime** and press **New monitor**. Give it a name and t
 |---|---|---|
 | URL | | An `http` or `https` URL, at most 255 characters |
 | Method | `GET` | `GET`, `POST`, `HEAD`, `PUT`, `DELETE`, `PATCH` or `OPTIONS` |
-| Headers | none | Sent with every request. Their values never come back from the API or the dashboard: they show as `****`, and saving a form that still shows `****` keeps the stored value. When the URL moves to another scheme, host or port, the stored values are not carried over: send them again |
+| Headers | none | Sent with every request, except `sentry-trace`, which Rustrak sets. Their values never come back from the API or the dashboard: they show as `****`, and saving a form that still shows `****` keeps the stored value. When the URL moves to another scheme, host or port, the stored values are not carried over: send them again |
 | Body | none | Sent as is with every request |
 | Interval | Every minute | Every minute, 5, 10, 20 or 30 minutes, or every hour |
 | Timeout | `5000` ms | How long a request may take before it fails, from 1,000 to 60,000 ms |
@@ -31,7 +31,7 @@ The request line, the headers and the body together must fit in 1,000 bytes, as 
 
 ## What a check does
 
-Each check is one request. It counts as up when the answer has a `2xx` status within the timeout. Redirects are followed, up to ten. Anything else is a failure, and the check records why:
+Each check is one request. It counts as up when the answer has a `2xx` status within the timeout. Redirects are followed, up to ten. A monitor with headers only follows redirects within the same scheme, host and port: a redirect elsewhere fails the check with `redirect_error`, so its headers never reach another server. Anything else is a failure, and the check records why:
 
 | Reason | When |
 |---|---|
@@ -40,7 +40,7 @@ Each check is one request. It counts as up when the answer has a `2xx` status wi
 | `dns_error` | The host name does not resolve |
 | `tls_error` | The TLS handshake or the certificate failed |
 | `connection_error` | The connection was refused or dropped |
-| `redirect_error` | More than ten redirects |
+| `redirect_error` | More than ten redirects, or a redirect to another origin for a monitor with headers |
 
 Every request carries these headers, so a firewall or a bot filter in front of the URL can let it through:
 

@@ -14895,6 +14895,16 @@
               }
             }
           },
+          "400": {
+            "description": "per_page out of range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -21305,8 +21315,11 @@
         ],
         "properties": {
           "include_crons": {
-            "type": "boolean",
-            "description": "Whether to purge cron check-ins. Defaults to `true`."
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to purge cron check-ins. Left out, it follows the other flags\nas `include_uptime` does."
           },
           "include_events": {
             "type": "boolean",
@@ -21321,8 +21334,11 @@
             "description": "Whether to purge transactions (and their cascaded spans). Defaults to `true`."
           },
           "include_uptime": {
-            "type": "boolean",
-            "description": "Whether to purge uptime checks. Defaults to `true`."
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to purge uptime checks. Left out, it follows the other flags:\n`true` only when none of them leaves a kind out, so a cleanup scoped\nby a client from before this kind never reaches it."
           },
           "older_than_days": {
             "type": "integer",
@@ -28912,7 +28928,7 @@
       },
       "UptimeStatus": {
         "type": "string",
-        "description": "Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means an\nincident is open.",
+        "description": "Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means its last\n`downtime_threshold` checks failed. It is the monitor's health, not the\nstate of its issue, which can be resolved by hand while it is down.",
         "enum": [
           "ok",
           "failed"

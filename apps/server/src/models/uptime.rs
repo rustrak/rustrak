@@ -174,6 +174,20 @@ impl UptimeConfigInput {
             }
             None => Vec::new(),
         };
+        // A name whose count changed (one of two same-named headers removed)
+        // would shift its masks onto the wrong stored values.
+        let count = |list: &[(String, String)], name: &str| {
+            list.iter()
+                .filter(|(n, _)| n.eq_ignore_ascii_case(name))
+                .count()
+        };
+        for (name, value) in &headers {
+            if value == mask && count(&headers, name) != count(stored, name) {
+                return Err(invalid(&format!(
+                    "header {name:?}: the headers of that name changed; send their values again"
+                )));
+            }
+        }
         // A value sent back as the mask a response showed keeps the stored
         // one, as an alert webhook's headers do: the nth occurrence of a name
         // (case-insensitive) takes the nth stored value of that name.
@@ -198,6 +212,10 @@ impl UptimeConfigInput {
                 })?;
         }
         for (name, value) in &headers {
+            // Rustrak sends its own; a second one would split the trace.
+            if name.eq_ignore_ascii_case("sentry-trace") {
+                return Err(invalid("the sentry-trace header is set by Rustrak"));
+            }
             if reqwest::header::HeaderName::try_from(name.as_str()).is_err()
                 || reqwest::header::HeaderValue::from_str(value).is_err()
             {
@@ -309,8 +327,9 @@ impl UptimeMonitorStatus {
     }
 }
 
-/// Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means an
-/// incident is open.
+/// Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means its last
+/// `downtime_threshold` checks failed. It is the monitor's health, not the
+/// state of its issue, which can be resolved by hand while it is down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
