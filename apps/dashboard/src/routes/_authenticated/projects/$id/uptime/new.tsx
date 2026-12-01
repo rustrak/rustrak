@@ -37,7 +37,12 @@ function NewUptimePage() {
       />
       <div className="flex-1 overflow-auto px-4 py-6 md:px-8">
         <div className="mx-auto max-w-5xl">
-          {canCreate ? <UptimeForm projectId={projectId} /> : <NotAuthorized />}
+          {canCreate ? (
+            // Another project is another form: a draft never moves with it.
+            <UptimeForm key={projectId} projectId={projectId} />
+          ) : (
+            <NotAuthorized />
+          )}
         </div>
       </div>
     </div>
