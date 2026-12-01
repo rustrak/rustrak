@@ -518,7 +518,9 @@ impl TransactionService {
     /// with the detector the performance stage runs and the current
     /// settings: the hourly cap does not change what is marked, but a
     /// threshold changed since, or AI spans left out of storage, can mark
-    /// an N+1 no issue was raised for, or miss one.
+    /// an N+1 no issue was raised for, or miss one. A streamed segment is
+    /// read as [`Self::get_by_id`] serves it, its first [`SEGMENT_SPANS`]
+    /// spans by start time.
     pub async fn performance_issues(
         pool: &DbPool,
         config: &NPlusOneConfig,
