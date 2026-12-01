@@ -1621,7 +1621,8 @@
       "title": "Ștergi token-ul?",
       "description": "Aceasta va șterge definitiv acest token. Orice serviciu care îl folosește va pierde accesul imediat. Acțiunea nu poate fi anulată.",
       "cancel": "Anulează",
-      "confirm": "Șterge"
+      "confirm": "Șterge",
+      "cascade": "{count, plural, one {Revocă și tokenul pe care l-a creat.} few {Revocă și cele # tokenuri pe care le-a creat, și pe ale lor.} other {Revocă și cele # de tokenuri pe care le-a creat, și pe ale lor.}}"
     },
     "scope": {
       "allPermissions": "Toate permisiunile contului",
@@ -1630,7 +1631,8 @@
       "projects": "{count, plural, one {# proiect} few {# proiecte} other {# de proiecte}}",
       "noExpiry": "fără expirare",
       "expired": "expirat",
-      "expires": "expiră pe {date}"
+      "expires": "expiră pe {date}",
+      "createdBy": "Creat de {label}"
     }
   },
   "storage": {

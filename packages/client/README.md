@@ -568,7 +568,7 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `tokens.create({ body })` | `POST /api/tokens` | Create a new token (from a signed-in session only) |
+| `tokens.create({ body })` | `POST /api/tokens` | Create a new token |
 | `tokens.delete({ path })` | `DELETE /api/tokens/{id}` | Revoke a token |
 | `tokens.get({ path })` | `GET /api/tokens/{id}` | Token details, masked |
 | `tokens.list()` | `GET /api/tokens` | List tokens (masked) |

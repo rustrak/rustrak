@@ -211,10 +211,207 @@ async fn creating_a_token_needs_the_permission() {
     assert_eq!(status, 201);
 }
 
+/// Creates a token with another token, as automation does.
+async fn mint<S>(app: &S, token: &str, body: Value) -> (u16, Value)
+where
+    S: actix_web::dev::Service<
+        actix_http::Request,
+        Response = actix_web::dev::ServiceResponse,
+        Error = actix_web::Error,
+    >,
+{
+    let req = test::TestRequest::post()
+        .uri("/api/tokens")
+        .insert_header(("Authorization", format!("Bearer {token}")))
+        .set_json(body)
+        .to_request();
+    let resp = test::call_service(app, req).await;
+    let status = resp.status().as_u16();
+    (status, test::read_body_json(resp).await)
+}
+
+/// A token with `api-tokens:create` mints a narrower one, for automation.
 #[actix_web::test]
-async fn a_token_cannot_create_tokens() {
+async fn a_token_creates_a_narrower_token() {
     let db = TestDb::new().await;
-    let (owner_id, unrestricted) = owner_token(&db.pool).await;
+    let (_, unrestricted) = owner_token(&db.pool).await;
+    let p = project(&db.pool, "p").await;
+    let app = crate::common::app(&db.pool).await;
+
+    let (code, body) = mint(
+        &app,
+        &unrestricted,
+        json!({
+            "permissions": [{ "resource": "logs", "action": "read" }],
+            "project_ids": [p],
+        }),
+    )
+    .await;
+    assert_eq!(code, 201, "{body}");
+    let child = body["token"].as_str().unwrap();
+    assert_eq!(
+        status(&app, &format!("/api/projects/{p}/logs"), child).await,
+        200
+    );
+    assert_eq!(
+        status(&app, &format!("/api/projects/{p}/issues"), child).await,
+        403
+    );
+}
+
+/// A token minting `{ permissions, project_ids, expires_at }`.
+async fn limited_token(
+    pool: &DbPool,
+    owner_id: i32,
+    project_ids: Option<Vec<i32>>,
+    expires_at: Option<chrono::DateTime<chrono::Utc>>,
+) -> String {
+    let p = |resource, action| rustrak::models::Permission { resource, action };
+    AuthTokenService::create_for_user(
+        pool,
+        rustrak::models::CreateAuthToken {
+            permissions: Some(vec![
+                p(Resource::ApiTokens, Action::Create),
+                p(Resource::Logs, Action::Read),
+            ]),
+            project_ids,
+            expires_at,
+            ..Default::default()
+        },
+        Some(owner_id),
+    )
+    .await
+    .unwrap()
+    .token
+}
+
+/// Never more than the token creating it: what it leaves out, it inherits.
+#[actix_web::test]
+async fn a_minted_token_never_holds_more_permissions_than_its_creator() {
+    let db = TestDb::new().await;
+    let (owner_id, _) = owner_token(&db.pool).await;
+    let p = project(&db.pool, "p").await;
+    let parent = limited_token(&db.pool, owner_id, None, None).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let (code, _) = mint(
+        &app,
+        &parent,
+        json!({ "permissions": [{ "resource": "issues", "action": "read" }] }),
+    )
+    .await;
+    assert_eq!(code, 403);
+
+    let (code, body) = mint(&app, &parent, json!({})).await;
+    assert_eq!(code, 201, "{body}");
+    let child = body["token"].as_str().unwrap();
+    assert_eq!(
+        status(&app, &format!("/api/projects/{p}/logs"), child).await,
+        200
+    );
+    assert_eq!(
+        status(&app, &format!("/api/projects/{p}/issues"), child).await,
+        403
+    );
+}
+
+#[actix_web::test]
+async fn a_minted_token_never_reaches_more_projects_than_its_creator() {
+    let db = TestDb::new().await;
+    let (owner_id, _) = owner_token(&db.pool).await;
+    let p1 = project(&db.pool, "p1").await;
+    let p2 = project(&db.pool, "p2").await;
+    let parent = limited_token(&db.pool, owner_id, Some(vec![p1]), None).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let (code, _) = mint(&app, &parent, json!({ "project_ids": [p1, p2] })).await;
+    assert_eq!(code, 403);
+
+    let (code, body) = mint(&app, &parent, json!({})).await;
+    assert_eq!(code, 201, "{body}");
+    let child = body["token"].as_str().unwrap();
+    assert_eq!(
+        status(&app, &format!("/api/projects/{p1}/logs"), child).await,
+        200
+    );
+    assert_eq!(
+        status(&app, &format!("/api/projects/{p2}/logs"), child).await,
+        404
+    );
+}
+
+#[actix_web::test]
+async fn a_minted_token_never_outlives_its_creator() {
+    let db = TestDb::new().await;
+    let (owner_id, _) = owner_token(&db.pool).await;
+    let expires = chrono::Utc::now() + chrono::Duration::days(1);
+    let parent = limited_token(&db.pool, owner_id, None, Some(expires)).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let later = expires + chrono::Duration::days(1);
+    let (code, _) = mint(&app, &parent, json!({ "expires_at": later })).await;
+    assert_eq!(code, 400);
+
+    let (code, body) = mint(&app, &parent, json!({})).await;
+    assert_eq!(code, 201, "{body}");
+    let inherited: chrono::DateTime<chrono::Utc> =
+        serde_json::from_value(body["expires_at"].clone()).unwrap();
+    assert_eq!(inherited.timestamp(), expires.timestamp());
+}
+
+/// Revoking a token revokes what it minted, and what those minted.
+#[actix_web::test]
+async fn revoking_a_token_revokes_the_tokens_it_created() {
+    let db = TestDb::new().await;
+    let (_, owner) = owner_token(&db.pool).await;
+    let app = crate::common::app(&db.pool).await;
+    let (_, parent) = mint(&app, &owner, json!({})).await;
+    let (_, child) = mint(&app, parent["token"].as_str().unwrap(), json!({})).await;
+    let (_, grandchild) = mint(&app, child["token"].as_str().unwrap(), json!({})).await;
+
+    let req = test::TestRequest::delete()
+        .uri(&format!("/api/tokens/{}", parent["id"]))
+        .insert_header(("Authorization", format!("Bearer {owner}")))
+        .to_request();
+    assert_eq!(test::call_service(&app, req).await.status(), 204);
+
+    for t in [&child, &grandchild] {
+        assert_eq!(
+            status(&app, "/api/tokens", t["token"].as_str().unwrap()).await,
+            401
+        );
+    }
+    assert_eq!(status(&app, "/api/tokens", &owner).await, 200);
+}
+
+/// The listing says which token made which, so revoking one warns first.
+#[actix_web::test]
+async fn a_token_shows_the_token_that_created_it() {
+    let db = TestDb::new().await;
+    let (_, owner) = owner_token(&db.pool).await;
+    let app = crate::common::app(&db.pool).await;
+    let (_, parent) = mint(&app, &owner, json!({})).await;
+    let (_, child) = mint(&app, parent["token"].as_str().unwrap(), json!({})).await;
+
+    let req = test::TestRequest::get()
+        .uri("/api/tokens")
+        .insert_header(("Authorization", format!("Bearer {owner}")))
+        .to_request();
+    let listed: Vec<Value> = test::read_body_json(test::call_service(&app, req).await).await;
+    let of = |id: &Value| listed.iter().find(|t| &t["id"] == id).unwrap().clone();
+    assert_eq!(of(&child["id"])["parent_token_id"], parent["id"]);
+    let unparented = listed.iter().filter(|t| t["parent_token_id"].is_null());
+    assert_eq!(
+        unparented.count(),
+        1,
+        "only the owner's, made without a token"
+    );
+}
+
+#[actix_web::test]
+async fn a_token_without_api_tokens_create_cannot_create_tokens() {
+    let db = TestDb::new().await;
+    let (owner_id, _) = owner_token(&db.pool).await;
     let limited = AuthTokenService::create_for_user(
         &db.pool,
         rustrak::models::CreateAuthToken {
@@ -229,26 +426,10 @@ async fn a_token_cannot_create_tokens() {
     .await
     .unwrap()
     .token;
-    let legacy = AuthTokenService::create(&db.pool, Default::default())
-        .await
-        .unwrap()
-        .token;
     let app = crate::common::app(&db.pool).await;
 
-    for token in [&unrestricted, &limited, &legacy] {
-        let req = test::TestRequest::post()
-            .uri("/api/tokens")
-            .insert_header(("Authorization", format!("Bearer {token}")))
-            .set_json(json!({ "description": "minted" }))
-            .to_request();
-        assert_eq!(test::call_service(&app, req).await.status(), 403);
-    }
-    let minted: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM auth_tokens WHERE description = 'minted'")
-            .fetch_one(&db.pool)
-            .await
-            .unwrap();
-    assert_eq!(minted, 0);
+    let (code, _) = mint(&app, &limited, json!({ "description": "minted" })).await;
+    assert_eq!(code, 403);
 }
 
 #[actix_web::test]

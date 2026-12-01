@@ -1621,7 +1621,8 @@
       "title": "トークンを削除しますか？",
       "description": "このトークンは完全に削除されます。これを使用しているサービスは直ちにアクセスできなくなります。この操作は元に戻せません。",
       "cancel": "キャンセル",
-      "confirm": "削除"
+      "confirm": "削除",
+      "cascade": "このトークンが作成した {count} 件のトークン（およびそれらが作成したもの）も取り消されます。"
     },
     "scope": {
       "allPermissions": "すべてのアカウント権限",
@@ -1630,7 +1631,8 @@
       "projects": "{count} 件のプロジェクト",
       "noExpiry": "有効期限なし",
       "expired": "期限切れ",
-      "expires": "{date} に期限切れ"
+      "expires": "{date} に期限切れ",
+      "createdBy": "{label} が作成"
     }
   },
   "storage": {

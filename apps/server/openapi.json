@@ -17819,8 +17819,8 @@
         "tags": [
           "Tokens"
         ],
-        "summary": "Create a new token (from a signed-in session only)",
-        "description": "A token cannot create tokens: a limited or expiring one could otherwise\nmint itself a way out of its limits.",
+        "summary": "Create a new token",
+        "description": "From a session, or from another token: then the new one never holds more\npermissions or projects, nor lives longer, than the token creating it, and\ninherits what it leaves out. Revoking the creating token revokes it too.",
         "operationId": "tokens.create",
         "requestBody": {
           "content": {
@@ -17844,7 +17844,7 @@
             }
           },
           "400": {
-            "description": "An expiry that is not in the future, or a permission its resource does not support",
+            "description": "An expiry that is not in the future or later than the creating token's, or a permission its resource does not support",
             "content": {
               "application/json": {
                 "schema": {
@@ -17864,7 +17864,7 @@
             }
           },
           "403": {
-            "description": "Called with a token, missing api-tokens:create, or a permission the caller lacks",
+            "description": "Missing api-tokens:create, or a permission or project the caller lacks",
             "content": {
               "application/json": {
                 "schema": {
@@ -20080,7 +20080,8 @@
           "permissions",
           "plugin_permissions",
           "project_ids",
-          "expires_at"
+          "expires_at",
+          "parent_token_id"
         ],
         "properties": {
           "created_at": {
@@ -20110,6 +20111,14 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "parent_token_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The token that created it: revoking that one revokes this one too.\n`null`: created from a session."
           },
           "permissions": {
             "type": [

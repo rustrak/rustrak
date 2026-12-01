@@ -1621,7 +1621,8 @@
       "title": "删除令牌？",
       "description": "这将永久删除此令牌，使用它的服务将立即失去访问权限，且无法撤销。",
       "cancel": "取消",
-      "confirm": "删除"
+      "confirm": "删除",
+      "cascade": "它创建的 {count} 个令牌（及其创建的令牌）也会被撤销。"
     },
     "scope": {
       "allPermissions": "账户的全部权限",
@@ -1630,7 +1631,8 @@
       "projects": "{count} 个项目",
       "noExpiry": "永不过期",
       "expired": "已过期",
-      "expires": "{date} 过期"
+      "expires": "{date} 过期",
+      "createdBy": "由 {label} 创建"
     }
   },
   "storage": {

@@ -16,7 +16,7 @@ pub struct DeclaredToken<'a> {
     pub description: Option<&'a str>,
 }
 
-const COLUMNS: &str = "id, token, token_prefix, description, user_id, created_at, last_used_at, expires_at, all_permissions, all_projects";
+const COLUMNS: &str = "id, token, token_prefix, description, user_id, created_at, last_used_at, expires_at, all_permissions, all_projects, parent_token_id";
 
 /// The form a token is stored and looked up in.
 fn hash(raw: &str) -> String {
@@ -131,8 +131,8 @@ impl AuthTokenService {
         let mut tx = pool.begin().await?;
         let (id,): (i32,) = sqlx::query_as(
             r#"
-            INSERT INTO auth_tokens (token, token_prefix, description, user_id, expires_at, all_permissions, all_projects)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            INSERT INTO auth_tokens (token, token_prefix, description, user_id, expires_at, all_permissions, all_projects, parent_token_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             RETURNING id
             "#,
         )
@@ -143,6 +143,7 @@ impl AuthTokenService {
         .bind(input.expires_at)
         .bind(input.permissions.is_none())
         .bind(input.project_ids.is_none())
+        .bind(input.parent_token_id)
         .fetch_one(&mut *tx)
         .await?;
         let plugins = if input.permissions.is_some() {

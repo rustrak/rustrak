@@ -86,9 +86,11 @@ per combination of permissions and projects.
 - **No escalation**: writing a role, assigning one, inviting with one or
   adding a project member all need `Access::covers` (you hold it, where it
   applies). Nobody edits their own assignments or project roles.
-- **Tokens are created from a session only**, with `api-tokens:create`, never
-  with another token and never with a permission the creator lacks, so a
-  limited token cannot mint its way out.
+- **Tokens are created** with `api-tokens:create`, never with a permission the
+  creator lacks. A token can create one (#688, for Terraform), only within
+  itself: permissions, projects and expiry are a subset of its own, what it
+  leaves out is inherited, and revoking it revokes what it created
+  (`parent_token_id ON DELETE CASCADE`). A limited token cannot mint its way out.
 - **Tokens** act as their owner narrowed by their own scope
   (`Access::capped`: permissions, projects, expiry). A token with no owner
   (legacy) holds everything.

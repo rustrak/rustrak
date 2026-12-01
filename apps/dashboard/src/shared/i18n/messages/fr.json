@@ -1621,7 +1621,8 @@
       "title": "Supprimer le jeton ?",
       "description": "Cette action supprimera définitivement ce jeton. Les services qui l’utilisent perdront immédiatement l’accès. Elle est irréversible.",
       "cancel": "Annuler",
-      "confirm": "Supprimer"
+      "confirm": "Supprimer",
+      "cascade": "{count, plural, one {Il révoque aussi le jeton qu’il a créé.} other {Il révoque aussi les # jetons qu’il a créés, et les leurs.}}"
     },
     "scope": {
       "allPermissions": "Toutes les permissions du compte",
@@ -1630,7 +1631,8 @@
       "projects": "{count, plural, one {# projet} other {# projets}}",
       "noExpiry": "sans expiration",
       "expired": "expiré",
-      "expires": "expire le {date}"
+      "expires": "expire le {date}",
+      "createdBy": "Créé par {label}"
     }
   },
   "storage": {
