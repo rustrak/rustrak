@@ -99,8 +99,8 @@ pub struct Span {
     /// parent. A cache span is told apart by its op and [`Span::cache_key`],
     /// every other span by its op.
     pub description: Option<String>,
-    /// The shape of the keys a `cache.*` span read or wrote (`cache.key` in
-    /// its data): ids, UUIDs and versions written `?`.
+    /// The shapes of the keys a `cache.*` span read or wrote (`cache.key` in
+    /// its data) as a JSON list: ids, UUIDs and versions written `?`.
     pub cache_key: Option<String>,
     /// Seconds since the epoch.
     pub start: f64,
@@ -214,7 +214,8 @@ impl Span {
 /// values that change from one record to the next written `?`: a UUID, and
 /// any word holding a digit (an id, a version, a digest). The same shape
 /// repeated, as a multi-key read of several records gives, counts once,
-/// wherever it comes in the list.
+/// wherever it comes in the list. Written as a JSON list, so a key holding
+/// a comma is not read as two.
 fn cache_key_shape(keys: &Value) -> Option<String> {
     let keys: Vec<&str> = match keys {
         Value::String(key) => vec![key.as_str()],
@@ -224,8 +225,10 @@ fn cache_key_shape(keys: &Value) -> Option<String> {
     let mut shapes: Vec<String> = keys.into_iter().map(key_shape).collect();
     shapes.sort_unstable();
     shapes.dedup();
-    let shape = shapes.join(", ");
-    (!shape.is_empty()).then_some(shape)
+    shapes
+        .iter()
+        .any(|shape| !shape.is_empty())
+        .then(|| Value::from(shapes).to_string())
 }
 
 fn key_shape(key: &str) -> String {

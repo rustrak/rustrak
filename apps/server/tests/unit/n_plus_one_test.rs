@@ -422,6 +422,23 @@ fn a_multi_key_read_of_two_kinds_of_entry_is_one_shape_too() {
 }
 
 #[test]
+fn one_key_holding_a_comma_is_not_two_keys() {
+    // One entry whose key reads as two, then the two entries themselves,
+    // each served by the same query: different reads, not a loop.
+    let mut spans = Spans::with_view();
+    spans.query(POSTS, 4.0);
+    for n in [1, 2, 3] {
+        let keys = if n == 2 {
+            json!([format!("author/{n}"), format!("post/{n}")])
+        } else {
+            json!(format!("author/{n}, post/{n}"))
+        };
+        spans.cache_read(keys, 20.0, 8.0);
+    }
+    assert_eq!(spans.detect(), vec![]);
+}
+
+#[test]
 fn cache_reads_without_a_key_are_told_apart_by_their_op_alone() {
     // What Sentry does for every span that is not a query.
     let mut spans = Spans::with_view();
