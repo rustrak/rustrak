@@ -12782,7 +12782,7 @@ export type TokensCreateData = {
 
 export type TokensCreateErrors = {
     /**
-     * An expiry that is not in the future
+     * An expiry that is not in the future, or a permission its resource does not support
      */
     400: ErrorResponse;
     /**
@@ -12930,7 +12930,7 @@ export type UsersSetAssignmentsData = {
 
 export type UsersSetAssignmentsErrors = {
     /**
-     * Unknown role, or personal permissions with no project
+     * Unknown role, personal permissions with no project, or one its resource does not support
      */
     400: ErrorResponse;
     /**

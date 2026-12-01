@@ -14,7 +14,7 @@ use crate::models::rbac::{Action, Resource, Scope};
 use crate::models::Role;
 use crate::models::{grants_of, Permission, PersonalAccess, PluginGrant, RoleAssignment};
 use crate::plugins::host::PluginHost;
-use crate::services::role::beyond_your_own;
+use crate::services::role::{beyond_your_own, check_supported};
 use crate::services::{RoleService, UsersService};
 
 #[cfg(feature = "openapi")]
@@ -301,6 +301,7 @@ pub async fn create_role(
     actor.require(Resource::Roles, Action::Create, None)?;
     validate(&body.name)?;
     let b = body.into_inner();
+    check_supported(&b.permissions)?;
     let plugins = b.plugin_permissions.unwrap_or_default();
     check_plugin_grants(&host, &plugins, &[])?;
     if !actor
@@ -353,6 +354,7 @@ pub async fn update_role(
     let id = path.into_inner();
     let current = RoleService::get(pool.get_ref(), id).await?;
     let b = body.into_inner();
+    check_supported(&b.permissions)?;
     // The dashboard's form may not send them: what is held stays.
     let plugins = b
         .plugin_permissions
@@ -438,7 +440,7 @@ pub async fn list_assignments(
     request_body = SetAccess,
     responses(
         (status = 200, description = "What the user holds now", body = UserAccess),
-        (status = 400, description = "Unknown role, or personal permissions with no project", body = crate::error::ErrorResponse),
+        (status = 400, description = "Unknown role, personal permissions with no project, or one its resource does not support", body = crate::error::ErrorResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
         (status = 403, description = "Missing users:update, own assignments, or a role beyond the caller's", body = crate::error::ErrorResponse),
         (status = 404, description = "No such user or project", body = crate::error::ErrorResponse),
@@ -479,6 +481,7 @@ pub async fn set_assignments(
     RoleService::check_grantable(pool.get_ref(), &actor.access, &pairs, &held, "role_id").await?;
     let mut body = body.into_inner();
     if let Some(personal) = &mut body.personal {
+        check_supported(&personal.permissions)?;
         let (_, kept) = RoleService::personal_permissions(pool.get_ref(), user_id).await?;
         // Not sent: the ones they hold stay.
         let plugins = personal

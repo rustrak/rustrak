@@ -229,3 +229,28 @@ async fn test_token_last_used_at_updated() {
 
     crate::common::eventually(last_used).await;
 }
+
+#[actix_web::test]
+async fn test_a_token_with_an_unsupported_pair_is_a_validation_error_not_a_403() {
+    let db = TestDb::new().await;
+    seed_user(&db.pool, "owner@example.com", UserRole::Admin).await;
+    let app = crate::common::app(&db.pool).await;
+    let cookie = login(&app, "owner@example.com").await;
+
+    let req = test::TestRequest::post()
+        .uri("/api/tokens")
+        .cookie(cookie)
+        .set_json(json!({ "permissions": [{ "resource": "project", "action": "read" }] }))
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), 400);
+    let body: Value = test::read_body_json(resp).await;
+    assert_eq!(
+        body["error"]["fields"],
+        json!([{ "field": "permissions", "code": "invalid" }])
+    );
+    assert_eq!(
+        body["error"]["message"],
+        "Validation error: \"project\" does not support \"read\" (supports: update, delete)"
+    );
+}
