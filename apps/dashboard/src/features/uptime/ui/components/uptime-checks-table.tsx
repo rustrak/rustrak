@@ -28,11 +28,43 @@ export function UptimeChecksTable({
   const t = useTranslations('uptime');
   const format = useFormatter();
 
+  // Past the last page too, or nothing would lead back: a page that
+  // cleanup emptied keeps its way to page 1.
+  const pager =
+    page.total_pages > 1 || currentPage > 1 ? (
+      <div className="flex items-center justify-between gap-2 border-border-divider border-t px-5 pt-3">
+        <Text variant="meta" tone="subtle">
+          {t('pageOf', { page: currentPage, total: page.total_pages })}
+        </Text>
+        <div className="flex gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ChevronLeftIcon}
+            aria-label={t('newer')}
+            disabled={pending || currentPage <= 1}
+            onClick={() => onPageChange(currentPage - 1)}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ChevronRightIcon}
+            aria-label={t('older')}
+            disabled={pending || currentPage >= page.total_pages}
+            onClick={() => onPageChange(currentPage + 1)}
+          />
+        </div>
+      </div>
+    ) : null;
+
   if (page.total_count === 0) {
     return (
-      <Text variant="meta" tone="subtle" className="px-5 py-6">
-        {t('detail.noChecks')}
-      </Text>
+      <div className="flex flex-col">
+        <Text variant="meta" tone="subtle" className="px-5 py-6">
+          {t('detail.noChecks')}
+        </Text>
+        {pager}
+      </div>
     );
   }
 
@@ -117,32 +149,7 @@ export function UptimeChecksTable({
           </tbody>
         </table>
       </div>
-      {/* Past the last page too, or nothing would lead back. */}
-      {page.total_pages > 1 || currentPage > 1 ? (
-        <div className="flex items-center justify-between gap-2 border-border-divider border-t px-5 pt-3">
-          <Text variant="meta" tone="subtle">
-            {t('pageOf', { page: currentPage, total: page.total_pages })}
-          </Text>
-          <div className="flex gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={ChevronLeftIcon}
-              aria-label={t('newer')}
-              disabled={pending || currentPage <= 1}
-              onClick={() => onPageChange(currentPage - 1)}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={ChevronRightIcon}
-              aria-label={t('older')}
-              disabled={pending || currentPage >= page.total_pages}
-              onClick={() => onPageChange(currentPage + 1)}
-            />
-          </div>
-        </div>
-      ) : null}
+      {pager}
     </div>
   );
 }

@@ -28737,7 +28737,7 @@
                 }
               ]
             },
-            "description": "`[name, value]` pairs, sent as given."
+            "description": "`[name, value]` pairs, sent as given. Every response shows the values\nas `****`."
           },
           "interval_seconds": {
             "type": "integer",
@@ -28784,7 +28784,8 @@
               "null"
             ],
             "format": "int32",
-            "minimum": 0
+            "maximum": 720,
+            "minimum": 1
           },
           "headers": {
             "type": [
@@ -28802,7 +28803,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Extra request headers as `[name, value]` pairs. A value sent back as\n`****` keeps the stored one, unless the URL moved to another scheme,\nhost or port or the number of headers of that name changed: then the\nvalues must be sent again. `host`, `content-length`,\n`transfer-encoding` and `sentry-trace` are refused."
           },
           "interval_seconds": {
             "type": [
@@ -28810,6 +28812,7 @@
               "null"
             ],
             "format": "int32",
+            "description": "Seconds between checks: 60, 300, 600, 1200, 1800 or 3600.",
             "minimum": 0
           },
           "method": {
@@ -28828,7 +28831,8 @@
               "null"
             ],
             "format": "int32",
-            "minimum": 0
+            "maximum": 720,
+            "minimum": 1
           },
           "timeout_ms": {
             "type": [
@@ -28836,7 +28840,8 @@
               "null"
             ],
             "format": "int32",
-            "minimum": 0
+            "maximum": 60000,
+            "minimum": 1000
           },
           "trace_sampling": {
             "type": [
@@ -28928,7 +28933,7 @@
       },
       "UptimeStatus": {
         "type": "string",
-        "description": "Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means its last\n`downtime_threshold` checks failed. It is the monitor's health, not the\nstate of its issue, which can be resolved by hand while it is down.",
+        "description": "Whether the URL is up: Sentry's `UptimeStatus`. It turns `Failed` after\n`downtime_threshold` failed checks in a row and back to `Ok` only after\n`recovery_threshold` successful ones, so a monitor recovering stays\n`Failed` until then. It is the monitor's health, not the state of its\nissue, which can be resolved by hand while it is down.",
         "enum": [
           "ok",
           "failed"

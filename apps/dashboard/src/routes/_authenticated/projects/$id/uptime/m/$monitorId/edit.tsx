@@ -47,7 +47,12 @@ function EditUptimePage() {
       <div className="flex-1 overflow-auto px-4 py-6 md:px-8">
         <div className="mx-auto max-w-5xl">
           {canUpdate ? (
-            <UptimeForm projectId={projectId} monitor={monitor} />
+            // Another monitor is another form: its values are read once.
+            <UptimeForm
+              key={monitor.id}
+              projectId={projectId}
+              monitor={monitor}
+            />
           ) : (
             <NotAuthorized />
           )}

@@ -3855,7 +3855,8 @@ export type UptimeConfig = {
      */
     downtime_threshold: number;
     /**
-     * `[name, value]` pairs, sent as given.
+     * `[name, value]` pairs, sent as given. Every response shows the values
+     * as `****`.
      */
     headers: Array<[
         string,
@@ -3884,10 +3885,20 @@ export type UptimeConfig = {
 export type UptimeConfigInput = {
     body?: string | null;
     downtime_threshold?: number | null;
+    /**
+     * Extra request headers as `[name, value]` pairs. A value sent back as
+     * `****` keeps the stored one, unless the URL moved to another scheme,
+     * host or port or the number of headers of that name changed: then the
+     * values must be sent again. `host`, `content-length`,
+     * `transfer-encoding` and `sentry-trace` are refused.
+     */
     headers?: Array<[
         string,
         string
     ]> | null;
+    /**
+     * Seconds between checks: 60, 300, 600, 1200, 1800 or 3600.
+     */
     interval_seconds?: number | null;
     method?: UptimeMethod | null;
     recovery_threshold?: number | null;
@@ -3919,9 +3930,11 @@ export type UptimeMonitorResponse = {
 export type UptimeMonitorStatus = 'active' | 'disabled';
 
 /**
- * Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means its last
- * `downtime_threshold` checks failed. It is the monitor's health, not the
- * state of its issue, which can be resolved by hand while it is down.
+ * Whether the URL is up: Sentry's `UptimeStatus`. It turns `Failed` after
+ * `downtime_threshold` failed checks in a row and back to `Ok` only after
+ * `recovery_threshold` successful ones, so a monitor recovering stays
+ * `Failed` until then. It is the monitor's health, not the state of its
+ * issue, which can be resolved by hand while it is down.
  */
 export type UptimeStatus = 'ok' | 'failed';
 

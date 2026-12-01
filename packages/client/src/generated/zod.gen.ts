@@ -2808,12 +2808,12 @@ export const zUptimeConfig = z.object({
  */
 export const zUptimeConfigInput = z.object({
     body: z.nullish(z.string()),
-    downtime_threshold: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    downtime_threshold: z.nullish(z.int().check(z.gte(1), z.lte(720))),
     headers: z.nullish(z.array(z.tuple([z.string(), z.string()]))),
     interval_seconds: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
     method: z.nullish(zUptimeMethod),
-    recovery_threshold: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
-    timeout_ms: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    recovery_threshold: z.nullish(z.int().check(z.gte(1), z.lte(720))),
+    timeout_ms: z.nullish(z.int().check(z.gte(1000), z.lte(60000))),
     trace_sampling: z.nullish(z.boolean()),
     url: z.nullish(z.string())
 });
@@ -2844,9 +2844,11 @@ export const zUpdateUptimeMonitor = z.object({
 });
 
 /**
- * Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means its last
- * `downtime_threshold` checks failed. It is the monitor's health, not the
- * state of its issue, which can be resolved by hand while it is down.
+ * Whether the URL is up: Sentry's `UptimeStatus`. It turns `Failed` after
+ * `downtime_threshold` failed checks in a row and back to `Ok` only after
+ * `recovery_threshold` successful ones, so a monitor recovering stays
+ * `Failed` until then. It is the monitor's health, not the state of its
+ * issue, which can be resolved by hand while it is down.
  */
 export const zUptimeStatus = z.enum(['ok', 'failed']);
 

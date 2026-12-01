@@ -526,3 +526,47 @@ async fn a_redirect_is_followed_without_headers() {
     assert_eq!(check_statuses(&s.db.pool, id).await, ["success"]);
     assert_eq!(target.requests.lock().unwrap().len(), 1);
 }
+
+/// A chain of `hops` same-origin redirects ending on a 200.
+async fn redirect_chain(hops: usize) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                let n = socket.read(&mut buf).await.unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]).to_string();
+                let hop: usize = head
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|path| path.trim_start_matches('/').parse().ok())
+                    .unwrap_or(0);
+                let reply = if hop < hops {
+                    format!(
+                        "HTTP/1.1 302 Found\r\nLocation: /{}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                        hop + 1
+                    )
+                } else {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+                };
+                let _ = socket.write_all(reply.as_bytes()).await;
+            });
+        }
+    });
+    format!("{base}/0")
+}
+
+/// Ten redirects are followed whether or not the monitor has headers.
+#[actix_web::test]
+async fn ten_same_origin_redirects_are_followed_with_headers() {
+    let s = setup().await;
+    let mut c = config(&redirect_chain(10).await);
+    c["headers"] = json!([["X-Token", "secret"]]);
+    let id = create(&s, c).await;
+    run(&s, Utc::now()).await;
+    assert_eq!(check_statuses(&s.db.pool, id).await, ["success"]);
+}

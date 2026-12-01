@@ -271,3 +271,12 @@ fn a_sentry_trace_header_is_refused() {
     v["headers"] = json!([["Sentry-Trace", "abc"]]);
     assert!(input(v).validate(None).is_err());
 }
+
+/// A `Host` header would send stored values to another virtual host behind
+/// the same address, as alert webhooks refuse it.
+#[test]
+fn a_host_header_is_refused() {
+    let mut v = minimal();
+    v["headers"] = json!([["host", "other.example"]]);
+    assert!(input(v).validate(None).is_err());
+}

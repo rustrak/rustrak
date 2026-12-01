@@ -69,9 +69,13 @@ export function UptimeForm({
     const callbacks = {
       onError: (error: ApiError) => {
         const applied = applyServerFieldErrors(form, error.error, {
-          // The server blames `config` as a whole; the URL is the part of it
-          // a person most often gets wrong.
-          map: { config: 'url' },
+          // The server blames `config` as a whole, for a reason no single
+          // field shows (a header to send again, a timeout out of range):
+          // its own message goes to the toast, not onto the URL.
+          messages:
+            error.error.kind === 'validation'
+              ? { config: { invalid: error.error.message } }
+              : {},
           labels: {
             name: t('form.name'),
             url: t('form.url'),

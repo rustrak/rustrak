@@ -14,6 +14,13 @@ pub const INTERVALS: [u32; 6] = [60, 300, 600, 1200, 1800, 3600];
 pub const MIN_TIMEOUT_MS: u32 = 1_000;
 pub const MAX_TIMEOUT_MS: u32 = 60_000;
 pub const MAX_URL_LENGTH: usize = 255;
+/// Headers a monitor may not set.
+const RESERVED_HEADERS: [&str; 4] = [
+    "host",
+    "content-length",
+    "transfer-encoding",
+    "sentry-trace",
+];
 /// Sentry's `MAX_REQUEST_SIZE_BYTES`: request line, headers and body.
 pub const MAX_REQUEST_SIZE_BYTES: usize = 1_000;
 pub const DEFAULT_DOWNTIME_THRESHOLD: u32 = 3;
@@ -58,7 +65,8 @@ impl UptimeMethod {
 pub struct UptimeConfig {
     pub url: String,
     pub method: UptimeMethod,
-    /// `[name, value]` pairs, sent as given.
+    /// `[name, value]` pairs, sent as given. Every response shows the values
+    /// as `****`.
     pub headers: Vec<(String, String)>,
     #[cfg_attr(feature = "openapi", schema(required))]
     pub body: Option<String>,
@@ -107,16 +115,27 @@ pub struct UptimeConfigInput {
     pub url: Option<String>,
     #[schemars(description = "HTTP method (default GET)")]
     pub method: Option<UptimeMethod>,
-    #[schemars(description = "Extra request headers as [name, value] pairs")]
+    /// Extra request headers as `[name, value]` pairs. A value sent back as
+    /// `****` keeps the stored one, unless the URL moved to another scheme,
+    /// host or port or the number of headers of that name changed: then the
+    /// values must be sent again. `host`, `content-length`,
+    /// `transfer-encoding` and `sentry-trace` are refused.
+    #[schemars(
+        description = "Extra request headers as [name, value] pairs; **** keeps a stored value"
+    )]
     pub headers: Option<Vec<(String, String)>>,
     #[schemars(description = "Request body")]
     pub body: Option<String>,
+    /// Seconds between checks: 60, 300, 600, 1200, 1800 or 3600.
     #[schemars(description = "Seconds between checks: 60, 300, 600, 1200, 1800 or 3600")]
     pub interval_seconds: Option<u32>,
+    #[cfg_attr(feature = "openapi", schema(minimum = 1000, maximum = 60000))]
     #[schemars(description = "Request timeout in ms (1000-60000)")]
     pub timeout_ms: Option<u32>,
+    #[cfg_attr(feature = "openapi", schema(minimum = 1, maximum = 720))]
     #[schemars(description = "Consecutive failures before the monitor is down (default 3)")]
     pub downtime_threshold: Option<u32>,
+    #[cfg_attr(feature = "openapi", schema(minimum = 1, maximum = 720))]
     #[schemars(description = "Consecutive successes before it recovers (default 1)")]
     pub recovery_threshold: Option<u32>,
     #[schemars(description = "Send the sentry-trace header as sampled")]
@@ -212,9 +231,15 @@ impl UptimeConfigInput {
                 })?;
         }
         for (name, value) in &headers {
-            // Rustrak sends its own; a second one would split the trace.
-            if name.eq_ignore_ascii_case("sentry-trace") {
-                return Err(invalid("the sentry-trace header is set by Rustrak"));
+            // Rustrak sets these: a second sentry-trace would split the
+            // trace, a Host would send stored values to another virtual host
+            // behind the same address, and the framing ones would corrupt
+            // the request. Alert webhooks refuse the same.
+            if RESERVED_HEADERS
+                .iter()
+                .any(|r| name.eq_ignore_ascii_case(r))
+            {
+                return Err(invalid(&format!("the {name} header is set by Rustrak")));
             }
             if reqwest::header::HeaderName::try_from(name.as_str()).is_err()
                 || reqwest::header::HeaderValue::from_str(value).is_err()
@@ -327,9 +352,11 @@ impl UptimeMonitorStatus {
     }
 }
 
-/// Whether the URL is up: Sentry's `UptimeStatus`. `Failed` means its last
-/// `downtime_threshold` checks failed. It is the monitor's health, not the
-/// state of its issue, which can be resolved by hand while it is down.
+/// Whether the URL is up: Sentry's `UptimeStatus`. It turns `Failed` after
+/// `downtime_threshold` failed checks in a row and back to `Ok` only after
+/// `recovery_threshold` successful ones, so a monitor recovering stays
+/// `Failed` until then. It is the monitor's health, not the state of its
+/// issue, which can be resolved by hand while it is down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]

@@ -1066,7 +1066,9 @@ impl StorageService {
             // to update. The timeout sweep ends it first. So do the newest
             // 720 of each environment (`MAX_THRESHOLD`), the most a failure
             // threshold counts: without them a failing job never opens its
-            // issue.
+            // issue. The probe stops at the 720th newer row, through the
+            // `(monitor_environment_id, date_added)` index, instead of
+            // counting them all.
             if filter.include_crons {
                 loop {
                     let checkins = sqlx::query(
@@ -1074,9 +1076,10 @@ impl StorageService {
                              SELECT id FROM monitor_checkins c \
                              WHERE c.project_id = $1 AND c.date_added < $2 \
                              AND c.status <> 'in_progress' \
-                             AND (SELECT COUNT(*) FROM monitor_checkins n \
+                             AND EXISTS (SELECT 1 FROM monitor_checkins n \
                                   WHERE n.monitor_environment_id = c.monitor_environment_id \
-                                  AND n.date_added > c.date_added) >= 720 LIMIT $3)",
+                                  AND n.date_added > c.date_added \
+                                  ORDER BY n.date_added LIMIT 1 OFFSET 719) LIMIT $3)",
                     )
                     .bind(project_id)
                     .bind(cutoff)
@@ -1306,9 +1309,10 @@ impl StorageService {
                       AND u.project_id IN (SELECT id FROM projects WHERE $11 IS NULL OR id = $12)),
                 (SELECT COUNT(*) FROM monitor_checkins c
                     WHERE c.date_added < $13 AND c.status <> 'in_progress'
-                      AND (SELECT COUNT(*) FROM monitor_checkins n
+                      AND EXISTS (SELECT 1 FROM monitor_checkins n
                            WHERE n.monitor_environment_id = c.monitor_environment_id
-                           AND n.date_added > c.date_added) >= 720
+                           AND n.date_added > c.date_added
+                           ORDER BY n.date_added LIMIT 1 OFFSET 719)
                       AND c.project_id IN (SELECT id FROM projects WHERE $14 IS NULL OR id = $15))
             "#,
         )

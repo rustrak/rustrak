@@ -75,7 +75,9 @@ fn http_client(same_origin_only: bool) -> &'static reqwest::Client {
         SAME.get_or_init(|| {
             build(reqwest::redirect::Policy::custom(|attempt| {
                 let first = attempt.previous().first().map(origin);
-                if attempt.previous().len() >= MAX_REDIRECTS {
+                // `previous` holds the original URL too: ten redirects make
+                // it eleven long, as `Policy::limited(10)` counts.
+                if attempt.previous().len() > MAX_REDIRECTS {
                     attempt.error("Too many redirects")
                 } else if first != Some(origin(attempt.url())) {
                     attempt.error(CrossOrigin)
@@ -382,28 +384,48 @@ impl UptimeService {
         .bind(now)
         .fetch_all(pool)
         .await?;
-        let mut results = futures_util::stream::iter(due)
-            .map(|monitor| async move {
-                // A monitor disabled or deleted while it waited for a slot
-                // is not requested.
-                let still_active = sqlx::query_scalar::<_, String>(
-                    "SELECT status FROM uptime_monitors WHERE id = $1",
-                )
-                .bind(monitor.id)
-                .fetch_optional(pool)
-                .await
-                .ok()
-                .flatten()
-                .is_some_and(|s| s == "active");
-                let outcome = match still_active {
-                    true => Some(perform(&monitor.config.0).await),
-                    false => None,
-                };
-                (monitor, outcome)
-            })
-            .buffer_unordered(MAX_CONCURRENT_CHECKS);
+        // The probes run in their own task and hand their results over a
+        // channel: recording and reporting one never pauses the others,
+        // whose timers would otherwise expire unpolled as false timeouts.
+        let (sender, mut results) = tokio::sync::mpsc::unbounded_channel();
+        let probes = pool.clone();
+        let driver = tokio::spawn(async move {
+            futures_util::stream::iter(due)
+                .map(|monitor| {
+                    let pool = probes.clone();
+                    async move {
+                        // A monitor disabled or deleted while it waited for a slot
+                        // is not requested.
+                        let still_active = match sqlx::query_scalar::<_, String>(
+                            "SELECT status FROM uptime_monitors WHERE id = $1",
+                        )
+                        .bind(monitor.id)
+                        .fetch_optional(&pool)
+                        .await
+                        {
+                            Ok(status) => status.is_some_and(|s| s == "active"),
+                            // Left due: the next tick tries it again.
+                            Err(e) => {
+                                log::error!("Uptime check of monitor {} skipped: {e}", monitor.id);
+                                false
+                            }
+                        };
+                        let outcome = match still_active {
+                            true => Some(perform(&monitor.config.0).await),
+                            false => None,
+                        };
+                        (monitor, outcome)
+                    }
+                })
+                .buffer_unordered(MAX_CONCURRENT_CHECKS)
+                .for_each(|result| {
+                    let _ = sender.send(result);
+                    std::future::ready(())
+                })
+                .await;
+        });
         let (mut ran, mut reported) = (0, 0);
-        while let Some((monitor, outcome)) = results.next().await {
+        while let Some((monitor, outcome)) = results.recv().await {
             let Some(outcome) = outcome else { continue };
             ran += 1;
             // Each check commits on its own, so one whose monitor was deleted
@@ -418,6 +440,9 @@ impl UptimeService {
             }
         }
 
+        if let Err(e) = driver.await {
+            log::error!("Uptime probes stopped: {e}");
+        }
         Ok((ran, reported))
     }
 }
@@ -432,12 +457,13 @@ async fn record(
     let config = &monitor.config.0;
     let interval = Duration::seconds(config.interval_seconds as i64);
     let scheduled_at = monitor.next_check_at.unwrap_or(now);
-    // After downtime, resume from now instead of replaying every slot missed.
-    let next = Some(scheduled_at + interval)
-        .filter(|next| *next > now)
-        .unwrap_or(now + interval);
     // When it ran: a check that waited for a slot ran after the tick.
     let checked_at = now.max(Utc::now());
+    // After downtime, resume from the check instead of replaying every slot
+    // missed; the next check is always after this one.
+    let next = Some(scheduled_at + interval)
+        .filter(|next| *next > checked_at)
+        .unwrap_or(checked_at + interval);
     let (reason_type, reason) = match &outcome.failure {
         Some((kind, reason)) => (Some(*kind), Some(reason.clone())),
         None => (None, None),
