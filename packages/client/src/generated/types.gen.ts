@@ -13353,7 +13353,7 @@ export type AuthCompleteTwoFactorLoginErrors = {
      */
     401: ErrorResponse;
     /**
-     * Five codes for this account in the last fifteen minutes; `Retry-After` says when to try again
+     * Five wrong codes for this account in the last fifteen minutes; `Retry-After` says when to try again
      */
     429: ErrorResponse;
 };

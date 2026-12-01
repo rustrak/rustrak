@@ -10,10 +10,12 @@ CREATE TABLE user_totp (
 );
 
 -- One-time codes for when the authenticator is lost. Only their SHA-256 is
--- stored; a used code keeps its row with `used_at` set.
+-- stored; a used code keeps its row with `used_at` set. They hang off the
+-- enrollment, not the user: no code can exist, or be left behind, without
+-- the `user_totp` row it backs up.
 CREATE TABLE user_recovery_codes (
     id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES user_totp(user_id) ON DELETE CASCADE,
     code_hash CHAR(64) NOT NULL,
     used_at TIMESTAMPTZ
 );

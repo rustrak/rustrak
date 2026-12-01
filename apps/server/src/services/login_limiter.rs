@@ -78,14 +78,23 @@ impl LoginLimiter {
         Err(left.as_secs_f64().ceil().max(1.0) as u64)
     }
 
+    /// Hands one attempt back, for a caller that counts only failures.
+    fn refund_key(&self, key: [u8; 32]) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, count)) = state.attempts.get_mut(&key) {
+            *count = count.saturating_sub(1);
+        }
+    }
+
     #[cfg(test)]
     fn len(&self) -> usize {
         self.state.lock().unwrap().attempts.len()
     }
 }
 
-/// Codes typed at the second step of a password login, per account: five
-/// every fifteen minutes. A six-digit code with one step of drift either way
+/// Wrong codes typed at the second step of a password login, per account:
+/// five every fifteen minutes. A right code is handed back
+/// ([`TwoFactorLimiter::refund`]), so signing in often locks nobody out. A six-digit code with one step of drift either way
 /// is guessed with 3 in 1,000,000 odds a try, so this keeps a month of
 /// non-stop guessing under 5%, where ten a minute reached 70%.
 ///
@@ -103,15 +112,23 @@ impl Default for TwoFactorLimiter {
 }
 
 impl TwoFactorLimiter {
-    /// Records one code for `user_id`. `Err` holds the seconds until the
-    /// next one is allowed.
+    /// Takes one attempt for `user_id` before its code is checked. `Err`
+    /// holds the seconds until the next one is allowed.
     pub fn attempt(&self, user_id: i32) -> Result<(), u64> {
         self.attempt_at(user_id, Instant::now())
     }
 
     fn attempt_at(&self, user_id: i32, now: Instant) -> Result<(), u64> {
-        self.0
-            .attempt_key(Sha256::digest(user_id.to_be_bytes()).into(), now)
+        self.0.attempt_key(Self::key(user_id), now)
+    }
+
+    /// Hands back the attempt of a code that was right.
+    pub fn refund(&self, user_id: i32) {
+        self.0.refund_key(Self::key(user_id));
+    }
+
+    fn key(user_id: i32) -> [u8; 32] {
+        Sha256::digest(user_id.to_be_bytes()).into()
     }
 }
 
@@ -144,6 +161,21 @@ mod tests {
         assert_eq!(limiter.attempt_at(7, t0), Err(900));
         assert!(limiter.attempt_at(8, t0).is_ok(), "per account");
         assert!(limiter.attempt_at(7, t0 + TWO_FACTOR_WINDOW).is_ok());
+    }
+
+    #[test]
+    fn a_right_two_factor_code_is_not_counted() {
+        let limiter = TwoFactorLimiter::default();
+        let t0 = Instant::now();
+        for _ in 0..TWO_FACTOR_LIMIT * 3 {
+            assert!(limiter.attempt_at(7, t0).is_ok());
+            limiter.refund(7);
+        }
+        // Wrong ones still add up between the right ones.
+        for _ in 0..TWO_FACTOR_LIMIT {
+            assert!(limiter.attempt_at(7, t0).is_ok());
+        }
+        assert_eq!(limiter.attempt_at(7, t0), Err(900));
     }
 
     #[test]

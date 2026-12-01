@@ -233,13 +233,28 @@ impl TwoFactorService {
         Ok(codes)
     }
 
-    /// New recovery codes in place of the old ones, used or not.
-    pub async fn regenerate_recovery_codes(pool: &DbPool, user_id: i32) -> AppResult<Vec<String>> {
-        let mut tx = pool.begin().await?;
+    /// New recovery codes in place of the old ones, used or not. `None`,
+    /// with nothing written, when two-factor sign-in is off: it may have been
+    /// turned off while the caller was still confirming their password.
+    pub async fn regenerate_recovery_codes(
+        pool: &DbPool,
+        user_id: i32,
+    ) -> AppResult<Option<Vec<String>>> {
+        // Read-then-write: BEGIN IMMEDIATE on SQLite, the user's row on
+        // PostgreSQL, so the check and the new codes see one state.
+        let mut tx = crate::db::begin_write(pool).await?;
         Self::lock_user(&mut tx, user_id).await?;
+        let enrolled: Option<(i32,)> =
+            sqlx::query_as("SELECT user_id FROM user_totp WHERE user_id = $1")
+                .bind(user_id)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if enrolled.is_none() {
+            return Ok(None);
+        }
         let codes = Self::replace_codes(&mut tx, user_id).await?;
         tx.commit().await?;
-        Ok(codes)
+        Ok(Some(codes))
     }
 
     /// Queues writers to one user's two-factor state on PostgreSQL, where two
@@ -309,11 +324,8 @@ impl TwoFactorService {
         user_id: i32,
     ) -> AppResult<bool> {
         Self::lock_user(tx, user_id).await?;
+        // The codes go with the row they reference (ON DELETE CASCADE).
         let deleted = sqlx::query("DELETE FROM user_totp WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut **tx)
-            .await?;
-        sqlx::query("DELETE FROM user_recovery_codes WHERE user_id = $1")
             .bind(user_id)
             .execute(&mut **tx)
             .await?;

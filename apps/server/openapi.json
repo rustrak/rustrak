@@ -18768,7 +18768,7 @@
             }
           },
           "429": {
-            "description": "Five codes for this account in the last fifteen minutes; `Retry-After` says when to try again",
+            "description": "Five wrong codes for this account in the last fifteen minutes; `Retry-After` says when to try again",
             "content": {
               "application/json": {
                 "schema": {

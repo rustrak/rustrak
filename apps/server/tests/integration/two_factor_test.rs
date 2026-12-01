@@ -49,6 +49,16 @@ fn code_at(secret: &str, step: i64) -> String {
     format!("{:06}", hotp(&key, step as u64).unwrap())
 }
 
+/// A six-digit code the server cannot accept for `secret`: none of the steps
+/// around now, with room for the clock to move during the test.
+fn wrong_code(secret: &str) -> String {
+    let near: Vec<String> = (-3..=3).map(|offset| code(secret, offset)).collect();
+    (0..)
+        .map(|n| format!("{n:06}"))
+        .find(|candidate| !near.contains(candidate))
+        .unwrap()
+}
+
 /// The code of `secret` `offset` steps from now.
 fn code(secret: &str, offset: i64) -> String {
     code_at(secret, now_step() + offset)
@@ -130,7 +140,7 @@ async fn a_password_login_waits_for_the_code_when_two_factor_is_on() {
         &app,
         "/auth/login/two-factor",
         Some(&pending),
-        json!({ "code": "000000" }),
+        json!({ "code": wrong_code(&secret) }),
     )
     .await;
     assert_eq!(resp.status(), 401);
@@ -229,7 +239,7 @@ async fn guesses_at_the_code_are_rate_limited_per_account() {
                 &app,
                 "/auth/login/two-factor",
                 pending.as_ref(),
-                json!({ "code": "000000" }),
+                json!({ "code": wrong_code(&secret) }),
             )
             .await;
             assert_eq!(resp.status(), 401, "round {round}");
@@ -314,11 +324,7 @@ async fn setup_needs_the_password_and_enable_the_right_code() {
     let cookie = next_cookie(&resp, Some(&cookie)).unwrap();
     let body: Value = test::read_body_json(resp).await;
     let secret = body["secret"].as_str().unwrap().to_string();
-    let wrong = if code(&secret, 0) == "000000" {
-        "111111"
-    } else {
-        "000000"
-    };
+    let wrong = wrong_code(&secret);
     let resp = post(
         &app,
         "/auth/me/two-factor/enable",
@@ -525,4 +531,119 @@ async fn a_new_password_ends_a_pending_sign_in() {
             .await
             .unwrap();
     assert_eq!(left.0, 10, "no code spent");
+}
+
+/// Two sign-ins redeeming one code at the same moment: the conditional write
+/// lets exactly one through, whichever kind of code it is.
+async fn redeemed_once(app: &impl App, email: &str, code: &str) {
+    let (_, first, _) = password_step(app, email).await;
+    let (_, second, _) = password_step(app, email).await;
+    let (first, second) = (first.unwrap(), second.unwrap());
+    let (a, b) = tokio::join!(
+        post(
+            app,
+            "/auth/login/two-factor",
+            Some(&first),
+            json!({ "code": code })
+        ),
+        post(
+            app,
+            "/auth/login/two-factor",
+            Some(&second),
+            json!({ "code": code })
+        ),
+    );
+
+    let mut statuses = [a.status().as_u16(), b.status().as_u16()];
+    statuses.sort_unstable();
+    assert_eq!(statuses, [200, 401]);
+    for (resp, pending) in [(a, first), (b, second)] {
+        let signed_in = resp.status() == 200;
+        let cookie = next_cookie(&resp, Some(&pending)).unwrap();
+        let expected = if signed_in { 200 } else { 401 };
+        assert_eq!(me_status(app, &cookie).await, expected);
+    }
+}
+
+#[actix_web::test]
+async fn a_recovery_code_redeemed_twice_at_once_signs_in_once() {
+    let db = TestDb::new().await;
+    seed_user(&db.pool, "lee@x.com", UserRole::Member).await;
+    let app = crate::common::app(&db.pool).await;
+    let cookie = login(&app, "lee@x.com").await;
+    let (_, codes, _) = enable(&app, &cookie).await;
+
+    redeemed_once(&app, "lee@x.com", &codes[0]).await;
+}
+
+#[actix_web::test]
+async fn a_totp_code_redeemed_twice_at_once_signs_in_once() {
+    let db = TestDb::new().await;
+    seed_user(&db.pool, "max@x.com", UserRole::Member).await;
+    let app = crate::common::app(&db.pool).await;
+    let cookie = login(&app, "max@x.com").await;
+    let (secret, _, step) = enable(&app, &cookie).await;
+
+    redeemed_once(&app, "max@x.com", &code_at(&secret, step + 1)).await;
+}
+
+/// Only wrong codes count: someone who signs in often is never locked out.
+#[actix_web::test]
+async fn right_codes_do_not_use_up_the_code_budget() {
+    let db = TestDb::new().await;
+    seed_user(&db.pool, "noa@x.com", UserRole::Member).await;
+    let app = crate::common::app(&db.pool).await;
+    let cookie = login(&app, "noa@x.com").await;
+    let (_, codes, _) = enable(&app, &cookie).await;
+
+    for code in &codes[..7] {
+        let (_, pending, _) = password_step(&app, "noa@x.com").await;
+        let resp = post(
+            &app,
+            "/auth/login/two-factor",
+            pending.as_ref(),
+            json!({ "code": code }),
+        )
+        .await;
+        assert_eq!(resp.status(), 200);
+    }
+}
+
+/// Recovery codes exist only while two-factor sign-in is on: turning it off
+/// takes them along, and new ones cannot be made for an account without it.
+#[actix_web::test]
+async fn recovery_codes_do_not_outlive_two_factor() {
+    use rustrak::services::TwoFactorService;
+
+    let db = TestDb::new().await;
+    let user = seed_user(&db.pool, "oz@x.com", UserRole::Member).await;
+    let app = crate::common::app(&db.pool).await;
+    let cookie = login(&app, "oz@x.com").await;
+    enable(&app, &cookie).await;
+    let codes = || async {
+        let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM user_recovery_codes")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+        n
+    };
+    assert_eq!(codes().await, 10);
+
+    assert!(TwoFactorService::disable(&db.pool, user.id).await.unwrap());
+    assert_eq!(codes().await, 0);
+
+    // A regeneration that lost the race with turning it off writes nothing.
+    let regenerated = TwoFactorService::regenerate_recovery_codes(&db.pool, user.id)
+        .await
+        .unwrap();
+    assert!(regenerated.is_none());
+    assert_eq!(codes().await, 0);
+
+    // And the schema refuses a code with no enrollment behind it.
+    let orphan =
+        sqlx::query("INSERT INTO user_recovery_codes (user_id, code_hash) VALUES ($1, 'x')")
+            .bind(user.id)
+            .execute(&db.pool)
+            .await;
+    assert!(orphan.is_err());
 }

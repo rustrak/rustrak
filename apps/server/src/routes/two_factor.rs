@@ -149,7 +149,7 @@ async fn confirm_password(user: User, password: &str) -> AppResult<()> {
     responses(
         (status = 200, description = "Logged in", body = AuthResponse),
         (status = 401, description = "Wrong, reused or expired code, or no sign-in is waiting for one", body = crate::error::ErrorResponse),
-        (status = 429, description = "Five codes for this account in the last fifteen minutes; `Retry-After` says when to try again", body = crate::error::ErrorResponse),
+        (status = 429, description = "Five wrong codes for this account in the last fifteen minutes; `Retry-After` says when to try again", body = crate::error::ErrorResponse),
     ),
     security(()),
 ))]
@@ -178,7 +178,8 @@ pub async fn complete_sign_in(
     }
 
     // Per account, not per session: a new password login must not reset the
-    // count of guesses at six digits.
+    // count of guesses at six digits. Taken before the check, so guesses sent
+    // at once each spend one, and handed back when the code was right.
     limiter
         .attempt(pending.user_id)
         .map_err(AppError::TooManyRequests)?;
@@ -199,8 +200,13 @@ pub async fn complete_sign_in(
         return Err(incorrect_code());
     }
 
+    limiter.refund(user.id);
     session.remove(PENDING_KEY);
     UsersService::update_last_login(pool.get_ref(), user.id).await?;
+    // As for every sign-in here, the session is stored once the handler
+    // returns: a reset or a new password that commits after the checks above
+    // does not reach it. Closing that needs sessions to carry a revocation
+    // generation, which is the session model's to add, for every way in.
     auth::set_user_session(&session, user.id)?;
     Ok(HttpResponse::Ok().json(AuthResponse { user: user.into() }))
 }
@@ -359,7 +365,10 @@ pub async fn regenerate_recovery_codes(
         return Err(AppError::NotFound("Two-factor sign-in is off".to_string()));
     }
     confirm_password(user.0, &body.password).await?;
-    let codes = TwoFactorService::regenerate_recovery_codes(pool.get_ref(), user_id).await?;
+    // Checked again with the write: it may have been turned off meanwhile.
+    let codes = TwoFactorService::regenerate_recovery_codes(pool.get_ref(), user_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Two-factor sign-in is off".to_string()))?;
     Ok(HttpResponse::Ok().json(RecoveryCodesResponse {
         recovery_codes: codes,
     }))
@@ -390,7 +399,9 @@ pub async fn disable(
         return Err(AppError::NotFound("Two-factor sign-in is off".to_string()));
     }
     confirm_password(user.0, &body.password).await?;
-    TwoFactorService::disable(pool.get_ref(), user_id).await?;
+    if !TwoFactorService::disable(pool.get_ref(), user_id).await? {
+        return Err(AppError::NotFound("Two-factor sign-in is off".to_string()));
+    }
     Ok(HttpResponse::NoContent().finish())
 }
 
