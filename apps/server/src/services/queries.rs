@@ -1,18 +1,35 @@
 //! The Queries tab's reads: database spans grouped by their query's shape
 //! (`services::query_shape`), as Sentry's Queries module groups them.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
-use sqlx::Row;
+use sqlx::{QueryBuilder, Row};
 use uuid::Uuid;
 
 use crate::db::dialect::{in_list, json_list, like_pattern, since_utc};
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::{QueryCall, QueryDetailResponse, QueryStatsResponse, QueryTransaction};
-use crate::services::transaction::{percentile_cont, series, Sample};
+use crate::services::transaction::{percentile_cont, segment_root_id, series, Sample};
 
 /// How many endpoints and slowest calls a query's page lists.
 const LISTED: i64 = 10;
+
+/// A group of a query's runs as [`QueryService::detail`] totals them: the
+/// transaction its spans kept, or its trace and segment for the ones
+/// streamed without one, how many runs, and how long they took.
+type Group = (Option<Uuid>, Option<String>, Option<String>, i64, f64);
+
+/// One of a query's slowest runs as it is stored: the transaction its span
+/// kept, its trace, span and segment ids, and its description.
+type Stored = (
+    Option<Uuid>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
 
 /// What narrows the queries.
 #[derive(Debug, Clone)]
@@ -185,8 +202,8 @@ impl QueryService {
     ///
     /// The runs come back as their id, time and duration only, for the
     /// trend, the p95 and the slowest; where it runs is ranked in SQL. Two
-    /// reads of the window's spans, and no text per run, so a query run
-    /// constantly is not held in memory with its names.
+    /// reads of the window's spans and one of the names, and no text per
+    /// run, so a query run constantly is not held in memory with its names.
     pub async fn detail(
         pool: &DbPool,
         project_id: i32,
@@ -239,38 +256,98 @@ impl QueryService {
         let total_ms: f64 = durations.iter().sum();
 
         // Summed per transaction first, so the names are looked up once per
-        // transaction rather than once per run.
+        // transaction rather than once per run. A streamed span keeps no
+        // transaction id (`digest::processors::span_v2`): the transaction it
+        // ran in is its segment's root, whose id is made from its trace and
+        // segment, so both are grouped by too and that id is made here. Only
+        // the LISTED groups worth naming are named, in one read of
+        // `transactions`.
         let sql = format!(
-            "SELECT n.transaction_name, n.op, CAST(SUM(g.cnt) AS BIGINT), SUM(g.total) AS total \
-             FROM (SELECT s.transaction_id, COUNT(*) AS cnt, SUM(s.duration_ms) AS total \
-                   {runs} GROUP BY s.transaction_id) g \
-             JOIN transactions n ON n.id = g.transaction_id \
-             GROUP BY n.transaction_name, n.op \
-             ORDER BY total DESC, n.transaction_name ASC LIMIT {LISTED}"
+            "SELECT g.transaction_id, g.trace_id, g.segment, g.cnt, g.total \
+             FROM (SELECT s.transaction_id, s.trace_id, {} AS segment, \
+                          COUNT(*) AS cnt, SUM(s.duration_ms) AS total \
+                   {runs} GROUP BY s.transaction_id, s.trace_id, segment) g \
+             ORDER BY g.total DESC LIMIT {LISTED}",
+            crate::span_segment_id!()
         );
-        let transactions: Vec<(String, Option<String>, i64, f64)> =
-            sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
-                .bind(project_id)
-                .bind(environments.as_deref())
-                .bind(environments.as_deref())
-                .bind(group_id)
-                .fetch_all(pool)
-                .await?;
-        let transactions = transactions
-            .into_iter()
-            .map(|(transaction_name, op, count, total_ms)| QueryTransaction {
-                transaction_name,
-                op,
-                count,
-                total_ms,
+        let groups: Vec<Group> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+            .bind(project_id)
+            .bind(environments.as_deref())
+            .bind(environments.as_deref())
+            .bind(group_id)
+            .fetch_all(pool)
+            .await?;
+        let roots: Vec<Option<Uuid>> = groups
+            .iter()
+            .map(|(transaction_id, trace_id, segment, ..)| {
+                transaction_id.or_else(|| {
+                    Some(segment_root_id(
+                        project_id,
+                        trace_id.as_deref()?,
+                        segment.as_deref()?,
+                    ))
+                })
             })
             .collect();
+        let mut ids: Vec<Uuid> = roots.iter().flatten().copied().collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let mut names: HashMap<Uuid, (String, Option<String>)> = HashMap::new();
+        if !ids.is_empty() {
+            let mut query = QueryBuilder::new(
+                "SELECT id, transaction_name, op FROM transactions WHERE id IN (",
+            );
+            let mut list = query.separated(", ");
+            for id in &ids {
+                list.push_bind(*id);
+            }
+            list.push_unseparated(")");
+            for (id, transaction_name, op) in query
+                .build_query_as::<(Uuid, String, Option<String>)>()
+                .fetch_all(pool)
+                .await?
+            {
+                names.insert(id, (transaction_name, op));
+            }
+        }
+        // A name that several runs came in under is one row, as it was when
+        // the database grouped them.
+        let mut totals: HashMap<(String, Option<String>), (i64, f64)> = HashMap::new();
+        for ((.., count, total), root) in groups.iter().zip(&roots) {
+            let Some((transaction_name, op)) = root.and_then(|id| names.get(&id)) else {
+                continue;
+            };
+            let sum = totals
+                .entry((transaction_name.clone(), op.clone()))
+                .or_default();
+            sum.0 += *count;
+            sum.1 += *total;
+        }
+        let mut transactions: Vec<QueryTransaction> = totals
+            .into_iter()
+            .map(
+                |((transaction_name, op), (count, total_ms))| QueryTransaction {
+                    transaction_name,
+                    op,
+                    count,
+                    total_ms,
+                },
+            )
+            .collect();
+        transactions.sort_by(|a, b| {
+            b.total_ms
+                .total_cmp(&a.total_ms)
+                .then_with(|| a.transaction_name.cmp(&b.transaction_name))
+        });
+        transactions.truncate(LISTED as usize);
 
         let mut slowest = Vec::with_capacity(timed.len());
         for (id, at, ms, _) in timed {
-            let (transaction_id, description): (Option<Uuid>, Option<String>) =
+            let (transaction_id, trace_id, span_id, segment_id, description): Stored =
                 sqlx::query_as(concat!(
-                    "SELECT transaction_id, ",
+                    "SELECT transaction_id, trace_id, span_id, ",
+                    crate::span_hex_id!("segment_id"),
+                    ", ",
                     crate::span_description!(),
                     " FROM spans WHERE id = $1"
                 ))
@@ -278,10 +355,21 @@ impl QueryService {
                 .fetch_optional(pool)
                 .await?
                 .unwrap_or_default();
-            let transaction_name: Option<String> = match transaction_id {
-                Some(t) => {
-                    sqlx::query_scalar("SELECT transaction_name FROM transactions WHERE id = $1")
-                        .bind(t)
+            // A streamed span keeps no transaction id: the transaction it
+            // ran in is its segment's root, from its trace and segment.
+            let root = transaction_id.or_else(|| {
+                Some(segment_root_id(
+                    project_id,
+                    trace_id.as_deref()?,
+                    segment_id.as_deref().or(span_id.as_deref())?,
+                ))
+            });
+            // The root may not have arrived yet: until it has, the call is
+            // shown on its own rather than under a transaction no id names.
+            let named: Option<(Uuid, String)> = match root {
+                Some(root) => {
+                    sqlx::query_as("SELECT id, transaction_name FROM transactions WHERE id = $1")
+                        .bind(root)
                         .fetch_optional(pool)
                         .await?
                 }
@@ -292,8 +380,8 @@ impl QueryService {
                 description: description.unwrap_or_default(),
                 duration_ms: ms,
                 timestamp: at,
-                transaction_id,
-                transaction_name,
+                transaction_id: named.as_ref().map(|(id, _)| *id).or(transaction_id),
+                transaction_name: named.map(|(_, transaction_name)| transaction_name),
             });
         }
 
@@ -431,5 +519,133 @@ mod tests {
             let shapes: Vec<_> = rows.into_iter().map(|r| r.shape).collect();
             assert_eq!(shapes, [shape], "{environment}");
         }
+    }
+
+    /// The window, as every query's page is read: no environment.
+    fn window() -> QueriesFilter {
+        QueriesFilter {
+            environment: None,
+            period_hours: 24,
+            query: None,
+            sort: QuerySort::default(),
+        }
+    }
+
+    /// A `Uuid` as the blob literal sqlx keeps it as on SQLite, whatever the
+    /// column is declared.
+    fn blob(id: Uuid) -> String {
+        format!("x'{}'", hex::encode(id.as_bytes()))
+    }
+
+    /// A span streamed for a segment keeps no transaction id: it is of the
+    /// transaction its segment's root was stored as, from their trace and
+    /// segment (#695). Its segment is kept as text on the rows written
+    /// before the columns went compact, and as its 8 bytes after.
+    #[tokio::test]
+    async fn a_streamed_query_is_of_its_segments_root() {
+        let pool = migrated().await;
+        let at = Utc::now().to_rfc3339();
+        let root = "a1b2c3d4e5f60718";
+        let root_id = segment_root_id(1, "trace-1", root);
+        let segment = u64::from_str_radix(root, 16).unwrap() as i64;
+        let first = Uuid::from_u128(0x018f_0000_0000_7000_8000_0000_0000_0001);
+        let second = Uuid::from_u128(0x018f_0000_0000_7000_8000_0000_0000_0002);
+        for sql in [
+            "INSERT INTO projects (id, name, slug, sentry_key) VALUES (1, 'p', 'p', 'k')".into(),
+            "INSERT INTO query_shapes (project_id, query_group, shape) VALUES (1, 7, 'SELECT 1')"
+                .into(),
+            format!(
+                "INSERT INTO transactions (id, event_id, project_id, transaction_name, op, \
+                                          trace_id, span_id, timestamp, data) \
+                 VALUES ({}, {}, 1, 'GET /invoices', 'http.server', \
+                         'trace-1', '{root}', '{at}', '{{}}')",
+                blob(root_id),
+                blob(root_id)
+            ),
+            format!(
+                "INSERT INTO spans (id, transaction_id, project_id, span_id, trace_id, \
+                                    segment_id_int, query_group, start_timestamp, duration_ms, \
+                                    data) \
+                 VALUES ({}, NULL, 1, 'b000000000000001', 'trace-1', {segment}, 7, '{at}', \
+                         12.5, '{{}}')",
+                blob(first)
+            ),
+            format!(
+                "INSERT INTO spans (id, transaction_id, project_id, span_id, trace_id, \
+                                    segment_id, query_group, start_timestamp, duration_ms, data) \
+                 VALUES ({}, NULL, 1, 'b000000000000002', 'trace-1', '{root}', 7, '{at}', 7.5, \
+                         '{{}}')",
+                blob(second)
+            ),
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let detail = QueryService::detail(&pool, 1, &group_hex(7), &window())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            detail
+                .transactions
+                .iter()
+                .map(|t| (t.transaction_name.as_str(), t.op.as_deref(), t.count))
+                .collect::<Vec<_>>(),
+            [("GET /invoices", Some("http.server"), 2)]
+        );
+        assert_eq!(detail.transactions[0].total_ms, 20.0);
+        assert_eq!(detail.slowest.len(), 2);
+        for call in &detail.slowest {
+            assert_eq!(call.transaction_id, Some(root_id));
+            assert_eq!(call.transaction_name.as_deref(), Some("GET /invoices"));
+        }
+    }
+
+    /// A span kept with its transaction's id, as one sent in the transaction
+    /// is, is still of that transaction.
+    #[tokio::test]
+    async fn a_transactions_query_is_of_its_transaction() {
+        let pool = migrated().await;
+        let at = Utc::now().to_rfc3339();
+        let transaction = Uuid::from_u128(0x018f_0000_0000_7000_8000_0000_0000_00aa);
+        let span = Uuid::from_u128(0x018f_0000_0000_7000_8000_0000_0000_00ab);
+        for sql in [
+            "INSERT INTO projects (id, name, slug, sentry_key) VALUES (1, 'p', 'p', 'k')".into(),
+            "INSERT INTO query_shapes (project_id, query_group, shape) VALUES (1, 8, 'SELECT 2')"
+                .into(),
+            format!(
+                "INSERT INTO transactions (id, event_id, project_id, transaction_name, op, \
+                                          trace_id, span_id, timestamp, data) \
+                 VALUES ({}, {}, 1, 'POST /orders', 'http.server', \
+                         'trace-2', 'c000000000000001', '{at}', '{{}}')",
+                blob(transaction),
+                blob(transaction)
+            ),
+            format!(
+                "INSERT INTO spans (id, transaction_id, project_id, span_id, trace_id, \
+                                    query_group, start_timestamp, duration_ms, data) \
+                 VALUES ({}, {}, 1, 'c000000000000002', 'trace-2', 8, '{at}', 3.0, '{{}}')",
+                blob(span),
+                blob(transaction)
+            ),
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let detail = QueryService::detail(&pool, 1, &group_hex(8), &window())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(detail.transactions.len(), 1);
+        assert_eq!(detail.transactions[0].transaction_name, "POST /orders");
+        assert_eq!(detail.slowest[0].transaction_id, Some(transaction));
+        assert_eq!(
+            detail.slowest[0].transaction_name.as_deref(),
+            Some("POST /orders")
+        );
     }
 }
