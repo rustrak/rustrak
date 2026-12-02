@@ -34,6 +34,7 @@ describe('uptimeFormSchema', () => {
     const url = (u: string) => schema.safeParse({ ...filled, url: u }).success;
     expect(url('https://?')).toBe(false);
     expect(url('http://')).toBe(false);
+    expect(url('https://user:secret@example.com/health')).toBe(false);
     expect(url('http://10.0.0.5:8080/health?x=1')).toBe(true);
     expect(url('http://localhost/health')).toBe(true);
   });

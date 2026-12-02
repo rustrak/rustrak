@@ -318,6 +318,11 @@ fn validate_url(url: &str) -> AppResult<()> {
         )));
     }
     match url::Url::parse(url) {
+        // Credentials go in a header, which is masked; the URL is shown on
+        // every response, the outage issue and its alerts.
+        Ok(u) if !u.username().is_empty() || u.password().is_some() => Err(invalid(
+            "url must not contain credentials: send them in a header",
+        )),
         Ok(u) if matches!(u.scheme(), "http" | "https") && u.host().is_some() => Ok(()),
         _ => Err(invalid("url must be an http or https URL")),
     }

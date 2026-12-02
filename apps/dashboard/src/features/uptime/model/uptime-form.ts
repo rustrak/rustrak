@@ -126,6 +126,12 @@ export function inputFromForm(
 /** An absolute http(s) URL with a host, as the server will request it. */
 function isHttpUrl(value: string): boolean {
   if (!URL.canParse(value)) return false;
-  const { protocol, hostname } = new URL(value);
-  return (protocol === 'http:' || protocol === 'https:') && hostname !== '';
+  const { protocol, hostname, username, password } = new URL(value);
+  // Credentials go in a header, which is masked; the URL is not.
+  return (
+    (protocol === 'http:' || protocol === 'https:') &&
+    hostname !== '' &&
+    username === '' &&
+    password === ''
+  );
 }

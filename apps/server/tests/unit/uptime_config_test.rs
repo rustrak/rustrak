@@ -63,6 +63,11 @@ fn url_must_be_http_and_at_most_255_characters() {
         ("ftp://example.com", false),
         ("not a url", false),
         ("javascript:alert(1)", false),
+        // Credentials belong in a masked header, never in the URL that
+        // the issue, its alerts and every response show.
+        ("https://user:secret@example.com/health", false),
+        ("https://user@example.com/health", false),
+        ("http://10.0.0.5:8080/health?x=1", true),
     ] {
         let mut v = minimal();
         v["url"] = json!(url);
