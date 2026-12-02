@@ -12,6 +12,7 @@ import {
   LinkIcon,
   LogsIcon,
   MemberIcon,
+  NetworkIcon,
   NotificationIcon,
   OverviewIcon,
   PerformanceIcon,
@@ -380,6 +381,17 @@ export const PROJECT_GROUPS: {
             'heartbeat',
             'scheduled jobs',
           ],
+        },
+      },
+      {
+        // Belongs to no product: nothing an SDK sends feeds it.
+        key: 'uptime',
+        icon: NetworkIcon,
+        href: '/uptime',
+        reads: 'uptime',
+        command: {
+          descriptionKey: 'commands.uptimeDescription',
+          keywords: ['uptime', 'monitors', 'health check', 'url', 'downtime'],
         },
       },
       {

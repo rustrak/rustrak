@@ -155,7 +155,7 @@ claude mcp add --transport http rustrak https://your-rustrak.example.com/mcp \
 | `get_agent_models_by_calls` / `get_agent_models_by_tokens` / `get_agent_tools` | Top models and tools |
 | `list_agent_traces` | AI agent traces with duration, tokens and tool calls |
 
-### Health, stats and crons
+### Health, stats, crons and uptime
 
 | Tool | Description |
 |---|---|
@@ -166,6 +166,9 @@ claude mcp add --transport http rustrak https://your-rustrak.example.com/mcp \
 | `create_monitor` / `update_monitor` | Create, reconfigure or mute a monitor |
 | `delete_monitor` | ⚠️ Delete a monitor and its check-ins |
 | `preview_schedule` | Validate a crontab or interval and list its next runs |
+| `list_uptime_monitors` / `get_uptime_monitor` / `list_uptime_checks` | Uptime monitors and their checks |
+| `create_uptime_monitor` / `update_uptime_monitor` | Create, reconfigure, disable or enable an uptime monitor |
+| `delete_uptime_monitor` | ⚠️ Delete an uptime monitor and its checks |
 | `get_server_version` | The server's version |
 
 ### Alerts

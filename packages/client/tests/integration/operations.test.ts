@@ -66,6 +66,10 @@ function sample(schema: Schema | undefined): unknown {
     case 'boolean':
       return true;
     case 'array':
+      // A tuple (`[name, value]`) lists each position in `prefixItems`.
+      if (Array.isArray(schema.prefixItems)) {
+        return (schema.prefixItems as Schema[]).map((s) => sample(s));
+      }
       return [sample(schema.items as Schema)];
     case 'object':
     case undefined: {

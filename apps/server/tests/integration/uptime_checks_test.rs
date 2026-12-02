@@ -1,0 +1,597 @@
+//! The uptime runner: requesting each due monitor's URL, recording the
+//! check, and opening and resolving the issue on Sentry's thresholds.
+
+use crate::common::TestDb;
+use chrono::{DateTime, Duration, Utc};
+use rustrak::db::DbPool;
+use rustrak::digest::processors::Processors;
+use rustrak::models::uptime::{CreateUptimeMonitor, UpdateUptimeMonitor, UptimeMonitorStatus};
+use rustrak::services::uptime::UptimeService;
+use rustrak::services::ProjectService;
+use serde_json::json;
+use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::{Arc, Mutex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+/// A local HTTP server answering every request with `status`, keeping the
+/// head of each request it got.
+struct Target {
+    url: String,
+    status: Arc<AtomicU16>,
+    requests: Arc<Mutex<Vec<String>>>,
+}
+
+impl Target {
+    async fn start() -> Self {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/health", listener.local_addr().unwrap());
+        let status = Arc::new(AtomicU16::new(200));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let (s, r) = (status.clone(), requests.clone());
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    return;
+                };
+                let (s, r) = (s.clone(), r.clone());
+                tokio::spawn(async move {
+                    // Up to the end of the head: one read can return part of it.
+                    let mut head = Vec::new();
+                    let mut buf = [0u8; 4096];
+                    while !head.windows(4).any(|w| w == b"\r\n\r\n") && head.len() < 65_536 {
+                        match socket.read(&mut buf).await {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => head.extend_from_slice(&buf[..n]),
+                        }
+                    }
+                    r.lock()
+                        .unwrap()
+                        .push(String::from_utf8_lossy(&head).to_string());
+                    let code = s.load(Ordering::SeqCst);
+                    let reply = format!(
+                        "HTTP/1.1 {code} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    );
+                    let _ = socket.write_all(reply.as_bytes()).await;
+                });
+            }
+        });
+        Self {
+            url,
+            status,
+            requests,
+        }
+    }
+
+    fn answer(&self, code: u16) {
+        self.status.store(code, Ordering::SeqCst);
+    }
+}
+
+struct Setup {
+    db: TestDb,
+    project_id: i32,
+    processors: Processors,
+    _ingest: tempfile::TempDir,
+}
+
+async fn setup() -> Setup {
+    let db = TestDb::new().await;
+    let project_id = ProjectService::create(
+        &db.pool,
+        rustrak::models::CreateProject {
+            name: "Uptime".to_string(),
+            slug: None,
+            platform: None,
+        },
+    )
+    .await
+    .unwrap()
+    .id;
+    let ingest = tempfile::tempdir().unwrap();
+    let processors = crate::common::processors_with_config(
+        &db.pool,
+        &rustrak::config::Config {
+            ingest_dir: ingest.path().to_path_buf(),
+            ..crate::common::config()
+        },
+    );
+    Setup {
+        db,
+        project_id,
+        processors,
+        _ingest: ingest,
+    }
+}
+
+async fn create(s: &Setup, config: serde_json::Value) -> uuid::Uuid {
+    UptimeService::create(
+        &s.db.pool,
+        s.project_id,
+        CreateUptimeMonitor {
+            name: "Health".to_string(),
+            environment: None,
+            config: serde_json::from_value(config).unwrap(),
+        },
+    )
+    .await
+    .unwrap()
+    .id
+}
+
+fn config(url: &str) -> serde_json::Value {
+    json!({"url": url, "interval_seconds": 60, "timeout_ms": 2000})
+}
+
+async fn run(s: &Setup, now: DateTime<Utc>) -> usize {
+    rustrak::ingest::pipeline::run_uptime_checks(&s.processors, &s.db.pool, now)
+        .await
+        .unwrap()
+        .0
+}
+
+/// Runs a check a minute apart, `n` times, starting a minute after `from`.
+async fn run_minutes(s: &Setup, from: DateTime<Utc>, n: i64) -> DateTime<Utc> {
+    let mut at = from;
+    for _ in 0..n {
+        at += Duration::minutes(1);
+        run(s, at).await;
+    }
+    at
+}
+
+async fn issue_status(pool: &DbPool, project_id: i32) -> Vec<String> {
+    sqlx::query_scalar("SELECT status FROM issues WHERE project_id = $1")
+        .bind(project_id)
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+async fn check_statuses(pool: &DbPool, monitor: uuid::Uuid) -> Vec<String> {
+    sqlx::query_scalar("SELECT status FROM uptime_checks WHERE monitor_id = $1 ORDER BY created_at")
+        .bind(monitor)
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+#[actix_web::test]
+async fn a_due_monitor_is_checked_once_per_interval() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let id = create(&s, config(&target.url)).await;
+    let now = Utc::now();
+
+    assert_eq!(run(&s, now).await, 1);
+    // Same minute again: nothing is due.
+    assert_eq!(run(&s, now).await, 0);
+    assert_eq!(check_statuses(&s.db.pool, id).await, ["success"]);
+
+    let monitor = UptimeService::get(&s.db.pool, s.project_id, id)
+        .await
+        .unwrap();
+    assert!(monitor.last_checked_at.is_some());
+    assert!(monitor.next_check_at.unwrap() > now);
+    assert_eq!(run(&s, now + Duration::seconds(61)).await, 1);
+}
+
+#[actix_web::test]
+async fn the_request_carries_sentrys_headers_and_the_configured_ones() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let mut c = config(&target.url);
+    c["method"] = json!("POST");
+    c["headers"] = json!([["X-Probe", "yes"]]);
+    c["body"] = json!("ping");
+    create(&s, c).await;
+
+    run(&s, Utc::now()).await;
+
+    let requests = target.requests.lock().unwrap().clone();
+    assert_eq!(requests.len(), 1);
+    let head = requests[0].to_lowercase();
+    assert!(head.starts_with("post /health "), "{head}");
+    assert!(head.contains("x-probe: yes"), "{head}");
+    assert!(head.contains("sentry-trace: "), "{head}");
+    assert!(head.contains("user-agent: rustrakuptimebot"), "{head}");
+}
+
+#[actix_web::test]
+async fn downtime_opens_one_issue_after_the_threshold_and_recovery_resolves_it() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let id = create(&s, config(&target.url)).await;
+    target.answer(500);
+    let start = Utc::now();
+
+    // Two failures: under the default threshold of three.
+    let at = run_minutes(&s, start, 2).await;
+    assert!(issue_status(&s.db.pool, s.project_id).await.is_empty());
+
+    // The third opens the issue; later failures while down add nothing, as
+    // Sentry's detector sends one occurrence per outage.
+    let at = run_minutes(&s, at, 3).await;
+    assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
+    let monitor = UptimeService::get(&s.db.pool, s.project_id, id)
+        .await
+        .unwrap();
+    assert_eq!(monitor.uptime_status.as_str(), "failed");
+    let events: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM events WHERE project_id = $1")
+        .bind(s.project_id)
+        .fetch_one(&s.db.pool)
+        .await
+        .unwrap();
+    assert_eq!(events, 1);
+
+    target.answer(200);
+    run_minutes(&s, at, 1).await;
+    assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["resolved"]);
+    let monitor = UptimeService::get(&s.db.pool, s.project_id, id)
+        .await
+        .unwrap();
+    assert_eq!(monitor.uptime_status.as_str(), "ok");
+}
+
+#[actix_web::test]
+async fn a_success_between_failures_resets_the_count() {
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+    let start = Utc::now();
+
+    target.answer(503);
+    let at = run_minutes(&s, start, 2).await;
+    target.answer(200);
+    let at = run_minutes(&s, at, 1).await;
+    target.answer(503);
+    run_minutes(&s, at, 2).await;
+
+    assert!(issue_status(&s.db.pool, s.project_id).await.is_empty());
+}
+
+#[actix_web::test]
+async fn an_unreachable_url_fails_with_a_reason() {
+    let s = setup().await;
+    // Nothing listens on port 9 of loopback.
+    let id = create(&s, config("http://127.0.0.1:9/")).await;
+    run(&s, Utc::now()).await;
+
+    let (status, reason): (String, Option<String>) = sqlx::query_as(
+        "SELECT status, status_reason_type FROM uptime_checks WHERE monitor_id = $1",
+    )
+    .bind(id)
+    .fetch_one(&s.db.pool)
+    .await
+    .unwrap();
+    assert_eq!(status, "failure");
+    assert_eq!(reason.as_deref(), Some("connection_error"));
+}
+
+#[actix_web::test]
+async fn a_disabled_monitor_is_not_checked() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let id = create(&s, config(&target.url)).await;
+    UptimeService::update(
+        &s.db.pool,
+        s.project_id,
+        id,
+        UpdateUptimeMonitor {
+            status: Some(UptimeMonitorStatus::Disabled),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(run(&s, Utc::now()).await, 0);
+    assert!(target.requests.lock().unwrap().is_empty());
+}
+
+#[actix_web::test]
+async fn the_checks_run_as_a_scheduled_job() {
+    use rustrak::scheduler::engine::Scheduler;
+    use rustrak::scheduler::jobs::UptimeCheckJob;
+
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+
+    let processors = Arc::new(crate::common::processors_with_config(
+        &s.db.pool,
+        &rustrak::config::Config {
+            ingest_dir: s._ingest.path().to_path_buf(),
+            ..crate::common::config()
+        },
+    ));
+    let scheduler = Scheduler::new(vec![Arc::new(UptimeCheckJob::new(processors))]);
+    // The first tick schedules the job; the second runs it.
+    let now = Utc::now() + Duration::minutes(1);
+    for now in [now, now + Duration::minutes(1)] {
+        for handle in scheduler.tick(&s.db.pool, now).await.unwrap() {
+            handle.await.unwrap();
+        }
+    }
+
+    let state = Scheduler::job(&s.db.pool, UptimeCheckJob::KEY)
+        .await
+        .unwrap();
+    assert_eq!(state.last_result, Some(json!({"checks": 1, "reports": 0})));
+    assert_eq!(target.requests.lock().unwrap().len(), 1);
+}
+
+#[actix_web::test]
+async fn checks_are_listed_newest_first_and_paginated() {
+    use actix_web::test;
+
+    let s = setup().await;
+    let target = Target::start().await;
+    let id = create(&s, config(&target.url)).await;
+    let at = run_minutes(&s, Utc::now(), 1).await;
+    target.answer(500);
+    run_minutes(&s, at, 1).await;
+
+    let token = crate::common::create_test_token(&s.db.pool).await;
+    let app = crate::common::app_with_config(&s.db.pool, crate::common::config()).await;
+    let req = test::TestRequest::get()
+        .uri(&format!(
+            "/api/projects/{}/uptime/{id}/checks?per_page=1",
+            s.project_id
+        ))
+        .insert_header(("Authorization", format!("Bearer {token}")))
+        .to_request();
+    let page: serde_json::Value = test::call_and_read_body_json(&app, req).await;
+    assert_eq!(page["total_count"], 2);
+    let check = &page["items"][0];
+    assert_eq!(check["status"], "failure");
+    assert_eq!(check["status_reason_type"], "failure");
+    assert_eq!(check["http_status_code"], 500);
+    assert_eq!(check["trace_id"].as_str().unwrap().len(), 32);
+}
+
+/// Checks age out by the storage retention (the `uptime` kind), never by the
+/// runner: a run keeps one 91 days old.
+#[actix_web::test]
+async fn old_checks_are_left_to_the_storage_retention() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let id = create(&s, config(&target.url)).await;
+    let now = Utc::now();
+    for days in [91, 89] {
+        let at = now - Duration::days(days);
+        sqlx::query(
+            "INSERT INTO uptime_checks (id, project_id, monitor_id, status, trace_id, scheduled_at, created_at) \
+             VALUES ($1, $2, $3, 'success', $4, $5, $5)",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(s.project_id)
+        .bind(id)
+        .bind("0".repeat(32))
+        .bind(at)
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+    }
+
+    run(&s, now).await;
+
+    // Both old checks and the one just run.
+    assert_eq!(check_statuses(&s.db.pool, id).await.len(), 3);
+}
+
+/// The streak lives on the monitor: storage retention deleting checks never
+/// resets it.
+#[actix_web::test]
+async fn a_streak_survives_check_retention() {
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+    target.answer(500);
+    let at = run_minutes(&s, Utc::now(), 2).await;
+    sqlx::query("DELETE FROM uptime_checks")
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+
+    run_minutes(&s, at, 1).await;
+    assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
+}
+
+/// Sentry's uptime issues have `enable_auto_resolve = False`: an outage
+/// sends one event, so resolving by age would close it while still down.
+#[actix_web::test]
+async fn an_uptime_issue_is_never_resolved_by_age() {
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+    target.answer(500);
+    run_minutes(&s, Utc::now(), 3).await;
+    sqlx::query("UPDATE projects SET resolve_age = 1 WHERE id = $1")
+        .bind(s.project_id)
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+
+    rustrak::services::IssueService::resolve_by_age(
+        &s.db.pool,
+        Utc::now() + Duration::hours(3),
+        100,
+    )
+    .await
+    .unwrap();
+    assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
+    let kind: String = sqlx::query_scalar("SELECT issue_type FROM issues WHERE project_id = $1")
+        .bind(s.project_id)
+        .fetch_one(&s.db.pool)
+        .await
+        .unwrap();
+    assert_eq!(kind, "uptime_domain_failure");
+}
+
+/// The next check of a minutely monitor falls on the next tick, even when
+/// this one ran seconds after its tick: the scheduler's clock is whole
+/// minutes, so a next time taken from the wall clock would skip a tick.
+#[actix_web::test]
+async fn a_minutely_monitor_runs_on_every_tick() {
+    use chrono::DurationRound;
+    let s = setup().await;
+    let target = Target::start().await;
+    let id = create(&s, config(&target.url)).await;
+    // Overdue, so the next check counts from this run, not the old slot.
+    sqlx::query("UPDATE uptime_monitors SET next_check_at = $2 WHERE id = $1")
+        .bind(id)
+        .bind(Utc::now() - Duration::minutes(10))
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+    // A tick of the minute that started before now, as the scheduler's.
+    let tick = Utc::now().duration_trunc(Duration::minutes(1)).unwrap();
+    assert_eq!(run(&s, tick).await, 1);
+    assert_eq!(run(&s, tick + Duration::minutes(1)).await, 1);
+}
+
+/// A failure digested after the recovery (a replay) leaves its issue open;
+/// the next healthy check closes it, as a cron monitor's does.
+#[actix_web::test]
+async fn a_healthy_check_resolves_an_issue_left_open() {
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+    target.answer(500);
+    let at = run_minutes(&s, Utc::now(), 3).await;
+    target.answer(200);
+    let at = run_minutes(&s, at, 1).await;
+    sqlx::query("UPDATE issues SET status = 'unresolved' WHERE project_id = $1")
+        .bind(s.project_id)
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+
+    run_minutes(&s, at, 1).await;
+    assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["resolved"]);
+}
+
+/// A shorter interval applies at once, not after the old one runs out.
+#[actix_web::test]
+async fn a_shorter_interval_checks_soon() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let mut c = config(&target.url);
+    c["interval_seconds"] = json!(3600);
+    let id = create(&s, c).await;
+    let now = Utc::now();
+    assert_eq!(run(&s, now).await, 1);
+
+    UptimeService::update(
+        &s.db.pool,
+        s.project_id,
+        id,
+        serde_json::from_value(json!({"config": {"interval_seconds": 60}})).unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(run(&s, now + Duration::seconds(61)).await, 1);
+}
+
+/// A target answering with a redirect to `to`.
+async fn redirect_to(to: &str) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let location = to.to_string();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            let location = location.clone();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                let _ = socket.read(&mut buf).await;
+                let reply = format!(
+                    "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                );
+                let _ = socket.write_all(reply.as_bytes()).await;
+            });
+        }
+    });
+    url
+}
+
+/// Configured headers (often credentials) never follow a redirect to
+/// another origin: the check fails instead of sending them there.
+#[actix_web::test]
+async fn headers_never_follow_a_redirect_to_another_origin() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let from = redirect_to(&target.url).await;
+    let mut with_headers = config(&from);
+    with_headers["headers"] = json!([["X-Token", "secret"]]);
+    let id = create(&s, with_headers).await;
+    run(&s, Utc::now()).await;
+
+    let reason: Option<String> =
+        sqlx::query_scalar("SELECT status_reason_type FROM uptime_checks WHERE monitor_id = $1")
+            .bind(id)
+            .fetch_one(&s.db.pool)
+            .await
+            .unwrap();
+    assert_eq!(reason.as_deref(), Some("redirect_error"));
+    assert!(target.requests.lock().unwrap().is_empty());
+}
+
+/// Without configured headers a redirect is followed, wherever it goes.
+#[actix_web::test]
+async fn a_redirect_is_followed_without_headers() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let from = redirect_to(&target.url).await;
+    let id = create(&s, config(&from)).await;
+    run(&s, Utc::now()).await;
+
+    assert_eq!(check_statuses(&s.db.pool, id).await, ["success"]);
+    assert_eq!(target.requests.lock().unwrap().len(), 1);
+}
+
+/// A chain of `hops` same-origin redirects ending on a 200.
+async fn redirect_chain(hops: usize) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                let n = socket.read(&mut buf).await.unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]).to_string();
+                let hop: usize = head
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|path| path.trim_start_matches('/').parse().ok())
+                    .unwrap_or(0);
+                let reply = if hop < hops {
+                    format!(
+                        "HTTP/1.1 302 Found\r\nLocation: /{}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                        hop + 1
+                    )
+                } else {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+                };
+                let _ = socket.write_all(reply.as_bytes()).await;
+            });
+        }
+    });
+    format!("{base}/0")
+}
+
+/// Ten redirects are followed whether or not the monitor has headers.
+#[actix_web::test]
+async fn ten_same_origin_redirects_are_followed_with_headers() {
+    let s = setup().await;
+    let mut c = config(&redirect_chain(10).await);
+    c["headers"] = json!([["X-Token", "secret"]]);
+    let id = create(&s, c).await;
+    run(&s, Utc::now()).await;
+    assert_eq!(check_statuses(&s.db.pool, id).await, ["success"]);
+}

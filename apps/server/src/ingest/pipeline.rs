@@ -1128,6 +1128,26 @@ pub async fn run_monitor_sweep(
     Ok(reported)
 }
 
+/// Runs the uptime checks due at `now` and reports the monitors that went
+/// down, each as soon as its check is recorded. Returns how many checks ran
+/// and how many failures were reported (one per failed check while down).
+pub async fn run_uptime_checks(
+    processors: &Processors,
+    pool: &DbPool,
+    now: chrono::DateTime<Utc>,
+) -> AppResult<(usize, usize)> {
+    crate::services::uptime::UptimeService::run_due(pool, now, |f| {
+        report_failure_events(
+            processors,
+            pool,
+            std::iter::once((f.project_id, f.monitor_id.to_string(), move |id| {
+                f.to_event(id)
+            })),
+        )
+    })
+    .await
+}
+
 /// Sends each failure through the error digest as a synthetic event, so a
 /// failing monitor gets an issue, regressions and alerts like any error.
 /// The event file is stored first, so a digest that fails here is replayed
@@ -1137,19 +1157,37 @@ async fn report_monitor_failures(
     pool: &DbPool,
     failures: Vec<MonitorFailure>,
 ) {
-    for failure in failures {
+    report_failure_events(
+        processors,
+        pool,
+        failures.into_iter().map(|f| {
+            (f.project_id, f.monitor_slug.clone(), move |id| {
+                f.to_event(id)
+            })
+        }),
+    )
+    .await;
+}
+
+/// Digests each `(project, monitor, event)`; `event` builds the payload for
+/// the event id it is given.
+async fn report_failure_events<F>(
+    processors: &Processors,
+    pool: &DbPool,
+    failures: impl IntoIterator<Item = (i32, String, F)>,
+) where
+    F: FnOnce(uuid::Uuid) -> serde_json::Value,
+{
+    for (project_id, monitor, event) in failures {
         let event_id = uuid::Uuid::new_v4();
         let metadata = EventMetadata {
             event_id: event_id.simple().to_string(),
-            project_id: failure.project_id,
+            project_id,
             ingested_at: Utc::now(),
             remote_addr: None,
         };
-        let payload = failure.to_event(event_id).to_string();
-        let _in_flight = processors
-            .errors
-            .in_flight()
-            .register(failure.project_id, event_id);
+        let payload = event(event_id).to_string();
+        let _in_flight = processors.errors.in_flight().register(project_id, event_id);
         if let Err(e) = store_event_with_metadata(
             processors.errors.ingest_dir(),
             &metadata.event_id,
@@ -1158,11 +1196,7 @@ async fn report_monitor_failures(
         )
         .await
         {
-            log::error!(
-                "Failed to store the failure event of monitor {}: {:?}",
-                failure.monitor_slug,
-                e
-            );
+            log::error!("Failed to store the failure event of monitor {monitor}: {e:?}");
             continue;
         }
         digest_stored_event(processors, pool, &metadata).await;

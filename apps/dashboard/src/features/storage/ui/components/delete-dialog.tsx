@@ -32,6 +32,7 @@ import {
   KINDS,
   type Kind,
   pluginRowBytes,
+  REMOVED_FIELD,
   removedParts,
 } from '@/features/storage/model/retention';
 import { ApiError } from '@/shared/api/query';
@@ -175,6 +176,8 @@ function Editor({
     include_events: kinds.includes('events'),
     include_transactions: kinds.includes('transactions'),
     include_logs: kinds.includes('logs'),
+    include_uptime: kinds.includes('uptime'),
+    include_crons: kinds.includes('crons'),
     plugins,
   };
 
@@ -429,7 +432,8 @@ function whatGoes(
   const known = counts === null || counts === 'failed' ? null : counts;
   const maps = unused?.files_removed ?? 0;
   const rows = known
-    ? KINDS.reduce((sum, k) => sum + known[k], 0) + known.plugin_rows
+    ? KINDS.reduce((sum, k) => sum + known[REMOVED_FIELD[k]], 0) +
+      known.plugin_rows
     : 0;
   const parts = known ? removedParts({ ...known, source_maps: maps }, t) : [];
   const freed = unused?.bytes_freed ?? 0;
