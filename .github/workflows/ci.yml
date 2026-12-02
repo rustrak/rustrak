@@ -185,14 +185,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=@rustrak/plugin
 
-      # `openapi` on, so `gen_openapi` is compiled here, in this profile, and
-      # the check below is a run rather than a second compile with a different
-      # feature set.
+      # `openapi` on, so `gen_openapi` is compiled here, in this profile.
       - run: pnpm run test
 
+      # The binary `cargo test` just built, run as is. `pnpm run openapi` would
+      # compile the crate again: without the test-only `test-seams` feature the
+      # self dev-dependency turns on, it is a different build, two minutes long.
       - name: Check OpenAPI spec is up to date
         run: |
-          pnpm run openapi:check || \
+          ./target/debug/gen_openapi && git diff --exit-code -- openapi.json || \
             (echo "::error::openapi.json is out of date. Run: pnpm --filter @rustrak/server openapi" && exit 1)
 
   # ── Coverage: uploaded for README badges, off the PR gate ────────────────

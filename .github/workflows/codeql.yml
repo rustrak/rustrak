@@ -34,11 +34,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - language: rust
-            build-mode: none
-          - language: javascript-typescript
-            build-mode: none
+        # Rust is ~12 minutes of extraction and analysis on every run, the
+        # slowest check a pull request had, and nothing gates on it. It runs on
+        # main and weekly; a finding there is still a code scanning alert.
+        # JavaScript is under two minutes and stays on pull requests.
+        language: ${{ github.event_name == 'pull_request' && fromJSON('["javascript-typescript"]') || fromJSON('["rust","javascript-typescript"]') }}
 
     steps:
       - name: Checkout repository
@@ -50,7 +50,7 @@ jobs:
         uses: github/codeql-action/init@b96794f015dfd88f77b49b1c93e0fa7110f94c63 # v4.38.0
         with:
           languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
+          build-mode: none
           queries: security-extended
           config-file: ./.github/codeql/codeql-config.yml
 
