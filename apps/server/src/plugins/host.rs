@@ -1149,7 +1149,8 @@ fn job_sink(
             sqlx::query(
                 "INSERT INTO plugin_jobs (plugin_id, name, payload, project_id, run_at) \
                  SELECT $1, $2, $3, $4, $5 \
-                 WHERE (SELECT count(*) FROM plugin_jobs WHERE plugin_id = $1) < $6",
+                 WHERE (SELECT count(*) FROM plugin_jobs WHERE plugin_id = $1) < $6 \
+                 AND EXISTS (SELECT 1 FROM plugins WHERE id = $1 AND state <> 'uninstalled')",
             )
             .bind(&plugin)
             .bind(&job.name)
@@ -1166,8 +1167,10 @@ fn job_sink(
             ));
         };
         match stored {
+            // A call still running when its plugin was uninstalled queues
+            // nothing: uninstalling dropped its jobs, and must stay so.
             Ok(done) if done.rows_affected() == 0 => Err(format!(
-                "the job queue is full: {MAX_QUEUED_JOBS} jobs are waiting"
+                "the plugin was uninstalled, or its job queue is full: {MAX_QUEUED_JOBS} jobs are waiting"
             )),
             Ok(_) => {
                 queued.notify_one();
