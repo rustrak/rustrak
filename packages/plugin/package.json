@@ -1,6 +1,6 @@
 {
   "name": "@rustrak/plugin",
-  "version": "0.36.1",
+  "version": "0.37.0",
   "description": "The framework and compiler for Rustrak plugins: configuration, build and packing",
   "homepage": "https://rustrak.dev",
   "repository": {

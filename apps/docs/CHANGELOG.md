@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.6
+
+### Patch Changes
+
+- [`283cbfa`](https://github.com/rustrak/rustrak/commit/283cbfae2ff143ecceac3f059dab696974c50577) Thanks [@AbianS](https://github.com/AbianS)! - Uptime monitoring page with demos, and Scheduled tasks, Background jobs and Outbound HTTP pages for plugins.
+- Updated dependencies []:
+  - @rustrak/ui@0.37.0
+
 ## 0.19.5
 
 ### Patch Changes
