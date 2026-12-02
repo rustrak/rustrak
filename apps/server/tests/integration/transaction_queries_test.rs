@@ -502,3 +502,92 @@ async fn the_queries_are_served_over_http() {
     .await;
     assert_eq!(resp.status(), 404);
 }
+
+/// A query streamed as span v2 items (`traceLifecycle: "stream"`, the
+/// JavaScript SDK 11 default) is of its segment's root, even when the
+/// children are flushed before the root ends and arrives (#695).
+#[tokio::test]
+async fn a_streamed_query_names_the_transaction_it_ran_in() {
+    use rustrak::digest::processors::SpanV2Processor;
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    let ctx = ProcessorCtx {
+        pool: db.pool.clone(),
+        project_id: p,
+        event_id: Uuid::new_v4(),
+        ingested_at: Utc::now(),
+        remote_addr: None,
+        keep_ai_spans: true,
+    };
+    let now = Utc::now().timestamp_millis() as f64 / 1000.0;
+    let trace = "0123456789abcdef0123456789abcdef";
+    let root = "a1b2c3d4e5f60718";
+    let text = |value: &str| json!({ "type": "string", "value": value });
+    let query = |span_id: &str, ms: f64| {
+        json!({
+            "trace_id": trace,
+            "span_id": span_id,
+            "parent_span_id": root,
+            "name": "SELECT * FROM users WHERE id = $1",
+            "start_timestamp": now - 0.5,
+            "end_timestamp": now - 0.5 + ms / 1000.0,
+            "is_segment": false,
+            "status": "ok",
+            "attributes": {
+                "sentry.op": text("db"),
+                "db.system": text("postgresql"),
+                "sentry.segment.id": text(root),
+            },
+        })
+    };
+    let segment_root = json!({
+        "trace_id": trace,
+        "span_id": root,
+        "name": "GET /users",
+        "start_timestamp": now - 1.0,
+        "end_timestamp": now,
+        "is_segment": true,
+        "status": "ok",
+        "attributes": { "sentry.op": text("http.server"), "sentry.segment.id": text(root) },
+    });
+    for items in [
+        json!([
+            query("b000000000000001", 12.0),
+            query("b000000000000002", 8.0)
+        ]),
+        json!([segment_root]),
+    ] {
+        let container = json!({ "version": 2, "items": items });
+        SpanV2Processor
+            .process(
+                bytes::Bytes::from(serde_json::to_vec(&container).unwrap()),
+                &ctx,
+            )
+            .await
+            .unwrap();
+    }
+
+    let (queries, _) = QueryService::list(&db.pool, p, 1, 25, &last_day())
+        .await
+        .unwrap();
+    let detail = QueryService::detail(&db.pool, p, &queries[0].group, &last_day())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        detail
+            .transactions
+            .iter()
+            .map(|t| (t.transaction_name.as_str(), t.op.as_deref(), t.count))
+            .collect::<Vec<_>>(),
+        [("GET /users", Some("http.server"), 2)]
+    );
+    assert_eq!(
+        detail
+            .slowest
+            .iter()
+            .map(|call| call.transaction_name.as_deref())
+            .collect::<Vec<_>>(),
+        [Some("GET /users"), Some("GET /users")]
+    );
+}
