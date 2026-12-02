@@ -43,6 +43,7 @@ pub mod span_description;
 pub mod stats;
 pub mod storage;
 pub mod transaction;
+pub mod uptime;
 pub mod users;
 pub mod web_vitals;
 

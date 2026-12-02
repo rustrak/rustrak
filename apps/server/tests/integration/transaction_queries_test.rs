@@ -6,6 +6,7 @@ use chrono::{Duration, Utc};
 use rustrak::db::DbPool;
 use rustrak::digest::processors::{ProcessorCtx, TransactionProcessor};
 use rustrak::models::CreateProject;
+use rustrak::pagination::SortOrder;
 use rustrak::services::queries::{QueriesFilter, QueryService, QuerySort};
 use rustrak::services::ProjectService;
 use serde_json::json;
@@ -98,6 +99,7 @@ fn last_day() -> QueriesFilter {
         period_hours: 24,
         query: None,
         sort: QuerySort::default(),
+        order: SortOrder::Desc,
     }
 }
 
@@ -325,10 +327,14 @@ async fn the_queries_rank_by_the_sort_asked_for() {
         &[("db", "SELECT * FROM orders WHERE id = 1", 100.0)],
     )
     .await;
-    let first = |sort: QuerySort| {
+    let first = |sort: QuerySort, order: SortOrder| {
         let pool = db.pool.clone();
         async move {
-            let filter = QueriesFilter { sort, ..last_day() };
+            let filter = QueriesFilter {
+                sort,
+                order,
+                ..last_day()
+            };
             let (rows, _) = QueryService::list(&pool, p, 1, 20, &filter).await.unwrap();
             rows[0].shape.clone()
         }
@@ -336,10 +342,15 @@ async fn the_queries_rank_by_the_sort_asked_for() {
     let users = "SELECT * FROM users WHERE id = %s";
     let orders = "SELECT * FROM orders WHERE id = %s";
 
-    assert_eq!(first(QuerySort::TimeSpent).await, users);
-    assert_eq!(first(QuerySort::Count).await, users);
-    assert_eq!(first(QuerySort::Avg).await, orders);
-    assert_eq!(first(QuerySort::Max).await, orders);
+    assert_eq!(first(QuerySort::TimeSpent, SortOrder::Desc).await, users);
+    assert_eq!(first(QuerySort::Count, SortOrder::Desc).await, users);
+    assert_eq!(first(QuerySort::Avg, SortOrder::Desc).await, orders);
+    assert_eq!(first(QuerySort::Max, SortOrder::Desc).await, orders);
+    // Ascending turns each ranking round.
+    assert_eq!(first(QuerySort::TimeSpent, SortOrder::Asc).await, orders);
+    assert_eq!(first(QuerySort::Count, SortOrder::Asc).await, orders);
+    assert_eq!(first(QuerySort::Avg, SortOrder::Asc).await, users);
+    assert_eq!(first(QuerySort::Max, SortOrder::Asc).await, users);
 }
 
 #[actix_web::test]

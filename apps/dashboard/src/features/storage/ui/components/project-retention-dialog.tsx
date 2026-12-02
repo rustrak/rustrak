@@ -119,7 +119,7 @@ function Editor({
             disabled={isPending}
           >
             {own && (
-              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {KINDS.map((kind) => (
                   <div key={kind} className="space-y-1">
                     <span className="text-hint text-fg-subtle">
@@ -132,6 +132,8 @@ function Editor({
                           events_days: own.events_days,
                           transactions_days: own.transactions_days,
                           logs_days: own.logs_days,
+                          uptime_days: own.uptime_days,
+                          crons_days: own.crons_days,
                           [WINDOW_FIELD[kind]]: days,
                         })
                       }

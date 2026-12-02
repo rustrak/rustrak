@@ -789,6 +789,20 @@ async fn insert_grouping(
 
 /// A new issue for `e`'s first event and the grouping that leads to it.
 async fn create_group(conn: &mut DbConn, e: &PreparedEvent) -> AppResult<(Issue, Grouping)> {
+    let category = match e.feedback {
+        Some(_) => feedback::CATEGORY,
+        None => "error",
+    };
+    // An uptime outage's issue keeps its own type, which resolution by age
+    // leaves alone (`UPTIME_ISSUE_TYPE`).
+    let issue_type = if e
+        .grouping_key
+        .starts_with(crate::models::uptime::FINGERPRINT_PREFIX)
+    {
+        crate::models::uptime::UPTIME_ISSUE_TYPE
+    } else {
+        category
+    };
     let issue = IssueService::create_in(
         conn,
         e.r.project_id,
@@ -796,10 +810,7 @@ async fn create_group(conn: &mut DbConn, e: &PreparedEvent) -> AppResult<(Issue,
         &e.denormalized,
         e.level,
         e.platform.as_deref(),
-        match e.feedback {
-            Some(_) => feedback::CATEGORY,
-            None => "error",
-        },
+        (category, issue_type),
     )
     .await?;
     let grouping = insert_grouping(

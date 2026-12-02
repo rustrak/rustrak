@@ -56,6 +56,7 @@ export const TABS: NavTab[] = [
           item('usage/web-vitals', 'Web Vitals'),
           item('usage/logs', 'Logs'),
           item('usage/crons', 'Crons'),
+          item('usage/uptime', 'Uptime'),
           item('usage/agents', 'AI agents'),
           item('usage/alerts', 'Alerts'),
           item('usage/alerts/message-body-template', 'Message body template'),

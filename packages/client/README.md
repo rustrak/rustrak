@@ -588,6 +588,17 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 | `transactions.list({ path, query? })` | `GET /api/projects/{project_id}/transactions` | Lists transactions for a project with offset-based pagination (newest or slowest first), over a window of 90 days at most. |
 | `transactions.listQueries({ path, query? })` | `GET /api/projects/{project_id}/transactions/queries` | Lists the database queries of a window grouped by their shape (values, comments and layout taken out), the most time spent in the database first, with how often each ran, its average, its slowest run and its share of that time. |
 
+### Uptime
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `uptime.create({ path, body })` | `POST /api/projects/{project_id}/uptime` | Creates an uptime monitor in a project. |
+| `uptime.delete({ path })` | `DELETE /api/projects/{project_id}/uptime/{monitor_id}` | Deletes an uptime monitor and its checks. |
+| `uptime.get({ path })` | `GET /api/projects/{project_id}/uptime/{monitor_id}` | Gets one uptime monitor. |
+| `uptime.list({ path })` | `GET /api/projects/{project_id}/uptime` | Lists a project's uptime monitors. |
+| `uptime.listChecks({ path, query? })` | `GET /api/projects/{project_id}/uptime/{monitor_id}/checks` | Lists an uptime monitor's checks, newest first. |
+| `uptime.update({ path, body })` | `PUT /api/projects/{project_id}/uptime/{monitor_id}` | Updates an uptime monitor. |
+
 ### Web Vitals
 
 | Method | Endpoint | Description |

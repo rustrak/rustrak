@@ -44,6 +44,7 @@ mod storage;
 mod team;
 mod tokens;
 mod transactions;
+mod uptime;
 
 const INSTRUCTIONS: &str = "Rustrak is a self-hosted, Sentry-compatible error tracker. \
 Start with list_projects to find a project ID, then list_issues for its grouped errors, \
@@ -70,6 +71,7 @@ static TOOLS: LazyLock<ToolRouter<RustrakMcp>> = LazyLock::new(|| {
         + RustrakMcp::team_tools()
         + RustrakMcp::token_tools()
         + RustrakMcp::transaction_tools()
+        + RustrakMcp::uptime_tools()
 });
 
 /// The tools, bound to one caller for one request.

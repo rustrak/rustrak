@@ -1,0 +1,1 @@
+DROP INDEX idx_uptime_checks_project_date;

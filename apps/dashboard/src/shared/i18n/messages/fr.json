@@ -185,6 +185,7 @@
     "close": "fermer",
     "hidePages": "masquer les pages",
     "cronsDescription": "Les tâches planifiées et le déroulement de leurs exécutions.",
+    "uptimeDescription": "Les URL que le serveur interroge et si elles répondent.",
     "feedbackDescription": "Ce que vos utilisateurs ont signalé depuis l’app.",
     "rolesDescription": "Définir ce que chaque rôle peut faire",
     "mcpDescription": "Connecter des assistants IA via MCP",
@@ -705,6 +706,7 @@
       "logs": "Logs",
       "settings": "Paramètres",
       "crons": "Crons",
+      "uptime": "Disponibilité",
       "feedback": "Retours utilisateurs",
       "groupTriage": "Tri",
       "groupMonitor": "Surveillance",
@@ -1515,7 +1517,9 @@
     "spanCount": "{count, plural, one {# span} other {# spans}}",
     "table": {
       "most": "Le plus grand d’abord",
+      "least": "Le plus petit d’abord",
       "newest": "Les plus récentes d’abord",
+      "oldest": "Les plus anciennes d’abord",
       "empty": "Aucune trace ne correspond à ces filtres"
     },
     "trace": {
@@ -1642,6 +1646,8 @@
       "events": "Erreurs",
       "transactions": "Transactions",
       "logs": "Logs",
+      "uptime": "Vérifications de disponibilité",
+      "crons": "Check-ins cron",
       "sourceMaps": "Source maps"
     },
     "overview": {
@@ -1740,6 +1746,8 @@
       "transactions": "{count, plural, =1 {# transaction} other {# transactions}}",
       "spans": "{count, plural, =1 {# span} other {# spans}}",
       "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "uptimeChecks": "{count, plural, =1 {# vérification de disponibilité} other {# vérifications de disponibilité}}",
+      "cronCheckIns": "{count, plural, =1 {# check-in cron} other {# check-ins cron}}",
       "emptyIssues": "{count, plural, =1 {# issue vide} other {# issues vides}}",
       "sourceMaps": "{count, plural, =1 {# source map inutilisée} other {# source maps inutilisées}}",
       "pluginRows": "{count, plural, =1 {# ligne de plugin} other {# lignes de plugins}}"
@@ -1748,7 +1756,9 @@
     "kindHint": {
       "events": "Événements d’erreur, et les issues qui n’en ont plus",
       "transactions": "Traces de performance avec leurs spans",
-      "logs": "Lignes de log structurées"
+      "logs": "Lignes de log structurées",
+      "uptime": "Requêtes vers vos URL surveillées",
+      "crons": "Exécutions signalées par vos tâches planifiées"
     },
     "delete": {
       "title": "Supprimer des données maintenant",
@@ -2936,7 +2946,8 @@
       "lastSeen": "Vu"
     },
     "table": {
-      "most": "Le plus d’abord"
+      "most": "Le plus grand d’abord",
+      "least": "Le plus petit d’abord"
     },
     "detail": {
       "figures": "Chiffres",
@@ -3103,6 +3114,7 @@
       "source-maps": "Source maps et fichiers de débogage",
       "alert-rules": "Règles d'alerte",
       "monitors": "Moniteurs cron",
+      "uptime": "Moniteurs de disponibilité",
       "project": "Paramètres du projet",
       "client-keys": "Clés SDK (DSN)",
       "project-members": "Membres du projet",
@@ -3188,6 +3200,7 @@
       "source-maps": "Source maps et fichiers de débogage pour des stack traces lisibles.",
       "alert-rules": "Règles qui envoient des notifications par Slack, webhook ou e-mail lorsque leurs conditions sont remplies.",
       "monitors": "Moniteurs cron et leurs check-ins.",
+      "uptime": "Moniteurs de disponibilité et leurs vérifications. Créer et modifier permettent au serveur d'interroger toute URL saisie.",
       "project": "Nom, plateforme, données et produits du projet. Supprimer retire définitivement le projet et ses données.",
       "client-keys": "Clés du SDK (DSN) utilisées par les applications pour envoyer des événements. Modifier permet de les renouveler ou de les désactiver.",
       "project-members": "Membres du projet et leurs rôles. Modifier permet d’attribuer et de retirer des rôles dans ce projet.",
@@ -3384,6 +3397,130 @@
         "Accélérez le travail du backend et les requêtes de base de données de la page.",
         "Diffusez le HTML en streaming, ou servez-le en statique quand c’est possible."
       ]
+    }
+  },
+  "uptime": {
+    "title": "Disponibilité",
+    "newMonitor": "Nouveau moniteur",
+    "count": "{count, plural, =1 {# moniteur} other {# moniteurs}}",
+    "downCount": "{count, plural, =1 {# en panne} other {# en panne}}",
+    "never": "Jamais",
+    "lastChecked": "Dernière vérification {when}",
+    "ms": "{ms} ms",
+    "checksCount": "{count, plural, =1 {# vérification} other {# vérifications}}",
+    "yes": "Oui",
+    "no": "Non",
+    "pageOf": "Page {page} sur {total}",
+    "newer": "Plus récentes",
+    "older": "Plus anciennes",
+    "meta": {
+      "listTitle": "Disponibilité · {project}",
+      "newTitle": "Nouveau moniteur de disponibilité · {project}",
+      "detailTitle": "{monitor} · Disponibilité",
+      "editTitle": "Modifier {monitor} · Disponibilité"
+    },
+    "empty": {
+      "title": "Sachez quand une URL ne répond plus",
+      "description": "Rustrak interroge une URL à intervalle régulier et ouvre un problème quand elle échoue plusieurs fois de suite. Ajoutez-en une avec Nouveau moniteur."
+    },
+    "status": {
+      "up": "Disponible",
+      "down": "En panne",
+      "pending": "En attente",
+      "disabled": "Désactivé"
+    },
+    "columns": {
+      "monitor": "Moniteur",
+      "status": "Statut",
+      "interval": "Intervalle",
+      "lastCheck": "Dernière vérification"
+    },
+    "checkColumns": {
+      "status": "Statut",
+      "time": "Heure",
+      "code": "HTTP",
+      "duration": "Durée",
+      "reason": "Raison"
+    },
+    "checkStatus": {
+      "success": "Disponible",
+      "failure": "Échec"
+    },
+    "intervals": {
+      "60": "Chaque minute",
+      "300": "Toutes les 5 min",
+      "600": "Toutes les 10 min",
+      "1200": "Toutes les 20 min",
+      "1800": "Toutes les 30 min",
+      "3600": "Chaque heure"
+    },
+    "detail": {
+      "checks": "Vérifications",
+      "checksHint": "Chaque requête, la plus récente en premier.",
+      "noChecks": "Aucune vérification pour l'instant. La première s'exécute dans la minute.",
+      "config": "Configuration"
+    },
+    "actions": {
+      "edit": "Modifier",
+      "enable": "Activer",
+      "disable": "Désactiver",
+      "enabled": "Moniteur activé",
+      "disabled": "Moniteur désactivé",
+      "updateFailed": "Impossible de mettre à jour le moniteur",
+      "more": "Plus d'actions",
+      "delete": "Supprimer",
+      "deleteTitle": "Supprimer {monitor} ?",
+      "deleteDescription": "Ses vérifications sont supprimées avec lui. Ses tickets restent.",
+      "confirmDelete": "Supprimer",
+      "cancel": "Annuler",
+      "deleted": "Moniteur supprimé",
+      "deleteFailed": "Impossible de supprimer le moniteur"
+    },
+    "form": {
+      "newTitle": "Nouveau moniteur de disponibilité",
+      "newDescription": "Une URL que le serveur interroge à intervalle régulier.",
+      "editTitle": "Modifier {monitor}",
+      "editDescription": "Les changements s'appliquent dès la prochaine vérification.",
+      "sectionMonitor": "Moniteur",
+      "sectionRequest": "Requête",
+      "sectionSchedule": "Fréquence et seuils",
+      "name": "Nom",
+      "namePlaceholder": "Santé de l'API",
+      "environment": "Environnement",
+      "url": "URL",
+      "method": "Méthode",
+      "headers": "En-têtes",
+      "headerName": "Nom",
+      "headerValue": "Valeur",
+      "addHeader": "Ajouter un en-tête",
+      "removeHeader": "Retirer l'en-tête",
+      "body": "Corps",
+      "bodyHint": "Envoyé tel quel avec chaque requête.",
+      "interval": "Intervalle",
+      "timeout": "Délai",
+      "timeoutHint": "Durée maximale d'une requête avant l'échec.",
+      "msSuffix": "ms",
+      "downtimeThreshold": "En panne après",
+      "downtimeThresholdHint": "Vérifications échouées d'affilée avant l'ouverture d'un ticket.",
+      "recoveryThreshold": "Disponible après",
+      "recoveryThresholdHint": "Vérifications réussies d'affilée avant la résolution du ticket.",
+      "checksSuffix": "vérifications",
+      "traceSampling": "Échantillonner les traces",
+      "traceSamplingHint": "Envoie l'en-tête sentry-trace comme échantillonné, pour que la requête apparaisse comme trace.",
+      "cancel": "Annuler",
+      "create": "Créer le moniteur",
+      "save": "Enregistrer",
+      "created": "Moniteur créé",
+      "saved": "Moniteur enregistré",
+      "saveFailed": "Impossible d'enregistrer le moniteur"
+    },
+    "validation": {
+      "nameRequired": "Saisissez un nom.",
+      "tooLong": "{max} caractères au maximum.",
+      "numberRange": "Saisissez un nombre entier de {min} à {max}.",
+      "urlInvalid": "Saisissez une URL http ou https.",
+      "headerName": "Chaque en-tête doit avoir un nom.",
+      "environmentRequired": "Saisissez un environnement."
     }
   }
 }

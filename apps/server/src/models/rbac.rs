@@ -111,6 +111,7 @@ catalog! {
     // Project: alerting
     AlertRules = "alert-rules", "alerts", Project, [R, C, U, D];
     Monitors = "monitors", "alerts", Project, [R, C, U, D];
+    Uptime = "uptime", "alerts", Project, [R, C, U, D];
     // Project: the project itself. Seeing it needs no permission of its own:
     // any permission on the project implies it.
     Project = "project", "project", Project, [U, D];

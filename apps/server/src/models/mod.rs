@@ -124,6 +124,7 @@ pub mod stats;
 pub mod storage;
 pub mod token;
 pub mod transaction;
+pub mod uptime;
 pub mod user;
 pub mod web_vital;
 

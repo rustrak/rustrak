@@ -185,6 +185,7 @@
     "close": "close",
     "hidePages": "hide pages",
     "cronsDescription": "Scheduled jobs and how their runs went.",
+    "uptimeDescription": "URLs the server requests and whether they answer.",
     "feedbackDescription": "What your users reported from the app.",
     "rolesDescription": "Define what each role may do",
     "mcpDescription": "Connect AI assistants over MCP",
@@ -705,6 +706,7 @@
       "logs": "Logs",
       "settings": "Settings",
       "crons": "Crons",
+      "uptime": "Uptime",
       "feedback": "User Feedback",
       "groupTriage": "Triage",
       "groupMonitor": "Monitor",
@@ -1515,7 +1517,9 @@
     "spanCount": "{count, plural, one {# span} other {# spans}}",
     "table": {
       "most": "Largest first",
+      "least": "Smallest first",
       "newest": "Newest first",
+      "oldest": "Oldest first",
       "empty": "No trace matches these filters"
     },
     "trace": {
@@ -1642,6 +1646,8 @@
       "events": "Errors",
       "transactions": "Transactions",
       "logs": "Logs",
+      "uptime": "Uptime checks",
+      "crons": "Cron check-ins",
       "sourceMaps": "Source maps"
     },
     "overview": {
@@ -1740,6 +1746,8 @@
       "transactions": "{count, plural, =1 {# transaction} other {# transactions}}",
       "spans": "{count, plural, =1 {# span} other {# spans}}",
       "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "uptimeChecks": "{count, plural, =1 {# uptime check} other {# uptime checks}}",
+      "cronCheckIns": "{count, plural, =1 {# cron check-in} other {# cron check-ins}}",
       "emptyIssues": "{count, plural, =1 {# empty issue} other {# empty issues}}",
       "sourceMaps": "{count, plural, =1 {# unused source map} other {# unused source maps}}",
       "pluginRows": "{count, plural, =1 {# plugin row} other {# plugin rows}}"
@@ -1748,7 +1756,9 @@
     "kindHint": {
       "events": "Error events, and the issues left with none",
       "transactions": "Performance traces with their spans",
-      "logs": "Structured log lines"
+      "logs": "Structured log lines",
+      "uptime": "Requests to your monitored URLs",
+      "crons": "Runs your scheduled jobs reported"
     },
     "delete": {
       "title": "Delete data now",
@@ -2936,7 +2946,8 @@
       "lastSeen": "Last seen"
     },
     "table": {
-      "most": "Most first"
+      "most": "Most first",
+      "least": "Least first"
     },
     "detail": {
       "figures": "Figures",
@@ -3103,6 +3114,7 @@
       "source-maps": "Source maps and debug files",
       "alert-rules": "Alert rules",
       "monitors": "Cron monitors",
+      "uptime": "Uptime monitors",
       "project": "Project settings",
       "client-keys": "SDK keys (DSN)",
       "project-members": "Project members",
@@ -3188,6 +3200,7 @@
       "source-maps": "Source maps and debug files used to show readable stack traces.",
       "alert-rules": "Rules that send notifications by Slack, webhook or email when conditions are met.",
       "monitors": "Cron monitors and their check-ins.",
+      "uptime": "Uptime monitors and their checks. Create and edit let the server request any URL you enter.",
       "project": "Project name, platform, data and products. Delete permanently removes the project and its data.",
       "client-keys": "SDK keys (DSN) used by applications to send events. Edit allows rotating or disabling them.",
       "project-members": "Project members and their roles. Edit allows assigning and removing roles in this project.",
@@ -3384,6 +3397,130 @@
         "Speed up the backend work and database queries behind the page.",
         "Stream the HTML, or serve it statically when you can."
       ]
+    }
+  },
+  "uptime": {
+    "title": "Uptime",
+    "newMonitor": "New monitor",
+    "count": "{count, plural, =1 {# monitor} other {# monitors}}",
+    "downCount": "{count, plural, =1 {# down} other {# down}}",
+    "never": "Never",
+    "lastChecked": "Last checked {when}",
+    "ms": "{ms} ms",
+    "checksCount": "{count, plural, =1 {# check} other {# checks}}",
+    "yes": "Yes",
+    "no": "No",
+    "pageOf": "Page {page} of {total}",
+    "newer": "Newer",
+    "older": "Older",
+    "meta": {
+      "listTitle": "Uptime · {project}",
+      "newTitle": "New uptime monitor · {project}",
+      "detailTitle": "{monitor} · Uptime",
+      "editTitle": "Edit {monitor} · Uptime"
+    },
+    "empty": {
+      "title": "Know when a URL stops answering",
+      "description": "Rustrak requests a URL on an interval and opens an issue when it fails several times in a row. Add one with New monitor."
+    },
+    "status": {
+      "up": "Up",
+      "down": "Down",
+      "pending": "Pending",
+      "disabled": "Disabled"
+    },
+    "columns": {
+      "monitor": "Monitor",
+      "status": "Status",
+      "interval": "Interval",
+      "lastCheck": "Last check"
+    },
+    "checkColumns": {
+      "status": "Status",
+      "time": "Time",
+      "code": "HTTP",
+      "duration": "Duration",
+      "reason": "Reason"
+    },
+    "checkStatus": {
+      "success": "Up",
+      "failure": "Failed"
+    },
+    "intervals": {
+      "60": "Every minute",
+      "300": "Every 5 min",
+      "600": "Every 10 min",
+      "1200": "Every 20 min",
+      "1800": "Every 30 min",
+      "3600": "Every hour"
+    },
+    "detail": {
+      "checks": "Checks",
+      "checksHint": "Every request, newest first.",
+      "noChecks": "No checks yet. The first runs within a minute.",
+      "config": "Configuration"
+    },
+    "actions": {
+      "edit": "Edit",
+      "enable": "Enable",
+      "disable": "Disable",
+      "enabled": "Monitor enabled",
+      "disabled": "Monitor disabled",
+      "updateFailed": "Could not update the monitor",
+      "more": "More actions",
+      "delete": "Delete",
+      "deleteTitle": "Delete {monitor}?",
+      "deleteDescription": "Its checks are deleted with it. Its issues stay.",
+      "confirmDelete": "Delete",
+      "cancel": "Cancel",
+      "deleted": "Monitor deleted",
+      "deleteFailed": "Could not delete the monitor"
+    },
+    "form": {
+      "newTitle": "New uptime monitor",
+      "newDescription": "A URL the server requests on an interval.",
+      "editTitle": "Edit {monitor}",
+      "editDescription": "Changes apply from the next check.",
+      "sectionMonitor": "Monitor",
+      "sectionRequest": "Request",
+      "sectionSchedule": "Schedule and thresholds",
+      "name": "Name",
+      "namePlaceholder": "API health",
+      "environment": "Environment",
+      "url": "URL",
+      "method": "Method",
+      "headers": "Headers",
+      "headerName": "Name",
+      "headerValue": "Value",
+      "addHeader": "Add header",
+      "removeHeader": "Remove header",
+      "body": "Body",
+      "bodyHint": "Sent as is with every request.",
+      "interval": "Interval",
+      "timeout": "Timeout",
+      "timeoutHint": "How long a request may take before it fails.",
+      "msSuffix": "ms",
+      "downtimeThreshold": "Down after",
+      "downtimeThresholdHint": "Failed checks in a row before an issue opens.",
+      "recoveryThreshold": "Up after",
+      "recoveryThresholdHint": "Successful checks in a row before the issue resolves.",
+      "checksSuffix": "checks",
+      "traceSampling": "Sample traces",
+      "traceSamplingHint": "Sends the sentry-trace header as sampled, so the request shows up as a trace.",
+      "cancel": "Cancel",
+      "create": "Create monitor",
+      "save": "Save",
+      "created": "Monitor created",
+      "saved": "Monitor saved",
+      "saveFailed": "Could not save the monitor"
+    },
+    "validation": {
+      "nameRequired": "Enter a name.",
+      "tooLong": "At most {max} characters.",
+      "numberRange": "Enter a whole number from {min} to {max}.",
+      "urlInvalid": "Enter an http or https URL.",
+      "headerName": "Every header needs a name.",
+      "environmentRequired": "Enter an environment."
     }
   }
 }

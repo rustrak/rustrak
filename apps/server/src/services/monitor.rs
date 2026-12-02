@@ -30,10 +30,6 @@ type Tx<'a> = sqlx::Transaction<'a, Db>;
 const RECENT_CHECKINS: i64 = 48;
 /// Buckets on a stats axis, whatever the window.
 const STATS_BUCKETS: i64 = 60;
-/// How long check-ins are kept (Sentry keeps them 90 days).
-const CHECKIN_RETENTION_DAYS: i64 = 90;
-/// Most check-ins deleted per sweep.
-const RETENTION_BATCH: i64 = 5_000;
 /// Longest duration stored, in ms (Sentry's `BoundedPositiveIntegerField`).
 const MAX_DURATION_MS: i64 = i32::MAX as i64;
 /// Monitors a check-in may create in one project: Sentry's
@@ -256,20 +252,6 @@ impl MonitorService {
                 Err(e) => log::error!("Monitor sweep skipped check-in {checkin_id}: {e}"),
             }
         }
-
-        // Retention: a bounded batch per sweep keeps the write lock short and
-        // still outpaces any schedule (one check-in a minute per monitor).
-        sqlx::query(
-            r#"
-            DELETE FROM monitor_checkins WHERE id IN (
-                SELECT id FROM monitor_checkins WHERE date_added < $1 LIMIT $2
-            )
-            "#,
-        )
-        .bind(now - Duration::days(CHECKIN_RETENTION_DAYS))
-        .bind(RETENTION_BATCH)
-        .execute(pool)
-        .await?;
 
         Ok(failures)
     }

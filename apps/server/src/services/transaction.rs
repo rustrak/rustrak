@@ -628,10 +628,11 @@ impl TransactionService {
              FROM transactions \
              WHERE project_id = $1 AND {} {only} \
              GROUP BY transaction_name, op \
-             ORDER BY {} DESC, transaction_name ASC, op ASC \
+             ORDER BY {} {}, transaction_name ASC, op ASC \
              LIMIT ${limit_at} OFFSET ${}",
             filter.condition(),
             filter.sort.order(),
+            filter.order,
             limit_at + 1,
         );
         let like = filter.like();
@@ -1197,6 +1198,7 @@ pub struct StatsFilter {
     /// Keeps the endpoints whose name contains it, ignoring case.
     pub query: Option<String>,
     pub sort: StatsSort,
+    pub order: crate::pagination::SortOrder,
     pub kind: TransactionKind,
 }
 

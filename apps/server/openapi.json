@@ -6120,7 +6120,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the agent traces are ranked; every ranking but newest is largest first.",
+              "description": "How the agent traces are ranked.",
               "enum": [
                 "newest",
                 "duration",
@@ -6129,6 +6129,15 @@
                 "tool_calls",
                 "errors"
               ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Largest or newest first (`desc`, the default), or smallest or oldest\nfirst (`asc`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder"
             }
           }
         ],
@@ -13200,6 +13209,15 @@
                 "max"
               ]
             }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Largest first (`desc`, the default) or smallest first (`asc`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder"
+            }
           }
         ],
         "responses": {
@@ -13529,6 +13547,15 @@
                 "avg",
                 "failure_rate"
               ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Largest first (`desc`, the default) or smallest first (`asc`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder"
             }
           },
           {
@@ -14313,6 +14340,612 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/uptime": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Lists a project's uptime monitors.",
+        "operationId": "uptime.list",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every uptime monitor of the project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UptimeMonitorResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Creates an uptime monitor in a project.",
+        "operationId": "uptime.create",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUptimeMonitor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UptimeMonitorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name, environment or config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/uptime/{monitor_id}": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Gets one uptime monitor.",
+        "operationId": "uptime.get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Uptime monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The monitor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UptimeMonitorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Updates an uptime monitor.",
+        "operationId": "uptime.update",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Uptime monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUptimeMonitor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UptimeMonitorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name, environment or config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Deletes an uptime monitor and its checks.",
+        "operationId": "uptime.delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Uptime monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted with its checks; its issues stay"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/uptime/{monitor_id}/checks": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Lists an uptime monitor's checks, newest first.",
+        "operationId": "uptime.listChecks",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Uptime monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number (1-indexed, default: 1)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "Items per page (default: 50, max: 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checks, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Offset-based paginated response wrapper",
+                  "required": [
+                    "items",
+                    "total_count",
+                    "page",
+                    "per_page",
+                    "total_pages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "One check, as the dashboard reads it: Sentry's uptime check entry.",
+                        "required": [
+                          "id",
+                          "status",
+                          "status_reason_type",
+                          "status_reason",
+                          "http_status_code",
+                          "duration_ms",
+                          "trace_id",
+                          "scheduled_at",
+                          "created_at"
+                        ],
+                        "properties": {
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "duration_ms": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "format": "int64"
+                          },
+                          "http_status_code": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "format": "int32"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "scheduled_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "status": {
+                            "$ref": "#/components/schemas/UptimeCheckStatus"
+                          },
+                          "status_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status_reason_type": {
+                            "oneOf": [
+                              {
+                                "$ref": "#/components/schemas/UptimeCheckReason",
+                                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error` or `failure`; null on success."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "trace_id": {
+                            "type": "string",
+                            "description": "The trace of the `sentry-trace` header the request carried."
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "per_page": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "total_count": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "total_pages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "per_page out of range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -17094,7 +17727,7 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans and logs: a sample of its\nnewest rows per table (spans, which have no ingest time, are sampled in no\nparticular order), scaled by the row count. It is exact for a project with\nno more rows than the sample.",
+                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
                     "required": [
                       "project_id",
                       "project_name",
@@ -17102,17 +17735,30 @@
                       "transactions_count",
                       "spans_count",
                       "logs_count",
+                      "uptime_checks_count",
+                      "cron_checkins_count",
                       "source_maps_count",
                       "estimated_bytes",
                       "events_bytes",
                       "transactions_bytes",
-                      "logs_bytes"
+                      "logs_bytes",
+                      "uptime_bytes",
+                      "crons_bytes"
                     ],
                     "properties": {
+                      "cron_checkins_count": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "crons_bytes": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Cron check-ins, estimated from their rows' columns."
+                      },
                       "estimated_bytes": {
                         "type": "integer",
                         "format": "int64",
-                        "description": "`events_bytes + transactions_bytes + logs_bytes`."
+                        "description": "`events_bytes + transactions_bytes + logs_bytes + uptime_bytes + crons_bytes`."
                       },
                       "events_bytes": {
                         "type": "integer",
@@ -17152,6 +17798,15 @@
                         "description": "Transactions with their spans."
                       },
                       "transactions_count": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "uptime_bytes": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Uptime checks, estimated from their rows' columns."
+                      },
+                      "uptime_checks_count": {
                         "type": "integer",
                         "format": "int64"
                       }
@@ -20620,9 +21275,15 @@
           "logs",
           "issues_removed",
           "source_maps",
-          "plugin_rows"
+          "plugin_rows",
+          "uptime_checks",
+          "cron_checkins"
         ],
         "properties": {
+          "cron_checkins": {
+            "type": "integer",
+            "format": "int64"
+          },
           "events": {
             "type": "integer",
             "format": "int64"
@@ -20652,6 +21313,10 @@
           "transactions": {
             "type": "integer",
             "format": "int64"
+          },
+          "uptime_checks": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -20678,6 +21343,13 @@
           "older_than_days"
         ],
         "properties": {
+          "include_crons": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to purge cron check-ins. Left out, it follows the other flags\nas `include_uptime` does."
+          },
           "include_events": {
             "type": "boolean",
             "description": "Whether to purge error events (and the issues they empty). Defaults to\n`true` so an older client that omits it keeps the \"delete everything\"\nbehaviour."
@@ -20689,6 +21361,13 @@
           "include_transactions": {
             "type": "boolean",
             "description": "Whether to purge transactions (and their cascaded spans). Defaults to `true`."
+          },
+          "include_uptime": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to purge uptime checks. Left out, it follows the other flags:\n`true` only when none of them leaves a kind out, so a cleanup scoped\nby a client from before this kind never reaches it."
           },
           "older_than_days": {
             "type": "integer",
@@ -21494,6 +22173,29 @@
           "visibility": {
             "$ref": "#/components/schemas/ViewVisibility",
             "description": "`owner` (default) or `project`."
+          }
+        }
+      },
+      "CreateUptimeMonitor": {
+        "type": "object",
+        "description": "Body of `POST /api/projects/{project_id}/uptime`.",
+        "required": [
+          "name",
+          "config"
+        ],
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/UptimeConfigInput"
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The environment of the issues it opens; `production` when left out."
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -24052,9 +24754,15 @@
           "project_id",
           "events",
           "transactions",
-          "logs"
+          "logs",
+          "uptime",
+          "crons"
         ],
         "properties": {
+          "crons": {
+            "$ref": "#/components/schemas/KindAge",
+            "description": "Cron check-ins."
+          },
           "events": {
             "$ref": "#/components/schemas/KindAge"
           },
@@ -24068,6 +24776,9 @@
           "transactions": {
             "$ref": "#/components/schemas/KindAge",
             "description": "Transactions; their spans are as old."
+          },
+          "uptime": {
+            "$ref": "#/components/schemas/KindAge"
           }
         }
       },
@@ -24380,9 +25091,19 @@
           "project_id",
           "events_days",
           "transactions_days",
-          "logs_days"
+          "logs_days",
+          "uptime_days",
+          "crons_days"
         ],
         "properties": {
+          "crons_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Left out by clients from before cron retention: kept forever."
+          },
           "events_days": {
             "type": [
               "integer",
@@ -24407,6 +25128,14 @@
               "null"
             ],
             "format": "int64"
+          },
+          "uptime_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Left out by clients from before uptime monitors: kept forever."
           }
         }
       },
@@ -24454,7 +25183,7 @@
       },
       "ProjectStorage": {
         "type": "object",
-        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans and logs: a sample of its\nnewest rows per table (spans, which have no ingest time, are sampled in no\nparticular order), scaled by the row count. It is exact for a project with\nno more rows than the sample.",
+        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
         "required": [
           "project_id",
           "project_name",
@@ -24462,17 +25191,30 @@
           "transactions_count",
           "spans_count",
           "logs_count",
+          "uptime_checks_count",
+          "cron_checkins_count",
           "source_maps_count",
           "estimated_bytes",
           "events_bytes",
           "transactions_bytes",
-          "logs_bytes"
+          "logs_bytes",
+          "uptime_bytes",
+          "crons_bytes"
         ],
         "properties": {
+          "cron_checkins_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "crons_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cron check-ins, estimated from their rows' columns."
+          },
           "estimated_bytes": {
             "type": "integer",
             "format": "int64",
-            "description": "`events_bytes + transactions_bytes + logs_bytes`."
+            "description": "`events_bytes + transactions_bytes + logs_bytes + uptime_bytes + crons_bytes`."
           },
           "events_bytes": {
             "type": "integer",
@@ -24512,6 +25254,15 @@
             "description": "Transactions with their spans."
           },
           "transactions_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uptime_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Uptime checks, estimated from their rows' columns."
+          },
+          "uptime_checks_count": {
             "type": "integer",
             "format": "int64"
           }
@@ -25179,6 +25930,7 @@
           "source-maps",
           "alert-rules",
           "monitors",
+          "uptime",
           "project",
           "client-keys",
           "project-members",
@@ -25275,9 +26027,11 @@
           "defaults": {
             "$ref": "#/components/schemas/RetentionWindows",
             "default": {
+              "crons_days": null,
               "events_days": null,
               "logs_days": null,
-              "transactions_days": null
+              "transactions_days": null,
+              "uptime_days": null
             }
           },
           "frequency": {
@@ -25328,9 +26082,19 @@
         "required": [
           "events_days",
           "transactions_days",
-          "logs_days"
+          "logs_days",
+          "uptime_days",
+          "crons_days"
         ],
         "properties": {
+          "crons_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "default": null
+          },
           "events_days": {
             "type": [
               "integer",
@@ -25355,6 +26119,14 @@
             ],
             "format": "int64",
             "description": "Transactions with their spans.",
+            "default": null
+          },
+          "uptime_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
             "default": null
           }
         }
@@ -26820,9 +27592,15 @@
           "transactions_count",
           "spans_count",
           "logs_count",
+          "uptime_checks_count",
+          "cron_checkins_count",
           "source_maps"
         ],
         "properties": {
+          "cron_checkins_count": {
+            "type": "integer",
+            "format": "int64"
+          },
           "events_count": {
             "type": "integer",
             "format": "int64"
@@ -26845,6 +27623,10 @@
             "description": "Whole-database size in bytes (best-effort, backend-reported)."
           },
           "transactions_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uptime_checks_count": {
             "type": "integer",
             "format": "int64"
           }
@@ -27806,6 +28588,44 @@
           }
         }
       },
+      "UpdateUptimeMonitor": {
+        "type": "object",
+        "description": "Body of `PUT /api/projects/{project_id}/uptime/{id}`. Fields left out keep\ntheir value, including each field of `config`.",
+        "properties": {
+          "config": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UptimeConfigInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UptimeMonitorStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "UpdateUserRole": {
         "type": "object",
         "description": "Request body for changing a user's global role.",
@@ -27817,6 +28637,336 @@
             "$ref": "#/components/schemas/UserRole"
           }
         }
+      },
+      "UptimeCheckReason": {
+        "type": "string",
+        "description": "Why a check failed, Sentry's `CheckStatusReasonType`.",
+        "enum": [
+          "timeout",
+          "dns_error",
+          "tls_error",
+          "connection_error",
+          "redirect_error",
+          "failure"
+        ]
+      },
+      "UptimeCheckResponse": {
+        "type": "object",
+        "description": "One check, as the dashboard reads it: Sentry's uptime check entry.",
+        "required": [
+          "id",
+          "status",
+          "status_reason_type",
+          "status_reason",
+          "http_status_code",
+          "duration_ms",
+          "trace_id",
+          "scheduled_at",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "http_status_code": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduled_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UptimeCheckStatus"
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status_reason_type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UptimeCheckReason",
+                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error` or `failure`; null on success."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trace_id": {
+            "type": "string",
+            "description": "The trace of the `sentry-trace` header the request carried."
+          }
+        }
+      },
+      "UptimeCheckStatus": {
+        "type": "string",
+        "description": "The result of a check, as `UptimeCheckResponse.status` holds it.",
+        "enum": [
+          "success",
+          "failure"
+        ]
+      },
+      "UptimeConfig": {
+        "type": "object",
+        "description": "A validated uptime check, every default filled in.",
+        "required": [
+          "url",
+          "method",
+          "headers",
+          "body",
+          "interval_seconds",
+          "timeout_ms",
+          "downtime_threshold",
+          "recovery_threshold",
+          "trace_sampling"
+        ],
+        "properties": {
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downtime_threshold": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Consecutive failed checks before the monitor is down.",
+            "minimum": 0
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "`[name, value]` pairs, sent as given. Every response shows the values\nas `****`."
+          },
+          "interval_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "One of 60, 300, 600, 1200, 1800 or 3600.",
+            "minimum": 0
+          },
+          "method": {
+            "$ref": "#/components/schemas/UptimeMethod"
+          },
+          "recovery_threshold": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Consecutive successful checks before it is up again.",
+            "minimum": 0
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "trace_sampling": {
+            "type": "boolean",
+            "description": "Sends the request's `sentry-trace` header as sampled."
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "UptimeConfigInput": {
+        "type": "object",
+        "description": "An uptime check as the dashboard sends it: every field optional.",
+        "properties": {
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downtime_threshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 720,
+            "minimum": 1
+          },
+          "headers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Extra request headers as `[name, value]` pairs. A value sent back as\n`****` keeps the stored one, unless the URL moved to another scheme,\nhost or port or the number of headers of that name changed: then the\nvalues must be sent again. `host`, `content-length`,\n`transfer-encoding` and `sentry-trace` are refused."
+          },
+          "interval_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Seconds between checks: 60, 300, 600, 1200, 1800 or 3600.",
+            "minimum": 0
+          },
+          "method": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UptimeMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery_threshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 720,
+            "minimum": 1
+          },
+          "timeout_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 60000,
+            "minimum": 1000
+          },
+          "trace_sampling": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UptimeMethod": {
+        "type": "string",
+        "description": "Sentry's `SupportedHTTPMethods`.",
+        "enum": [
+          "GET",
+          "POST",
+          "HEAD",
+          "PUT",
+          "DELETE",
+          "PATCH",
+          "OPTIONS"
+        ]
+      },
+      "UptimeMonitorResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "environment",
+          "status",
+          "uptime_status",
+          "config",
+          "next_check_at",
+          "last_checked_at",
+          "created_at"
+        ],
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/UptimeConfig"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "next_check_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UptimeMonitorStatus"
+          },
+          "uptime_status": {
+            "$ref": "#/components/schemas/UptimeStatus"
+          }
+        }
+      },
+      "UptimeMonitorStatus": {
+        "type": "string",
+        "description": "Whether a monitor runs its checks.",
+        "enum": [
+          "active",
+          "disabled"
+        ]
+      },
+      "UptimeStatus": {
+        "type": "string",
+        "description": "Whether the URL is up: Sentry's `UptimeStatus`. It turns `Failed` after\n`downtime_threshold` failed checks in a row and back to `Ok` only after\n`recovery_threshold` successful ones, so a monitor recovering stays\n`Failed` until then. It is the monitor's health, not the state of its\nissue, which can be resolved by hand while it is down.",
+        "enum": [
+          "ok",
+          "failed"
+        ]
       },
       "UserAccess": {
         "type": "object",
