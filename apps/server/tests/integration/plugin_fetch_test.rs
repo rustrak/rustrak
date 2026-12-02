@@ -201,9 +201,14 @@ async fn a_request_stops_at_its_timeout() {
 async fn a_request_never_outlives_the_call() {
     let target = Target::start().await;
     // No timeout of its own: the route's 2 seconds bound it, and the
-    // server's 3 never hold the call.
-    let (_, body, took) = fetch(hello_rtp(), json!({"url": format!("{}/slow", target.base)})).await;
-    assert!(body.contains("timed out"), "{body}");
+    // server's 3 never hold the call. With the time spent, the plugin may
+    // answer with the timeout or be cut off itself: either ends the call.
+    let (status, body, took) =
+        fetch(hello_rtp(), json!({"url": format!("{}/slow", target.base)})).await;
+    assert!(
+        body.contains("timed out") || status == StatusCode::GATEWAY_TIMEOUT,
+        "{status} {body}"
+    );
     assert!(took < Duration::from_millis(2500), "{took:?}");
 }
 
