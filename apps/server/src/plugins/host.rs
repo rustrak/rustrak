@@ -1074,14 +1074,17 @@ impl PluginHost {
             let call = plugin.clone();
             let settings = settings_source(plugin.clone());
             let name = job.name.clone();
-            let outcome = background(&plugin, move || {
+            let outcome = background(plugin.clone(), move || {
                 runtime.run_job(&call.loaded, &job, BACKGROUND_BUDGET, settings)
             })
             .await;
             let failure = match outcome {
-                Ok(Ok(Ok(()))) => None,
-                Ok(Ok(Err(reason))) => Some(reason),
-                Ok(Err(e)) => Some(e.to_string()),
+                // Its plugin went while it waited: not an attempt. Gone with
+                // an uninstall; after an upgrade, the next batch runs it.
+                Ok(None) => continue,
+                Ok(Some(Ok(Ok(())))) => None,
+                Ok(Some(Ok(Err(reason)))) => Some(reason),
+                Ok(Some(Err(e))) => Some(e.to_string()),
                 Err(e) => Some(e.to_string()),
             };
             let attempts = attempts + 1;
@@ -1176,21 +1179,21 @@ fn job_sink(
 }
 
 /// Runs `call` for `plugin` with the background turn, then one on the
-/// pool, unless the plugin was uninstalled or replaced while it waited.
+/// pool. `None` when the plugin was uninstalled or replaced while it
+/// waited for either: the call did not run.
 async fn background<R: Send + 'static>(
-    plugin: &Installed,
+    plugin: Arc<Installed>,
     call: impl FnOnce() -> R + Send + 'static,
-) -> AppResult<R> {
+) -> AppResult<Option<R>> {
     let _turn = BACKGROUND
         .acquire()
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
-    if plugin.retired.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err(AppError::Internal(
-            "the plugin was uninstalled or replaced".into(),
-        ));
-    }
-    run_call(&CALLS, BACKGROUND_QUEUE_WAIT, call).await
+    run_call(&CALLS, BACKGROUND_QUEUE_WAIT, move || {
+        // Checked once the call holds its thread: nothing retires it after.
+        (!plugin.retired.load(std::sync::atomic::Ordering::SeqCst)).then(call)
+    })
+    .await
 }
 
 /// One run of a task, once it has the background turn and one on the pool.
@@ -1202,7 +1205,7 @@ async fn run_task(
 ) -> AppResult<Result<Result<(), String>, CallError>> {
     let settings = settings_source(plugin.clone());
     let call = plugin.clone();
-    background(&call, move || {
+    background(call, move || {
         runtime.run_task(
             &plugin.loaded,
             &name,
@@ -1211,7 +1214,8 @@ async fn run_task(
             settings,
         )
     })
-    .await
+    .await?
+    .ok_or_else(|| AppError::Internal("the plugin was uninstalled or replaced".into()))
 }
 
 /// Takes a task out of the running set however its run ends.
