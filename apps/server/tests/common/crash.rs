@@ -310,12 +310,10 @@ async fn crash_cycle(
     );
 
     let mut acked = HashSet::new();
-    let mut sent = 0;
     for group in 0..MAX_ENVELOPES / AT_ONCE {
         if server.child.try_wait().ok().flatten().is_some() {
             break;
         }
-        sent += AT_ONCE;
         let sends = (0..AT_ONCE).map(|i| {
             let (client, url, key) = (&client, &url, &key);
             async move {
@@ -342,6 +340,9 @@ async fn crash_cycle(
         );
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
+    // Already dead when sending stopped: the crash landed inside the run, even
+    // during its last batch. Alive means the cap ran out first.
+    let mid_run = server.child.try_wait().ok().flatten().is_some();
 
     // The failpoint aborts: SIGABRT, not a clean exit.
     let deadline = Instant::now() + Duration::from_secs(15);
@@ -363,8 +364,8 @@ async fn crash_cycle(
         log_tail(dir)
     );
     assert!(
-        !acked.is_empty() && sent < MAX_ENVELOPES,
-        "the crash should land mid-run: {} of {sent} acknowledged",
+        !acked.is_empty() && mid_run,
+        "the crash should land mid-run: {} acknowledged, down when sending stopped: {mid_run}",
         acked.len()
     );
     drop(server);
