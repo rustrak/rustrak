@@ -1515,7 +1515,9 @@
     "spanCount": "{count, plural, one {# span} other {# spans}}",
     "table": {
       "most": "Largest first",
+      "least": "Smallest first",
       "newest": "Newest first",
+      "oldest": "Oldest first",
       "empty": "No trace matches these filters"
     },
     "trace": {
@@ -2936,7 +2938,8 @@
       "lastSeen": "Last seen"
     },
     "table": {
-      "most": "Most first"
+      "most": "Most first",
+      "least": "Least first"
     },
     "detail": {
       "figures": "Figures",

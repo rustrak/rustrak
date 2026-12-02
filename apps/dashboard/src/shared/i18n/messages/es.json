@@ -1515,7 +1515,9 @@
     "spanCount": "{count, plural, one {# span} other {# spans}}",
     "table": {
       "most": "Mayor primero",
+      "least": "Menor primero",
       "newest": "Más recientes primero",
+      "oldest": "Más antiguas primero",
       "empty": "Ninguna traza coincide con estos filtros"
     },
     "trace": {
@@ -2936,7 +2938,8 @@
       "lastSeen": "Última vez"
     },
     "table": {
-      "most": "Mayor primero"
+      "most": "Mayor primero",
+      "least": "Menor primero"
     },
     "detail": {
       "figures": "Cifras",
