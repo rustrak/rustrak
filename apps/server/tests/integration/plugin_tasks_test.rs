@@ -95,9 +95,9 @@ async fn a_task_still_running_is_not_started_again() {
         .await
         .unwrap();
 
+    // The second sweep comes before the first's runs could end: `slow`
+    // takes half a second, and nothing here yields to it.
     let first = state.plugins.run_due_tasks(at(2026, 6, 15, 10, 30));
-    // `slow` takes half a second: the next minute finds it still running.
-    tokio::time::sleep(Duration::from_millis(100)).await;
     let second = state.plugins.run_due_tasks(at(2026, 6, 15, 10, 31));
     let names: Vec<_> = second.iter().map(|(n, _)| n.as_str()).collect();
     assert!(!names.contains(&"hello/slow"), "{names:?}");

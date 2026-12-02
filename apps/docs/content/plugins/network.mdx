@@ -62,6 +62,9 @@ This job sends a report to the API. A route queues it with `ctx.enqueue("send_re
 
 ```rust
 // src/server/jobs/report.rs
+use rustrak_plugin::prelude::*;
+use serde::{Deserialize, Serialize};
+
 #[derive(Serialize, Deserialize)]
 pub struct Report {
     pub errors: u32,
@@ -88,6 +91,7 @@ This task refreshes the rates every hour, with nobody asking:
 
 ```rust
 // src/server/tasks/rates.rs
+use rustrak_plugin::prelude::*;
 use std::time::Duration;
 
 use crate::routes::rates::Rate;

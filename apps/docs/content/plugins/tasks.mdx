@@ -12,11 +12,13 @@ use rustrak_plugin::prelude::*;
 
 #[task("0 * * * *")]
 fn rollup(ctx: &Ctx) -> Result<()> {
+    let now = ctx.scheduled_at().unwrap_or_default();
+    let today = now - now % 86_400;
     ctx.db().execute(
-        "INSERT OR REPLACE INTO daily_visits (project_id, day, visits) \
+        "INSERT OR IGNORE INTO daily_visits (project_id, day, visits) \
          SELECT project_id, date(created_at, 'unixepoch'), count(*) FROM visits \
-         GROUP BY 1, 2",
-        params![],
+         WHERE created_at < ?1 GROUP BY 1, 2",
+        params![today],
     )?;
     Ok(())
 }
@@ -78,7 +80,7 @@ A task takes `&Ctx`, or nothing, and returns `Result<()>`.
 
 In a route, `ctx.scheduled_at()` is `None`.
 
-Use the slot as a key when a task writes something once per run. The hourly rollup above can store `ctx.scheduled_at()` with its row and skip a slot it already has.
+The rollup above uses the slot to find today's midnight in UTC, and adds up only the days before it, once each. A day that is over gets no more visits, so its total stays right even after retention deletes the visits behind it.
 
 ## Missed slots and overlaps
 

@@ -150,13 +150,15 @@ pub fn count(ctx: &Ctx) -> Result<i64> {
 }
 
 /// Adds up every project's visits per day into daily_visits, which has no
-/// created_at: the totals stay when retention clears the visits.
-pub fn roll_up(ctx: &Ctx) -> Result<()> {
+/// created_at: the totals stay when retention clears the visits. Only days
+/// before \`today\` (unix seconds, its midnight), which get no more visits,
+/// and each once: a total is never counted again from what is left.
+pub fn roll_up(ctx: &Ctx, today: i64) -> Result<()> {
     ctx.db().execute(
-        "INSERT OR REPLACE INTO daily_visits (project_id, day, visits) \\
+        "INSERT OR IGNORE INTO daily_visits (project_id, day, visits) \\
          SELECT project_id, date(created_at, 'unixepoch'), count(*) FROM visits \\
-         GROUP BY 1, 2",
-        params![],
+         WHERE created_at < ?1 GROUP BY 1, 2",
+        params![today],
     )?;
     Ok(())
 }
@@ -179,7 +181,8 @@ use crate::models::visit;
 /// crontab in UTC). A fixed one is written in place: #[task("0 * * * *")].
 #[task(setting = "rollupSchedule")]
 fn rollup(ctx: &Ctx) -> Result<()> {
-    visit::roll_up(ctx)
+    let now = ctx.scheduled_at().unwrap_or_default();
+    visit::roll_up(ctx, now - now % 86_400)
 }
 `,
 

@@ -125,6 +125,16 @@ pub struct Installed {
     /// and boot and written through: one process per database, so this is
     /// the truth and a call never waits on a query for its settings.
     stored: RwLock<StoredSettings>,
+    /// Uninstalled, or replaced by another version: work it had waiting
+    /// for its turn does not start.
+    retired: std::sync::atomic::AtomicBool,
+}
+
+impl Installed {
+    fn retire(&self) {
+        self.retired
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 #[derive(Debug, Default)]
@@ -401,10 +411,14 @@ impl PluginHost {
         }
         *installed.stored.write().expect("settings lock") = load_settings(pool, &id).await?;
         let installed = Arc::new(installed);
-        self.installed
+        let replaced = self
+            .installed
             .write()
             .expect("plugins lock")
             .insert(id, installed.clone());
+        if let Some(old) = replaced {
+            old.retire();
+        }
         Ok(installed)
     }
 
@@ -597,7 +611,10 @@ impl PluginHost {
                 .await?;
         }
         tx.commit().await?;
-        drop(self.installed.write().expect("plugins lock").remove(id));
+        let removed = self.installed.write().expect("plugins lock").remove(id);
+        if let Some(old) = removed {
+            old.retire();
+        }
         blocking(move || {
             remove_entries(&root, |name| !purge && name.starts_with(DB_FILE))?;
             if purge && root.exists() {
@@ -1031,13 +1048,17 @@ impl PluginHost {
         .bind(JOB_BATCH)
         .fetch_all(pool)
         .await?;
+        // `now` is the batch's start: a retry waits from when its attempt
+        // ends, however long the jobs before it took.
+        let started = std::time::Instant::now();
+        let at = || now + chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
         let mut ran = 0;
         for (id, plugin_id, name, payload, project, attempts) in due {
             let Some(plugin) = self.get(&plugin_id) else {
                 // Its plugin is not loaded (it failed to at boot): later.
                 sqlx::query("UPDATE plugin_jobs SET run_at = $2 WHERE id = $1")
                     .bind(id)
-                    .bind(now.timestamp() + 60)
+                    .bind(at().timestamp() + 60)
                     .execute(pool)
                     .await?;
                 continue;
@@ -1053,7 +1074,7 @@ impl PluginHost {
             let call = plugin.clone();
             let settings = settings_source(plugin.clone());
             let name = job.name.clone();
-            let outcome = background(move || {
+            let outcome = background(&plugin, move || {
                 runtime.run_job(&call.loaded, &job, BACKGROUND_BUDGET, settings)
             })
             .await;
@@ -1072,7 +1093,7 @@ impl PluginHost {
                     sqlx::query("UPDATE plugin_jobs SET attempts = $2, run_at = $3 WHERE id = $1")
                         .bind(id)
                         .bind(attempts)
-                        .bind(now.timestamp() + wait)
+                        .bind(at().timestamp() + wait)
                         .execute(pool)
                         .await?;
                     continue;
@@ -1105,7 +1126,7 @@ fn job_sink(
     jobs: HashSet<String>,
     queued: Arc<tokio::sync::Notify>,
 ) -> JobSink {
-    Arc::new(move |job: NewJob| {
+    Arc::new(move |job: NewJob, left: Duration| {
         if !jobs.contains(&job.name) {
             return Err(format!("no job {}", job.name));
         }
@@ -1120,7 +1141,8 @@ fn job_sink(
         }
         let run_at = chrono::Utc::now().timestamp() + i64::from(job.delay_seconds);
         let project = job.project.and_then(|p| i32::try_from(p).ok());
-        let stored = tokio::runtime::Handle::current().block_on(
+        let stored = tokio::runtime::Handle::current().block_on(tokio::time::timeout(
+            left,
             sqlx::query(
                 "INSERT INTO plugin_jobs (plugin_id, name, payload, project_id, run_at) \
                  SELECT $1, $2, $3, $4, $5 \
@@ -1133,7 +1155,13 @@ fn job_sink(
             .bind(run_at)
             .bind(MAX_QUEUED_JOBS)
             .execute(&pool),
-        );
+        ));
+        let Ok(stored) = stored else {
+            return Err(format!(
+                "queueing job {}: the call ran out of time",
+                job.name
+            ));
+        };
         match stored {
             Ok(done) if done.rows_affected() == 0 => Err(format!(
                 "the job queue is full: {MAX_QUEUED_JOBS} jobs are waiting"
@@ -1147,12 +1175,21 @@ fn job_sink(
     })
 }
 
-/// Runs `call` with the background turn, then one on the pool.
-async fn background<R: Send + 'static>(call: impl FnOnce() -> R + Send + 'static) -> AppResult<R> {
+/// Runs `call` for `plugin` with the background turn, then one on the
+/// pool, unless the plugin was uninstalled or replaced while it waited.
+async fn background<R: Send + 'static>(
+    plugin: &Installed,
+    call: impl FnOnce() -> R + Send + 'static,
+) -> AppResult<R> {
     let _turn = BACKGROUND
         .acquire()
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
+    if plugin.retired.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(AppError::Internal(
+            "the plugin was uninstalled or replaced".into(),
+        ));
+    }
     run_call(&CALLS, BACKGROUND_QUEUE_WAIT, call).await
 }
 
@@ -1164,7 +1201,8 @@ async fn run_task(
     scheduled_at: i64,
 ) -> AppResult<Result<Result<(), String>, CallError>> {
     let settings = settings_source(plugin.clone());
-    background(move || {
+    let call = plugin.clone();
+    background(&call, move || {
         runtime.run_task(
             &plugin.loaded,
             &name,
@@ -1391,6 +1429,7 @@ fn prepare(
             })
             .collect(),
         stored: RwLock::default(),
+        retired: Default::default(),
     })
 }
 

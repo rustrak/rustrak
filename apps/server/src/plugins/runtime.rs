@@ -119,8 +119,9 @@ pub struct NewJob {
     pub project: Option<u64>,
 }
 
-/// Takes a job a plugin queues, or says why not.
-pub type JobSink = Arc<dyn Fn(NewJob) -> Result<(), String> + Send + Sync>;
+/// Takes a job a plugin queues, within the time its call has left, or says
+/// why not.
+pub type JobSink = Arc<dyn Fn(NewJob, Duration) -> Result<(), String> + Send + Sync>;
 
 /// The plugin's settings as JSON, for the project given or the instance.
 pub type SettingsSource = Arc<dyn Fn(Option<u64>) -> String + Send + Sync>;
@@ -468,12 +469,16 @@ impl settings::Host for Host {
 impl jobs::Host for Host {
     fn enqueue(&mut self, name: String, payload: String, delay_seconds: u32) -> Result<(), String> {
         let sink = self.jobs.as_ref().ok_or("jobs are not available here")?;
-        sink(NewJob {
-            name,
-            payload,
-            delay_seconds,
-            project: self.project,
-        })
+        let left = self.remaining();
+        sink(
+            NewJob {
+                name,
+                payload,
+                delay_seconds,
+                project: self.project,
+            },
+            left,
+        )
     }
 }
 

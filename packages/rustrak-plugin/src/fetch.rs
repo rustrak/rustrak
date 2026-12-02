@@ -9,6 +9,8 @@ use crate::__private::bindings::rustrak::plugin::fetch as host;
 #[must_use = "a request does nothing until it is sent"]
 pub struct Fetch {
     request: host::OutgoingRequest,
+    /// A body that could not be built: `send` returns it, sending nothing.
+    failed: Option<String>,
 }
 
 impl Fetch {
@@ -21,6 +23,7 @@ impl Fetch {
                 body: Vec::new(),
                 timeout_ms: None,
             },
+            failed: None,
         }
     }
 
@@ -34,10 +37,16 @@ impl Fetch {
         self
     }
 
-    /// `value` as the JSON body, with its content type.
-    pub fn json<T: serde::Serialize>(self, value: &T) -> Self {
-        let body = serde_json::to_vec(value).unwrap_or_default();
-        self.header("content-type", "application/json").body(body)
+    /// `value` as the JSON body, with its content type. If `value` does not
+    /// serialize, `send` returns why and sends nothing.
+    pub fn json<T: serde::Serialize>(mut self, value: &T) -> Self {
+        match serde_json::to_vec(value) {
+            Ok(body) => self.header("content-type", "application/json").body(body),
+            Err(e) => {
+                self.failed = Some(format!("the JSON body: {e}"));
+                self
+            }
+        }
     }
 
     /// Gives up after `timeout`. Without one, or past it, the request ends
@@ -50,6 +59,9 @@ impl Fetch {
     /// Sends it and reads the whole response. Any status is a response:
     /// a 500 is `Ok`, with `status` 500.
     pub fn send(self) -> Result<Response, FetchError> {
+        if let Some(why) = self.failed {
+            return Err(FetchError(host::FetchError::Invalid(why)));
+        }
         host::send(&self.request)
             .map(|r| Response {
                 status: r.status,
