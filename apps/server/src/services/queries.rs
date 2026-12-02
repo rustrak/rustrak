@@ -558,6 +558,7 @@ mod tests {
             period_hours: 24,
             query: None,
             sort: QuerySort::default(),
+            order: Default::default(),
         }
     }
 
