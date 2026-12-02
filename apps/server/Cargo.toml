@@ -248,6 +248,14 @@ strip = true
 opt-level = 0
 debug = true
 
+# Dependencies optimised, our crate not. Argon2 and the bundled SQLite (C, built
+# at the profile's opt-level) were most of the test suite's time at -O0: the
+# integration tests took 165s against 34s with this, on 4 threads. Dependencies
+# compile once and CI restores them from cache; our own crate keeps the fast
+# unoptimised rebuild.
+[profile.dev.package."*"]
+opt-level = 2
+
 [features]
 default = ["sqlite"]
 postgres = ["sqlx/postgres"]
