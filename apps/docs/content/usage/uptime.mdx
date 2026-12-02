@@ -18,7 +18,7 @@ Open a project, go to **Uptime** and press **New monitor**. Give it a name and t
 |---|---|---|
 | URL | | An `http` or `https` URL, at most 255 characters |
 | Method | `GET` | `GET`, `POST`, `HEAD`, `PUT`, `DELETE`, `PATCH` or `OPTIONS` |
-| Headers | none | Sent with every request, except `sentry-trace`, which Rustrak sets. Their values never come back from the API or the dashboard: they show as `****`, and saving a form that still shows `****` keeps the stored value. When the URL moves to another scheme, host or port, the stored values are not carried over: send them again |
+| Headers | none | Sent with every request, except `sentry-trace`, which Rustrak sets. Their values never come back from the API or the dashboard: they show as `****`, and saving a form that still shows `****` keeps the stored value. When the URL moves to another scheme, host or port, or you add or remove a header with the same name as a stored one, the stored values are not carried over: send them again |
 | Body | none | Sent as is with every request |
 | Interval | Every minute | Every minute, 5, 10, 20 or 30 minutes, or every hour |
 | Timeout | `5000` ms | How long a request may take before it fails, from 1,000 to 60,000 ms |
