@@ -16,10 +16,9 @@ use crate::services::transaction::{percentile_cont, segment_root_id, series, Sam
 /// How many endpoints and slowest calls a query's page lists.
 const LISTED: i64 = 10;
 
-/// A group of a query's runs as [`QueryService::detail`] totals them: the
-/// transaction its spans kept, or its trace and segment for the ones
-/// streamed without one, how many runs, and how long they took.
-type Group = (Option<Uuid>, Option<String>, Option<String>, i64, f64);
+/// The runs of a query streamed for one segment, as [`QueryService::detail`]
+/// totals them: their trace and segment, how many, and how long they took.
+type Group = (Option<String>, Option<String>, i64, f64);
 
 /// One of a query's slowest runs as it is stored: the transaction its span
 /// kept, its trace, span and segment ids, and its description.
@@ -235,9 +234,10 @@ impl QueryService {
             "SELECT s.id, s.start_timestamp, s.duration_ms, \
                     CASE WHEN s.status IS NOT NULL \
                           AND s.status NOT IN ('ok', 'cancelled', 'unknown') \
-                         THEN 1 ELSE 0 END AS failed {runs}"
+                         THEN 1 ELSE 0 END AS failed, \
+                    CASE WHEN s.transaction_id IS NULL THEN 1 ELSE 0 END AS streamed {runs}"
         );
-        let mut timed: Vec<(Uuid, DateTime<Utc>, f64, i32)> =
+        let mut timed: Vec<(Uuid, DateTime<Utc>, f64, i32, i32)> =
             sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
                 .bind(project_id)
                 .bind(environments.as_deref())
@@ -245,12 +245,15 @@ impl QueryService {
                 .bind(group_id)
                 .fetch_all(pool)
                 .await?;
-        let mut durations: Vec<f64> = timed.iter().map(|(_, _, ms, _)| *ms).collect();
+        // Whether any run was streamed, so a query that never was is not read
+        // again for its segments.
+        let streamed = timed.iter().any(|(.., streamed)| *streamed == 1);
+        let mut durations: Vec<f64> = timed.iter().map(|(_, _, ms, ..)| *ms).collect();
         durations.sort_by(|a, b| a.total_cmp(b));
         // `series` reads a status: any failing one counts the same.
         let samples: Vec<Sample> = timed
             .iter()
-            .map(|(_, at, ms, failed)| (*at, *ms, (*failed == 1).then(|| "error".to_string())))
+            .map(|(_, at, ms, failed, _)| (*at, *ms, (*failed == 1).then(|| "error".to_string())))
             .collect();
         timed.sort_by(|a, b| b.2.total_cmp(&a.2));
         timed.truncate(LISTED as usize);
@@ -258,38 +261,52 @@ impl QueryService {
         let total_ms: f64 = durations.iter().sum();
 
         // Summed per transaction first, so the names are looked up once per
-        // transaction rather than once per run. A streamed span keeps no
-        // transaction id (`digest::processors::span_v2`): the transaction it
-        // ran in is its segment's root, whose id is made from its trace and
-        // segment, so both are grouped by too and that id is made here.
+        // transaction rather than once per run: in SQL for the spans that
+        // kept their transaction's id, as before. A streamed span keeps none
+        // (`digest::processors::span_v2`): its transaction is its segment's
+        // root, whose id is a digest of its trace and segment that SQL cannot
+        // make, so those are summed per segment and named by primary key here.
         //
-        // No `LIMIT` here: every one of these groups has to be summed before
-        // an endpoint's totals and its rank are known, and `LISTED` cuts
-        // endpoints, not the runs they are made of.
+        // No `LIMIT`: `LISTED` cuts endpoints once all their runs are summed.
         let sql = format!(
-            "SELECT g.transaction_id, g.trace_id, g.segment, g.cnt, g.total \
-             FROM (SELECT s.transaction_id, s.trace_id, {} AS segment, \
-                          COUNT(*) AS cnt, SUM(s.duration_ms) AS total \
-                   {runs} GROUP BY s.transaction_id, s.trace_id, segment) g",
+            "SELECT n.transaction_name, n.op, CAST(SUM(g.cnt) AS BIGINT), SUM(g.total) AS total \
+             FROM (SELECT s.transaction_id, COUNT(*) AS cnt, SUM(s.duration_ms) AS total \
+                   {runs} GROUP BY s.transaction_id) g \
+             JOIN transactions n ON n.id = g.transaction_id \
+             GROUP BY n.transaction_name, n.op"
+        );
+        let named: Vec<(String, Option<String>, i64, f64)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+                .bind(project_id)
+                .bind(environments.as_deref())
+                .bind(environments.as_deref())
+                .bind(group_id)
+                .fetch_all(pool)
+                .await?;
+        let sql = format!(
+            "SELECT s.trace_id, {} AS segment, COUNT(*), SUM(s.duration_ms) \
+             {runs} AND s.transaction_id IS NULL GROUP BY s.trace_id, segment",
             crate::span_segment_id!()
         );
-        let groups: Vec<Group> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
-            .bind(project_id)
-            .bind(environments.as_deref())
-            .bind(environments.as_deref())
-            .bind(group_id)
-            .fetch_all(pool)
-            .await?;
+        let groups: Vec<Group> = if streamed {
+            sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
+                .bind(project_id)
+                .bind(environments.as_deref())
+                .bind(environments.as_deref())
+                .bind(group_id)
+                .fetch_all(pool)
+                .await?
+        } else {
+            Vec::new()
+        };
         let roots: Vec<Option<Uuid>> = groups
             .iter()
-            .map(|(transaction_id, trace_id, segment, ..)| {
-                transaction_id.or_else(|| {
-                    Some(segment_root_id(
-                        project_id,
-                        trace_id.as_deref()?,
-                        segment.as_deref()?,
-                    ))
-                })
+            .map(|(trace_id, segment, ..)| {
+                Some(segment_root_id(
+                    project_id,
+                    trace_id.as_deref()?,
+                    segment.as_deref()?,
+                ))
             })
             .collect();
         let mut ids: Vec<Uuid> = roots.iter().flatten().copied().collect();
@@ -318,7 +335,10 @@ impl QueryService {
         }
         // A name that several runs came in under is one row, as it was when
         // the database grouped them.
-        let mut totals: HashMap<(String, Option<String>), (i64, f64)> = HashMap::new();
+        let mut totals: HashMap<(String, Option<String>), (i64, f64)> = named
+            .into_iter()
+            .map(|(name, op, count, total)| ((name, op), (count, total)))
+            .collect();
         for ((.., count, total), root) in groups.iter().zip(&roots) {
             let Some((transaction_name, op)) = root.and_then(|id| names.get(&id)) else {
                 continue;
@@ -348,7 +368,7 @@ impl QueryService {
         transactions.truncate(LISTED as usize);
 
         let mut slowest = Vec::with_capacity(timed.len());
-        for (id, at, ms, _) in timed {
+        for (id, at, ms, ..) in timed {
             let (transaction_id, trace_id, span_id, segment_id, description): Stored =
                 sqlx::query_as(concat!(
                     "SELECT transaction_id, trace_id, span_id, ",
@@ -712,5 +732,62 @@ mod tests {
         );
         assert_eq!(detail.transactions[0].total_ms, 50.0);
         assert_eq!(detail.transactions[1].total_ms, 12.0);
+    }
+    /// An endpoint whose runs came both in a transaction and streamed is one
+    /// row: the runs named in SQL and those named by their segment's root add
+    /// up under the same name.
+    #[tokio::test]
+    async fn an_endpoint_sent_both_ways_is_one_row() {
+        let pool = migrated().await;
+        let at = Utc::now().to_rfc3339();
+        let root = "a1b2c3d4e5f60718";
+        let streamed_root = segment_root_id(1, "trace-s", root);
+        let sent = Uuid::from_u128(0x018f_0000_0000_7000_8000_0000_0000_0300);
+        let first = Uuid::from_u128(0x018f_0000_0000_7000_8000_0000_0000_0301);
+        let second = Uuid::from_u128(0x018f_0000_0000_7000_8000_0000_0000_0302);
+        for sql in [
+            "INSERT INTO projects (id, name, slug, sentry_key) VALUES (1, 'p', 'p', 'k')".into(),
+            "INSERT INTO query_shapes (project_id, query_group, shape) VALUES (1, 10, 'SELECT 4')"
+                .into(),
+            format!(
+                "INSERT INTO transactions (id, event_id, project_id, transaction_name, op, \
+                                          trace_id, span_id, timestamp, data) \
+                 VALUES ({}, {}, 1, 'GET /invoices', 'http.server', \
+                         'trace-t', 'c000000000000001', '{at}', '{{}}'), \
+                        ({}, {}, 1, 'GET /invoices', 'http.server', \
+                         'trace-s', '{root}', '{at}', '{{}}')",
+                blob(sent),
+                blob(sent),
+                blob(streamed_root),
+                blob(streamed_root)
+            ),
+            format!(
+                "INSERT INTO spans (id, transaction_id, project_id, span_id, trace_id, \
+                                    segment_id, query_group, start_timestamp, duration_ms, data) \
+                 VALUES ({}, {}, 1, 'b000000000000001', 'trace-t', NULL, 10, '{at}', 4.0, '{{}}'), \
+                        ({}, NULL, 1, 'b000000000000002', 'trace-s', '{root}', 10, '{at}', 6.0, \
+                         '{{}}')",
+                blob(first),
+                blob(sent),
+                blob(second)
+            ),
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let detail = QueryService::detail(&pool, 1, &group_hex(10), &window())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            detail
+                .transactions
+                .iter()
+                .map(|t| (t.transaction_name.as_str(), t.count, t.total_ms))
+                .collect::<Vec<_>>(),
+            [("GET /invoices", 2, 10.0)]
+        );
     }
 }
