@@ -2457,6 +2457,8 @@
         "accessHint": "What the plugin may do on this server.",
         "database": "Its own database",
         "permissions": "Permissions it adds",
+        "network": "Calls out to",
+        "networkSetting": "the hosts in {setting}",
         "none": "None",
         "yes": "Yes",
         "about": "About",

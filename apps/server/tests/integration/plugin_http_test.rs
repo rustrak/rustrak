@@ -242,8 +242,9 @@ async fn what_the_code_declares_cannot_be_written_in_the_manifest() {
             "\n[[routes]]\nmethod = \"GET\"\npath = \"/count\"\nauth = \"public\"\nscope = \"project\"\n",
             "a route made public",
         ),
-        ("\n[capabilities]\nsql = false\n", "the database hidden"),
+        ("\nsql = false\n", "the database hidden"),
     ] {
+        // Appended to the manifest's last table: hello's [capabilities].
         let rtp = common::plugins::hello_rtp_with(|m| format!("{m}{edit}"));
         let Err(err) = state.plugins.install(&db.pool, rtp, Source::Upload).await else {
             panic!("{why} should be refused");

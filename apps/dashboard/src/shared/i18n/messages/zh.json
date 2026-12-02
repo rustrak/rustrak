@@ -2457,6 +2457,8 @@
         "accessHint": "插件在此服务器上可以执行的操作。",
         "database": "独立数据库",
         "permissions": "新增的权限",
+        "network": "可访问",
+        "networkSetting": "{setting} 中的主机",
         "none": "无",
         "yes": "是",
         "about": "关于",

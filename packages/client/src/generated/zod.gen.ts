@@ -2625,6 +2625,8 @@ export const zPluginSummary = z.object({
     logo: z.nullable(z.string()),
     messages: z.record(z.string(), z.unknown()),
     name: z.string(),
+    network: z.array(z.string()),
+    networkSettings: z.array(z.string()),
     permissions: z.array(zPermissionSpec),
     projects: z.array(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
     publicUrl: z.string(),

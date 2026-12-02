@@ -12,8 +12,8 @@ import { basename, dirname, join } from 'node:path';
 import type { PluginConfig } from './config.ts';
 import { generate } from './generate.ts';
 
-/** The first Rustrak release with this world. */
-const MIN_RUSTRAK = '>=0.34.0';
+/** The first Rustrak release with this world (scheduled tasks and jobs). */
+const MIN_RUSTRAK = '>=0.37.0';
 /** `@rustrak/plugin`, `@rustrak/ui` and the `rustrak-plugin` crate share the Rustrak release's number. */
 export const RELEASE: string = createRequire(import.meta.url)(
   '../package.json',
@@ -65,9 +65,12 @@ export function scaffold(dir: string): number {
     name: title(slug),
     rustrak: MIN_RUSTRAK,
     icon: 'performance',
-    permissions: { visits: { scope: 'project', actions: ['read'] } },
+    permissions: {
+      visits: { scope: 'project', actions: ['read', 'delete'] },
+    },
     settings: {
       keepQuery: { type: 'boolean', scope: 'project', default: false },
+      rollupSchedule: { type: 'text', default: '0 * * * *' },
     },
   };
 
@@ -146,10 +149,65 @@ pub fn count(ctx: &Ctx) -> Result<i64> {
     )?)
 }
 
+/// Adds up every project's visits per day into daily_visits, which has no
+/// created_at: the totals stay when retention clears the visits. Only days
+/// before \`today\` (unix seconds, its midnight), which get no more visits,
+/// and each once: a total is never counted again from what is left.
+pub fn roll_up(ctx: &Ctx, today: i64) -> Result<()> {
+    ctx.db().execute(
+        "INSERT OR IGNORE INTO daily_visits (project_id, day, visits) \\
+         SELECT project_id, date(created_at, 'unixepoch'), count(*) FROM visits \\
+         WHERE created_at < ?1 GROUP BY 1, 2",
+        params![today],
+    )?;
+    Ok(())
+}
+
+/// Deletes the project's visits up to \`until\` (unix seconds).
+pub fn clear(ctx: &Ctx, until: i64) -> Result<()> {
+    ctx.db().execute(
+        "DELETE FROM visits WHERE project_id = ?1 AND created_at <= ?2",
+        params![ctx.project()?, until],
+    )?;
+    Ok(())
+}
+`,
+
+    'src/server/tasks/rollup.rs': `use rustrak_plugin::prelude::*;
+
+use crate::models::visit;
+
+/// When the admin says, in the plugin's settings (\`rollupSchedule\`, a
+/// crontab in UTC). A fixed one is written in place: #[task("0 * * * *")].
+#[task(setting = "rollupSchedule")]
+fn rollup(ctx: &Ctx) -> Result<()> {
+    let now = ctx.scheduled_at().unwrap_or_default();
+    visit::roll_up(ctx, now - now % 86_400)
+}
+`,
+
+    'src/server/jobs/clear.rs': `use rustrak_plugin::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::models::visit;
+
+/// What \`DELETE /visits\` queues: the moment it was asked.
+#[derive(Serialize, Deserialize)]
+pub struct Clear {
+    pub until: i64,
+}
+
+/// Runs after the request that queued it, in its project: a large delete
+/// does not hold the answer up. Tried again if it fails.
+#[job]
+fn clear_visits(ctx: &Ctx, clear: Json<Clear>) -> Result<()> {
+    visit::clear(ctx, clear.0.until)
+}
 `,
 
     'src/server/routes/visits.rs': `use rustrak_plugin::prelude::*;
 
+use crate::jobs::clear::Clear;
 use crate::models::visit;
 use crate::Perm;
 
@@ -164,6 +222,16 @@ fn record(ctx: &Ctx, body: Body) -> Result<NoContent> {
 #[get("/visits", requires = Perm::Visits.read())]
 fn count(ctx: &Ctx) -> Result<String> {
     Ok(visit::count(ctx)?.to_string())
+}
+
+/// Answers at once and clears in a background job (src/server/jobs/).
+#[delete("/visits", requires = Perm::Visits.delete())]
+fn clear(ctx: &Ctx) -> Result<NoContent> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| Error::Internal(e.to_string()))?;
+    ctx.enqueue("clear_visits", &Clear { until: now.as_secs() as i64 })?;
+    Ok(NoContent)
 }
 `,
 
@@ -226,13 +294,18 @@ export default function IssueVisits(_: WidgetProps<'issue.details.after'>) {
         permissions: {
           visits: {
             label: 'Visits',
-            description: 'See how many visits a project has.',
+            description: 'See how many visits a project has, and clear them.',
           },
         },
         settings: {
           keepQuery: {
             label: 'Keep query strings',
             description: 'Store ?utm_source=… with each path.',
+          },
+          rollupSchedule: {
+            label: 'Daily totals schedule',
+            description:
+              'When to add up visits per day, as a crontab in UTC. Empty turns it off.',
           },
         },
       },
@@ -251,13 +324,18 @@ export default function IssueVisits(_: WidgetProps<'issue.details.after'>) {
         permissions: {
           visits: {
             label: 'Visitas',
-            description: 'Ver cuántas visitas tiene un proyecto.',
+            description: 'Ver cuántas visitas tiene un proyecto, y borrarlas.',
           },
         },
         settings: {
           keepQuery: {
             label: 'Guardar la query',
             description: 'Guardar ?utm_source=… con cada ruta.',
+          },
+          rollupSchedule: {
+            label: 'Horario de los totales diarios',
+            description:
+              'Cuándo sumar las visitas por día, como crontab en UTC. Vacío lo desactiva.',
           },
         },
       },
@@ -289,6 +367,15 @@ CREATE TABLE visits (
     project_id INTEGER NOT NULL,
     path TEXT NOT NULL,
     created_at INTEGER NOT NULL
+);
+
+-- Visits per project and day, written by the rollup task. No created_at:
+-- retention keeps these totals.
+CREATE TABLE daily_visits (
+    project_id INTEGER NOT NULL,
+    day TEXT NOT NULL,
+    visits INTEGER NOT NULL,
+    PRIMARY KEY (project_id, day)
 );
 `,
 

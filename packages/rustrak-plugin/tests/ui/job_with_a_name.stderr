@@ -1,0 +1,5 @@
+error: a job is named after its function: #[job]
+ --> tests/ui/job_with_a_name.rs:3:7
+  |
+3 | #[job("send")]
+  |       ^^^^^^

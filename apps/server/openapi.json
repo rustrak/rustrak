@@ -24533,6 +24533,8 @@
           "readme",
           "database",
           "permissions",
+          "network",
+          "networkSettings",
           "allProjects",
           "projects",
           "ui",
@@ -24584,6 +24586,20 @@
           },
           "name": {
             "type": "string"
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The hosts it may call (`*.domain` and `*` included); none, no network."
+          },
+          "networkSettings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its settings where the admin adds hosts it may call."
           },
           "permissions": {
             "type": "array",

@@ -2457,6 +2457,8 @@
         "accessHint": "Ce que le plugin peut faire sur ce serveur.",
         "database": "Sa propre base de données",
         "permissions": "Permissions ajoutées",
+        "network": "Appelle",
+        "networkSetting": "les hôtes de {setting}",
         "none": "Aucune",
         "yes": "Oui",
         "about": "À propos",

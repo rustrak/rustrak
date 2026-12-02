@@ -19,7 +19,8 @@ use super::store::{self, PluginDb};
 
 wasmtime::component::bindgen!({ path: "wit", world: "plugin" });
 
-use self::rustrak::plugin::{log as plugin_log, settings, sql};
+pub use self::rustrak::plugin::fetch;
+use self::rustrak::plugin::{jobs, log as plugin_log, settings, sql};
 
 /// Linear memory one instance may grow to.
 pub(super) const MEMORY_LIMIT: usize = 32 << 20;
@@ -60,9 +61,21 @@ pub struct Loaded {
     pre: PluginPre<Host>,
     id: Arc<str>,
     db: Option<Arc<PluginDb>>,
+    jobs: Option<JobSink>,
+    fetch: Option<FetchSource>,
 }
 
 impl Loaded {
+    /// Where its `fetch.send` goes. Without one, every request is refused.
+    pub fn set_fetch(&mut self, source: FetchSource) {
+        self.fetch = Some(source);
+    }
+
+    /// Where its `jobs.enqueue` goes. Without one, queueing fails.
+    pub fn set_jobs(&mut self, sink: JobSink) {
+        self.jobs = Some(sink);
+    }
+
     /// Its own database, if it asked for one.
     pub fn db(&self) -> Option<&Arc<PluginDb>> {
         self.db.as_ref()
@@ -78,7 +91,37 @@ pub struct Host {
     db: Option<Arc<PluginDb>>,
     deadline: Instant,
     settings: Option<SettingsSource>,
+    /// The project of the call: the one a job it queues runs in.
+    project: Option<u64>,
+    jobs: Option<JobSink>,
+    fetch: Option<FetchSource>,
 }
+
+/// Sends a plugin's request within the timeout given (the plugin's own,
+/// capped by what is left of its call), given its instance settings (JSON):
+/// they may add hosts.
+pub type FetchSource = Arc<
+    dyn Fn(
+            fetch::OutgoingRequest,
+            Duration,
+            &str,
+        ) -> Result<fetch::IncomingResponse, fetch::FetchError>
+        + Send
+        + Sync,
+>;
+
+/// A job a plugin queued.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewJob {
+    pub name: String,
+    pub payload: String,
+    pub delay_seconds: u32,
+    pub project: Option<u64>,
+}
+
+/// Takes a job a plugin queues, within the time its call has left, or says
+/// why not.
+pub type JobSink = Arc<dyn Fn(NewJob, Duration) -> Result<(), String> + Send + Sync>;
 
 /// The plugin's settings as JSON, for the project given or the instance.
 pub type SettingsSource = Arc<dyn Fn(Option<u64>) -> String + Send + Sync>;
@@ -183,6 +226,8 @@ impl Runtime {
             pre,
             id: id.into(),
             db,
+            jobs: None,
+            fetch: None,
         })
     }
 
@@ -191,6 +236,7 @@ impl Runtime {
         plugin: &Loaded,
         budget: Duration,
         settings: Option<SettingsSource>,
+        project: Option<u64>,
     ) -> Store<Host> {
         let mut store = Store::new(
             &self.engine,
@@ -202,6 +248,9 @@ impl Runtime {
                 db: plugin.db.clone(),
                 deadline: Instant::now() + budget,
                 settings,
+                project,
+                jobs: plugin.jobs.clone(),
+                fetch: plugin.fetch.clone(),
             },
         );
         store.limiter(|h| &mut h.limits);
@@ -217,10 +266,66 @@ impl Runtime {
         budget: Duration,
         settings: SettingsSource,
     ) -> Result<Response, CallError> {
-        let mut store = self.store(plugin, budget, Some(settings));
+        let mut store = self.store(plugin, budget, Some(settings), req.project_id);
         let instance = plugin.pre.instantiate(&mut store).map_err(trap)?;
         instance.call_handle_http(&mut store, &req).map_err(trap)
     }
+
+    /// One run of the scheduled task `name`, for the slot `scheduled_at`
+    /// (unix seconds), on a fresh instance. `run-task` is looked up rather
+    /// than bound: a 0.1.0 plugin, which has no tasks, does not export it.
+    pub fn run_task(
+        &self,
+        plugin: &Loaded,
+        name: &str,
+        scheduled_at: i64,
+        budget: Duration,
+        settings: SettingsSource,
+    ) -> Result<Result<(), String>, CallError> {
+        let mut store = self.store(plugin, budget, Some(settings), None);
+        call_export(plugin, &mut store, "run-task", (name, scheduled_at))
+    }
+
+    /// One run of the queued job `name`, on a fresh instance, in the project
+    /// it was queued from. Looked up like `run-task`.
+    pub fn run_job(
+        &self,
+        plugin: &Loaded,
+        job: &NewJob,
+        budget: Duration,
+        settings: SettingsSource,
+    ) -> Result<Result<(), String>, CallError> {
+        let mut store = self.store(plugin, budget, Some(settings), job.project);
+        call_export(
+            plugin,
+            &mut store,
+            "run-job",
+            (job.name.as_str(), job.payload.as_str(), job.project),
+        )
+    }
+}
+
+/// Calls `name`, an export of the 0.1.1 world that answers
+/// `result<_, string>`, on a fresh instance in `store`.
+fn call_export<P>(
+    plugin: &Loaded,
+    store: &mut Store<Host>,
+    name: &str,
+    params: P,
+) -> Result<Result<(), String>, CallError>
+where
+    P: wasmtime::component::ComponentNamedList + wasmtime::component::Lower + Send + Sync,
+{
+    let instance = plugin
+        .pre
+        .instance_pre()
+        .instantiate(&mut *store)
+        .map_err(trap)?;
+    let run = instance
+        .get_typed_func::<P, (Result<(), String>,)>(&mut *store, name)
+        .map_err(|e| CallError::Trap(format!("{e:#}")))?;
+    let (outcome,) = run.call(&mut *store, params).map_err(trap)?;
+    Ok(outcome)
 }
 
 fn trap(e: wasmtime::Error) -> CallError {
@@ -358,6 +463,45 @@ impl settings::Host for Host {
         self.settings
             .as_ref()
             .map_or_else(|| "{}".into(), |s| s(Some(project_id)))
+    }
+}
+
+impl jobs::Host for Host {
+    fn enqueue(&mut self, name: String, payload: String, delay_seconds: u32) -> Result<(), String> {
+        let sink = self.jobs.as_ref().ok_or("jobs are not available here")?;
+        let left = self.remaining();
+        sink(
+            NewJob {
+                name,
+                payload,
+                delay_seconds,
+                project: self.project,
+            },
+            left,
+        )
+    }
+}
+
+impl fetch::Host for Host {
+    fn send(
+        &mut self,
+        request: fetch::OutgoingRequest,
+    ) -> Result<fetch::IncomingResponse, fetch::FetchError> {
+        let source = self.fetch.as_ref().ok_or_else(|| {
+            fetch::FetchError::NotAllowed("this plugin declares no hosts it may call".into())
+        })?;
+        let left = self.remaining();
+        let timeout = request
+            .timeout_ms
+            .map_or(left, |ms| left.min(Duration::from_millis(ms.into())));
+        if timeout.is_zero() {
+            return Err(fetch::FetchError::Timeout);
+        }
+        let settings = self
+            .settings
+            .as_ref()
+            .map_or_else(|| "{}".into(), |s| s(None));
+        source(request, timeout, &settings)
     }
 }
 

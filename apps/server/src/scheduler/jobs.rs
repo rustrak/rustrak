@@ -99,6 +99,49 @@ impl ScheduledJob for UptimeCheckJob {
     }
 }
 
+/// Plugins' scheduled tasks: starts the ones whose crontab names this
+/// minute. They run in the background, so the job returns at once.
+pub struct PluginTasksJob {
+    plugins: Arc<crate::plugins::host::PluginHost>,
+}
+
+impl PluginTasksJob {
+    pub const KEY: &'static str = "plugin_tasks";
+
+    pub fn new(plugins: Arc<crate::plugins::host::PluginHost>) -> Self {
+        Self { plugins }
+    }
+}
+
+#[async_trait]
+impl ScheduledJob for PluginTasksJob {
+    fn key(&self) -> &'static str {
+        Self::KEY
+    }
+
+    fn schedule(&self, _settings: &Value) -> Option<(Schedule, Tz)> {
+        Some((
+            Schedule::Interval {
+                value: 1,
+                unit: IntervalUnit::Minute,
+            },
+            Tz::UTC,
+        ))
+    }
+
+    /// A slot missed while the server was down is not run late, as cron
+    /// does: a task that must catch up reads what it last did from its
+    /// own database.
+    fn misfire(&self) -> Misfire {
+        Misfire::Skip
+    }
+
+    async fn run(&self, ctx: JobContext<'_>) -> AppResult<Value> {
+        let started = self.plugins.run_due_tasks(ctx.scheduled_for);
+        Ok(json!({ "started": started.len() }))
+    }
+}
+
 /// Deletes the sign-in sessions that expired or went idle, hourly. Expired
 /// rows are already refused; this only keeps the table small.
 pub struct SessionPurgeJob;

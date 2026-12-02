@@ -28,6 +28,12 @@ pub struct Manifest {
     /// Not in the TOML: read from the code ([`Manifest::read_code`]).
     #[serde(skip)]
     pub routes: Vec<Route>,
+    /// Not in the TOML: read from the code, like its routes.
+    #[serde(skip)]
+    pub tasks: Vec<Task>,
+    /// Not in the TOML: read from the code, like its routes.
+    #[serde(skip)]
+    pub jobs: Vec<JobSpec>,
     #[serde(default)]
     pub permissions: Vec<PermissionSpec>,
     /// What the admin can change; Rustrak draws the form.
@@ -62,6 +68,21 @@ pub struct Capabilities {
     pub sql: bool,
     #[serde(default = "default_storage_mb")]
     pub storage_mb: u32,
+    /// The hosts `ctx.fetch` may call: `api.github.com`, `*.example.com`
+    /// (its subdomains) or `*` (any). None: no network at all.
+    #[serde(default)]
+    pub allowed_hosts: Vec<String>,
+    /// Instance text settings where the admin adds hosts to those, read at
+    /// every request.
+    #[serde(default)]
+    pub host_settings: Vec<String>,
+}
+
+impl Capabilities {
+    /// Whether it may call any host at all, now or once the admin sets one.
+    pub fn network(&self) -> bool {
+        !self.allowed_hosts.is_empty() || !self.host_settings.is_empty()
+    }
 }
 
 impl Default for Capabilities {
@@ -69,8 +90,56 @@ impl Default for Capabilities {
         Self {
             sql: false,
             storage_mb: default_storage_mb(),
+            allowed_hosts: Vec::new(),
+            host_settings: Vec::new(),
         }
     }
+}
+
+/// A host pattern a plugin may declare: `*`, or a host name or IPv4
+/// address, optionally `*.` first for its subdomains. No scheme, port or
+/// path: every port and both http and https are allowed.
+fn is_host_pattern(pattern: &str) -> bool {
+    if pattern == "*" {
+        return true;
+    }
+    let host = pattern.strip_prefix("*.").unwrap_or(pattern);
+    !host.is_empty()
+        && host.split('.').all(|label| {
+            !label.is_empty() && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+}
+
+/// The hosts in a setting: separated by commas, spaces or lines.
+pub fn parse_hosts(value: &str) -> Result<Vec<String>, String> {
+    value
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|h| !h.is_empty())
+        .map(|h| {
+            if is_host_pattern(h) {
+                Ok(h.to_string())
+            } else {
+                Err(format!(
+                    "{h} is not a host, *.domain or *: no scheme, port or path"
+                ))
+            }
+        })
+        .collect()
+}
+
+/// Whether `host` is one `patterns` allow, case-insensitively.
+pub fn host_allowed(patterns: &[String], host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    patterns.iter().any(|p| {
+        let p = p.to_ascii_lowercase();
+        match p.strip_prefix("*.") {
+            _ if p == "*" => true,
+            Some(domain) => host
+                .strip_suffix(domain)
+                .is_some_and(|sub| sub.len() > 1 && sub.ends_with('.')),
+            None => host == p,
+        }
+    })
 }
 
 fn default_storage_mb() -> u32 {
@@ -121,6 +190,38 @@ pub struct Route {
     pub scope: Scope,
     /// One of the plugin's own permissions, `resource:action`.
     pub requires: Option<String>,
+}
+
+/// A scheduled task: the function the SDK's `#[task]` names, and when it
+/// runs, a five-field crontab read in UTC: written in the code, or the value
+/// of one of the plugin's instance text settings, which the admin changes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Task {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cron: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setting: Option<String>,
+}
+
+/// A crontab as a schedule; empty is none, a task turned off.
+pub fn crontab(cron: &str) -> Option<crate::models::schedule::Schedule> {
+    (!cron.trim().is_empty()).then(|| crate::models::schedule::Schedule::Crontab {
+        value: cron.to_string(),
+    })
+}
+
+/// Why `cron` cannot be a task's schedule, if it cannot. Empty can: off.
+pub fn check_crontab(cron: &str) -> Result<(), String> {
+    crontab(cron).map_or(Ok(()), |s| s.validate())
+}
+
+/// A background job: the function the SDK's `#[job]` names.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JobSpec {
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -249,7 +350,23 @@ impl Manifest {
                     .map_err(|e| ManifestError(format!("route {key}: {e}")))?;
             }
         }
+        let mut tasks = HashSet::new();
+        for task in &code.tasks {
+            if !tasks.insert(task.name.as_str()) {
+                return fail(format!("task {} is declared twice", task.name));
+            }
+            self.check_task(task)
+                .map_err(|e| ManifestError(format!("task {}: {e}", task.name)))?;
+        }
+        let mut jobs = HashSet::new();
+        for job in &code.jobs {
+            if !jobs.insert(job.name.as_str()) {
+                return fail(format!("job {} is declared twice", job.name));
+            }
+        }
         self.routes = code.routes;
+        self.tasks = code.tasks;
+        self.jobs = code.jobs;
         self.capabilities.sql = code.sql;
         Ok(())
     }
@@ -268,6 +385,34 @@ impl Manifest {
                 "capabilities.storage_mb {} must be 1 to {MAX_STORAGE_MB}",
                 self.capabilities.storage_mb
             ));
+        }
+        if let Some(bad) = self
+            .capabilities
+            .allowed_hosts
+            .iter()
+            .find(|h| !is_host_pattern(h))
+        {
+            return fail(format!(
+                "capabilities.allowed_hosts {bad:?} must be a host, *.domain or *: no scheme, port or path"
+            ));
+        }
+        for key in &self.capabilities.host_settings {
+            let spec = self.settings.iter().find(|s| &s.key == key);
+            let holds = spec.is_some_and(|s| {
+                s.scope == super::settings::Scope::Instance
+                    && s.kind == super::settings::SettingType::Text
+            });
+            if !holds {
+                return fail(format!(
+                    "capabilities.host_settings {key} must be an instance text setting"
+                ));
+            }
+            if let Some(Err(why)) = spec
+                .and_then(|s| s.default.as_ref()?.as_str())
+                .map(parse_hosts)
+            {
+                return fail(format!("capabilities.host_settings {key}: {why}"));
+            }
         }
         if !super::WORLDS.contains(&p.world.to_string().as_str()) {
             return fail(format!(
@@ -320,6 +465,37 @@ impl Manifest {
         }
 
         Ok(())
+    }
+
+    /// A crontab that parses, or an instance text setting to hold one.
+    fn check_task(&self, task: &Task) -> Result<(), String> {
+        use super::settings::{Scope as Level, SettingType};
+        match (&task.cron, &task.setting) {
+            (Some(cron), None) if cron.trim().is_empty() => Err("its crontab is empty".into()),
+            (Some(cron), None) => check_crontab(cron),
+            (None, Some(key)) => {
+                let spec = self
+                    .settings
+                    .iter()
+                    .find(|s| &s.key == key)
+                    .ok_or_else(|| format!("setting {key} is not among the plugin's settings"))?;
+                if spec.scope != Level::Instance || spec.kind != SettingType::Text {
+                    return Err(format!(
+                        "setting {key} must be an instance text setting to hold its crontab"
+                    ));
+                }
+                match spec.default.as_ref().and_then(|d| d.as_str()) {
+                    Some(cron) => check_crontab(cron).map_err(|e| format!("setting {key}: {e}")),
+                    None => Ok(()),
+                }
+            }
+            _ => Err("needs a crontab or a setting, not both".into()),
+        }
+    }
+
+    /// The settings that hold a task's crontab.
+    pub fn crontab_settings(&self) -> impl Iterator<Item = &str> {
+        self.tasks.iter().filter_map(|t| t.setting.as_deref())
     }
 
     /// `resource:action` must name one of this plugin's permissions.
