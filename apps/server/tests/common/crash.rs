@@ -15,11 +15,14 @@ use std::time::{Duration, Instant};
 use rustrak::config::DatabaseConfig;
 use tempfile::TempDir;
 
-/// Envelopes sent per test, `AT_ONCE` at a time with a pause between, so
-/// the digest forms batches of more than one event. The failpoint fires on
-/// its `hit`th pass, so some events are digested before the crash and some
-/// are only acknowledged.
-const ENVELOPES: usize = 32;
+/// Envelopes are sent `AT_ONCE` at a time with a pause between, so the digest
+/// forms batches of more than one event, until the server dies. The failpoint
+/// fires on its `hit`th pass, so some events are digested before the crash
+/// and some are only acknowledged. A fixed count raced the digest: on a slow
+/// runner its `hit`th batch came after the last send, and the crash landed
+/// after the run instead of inside it. `MAX_ENVELOPES` only bounds a server
+/// that never reaches its failpoint.
+const MAX_ENVELOPES: usize = 400;
 const AT_ONCE: usize = 8;
 
 /// The pass a failpoint fires on: an ingest one passes once per event, a
@@ -307,10 +310,12 @@ async fn crash_cycle(
     );
 
     let mut acked = HashSet::new();
-    for group in 0..ENVELOPES / AT_ONCE {
+    let mut sent = 0;
+    for group in 0..MAX_ENVELOPES / AT_ONCE {
         if server.child.try_wait().ok().flatten().is_some() {
             break;
         }
+        sent += AT_ONCE;
         let sends = (0..AT_ONCE).map(|i| {
             let (client, url, key) = (&client, &url, &key);
             async move {
@@ -358,8 +363,8 @@ async fn crash_cycle(
         log_tail(dir)
     );
     assert!(
-        !acked.is_empty() && acked.len() < ENVELOPES,
-        "the crash should land mid-run: {} of {ENVELOPES} acknowledged",
+        !acked.is_empty() && sent < MAX_ENVELOPES,
+        "the crash should land mid-run: {} of {sent} acknowledged",
         acked.len()
     );
     drop(server);
