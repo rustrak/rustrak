@@ -2457,6 +2457,8 @@
         "accessHint": "Ce poate face pluginul pe acest server.",
         "database": "Propria bază de date",
         "permissions": "Permisiuni adăugate",
+        "network": "Apelează",
+        "networkSetting": "gazdele din {setting}",
         "none": "Niciuna",
         "yes": "Da",
         "about": "Despre",

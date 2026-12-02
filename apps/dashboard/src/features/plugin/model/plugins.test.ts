@@ -24,6 +24,8 @@ const plugin = (over: Partial<PluginSummary>): PluginSummary => ({
   readme: { en: '' },
   database: false,
   permissions: [],
+  network: [],
+  networkSettings: [],
   allProjects: false,
   projects: [],
   ui: null,

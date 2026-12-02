@@ -9,7 +9,7 @@ import { settingsManifest } from './settings.ts';
 import type { UiManifest } from './ui-build.ts';
 
 /** The `rustrak:plugin` world this compiler and its SDK implement. */
-export const WORLD = '0.1.0';
+export const WORLD = '0.1.1';
 
 export interface PackageJson {
   name: string;
@@ -85,8 +85,18 @@ export function buildManifest({
       icon: config.icon,
     }),
   ];
-  if (config.storageMb !== undefined)
-    sections.push(table('[capabilities]', { storage_mb: config.storageMb }));
+  const entries = config.network?.allowedHosts ?? [];
+  const hosts = entries.filter((h) => typeof h === 'string');
+  const hostSettings = entries.flatMap((h) =>
+    typeof h === 'string' ? [] : [h.setting],
+  );
+  const capabilities = {
+    storage_mb: config.storageMb,
+    allowed_hosts: hosts.length ? hosts : undefined,
+    host_settings: hostSettings.length ? hostSettings : undefined,
+  };
+  if (Object.values(capabilities).some((v) => v !== undefined))
+    sections.push(table('[capabilities]', capabilities));
   for (const p of permissionsManifest(config.permissions ?? {}))
     sections.push(table('[[permissions]]', p));
   for (const s of settingsManifest(config.settings ?? {}))

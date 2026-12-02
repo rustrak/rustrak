@@ -19,8 +19,8 @@ use crate::routes::dashboard::Dashboard;
 use crate::routes::metrics::MetricsEndpoint;
 use crate::scheduler::engine::Scheduler;
 use crate::scheduler::jobs::{
-    AutoResolveJob, MonitorSweepJob, PayloadDictionaryJob, SessionPurgeJob, StorageCleanupJob,
-    UptimeCheckJob,
+    AutoResolveJob, MonitorSweepJob, PayloadDictionaryJob, PluginTasksJob, SessionPurgeJob,
+    StorageCleanupJob, UptimeCheckJob,
 };
 use crate::services::oauth::{ClientMetadataSource, HttpClientMetadata};
 use crate::services::sourcemap::{DbSourceMapProvider, SourceMapProvider};
@@ -275,6 +275,7 @@ impl AppState {
         let scheduler = Arc::new(Scheduler::new(vec![
             Arc::new(MonitorSweepJob::new(self.processors.clone().into_inner())),
             Arc::new(UptimeCheckJob::new(self.processors.clone().into_inner())),
+            Arc::new(PluginTasksJob::new(self.plugins.clone().into_inner())),
             Arc::new(SessionPurgeJob),
             Arc::new(PayloadDictionaryJob),
             Arc::new(AutoResolveJob),
@@ -296,6 +297,28 @@ impl AppState {
                         if let Err(e) = scheduler.tick(&pool, chrono::Utc::now()).await {
                             log::error!("Scheduler tick failed: {:?}", e);
                         }
+                    }
+                }
+            }
+        });
+
+        // Plugins' queued jobs: run as soon as one is queued, and polled for
+        // the ones delayed or waiting to be tried again.
+        supervise("plugin jobs", {
+            let pool = pool.clone();
+            let plugins = self.plugins.clone().into_inner();
+            move || {
+                let pool = pool.clone();
+                let plugins = Arc::clone(&plugins);
+                async move {
+                    loop {
+                        match plugins.run_jobs(&pool, chrono::Utc::now()).await {
+                            // Some ran: more may have come due meanwhile.
+                            Ok(n) if n > 0 => continue,
+                            Ok(_) => {}
+                            Err(e) => log::error!("Plugin jobs failed: {e:?}"),
+                        }
+                        plugins.wait_for_jobs(Duration::from_secs(5)).await;
                     }
                 }
             }

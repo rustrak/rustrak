@@ -98,6 +98,15 @@ export interface PluginConfig<
   /** Quota of the plugin's own database, in MB. Defaults to 512. */
   storageMb?: number;
   /**
+   * The hosts `ctx.fetch` may call: `api.github.com`, `*.example.com` (its
+   * subdomains) or `*` (any), and `{ setting: 'key' }`, an instance text
+   * setting where the admin adds their own. Shown on the plugin's page.
+   * None: the plugin has no network.
+   */
+  network?: {
+    allowedHosts: readonly (string | { setting: keyof S & string })[];
+  };
+  /**
    * What the admin can change, drawn by Rustrak as the plugin's settings
    * form. Labelled by `settings.<key>.label` (and `.description`) in
    * src/messages/; read with `Settings::get(ctx)` in Rust and

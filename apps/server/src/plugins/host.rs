@@ -11,18 +11,21 @@
 
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, OnceLock, RwLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 use semver::Version;
 use sqlx::types::Json;
 use tokio::sync::Semaphore;
+use tokio::task::JoinHandle;
 
 use super::manifest::{Manifest, PermissionSpec, UiPage, UiWidget};
 use super::package::Package;
-use super::runtime::{CallError, Loaded, Request, Response, Runtime, SettingsSource};
+use super::runtime::{
+    CallError, JobSink, Loaded, NewJob, Request, Response, Runtime, SettingsSource,
+};
 use super::settings;
 use super::store::PluginDb;
 use crate::db::DbPool;
@@ -56,6 +59,29 @@ const QUEUE_WAIT: Duration = Duration::from_secs(5);
 /// Turns on the pool, across every plugin: one per thread, so no call waits
 /// in the pool's own queue, past `QUEUE_WAIT`.
 static CALLS: Semaphore = Semaphore::const_new(CALL_THREADS);
+
+/// How long one run of a scheduled task or a job may take, its queries
+/// included.
+const BACKGROUND_BUDGET: Duration = Duration::from_secs(30);
+
+/// How long a run that holds `BACKGROUND` waits for a turn on the pool.
+const BACKGROUND_QUEUE_WAIT: Duration = Duration::from_secs(60);
+
+/// Scheduled tasks and jobs run one at a time, across every plugin, so they
+/// never hold more than one of the pool's threads: routes keep the rest.
+static BACKGROUND: Semaphore = Semaphore::const_new(1);
+
+/// The largest payload a job is queued with.
+const MAX_JOB_PAYLOAD: usize = 64 * 1024;
+/// Jobs one plugin may have queued at once: a plugin that queues faster
+/// than its jobs run is refused, not left to fill Rustrak's database.
+const MAX_QUEUED_JOBS: i64 = 10_000;
+/// The longest a job may be delayed.
+const MAX_JOB_DELAY: u32 = 30 * 86_400;
+/// Runs of one job before it is dropped.
+const MAX_JOB_ATTEMPTS: i32 = 3;
+/// Due jobs read at once.
+const JOB_BATCH: i64 = 100;
 
 /// Runs `call` on the pool once one of `turns` frees up within `wait`, and
 /// holds it until `call` returns. The call runs inside the caller's runtime,
@@ -211,6 +237,10 @@ pub struct PluginSummary {
     pub database: bool,
     /// The permissions it adds to roles.
     pub permissions: Vec<PermissionSpec>,
+    /// The hosts it may call (`*.domain` and `*` included); none, no network.
+    pub network: Vec<String>,
+    /// Its settings where the admin adds hosts it may call.
+    pub network_settings: Vec<String>,
     /// Active in every project, those created later included.
     pub all_projects: bool,
     /// Projects it was turned on in one by one.
@@ -252,6 +282,12 @@ pub struct PluginHost {
     /// its read to its cache update, so two never interleave.
     // One global lock, per-plugin locks if it ever matters.
     writes: tokio::sync::Mutex<()>,
+    /// Scheduled tasks started and not finished, as `<plugin>/<task>`: one
+    /// process, so this keeps a task from overlapping itself.
+    running_tasks: Arc<Mutex<HashSet<String>>>,
+    /// Woken when a job is queued, so the worker runs it without waiting
+    /// for its next poll.
+    jobs_queued: Arc<tokio::sync::Notify>,
 }
 
 impl PluginHost {
@@ -263,6 +299,8 @@ impl PluginHost {
             host_version: super::host_version(),
             installed: RwLock::default(),
             writes: tokio::sync::Mutex::default(),
+            running_tasks: Arc::default(),
+            jobs_queued: Arc::default(),
         }
     }
 
@@ -341,8 +379,26 @@ impl PluginHost {
     }
 
     /// Reads a prepared plugin's settings and makes it answer.
-    async fn activate(&self, pool: &DbPool, installed: Installed) -> AppResult<Arc<Installed>> {
+    async fn activate(&self, pool: &DbPool, mut installed: Installed) -> AppResult<Arc<Installed>> {
         let id = installed.manifest.plugin.id.clone();
+        let jobs = installed
+            .manifest
+            .jobs
+            .iter()
+            .map(|j| j.name.clone())
+            .collect();
+        installed.loaded.set_jobs(job_sink(
+            pool.clone(),
+            id.clone(),
+            jobs,
+            self.jobs_queued.clone(),
+        ));
+        let network = &installed.manifest.capabilities;
+        if network.network() {
+            let source =
+                super::fetch::source(network.allowed_hosts.clone(), network.host_settings.clone());
+            installed.loaded.set_fetch(source);
+        }
         *installed.stored.write().expect("settings lock") = load_settings(pool, &id).await?;
         let installed = Arc::new(installed);
         self.installed
@@ -438,6 +494,8 @@ impl PluginHost {
                     messages: installed.messages.clone(),
                     database: manifest.capabilities.sql,
                     permissions: manifest.permissions.clone(),
+                    network: manifest.capabilities.allowed_hosts.clone(),
+                    network_settings: manifest.capabilities.host_settings.clone(),
                     all_projects,
                     projects: picked
                         .iter()
@@ -523,6 +581,11 @@ impl PluginHost {
             return Err(not_found(id));
         }
         sqlx::query("DELETE FROM plugin_projects WHERE plugin_id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        // Its queued work goes with it: a reinstall starts from its data.
+        sqlx::query("DELETE FROM plugin_jobs WHERE plugin_id = $1")
             .bind(id)
             .execute(&mut *tx)
             .await?;
@@ -770,17 +833,41 @@ impl PluginHost {
                 Some(p) => stored.projects.get(&p).cloned().unwrap_or_default(),
             }
         };
-        settings::apply(&plugin.manifest.settings, level, &mut values, patch).map_err(
-            |errors| {
-                let (field, why) = &errors[0];
-                AppError::Validation(format!("{field} {why}")).with_fields(
-                    errors
-                        .iter()
-                        .map(|(f, _)| FieldError::new(f.clone(), FieldErrorCode::Invalid))
-                        .collect(),
-                )
-            },
-        )?;
+        let mut invalid: Vec<(String, String)> = plugin
+            .manifest
+            .crontab_settings()
+            .filter_map(|key| {
+                let cron = patch.get(key)?.as_str()?;
+                let why = super::manifest::check_crontab(cron).err()?;
+                Some((key.to_string(), format!("is not a crontab: {why}")))
+            })
+            .collect();
+        invalid.extend(
+            plugin
+                .manifest
+                .capabilities
+                .host_settings
+                .iter()
+                .filter_map(|key| {
+                    let hosts = patch.get(key)?.as_str()?;
+                    let why = super::manifest::parse_hosts(hosts).err()?;
+                    Some((key.clone(), why))
+                }),
+        );
+        let applied = if invalid.is_empty() {
+            settings::apply(&plugin.manifest.settings, level, &mut values, patch)
+        } else {
+            Err(invalid)
+        };
+        applied.map_err(|errors| {
+            let (field, why) = &errors[0];
+            AppError::Validation(format!("{field} {why}")).with_fields(
+                errors
+                    .iter()
+                    .map(|(f, _)| FieldError::new(f.clone(), FieldErrorCode::Invalid))
+                    .collect(),
+            )
+        })?;
         match project {
             None => {
                 let done = sqlx::query("UPDATE plugins SET settings = $1 WHERE id = $2")
@@ -861,6 +948,246 @@ impl PluginHost {
         }
         result
     }
+}
+
+impl PluginHost {
+    /// Starts every installed plugin's task whose crontab (UTC) names
+    /// `slot`, a whole minute, unless its last run is still going. Each runs
+    /// in its own Tokio task; a failure is logged. Returns them by
+    /// `<plugin>/<task>`: the scheduler drops the handles, tests await them.
+    pub fn run_due_tasks(
+        &self,
+        slot: chrono::DateTime<chrono::Utc>,
+    ) -> Vec<(String, JoinHandle<()>)> {
+        // No runtime yet: no plugin was ever loaded.
+        let Some(runtime) = self.runtime.get() else {
+            return Vec::new();
+        };
+        let plugins: Vec<_> = self
+            .installed
+            .read()
+            .expect("plugins lock")
+            .values()
+            .cloned()
+            .collect();
+        let previous_minute = slot - chrono::Duration::minutes(1);
+        let mut started = Vec::new();
+        for plugin in plugins {
+            let resolved = plugin.settings(None);
+            for task in &plugin.manifest.tasks {
+                // Written in the code, or read from its setting now, so a
+                // change applies from the next minute.
+                let cron = task.cron.as_deref().or_else(|| {
+                    resolved
+                        .get(task.setting.as_deref()?)
+                        .and_then(Value::as_str)
+                });
+                let Some(schedule) = cron.and_then(super::manifest::crontab) else {
+                    continue;
+                };
+                if schedule.next_after(previous_minute, chrono_tz::UTC) != slot {
+                    continue;
+                }
+                let key = format!("{}/{}", plugin.manifest.plugin.id, task.name);
+                if !lock(&self.running_tasks).insert(key.clone()) {
+                    continue;
+                }
+                let running = RunningTask(self.running_tasks.clone(), key.clone());
+                let (runtime, plugin, name) = (runtime.clone(), plugin.clone(), task.name.clone());
+                let run = tokio::spawn(async move {
+                    let _running = running;
+                    let id = plugin.manifest.plugin.id.clone();
+                    let outcome = run_task(runtime, plugin, name.clone(), slot.timestamp()).await;
+                    let failure = match outcome {
+                        Ok(Ok(Ok(()))) => return,
+                        Ok(Ok(Err(reason))) => reason,
+                        Ok(Err(e)) => e.to_string(),
+                        Err(e) => e.to_string(),
+                    };
+                    log::warn!(target: "rustrak::plugin", "[{id}] task {name} failed: {failure}");
+                });
+                started.push((key, run));
+            }
+        }
+        started
+    }
+}
+
+impl PluginHost {
+    /// Runs the queued jobs due at `now`, one after another, oldest first,
+    /// up to a batch: the number run. A job that succeeds is deleted; one
+    /// that fails is tried again later, and dropped after its last attempt.
+    /// A job whose run is cut short by a restart runs again: at least once.
+    pub async fn run_jobs(
+        &self,
+        pool: &DbPool,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<usize> {
+        let due: Vec<(i64, String, String, String, Option<i32>, i32)> = sqlx::query_as(
+            "SELECT id, plugin_id, name, payload, project_id, attempts FROM plugin_jobs \
+             WHERE run_at <= $1 ORDER BY run_at, id LIMIT $2",
+        )
+        .bind(now.timestamp())
+        .bind(JOB_BATCH)
+        .fetch_all(pool)
+        .await?;
+        let mut ran = 0;
+        for (id, plugin_id, name, payload, project, attempts) in due {
+            let Some(plugin) = self.get(&plugin_id) else {
+                // Its plugin is not loaded (it failed to at boot): later.
+                sqlx::query("UPDATE plugin_jobs SET run_at = $2 WHERE id = $1")
+                    .bind(id)
+                    .bind(now.timestamp() + 60)
+                    .execute(pool)
+                    .await?;
+                continue;
+            };
+            ran += 1;
+            let job = NewJob {
+                name,
+                payload,
+                delay_seconds: 0,
+                project: project.and_then(|p| u64::try_from(p).ok()),
+            };
+            let runtime = self.runtime()?;
+            let call = plugin.clone();
+            let settings = settings_source(plugin.clone());
+            let name = job.name.clone();
+            let outcome = background(move || {
+                runtime.run_job(&call.loaded, &job, BACKGROUND_BUDGET, settings)
+            })
+            .await;
+            let failure = match outcome {
+                Ok(Ok(Ok(()))) => None,
+                Ok(Ok(Err(reason))) => Some(reason),
+                Ok(Err(e)) => Some(e.to_string()),
+                Err(e) => Some(e.to_string()),
+            };
+            let attempts = attempts + 1;
+            match failure {
+                Some(why) if attempts < MAX_JOB_ATTEMPTS => {
+                    log::warn!(target: "rustrak::plugin", "[{plugin_id}] job {name} failed, attempt {attempts} of {MAX_JOB_ATTEMPTS}: {why}");
+                    // One minute, then four: room for whatever it needs to recover.
+                    let wait = 60 * 4_i64.pow(attempts as u32 - 1);
+                    sqlx::query("UPDATE plugin_jobs SET attempts = $2, run_at = $3 WHERE id = $1")
+                        .bind(id)
+                        .bind(attempts)
+                        .bind(now.timestamp() + wait)
+                        .execute(pool)
+                        .await?;
+                    continue;
+                }
+                Some(why) => {
+                    log::error!(target: "rustrak::plugin", "[{plugin_id}] job {name} dropped after {attempts} attempts: {why}")
+                }
+                None => {}
+            }
+            sqlx::query("DELETE FROM plugin_jobs WHERE id = $1")
+                .bind(id)
+                .execute(pool)
+                .await?;
+        }
+        Ok(ran)
+    }
+
+    /// Returns once a job is queued, or after `max`: the worker's wait.
+    pub async fn wait_for_jobs(&self, max: Duration) {
+        let _ = tokio::time::timeout(max, self.jobs_queued.notified()).await;
+    }
+}
+
+/// Where a plugin's `jobs.enqueue` goes: checked here, then stored in
+/// `plugin_jobs` before the call goes on, so a queued job survives a
+/// restart. Runs on the call's thread, in the caller's runtime.
+fn job_sink(
+    pool: DbPool,
+    plugin: String,
+    jobs: HashSet<String>,
+    queued: Arc<tokio::sync::Notify>,
+) -> JobSink {
+    Arc::new(move |job: NewJob| {
+        if !jobs.contains(&job.name) {
+            return Err(format!("no job {}", job.name));
+        }
+        if job.payload.len() > MAX_JOB_PAYLOAD {
+            return Err(format!(
+                "a job's payload is at most {} KB",
+                MAX_JOB_PAYLOAD / 1024
+            ));
+        }
+        if job.delay_seconds > MAX_JOB_DELAY {
+            return Err("a job is delayed 30 days at most".into());
+        }
+        let run_at = chrono::Utc::now().timestamp() + i64::from(job.delay_seconds);
+        let project = job.project.and_then(|p| i32::try_from(p).ok());
+        let stored = tokio::runtime::Handle::current().block_on(
+            sqlx::query(
+                "INSERT INTO plugin_jobs (plugin_id, name, payload, project_id, run_at) \
+                 SELECT $1, $2, $3, $4, $5 \
+                 WHERE (SELECT count(*) FROM plugin_jobs WHERE plugin_id = $1) < $6",
+            )
+            .bind(&plugin)
+            .bind(&job.name)
+            .bind(&job.payload)
+            .bind(project)
+            .bind(run_at)
+            .bind(MAX_QUEUED_JOBS)
+            .execute(&pool),
+        );
+        match stored {
+            Ok(done) if done.rows_affected() == 0 => Err(format!(
+                "the job queue is full: {MAX_QUEUED_JOBS} jobs are waiting"
+            )),
+            Ok(_) => {
+                queued.notify_one();
+                Ok(())
+            }
+            Err(e) => Err(format!("queueing job {}: {e}", job.name)),
+        }
+    })
+}
+
+/// Runs `call` with the background turn, then one on the pool.
+async fn background<R: Send + 'static>(call: impl FnOnce() -> R + Send + 'static) -> AppResult<R> {
+    let _turn = BACKGROUND
+        .acquire()
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    run_call(&CALLS, BACKGROUND_QUEUE_WAIT, call).await
+}
+
+/// One run of a task, once it has the background turn and one on the pool.
+async fn run_task(
+    runtime: Arc<Runtime>,
+    plugin: Arc<Installed>,
+    name: String,
+    scheduled_at: i64,
+) -> AppResult<Result<Result<(), String>, CallError>> {
+    let settings = settings_source(plugin.clone());
+    background(move || {
+        runtime.run_task(
+            &plugin.loaded,
+            &name,
+            scheduled_at,
+            BACKGROUND_BUDGET,
+            settings,
+        )
+    })
+    .await
+}
+
+/// Takes a task out of the running set however its run ends.
+struct RunningTask(Arc<Mutex<HashSet<String>>>, String);
+
+impl Drop for RunningTask {
+    fn drop(&mut self) {
+        lock(&self.0).remove(&self.1);
+    }
+}
+
+/// The set is plain data; a panic while it was held leaves nothing torn.
+fn lock(set: &Mutex<HashSet<String>>) -> std::sync::MutexGuard<'_, HashSet<String>> {
+    set.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Runs filesystem work on the blocking pool.

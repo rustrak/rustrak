@@ -2062,6 +2062,14 @@ export type PluginSummary = {
     };
     name: string;
     /**
+     * The hosts it may call (`*.domain` and `*` included); none, no network.
+     */
+    network: Array<string>;
+    /**
+     * Its settings where the admin adds hosts it may call.
+     */
+    networkSettings: Array<string>;
+    /**
      * The permissions it adds to roles.
      */
     permissions: Array<PermissionSpec>;
