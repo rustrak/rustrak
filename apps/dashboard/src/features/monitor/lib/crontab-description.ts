@@ -1,6 +1,7 @@
 import cronstrue from 'cronstrue';
 import 'cronstrue/locales/es';
 import 'cronstrue/locales/fr';
+import 'cronstrue/locales/ko';
 import 'cronstrue/locales/ro';
 import 'cronstrue/locales/zh_CN';
 
