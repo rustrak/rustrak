@@ -124,9 +124,10 @@ pub struct AgentTraceFilters {
     /// Only traces with a failing AI span.
     pub errors: bool,
     pub sort: AgentTraceSort,
+    pub order: crate::pagination::SortOrder,
 }
 
-/// How the agent traces are ranked; every ranking but newest is largest first.
+/// How the agent traces are ranked.
 #[derive(Debug, Default, Clone, Copy, serde::Deserialize, PartialEq, Eq, schemars::JsonSchema)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -142,14 +143,14 @@ pub enum AgentTraceSort {
 }
 
 impl AgentTraceSort {
-    fn order_by(self) -> &'static str {
+    fn column(self) -> &'static str {
         match self {
-            Self::Newest => "started_at DESC",
-            Self::Duration => "longest DESC",
-            Self::Tokens => "total_tokens DESC",
-            Self::LlmCalls => "llm_call_count DESC",
-            Self::ToolCalls => "tool_call_count DESC",
-            Self::Errors => "error_count DESC",
+            Self::Newest => "started_at",
+            Self::Duration => "longest",
+            Self::Tokens => "total_tokens",
+            Self::LlmCalls => "llm_call_count",
+            Self::ToolCalls => "tool_call_count",
+            Self::Errors => "error_count",
         }
     }
 }
@@ -1008,7 +1009,7 @@ impl SpanService {
             .bind(trace.errors)
             .fetch_one(pool)
             .await?;
-        let order_by = trace.sort.order_by();
+        let order_by = format!("{} {}", trace.sort.column(), trace.order);
 
         // total_tokens excludes operation_type='agent' rows: an 'agent' span
         // represents orchestration, not token consumption — its own

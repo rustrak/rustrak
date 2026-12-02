@@ -1517,7 +1517,9 @@
     "spanCount": "{count} 件のスパン",
     "table": {
       "most": "大きい順",
+      "least": "小さい順",
       "newest": "新しい順",
+      "oldest": "古い順",
       "empty": "これらのフィルターに一致するトレースはありません"
     },
     "trace": {
@@ -2944,7 +2946,8 @@
       "lastSeen": "最終確認"
     },
     "table": {
-      "most": "多い順"
+      "most": "多い順",
+      "least": "少ない順"
     },
     "detail": {
       "figures": "指標",

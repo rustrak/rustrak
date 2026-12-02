@@ -1517,7 +1517,9 @@
     "spanCount": "{count, plural, one {# span} few {# span-uri} other {# de span-uri}}",
     "table": {
       "most": "Cel mai mare întâi",
+      "least": "Cel mai mic întâi",
       "newest": "Cele mai noi întâi",
+      "oldest": "Cele mai vechi întâi",
       "empty": "Niciun trace nu corespunde acestor filtre"
     },
     "trace": {
@@ -2944,7 +2946,8 @@
       "lastSeen": "Ultima dată"
     },
     "table": {
-      "most": "Cele mai mari întâi"
+      "most": "Cele mai mari întâi",
+      "least": "Cele mai mici întâi"
     },
     "detail": {
       "figures": "Cifre",

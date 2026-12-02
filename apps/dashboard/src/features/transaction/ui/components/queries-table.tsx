@@ -46,11 +46,13 @@ export function QueriesTable({
   environments: string[];
 }) {
   const t = useTranslations('performance.queries');
+  const tTable = useTranslations('performance.table');
   const format = useStableFormatter();
   const duration = useDuration();
 
   const columns = useMemo(() => {
     const figure = { align: 'end' as const };
+    const ranked = { asc: tTable('least'), desc: tTable('most') };
     return column.columns([
       column.accessor('shape', {
         id: 'query',
@@ -87,7 +89,7 @@ export function QueriesTable({
             </span>
           </span>
         ),
-        meta: { label: t('columns.timeSpent'), width: 168 },
+        meta: { label: t('columns.timeSpent'), width: 168, sortLabels: ranked },
       }),
       column.accessor('count', {
         id: 'count',
@@ -98,7 +100,13 @@ export function QueriesTable({
             {format.number(getValue(), 'compact')}
           </span>
         ),
-        meta: { label: t('columns.runs'), width: 120, mobile: true, ...figure },
+        meta: {
+          label: t('columns.runs'),
+          width: 120,
+          mobile: true,
+          sortLabels: ranked,
+          ...figure,
+        },
       }),
       column.accessor('avg_ms', {
         id: 'avg',
@@ -109,7 +117,13 @@ export function QueriesTable({
             {duration(getValue())}
           </span>
         ),
-        meta: { label: t('columns.avg'), width: 92, mobile: true, ...figure },
+        meta: {
+          label: t('columns.avg'),
+          width: 92,
+          mobile: true,
+          sortLabels: ranked,
+          ...figure,
+        },
       }),
       column.accessor('max_ms', {
         id: 'max',
@@ -120,7 +134,12 @@ export function QueriesTable({
             {duration(getValue())}
           </span>
         ),
-        meta: { label: t('columns.max'), width: 104, ...figure },
+        meta: {
+          label: t('columns.max'),
+          width: 104,
+          sortLabels: ranked,
+          ...figure,
+        },
       }),
       column.accessor('total_ms', {
         id: 'total',
@@ -134,7 +153,7 @@ export function QueriesTable({
         meta: { label: t('columns.total'), width: 136, ...figure },
       }),
     ]);
-  }, [t, format, duration]);
+  }, [t, tTable, format, duration]);
 
   const fields = useMemo<QueryField[]>(
     () => [

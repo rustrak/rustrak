@@ -7241,9 +7241,14 @@ export type AgentsTracesData = {
          */
         errors?: boolean;
         /**
-         * How the agent traces are ranked; every ranking but newest is largest first.
+         * How the agent traces are ranked.
          */
         sort?: 'newest' | 'duration' | 'tokens' | 'llm_calls' | 'tool_calls' | 'errors';
+        /**
+         * Largest or newest first (`desc`, the default), or smallest or oldest
+         * first (`asc`).
+         */
+        order?: SortOrder;
     };
     url: '/api/projects/{project_id}/agents/traces';
 };
@@ -10653,6 +10658,10 @@ export type TransactionsListQueriesData = {
          * How the queries are ranked.
          */
         sort?: 'time_spent' | 'count' | 'avg' | 'max';
+        /**
+         * Largest first (`desc`, the default) or smallest first (`asc`).
+         */
+        order?: SortOrder;
     };
     url: '/api/projects/{project_id}/transactions/queries';
 };
@@ -10805,6 +10814,10 @@ export type TransactionsGetStatsData = {
          * How the endpoints are ranked.
          */
         sort?: 'time_spent' | 'count' | 'avg' | 'failure_rate';
+        /**
+         * Largest first (`desc`, the default) or smallest first (`asc`).
+         */
+        order?: SortOrder;
         /**
          * Which transactions a read counts: all of them, the web requests a
          * server answers, or the background jobs a worker runs.

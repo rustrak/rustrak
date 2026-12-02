@@ -1517,7 +1517,9 @@
     "spanCount": "{count} 个 span",
     "table": {
       "most": "从大到小",
+      "least": "从小到大",
       "newest": "最新在前",
+      "oldest": "最早在前",
       "empty": "没有符合这些筛选条件的追踪"
     },
     "trace": {
@@ -2944,7 +2946,8 @@
       "lastSeen": "最近"
     },
     "table": {
-      "most": "从大到小"
+      "most": "从大到小",
+      "least": "从小到大"
     },
     "detail": {
       "figures": "指标",

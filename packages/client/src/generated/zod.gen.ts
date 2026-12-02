@@ -3979,7 +3979,8 @@ export const zAgentsTracesQuery = z.object({
         'llm_calls',
         'tool_calls',
         'errors'
-    ]))
+    ])),
+    order: z.optional(zSortOrder)
 });
 
 /**
@@ -5093,7 +5094,8 @@ export const zTransactionsListQueriesQuery = z.object({
         'count',
         'avg',
         'max'
-    ]))
+    ])),
+    order: z.optional(zSortOrder)
 });
 
 /**
@@ -5146,6 +5148,7 @@ export const zTransactionsGetStatsQuery = z.object({
         'avg',
         'failure_rate'
     ])),
+    order: z.optional(zSortOrder),
     kind: z.optional(z.enum([
         'all',
         'web',

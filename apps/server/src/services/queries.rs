@@ -23,6 +23,7 @@ pub struct QueriesFilter {
     /// Keeps the queries whose shape contains it, ignoring case.
     pub query: Option<String>,
     pub sort: QuerySort,
+    pub order: crate::pagination::SortOrder,
 }
 
 impl QueriesFilter {
@@ -115,9 +116,10 @@ fn list_sql(filter: &QueriesFilter) -> String {
     format!(
         "SELECT g.query_group, q.shape, g.cnt, g.total, g.avg, g.slowest, \
                 COUNT(*) OVER () AS groups, SUM(g.total) OVER () AS time \
-         {} ORDER BY {} DESC, g.query_group ASC LIMIT $6 OFFSET $7",
+         {} ORDER BY {} {}, g.query_group ASC LIMIT $6 OFFSET $7",
         grouped_sql(filter),
-        filter.sort.column()
+        filter.sort.column(),
+        filter.order
     )
 }
 
@@ -326,6 +328,7 @@ mod tests {
             period_hours: 24,
             query: None,
             sort: QuerySort::default(),
+            order: Default::default(),
         };
         let sql = format!("EXPLAIN QUERY PLAN {}", list_sql(&filter));
         let rows: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql))
@@ -426,6 +429,7 @@ mod tests {
                 period_hours: 24,
                 query: None,
                 sort: QuerySort::default(),
+                order: Default::default(),
             };
             let (rows, _) = QueryService::list(&pool, 1, 1, 20, &filter).await.unwrap();
             let shapes: Vec<_> = rows.into_iter().map(|r| r.shape).collect();

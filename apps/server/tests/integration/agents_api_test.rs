@@ -551,6 +551,18 @@ async fn test_agent_traces_filter_and_sort() {
         ("sort=tokens", vec!["staging-trace", "agent-trace"]),
         ("sort=duration", vec!["staging-trace", "agent-trace"]),
         ("sort=errors", vec!["staging-trace", "agent-trace"]),
+        (
+            "sort=tokens&order=asc",
+            vec!["agent-trace", "staging-trace"],
+        ),
+        (
+            "sort=duration&order=asc",
+            vec!["agent-trace", "staging-trace"],
+        ),
+        (
+            "sort=errors&order=asc",
+            vec!["agent-trace", "staging-trace"],
+        ),
     ] {
         let req = test::TestRequest::get()
             .uri(&format!("/api/projects/{project_id}/agents/traces?{query}"))

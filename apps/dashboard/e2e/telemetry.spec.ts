@@ -204,6 +204,12 @@ test('the Queries tab ranks by the slowest run when asked', async ({
   await page.goto(`/projects/${project.id}/performance?view=queries`);
   await expect(first).toContainText('FROM carts');
 
+  // The other way round: the least time in all first.
+  await page.getByRole('button', { name: /Time spent/ }).click();
+  await page.getByRole('button', { name: /Least first/ }).click();
+  await expect(first).toContainText('FROM orders');
+  await expect(page).toHaveURL(/sort=time_spent(&|$)/);
+
   await page.goto(`/projects/${project.id}/performance?view=queries&sort=-max`);
   await expect(first).toContainText('FROM orders');
 });
