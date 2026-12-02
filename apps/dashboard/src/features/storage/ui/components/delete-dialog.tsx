@@ -22,7 +22,6 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { storageMutations } from '@/features/storage/api/mutations';
 import { storageQueries } from '@/features/storage/api/queries';
 import {
@@ -36,6 +35,7 @@ import {
   removedParts,
 } from '@/features/storage/model/retention';
 import { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { formatBytes } from '@/shared/lib/utils';
 import { ImpactLine } from './impact-line';
 import { PluginsLoadFailed } from './storage-plugins';

@@ -1,7 +1,8 @@
 import type { AlertHistory, AlertHistoryDay } from '@rustrak/client';
 import { BarsChart, cn, Tag, type TagTone, Text } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { ProviderIcon } from './provider-icon';
 

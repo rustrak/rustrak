@@ -1,6 +1,6 @@
 import { Wordmark } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 
 /**

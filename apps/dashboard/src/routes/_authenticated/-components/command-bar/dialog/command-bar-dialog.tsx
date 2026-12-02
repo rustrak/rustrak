@@ -2,7 +2,7 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { Dialog, Kbd, SearchIcon, useMobileBreakpoint } from '@rustrak/ui';
 import { Command as CommandPrimitive } from 'cmdk';
 import { useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useRouter } from '@/shared/ui/hooks/use-router';
 import { filterCommand } from '../command-score';

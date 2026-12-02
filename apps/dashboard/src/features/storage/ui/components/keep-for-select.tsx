@@ -1,6 +1,6 @@
 import { Select, SelectItem } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import { presetsWith } from '@/features/storage/model/retention';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 const FOREVER = 'forever';
 

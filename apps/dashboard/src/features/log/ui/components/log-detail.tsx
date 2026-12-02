@@ -11,9 +11,10 @@ import {
   Tooltip,
 } from '@rustrak/ui';
 import { type ReactNode, useState } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { attributeGroups } from '@/features/log/model/log-view';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 
 /**

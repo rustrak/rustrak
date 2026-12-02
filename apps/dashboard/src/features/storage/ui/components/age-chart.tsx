@@ -10,12 +10,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { useTranslations } from 'use-intl';
 import {
   type AgeBucket,
   KINDS,
   type Kind,
 } from '@/features/storage/model/retention';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { formatBytes } from '@/shared/lib/utils';
 
 /** Fixed categorical slots, in order: the colour follows the kind. */

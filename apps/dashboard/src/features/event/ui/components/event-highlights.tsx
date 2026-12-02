@@ -1,5 +1,5 @@
 import type { EventDetailResponse } from '@rustrak/client';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 
 interface EventHighlightsProps {

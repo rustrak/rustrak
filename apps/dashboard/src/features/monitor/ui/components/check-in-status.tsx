@@ -1,6 +1,6 @@
 import type { CheckInStatus } from '@rustrak/client';
-import { useTranslations } from 'use-intl';
 import { checkInFill } from '@/features/monitor/lib/check-in-fill';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 
 /** A status dot and its name, never the colour alone. */

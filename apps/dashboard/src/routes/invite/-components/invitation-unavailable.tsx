@@ -1,5 +1,5 @@
 import { Button } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { ErrorScreen } from '@/shared/ui/components/error-screen';
 import { Link } from '@/shared/ui/components/link';
 

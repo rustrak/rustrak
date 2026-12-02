@@ -5,8 +5,8 @@ import {
   MailIcon,
   MemberIcon,
 } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import type { Feedback } from '@/features/event/lib/feedback';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { isInlineImage } from '@/shared/lib/utils';
 import { Link } from '@/shared/ui/components/link';
 

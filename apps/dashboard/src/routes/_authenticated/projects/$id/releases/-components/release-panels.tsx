@@ -21,7 +21,7 @@ import {
 } from '@rustrak/ui';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { IssueRow } from '@/features/issue/ui/components/issue-row';
 import { splitVersion } from '@/features/release/model/session-health';
 import {
@@ -30,6 +30,7 @@ import {
 } from '@/features/release/ui/components/release-figures';
 import type { ApiError } from '@/shared/api/query';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { DetailHeader } from '@/shared/ui/components/detail-layout';
 import { Link } from '@/shared/ui/components/link';
 import { QueryState } from '@/shared/ui/components/query-state';

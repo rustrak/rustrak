@@ -1,6 +1,6 @@
 import { ArrowRightIcon, CloseIcon, TrendUpIcon, Wordmark } from '@rustrak/ui';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import type { UpdateInfo } from '@/shared/lib/version';
 
 const DISMISSED_KEY = 'rustrak:update-dismissed';

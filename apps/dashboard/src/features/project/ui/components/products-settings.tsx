@@ -20,7 +20,6 @@ import {
 } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { projectMutations } from '@/features/project/api/mutations';
 import {
   keepsProduct,
@@ -28,6 +27,7 @@ import {
   orderedProducts,
   PRODUCTS,
 } from '@/features/project/model/products';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
 const ICONS: Record<Product, IconComponent> = {

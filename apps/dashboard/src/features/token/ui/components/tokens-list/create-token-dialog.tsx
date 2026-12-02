@@ -20,8 +20,8 @@ import {
   SelectItem,
 } from '@rustrak/ui';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { tokenExpiry } from '@/features/token/model/expiry';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { grantable, splitPermissions } from '@/shared/lib/permission-matrix';
 import { PermissionEditor } from '@/shared/ui/components/permission-editor';
 import {

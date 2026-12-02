@@ -18,12 +18,12 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { githubMutations } from '@/features/github/api/mutations';
 import { unreachableFromGitHub } from '@/features/github/lib/webhook-url';
 import { IssueTemplateFields } from '@/features/github/ui/components/issue-template-fields';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import { cn } from '@/shared/lib/utils';
 import { revalidateLogic, useAppForm } from '@/shared/ui/components/app-form';

@@ -8,9 +8,10 @@ import {
   NetworkIcon,
   StorageIcon,
 } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import type { GroupedBreadcrumb } from '@/features/event/lib/breadcrumbs';
 import { levelText } from '@/shared/config/levels';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 
 /** Pick a timeline icon from the crumb category/type. */

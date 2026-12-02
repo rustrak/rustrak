@@ -1,4 +1,4 @@
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 interface EventContextProps {
   contexts?: Record<string, Record<string, unknown>>;

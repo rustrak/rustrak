@@ -10,7 +10,7 @@ import {
   TestIcon,
 } from '@rustrak/ui';
 import { type ReactNode, useId } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   fieldErrorText,
   useFieldContext,

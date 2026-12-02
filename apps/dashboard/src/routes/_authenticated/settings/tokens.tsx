@@ -6,11 +6,11 @@ import {
 } from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
 import { tokenQueries } from '@/features/token/api/queries';
 import { TokensList } from '@/features/token/ui/components/tokens-list/tokens-list';
 import { accessQueries } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { editorCatalog } from '@/shared/lib/permission-matrix';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';

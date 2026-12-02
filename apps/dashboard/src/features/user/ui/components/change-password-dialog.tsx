@@ -9,9 +9,9 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { userMutations } from '@/features/user/api/mutations';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import { revalidateLogic, useAppForm } from '@/shared/ui/components/app-form';
 

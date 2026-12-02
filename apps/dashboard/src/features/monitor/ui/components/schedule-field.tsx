@@ -9,7 +9,7 @@ import {
   SelectItem,
 } from '@rustrak/ui';
 import { useId, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 const UNITS: readonly IntervalUnit[] = [
   'minute',

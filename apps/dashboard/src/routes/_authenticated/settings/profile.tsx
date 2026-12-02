@@ -1,7 +1,7 @@
 import { SettingRow, SettingSection, SettingsHeader } from '@rustrak/ui';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { ChangePasswordDialog } from '@/features/user/ui/components/change-password-dialog';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useSessionUser } from '@/shared/ui/hooks/use-session-user';
 
 export const Route = createFileRoute('/_authenticated/settings/profile')({

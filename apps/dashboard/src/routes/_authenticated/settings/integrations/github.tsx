@@ -1,10 +1,10 @@
 import { SettingsHeader, SettingsListSkeleton, Skeleton } from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { githubQueries } from '@/features/github/api/queries';
 import { GitHubIntegration } from '@/features/github/ui/components/github-integration';
 import { GitHubLoginCard } from '@/features/github/ui/components/github-login-card';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { GitHubMark } from '@/shared/ui/components/github-mark';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { QueryState } from '@/shared/ui/components/query-state';

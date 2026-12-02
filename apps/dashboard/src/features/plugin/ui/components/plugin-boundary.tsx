@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /** What stands for a plugin's page or widget that failed. */
 export function PluginFailed({ pluginId }: { pluginId: string }) {

@@ -30,7 +30,6 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { useTranslations } from 'use-intl';
 import { pluginIcon } from '@/features/plugin/model/icon';
 import {
   activeEntry,
@@ -38,6 +37,7 @@ import {
 } from '@/features/plugin/ui/hooks/use-plugin-nav';
 import { projectQueries } from '@/features/project/api/queries';
 import { userMutations } from '@/features/user/api/mutations';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import type { Permissions } from '@/shared/lib/permissions';
 import { Link } from '@/shared/ui/components/link';
 import { promptInstall, useInstallMode } from '@/shared/ui/hooks/use-install';

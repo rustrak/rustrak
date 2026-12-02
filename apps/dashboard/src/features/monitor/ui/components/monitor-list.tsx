@@ -1,6 +1,5 @@
 import type { MonitorEnvironmentStats, MonitorResponse } from '@rustrak/client';
 import { cn, focusRingInset, MuteIcon, Skeleton, Text } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import { monitorHref } from '@/features/monitor/lib/href';
 import {
   HEALTH_MARK,
@@ -14,6 +13,7 @@ import {
 import { ScheduleText } from '@/features/monitor/ui/components/schedule-text';
 import { useRunDuration } from '@/features/monitor/ui/hooks/use-run-duration';
 import { useNow, useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { CheckInStrip, StripAxis } from './check-in-strip';
 

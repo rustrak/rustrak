@@ -1,8 +1,8 @@
 import { Button, Field, FieldLabel, Input, Text } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
-import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { userMutations } from '@/features/user/api/mutations';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { setServerErrors } from '@/shared/lib/form-errors';
 import { revalidateLogic, useAppForm } from '@/shared/ui/components/app-form';
 import { Link } from '@/shared/ui/components/link';

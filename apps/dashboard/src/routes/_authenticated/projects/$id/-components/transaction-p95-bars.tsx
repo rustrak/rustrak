@@ -1,6 +1,7 @@
 import type { TransactionStatsResponse } from '@rustrak/client';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { endpointHref } from '@/features/transaction/model/endpoints';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { useDuration } from '@/shared/ui/hooks/use-duration';
 

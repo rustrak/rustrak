@@ -1,6 +1,6 @@
 import type { UptimeMonitorResponse } from '@rustrak/client';
 import { Tag } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /** Up or down, and whether its checks are paused. */
 export function UptimeStatus({ monitor }: { monitor: UptimeMonitorResponse }) {

@@ -18,7 +18,7 @@ import {
 } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { type ReactNode, useDeferredValue } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { issueQueries } from '@/features/issue/api/queries';
 import { assignable, everyone } from '@/features/issue/model/assignable';
 import {
@@ -44,6 +44,7 @@ import { savedViewQueries } from '@/features/saved-view/api/queries';
 import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
 import { useEntryView } from '@/features/saved-view/ui/hooks/use-entry-view';
 import { userQueries } from '@/features/user/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   searchIds,
   searchOneOf,

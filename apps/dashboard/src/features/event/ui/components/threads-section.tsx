@@ -1,6 +1,5 @@
 import { Select, SelectItem, Tag } from '@rustrak/ui';
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   type ExceptionChain,
   findBestThread,
@@ -9,6 +8,7 @@ import {
   orderFramesForDisplay,
   type Thread,
 } from '@/features/event/lib/format-stack-trace';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { CopyAsDropdown } from '@/shared/ui/components/copy-as-dropdown';
 import { type FrameSourceUrl, StackFrameItem } from './stack-frame-item';
 import { StackTrace } from './stack-trace';

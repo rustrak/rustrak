@@ -1,5 +1,5 @@
 import { SettingSection, SettingsHeader, Skeleton } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * `StorageView` before its retention lands: the same header, without the

@@ -2,7 +2,6 @@ import { Field, FieldError, SettingSection, Skeleton } from '@rustrak/ui';
 import { useSelector } from '@tanstack/react-form';
 import { lazy, Suspense, useMemo } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { filledCredentials } from '@/features/alert/lib/credentials';
 import { formatTemplate } from '@/features/alert/lib/format-template';
 import {
@@ -21,6 +20,7 @@ import {
 } from '@/features/alert/model/message-template';
 import { useIntegrationSubmit } from '@/features/alert/ui/hooks/use-integration-submit';
 import { useTemplatePreview } from '@/features/alert/ui/hooks/use-template-preview';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   fieldErrorText,
   revalidateLogic,

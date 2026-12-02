@@ -9,7 +9,6 @@ import {
 } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { storageQueries } from '@/features/storage/api/queries';
 import {
   estimateSize,
@@ -17,6 +16,7 @@ import {
   pluginRowBytes,
   removedParts,
 } from '@/features/storage/model/retention';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { ImpactLine } from './impact-line';
 
 /**

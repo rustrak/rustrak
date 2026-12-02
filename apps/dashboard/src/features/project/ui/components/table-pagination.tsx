@@ -1,5 +1,5 @@
 import { Button, ChevronLeftIcon, ChevronRightIcon } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * The footer of a paginated table: what is on screen, and the way to the rest.

@@ -7,7 +7,7 @@ import {
   Menu,
   MoreIcon,
 } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * Delete for one token, behind the row's ⋯ menu. There is no copy: tokens

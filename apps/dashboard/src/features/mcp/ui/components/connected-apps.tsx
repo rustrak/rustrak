@@ -9,9 +9,10 @@ import {
 } from '@rustrak/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { mcpMutations } from '@/features/mcp/api/mutations';
 import { mcpQueries } from '@/features/mcp/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { QueryState } from '@/shared/ui/components/query-state';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 

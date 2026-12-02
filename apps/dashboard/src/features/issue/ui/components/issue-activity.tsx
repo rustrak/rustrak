@@ -2,7 +2,7 @@ import type { ActivityEntry } from '@rustrak/client';
 import { Button, CommentIcon, cn, Textarea } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { issueMutations } from '@/features/issue/api/mutations';
 import {
   regressionMessage,
@@ -10,6 +10,7 @@ import {
   resolvedInReleaseMessage,
 } from '@/features/issue/model/resolution';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { GitHubMark } from '@/shared/ui/components/github-mark';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';

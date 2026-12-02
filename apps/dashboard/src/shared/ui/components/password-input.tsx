@@ -6,7 +6,7 @@ import {
   RevealIcon,
 } from '@rustrak/ui';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /** A password input with a button that shows what was typed. */
 export function PasswordInput({

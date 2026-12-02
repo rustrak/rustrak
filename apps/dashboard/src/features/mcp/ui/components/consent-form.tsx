@@ -2,9 +2,9 @@ import type { AuthorizationInfo, AuthorizationRequest } from '@rustrak/client';
 import { Button, SecurityIcon } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { mcpMutations } from '@/features/mcp/api/mutations';
 import { navigableRedirect } from '@/features/mcp/lib/navigable-redirect';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
 interface ConsentFormProps {

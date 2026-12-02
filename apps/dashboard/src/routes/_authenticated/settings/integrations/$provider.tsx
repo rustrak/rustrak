@@ -2,7 +2,6 @@ import type { ProviderType } from '@rustrak/client';
 import { SettingsHeader, SettingsListSkeleton, Skeleton } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { alertQueries } from '@/features/alert/api/queries';
 import { alertProviders } from '@/features/alert/model/providers';
 import { channelsHref } from '@/features/alert/model/rule-summary';
@@ -10,6 +9,7 @@ import {
   type EditParam,
   ProviderSettings,
 } from '@/features/alert/ui/components/provider-settings';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchId } from '@/shared/lib/search-params';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';

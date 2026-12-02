@@ -25,7 +25,6 @@ import {
 } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { alertMutations } from '@/features/alert/api/mutations';
 import { alertQueries } from '@/features/alert/api/queries';
 import {
@@ -40,6 +39,7 @@ import {
 } from '@/features/alert/ui/components/rule-list';
 import { projectQueries } from '@/features/project/api/queries';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchOneOf } from '@/shared/lib/search-params';
 import { Link } from '@/shared/ui/components/link';
 import { PageLoading } from '@/shared/ui/components/page-loading';

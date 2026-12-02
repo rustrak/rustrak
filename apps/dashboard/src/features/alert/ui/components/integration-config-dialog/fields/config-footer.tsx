@@ -1,7 +1,7 @@
 import { Button } from '@rustrak/ui';
 import { useSelector } from '@tanstack/react-form';
 import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useFormContext } from '@/shared/ui/components/app-form';
 
 /**

@@ -12,9 +12,10 @@ import {
 } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { IssueRow } from '@/features/issue/ui/components/issue-row';
 import { withPreviousPeriod } from '@/features/project/lib/overview-series';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { overviewInterval } from '@/shared/lib/period';
 import { Link } from '@/shared/ui/components/link';
 import { LoadFailure } from '@/shared/ui/components/load-failure';

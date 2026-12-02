@@ -1,6 +1,5 @@
 import { parseFilterQuery, QueryBar, type QueryField } from '@rustrak/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'use-intl';
 import { logQueries } from '@/features/log/api/queries';
 import {
   attributeQuery,
@@ -8,6 +7,7 @@ import {
   LOG_LEVELS,
   type LogLevel,
 } from '@/features/log/model/log-view';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 export interface LogSearchValue {
   q?: string;

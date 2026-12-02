@@ -1,10 +1,10 @@
 import { SettingsHeader, Skeleton } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { userQueries } from '@/features/user/api/queries';
 import { RoleDocument } from '@/features/user/ui/components/role-document';
 import { accessQueries, startIfAllowed } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { editorCatalog } from '@/shared/lib/permission-matrix';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';

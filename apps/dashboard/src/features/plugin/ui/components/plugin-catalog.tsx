@@ -26,8 +26,9 @@ import {
 import type { ColumnFiltersState } from '@tanstack/react-table';
 import { type ChangeEvent, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { useLocale, useTranslations } from 'use-intl';
+import { useLocale } from 'use-intl';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 import { Link } from '@/shared/ui/components/link';
 import { QueryState } from '@/shared/ui/components/query-state';

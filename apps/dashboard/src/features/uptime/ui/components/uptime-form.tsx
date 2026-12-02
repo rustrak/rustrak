@@ -13,7 +13,6 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { uptimeMutations } from '@/features/uptime/api/mutations';
 import { uptimeHref, uptimeListHref } from '@/features/uptime/lib/href';
 import {
@@ -26,6 +25,7 @@ import {
   uptimeFormSchema,
 } from '@/features/uptime/model/uptime-form';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import {
   fieldErrorText,

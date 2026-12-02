@@ -2,11 +2,11 @@ import type { AuthorizationRequest } from '@rustrak/client';
 import { Wordmark } from '@rustrak/ui';
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { mcpQueries } from '@/features/mcp/api/queries';
 import { ConsentForm } from '@/features/mcp/ui/components/consent-form';
 import { returnPath } from '@/shared/api/return-path';
 import { session } from '@/shared/api/session';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { OutageScreen } from '@/shared/ui/components/outage-screen';
 import { AuthScreenLoading } from '../-components/auth-screen-loading';
 

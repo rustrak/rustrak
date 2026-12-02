@@ -1,8 +1,8 @@
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { eventQueries } from '@/features/event/api/queries';
 import { EventLoading } from '@/features/event/ui/components/event-loading';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * An event addressed by the id its SDK reported, as a feedback names the

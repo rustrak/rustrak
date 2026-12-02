@@ -9,11 +9,11 @@ import {
 } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
 import { uptimeQueries } from '@/features/uptime/api/queries';
 import { newUptimeHref } from '@/features/uptime/lib/href';
 import { UptimeList } from '@/features/uptime/ui/components/uptime-list';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';

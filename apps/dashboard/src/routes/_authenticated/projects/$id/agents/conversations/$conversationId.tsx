@@ -2,10 +2,11 @@ import { Skeleton } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { agentQueries } from '@/features/agent-trace/api/queries';
 import { conversationTurns } from '@/features/agent-trace/model/conversation';
 import { ConversationTranscript } from '@/features/agent-trace/ui/components/agent-conversations';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
 

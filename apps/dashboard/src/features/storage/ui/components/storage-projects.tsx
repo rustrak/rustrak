@@ -8,13 +8,13 @@ import {
   Tag,
 } from '@rustrak/ui';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   KINDS,
   type ProjectShare,
   WINDOW_FIELD,
   windowsFor,
 } from '@/features/storage/model/retention';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { formatBytes } from '@/shared/lib/utils';
 
 /** Header and body cells share their padding; the outer ones meet the card's. */

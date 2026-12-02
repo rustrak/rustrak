@@ -1,6 +1,6 @@
 import { useTheme } from 'next-themes';
 import { Toaster as Sonner } from 'sonner';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 export function Toaster() {
   const { resolvedTheme } = useTheme();

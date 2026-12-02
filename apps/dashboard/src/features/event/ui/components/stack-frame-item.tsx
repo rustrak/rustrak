@@ -1,11 +1,11 @@
 import { ChevronDownIcon, ChevronRightIcon, TrendUpIcon } from '@rustrak/ui';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   buildFrameContextLines,
   type FrameContextLine,
   type StackFrame,
 } from '@/features/event/lib/format-stack-trace';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 import { codeTheme } from '@/shared/ui/components/code-theme';
 import {

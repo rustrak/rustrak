@@ -1,13 +1,13 @@
 import { SettingsHeader, SettingsListSkeleton } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { pluginQueries } from '@/features/plugin/api/queries';
 import { catalogSearch } from '@/features/plugin/model/plugins';
 import {
   InstallPluginButton,
   PluginCatalog,
 } from '@/features/plugin/ui/components/plugin-catalog';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 
