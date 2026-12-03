@@ -52,12 +52,16 @@ Session auth is better UX for people; token auth is the standard for machines.
 DSN format: `http://<sentry_key>@<host>/<project_id>`.
 
 **Two-factor sign-in** (`routes/two_factor.rs`, `services/two_factor.rs`) is
-TOTP plus one-time recovery codes, and only password sign-in asks for it: an
-SSO login leaves the second factor to the identity provider. A correct
-password for such an account answers `202` and keeps a pending sign-in in the
-session, never `user_id`; `POST /auth/login/two-factor` completes it. Codes go
+TOTP plus one-time recovery codes, asked for on every way in once it is on,
+as Sentry does. A correct password, or an SSO callback, for such an account
+answers `202` (a browser callback redirects to `/login?step=two-factor`) and
+keeps a pending sign-in in the session, never `user_id`; `POST
+/auth/login/two-factor` completes it. `OIDC_TRUST_PROVIDER_MFA` skips it for an
+SSO login whose ID token's `amr` holds `mfa`. Codes go
 through `TwoFactorLimiter`, a map of its own keyed by user id, never the
-email-keyed `LoginLimiter`, whose keys a caller chooses.
+email-keyed `LoginLimiter`, whose keys a caller chooses. `POST /auth/sso/link`
+asks for it too, before anything is linked. Changes to it email the person
+(`services/security_email.rs`, in the background, only when SMTP resolves).
 
 ## Permissions (`src/models/rbac.rs`)
 

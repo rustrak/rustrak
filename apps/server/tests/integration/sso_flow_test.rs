@@ -13,10 +13,10 @@ use openidconnect::core::{
     CoreResponseType, CoreSubjectIdentifierType, CoreTokenType,
 };
 use openidconnect::{
-    AccessToken, Audience, AuthUrl, ClientId, EmptyAdditionalProviderMetadata,
-    EmptyExtraTokenFields, EndUserEmail, IdToken, IdTokenClaims, IdTokenFields, IssuerUrl,
-    JsonWebKeyId, JsonWebKeySetUrl, Nonce, PrivateSigningKey, ResponseTypes, StandardClaims,
-    StandardTokenResponse, SubjectIdentifier, TokenUrl,
+    AccessToken, Audience, AuthUrl, AuthenticationMethodReference, ClientId,
+    EmptyAdditionalProviderMetadata, EmptyExtraTokenFields, EndUserEmail, IdToken, IdTokenClaims,
+    IdTokenFields, IssuerUrl, JsonWebKeyId, JsonWebKeySetUrl, Nonce, PrivateSigningKey,
+    ResponseTypes, StandardClaims, StandardTokenResponse, SubjectIdentifier, TokenUrl,
 };
 use rustrak::auth::{OidcService, OidcState, SsoClaims};
 use rustrak::config::OidcConfig;
@@ -38,6 +38,8 @@ struct ProviderUser {
     email: String,
     email_verified: bool,
     groups: Vec<String>,
+    /// Signed as `amr`, when not empty.
+    amr: Vec<String>,
 }
 
 struct PendingCode {
@@ -179,6 +181,7 @@ impl FakeProvider {
             group_roles: Vec::new(),
             additional_trusted_audiences: Vec::new(),
             disable_password_login: false,
+            trust_provider_mfa: false,
         }
     }
 
@@ -286,7 +289,16 @@ async fn token(
         extra,
     )
     .set_nonce(Some(Nonce::new(nonce)))
-    .set_authorized_party(authorized_party);
+    .set_authorized_party(authorized_party)
+    .set_auth_method_refs((!state.user.amr.is_empty()).then(|| {
+        state
+            .user
+            .amr
+            .iter()
+            .cloned()
+            .map(AuthenticationMethodReference::new)
+            .collect()
+    }));
     let id_token = IdToken::<
         SsoClaims,
         CoreGenderClaim,
@@ -323,6 +335,7 @@ fn person(subject: &str, email: &str) -> ProviderUser {
         email: email.to_string(),
         email_verified: true,
         groups: Vec::new(),
+        amr: Vec::new(),
     }
 }
 
@@ -515,6 +528,7 @@ fn undiscovered_settings(issuer_url: &str) -> OidcConfig {
         group_roles: Vec::new(),
         additional_trusted_audiences: Vec::new(),
         disable_password_login: false,
+        trust_provider_mfa: false,
     }
 }
 
@@ -874,6 +888,61 @@ async fn test_sso_asks_the_owner_of_an_existing_account_for_its_password() {
 }
 
 #[actix_web::test]
+async fn test_sso_link_asks_for_the_second_factor_of_an_account_that_has_one() {
+    use rustrak::services::two_factor::{base32_decode, generate_secret, hotp, step_at};
+    use rustrak::services::TwoFactorService;
+
+    let db = TestDb::new().await;
+    let existing = create_password_account(&db.pool, "owner@example.com").await;
+    let secret = generate_secret();
+    let step = step_at(chrono::Utc::now().timestamp());
+    TwoFactorService::enable(&db.pool, existing.id, &secret, step - 1)
+        .await
+        .unwrap();
+    let code = format!(
+        "{:06}",
+        hotp(&base32_decode(&secret).unwrap(), step as u64).unwrap()
+    );
+    let provider = FakeProvider::start(person("sub-1", "owner@example.com")).await;
+    let service = OidcService::discover(provider.config()).await.unwrap();
+    let app = rustrak_app(&db.pool, Some(service)).await;
+
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(location(&resp), "/link-account");
+    let cookie = session_cookie(&resp).unwrap();
+
+    // The password alone neither signs in nor links.
+    let resp = confirm_link(&app, cookie.clone(), "password123").await;
+    assert_eq!(resp.status(), 202);
+    let body: Value = test::read_body_json(resp).await;
+    assert_eq!(body, serde_json::json!({ "two_factor_required": true }));
+    assert!(current_user(&app, cookie.clone()).await.is_none());
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(location(&resp), "/link-account", "nothing was linked yet");
+    let cookie = session_cookie(&resp).unwrap();
+
+    let link = |code: &str| {
+        test::TestRequest::post()
+            .uri("/auth/sso/link")
+            .cookie(cookie.clone())
+            .set_json(serde_json::json!({ "password": "password123", "code": code }))
+            .to_request()
+    };
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    assert_eq!(test::call_service(&app, link(wrong)).await.status(), 401);
+
+    let right = test::call_service(&app, link(&code)).await;
+    assert_eq!(right.status(), 200);
+    let signed_in = session_cookie(&right).unwrap();
+    assert_eq!(
+        current_user(&app, signed_in).await.unwrap()["id"],
+        existing.id
+    );
+}
+
+#[actix_web::test]
 async fn test_sso_link_confirmation_needs_a_pending_link() {
     let db = TestDb::new().await;
     create_password_account(&db.pool, "owner@example.com").await;
@@ -914,6 +983,99 @@ async fn test_sso_links_an_existing_account_directly_when_the_operator_allows_it
         .await
         .expect("with linking enabled the existing account signs in");
     assert_eq!(me["id"], existing.id);
+}
+
+/// An account linked to SSO, with two-factor sign-in on; returns its secret.
+async fn linked_with_two_factor(
+    db: &TestDb,
+    provider: &FakeProvider,
+    trust_provider_mfa: bool,
+) -> (
+    impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error>,
+    String,
+) {
+    let existing = create_password_account(&db.pool, "owner@example.com").await;
+    let secret = rustrak::services::two_factor::generate_secret();
+    let step = rustrak::services::two_factor::step_at(chrono::Utc::now().timestamp());
+    rustrak::services::TwoFactorService::enable(&db.pool, existing.id, &secret, step - 2)
+        .await
+        .unwrap();
+    let mut config = provider.config();
+    config.link_existing_accounts = true;
+    config.trust_provider_mfa = trust_provider_mfa;
+    let app = rustrak_app(&db.pool, Some(OidcService::discover(config).await.unwrap())).await;
+    (app, secret)
+}
+
+#[actix_web::test]
+async fn test_an_sso_login_asks_for_the_code_of_an_account_with_two_factor() {
+    use rustrak::services::two_factor::{base32_decode, hotp, step_at};
+
+    let db = TestDb::new().await;
+    let provider = FakeProvider::start(person("sub-1", "owner@example.com")).await;
+    let (app, secret) = linked_with_two_factor(&db, &provider, false).await;
+
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(location(&resp), "/login?step=two-factor");
+    let cookie = session_cookie(&resp).unwrap();
+    assert!(current_user(&app, cookie.clone()).await.is_none());
+
+    let step = step_at(chrono::Utc::now().timestamp());
+    let code = format!(
+        "{:06}",
+        hotp(&base32_decode(&secret).unwrap(), step as u64).unwrap()
+    );
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::post()
+            .uri("/auth/login/two-factor")
+            .cookie(cookie)
+            .set_json(serde_json::json!({ "code": code }))
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 200);
+    assert!(current_user(&app, session_cookie(&resp).unwrap())
+        .await
+        .is_some());
+
+    // A client that does not want HTML gets the same answer as a password login.
+    let login = start_login(&app).await;
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::get()
+            .uri(&format!("/auth/sso/callback?{}", login.callback_query))
+            .cookie(login.cookie)
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 202);
+}
+
+#[actix_web::test]
+async fn test_an_operator_can_trust_the_providers_own_mfa() {
+    let db = TestDb::new().await;
+    let provider = FakeProvider::start(person("sub-1", "owner@example.com")).await;
+    let (app, _) = linked_with_two_factor(&db, &provider, true).await;
+
+    // The provider says it asked for a second factor: that one is enough.
+    provider.set_user(ProviderUser {
+        amr: vec!["pwd".to_string(), "mfa".to_string()],
+        ..person("sub-1", "owner@example.com")
+    });
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(location(&resp), "/");
+
+    // A password alone at the provider is not.
+    provider.set_user(ProviderUser {
+        amr: vec!["pwd".to_string()],
+        ..person("sub-1", "owner@example.com")
+    });
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(location(&resp), "/login?step=two-factor");
 }
 
 #[actix_web::test]
@@ -1491,6 +1653,7 @@ async fn test_sso_does_not_auto_link_into_an_account_provisioned_unverified() {
         email: "v@example.com".to_string(),
         email_verified: false,
         groups: Vec::new(),
+        amr: Vec::new(),
     })
     .await;
     let mut config = provider.config_with_admin_group("admins");

@@ -88,11 +88,19 @@ struct SsoLinkResponse {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ConfirmSsoLinkRequest {
     password: String,
+    /// The code from the authenticator app, or a recovery code, for an
+    /// account with two-factor sign-in on. Without it such an account gets
+    /// 202 and nothing is linked.
+    #[serde(default)]
+    code: Option<String>,
 }
 
 enum CallbackResult {
     SignedIn(User),
     NeedsPassword(PendingLink),
+    /// The account has two-factor sign-in, and the provider's own second
+    /// factor does not stand in for it.
+    NeedsCode(User),
 }
 
 #[derive(Serialize)]
@@ -414,7 +422,7 @@ async fn handle_sso_callback(
         .clone()
         .ok_or_else(|| AppError::Unauthorized("SSO callback is missing a code".to_string()))?;
 
-    let identity = service.exchange_code(code, pkce_verifier, nonce).await?;
+    let (identity, trusted_mfa) = service.exchange_code(code, pkce_verifier, nonce).await?;
     if !crate::protocol::is_valid_email(&identity.email) {
         return Err(AppError::Forbidden(
             "SSO provider returned an invalid email address".to_string(),
@@ -427,6 +435,12 @@ async fn handle_sso_callback(
     let matched_group_roles = service.link_policy().matched_group_roles(&identity.groups);
     let result =
         match UsersService::find_or_provision_oidc(pool, &identity, service.link_policy()).await? {
+            OidcOutcome::SignedIn(user)
+                if !trusted_mfa
+                    && crate::services::TwoFactorService::is_enabled(pool, user.id).await? =>
+            {
+                CallbackResult::NeedsCode(user)
+            }
             OidcOutcome::SignedIn(user) => CallbackResult::SignedIn(user),
             OidcOutcome::ConfirmWithPassword(user) => CallbackResult::NeedsPassword(PendingLink {
                 issuer: identity.issuer,
@@ -449,7 +463,8 @@ async fn handle_sso_callback(
     params(SsoCallbackQuery),
     responses(
         (status = 200, description = "SSO login completed", body = AuthResponse),
-        (status = 302, description = "Browser redirect to the dashboard, the login page, or the account-link page"),
+        (status = 202, description = "The account has two-factor sign-in on, so `POST /auth/login/two-factor` completes it", body = super::two_factor::TwoFactorChallengeResponse),
+        (status = 302, description = "Browser redirect to the dashboard, the login page (its two-factor step included), or the account-link page"),
         (status = 401, description = "Invalid or expired callback", body = crate::error::ErrorResponse),
         (status = 403, description = "Identity is not permitted", body = crate::error::ErrorResponse),
         (status = 404, description = "SSO is not configured", body = crate::error::ErrorResponse),
@@ -490,6 +505,20 @@ pub async fn sso_callback(
                     "An account with this email already exists; confirm its password with POST /auth/sso/link"
                         .to_string(),
                 ))
+            }
+        }
+        Ok(CallbackResult::NeedsCode(user)) => {
+            super::two_factor::start_pending_sign_in(&session, &user)?;
+            if wants_html {
+                Ok(HttpResponse::Found()
+                    .insert_header((actix_web::http::header::LOCATION, "/login?step=two-factor"))
+                    .finish())
+            } else {
+                Ok(
+                    HttpResponse::Accepted().json(super::two_factor::TwoFactorChallengeResponse {
+                        two_factor_required: true,
+                    }),
+                )
             }
         }
         Ok(CallbackResult::SignedIn(user)) => {
@@ -558,7 +587,9 @@ pub async fn sso_link(oidc: web::Data<OidcState>, session: Session) -> AppResult
     request_body = ConfirmSsoLinkRequest,
     responses(
         (status = 200, description = "Identity linked and signed in", body = AuthResponse),
-        (status = 401, description = "Wrong password", body = crate::error::ErrorResponse),
+        (status = 202, description = "Password accepted; the account has two-factor sign-in on, so send it again with `code`. Nothing is linked yet", body = super::two_factor::TwoFactorChallengeResponse),
+        (status = 401, description = "Wrong password or code", body = crate::error::ErrorResponse),
+        (status = 429, description = "Five wrong codes for this account in the last fifteen minutes; `Retry-After` says when to try again", body = crate::error::ErrorResponse),
         (status = 404, description = "No link is pending", body = crate::error::ErrorResponse),
         (status = 409, description = "The identity belongs to another account", body = crate::error::ErrorResponse),
     ),
@@ -566,9 +597,12 @@ pub async fn sso_link(oidc: web::Data<OidcState>, session: Session) -> AppResult
 ))]
 /// Link the pending SSO identity to its account once the account's password
 /// is given, and sign in. A wrong password keeps the link pending for a retry.
+/// An account with two-factor sign-in also needs its code.
 pub async fn confirm_sso_link(
     pool: web::Data<DbPool>,
     oidc: web::Data<OidcState>,
+    limiter: web::Data<crate::services::TwoFactorLimiter>,
+    config: web::Data<crate::config::Config>,
     session: Session,
     req: web::Json<ConfirmSsoLinkRequest>,
 ) -> AppResult<HttpResponse> {
@@ -576,6 +610,18 @@ pub async fn confirm_sso_link(
         .service()
         .ok_or_else(|| AppError::NotFound("SSO is not configured or unreachable".to_string()))?;
     let pending = pending_link(&session)?;
+    if let Some(answer) = super::two_factor::second_factor_for_link(
+        pool.get_ref(),
+        &limiter,
+        &config,
+        pending.user_id,
+        &req.password,
+        req.code.as_deref(),
+    )
+    .await?
+    {
+        return Ok(answer);
+    }
     let identity = crate::models::user::OidcIdentity {
         issuer: pending.issuer,
         subject: pending.subject,

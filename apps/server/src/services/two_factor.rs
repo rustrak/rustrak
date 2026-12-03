@@ -203,8 +203,9 @@ impl TwoFactorService {
     }
 
     /// Turns two-factor sign-in on with a secret whose code at `step` the
-    /// user just typed, and returns their recovery codes, in plain text this
-    /// once. A user who already has it on gets a conflict.
+    /// user just typed, ends every session of theirs, and returns their
+    /// recovery codes, in plain text this once. A user who already has it on
+    /// gets a conflict.
     pub async fn enable(
         pool: &DbPool,
         user_id: i32,
@@ -229,6 +230,8 @@ impl TwoFactorService {
             ));
         }
         let codes = Self::replace_codes(&mut tx, user_id).await?;
+        // Sessions opened with the password alone end with it.
+        crate::services::AuthSessionService::revoke_user_sessions(&mut *tx, user_id).await?;
         tx.commit().await?;
         Ok(codes)
     }

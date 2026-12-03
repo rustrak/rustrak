@@ -226,9 +226,12 @@ function TwoFactorStep({ onBack }: { onBack: () => void }) {
 export function LoginForm({
   ssoConfig,
   ssoFailed,
+  codeStep,
 }: {
   ssoConfig: SsoConfigResponse | null;
   ssoFailed: boolean;
+  /** An SSO login is waiting for the account's two-factor code. */
+  codeStep: boolean;
 }) {
   const t = useTranslations('auth');
   const router = useRouter();
@@ -285,13 +288,14 @@ export function LoginForm({
     });
   };
 
-  if (awaitingCode) {
+  if (awaitingCode || codeStep) {
     return (
       <TwoFactorStep
         onBack={() => {
           login.reset();
           form.reset();
           setAwaitingCode(false);
+          if (codeStep) router.push('/login');
         }}
       />
     );

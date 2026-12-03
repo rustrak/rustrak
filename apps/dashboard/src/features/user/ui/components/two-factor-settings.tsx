@@ -34,7 +34,7 @@ function QrCode({ value, label }: { value: string; label: string }) {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      className="size-44 rounded-md bg-white p-1"
+      className="size-36 shrink-0 rounded-md bg-white p-1"
       shapeRendering="crispEdges"
       role="img"
       aria-label={label}
@@ -253,29 +253,31 @@ function EnableDialog({ showTrigger }: { showTrigger: boolean }) {
             />
             <codeForm.AppForm>
               <codeForm.Form className="flex min-h-0 flex-col">
-                <DialogBody className="flex flex-col items-start gap-4">
-                  <QrCode
-                    value={step.setup.otpauth_uri}
-                    label={t('account.twoFactor.qrLabel')}
-                  />
-                  <div className="flex w-full flex-col gap-1">
-                    <Text variant="hint" tone="muted" render={<p />}>
-                      {t('account.twoFactor.manualEntry')}
-                    </Text>
-                    <div className="flex items-center gap-2">
-                      <code className="min-w-0 break-all font-mono text-fg text-value">
-                        {step.setup.secret}
+                <DialogBody className="flex flex-col gap-5">
+                  <div className="flex items-center gap-4 rounded-lg border border-border-subtle bg-surface-chip p-3 max-sm:flex-col max-sm:items-start">
+                    <QrCode
+                      value={step.setup.otpauth_uri}
+                      label={t('account.twoFactor.qrLabel')}
+                    />
+                    <div className="flex min-w-0 flex-col items-start gap-2">
+                      <Text variant="hint" tone="muted" render={<p />}>
+                        {t('account.twoFactor.manualEntry')}
+                      </Text>
+                      {/* In fours, as authenticator apps print it; copied whole. */}
+                      <code className="font-mono text-fg text-value leading-relaxed">
+                        {step.setup.secret.match(/.{1,4}/g)?.join(' ')}
                       </code>
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
                         icon={copied ? SelectedIcon : CopyIcon}
-                        aria-label={t('account.twoFactor.copySecret')}
                         onClick={() =>
                           copy(step.setup.secret, t('account.twoFactor.copied'))
                         }
-                      />
+                      >
+                        {t('account.twoFactor.copySecret')}
+                      </Button>
                     </div>
                   </div>
                   <div className="w-full">

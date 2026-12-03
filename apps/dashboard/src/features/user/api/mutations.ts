@@ -99,15 +99,21 @@ export const userMutations = {
       mutationFn: async () =>
         (await orThrow(api().auth.ssoStart())).authorization_url,
     }),
-  /** Link the pending SSO identity with the account's password and sign in. */
+  /**
+   * Link the pending SSO identity with the account's password, and its code
+   * when it has two-factor sign-in, and sign in.
+   */
   confirmSsoLink: () =>
     mutationOptions({
-      mutationFn: async (password: string) => {
-        const { user } = await orThrow(
-          api().auth.confirmSsoLink({ body: { password } }),
-        );
-        session.set({ state: 'authenticated', user });
-        return user;
+      mutationFn: async (body: {
+        password: string;
+        code?: string;
+      }): Promise<LoginOutcome> => {
+        const answer = await orThrow(api().auth.confirmSsoLink({ body }));
+        // 202: the password was right; nothing is linked until the code is.
+        if (!('user' in answer)) return { twoFactorRequired: true };
+        session.set({ state: 'authenticated', user: answer.user });
+        return { twoFactorRequired: false };
       },
       // No invalidation of `ssoLink`: the page reading it is on its way out,
       // and refetching the link it just consumed would swap the form for

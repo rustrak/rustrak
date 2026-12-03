@@ -66,7 +66,7 @@ fn code(secret: &str, offset: i64) -> String {
 
 /// Turns two-factor sign-in on for a signed-in user; returns the secret, the
 /// recovery codes and the step of the code it confirmed.
-async fn enable(app: &impl App, cookie: &Cookie<'static>) -> (String, Vec<String>, i64) {
+async fn enable(app: &impl App, cookie: &mut Cookie<'static>) -> (String, Vec<String>, i64) {
     let resp = post(
         app,
         "/auth/me/two-factor/setup",
@@ -75,7 +75,7 @@ async fn enable(app: &impl App, cookie: &Cookie<'static>) -> (String, Vec<String
     )
     .await;
     assert_eq!(resp.status(), 200);
-    let cookie = next_cookie(&resp, Some(cookie)).unwrap();
+    *cookie = next_cookie(&resp, Some(cookie)).unwrap();
     let body: Value = test::read_body_json(resp).await;
     let secret = body["secret"].as_str().unwrap().to_string();
     assert!(body["otpauth_uri"]
@@ -87,11 +87,13 @@ async fn enable(app: &impl App, cookie: &Cookie<'static>) -> (String, Vec<String
     let resp = post(
         app,
         "/auth/me/two-factor/enable",
-        Some(&cookie),
+        Some(cookie),
         json!({ "code": code_at(&secret, step) }),
     )
     .await;
     assert_eq!(resp.status(), 200);
+    // Turning it on ends every session but this one, under a new id.
+    *cookie = next_cookie(&resp, Some(cookie)).unwrap();
     let body: Value = test::read_body_json(resp).await;
     let codes: Vec<String> = serde_json::from_value(body["recovery_codes"].clone()).unwrap();
     assert_eq!(codes.len(), 10);
@@ -126,8 +128,8 @@ async fn a_password_login_waits_for_the_code_when_two_factor_is_on() {
     let db = TestDb::new().await;
     seed_user(&db.pool, "ana@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "ana@x.com").await;
-    let (secret, _, step) = enable(&app, &cookie).await;
+    let mut cookie = login(&app, "ana@x.com").await;
+    let (secret, _, step) = enable(&app, &mut cookie).await;
 
     let (status, pending, body) = password_step(&app, "ana@x.com").await;
     assert_eq!(status, 202);
@@ -182,12 +184,31 @@ async fn a_password_login_waits_for_the_code_when_two_factor_is_on() {
 }
 
 #[actix_web::test]
+async fn turning_two_factor_on_ends_the_other_sessions() {
+    let db = TestDb::new().await;
+    seed_user(&db.pool, "eve@x.com", UserRole::Member).await;
+    let app = crate::common::app(&db.pool).await;
+    let other = login(&app, "eve@x.com").await;
+    let mut cookie = login(&app, "eve@x.com").await;
+    let before = cookie.clone();
+    enable(&app, &mut cookie).await;
+
+    assert_eq!(me_status(&app, &other).await, 401, "another browser");
+    assert_eq!(
+        me_status(&app, &before).await,
+        401,
+        "the old id of this one"
+    );
+    assert_eq!(me_status(&app, &cookie).await, 200, "this browser stays in");
+}
+
+#[actix_web::test]
 async fn a_recovery_code_signs_in_once() {
     let db = TestDb::new().await;
     seed_user(&db.pool, "ben@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "ben@x.com").await;
-    let (_, codes, _) = enable(&app, &cookie).await;
+    let mut cookie = login(&app, "ben@x.com").await;
+    let (_, codes, _) = enable(&app, &mut cookie).await;
 
     let (_, pending, _) = password_step(&app, "ben@x.com").await;
     let pending = pending.unwrap();
@@ -227,8 +248,8 @@ async fn guesses_at_the_code_are_rate_limited_per_account() {
     let db = TestDb::new().await;
     seed_user(&db.pool, "cy@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "cy@x.com").await;
-    let (secret, _, _) = enable(&app, &cookie).await;
+    let mut cookie = login(&app, "cy@x.com").await;
+    let (secret, _, _) = enable(&app, &mut cookie).await;
 
     for round in 0..2 {
         // A fresh password step does not reset the count.
@@ -263,8 +284,8 @@ async fn password_logins_cannot_spend_an_accounts_code_budget() {
     let db = TestDb::new().await;
     let user = seed_user(&db.pool, "hal@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "hal@x.com").await;
-    let (_, codes, _) = enable(&app, &cookie).await;
+    let mut cookie = login(&app, "hal@x.com").await;
+    let (_, codes, _) = enable(&app, &mut cookie).await;
 
     for email in [format!("two-factor:{}", user.id), user.id.to_string()] {
         for _ in 0..11 {
@@ -344,8 +365,8 @@ async fn turning_it_off_needs_the_password() {
     let db = TestDb::new().await;
     seed_user(&db.pool, "eve@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "eve@x.com").await;
-    enable(&app, &cookie).await;
+    let mut cookie = login(&app, "eve@x.com").await;
+    enable(&app, &mut cookie).await;
 
     let resp = post(
         &app,
@@ -373,8 +394,8 @@ async fn new_recovery_codes_replace_the_old_ones() {
     let db = TestDb::new().await;
     seed_user(&db.pool, "fay@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "fay@x.com").await;
-    let (_, old, _) = enable(&app, &cookie).await;
+    let mut cookie = login(&app, "fay@x.com").await;
+    let (_, old, _) = enable(&app, &mut cookie).await;
 
     let resp = post(
         &app,
@@ -413,7 +434,8 @@ async fn an_admin_resets_a_member_and_ends_their_sessions() {
     let member = seed_user(&db.pool, "gus@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
     let member_cookie = login(&app, "gus@x.com").await;
-    enable(&app, &member_cookie).await;
+    let mut member_cookie = member_cookie;
+    enable(&app, &mut member_cookie).await;
 
     let owner_token = token_for(&db.pool, owner.id).await;
     let req = test::TestRequest::get()
@@ -503,8 +525,8 @@ async fn a_new_password_ends_a_pending_sign_in() {
     let db = TestDb::new().await;
     let kai = seed_user(&db.pool, "kai@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "kai@x.com").await;
-    let (_, codes, _) = enable(&app, &cookie).await;
+    let mut cookie = login(&app, "kai@x.com").await;
+    let (_, codes, _) = enable(&app, &mut cookie).await;
 
     let (status, pending, _) = password_step(&app, "kai@x.com").await;
     assert_eq!(status, 202);
@@ -570,8 +592,8 @@ async fn a_recovery_code_redeemed_twice_at_once_signs_in_once() {
     let db = TestDb::new().await;
     seed_user(&db.pool, "lee@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "lee@x.com").await;
-    let (_, codes, _) = enable(&app, &cookie).await;
+    let mut cookie = login(&app, "lee@x.com").await;
+    let (_, codes, _) = enable(&app, &mut cookie).await;
 
     redeemed_once(&app, "lee@x.com", &codes[0]).await;
 }
@@ -581,8 +603,8 @@ async fn a_totp_code_redeemed_twice_at_once_signs_in_once() {
     let db = TestDb::new().await;
     seed_user(&db.pool, "max@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "max@x.com").await;
-    let (secret, _, step) = enable(&app, &cookie).await;
+    let mut cookie = login(&app, "max@x.com").await;
+    let (secret, _, step) = enable(&app, &mut cookie).await;
 
     redeemed_once(&app, "max@x.com", &code_at(&secret, step + 1)).await;
 }
@@ -593,8 +615,8 @@ async fn right_codes_do_not_use_up_the_code_budget() {
     let db = TestDb::new().await;
     seed_user(&db.pool, "noa@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "noa@x.com").await;
-    let (_, codes, _) = enable(&app, &cookie).await;
+    let mut cookie = login(&app, "noa@x.com").await;
+    let (_, codes, _) = enable(&app, &mut cookie).await;
 
     for code in &codes[..7] {
         let (_, pending, _) = password_step(&app, "noa@x.com").await;
@@ -618,8 +640,8 @@ async fn recovery_codes_do_not_outlive_two_factor() {
     let db = TestDb::new().await;
     let user = seed_user(&db.pool, "oz@x.com", UserRole::Member).await;
     let app = crate::common::app(&db.pool).await;
-    let cookie = login(&app, "oz@x.com").await;
-    enable(&app, &cookie).await;
+    let mut cookie = login(&app, "oz@x.com").await;
+    enable(&app, &mut cookie).await;
     let codes = || async {
         let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM user_recovery_codes")
             .fetch_one(&db.pool)

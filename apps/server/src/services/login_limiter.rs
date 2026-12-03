@@ -51,10 +51,10 @@ impl LoginLimiter {
 
     fn attempt_at(&self, email: &str, now: Instant) -> Result<(), u64> {
         let key = Sha256::digest(crate::models::User::normalize_email(email)).into();
-        self.attempt_key(key, now)
+        self.attempt_key(key, now).map_err(|l| l.retry_after)
     }
 
-    fn attempt_key(&self, key: [u8; 32], now: Instant) -> Result<(), u64> {
+    fn attempt_key(&self, key: [u8; 32], now: Instant) -> Result<(), Lockout> {
         let (limit, window) = (self.limit, self.window);
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let State {
@@ -75,7 +75,10 @@ impl LoginLimiter {
             return Ok(());
         }
         let left = window.saturating_sub(now.duration_since(*start));
-        Err(left.as_secs_f64().ceil().max(1.0) as u64)
+        Err(Lockout {
+            retry_after: left.as_secs_f64().ceil().max(1.0) as u64,
+            first: *count == limit + 1,
+        })
     }
 
     /// Hands one attempt back, for a caller that counts only failures.
@@ -90,6 +93,15 @@ impl LoginLimiter {
     fn len(&self) -> usize {
         self.state.lock().unwrap().attempts.len()
     }
+}
+
+/// A refused attempt: the seconds until the next one is allowed, and whether
+/// this is the attempt that went over the limit, the one worth telling
+/// someone about.
+#[derive(Debug, PartialEq)]
+pub struct Lockout {
+    pub retry_after: u64,
+    pub first: bool,
 }
 
 /// Wrong codes typed at the second step of a password login, per account:
@@ -112,13 +124,12 @@ impl Default for TwoFactorLimiter {
 }
 
 impl TwoFactorLimiter {
-    /// Takes one attempt for `user_id` before its code is checked. `Err`
-    /// holds the seconds until the next one is allowed.
-    pub fn attempt(&self, user_id: i32) -> Result<(), u64> {
+    /// Takes one attempt for `user_id` before its code is checked.
+    pub fn attempt(&self, user_id: i32) -> Result<(), Lockout> {
         self.attempt_at(user_id, Instant::now())
     }
 
-    fn attempt_at(&self, user_id: i32, now: Instant) -> Result<(), u64> {
+    fn attempt_at(&self, user_id: i32, now: Instant) -> Result<(), Lockout> {
         self.0.attempt_key(Self::key(user_id), now)
     }
 
@@ -158,9 +169,24 @@ mod tests {
         for _ in 0..TWO_FACTOR_LIMIT {
             assert!(limiter.attempt_at(7, t0).is_ok());
         }
-        assert_eq!(limiter.attempt_at(7, t0), Err(900));
+        assert_eq!(
+            limiter.attempt_at(7, t0).map_err(|l| l.retry_after),
+            Err(900)
+        );
         assert!(limiter.attempt_at(8, t0).is_ok(), "per account");
         assert!(limiter.attempt_at(7, t0 + TWO_FACTOR_WINDOW).is_ok());
+    }
+
+    #[test]
+    fn only_the_attempt_that_locks_an_account_says_so() {
+        let limiter = TwoFactorLimiter::default();
+        let t0 = Instant::now();
+        for _ in 0..TWO_FACTOR_LIMIT {
+            limiter.attempt_at(7, t0).unwrap();
+        }
+        let first = limiter.attempt_at(7, t0).unwrap_err();
+        assert!(first.first);
+        assert!(!limiter.attempt_at(7, t0).unwrap_err().first);
     }
 
     #[test]
@@ -175,7 +201,10 @@ mod tests {
         for _ in 0..TWO_FACTOR_LIMIT {
             assert!(limiter.attempt_at(7, t0).is_ok());
         }
-        assert_eq!(limiter.attempt_at(7, t0), Err(900));
+        assert_eq!(
+            limiter.attempt_at(7, t0).map_err(|l| l.retry_after),
+            Err(900)
+        );
     }
 
     #[test]

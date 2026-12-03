@@ -6,7 +6,7 @@ description: "Turn on two-factor sign-in in Rustrak with an authenticator app, k
 
 With two-factor sign-in on, a password alone no longer signs you in: Rustrak also asks for the six-digit code your authenticator app shows. Any app that reads a QR code works, such as 1Password, Google Authenticator or Authy.
 
-It applies to password sign-in only. Single sign-on leaves the second factor to your identity provider, so turn it on there for [SSO](/configuration/sso) accounts.
+Once it is on, every way in asks for the code: your password, [single sign-on](/configuration/sso), and linking an SSO identity to your account. If your identity provider already asks for a second factor, an admin can set `OIDC_TRUST_PROVIDER_MFA=true` so an SSO login it reports as multi-factor goes straight in.
 
 ## Turn it on
 
@@ -15,6 +15,8 @@ It applies to password sign-in only. Single sign-on leaves the second factor to 
 3. Scan the QR code with your app, or type the key shown under it.
 4. Enter the code the app shows and click **Verify and turn on**.
 5. Save the ten **recovery codes**: copy them or download them as a text file. Rustrak shows them this once.
+
+Turning it on signs out every other session of yours, since any of them may have been opened with the password alone.
 
 ## Sign in
 
@@ -27,6 +29,10 @@ After five wrong codes for an account in fifteen minutes, Rustrak answers `429` 
 ## Turn it off
 
 In **Settings → Profile**, click **Turn off** and enter your password.
+
+## Security emails
+
+When Rustrak can send email (`SMTP_HOST` in the [environment](/configuration/environment), or an email integration), it tells you when two-factor sign-in is turned on or off for your account, when an admin resets it, when new recovery codes are made, and when someone enters your password and then too many wrong codes. A change you did not make means someone else knows your password.
 
 ## Reset it for someone
 
