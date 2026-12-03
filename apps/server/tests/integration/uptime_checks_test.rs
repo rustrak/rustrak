@@ -242,6 +242,72 @@ async fn downtime_opens_one_issue_after_the_threshold_and_recovery_resolves_it()
     assert_eq!(monitor.uptime_status.as_str(), "ok");
 }
 
+/// A new-issue rule with a webhook channel, filtered by `conditions`.
+async fn rule(s: &Setup, name: &str, conditions: serde_json::Value) {
+    use rustrak::models::alert::*;
+    use rustrak::services::AlertService;
+    let channel = AlertService::create_channel(
+        &s.db.pool,
+        &Default::default(),
+        CreateAlertIntegration {
+            name: name.to_string(),
+            provider_type: ProviderType::Webhook,
+            credentials: json!({ "url": "http://127.0.0.1:9/unused" }),
+            is_enabled: true,
+        },
+    )
+    .await
+    .unwrap();
+    AlertService::create_rule(
+        &s.db.pool,
+        s.project_id,
+        CreateAlertRule {
+            name: name.to_string(),
+            alert_type: AlertType::NewIssue,
+            conditions,
+            cooldown_minutes: 0,
+            channels: vec![AlertRuleChannelInput {
+                integration_id: channel.id,
+                routing_override: json!({}),
+            }],
+        },
+    )
+    .await
+    .unwrap();
+}
+
+#[actix_web::test]
+async fn an_outage_fires_only_the_rules_its_issue_type_passes() {
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+    rule(
+        &s,
+        "outages",
+        json!({ "issue_type": { "value": "uptime_domain_failure" } }),
+    )
+    .await;
+    rule(
+        &s,
+        "errors",
+        json!({ "issue_type": { "include": false, "value": "uptime_domain_failure" } }),
+    )
+    .await;
+    target.answer(500);
+
+    run_minutes(&s, Utc::now(), 3).await;
+
+    let fired: Vec<String> = sqlx::query_scalar(
+        "SELECT r.name FROM alert_history h JOIN alert_rules r ON r.id = h.alert_rule_id \
+         WHERE h.project_id = $1",
+    )
+    .bind(s.project_id)
+    .fetch_all(&s.db.pool)
+    .await
+    .unwrap();
+    assert_eq!(fired, ["outages"]);
+}
+
 #[actix_web::test]
 async fn a_success_between_failures_resets_the_count() {
     let s = setup().await;

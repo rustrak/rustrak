@@ -1122,7 +1122,13 @@
         "hour": "，最多每 <strong>{count} 小时</strong>一次。",
         "day": "，最多每 <strong>{count} 天</strong>一次。"
       },
-      "everyTime": "，每次都通知。"
+      "everyTime": "，每次都通知。",
+      "ofType": "，仅限<strong>{type}</strong>",
+      "notOfType": "，<strong>{type}</strong>除外",
+      "issueTypes": {
+        "error": "错误",
+        "uptime_domain_failure": "可用性故障"
+      }
     },
     "editor": {
       "when": "何时",
@@ -1154,7 +1160,50 @@
       "environmentsHint": "必须发生在哪里。",
       "summary": "摘要",
       "newEnvironment": "新环境",
-      "addEnvironment": "添加"
+      "addEnvironment": "添加",
+      "steps": {
+        "when": {
+          "title": "何时",
+          "hint": "触发告警的事件。"
+        },
+        "if": {
+          "title": "仅当",
+          "hint": "只有满足所有筛选条件的事件才会触发告警。"
+        },
+        "then": {
+          "title": "然后通知",
+          "hint": "渠道由所有项目共享。"
+        }
+      },
+      "filters": {
+        "none": "无筛选：任何事件都计入。",
+        "add": "添加筛选",
+        "remove": "移除 {filter} 筛选",
+        "fields": {
+          "environment": "环境",
+          "level": "级别",
+          "issueType": "问题类型",
+          "events": "事件数"
+        },
+        "hints": {
+          "environment": "仅限这些环境",
+          "level": "仅此级别及以上",
+          "issueType": "错误或可用性故障",
+          "events": "等待问题重复出现"
+        },
+        "ops": {
+          "oneOf": "属于",
+          "atLeast": "至少为",
+          "reaches": "达到",
+          "is": "是",
+          "isNot": "不是"
+        },
+        "eventsUnit": "个事件",
+        "issueTypes": {
+          "error": "错误",
+          "uptime_domain_failure": "可用性故障"
+        }
+      }
     },
     "list": {
       "paused": "已暂停",

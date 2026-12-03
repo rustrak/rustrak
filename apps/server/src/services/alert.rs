@@ -631,6 +631,7 @@ impl AlertService {
         let conditions = RuleConditions::from_stored(&rule.conditions);
         if !conditions.matches(
             alert_type,
+            &issue.issue_type,
             facts.level,
             facts.environment,
             issue.digested_event_count,

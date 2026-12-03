@@ -3,7 +3,24 @@ import type {
   AlertRuleResponse,
   AlertType,
 } from '@rustrak/client';
-import { Button, cn, Input, Skeleton, TestIcon, Text } from '@rustrak/ui';
+import {
+  Button,
+  CloseIcon,
+  cn,
+  Field,
+  FieldLabel,
+  Input,
+  Menu,
+  NewIcon,
+  Panel,
+  SegmentedControl,
+  SegmentedItem,
+  Select,
+  SelectItem,
+  Skeleton,
+  TestIcon,
+  Text,
+} from '@rustrak/ui';
 import { useSelector } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState, useTransition } from 'react';
@@ -32,6 +49,7 @@ import {
   conditionsFromForm,
   environmentsOf,
   formFromConditions,
+  issueTypes,
   levels,
 } from '@/shared/lib/rule-conditions';
 import {
@@ -45,10 +63,10 @@ import { RuleSentence } from '../rule-sentence';
 import { ChannelPicker } from './channel-picker/channel-picker';
 
 /**
- * One alert's form, the whole screen: a line per question -- what it is
- * called, what it fires on, which environments and levels count, whom it
- * tells, how often at most -- and in the rail the sentence it adds up to,
- * beside the save button, so what is saved is never a surprise.
+ * One alert's form, the whole screen, read as three steps: when it fires,
+ * only if the event meets these conditions, then whom it tells and how
+ * often. The rail holds the sentence it adds up to, beside the save button,
+ * so what is saved is never a surprise.
  */
 export function RuleEditor({
   projectId,
@@ -186,92 +204,81 @@ export function RuleEditor({
   return (
     <form.AppForm>
       <form.Form className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
-        <div className="flex min-w-0 flex-1 flex-col divide-y divide-border-divider lg:overflow-y-auto">
-          <form.Field name="name">
-            {(field) => {
-              const error = fieldErrorText(field.state.meta.errors);
-              return (
-                <Row label={t('editor.name')}>
-                  <Input
-                    name={field.name}
-                    placeholder={t('editor.namePlaceholder')}
-                    invalid={Boolean(error)}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                    onBlur={field.handleBlur}
-                  />
-                  <FieldMessage error={error} />
-                </Row>
-              );
-            }}
-          </form.Field>
-
-          <TriggerRow form={form} />
-          <EnvironmentsRow form={form} environments={environments} />
-          <LevelRow form={form} />
-
-          {values.alert_type === 'new_issue' ? (
-            <form.Field name="min_events">
+        <div className="min-w-0 flex-1 lg:overflow-y-auto">
+          <div className="mx-auto flex max-w-5xl flex-col gap-4 px-page-gutter py-6">
+            <form.Field name="name">
               {(field) => {
                 const error = fieldErrorText(field.state.meta.errors);
                 return (
-                  <Row
-                    label={t('editor.minEvents')}
-                    hint={t('editor.minEventsHint')}
-                  >
+                  <Field>
+                    <FieldLabel>{t('editor.name')}</FieldLabel>
                     <Input
-                      type="number"
-                      min={1}
-                      boxClassName="w-28"
                       name={field.name}
+                      placeholder={t('editor.namePlaceholder')}
                       invalid={Boolean(error)}
-                      value={numberValue(field.state.value)}
-                      onChange={(e) =>
-                        field.handleChange(e.target.valueAsNumber)
-                      }
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
                     />
                     <FieldMessage error={error} />
-                  </Row>
+                  </Field>
                 );
               }}
             </form.Field>
-          ) : null}
 
-          <Row
-            label={t('editor.notify')}
-            hint={t.rich('editor.notifyHint', {
-              link: (chunks) => (
-                <Link
-                  href={channelsHref(projectId)}
-                  className="text-fg-secondary underline hover:text-fg"
-                >
-                  {chunks}
-                </Link>
-              ),
-            })}
-          >
-            {integrations.length === 0 ? (
-              <Text variant="meta" tone="subtle">
-                {t('editor.noChannels')}
-              </Text>
-            ) : (
-              <form.Field name="selected_integration_ids">
-                {(field) => (
-                  <ChannelPicker
-                    integrations={integrations}
-                    routing={routing}
-                    disabled={isPending}
-                    value={field.state.value}
-                    onChange={field.handleChange}
-                    error={fieldErrorText(field.state.meta.errors)}
-                  />
-                )}
-              </form.Field>
-            )}
-          </Row>
+            <Step
+              n={1}
+              title={t('editor.steps.when.title')}
+              hint={t('editor.steps.when.hint')}
+            >
+              <TriggerChoice form={form} />
+            </Step>
 
-          <FrequencyRow form={form} />
+            <Step
+              n={2}
+              title={t('editor.steps.if.title')}
+              hint={t('editor.steps.if.hint')}
+              flush
+            >
+              <Filters form={form} environments={environments} />
+            </Step>
+
+            <Step
+              n={3}
+              title={t('editor.steps.then.title')}
+              hint={t.rich('editor.notifyHint', {
+                link: (chunks) => (
+                  <Link
+                    href={channelsHref(projectId)}
+                    className="text-fg-secondary underline hover:text-fg"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              })}
+              flush
+              footer={<Frequency form={form} />}
+            >
+              {integrations.length === 0 ? (
+                <Text variant="meta" tone="subtle" className="px-5">
+                  {t('editor.noChannels')}
+                </Text>
+              ) : (
+                <form.Field name="selected_integration_ids">
+                  {(field) => (
+                    <ChannelPicker
+                      integrations={integrations}
+                      routing={routing}
+                      disabled={isPending}
+                      value={field.state.value}
+                      onChange={field.handleChange}
+                      error={fieldErrorText(field.state.meta.errors)}
+                    />
+                  )}
+                </form.Field>
+              )}
+            </Step>
+          </div>
         </div>
 
         {/* The rail: the sentence the form adds up to, and what to do with it. */}
@@ -288,6 +295,8 @@ export function RuleEditor({
                     ? 'any'
                     : values.min_level,
                 minEvents: values.min_events,
+                issueType: values.issue_type,
+                issueTypeInclude: values.issue_type_include,
                 cooldownMinutes: values.cooldown_minutes,
                 // Dispatch skips a disabled integration; so does the sentence.
                 channels: chosen.filter((i) => i.is_enabled).map((i) => i.name),
@@ -322,22 +331,22 @@ export function RuleEditor({
  */
 export function RuleEditorSkeleton() {
   const t = useTranslations('alerts');
-  const rows = [
-    [t('editor.name'), 'h-9 w-full'],
-    [t('editor.when'), 'h-16 w-full'],
-    [t('editor.environments'), 'h-7 w-64'],
-    [t('editor.level'), 'h-7 w-72'],
-    [t('editor.notify'), 'h-9 w-full'],
-    [t('editor.frequency'), 'h-7 w-80'],
-  ] as const;
   return (
     <div className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
-      <div className="flex min-w-0 flex-1 flex-col divide-y divide-border-divider lg:overflow-y-auto">
-        {rows.map(([label, size]) => (
-          <Row key={label} label={label}>
-            <Skeleton className={cn('max-w-full', size)} />
-          </Row>
-        ))}
+      <div className="min-w-0 flex-1 lg:overflow-y-auto">
+        <div className="mx-auto flex max-w-5xl flex-col gap-4 px-page-gutter py-6">
+          <Skeleton className="h-14 w-full" />
+          {(['when', 'if', 'then'] as const).map((step, i) => (
+            <Step
+              key={step}
+              n={i + 1}
+              title={t(`editor.steps.${step}.title`)}
+              hint={t(`editor.steps.${step}.hint`)}
+            >
+              <Skeleton className="h-16 w-full" />
+            </Step>
+          ))}
+        </div>
       </div>
       <aside className="flex flex-col gap-4 border-border-divider bg-aside px-5 py-5 max-lg:border-t lg:w-88 lg:shrink-0 lg:border-l xl:w-96">
         <h2 className="text-column text-fg-meta">{t('editor.summary')}</h2>
@@ -375,18 +384,54 @@ function FieldMessage({ error }: { error: string | undefined }) {
   ) : null;
 }
 
-/** What the alert fires on, one card per trigger. */
-function TriggerRow({ form }: { form: RuleForm }) {
+/** One step of the rule, numbered in the order it reads: when, if, then. */
+function Step({
+  n,
+  title,
+  hint,
+  flush,
+  footer,
+  children,
+}: {
+  n: number;
+  title: string;
+  hint: ReactNode;
+  flush?: boolean;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Panel
+      title={
+        <span className="flex items-center gap-2.5">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-chip font-mono text-fg-secondary text-meta">
+            {n}
+          </span>
+          {title}
+        </span>
+      }
+      hint={<span className="ps-7.5">{hint}</span>}
+      flush={flush}
+      footer={footer}
+    >
+      {children}
+    </Panel>
+  );
+}
+
+/** What the alert fires on: one option per trigger, side by side. */
+function TriggerChoice({ form }: { form: RuleForm }) {
   const t = useTranslations('alerts');
   const current = useSelector(form.store, (state) => state.values.alert_type);
   return (
-    <Row label={t('editor.when')}>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {alertTypes.map(({ type }) => (
+    <div className="grid gap-2 sm:grid-cols-3">
+      {alertTypes.map(({ type }) => {
+        const on = current === type;
+        return (
           <button
             key={type}
             type="button"
-            aria-pressed={current === type}
+            aria-pressed={on}
             onClick={() => {
               form.setFieldValue('alert_type', type);
               // Only new issues show the event count; one left invalid
@@ -400,31 +445,317 @@ function TriggerRow({ form }: { form: RuleForm }) {
               }
             }}
             className={cn(
-              'flex flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors hover:bg-surface-hover',
-              current === type
+              'flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors',
+              on
                 ? 'border-border-brand bg-success-surface'
-                : 'border-border',
+                : 'border-border-subtle hover:bg-surface-hover',
             )}
           >
-            <span className="font-medium text-body text-fg">
-              {t(`types.${type}.name`)}
+            <span
+              className={cn(
+                'mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full border',
+                on ? 'border-fg-brand' : 'border-border-strong',
+              )}
+            >
+              {on ? (
+                <span className="size-1.5 rounded-full bg-fg-brand" />
+              ) : null}
             </span>
-            <span className="text-fg-subtle text-hint">
-              {t(`types.${type}.description`)}
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-medium text-body text-fg">
+                {t(`types.${type}.name`)}
+              </span>
+              <span className="text-fg-subtle text-hint">
+                {t(`types.${type}.description`)}
+              </span>
             </span>
           </button>
-        ))}
-      </div>
-    </Row>
+        );
+      })}
+    </div>
+  );
+}
+
+type FilterKey = 'environment' | 'level' | 'issueType' | 'events';
+
+/** The filters a trigger can take, in the order they are offered. */
+function filtersFor(type: AlertType): FilterKey[] {
+  if (type === 'new_feedback') return ['environment'];
+  if (type === 'regression') return ['environment', 'level', 'issueType'];
+  return ['environment', 'level', 'issueType', 'events'];
+}
+
+/** The filters a saved rule already sets. */
+function setFilters(values: AlertRuleFormData): Set<FilterKey> {
+  const on = new Set<FilterKey>();
+  if (values.environments.length > 0) on.add('environment');
+  if (values.min_level !== 'any') on.add('level');
+  if (values.issue_type !== 'any') on.add('issueType');
+  if (values.min_events > 1) on.add('events');
+  return on;
+}
+
+/**
+ * The conditions an event must meet, as Sentry builds them: one row per
+ * filter -- what it looks at, how it compares, the value -- added from a
+ * menu, so a rule shows only what it actually checks. A filter removed goes
+ * back to its default, which checks nothing.
+ */
+function Filters({
+  form,
+  environments,
+}: {
+  form: RuleForm;
+  environments: string[];
+}) {
+  const t = useTranslations('alerts');
+  const values = useSelector(form.store, (state) => state.values);
+  const [shown, setShown] = useState(() => setFilters(values));
+  const offered = filtersFor(values.alert_type);
+  const rows = offered.filter((key) => shown.has(key));
+  const addable = offered.filter((key) => !shown.has(key));
+
+  const add = (key: FilterKey) => {
+    setShown(new Set([...shown, key]));
+    if (key === 'level') form.setFieldValue('min_level', 'error');
+    if (key === 'issueType') {
+      form.setFieldValue('issue_type', 'uptime_domain_failure');
+      form.setFieldValue('issue_type_include', true);
+    }
+    if (key === 'events') form.setFieldValue('min_events', 10);
+  };
+  const remove = (key: FilterKey) => {
+    setShown(new Set([...shown].filter((k) => k !== key)));
+    if (key === 'environment') form.setFieldValue('environments', []);
+    if (key === 'level') form.setFieldValue('min_level', 'any');
+    if (key === 'issueType') {
+      form.setFieldValue('issue_type', 'any');
+      form.setFieldValue('issue_type_include', true);
+    }
+    if (key === 'events') form.setFieldValue('min_events', 1);
+  };
+
+  return (
+    <div className="flex flex-col">
+      {rows.length === 0 ? (
+        <p className="border-border-divider border-y px-5 py-4 text-fg-subtle text-meta">
+          {t('editor.filters.none')}
+        </p>
+      ) : (
+        <div className="divide-y divide-border-divider border-border-divider border-y">
+          {rows.map((key) => (
+            <FilterRow
+              key={key}
+              label={t(`editor.filters.fields.${key}`)}
+              onRemove={() => remove(key)}
+              removeLabel={t('editor.filters.remove', {
+                filter: t(`editor.filters.fields.${key}`),
+              })}
+              operator={<FilterOperator filter={key} form={form} />}
+            >
+              <FilterValue
+                filter={key}
+                form={form}
+                environments={environments}
+              />
+            </FilterRow>
+          ))}
+        </div>
+      )}
+      {addable.length > 0 ? (
+        <div className="px-5 pt-3">
+          <Menu
+            trigger={
+              <Button variant="ghost" size="sm" icon={NewIcon}>
+                {t('editor.filters.add')}
+              </Button>
+            }
+            popupClassName="w-64"
+            actions={addable.map((key) => ({
+              id: key,
+              label: t(`editor.filters.fields.${key}`),
+              hint: t(`editor.filters.hints.${key}`),
+              onSelect: () => add(key),
+            }))}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** How a filter compares: fixed for most, a choice for the issue type. */
+const OPERATOR = {
+  environment: 'oneOf',
+  level: 'atLeast',
+  events: 'reaches',
+} as const;
+
+function FilterOperator({
+  filter,
+  form,
+}: {
+  filter: FilterKey;
+  form: RuleForm;
+}) {
+  const t = useTranslations('alerts');
+  const include = useSelector(
+    form.store,
+    (state) => state.values.issue_type_include,
+  );
+  if (filter !== 'issueType') {
+    return (
+      <span className="px-1 text-fg-subtle text-meta">
+        {t(`editor.filters.ops.${OPERATOR[filter]}`)}
+      </span>
+    );
+  }
+  return (
+    <ChoiceSelect
+      value={String(include)}
+      items={{
+        true: t('editor.filters.ops.is'),
+        false: t('editor.filters.ops.isNot'),
+      }}
+      onChange={(v) => form.setFieldValue('issue_type_include', v === 'true')}
+    />
+  );
+}
+
+/** What a filter compares against. */
+function FilterValue({
+  filter,
+  form,
+  environments,
+}: {
+  filter: FilterKey;
+  form: RuleForm;
+  environments: string[];
+}) {
+  const t = useTranslations('alerts');
+  const values = useSelector(form.store, (state) => state.values);
+  if (filter === 'environment') {
+    return <EnvironmentsValue form={form} environments={environments} />;
+  }
+  if (filter === 'level') {
+    return (
+      <ChoiceSelect
+        value={values.min_level}
+        items={Object.fromEntries(levels.map((l) => [l, l]))}
+        onChange={(v) =>
+          form.setFieldValue('min_level', v as typeof values.min_level)
+        }
+      />
+    );
+  }
+  if (filter === 'issueType') {
+    return (
+      <ChoiceSelect
+        value={values.issue_type}
+        items={Object.fromEntries(
+          issueTypes.map((v) => [v, t(`editor.filters.issueTypes.${v}`)]),
+        )}
+        onChange={(v) =>
+          form.setFieldValue('issue_type', v as typeof values.issue_type)
+        }
+      />
+    );
+  }
+  return (
+    <form.Field name="min_events">
+      {(field) => {
+        const error = fieldErrorText(field.state.meta.errors);
+        return (
+          <div className="flex flex-col gap-1">
+            <Input
+              type="number"
+              min={1}
+              boxClassName="w-36"
+              name={field.name}
+              invalid={Boolean(error)}
+              value={numberValue(field.state.value)}
+              onChange={(e) => field.handleChange(e.target.valueAsNumber)}
+              onBlur={field.handleBlur}
+              action={
+                <span className="pe-2 text-fg-subtle text-meta">
+                  {t('editor.filters.eventsUnit')}
+                </span>
+              }
+            />
+            <FieldMessage error={error} />
+          </div>
+        );
+      }}
+    </form.Field>
+  );
+}
+
+/** One filter: what it looks at, how it compares, the value, and a way out. */
+function FilterRow({
+  label,
+  operator,
+  onRemove,
+  removeLabel,
+  children,
+}: {
+  label: string;
+  operator: ReactNode;
+  onRemove: () => void;
+  removeLabel: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[9rem_9rem_minmax(0,1fr)_auto] items-start gap-3 px-5 py-3 max-md:grid-cols-[minmax(0,1fr)_auto]">
+      <span className="flex h-control-md items-center font-medium text-body text-fg">
+        {label}
+      </span>
+      <span className="flex min-h-control-md items-center max-md:order-3 max-md:col-span-2">
+        {operator}
+      </span>
+      <div className="min-w-0 max-md:order-4 max-md:col-span-2">{children}</div>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={CloseIcon}
+        aria-label={removeLabel}
+        onClick={onRemove}
+        className="max-md:order-2"
+      />
+    </div>
+  );
+}
+
+/** A closed set as a dropdown. */
+function ChoiceSelect({
+  value,
+  items,
+  onChange,
+}: {
+  value: string;
+  items: Record<string, string>;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select
+      value={value}
+      items={items}
+      onValueChange={(v) => onChange(v)}
+      className="w-full max-w-64"
+    >
+      {Object.entries(items).map(([v, label]) => (
+        <SelectItem key={v} value={v}>
+          {label}
+        </SelectItem>
+      ))}
+    </Select>
   );
 }
 
 /**
- * Which environments count: all, or the ones picked -- from those the project
- * has seen, or a name typed in, so a rule can wait for an environment that has
- * not sent anything yet.
+ * The environments that count: picked from those the project has seen, or a
+ * name typed in, so a rule can wait for one that has not sent anything yet.
  */
-function EnvironmentsRow({
+function EnvironmentsValue({
   form,
   environments,
 }: {
@@ -446,102 +777,78 @@ function EnvironmentsRow({
     setDraft('');
   };
   return (
-    <Row label={t('editor.environments')} hint={t('editor.environmentsHint')}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Chip selected={chosen.size === 0} onClick={() => setEnvs([])}>
-          {t('editor.allEnvironments')}
-        </Chip>
-        {envOptions.map((env) => (
-          <Chip
-            key={env}
-            mono
-            selected={chosen.has(env)}
-            onClick={() =>
-              setEnvs(
-                chosen.has(env)
-                  ? chosenEnvs.filter((e) => e !== env)
-                  : [...chosenEnvs, env],
-              )
-            }
-          >
-            {env}
-          </Chip>
-        ))}
-        <Input
-          value={draft}
-          placeholder={t('editor.newEnvironment')}
-          aria-label={t('editor.newEnvironment')}
-          boxClassName="w-40"
-          className="font-mono"
-          onChange={(e) => setDraft(e.target.value)}
-          // Leaving the field adds what it holds: clicking Save blurs it
-          // first, so a typed name is never dropped from the rule.
-          onBlur={add}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            add();
-          }}
-          action={
-            <Button size="sm" variant="ghost" onClick={add}>
-              {t('editor.addEnvironment')}
-            </Button>
+    <div className="flex flex-wrap items-center gap-1.5">
+      {envOptions.map((env) => (
+        <Chip
+          key={env}
+          mono
+          selected={chosen.has(env)}
+          onClick={() =>
+            setEnvs(
+              chosen.has(env)
+                ? chosenEnvs.filter((e) => e !== env)
+                : [...chosenEnvs, env],
+            )
           }
-        />
-      </div>
-    </Row>
-  );
-}
-
-/** The lowest level that counts; feedback has none. */
-function LevelRow({ form }: { form: RuleForm }) {
-  const t = useTranslations('alerts');
-  const type = useSelector(form.store, (state) => state.values.alert_type);
-  const minLevel = useSelector(form.store, (state) => state.values.min_level);
-  if (type === 'new_feedback') return null;
-  return (
-    <Row label={t('editor.level')}>
-      <div className="flex flex-wrap gap-1.5">
-        {(['any', ...levels] as const).map((level) => (
-          <Chip
-            key={level}
-            selected={minLevel === level}
-            onClick={() => form.setFieldValue('min_level', level)}
-          >
-            {level === 'any'
-              ? t('editor.anyLevel')
-              : t('editor.levelOrHigher', { level })}
-          </Chip>
-        ))}
-      </div>
-    </Row>
+        >
+          {env}
+        </Chip>
+      ))}
+      <Input
+        value={draft}
+        placeholder={t('editor.newEnvironment')}
+        aria-label={t('editor.newEnvironment')}
+        boxClassName="w-40"
+        className="font-mono"
+        onChange={(e) => setDraft(e.target.value)}
+        // Leaving the field adds what it holds: clicking Save blurs it
+        // first, so a typed name is never dropped from the rule.
+        onBlur={add}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          add();
+        }}
+        action={
+          <Button size="sm" variant="ghost" onClick={add}>
+            {t('editor.addEnvironment')}
+          </Button>
+        }
+      />
+    </div>
   );
 }
 
 /** How often the alert may notify: a preset, or minutes typed in. */
-function FrequencyRow({ form }: { form: RuleForm }) {
+function Frequency({ form }: { form: RuleForm }) {
   const t = useTranslations('alerts');
   return (
     <form.Field name="cooldown_minutes">
       {(field) => {
         const error = fieldErrorText(field.state.meta.errors);
         return (
-          <Row label={t('editor.frequency')} hint={t('editor.frequencyHint')}>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {COOLDOWN_PRESETS.map((minutes) => {
-                const unit = cooldownUnit(minutes);
-                return (
-                  <Chip
-                    key={minutes}
-                    selected={field.state.value === minutes}
-                    onClick={() => field.handleChange(minutes)}
-                  >
-                    {unit
-                      ? t(`editor.every.${unit.unit}`, { count: unit.value })
-                      : t('editor.everyTime')}
-                  </Chip>
-                );
-              })}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="font-medium text-body text-fg">
+                {t('editor.frequency')}
+              </span>
+              {/* A typed value that is no preset leaves none of them lit. */}
+              <SegmentedControl
+                aria-label={t('editor.frequency')}
+                value={String(field.state.value)}
+                onValueChange={(value) => field.handleChange(Number(value))}
+              >
+                {COOLDOWN_PRESETS.map((minutes) => {
+                  const unit = cooldownUnit(minutes);
+                  return (
+                    <SegmentedItem key={minutes} value={String(minutes)}>
+                      {unit
+                        ? t(`editor.every.${unit.unit}`, { count: unit.value })
+                        : t('editor.everyTime')}
+                    </SegmentedItem>
+                  );
+                })}
+              </SegmentedControl>
               <Input
                 type="number"
                 min={0}
@@ -559,36 +866,18 @@ function FrequencyRow({ form }: { form: RuleForm }) {
                 onBlur={field.handleBlur}
               />
             </div>
+            <span className="text-fg-subtle text-hint">
+              {t('editor.frequencyHint')}
+            </span>
             <FieldMessage error={error} />
-          </Row>
+          </div>
         );
       }}
     </form.Field>
   );
 }
 
-/** One question of the form: its label on the left, its answer on the right. */
-function Row({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid gap-2 px-page-gutter py-5 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-8">
-      <div className="flex flex-col gap-0.5 pt-1">
-        <span className="font-medium text-body text-fg">{label}</span>
-        {hint ? <span className="text-fg-subtle text-hint">{hint}</span> : null}
-      </div>
-      <div className="flex min-w-0 flex-col gap-2">{children}</div>
-    </div>
-  );
-}
-
-/** One option of a choice, pressed or not. */
+/** One option of a multiple choice, pressed or not. */
 function Chip({
   selected,
   mono,

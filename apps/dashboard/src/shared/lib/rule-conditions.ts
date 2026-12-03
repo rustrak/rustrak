@@ -10,9 +10,13 @@ interface KnownConditions {
   min_level?: (typeof levels)[number];
   environments?: string[];
   min_events?: number;
+  issue_type?: { include: boolean; value: (typeof issueTypes)[number] };
 }
 
 export const levels = ['debug', 'info', 'warning', 'error', 'fatal'] as const;
+
+/** The issue types a rule can filter on (`issues.issue_type`). */
+export const issueTypes = ['error', 'uptime_domain_failure'] as const;
 
 /** The filters as the rule dialog edits them: plain values, no absences. */
 export interface FilterFields {
@@ -20,12 +24,15 @@ export interface FilterFields {
   /** Comma-separated. */
   environments: string;
   min_events: number;
+  issue_type: (typeof issueTypes)[number] | 'any';
+  /** Sentry's "equal to" (`true`) or "not equal to" (`false`). */
+  issue_type_include: boolean;
 }
 
 /**
  * The conditions a rule is saved with. A filter left at its default is not
  * sent, the event count only means something for new issues, and the level
- * nothing for feedback.
+ * and issue type nothing for feedback.
  */
 export function conditionsFromForm(
   form: Omit<FilterFields, 'environments'> & {
@@ -45,6 +52,13 @@ export function conditionsFromForm(
     ...(environments.length > 0 && { environments }),
     ...(form.alert_type === 'new_issue' &&
       form.min_events > 1 && { min_events: form.min_events }),
+    ...(form.issue_type !== 'any' &&
+      form.alert_type !== 'new_feedback' && {
+        issue_type: {
+          include: form.issue_type_include,
+          value: form.issue_type,
+        },
+      }),
   };
 }
 
@@ -59,5 +73,7 @@ export function formFromConditions(conditions: Conditions): FilterFields {
     min_level: known.min_level ?? 'any',
     environments: environmentsOf(conditions).join(', '),
     min_events: known.min_events ?? 1,
+    issue_type: known.issue_type?.value ?? 'any',
+    issue_type_include: known.issue_type?.include ?? true,
   };
 }

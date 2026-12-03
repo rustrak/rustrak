@@ -1122,7 +1122,13 @@
         "hour": ", au plus une fois toutes les <strong>{count, plural, one {heure} other {# heures}}</strong>.",
         "day": ", au plus une fois tous les <strong>{count, plural, one {jour} other {# jours}}</strong>."
       },
-      "everyTime": ", à chaque fois."
+      "everyTime": ", à chaque fois.",
+      "ofType": ", uniquement pour les <strong>{type}</strong>",
+      "notOfType": ", sauf les <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "erreurs",
+        "uptime_domain_failure": "pannes de disponibilité"
+      }
     },
     "editor": {
       "when": "Quand",
@@ -1154,7 +1160,50 @@
       "environmentsHint": "Où cela doit se produire.",
       "summary": "Résumé",
       "newEnvironment": "Nouvel environnement",
-      "addEnvironment": "Ajouter"
+      "addEnvironment": "Ajouter",
+      "steps": {
+        "when": {
+          "title": "Quand",
+          "hint": "Ce qui déclenche l'alerte."
+        },
+        "if": {
+          "title": "Seulement si",
+          "hint": "Seuls les événements qui remplissent tous les filtres déclenchent l'alerte."
+        },
+        "then": {
+          "title": "Alors prévenir",
+          "hint": "Les canaux sont partagés par tous les projets."
+        }
+      },
+      "filters": {
+        "none": "Aucun filtre : tout événement compte.",
+        "add": "Ajouter un filtre",
+        "remove": "Retirer le filtre {filter}",
+        "fields": {
+          "environment": "Environnement",
+          "level": "Niveau",
+          "issueType": "Type de problème",
+          "events": "Nombre d'événements"
+        },
+        "hints": {
+          "environment": "Seulement dans ces environnements",
+          "level": "Seulement à partir de ce niveau",
+          "issueType": "Erreurs ou pannes de disponibilité",
+          "events": "Attendre que le problème se répète"
+        },
+        "ops": {
+          "oneOf": "est l'un de",
+          "atLeast": "est au moins",
+          "reaches": "atteint",
+          "is": "est",
+          "isNot": "n'est pas"
+        },
+        "eventsUnit": "événements",
+        "issueTypes": {
+          "error": "Erreur",
+          "uptime_domain_failure": "Panne de disponibilité"
+        }
+      }
     },
     "list": {
       "paused": "En pause",
