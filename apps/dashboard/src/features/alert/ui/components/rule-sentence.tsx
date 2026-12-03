@@ -1,5 +1,5 @@
 import type { AlertType } from '@rustrak/client';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { cooldownUnit } from '@/features/alert/model/rule-summary';
 import { levels } from '@/shared/lib/rule-conditions';
@@ -29,27 +29,60 @@ export function RuleSentence({ rule }: { rule: RuleShape }) {
   const list = (items: string[]) => format.list(items, { type: 'conjunction' });
   const cooldown = cooldownUnit(rule.cooldownMinutes);
 
+  // Each language orders the parts in `layout`: English says who to notify
+  // before how often, Korean puts the environment and level before the event.
+  // Every part gets its own key: the parts are siblings in one list, and each
+  // brings a `<strong>` that use-intl keys the same way, so without one React
+  // matches the wrong children on a re-render and repeats a part.
+  const part = (key: string, node: ReactNode) => (
+    <Fragment key={key}>{node}</Fragment>
+  );
   return (
     <span>
-      {t.rich(`when.${rule.type}`, { strong })}
-      {rule.environments.length
-        ? t.rich('inEnvironments', { envs: list(rule.environments), strong })
-        : null}
-      {rule.minLevel !== 'any'
-        ? t.rich('atLevel', { level: rule.minLevel, strong })
-        : null}
-      {rule.type === 'new_issue' && rule.minEvents > 1
-        ? t.rich('afterEvents', { count: rule.minEvents, strong })
-        : null}
-      {rule.channels.length
-        ? t.rich('notify', { channels: list(rule.channels), strong })
-        : t.rich('notifyNobody', { strong })}
-      {cooldown
-        ? t.rich(`atMostOnce.${cooldown.unit}`, {
-            count: cooldown.value,
-            strong,
-          })
-        : t('everyTime')}
+      {t.rich('layout', {
+        when: () => part('when', t.rich(`when.${rule.type}`, { strong })),
+        env: () =>
+          part(
+            'env',
+            rule.environments.length
+              ? t.rich('inEnvironments', {
+                  envs: list(rule.environments),
+                  strong,
+                })
+              : null,
+          ),
+        level: () =>
+          part(
+            'level',
+            rule.minLevel !== 'any'
+              ? t.rich('atLevel', { level: rule.minLevel, strong })
+              : null,
+          ),
+        events: () =>
+          part(
+            'events',
+            rule.type === 'new_issue' && rule.minEvents > 1
+              ? t.rich('afterEvents', { count: rule.minEvents, strong })
+              : null,
+          ),
+        notify: () =>
+          part(
+            'notify',
+            rule.channels.length
+              ? t.rich('notify', { channels: list(rule.channels), strong })
+              : t.rich('notifyNobody', { strong }),
+          ),
+        frequency: () =>
+          part(
+            'frequency',
+            cooldown
+              ? t.rich(`atMostOnce.${cooldown.unit}`, {
+                  count: cooldown.value,
+                  strong,
+                })
+              : t('everyTime'),
+          ),
+      })}
     </span>
   );
 }

@@ -7,6 +7,13 @@ describe('describeCrontab', () => {
     expect(describeCrontab('0 3 * * *', 'es')).toBe('A las 03:00');
   });
 
+  it('reads a crontab in Korean', () => {
+    expect(describeCrontab('*/15 * * * *', 'ko')).toBe('15분마다');
+    expect(describeCrontab('0 9 * * 1-5', 'ko')).toBe(
+      '09:00, 월요일부터 금요일까지',
+    );
+  });
+
   it('maps the Chinese locale to cronstrue name for it', () => {
     expect(describeCrontab('0 3 * * *', 'zh')).not.toBe('At 03:00');
   });
