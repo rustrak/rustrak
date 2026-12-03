@@ -11,7 +11,7 @@ import {
   Textarea,
 } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 import { uptimeMutations } from '@/features/uptime/api/mutations';
@@ -35,6 +35,31 @@ import {
 } from '@/shared/ui/components/app-form';
 import { Link } from '@/shared/ui/components/link';
 import { useRouter } from '@/shared/ui/hooks/use-router';
+
+/** CodeMirror stays out of the page's bundle until the form is opened. */
+const JsonEditor = lazy(() =>
+  import('@/shared/ui/components/json-editor').then((module) => ({
+    default: module.JsonEditor,
+  })),
+);
+
+/** Sentry's own default: a 2xx answer. */
+const ASSERTION_PLACEHOLDER = `{
+  "root": {
+    "op": "and",
+    "children": [
+      { "op": "status_code_check", "operator": { "cmp": "greater_than" }, "value": 199 },
+      { "op": "status_code_check", "operator": { "cmp": "less_than" }, "value": 300 }
+    ]
+  }
+}`;
+
+/** Same height and frame as the editor, so the form does not jump when the chunk lands. */
+function EditorSkeleton() {
+  return (
+    <Skeleton className="h-[14.5rem] rounded-md border border-border-field" />
+  );
+}
 
 /** Creates an uptime monitor, or edits one. */
 export function UptimeForm({
@@ -236,6 +261,16 @@ export function UptimeForm({
                 </field.Item>
               )}
             </form.AppField>
+            <form.AppField name="assertion">
+              {(field) => (
+                <field.Item
+                  label={t('form.assertion')}
+                  hint={t('form.assertionHint')}
+                >
+                  <AssertionEditor disabled={isPending} />
+                </field.Item>
+              )}
+            </form.AppField>
           </div>
         </Section>
 
@@ -361,6 +396,26 @@ function Section({
       <h2 className="text-card-title text-fg">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** The assertion, in the shared JSON editor, bound to its form field. */
+function AssertionEditor({ disabled }: { disabled: boolean }) {
+  const t = useTranslations('uptime');
+  const field = useFieldContext<string>();
+  return (
+    <Suspense fallback={<EditorSkeleton />}>
+      <JsonEditor
+        value={field.state.value}
+        onChange={field.handleChange}
+        onBlur={field.handleBlur}
+        disabled={disabled}
+        invalid={fieldErrorText(field.state.meta.errors) !== undefined}
+        placeholder={ASSERTION_PLACEHOLDER}
+        ariaLabel={t('form.assertion')}
+        formatLabel={t('form.format')}
+      />
+    </Suspense>
   );
 }
 

@@ -3514,7 +3514,10 @@
       "save": "Salvează",
       "created": "Monitor creat",
       "saved": "Monitor salvat",
-      "saveFailed": "Monitorul nu a putut fi salvat"
+      "saveFailed": "Monitorul nu a putut fi salvat",
+      "assertion": "Aserțiune",
+      "assertionHint": "Ce trebuie să îndeplinească răspunsul, ca JSON în formatul Sentry. Gol verifică un răspuns 2xx.",
+      "format": "Formatează"
     },
     "validation": {
       "nameRequired": "Introdu un nume.",
@@ -3522,7 +3525,8 @@
       "numberRange": "Introdu un număr întreg între {min} și {max}.",
       "urlInvalid": "Introdu un URL http sau https.",
       "headerName": "Fiecare antet are nevoie de un nume.",
-      "environmentRequired": "Introdu un mediu."
+      "environmentRequired": "Introdu un mediu.",
+      "assertionJson": "Introdu un obiect JSON."
     }
   }
 }

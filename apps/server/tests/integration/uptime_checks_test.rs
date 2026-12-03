@@ -13,11 +13,12 @@ use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// A local HTTP server answering every request with `status`, keeping the
-/// head of each request it got.
+/// A local HTTP server answering every request with `status` and `body`,
+/// keeping the head of each request it got.
 struct Target {
     url: String,
     status: Arc<AtomicU16>,
+    body: Arc<Mutex<String>>,
     requests: Arc<Mutex<Vec<String>>>,
 }
 
@@ -27,13 +28,14 @@ impl Target {
         let url = format!("http://{}/health", listener.local_addr().unwrap());
         let status = Arc::new(AtomicU16::new(200));
         let requests = Arc::new(Mutex::new(Vec::new()));
-        let (s, r) = (status.clone(), requests.clone());
+        let body = Arc::new(Mutex::new(String::new()));
+        let (s, r, b) = (status.clone(), requests.clone(), body.clone());
         tokio::spawn(async move {
             loop {
                 let Ok((mut socket, _)) = listener.accept().await else {
                     return;
                 };
-                let (s, r) = (s.clone(), r.clone());
+                let (s, r, b) = (s.clone(), r.clone(), b.clone());
                 tokio::spawn(async move {
                     // Up to the end of the head: one read can return part of it.
                     let mut head = Vec::new();
@@ -48,8 +50,10 @@ impl Target {
                         .unwrap()
                         .push(String::from_utf8_lossy(&head).to_string());
                     let code = s.load(Ordering::SeqCst);
+                    let body = b.lock().unwrap().clone();
                     let reply = format!(
-                        "HTTP/1.1 {code} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
                     );
                     let _ = socket.write_all(reply.as_bytes()).await;
                 });
@@ -58,12 +62,18 @@ impl Target {
         Self {
             url,
             status,
+            body,
             requests,
         }
     }
 
     fn answer(&self, code: u16) {
         self.status.store(code, Ordering::SeqCst);
+    }
+
+    fn answer_with(&self, code: u16, body: &str) {
+        self.answer(code);
+        *self.body.lock().unwrap() = body.to_string();
     }
 }
 
@@ -594,4 +604,145 @@ async fn ten_same_origin_redirects_are_followed_with_headers() {
     let id = create(&s, c).await;
     run(&s, Utc::now()).await;
     assert_eq!(check_statuses(&s.db.pool, id).await, ["success"]);
+}
+
+/// The latest check's status, reason type and reason.
+async fn last_check(
+    pool: &DbPool,
+    monitor: uuid::Uuid,
+) -> (String, Option<String>, Option<String>) {
+    sqlx::query_as(
+        "SELECT status, status_reason_type, status_reason FROM uptime_checks WHERE monitor_id = $1 ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(monitor)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+fn with_assertion(url: &str, root: serde_json::Value) -> serde_json::Value {
+    let mut c = config(url);
+    c["downtime_threshold"] = json!(1);
+    c["assertion"] = json!({ "root": root });
+    c
+}
+
+#[actix_web::test]
+async fn a_2xx_failing_a_json_path_assertion_is_down_and_names_it() {
+    let s = setup().await;
+    let target = Target::start().await;
+    target.answer_with(200, r#"{"status":"error","data":null}"#);
+    let id = create(
+        &s,
+        with_assertion(
+            &target.url,
+            json!({"op": "and", "children": [
+                {"op": "status_code_check", "value": 200, "operator": {"cmp": "equals"}},
+                {"op": "json_path", "value": "$.status", "operator": {"cmp": "equals"},
+                 "operand": {"jsonpath_op": "literal", "value": "ok"}}
+            ]}),
+        ),
+    )
+    .await;
+
+    run(&s, Utc::now()).await;
+
+    let (status, reason_type, reason) = last_check(&s.db.pool, id).await;
+    assert_eq!(status, "failure");
+    assert_eq!(reason_type.as_deref(), Some("failure"));
+    let reason = reason.unwrap();
+    assert!(reason.starts_with("Assertion failed"), "{reason}");
+    // The failing branch only: the json_path, not the status check.
+    assert!(reason.contains("$.status"), "{reason}");
+    assert!(!reason.contains("status_code_check"), "{reason}");
+    assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["unresolved"]);
+
+    target.answer_with(200, r#"{"status":"ok"}"#);
+    run_minutes(&s, Utc::now(), 1).await;
+    assert_eq!(last_check(&s.db.pool, id).await.0, "success");
+}
+
+#[actix_web::test]
+async fn an_endpoint_pinned_to_204_fails_on_200() {
+    let s = setup().await;
+    let target = Target::start().await;
+    let id = create(
+        &s,
+        with_assertion(
+            &target.url,
+            json!({"op": "status_code_check", "value": 204, "operator": {"cmp": "equals"}}),
+        ),
+    )
+    .await;
+
+    target.answer(200);
+    let at = run_minutes(&s, Utc::now(), 1).await;
+    target.answer(204);
+    run_minutes(&s, at, 1).await;
+
+    assert_eq!(check_statuses(&s.db.pool, id).await, ["failure", "success"]);
+}
+
+#[actix_web::test]
+async fn with_an_assertion_a_non_2xx_answer_can_pass() {
+    // Sentry's checker drops the implicit 2xx once there is an assertion.
+    let s = setup().await;
+    let target = Target::start().await;
+    target.answer(404);
+    let id = create(
+        &s,
+        with_assertion(
+            &target.url,
+            json!({"op": "status_code_check", "value": 404, "operator": {"cmp": "equals"}}),
+        ),
+    )
+    .await;
+
+    run(&s, Utc::now()).await;
+
+    assert_eq!(check_statuses(&s.db.pool, id).await, ["success"]);
+}
+
+#[actix_web::test]
+async fn a_body_that_is_not_json_is_an_assertion_evaluation_error() {
+    let s = setup().await;
+    let target = Target::start().await;
+    target.answer_with(200, "<html>maintenance</html>");
+    let id = create(
+        &s,
+        with_assertion(&target.url, json!({"op": "json_path", "value": "$.ok"})),
+    )
+    .await;
+
+    run(&s, Utc::now()).await;
+
+    let (status, reason_type, _) = last_check(&s.db.pool, id).await;
+    assert_eq!(status, "failure");
+    assert_eq!(reason_type.as_deref(), Some("assertion_evaluation_error"));
+}
+
+#[actix_web::test]
+async fn only_the_first_10_kb_of_the_body_are_read() {
+    // The uptime-checker's MAX_BODY_BYTES: a larger body is cut, so it is no
+    // longer JSON.
+    let s = setup().await;
+    let target = Target::start().await;
+    let big = format!(r#"{{"ok":true,"pad":"{}"}}"#, "x".repeat(20_000));
+    target.answer_with(200, &big);
+    let id = create(
+        &s,
+        with_assertion(&target.url, json!({"op": "json_path", "value": "$.ok"})),
+    )
+    .await;
+
+    run(&s, Utc::now()).await;
+
+    assert_eq!(
+        last_check(&s.db.pool, id).await.1.as_deref(),
+        Some("assertion_evaluation_error")
+    );
+
+    target.answer_with(200, r#"{"ok":true}"#);
+    run_minutes(&s, Utc::now(), 1).await;
+    assert_eq!(last_check(&s.db.pool, id).await.0, "success");
 }

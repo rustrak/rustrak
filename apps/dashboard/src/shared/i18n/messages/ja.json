@@ -3514,7 +3514,10 @@
       "save": "保存",
       "created": "モニターを作成しました",
       "saved": "モニターを保存しました",
-      "saveFailed": "モニターを保存できませんでした"
+      "saveFailed": "モニターを保存できませんでした",
+      "assertion": "アサーション",
+      "assertionHint": "レスポンスが満たすべき条件（Sentry 形式の JSON）。空の場合は 2xx の応答を確認します。",
+      "format": "整形"
     },
     "validation": {
       "nameRequired": "名前を入力してください。",
@@ -3522,7 +3525,8 @@
       "numberRange": "{min} から {max} の整数を入力してください。",
       "urlInvalid": "http または https の URL を入力してください。",
       "headerName": "各ヘッダーには名前が必要です。",
-      "environmentRequired": "環境を入力してください。"
+      "environmentRequired": "環境を入力してください。",
+      "assertionJson": "JSON オブジェクトを入力してください。"
     }
   }
 }

@@ -285,3 +285,115 @@ fn a_host_header_is_refused() {
     v["headers"] = json!([["host", "other.example"]]);
     assert!(input(v).validate(None).is_err());
 }
+
+/// The uptime-checker's own round-trip fixture (`assertions/mod.rs`): every
+/// op, comparison and operand Sentry sends.
+fn sentry_assertion() -> serde_json::Value {
+    json!({"root": {"op": "or", "children": [
+        {"op": "and", "children": [
+            {"op": "json_path", "value": "$[?length(@.prop1) > 4]",
+             "operator": {"cmp": "always"}, "operand": {"jsonpath_op": "none"}},
+            {"op": "header_check",
+             "key_op": {"cmp": "equals"},
+             "key_operand": {"header_op": "glob", "pattern": {"value": "x-header-[a-zA-Z]*-[1-9]*"}},
+             "value_op": {"cmp": "not_equal"},
+             "value_operand": {"header_op": "literal", "value": "2"}},
+            {"op": "status_code_check", "value": 0, "operator": {"cmp": "greater_than"}},
+            {"op": "status_code_check", "value": 100, "operator": {"cmp": "less_than"}}
+        ]},
+        {"op": "not", "operand": {"op": "and", "children": [
+            {"op": "status_code_check", "value": 200, "operator": {"cmp": "not_equal"}}
+        ]}},
+        {"op": "or", "children": [
+            {"op": "status_code_check", "value": 201, "operator": {"cmp": "equals"}},
+            {"op": "json_path", "value": "$.data.status",
+             "operator": {"cmp": "equals"}, "operand": {"jsonpath_op": "glob", "pattern": {"value": "ok*"}}}
+        ]}
+    ]}})
+}
+
+#[test]
+fn an_assertion_is_kept_in_sentrys_shape() {
+    let mut v = minimal();
+    v["assertion"] = sentry_assertion();
+    let c = input(v).validate(None).unwrap();
+    assert_eq!(
+        serde_json::to_value(&c).unwrap()["assertion"],
+        sentry_assertion()
+    );
+}
+
+#[test]
+fn no_assertion_is_none() {
+    let c = input(minimal()).validate(None).unwrap();
+    assert_eq!(serde_json::to_value(&c).unwrap()["assertion"], json!(null));
+}
+
+#[test]
+fn update_keeps_the_assertion_and_null_removes_it() {
+    let mut v = minimal();
+    v["assertion"] = sentry_assertion();
+    let stored = input(v).validate(None).unwrap();
+
+    let kept = input(json!({"timeout_ms": 3000}))
+        .validate(Some(&stored))
+        .unwrap();
+    assert_eq!(kept.assertion, stored.assertion);
+
+    let removed = input(json!({"assertion": null}))
+        .validate(Some(&stored))
+        .unwrap();
+    assert_eq!(removed.assertion, None);
+}
+
+#[test]
+fn a_json_path_json_shape_without_operator_is_existence() {
+    // The uptime-checker defaults operator and operand: Sentry's older shape.
+    let mut v = minimal();
+    v["assertion"] = json!({"root": {"op": "json_path", "value": "$.ok"}});
+    let c = input(v).validate(None).unwrap();
+    assert_eq!(
+        serde_json::to_value(&c).unwrap()["assertion"]["root"],
+        json!({"op": "json_path", "value": "$.ok", "operator": {"cmp": "always"}, "operand": {"jsonpath_op": "none"}})
+    );
+}
+
+fn with_assertion(
+    root: serde_json::Value,
+) -> Result<rustrak::models::uptime::UptimeConfig, String> {
+    let mut v = minimal();
+    v["assertion"] = json!({"root": root});
+    input(v).validate(None).map_err(|e| e.to_string())
+}
+
+#[test]
+fn an_invalid_json_path_is_refused_naming_its_node() {
+    let err = with_assertion(json!({"op": "and", "children": [
+        {"op": "status_code_check", "value": 200, "operator": {"cmp": "equals"}},
+        {"op": "json_path", "value": "$.data[", "operator": {"cmp": "always"}}
+    ]}))
+    .unwrap_err();
+    assert!(err.contains("root.children[1]"), "{err}");
+    assert!(err.contains("JSONPath"), "{err}");
+}
+
+#[test]
+fn an_invalid_glob_is_refused_naming_its_node() {
+    let err = with_assertion(json!({"op": "not", "operand":
+        {"op": "header_check", "key_op": {"cmp": "equals"},
+         "key_operand": {"header_op": "glob", "pattern": {"value": "x-[a"}},
+         "value_op": {"cmp": "always"}, "value_operand": {"header_op": "none"}}
+    }))
+    .unwrap_err();
+    assert!(err.contains("root.operand"), "{err}");
+    assert!(err.contains("glob"), "{err}");
+}
+
+#[test]
+fn at_most_sixteen_operations() {
+    let check = json!({"op": "status_code_check", "value": 200, "operator": {"cmp": "equals"}});
+    // The `and` is one of them, as in the uptime-checker's count.
+    assert!(with_assertion(json!({"op": "and", "children": vec![check.clone(); 15]})).is_ok());
+    let err = with_assertion(json!({"op": "and", "children": vec![check; 16]})).unwrap_err();
+    assert!(err.contains("16"), "{err}");
+}

@@ -3514,7 +3514,10 @@
       "save": "Guardar",
       "created": "Monitor creado",
       "saved": "Monitor guardado",
-      "saveFailed": "No se pudo guardar el monitor"
+      "saveFailed": "No se pudo guardar el monitor",
+      "assertion": "Aserción",
+      "assertionHint": "Lo que debe cumplir la respuesta, en JSON con el formato de Sentry. Vacío comprueba una respuesta 2xx.",
+      "format": "Formatear"
     },
     "validation": {
       "nameRequired": "Escribe un nombre.",
@@ -3522,7 +3525,8 @@
       "numberRange": "Escribe un número entero de {min} a {max}.",
       "urlInvalid": "Escribe una URL http o https.",
       "headerName": "Cada cabecera necesita un nombre.",
-      "environmentRequired": "Escribe un entorno."
+      "environmentRequired": "Escribe un entorno.",
+      "assertionJson": "Introduce un objeto JSON."
     }
   }
 }

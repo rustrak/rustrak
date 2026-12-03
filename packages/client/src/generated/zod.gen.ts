@@ -463,6 +463,27 @@ export const zCleanupStatus = z.object({
     state: zCleanupState
 });
 
+export const zComparison = z.union([
+    z.object({
+        cmp: z.enum(['always'])
+    }),
+    z.object({
+        cmp: z.enum(['never'])
+    }),
+    z.object({
+        cmp: z.enum(['less_than'])
+    }),
+    z.object({
+        cmp: z.enum(['greater_than'])
+    }),
+    z.object({
+        cmp: z.enum(['equals'])
+    }),
+    z.object({
+        cmp: z.enum(['not_equal'])
+    })
+]);
+
 export const zConfigurePlugin = z.object({
     allProjects: z.boolean(),
     projects: z.optional(z.array(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))))
@@ -767,6 +788,10 @@ export const zGitHubRepository = z.object({
     private: z.boolean()
 });
 
+export const zGlobPattern = z.object({
+    value: z.string()
+});
+
 /**
  * Grouping model - maps a grouping key to an issue
  */
@@ -778,6 +803,20 @@ export const zGrouping = z.object({
     issue_id: z.uuid(),
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
+
+export const zHeaderOperand = z.union([
+    z.object({
+        header_op: z.enum(['none'])
+    }),
+    z.object({
+        header_op: z.enum(['literal']),
+        value: z.string()
+    }),
+    z.object({
+        header_op: z.enum(['glob']),
+        pattern: zGlobPattern
+    })
+]);
 
 /**
  * One history table of a plugin and how much of it is past the window.
@@ -938,6 +977,60 @@ export const zGitHubStatus = z.object({
     installations: z.array(zGitHubInstallation),
     issue_template: zIssueTemplate,
     webhook_url: z.string()
+});
+
+export const zJsonPathOperand = z.union([
+    z.object({
+        jsonpath_op: z.enum(['none'])
+    }),
+    z.object({
+        jsonpath_op: z.enum(['literal']),
+        value: z.string()
+    }),
+    z.object({
+        jsonpath_op: z.enum(['glob']),
+        pattern: zGlobPattern
+    })
+]);
+
+/**
+ * One node of the tree.
+ */
+export const zAssertionOp = z.union([
+    z.object({
+        children: z.array(z.lazy((): any => zAssertionOp)),
+        op: z.enum(['and'])
+    }),
+    z.object({
+        children: z.array(z.lazy((): any => zAssertionOp)),
+        op: z.enum(['or'])
+    }),
+    z.object({
+        op: z.enum(['not']),
+        operand: z.lazy((): any => zAssertionOp)
+    }),
+    z.object({
+        op: z.enum(['status_code_check']),
+        operator: zComparison,
+        value: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+    }),
+    z.object({
+        op: z.enum(['json_path']),
+        operand: z.optional(zJsonPathOperand),
+        operator: z.optional(zComparison),
+        value: z.string()
+    }),
+    z.object({
+        key_op: zComparison,
+        key_operand: zHeaderOperand,
+        op: z.enum(['header_check']),
+        value_op: zComparison,
+        value_operand: zHeaderOperand
+    })
+]);
+
+export const zAssertion = z.object({
+    root: zAssertionOp
 });
 
 /**
@@ -2754,7 +2847,8 @@ export const zUptimeCheckReason = z.enum([
     'tls_error',
     'connection_error',
     'redirect_error',
-    'failure'
+    'failure',
+    'assertion_evaluation_error'
 ]);
 
 /**
@@ -2794,6 +2888,7 @@ export const zUptimeMethod = z.enum([
  * A validated uptime check, every default filled in.
  */
 export const zUptimeConfig = z.object({
+    assertion: z.nullable(zAssertion),
     body: z.nullable(z.string()),
     downtime_threshold: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     headers: z.array(z.tuple([z.string(), z.string()])),
@@ -2809,6 +2904,7 @@ export const zUptimeConfig = z.object({
  * An uptime check as the dashboard sends it: every field optional.
  */
 export const zUptimeConfigInput = z.object({
+    assertion: z.nullish(zAssertion),
     body: z.nullish(z.string()),
     downtime_threshold: z.nullish(z.int().check(z.gte(1), z.lte(720))),
     headers: z.nullish(z.array(z.tuple([z.string(), z.string()]))),

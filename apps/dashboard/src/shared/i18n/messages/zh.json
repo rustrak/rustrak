@@ -3514,7 +3514,10 @@
       "save": "保存",
       "created": "监控已创建",
       "saved": "监控已保存",
-      "saveFailed": "无法保存监控"
+      "saveFailed": "无法保存监控",
+      "assertion": "断言",
+      "assertionHint": "响应必须满足的条件，使用 Sentry 格式的 JSON。留空则检查 2xx 响应。",
+      "format": "格式化"
     },
     "validation": {
       "nameRequired": "请输入名称。",
@@ -3522,7 +3525,8 @@
       "numberRange": "请输入 {min} 到 {max} 之间的整数。",
       "urlInvalid": "请输入 http 或 https URL。",
       "headerName": "每个请求头都需要名称。",
-      "environmentRequired": "请输入环境。"
+      "environmentRequired": "请输入环境。",
+      "assertionJson": "请输入一个 JSON 对象。"
     }
   }
 }

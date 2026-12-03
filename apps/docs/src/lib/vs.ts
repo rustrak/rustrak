@@ -132,7 +132,7 @@ export const COMPETITORS: Competitor[] = [
     faq: [
       {
         q: 'Can Rustrak replace self-hosted Sentry?',
-        a: 'For errors, tracing, logs, crons, releases, source maps and user feedback, yes: it accepts the same SDKs, and you switch by changing the DSN. Rustrak has no session replay, profiling, uptime checks or attachments.',
+        a: 'For errors, tracing, logs, crons, uptime checks, releases, source maps and user feedback, yes: it accepts the same SDKs, and you switch by changing the DSN. Rustrak has no session replay, profiling or attachments.',
       },
       {
         q: 'How much memory does self-hosted Sentry need?',

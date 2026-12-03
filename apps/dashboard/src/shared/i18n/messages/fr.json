@@ -3514,7 +3514,10 @@
       "save": "Enregistrer",
       "created": "Moniteur créé",
       "saved": "Moniteur enregistré",
-      "saveFailed": "Impossible d'enregistrer le moniteur"
+      "saveFailed": "Impossible d'enregistrer le moniteur",
+      "assertion": "Assertion",
+      "assertionHint": "Ce que la réponse doit vérifier, en JSON au format de Sentry. Vide, une réponse 2xx suffit.",
+      "format": "Formater"
     },
     "validation": {
       "nameRequired": "Saisissez un nom.",
@@ -3522,7 +3525,8 @@
       "numberRange": "Saisissez un nombre entier de {min} à {max}.",
       "urlInvalid": "Saisissez une URL http ou https.",
       "headerName": "Chaque en-tête doit avoir un nom.",
-      "environmentRequired": "Saisissez un environnement."
+      "environmentRequired": "Saisissez un environnement.",
+      "assertionJson": "Saisissez un objet JSON."
     }
   }
 }

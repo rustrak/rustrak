@@ -41,7 +41,9 @@
     "overrides": [
       {
         "files": [
-          "**/features/alert/ui/components/json-template-editor.tsx"
+          "**/features/alert/ui/components/json-template-editor.tsx",
+          "**/shared/ui/components/json-editor.tsx",
+          "**/shared/ui/components/json-editor-theme.ts"
         ],
         "rules": [
           "react-doctor/prefer-dynamic-import"

@@ -62,6 +62,17 @@ describe('uptimeFormSchema', () => {
     });
   });
 
+  it('refuses an assertion that is not a JSON object', () => {
+    const assertion = (a: string) =>
+      schema.safeParse({ ...filled, assertion: a }).error?.issues[0]?.message;
+    expect(assertion('{"root": ')).toBe('validation.assertionJson');
+    expect(assertion('[]')).toBe('validation.assertionJson');
+    expect(assertion('')).toBeUndefined();
+    expect(
+      assertion('{"root": {"op": "and", "children": []}}'),
+    ).toBeUndefined();
+  });
+
   it('refuses a header row without a name', () => {
     const parsed = schema.safeParse({
       ...filled,
@@ -98,8 +109,27 @@ describe('inputFromForm', () => {
         downtime_threshold: 3,
         recovery_threshold: 1,
         trace_sampling: false,
+        assertion: null,
       },
     });
+  });
+
+  it("sends the assertion as Sentry's JSON, and none when left empty", () => {
+    const assertion = {
+      root: {
+        op: 'status_code_check',
+        value: 204,
+        operator: { cmp: 'equals' },
+      },
+    } as const;
+    expect(
+      inputFromForm({ ...filled, assertion: JSON.stringify(assertion) }).config
+        .assertion,
+    ).toEqual(assertion);
+    // Empty on an edit removes the stored one, back to checking for a 2xx.
+    expect(
+      inputFromForm({ ...filled, assertion: '  ' }).config.assertion,
+    ).toBeNull();
   });
 });
 
@@ -124,10 +154,20 @@ describe('formFromMonitor', () => {
         downtime_threshold: 2,
         recovery_threshold: 2,
         trace_sampling: true,
+        assertion: {
+          root: {
+            op: 'json_path',
+            value: '$.status',
+            operator: { cmp: 'equals' },
+            operand: { jsonpath_op: 'literal', value: 'ok' },
+          },
+        },
       },
     } satisfies UptimeMonitorResponse;
     const form = formFromMonitor(monitor);
     expect(form.headers).toEqual([{ name: 'A', value: 'b' }]);
+    // Indented, so it reads and edits as a tree.
+    expect(form.assertion).toContain('\n  "root": {');
     expect(inputFromForm(form)).toEqual({
       name: 'API',
       environment: 'staging',
