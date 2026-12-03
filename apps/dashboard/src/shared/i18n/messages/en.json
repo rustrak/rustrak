@@ -1122,7 +1122,13 @@
         "hour": ", at most once every <strong>{count, plural, one {hour} other {# hours}}</strong>.",
         "day": ", at most once every <strong>{count, plural, one {day} other {# days}}</strong>."
       },
-      "everyTime": ", every time."
+      "everyTime": ", every time.",
+      "ofType": ", only for <strong>{type}</strong>",
+      "notOfType": ", except <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "errors",
+        "uptime_domain_failure": "uptime outages"
+      }
     },
     "editor": {
       "when": "When",
@@ -1154,7 +1160,51 @@
       "environmentsHint": "Where it has to happen.",
       "summary": "Summary",
       "newEnvironment": "New environment",
-      "addEnvironment": "Add"
+      "addEnvironment": "Add",
+      "steps": {
+        "when": {
+          "title": "When",
+          "hint": "What fires the alert."
+        },
+        "if": {
+          "title": "Only if",
+          "hint": "Only events that meet every filter fire the alert."
+        },
+        "then": {
+          "title": "Then notify",
+          "hint": "Channels are shared by every project."
+        }
+      },
+      "filters": {
+        "none": "No filters: every event counts.",
+        "add": "Add filter",
+        "remove": "Remove the {filter} filter",
+        "operator": "{filter} comparison",
+        "fields": {
+          "environment": "Environment",
+          "level": "Level",
+          "issueType": "Issue type",
+          "events": "Event count"
+        },
+        "hints": {
+          "environment": "Only in these environments",
+          "level": "Only at this level or higher",
+          "issueType": "Errors or uptime outages",
+          "events": "Wait until the issue repeats"
+        },
+        "ops": {
+          "oneOf": "is one of",
+          "atLeast": "is at least",
+          "reaches": "reaches",
+          "is": "is",
+          "isNot": "is not"
+        },
+        "eventsUnit": "events",
+        "issueTypes": {
+          "error": "Error",
+          "uptime_domain_failure": "Uptime outage"
+        }
+      }
     },
     "list": {
       "paused": "Paused",

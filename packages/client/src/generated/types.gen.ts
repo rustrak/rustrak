@@ -3841,7 +3841,7 @@ export type UpdateProject = {
 export type UpdateProjectRepository = {
     /**
      * The same filters an alert rule takes: `min_level`, `environments`,
-     * `min_events`.
+     * `min_events`, `issue_type`.
      */
     auto_create_conditions?: {
         [key: string]: unknown;

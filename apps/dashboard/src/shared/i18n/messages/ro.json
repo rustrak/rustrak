@@ -1122,7 +1122,13 @@
         "hour": ", cel mult o dată la <strong>{count, plural, one {o oră} few {# ore} other {# de ore}}</strong>.",
         "day": ", cel mult o dată la <strong>{count, plural, one {o zi} few {# zile} other {# de zile}}</strong>."
       },
-      "everyTime": ", de fiecare dată."
+      "everyTime": ", de fiecare dată.",
+      "ofType": ", doar pentru <strong>{type}</strong>",
+      "notOfType": ", cu excepția <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "erori",
+        "uptime_domain_failure": "întreruperi de disponibilitate"
+      }
     },
     "editor": {
       "when": "Când",
@@ -1154,7 +1160,51 @@
       "environmentsHint": "Unde trebuie să se întâmple.",
       "summary": "Rezumat",
       "newEnvironment": "Mediu nou",
-      "addEnvironment": "Adaugă"
+      "addEnvironment": "Adaugă",
+      "steps": {
+        "when": {
+          "title": "Când",
+          "hint": "Ce declanșează alerta."
+        },
+        "if": {
+          "title": "Doar dacă",
+          "hint": "Doar evenimentele care îndeplinesc toate filtrele declanșează alerta."
+        },
+        "then": {
+          "title": "Apoi anunță",
+          "hint": "Canalele sunt comune tuturor proiectelor."
+        }
+      },
+      "filters": {
+        "none": "Fără filtre: contează orice eveniment.",
+        "add": "Adaugă filtru",
+        "remove": "Elimină filtrul {filter}",
+        "operator": "Comparația pentru {filter}",
+        "fields": {
+          "environment": "Mediu",
+          "level": "Nivel",
+          "issueType": "Tipul problemei",
+          "events": "Nr. de evenimente"
+        },
+        "hints": {
+          "environment": "Doar în aceste medii",
+          "level": "Doar de la acest nivel în sus",
+          "issueType": "Erori sau întreruperi de disponibilitate",
+          "events": "Așteaptă să se repete problema"
+        },
+        "ops": {
+          "oneOf": "este unul dintre",
+          "atLeast": "este cel puțin",
+          "reaches": "ajunge la",
+          "is": "este",
+          "isNot": "nu este"
+        },
+        "eventsUnit": "evenimente",
+        "issueTypes": {
+          "error": "Eroare",
+          "uptime_domain_failure": "Întrerupere de disponibilitate"
+        }
+      }
     },
     "list": {
       "paused": "În pauză",

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Translate } from '@/shared/lib/error-copy';
-import { levels } from '@/shared/lib/rule-conditions';
+import { issueTypes, levels } from '@/shared/lib/rule-conditions';
 
 /**
  * What the alert rule dialog collects.
@@ -32,6 +32,8 @@ export function alertRuleFormSchema(t: Translate) {
       .number({ error: t('validation.minEvents') })
       .int(t('validation.minEvents'))
       .min(1, t('validation.minEvents')),
+    issue_type: z.enum([...issueTypes, 'any']),
+    issue_type_include: z.boolean(),
   });
 }
 

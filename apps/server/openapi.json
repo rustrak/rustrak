@@ -28878,7 +28878,7 @@
               "object",
               "null"
             ],
-            "description": "The same filters an alert rule takes: `min_level`, `environments`,\n`min_events`."
+            "description": "The same filters an alert rule takes: `min_level`, `environments`,\n`min_events`, `issue_type`."
           },
           "auto_create_issues": {
             "type": [

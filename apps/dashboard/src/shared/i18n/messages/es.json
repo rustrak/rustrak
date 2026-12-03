@@ -1122,7 +1122,13 @@
         "hour": ", como mucho una vez cada <strong>{count, plural, one {hora} other {# horas}}</strong>.",
         "day": ", como mucho una vez cada <strong>{count, plural, one {día} other {# días}}</strong>."
       },
-      "everyTime": ", cada vez."
+      "everyTime": ", cada vez.",
+      "ofType": ", solo para <strong>{type}</strong>",
+      "notOfType": ", salvo <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "errores",
+        "uptime_domain_failure": "caídas de uptime"
+      }
     },
     "editor": {
       "when": "Cuándo",
@@ -1154,7 +1160,51 @@
       "environmentsHint": "Dónde tiene que ocurrir.",
       "summary": "Resumen",
       "newEnvironment": "Nuevo entorno",
-      "addEnvironment": "Añadir"
+      "addEnvironment": "Añadir",
+      "steps": {
+        "when": {
+          "title": "Cuándo",
+          "hint": "Qué dispara la alerta."
+        },
+        "if": {
+          "title": "Solo si",
+          "hint": "Solo los eventos que cumplan todos los filtros disparan la alerta."
+        },
+        "then": {
+          "title": "Entonces avisa a",
+          "hint": "Los canales son comunes a todos los proyectos."
+        }
+      },
+      "filters": {
+        "none": "Sin filtros: cuenta cualquier evento.",
+        "add": "Añadir filtro",
+        "remove": "Quitar el filtro {filter}",
+        "operator": "Comparación de {filter}",
+        "fields": {
+          "environment": "Entorno",
+          "level": "Nivel",
+          "issueType": "Tipo de issue",
+          "events": "Nº de eventos"
+        },
+        "hints": {
+          "environment": "Solo en estos entornos",
+          "level": "Solo desde este nivel",
+          "issueType": "Errores o caídas de uptime",
+          "events": "Esperar a que el issue se repita"
+        },
+        "ops": {
+          "oneOf": "es uno de",
+          "atLeast": "es al menos",
+          "reaches": "llega a",
+          "is": "es",
+          "isNot": "no es"
+        },
+        "eventsUnit": "eventos",
+        "issueTypes": {
+          "error": "Error",
+          "uptime_domain_failure": "Caída de uptime"
+        }
+      }
     },
     "list": {
       "paused": "En pausa",

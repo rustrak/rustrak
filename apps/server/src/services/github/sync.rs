@@ -405,6 +405,7 @@ pub async fn auto_create(
     if !repo.auto_create_issues
         || !conditions.matches(
             AlertType::NewIssue,
+            &issue.issue_type,
             level.as_deref(),
             environment.as_deref(),
             issue.digested_event_count,
