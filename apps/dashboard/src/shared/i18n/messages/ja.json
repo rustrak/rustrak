@@ -1179,6 +1179,7 @@
         "none": "フィルターなし：すべてのイベントが対象です。",
         "add": "フィルターを追加",
         "remove": "{filter} フィルターを削除",
+        "operator": "{filter} の比較",
         "fields": {
           "environment": "環境",
           "level": "レベル",

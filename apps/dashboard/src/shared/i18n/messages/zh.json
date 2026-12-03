@@ -1179,6 +1179,7 @@
         "none": "无筛选：任何事件都计入。",
         "add": "添加筛选",
         "remove": "移除 {filter} 筛选",
+        "operator": "{filter} 比较方式",
         "fields": {
           "environment": "环境",
           "level": "级别",

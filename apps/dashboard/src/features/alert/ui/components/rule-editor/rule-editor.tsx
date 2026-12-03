@@ -612,6 +612,9 @@ function FilterOperator({
   }
   return (
     <ChoiceSelect
+      label={t('editor.filters.operator', {
+        filter: t('editor.filters.fields.issueType'),
+      })}
       value={String(include)}
       items={{
         true: t('editor.filters.ops.is'),
@@ -640,6 +643,7 @@ function FilterValue({
   if (filter === 'level') {
     return (
       <ChoiceSelect
+        label={t('editor.filters.fields.level')}
         value={values.min_level}
         items={Object.fromEntries(levels.map((l) => [l, l]))}
         onChange={(v) =>
@@ -651,6 +655,7 @@ function FilterValue({
   if (filter === 'issueType') {
     return (
       <ChoiceSelect
+        label={t('editor.filters.fields.issueType')}
         value={values.issue_type}
         items={Object.fromEntries(
           issueTypes.map((v) => [v, t(`editor.filters.issueTypes.${v}`)]),
@@ -670,6 +675,7 @@ function FilterValue({
             <Input
               type="number"
               min={1}
+              aria-label={t('editor.filters.fields.events')}
               boxClassName="w-36"
               name={field.name}
               invalid={Boolean(error)}
@@ -727,16 +733,20 @@ function FilterRow({
 
 /** A closed set as a dropdown. */
 function ChoiceSelect({
+  label,
   value,
   items,
   onChange,
 }: {
+  /** The dropdown's accessible name: the row's label is a plain span. */
+  label: string;
   value: string;
   items: Record<string, string>;
   onChange: (value: string) => void;
 }) {
   return (
     <Select
+      aria-label={label}
       value={value}
       items={items}
       onValueChange={(v) => onChange(v)}

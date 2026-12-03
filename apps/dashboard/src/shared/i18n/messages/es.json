@@ -1179,6 +1179,7 @@
         "none": "Sin filtros: cuenta cualquier evento.",
         "add": "Añadir filtro",
         "remove": "Quitar el filtro {filter}",
+        "operator": "Comparación de {filter}",
         "fields": {
           "environment": "Entorno",
           "level": "Nivel",

@@ -1179,6 +1179,7 @@
         "none": "Fără filtre: contează orice eveniment.",
         "add": "Adaugă filtru",
         "remove": "Elimină filtrul {filter}",
+        "operator": "Comparația pentru {filter}",
         "fields": {
           "environment": "Mediu",
           "level": "Nivel",

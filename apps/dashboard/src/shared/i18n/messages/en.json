@@ -1179,6 +1179,7 @@
         "none": "No filters: every event counts.",
         "add": "Add filter",
         "remove": "Remove the {filter} filter",
+        "operator": "{filter} comparison",
         "fields": {
           "environment": "Environment",
           "level": "Level",
