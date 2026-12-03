@@ -118,7 +118,7 @@ An assertion is a tree with one node under `root`. Each node has an `op`:
 
 An `operator` is `{"cmp": ...}` with `equals`, `not_equal`, `less_than`, `greater_than`, `always` or `never`. An operand is `{"jsonpath_op": ...}`, or `{"header_op": ...}` in a `header_check`, with one of:
 
-- `literal` and a `value`. In a `json_path`, both sides are compared as numbers or booleans when they read as one, as text otherwise. In a `header_check`, a `value` that reads as a number or a boolean makes the header's value compare as one too, and a header that does not read that way fails the check with `assertion_evaluation_error`.
+- `literal` and a `value`. In a `json_path`, a selected JSON number or boolean is compared with the `value` read as one, and a selected string is compared as text, so `"01"` does not equal `"1"`. In a `header_check`, a `value` that reads as a number or a boolean makes the header's value compare as one too, and a header that does not read that way fails the check with `assertion_evaluation_error`.
 - `glob` and a `pattern: {"value": ...}`. `*` matches any text, `?` one character, `[a-z]` one of a set and `{a,b}` either word.
 - `none`, only with `always` or `never`.
 
