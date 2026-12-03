@@ -185,6 +185,7 @@
     "close": "閉じる",
     "hidePages": "ページを非表示",
     "cronsDescription": "スケジュールされたジョブとその実行結果。",
+    "uptimeDescription": "サーバーがリクエストする URL と応答の有無。",
     "feedbackDescription": "ユーザーがアプリから報告した内容。",
     "rolesDescription": "各ロールに許可する操作を定義",
     "mcpDescription": "MCP 経由で AI アシスタントを接続",
@@ -713,6 +714,7 @@
       "logs": "ログ",
       "settings": "設定",
       "crons": "Crons",
+      "uptime": "稼働監視",
       "feedback": "ユーザーフィードバック",
       "groupTriage": "トリアージ",
       "groupMonitor": "モニター",
@@ -1128,7 +1130,13 @@
         "hour": "（最大 <strong>{count} 時間</strong>に 1 回まで）。",
         "day": "（最大 <strong>{count} 日</strong>に 1 回まで）。"
       },
-      "everyTime": "（毎回通知します）。"
+      "everyTime": "（毎回通知します）。",
+      "ofType": "、<strong>{type}</strong>のみ",
+      "notOfType": "、<strong>{type}</strong>を除く",
+      "issueTypes": {
+        "error": "エラー",
+        "uptime_domain_failure": "稼働障害"
+      }
     },
     "editor": {
       "when": "条件",
@@ -1160,7 +1168,51 @@
       "environmentsHint": "発生する必要がある場所です。",
       "summary": "概要",
       "newEnvironment": "新しい環境",
-      "addEnvironment": "追加"
+      "addEnvironment": "追加",
+      "steps": {
+        "when": {
+          "title": "いつ",
+          "hint": "アラートを発火させる出来事。"
+        },
+        "if": {
+          "title": "条件",
+          "hint": "すべてのフィルターを満たすイベントだけがアラートを発火します。"
+        },
+        "then": {
+          "title": "通知先",
+          "hint": "チャンネルはすべてのプロジェクトで共有されます。"
+        }
+      },
+      "filters": {
+        "none": "フィルターなし：すべてのイベントが対象です。",
+        "add": "フィルターを追加",
+        "remove": "{filter} フィルターを削除",
+        "operator": "{filter} の比較",
+        "fields": {
+          "environment": "環境",
+          "level": "レベル",
+          "issueType": "課題の種類",
+          "events": "イベント数"
+        },
+        "hints": {
+          "environment": "これらの環境のみ",
+          "level": "このレベル以上のみ",
+          "issueType": "エラーまたは稼働障害",
+          "events": "課題が繰り返されるまで待つ"
+        },
+        "ops": {
+          "oneOf": "次のいずれか",
+          "atLeast": "次以上",
+          "reaches": "次に達する",
+          "is": "等しい",
+          "isNot": "等しくない"
+        },
+        "eventsUnit": "件",
+        "issueTypes": {
+          "error": "エラー",
+          "uptime_domain_failure": "稼働障害"
+        }
+      }
     },
     "list": {
       "paused": "一時停止中",
@@ -1523,7 +1575,9 @@
     "spanCount": "{count} 件のスパン",
     "table": {
       "most": "大きい順",
+      "least": "小さい順",
       "newest": "新しい順",
+      "oldest": "古い順",
       "empty": "これらのフィルターに一致するトレースはありません"
     },
     "trace": {
@@ -1650,6 +1704,8 @@
       "events": "エラー",
       "transactions": "トランザクション",
       "logs": "ログ",
+      "uptime": "稼働チェック",
+      "crons": "Cron チェックイン",
       "sourceMaps": "ソースマップ"
     },
     "overview": {
@@ -1748,6 +1804,8 @@
       "transactions": "{count} 件のトランザクション",
       "spans": "{count} 件のスパン",
       "logs": "{count} 件のログ",
+      "uptimeChecks": "{count, plural, other {# 件の稼働チェック}}",
+      "cronCheckIns": "{count, plural, other {# 件の cron チェックイン}}",
       "emptyIssues": "{count} 件の空のイシュー",
       "sourceMaps": "{count} 件の未使用のソースマップ",
       "pluginRows": "{count} 行のプラグインデータ"
@@ -1756,7 +1814,9 @@
     "kindHint": {
       "events": "エラーイベントと、イベントがなくなったイシュー",
       "transactions": "スパン付きのパフォーマンストレース",
-      "logs": "構造化ログ行"
+      "logs": "構造化ログ行",
+      "uptime": "監視対象 URL へのリクエスト",
+      "crons": "スケジュールジョブが報告した実行"
     },
     "delete": {
       "title": "今すぐデータを削除",
@@ -2497,6 +2557,8 @@
         "accessHint": "このサーバーでプラグインが行えることです。",
         "database": "専用データベース",
         "permissions": "追加される権限",
+        "network": "通信先",
+        "networkSetting": "{setting} のホスト",
         "none": "なし",
         "yes": "はい",
         "about": "概要",
@@ -2986,7 +3048,8 @@
       "lastSeen": "最終確認"
     },
     "table": {
-      "most": "多い順"
+      "most": "多い順",
+      "least": "少ない順"
     },
     "detail": {
       "figures": "指標",
@@ -3153,6 +3216,7 @@
       "source-maps": "ソースマップとデバッグファイル",
       "alert-rules": "アラートルール",
       "monitors": "Cron モニター",
+      "uptime": "稼働モニター",
       "project": "プロジェクト設定",
       "client-keys": "SDK キー（DSN）",
       "project-members": "プロジェクトメンバー",
@@ -3238,6 +3302,7 @@
       "source-maps": "読みやすいスタックトレースを表示するために使用されるソースマップとデバッグファイル。",
       "alert-rules": "条件が満たされたときに Slack、Webhook、メールで通知を送信するルール。",
       "monitors": "Cron モニターとそのチェックイン。",
+      "uptime": "稼働モニターとそのチェック。作成と編集では、入力した任意の URL にサーバーがリクエストを送れるようになります",
       "project": "プロジェクト名、プラットフォーム、データ、プロダクト。削除するとプロジェクトとそのデータが完全に削除されます。",
       "client-keys": "アプリケーションがイベント送信に使用する SDK キー（DSN）。編集権限でローテーションや無効化ができます。",
       "project-members": "プロジェクトメンバーとそのロール。編集権限でこのプロジェクトのロールを割り当て・削除できます。",
@@ -3434,6 +3499,134 @@
         "ページ背後のバックエンド処理とデータベースクエリを高速化する。",
         "HTML をストリーミングするか、可能な場合は静的に配信する。"
       ]
+    }
+  },
+  "uptime": {
+    "title": "稼働監視",
+    "newMonitor": "新しいモニター",
+    "count": "{count, plural, other {# 件のモニター}}",
+    "downCount": "{count, plural, other {# 件ダウン}}",
+    "never": "なし",
+    "lastChecked": "最終チェック {when}",
+    "ms": "{ms} ms",
+    "checksCount": "{count, plural, other {# 回のチェック}}",
+    "yes": "はい",
+    "no": "いいえ",
+    "pageOf": "{total} ページ中 {page} ページ",
+    "newer": "新しい順",
+    "older": "古い順",
+    "meta": {
+      "listTitle": "稼働監視 · {project}",
+      "newTitle": "新しい稼働モニター · {project}",
+      "detailTitle": "{monitor} · 稼働監視",
+      "editTitle": "{monitor} を編集 · 稼働監視"
+    },
+    "empty": {
+      "title": "URL が応答しなくなったらすぐ分かる",
+      "description": "Rustrak は URL を定期的にリクエストし、連続して失敗すると Issue を作成します。新しいモニターから追加できます。"
+    },
+    "status": {
+      "up": "稼働中",
+      "down": "ダウン",
+      "pending": "待機中",
+      "disabled": "無効"
+    },
+    "columns": {
+      "monitor": "モニター",
+      "status": "状態",
+      "interval": "間隔",
+      "lastCheck": "最終チェック"
+    },
+    "checkColumns": {
+      "status": "状態",
+      "time": "時刻",
+      "code": "HTTP",
+      "duration": "所要時間",
+      "reason": "理由"
+    },
+    "checkStatus": {
+      "success": "稼働中",
+      "failure": "失敗"
+    },
+    "intervals": {
+      "60": "毎分",
+      "300": "5 分ごと",
+      "600": "10 分ごと",
+      "1200": "20 分ごと",
+      "1800": "30 分ごと",
+      "3600": "毎時"
+    },
+    "detail": {
+      "checks": "チェック",
+      "checksHint": "すべてのリクエスト、新しい順。",
+      "noChecks": "まだチェックはありません。最初のチェックは 1 分以内に実行されます。",
+      "config": "設定"
+    },
+    "actions": {
+      "edit": "編集",
+      "enable": "有効にする",
+      "disable": "無効にする",
+      "enabled": "モニターを有効にしました",
+      "disabled": "モニターを無効にしました",
+      "updateFailed": "モニターを更新できませんでした",
+      "more": "その他の操作",
+      "delete": "削除",
+      "deleteTitle": "{monitor} を削除しますか?",
+      "deleteDescription": "チェックも一緒に削除されます。Issue は残ります。",
+      "confirmDelete": "削除",
+      "cancel": "キャンセル",
+      "deleted": "モニターを削除しました",
+      "deleteFailed": "モニターを削除できませんでした"
+    },
+    "form": {
+      "newTitle": "新しい稼働モニター",
+      "newDescription": "サーバーが一定間隔でリクエストする URL。",
+      "editTitle": "{monitor} を編集",
+      "editDescription": "変更は次のチェックから適用されます。",
+      "sectionMonitor": "モニター",
+      "sectionRequest": "リクエスト",
+      "sectionSchedule": "頻度としきい値",
+      "name": "名前",
+      "namePlaceholder": "API ヘルス",
+      "environment": "環境",
+      "url": "URL",
+      "method": "メソッド",
+      "headers": "ヘッダー",
+      "headerName": "名前",
+      "headerValue": "値",
+      "addHeader": "ヘッダーを追加",
+      "removeHeader": "ヘッダーを削除",
+      "body": "本文",
+      "bodyHint": "各リクエストでそのまま送信されます。",
+      "interval": "間隔",
+      "timeout": "タイムアウト",
+      "timeoutHint": "失敗とみなすまでにリクエストにかけられる時間。",
+      "msSuffix": "ms",
+      "downtimeThreshold": "ダウン判定",
+      "downtimeThresholdHint": "Issue を作成するまでの連続失敗回数。",
+      "recoveryThreshold": "復旧判定",
+      "recoveryThresholdHint": "Issue を解決するまでの連続成功回数。",
+      "checksSuffix": "回",
+      "traceSampling": "トレースをサンプリング",
+      "traceSamplingHint": "sentry-trace ヘッダーをサンプリング済みとして送信し、リクエストをトレースとして表示します。",
+      "cancel": "キャンセル",
+      "create": "モニターを作成",
+      "save": "保存",
+      "created": "モニターを作成しました",
+      "saved": "モニターを保存しました",
+      "saveFailed": "モニターを保存できませんでした",
+      "assertion": "アサーション",
+      "assertionHint": "レスポンスが満たすべき条件（Sentry 形式の JSON）。空の場合は 2xx の応答を確認します。",
+      "format": "整形"
+    },
+    "validation": {
+      "nameRequired": "名前を入力してください。",
+      "tooLong": "{max} 文字以内で入力してください。",
+      "numberRange": "{min} から {max} の整数を入力してください。",
+      "urlInvalid": "http または https の URL を入力してください。",
+      "headerName": "各ヘッダーには名前が必要です。",
+      "environmentRequired": "環境を入力してください。",
+      "assertionJson": "JSON オブジェクトを入力してください。"
     }
   }
 }

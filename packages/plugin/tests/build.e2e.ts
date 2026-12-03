@@ -125,6 +125,8 @@ describe('new', () => {
       'Cargo.toml',
       'src/server/routes/visits.rs',
       'src/server/models/visit.rs',
+      'src/server/tasks/rollup.rs',
+      'src/server/jobs/clear.rs',
       'src/ui/routes/project/page.tsx',
       'src/ui/widgets/issue-visits.tsx',
       'src/messages/en.json',
@@ -175,6 +177,8 @@ describe('new', () => {
     expect(manifest).toContain('[ui]');
     const wasm = strFromU8(unzipSync(readFileSync(rtp))['server.wasm']!, true);
     expect(wasm).toContain('"path":"/visits"');
+    expect(wasm).toContain('{"name":"rollup","setting":"rollupSchedule"}');
+    expect(wasm).toContain('{"name":"clear_visits"}');
   });
 
   it('refuses to compile a route outside server/routes/', async () => {

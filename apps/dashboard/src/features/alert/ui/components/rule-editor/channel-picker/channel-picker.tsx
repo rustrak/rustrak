@@ -46,7 +46,7 @@ export function ChannelPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col divide-y divide-border-divider border-border-divider border-y">
         {/* A disabled channel never delivers, so it cannot be picked, but it
             is shown, marked, so an empty-looking list explains itself; one
             the rule already used stays pickable, so it can be removed. */}
@@ -83,7 +83,7 @@ export function ChannelPicker({
                   and with no block underneath it there is nowhere for that
                   message to land. */}
               {isSelected && error && !hasRoutingFields && (
-                <p className="mx-3 text-sev-error-fg text-meta">{error}</p>
+                <p className="px-5 pb-3 text-sev-error-fg text-meta">{error}</p>
               )}
             </div>
           );
@@ -91,7 +91,7 @@ export function ChannelPicker({
       </div>
 
       {selectionError && (
-        <p className="text-sev-error-fg text-meta">{selectionError}</p>
+        <p className="px-5 text-sev-error-fg text-meta">{selectionError}</p>
       )}
     </div>
   );

@@ -40,4 +40,6 @@ mod storage_test;
 mod telemetry_test;
 mod transaction_processor_test;
 mod two_factor_test;
+mod uptime_assertion_test;
+mod uptime_config_test;
 mod web_vitals_test;

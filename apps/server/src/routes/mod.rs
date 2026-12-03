@@ -33,6 +33,7 @@ pub mod telemetry;
 pub mod tokens;
 pub mod transactions;
 pub mod two_factor;
+pub mod uptime;
 pub mod web_vitals;
 
 use actix_web::web;
@@ -76,6 +77,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
                 .configure(members::configure_project)
                 .configure(saved_views::configure_project)
                 .configure(monitors::configure_project)
+                .configure(uptime::configure_project)
                 .configure(plugins::configure_project)
                 .configure(releases::configure_project)
                 .configure(sessions::configure_project)

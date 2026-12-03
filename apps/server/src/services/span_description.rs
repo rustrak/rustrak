@@ -87,6 +87,27 @@ macro_rules! span_hex_id {
     };
 }
 
+/// A span's segment id as an expression over `spans`, without an alias so it
+/// can sit in a `GROUP BY` too: its text, the number a 16-hex one is kept as
+/// written back as those 16 characters, or, for a span whose SDK named no
+/// segment, its own id — a segment's root is its own segment.
+#[cfg(feature = "postgres")]
+#[macro_export]
+macro_rules! span_segment_id {
+    () => {
+        "COALESCE(segment_id, lpad(to_hex(segment_id_int), 16, '0'), span_id)"
+    };
+}
+#[cfg(not(feature = "postgres"))]
+#[macro_export]
+macro_rules! span_segment_id {
+    () => {
+        // printf reads a NULL as 0, hence the CASE.
+        "COALESCE(segment_id, CASE WHEN segment_id_int IS NOT NULL \
+          THEN printf('%016x', segment_id_int) END, span_id)"
+    };
+}
+
 /// `platform`, `release` and `environment` as columns of a query over
 /// `spans`: the span's own, or those of the transaction it came in, which
 /// its spans do not repeat (see `span_row` in the transaction processor).

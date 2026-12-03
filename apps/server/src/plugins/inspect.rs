@@ -1,10 +1,11 @@
 //! What a plugin's code declares, read from the component without running
 //! it: its routes from the `rustrak:routes` custom section the SDK's route
-//! macros write, its database from whether it imports `sql`.
+//! macros write, its tasks and jobs from `rustrak:tasks` and `rustrak:jobs`,
+//! its database from whether it imports `sql`.
 
 use wasmparser::{Parser, Payload};
 
-use super::manifest::Route;
+use super::manifest::{JobSpec, Route, Task};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -14,6 +15,8 @@ pub struct InspectError(String);
 #[derive(Debug, Default)]
 pub struct Code {
     pub routes: Vec<Route>,
+    pub tasks: Vec<Task>,
+    pub jobs: Vec<JobSpec>,
     /// It imports its database.
     pub sql: bool,
 }
@@ -26,13 +29,13 @@ pub fn inspect(wasm: &[u8]) -> Result<Code, InspectError> {
             payload.map_err(|e| InspectError(format!("not a Rustrak plugin component: {e}")))?;
         match payload {
             Payload::CustomSection(section) if section.name() == "rustrak:routes" => {
-                let text = std::str::from_utf8(section.data())
-                    .map_err(|e| InspectError(format!("rustrak:routes: {e}")))?;
-                for line in text.lines().filter(|l| !l.is_empty()) {
-                    let route = serde_json::from_str(line)
-                        .map_err(|e| InspectError(format!("rustrak:routes: {e}: {line}")))?;
-                    code.routes.push(route);
-                }
+                code.routes.extend(lines(section.name(), section.data())?);
+            }
+            Payload::CustomSection(section) if section.name() == "rustrak:tasks" => {
+                code.tasks.extend(lines(section.name(), section.data())?);
+            }
+            Payload::CustomSection(section) if section.name() == "rustrak:jobs" => {
+                code.jobs.extend(lines(section.name(), section.data())?);
             }
             Payload::ComponentImportSection(imports) => {
                 for import in imports {
@@ -49,4 +52,15 @@ pub fn inspect(wasm: &[u8]) -> Result<Code, InspectError> {
         }
     }
     Ok(code)
+}
+
+/// A section of one JSON object per line, as the SDK's macros write them.
+fn lines<T: serde::de::DeserializeOwned>(name: &str, data: &[u8]) -> Result<Vec<T>, InspectError> {
+    let text = std::str::from_utf8(data).map_err(|e| InspectError(format!("{name}: {e}")))?;
+    text.lines()
+        .filter(|l| !l.is_empty())
+        .map(|line| {
+            serde_json::from_str(line).map_err(|e| InspectError(format!("{name}: {e}: {line}")))
+        })
+        .collect()
 }

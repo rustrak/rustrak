@@ -1,0 +1,39 @@
+---
+version: v0.37.0
+title: Uptime Monitoring
+description: Uptime monitors, plugins that run on a schedule and call other services, and tokens that create narrower tokens
+date: 2026-12-02
+tags: [uptime, plugins, tokens, performance, dashboard, mcp]
+---
+
+## Uptime Monitoring
+
+Rustrak requests a URL on an interval and opens an issue when it stops answering, the way Sentry's uptime monitors do.
+
+- Check every 1, 5, 10, 20, 30 or 60 minutes, and open an issue after a number of consecutive failures you choose
+- One event per outage, and the issue resolves when the URL is healthy again. Resolution by age leaves it alone
+- Custom headers are masked in responses and kept on update, like alert channel secrets, and are never sent to another origin on a redirect
+- Checks can reach private networks
+- Manage monitors from the dashboard, the API (`/api/projects/{id}/uptime`) or six MCP tools, behind a new `uptime` permission
+
+## Storage
+
+Uptime checks and cron check-ins are their own kinds on the Storage page, with counts, size, age, cleanup and retention. Cron check-ins are no longer purged after a fixed 90 days: they follow the retention you set there, and each monitor keeps its newest 720.
+
+## Plugins: Tasks, Jobs and Outbound HTTP
+
+- `#[task("cron")]` runs on a crontab in UTC, or on one the admin sets in the plugin's settings
+- `#[job]` runs work a call queues with `ctx.enqueue`, retried up to three times
+- `ctx.fetch` calls the hosts the plugin declares in `network.allowedHosts` or the admin lists in a setting, checked at every redirect, with a 5 MB response cap. The plugin page lists them under Access
+
+Plugins built for the previous plugin interface keep loading. See [Scheduled tasks](/plugins/tasks/), [Background jobs](/plugins/jobs/) and [Outbound HTTP](/plugins/network/).
+
+## Tokens That Create Tokens
+
+A token with `api-tokens:create` can create tokens that never exceed it: permissions, plugin permissions and projects are a subset of its own, and its expiry is a ceiling. Revoking a token revokes every token it created, and the dashboard shows which token created each one.
+
+## Improvements
+
+- Roles and tokens reject a permission a resource does not support with a 400 that names the supported actions, instead of dropping it or answering 403
+- Endpoints, queries and agent traces sort in both directions, over the API (`order=asc|desc`), MCP and the dashboard ([@Florian95](https://github.com/Florian95))
+- Queries from streamed spans show the transaction they ran in, and an endpoint's totals count every one of its runs ([@simpros](https://github.com/simpros))

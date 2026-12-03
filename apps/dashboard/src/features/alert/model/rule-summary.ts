@@ -39,6 +39,8 @@ export function ruleShape(
     environments: environmentsOf(rule.conditions),
     minLevel: filters.min_level,
     minEvents: filters.min_events,
+    issueType: filters.issue_type,
+    issueTypeInclude: filters.issue_type_include,
     cooldownMinutes: rule.cooldown_minutes,
     channels: integrations
       .filter((i) => i.is_enabled && linked.has(i.id))

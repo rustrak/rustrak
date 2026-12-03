@@ -5,7 +5,7 @@ steps: true
 
 # Create a plugin
 
-Scaffold a plugin, build it and see it running in your Rustrak in about five minutes. The project `new` writes builds as it is: it records page views sent with a project's DSN key, counts them on a page in each project and under every issue, and has one setting and one permission.
+Scaffold a plugin, build it and see it running in your Rustrak in about five minutes. The project `new` writes builds as it is: it records page views sent with a project's DSN key, counts them on a page in each project and under every issue, adds them up per day on a schedule, and clears them in a background job.
 
 > Plugins are in beta. The SDK can change between minor versions while Rustrak is on `0.x`.
 
@@ -15,7 +15,7 @@ You need:
 
 - Node.js 22.18 or newer. `rustrak.config.ts` loads through Node's own type stripping.
 - Rust, with the `wasm32-wasip2` target: `rustup target add wasm32-wasip2`.
-- A Rustrak server on 0.34.0 or newer, where you are an owner.
+- A Rustrak server on 0.37.0 or newer, where you are an owner.
 
 ## Scaffold the project
 
@@ -36,11 +36,13 @@ my-plugin/
 ├── rustrak.config.ts             name, Rustrak versions, settings, permissions
 ├── package.json                  the plugin's id and version
 ├── Cargo.toml                    the Rust crate
-├── migrations/0001_init.sql      the visits table
+├── migrations/0001_init.sql      the visits and daily_visits tables
 ├── src/
 │   ├── server/
 │   │   ├── models/visit.rs       the queries
-│   │   └── routes/visits.rs      POST /visit and GET /visits
+│   │   ├── routes/visits.rs      POST /visit, GET /visits and DELETE /visits
+│   │   ├── tasks/rollup.rs       adds up visits per day, on a schedule
+│   │   └── jobs/clear.rs         clears a project's visits
 │   ├── ui/
 │   │   ├── routes/project/page.tsx   a page in each project
 │   │   └── widgets/issue-visits.tsx  a widget under every issue
@@ -95,5 +97,8 @@ From here:
 - [Configuration](/plugins/configuration) for `rustrak.config.ts`: settings, permissions and the rest.
 - [Server routes](/plugins/server) for what a route can take and return.
 - [Database](/plugins/database) for migrations, queries and retention.
+- [Scheduled tasks](/plugins/tasks) for code that runs on a crontab.
+- [Background jobs](/plugins/jobs) for work a route hands off.
+- [Outbound HTTP](/plugins/network) for calling other services.
 - [Pages and widgets](/plugins/ui) for the dashboard side.
 - [Build and publish](/plugins/publish) for the build in detail and the registry.

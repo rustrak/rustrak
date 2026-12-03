@@ -25,14 +25,6 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  # `pnpm version-packages` ends in `cargo run --bin gen_openapi`, a cold
-  # compile of the server in the dev profile. Same settings as ci.yml: no
-  # incremental state to keep, no debugger to serve.
-  CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: "0"
-  CARGO_PROFILE_DEV_DEBUG: "line-tables-only"
-
 jobs:
   release:
     runs-on: ubuntu-latest

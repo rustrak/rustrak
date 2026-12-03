@@ -6,7 +6,7 @@ import {
 } from './rule-conditions';
 
 describe('conditionsFromForm', () => {
-  it('saves no level for feedback, which has no level to filter on', () => {
+  it('saves no level or issue type for feedback, which has neither to filter on', () => {
     // A rule switched from new issues to feedback keeps the level it had in
     // the form, hidden; saved, it would reject feedback at its default `info`.
     expect(
@@ -15,6 +15,8 @@ describe('conditionsFromForm', () => {
         min_level: 'error',
         environments: '',
         min_events: 1,
+        issue_type: 'error',
+        issue_type_include: true,
       }),
     ).toEqual({});
   });
@@ -26,6 +28,8 @@ describe('conditionsFromForm', () => {
         min_level: 'any',
         environments: ' ',
         min_events: 1,
+        issue_type: 'any',
+        issue_type_include: true,
       }),
     ).toEqual({});
   });
@@ -35,6 +39,8 @@ describe('conditionsFromForm', () => {
       min_level: 'error',
       environments: 'production, staging,,',
       min_events: 10,
+      issue_type: 'any',
+      issue_type_include: true,
     } as const;
     expect(conditionsFromForm({ alert_type: 'new_issue', ...filled })).toEqual({
       min_level: 'error',
@@ -46,6 +52,40 @@ describe('conditionsFromForm', () => {
     );
   });
 
+  it('saves the issue type as Sentry does, equal or not equal to it', () => {
+    const base = {
+      alert_type: 'new_issue',
+      min_level: 'any',
+      environments: '',
+      min_events: 1,
+    } as const;
+    expect(
+      conditionsFromForm({
+        ...base,
+        issue_type: 'uptime_domain_failure',
+        issue_type_include: true,
+      }),
+    ).toEqual({
+      issue_type: { include: true, value: 'uptime_domain_failure' },
+    });
+    expect(
+      conditionsFromForm({
+        ...base,
+        issue_type: 'uptime_domain_failure',
+        issue_type_include: false,
+      }),
+    ).toEqual({
+      issue_type: { include: false, value: 'uptime_domain_failure' },
+    });
+    expect(
+      conditionsFromForm({
+        ...base,
+        issue_type: 'any',
+        issue_type_include: false,
+      }),
+    ).toEqual({});
+  });
+
   it('keeps a picked environment whole, commas and all', () => {
     // The alert editor picks names rather than typing a line; a name with a
     // comma is one environment, not two.
@@ -55,6 +95,8 @@ describe('conditionsFromForm', () => {
         min_level: 'any',
         environments: ['eu,west', ' prod '],
         min_events: 1,
+        issue_type: 'any',
+        issue_type_include: true,
       }),
     ).toEqual({ environments: ['eu,west', 'prod'] });
   });
@@ -74,16 +116,21 @@ describe('formFromConditions', () => {
         min_level: 'warning',
         environments: ['production'],
         min_events: 5,
+        issue_type: { include: false, value: 'uptime_domain_failure' },
       }),
     ).toEqual({
       min_level: 'warning',
       environments: 'production',
       min_events: 5,
+      issue_type: 'uptime_domain_failure',
+      issue_type_include: false,
     });
     expect(formFromConditions({})).toEqual({
       min_level: 'any',
       environments: '',
       min_events: 1,
+      issue_type: 'any',
+      issue_type_include: true,
     });
   });
 });

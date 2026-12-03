@@ -34,7 +34,7 @@ pub struct UpdateRetentionArgs {
 #[tool_router(router = storage_tools, vis = "pub(super)")]
 impl RustrakMcp {
     #[tool(
-        description = "Get the instance-wide Rustrak storage summary (needs storage:read): total database size, row counts for events, transactions, spans and logs, and the exact source-map weight. Use this to see what is consuming storage before cleaning up.",
+        description = "Get the instance-wide Rustrak storage summary (needs storage:read): total database size, row counts for events, transactions, spans, logs, uptime checks and cron check-ins, and the exact source-map weight. Use this to see what is consuming storage before cleaning up.",
         annotations(read_only_hint = true)
     )]
     async fn get_storage_summary(&self, Parameters(_): Parameters<NoArgs>) -> CallToolResult {
@@ -52,7 +52,7 @@ impl RustrakMcp {
     }
 
     #[tool(
-        description = "Dry-run a Rustrak retention cleanup (needs storage:read): report how many events, transactions, spans, logs and issues would be removed if data older than `older_than_days` were deleted, optionally scoped to one project and to specific data categories. Mutates nothing — always run this before execute_storage_cleanup.",
+        description = "Dry-run a Rustrak retention cleanup (needs storage:read): report how many events, transactions, spans, logs, uptime checks, cron check-ins and issues would be removed if data older than `older_than_days` were deleted, optionally scoped to one project and to specific data categories. Mutates nothing — always run this before execute_storage_cleanup.",
         annotations(read_only_hint = true)
     )]
     async fn preview_storage_cleanup(
@@ -137,7 +137,7 @@ impl RustrakMcp {
     }
 
     #[tool(
-        description = "Get the storage retention (needs storage:read): how many days each kind of data (error events, transactions with their spans, logs) is kept by default and per project (null keeps it forever), when the cleanup that enforces it runs (daily or weekly at an hour, UTC), when it runs next and how its last run went.",
+        description = "Get the storage retention (needs storage:read): how many days each kind of data (error events, transactions with their spans, logs, uptime checks, cron check-ins) is kept by default and per project (null keeps it forever), when the cleanup that enforces it runs (daily or weekly at an hour, UTC), when it runs next and how its last run went.",
         annotations(read_only_hint = true)
     )]
     async fn get_retention(&self, Parameters(_): Parameters<NoArgs>) -> CallToolResult {

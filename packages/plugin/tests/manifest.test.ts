@@ -41,7 +41,7 @@ describe('buildManifest', () => {
     expect(toml).toContain('rustrak = ">=0.33.0"');
     expect(toml).toContain('author = "Ana"');
     expect(toml).toContain('repository = "https://github.com/acme/hello"');
-    expect(toml).toContain('world = "0.1.0"');
+    expect(toml).toContain('world = "0.1.1"');
     expect(toml).toContain('icon = "star"');
   });
 
@@ -89,6 +89,34 @@ describe('buildManifest', () => {
     expect(withSettings.indexOf('ignorePaths')).toBeLessThan(
       withSettings.indexOf('"mode"'),
     );
+  });
+
+  it('carries the hosts the plugin may call', () => {
+    const online = buildManifest({
+      id: 'hello',
+      pkg,
+      config: {
+        name: 'Hello',
+        rustrak: '>=0.37.0',
+        network: {
+          allowedHosts: [
+            'api.github.com',
+            '*.example.com',
+            { setting: 'monitored' },
+          ],
+        },
+        settings: { monitored: { type: 'text' } },
+      },
+    });
+    expect(online).toContain(
+      '[capabilities]\nallowed_hosts = ["api.github.com", "*.example.com"]\nhost_settings = ["monitored"]',
+    );
+    const offline = buildManifest({
+      id: 'hello',
+      pkg,
+      config: { name: 'Hello', rustrak: '>=0.37.0' },
+    });
+    expect(offline).not.toContain('[capabilities]');
   });
 
   it('lists the pages and widgets the ui/ folder declares', () => {

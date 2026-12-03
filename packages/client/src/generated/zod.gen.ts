@@ -340,13 +340,15 @@ export const zChunkUploadOptions = z.object({
  * be left with zero events and therefore deleted.
  */
 export const zCleanupCounts = z.object({
+    cron_checkins: z.int(),
     events: z.int(),
     issues_removed: z.int(),
     logs: z.int(),
     plugin_rows: z.int(),
     source_maps: z.int(),
     spans: z.int(),
-    transactions: z.int()
+    transactions: z.int(),
+    uptime_checks: z.int()
 });
 
 /**
@@ -368,9 +370,11 @@ export const zCleanupKind = z.enum(['cleanup', 'compaction']);
  * purge the entire dataset.
  */
 export const zCleanupRequest = z.object({
+    include_crons: z.nullish(z.boolean()),
     include_events: z.optional(z.boolean()),
     include_logs: z.optional(z.boolean()),
     include_transactions: z.optional(z.boolean()),
+    include_uptime: z.nullish(z.boolean()),
     older_than_days: z.int().check(z.gte(1)),
     plugins: z.optional(z.array(z.string())),
     project_id: z.nullish(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })))
@@ -459,6 +463,27 @@ export const zCleanupStatus = z.object({
     state: zCleanupState
 });
 
+export const zComparison = z.union([
+    z.object({
+        cmp: z.enum(['always'])
+    }),
+    z.object({
+        cmp: z.enum(['never'])
+    }),
+    z.object({
+        cmp: z.enum(['less_than'])
+    }),
+    z.object({
+        cmp: z.enum(['greater_than'])
+    }),
+    z.object({
+        cmp: z.enum(['equals'])
+    }),
+    z.object({
+        cmp: z.enum(['not_equal'])
+    })
+]);
+
 export const zConfigurePlugin = z.object({
     allProjects: z.boolean(),
     projects: z.optional(z.array(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))))
@@ -469,6 +494,7 @@ export const zConfirmPasswordRequest = z.object({
 });
 
 export const zConfirmSsoLinkRequest = z.object({
+    code: z.nullish(z.string()),
     password: z.string()
 });
 
@@ -767,6 +793,10 @@ export const zGitHubRepository = z.object({
     private: z.boolean()
 });
 
+export const zGlobPattern = z.object({
+    value: z.string()
+});
+
 /**
  * Grouping model - maps a grouping key to an issue
  */
@@ -778,6 +808,20 @@ export const zGrouping = z.object({
     issue_id: z.uuid(),
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
+
+export const zHeaderOperand = z.union([
+    z.object({
+        header_op: z.enum(['none'])
+    }),
+    z.object({
+        header_op: z.enum(['literal']),
+        value: z.string()
+    }),
+    z.object({
+        header_op: z.enum(['glob']),
+        pattern: zGlobPattern
+    })
+]);
 
 /**
  * One history table of a plugin and how much of it is past the window.
@@ -938,6 +982,60 @@ export const zGitHubStatus = z.object({
     installations: z.array(zGitHubInstallation),
     issue_template: zIssueTemplate,
     webhook_url: z.string()
+});
+
+export const zJsonPathOperand = z.union([
+    z.object({
+        jsonpath_op: z.enum(['none'])
+    }),
+    z.object({
+        jsonpath_op: z.enum(['literal']),
+        value: z.string()
+    }),
+    z.object({
+        jsonpath_op: z.enum(['glob']),
+        pattern: zGlobPattern
+    })
+]);
+
+/**
+ * One node of the tree.
+ */
+export const zAssertionOp = z.union([
+    z.object({
+        children: z.array(z.lazy((): any => zAssertionOp)),
+        op: z.enum(['and'])
+    }),
+    z.object({
+        children: z.array(z.lazy((): any => zAssertionOp)),
+        op: z.enum(['or'])
+    }),
+    z.object({
+        op: z.enum(['not']),
+        operand: z.lazy((): any => zAssertionOp)
+    }),
+    z.object({
+        op: z.enum(['status_code_check']),
+        operator: zComparison,
+        value: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+    }),
+    z.object({
+        op: z.enum(['json_path']),
+        operand: z.optional(zJsonPathOperand),
+        operator: z.optional(zComparison),
+        value: z.string()
+    }),
+    z.object({
+        key_op: zComparison,
+        key_operand: zHeaderOperand,
+        op: z.enum(['header_check']),
+        value_op: zComparison,
+        value_operand: zHeaderOperand
+    })
+]);
+
+export const zAssertion = z.object({
+    root: zAssertionOp
 });
 
 /**
@@ -1223,10 +1321,12 @@ export const zProduct = z.enum([
 ]);
 
 export const zProjectAge = z.object({
+    crons: zKindAge,
     events: zKindAge,
     logs: zKindAge,
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
-    transactions: zKindAge
+    transactions: zKindAge,
+    uptime: zKindAge
 });
 
 /**
@@ -1344,10 +1444,12 @@ export const zProjectResponse = z.object({
  * kind is set: an override replaces the defaults whole.
  */
 export const zProjectRetention = z.object({
+    crons_days: z.nullable(z.int()),
     events_days: z.nullable(z.int()),
     logs_days: z.nullable(z.int()),
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
-    transactions_days: z.nullable(z.int())
+    transactions_days: z.nullable(z.int()),
+    uptime_days: z.nullable(z.int())
 });
 
 /**
@@ -1374,12 +1476,14 @@ export const zProjectStatsSummary = z.object({
  * Per-project storage breakdown, one row per project (including empty ones).
  *
  * Counts are exact. `estimated_bytes` estimates the JSON payload length this
- * project holds across events, transactions, spans and logs: a sample of its
- * newest rows per table (spans, which have no ingest time, are sampled in no
- * particular order), scaled by the row count. It is exact for a project with
- * no more rows than the sample.
+ * project holds across events, transactions, spans, logs, uptime checks and
+ * cron check-ins: a sample of its newest rows per table (spans, which have no
+ * ingest time, are sampled in no particular order), scaled by the row count.
+ * It is exact for a project with no more rows than the sample.
  */
 export const zProjectStorage = z.object({
+    cron_checkins_count: z.int(),
+    crons_bytes: z.int(),
     estimated_bytes: z.int(),
     events_bytes: z.int(),
     events_count: z.int(),
@@ -1390,7 +1494,9 @@ export const zProjectStorage = z.object({
     source_maps_count: z.int(),
     spans_count: z.int(),
     transactions_bytes: z.int(),
-    transactions_count: z.int()
+    transactions_count: z.int(),
+    uptime_bytes: z.int(),
+    uptime_checks_count: z.int()
 });
 
 /**
@@ -1649,6 +1755,7 @@ export const zResource = z.enum([
     'source-maps',
     'alert-rules',
     'monitors',
+    'uptime',
     'project',
     'client-keys',
     'project-members',
@@ -1745,9 +1852,11 @@ export const zRetentionRun = z.object({
  * How long each kind of data is kept, in days. `None` keeps it forever.
  */
 export const zRetentionWindows = z.object({
+    crons_days: z._default(z.nullable(z.int()), null),
     events_days: z._default(z.nullable(z.int()), null),
     logs_days: z._default(z.nullable(z.int()), null),
-    transactions_days: z._default(z.nullable(z.int()), null)
+    transactions_days: z._default(z.nullable(z.int()), null),
+    uptime_days: z._default(z.nullable(z.int()), null)
 });
 
 /**
@@ -1758,9 +1867,11 @@ export const zRetentionWindows = z.object({
  */
 export const zRetentionSettings = z.object({
     defaults: z._default(zRetentionWindows, {
+        crons_days: null,
         events_days: null,
         logs_days: null,
-        transactions_days: null
+        transactions_days: null,
+        uptime_days: null
     }),
     frequency: z._default(zCleanupFrequency, 'daily'),
     hour: z._default(z.int().check(z.gte(0), z.lte(23)), 3),
@@ -2372,12 +2483,14 @@ export const zStorageAge = z.object({
  * while `source_maps` is exact (summed `size` columns).
  */
 export const zStorageSummary = z.object({
+    cron_checkins_count: z.int(),
     events_count: z.int(),
     logs_count: z.int(),
     source_maps: zSourceMapStorage,
     spans_count: z.int(),
     total_db_size_bytes: z.int(),
-    transactions_count: z.int()
+    transactions_count: z.int(),
+    uptime_checks_count: z.int()
 });
 
 export const zSubscriptionResponse = z.object({
@@ -2636,6 +2749,8 @@ export const zPluginSummary = z.object({
     logo: z.nullable(z.string()),
     messages: z.record(z.string(), z.unknown()),
     name: z.string(),
+    network: z.array(z.string()),
+    networkSettings: z.array(z.string()),
     permissions: z.array(zPermissionSpec),
     projects: z.array(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
     publicUrl: z.string(),
@@ -2752,6 +2867,130 @@ export const zUpdateRelease = z.object({
     dateReleased: z.nullish(z.iso.datetime({ offset: true })),
     ref: z.nullish(z.string()),
     url: z.nullish(z.string())
+});
+
+/**
+ * Why a check failed, Sentry's `CheckStatusReasonType`.
+ */
+export const zUptimeCheckReason = z.enum([
+    'timeout',
+    'dns_error',
+    'tls_error',
+    'connection_error',
+    'redirect_error',
+    'failure',
+    'assertion_evaluation_error'
+]);
+
+/**
+ * The result of a check, as `UptimeCheckResponse.status` holds it.
+ */
+export const zUptimeCheckStatus = z.enum(['success', 'failure']);
+
+/**
+ * One check, as the dashboard reads it: Sentry's uptime check entry.
+ */
+export const zUptimeCheckResponse = z.object({
+    created_at: z.iso.datetime({ offset: true }),
+    duration_ms: z.nullable(z.int()),
+    http_status_code: z.nullable(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    id: z.uuid(),
+    scheduled_at: z.iso.datetime({ offset: true }),
+    status: zUptimeCheckStatus,
+    status_reason: z.nullable(z.string()),
+    status_reason_type: z.nullable(zUptimeCheckReason),
+    trace_id: z.string()
+});
+
+/**
+ * Sentry's `SupportedHTTPMethods`.
+ */
+export const zUptimeMethod = z.enum([
+    'GET',
+    'POST',
+    'HEAD',
+    'PUT',
+    'DELETE',
+    'PATCH',
+    'OPTIONS'
+]);
+
+/**
+ * A validated uptime check, every default filled in.
+ */
+export const zUptimeConfig = z.object({
+    assertion: z.nullable(zAssertion),
+    body: z.nullable(z.string()),
+    downtime_threshold: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    headers: z.array(z.tuple([z.string(), z.string()])),
+    interval_seconds: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    method: zUptimeMethod,
+    recovery_threshold: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    timeout_ms: z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    trace_sampling: z.boolean(),
+    url: z.string()
+});
+
+/**
+ * An uptime check as the dashboard sends it: every field optional.
+ */
+export const zUptimeConfigInput = z.object({
+    assertion: z.nullish(zAssertion),
+    body: z.nullish(z.string()),
+    downtime_threshold: z.nullish(z.int().check(z.gte(1), z.lte(720))),
+    headers: z.nullish(z.array(z.tuple([z.string(), z.string()]))),
+    interval_seconds: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    method: z.nullish(zUptimeMethod),
+    recovery_threshold: z.nullish(z.int().check(z.gte(1), z.lte(720))),
+    timeout_ms: z.nullish(z.int().check(z.gte(1000), z.lte(60000))),
+    trace_sampling: z.nullish(z.boolean()),
+    url: z.nullish(z.string())
+});
+
+/**
+ * Body of `POST /api/projects/{project_id}/uptime`.
+ */
+export const zCreateUptimeMonitor = z.object({
+    config: zUptimeConfigInput,
+    environment: z.nullish(z.string()),
+    name: z.string()
+});
+
+/**
+ * Whether a monitor runs its checks.
+ */
+export const zUptimeMonitorStatus = z.enum(['active', 'disabled']);
+
+/**
+ * Body of `PUT /api/projects/{project_id}/uptime/{id}`. Fields left out keep
+ * their value, including each field of `config`.
+ */
+export const zUpdateUptimeMonitor = z.object({
+    config: z.nullish(zUptimeConfigInput),
+    environment: z.nullish(z.string()),
+    name: z.nullish(z.string()),
+    status: z.nullish(zUptimeMonitorStatus)
+});
+
+/**
+ * Whether the URL is up: Sentry's `UptimeStatus`. It turns `Failed` after
+ * `downtime_threshold` failed checks in a row and back to `Ok` only after
+ * `recovery_threshold` successful ones, so a monitor recovering stays
+ * `Failed` until then. It is the monitor's health, not the state of its
+ * issue, which can be resolved by hand while it is down.
+ */
+export const zUptimeStatus = z.enum(['ok', 'failed']);
+
+export const zUptimeMonitorResponse = z.object({
+    config: zUptimeConfig,
+    created_at: z.iso.datetime({ offset: true }),
+    environment: z.string(),
+    id: z.uuid(),
+    last_checked_at: z.nullable(z.iso.datetime({ offset: true })),
+    name: z.string(),
+    next_check_at: z.nullable(z.iso.datetime({ offset: true })),
+    status: zUptimeMonitorStatus,
+    uptime_status: zUptimeStatus
 });
 
 /**
@@ -3870,7 +4109,8 @@ export const zAgentsTracesQuery = z.object({
         'llm_calls',
         'tool_calls',
         'errors'
-    ]))
+    ])),
+    order: z.optional(zSortOrder)
 });
 
 /**
@@ -4984,7 +5224,8 @@ export const zTransactionsListQueriesQuery = z.object({
         'count',
         'avg',
         'max'
-    ]))
+    ])),
+    order: z.optional(zSortOrder)
 });
 
 /**
@@ -5037,6 +5278,7 @@ export const zTransactionsGetStatsQuery = z.object({
         'avg',
         'failure_rate'
     ])),
+    order: z.optional(zSortOrder),
     kind: z.optional(z.enum([
         'all',
         'web',
@@ -5161,6 +5403,89 @@ export const zTransactionsGetSpansResponse = z.array(z.object({
     trace_id: z.nullable(z.string()),
     transaction_id: z.nullable(z.uuid())
 }));
+
+export const zUptimeListPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Every uptime monitor of the project
+ */
+export const zUptimeListResponse = z.array(zUptimeMonitorResponse);
+
+export const zUptimeCreateBody = zCreateUptimeMonitor;
+
+export const zUptimeCreatePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Created
+ */
+export const zUptimeCreateResponse = zUptimeMonitorResponse;
+
+export const zUptimeDeletePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+/**
+ * Deleted with its checks; its issues stay
+ */
+export const zUptimeDeleteResponse = z.void();
+
+export const zUptimeGetPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+/**
+ * The monitor
+ */
+export const zUptimeGetResponse = zUptimeMonitorResponse;
+
+export const zUptimeUpdateBody = zUpdateUptimeMonitor;
+
+export const zUptimeUpdatePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+/**
+ * Updated
+ */
+export const zUptimeUpdateResponse = zUptimeMonitorResponse;
+
+export const zUptimeListChecksPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+export const zUptimeListChecksQuery = z.object({
+    page: z.optional(z.int()),
+    per_page: z.optional(z.int().check(z.gte(1), z.lte(100)))
+});
+
+/**
+ * Offset-based paginated response wrapper
+ */
+export const zUptimeListChecksResponse = z.object({
+    items: z.array(z.object({
+        created_at: z.iso.datetime({ offset: true }),
+        duration_ms: z.nullable(z.int()),
+        http_status_code: z.nullable(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+        id: z.uuid(),
+        scheduled_at: z.iso.datetime({ offset: true }),
+        status: zUptimeCheckStatus,
+        status_reason: z.nullable(z.string()),
+        status_reason_type: z.nullable(zUptimeCheckReason),
+        trace_id: z.string()
+    })),
+    page: z.int(),
+    per_page: z.int(),
+    total_count: z.int(),
+    total_pages: z.int()
+});
 
 export const zSavedViewsListPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
@@ -5529,6 +5854,8 @@ export const zStorageGetPluginsResponse = z.array(zPluginStorage);
  * Per-project storage breakdown
  */
 export const zStorageGetProjectsResponse = z.array(z.object({
+    cron_checkins_count: z.int(),
+    crons_bytes: z.int(),
     estimated_bytes: z.int(),
     events_bytes: z.int(),
     events_count: z.int(),
@@ -5539,7 +5866,9 @@ export const zStorageGetProjectsResponse = z.array(z.object({
     source_maps_count: z.int(),
     spans_count: z.int(),
     transactions_bytes: z.int(),
-    transactions_count: z.int()
+    transactions_count: z.int(),
+    uptime_bytes: z.int(),
+    uptime_checks_count: z.int()
 }));
 
 /**
@@ -5782,7 +6111,7 @@ export const zAuthDisableTwoFactorResponse = z.void();
 export const zAuthEnableTwoFactorBody = zTwoFactorCodeRequest;
 
 /**
- * Two-factor sign-in is on; the recovery codes are shown this once
+ * Two-factor sign-in is on and every other session ended; the recovery codes are shown this once
  */
 export const zAuthEnableTwoFactorResponse = zRecoveryCodesResponse;
 
@@ -5806,10 +6135,10 @@ export const zAuthSsoCallbackQuery = z.object({
     error: z.nullish(z.string())
 });
 
-/**
- * SSO login completed
- */
-export const zAuthSsoCallbackResponse = zAuthResponse;
+export const zAuthSsoCallbackResponse = z.union([
+    zAuthResponse,
+    zTwoFactorChallengeResponse
+]);
 
 /**
  * Public SSO configuration
@@ -5823,10 +6152,10 @@ export const zAuthSsoLinkResponse = zSsoLinkResponse;
 
 export const zAuthConfirmSsoLinkBody = zConfirmSsoLinkRequest;
 
-/**
- * Identity linked and signed in
- */
-export const zAuthConfirmSsoLinkResponse = zAuthResponse;
+export const zAuthConfirmSsoLinkResponse = z.union([
+    zAuthResponse,
+    zTwoFactorChallengeResponse
+]);
 
 /**
  * OIDC authorization URL

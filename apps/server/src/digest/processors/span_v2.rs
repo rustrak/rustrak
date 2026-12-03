@@ -5,10 +5,10 @@ use crate::error::AppResult;
 use crate::models::span_v2::{parse_span_v2_container, SpanV2Entry};
 use crate::protocol::{clamp, clamp_opt};
 use crate::services::gen_ai::extract_gen_ai_columns;
+use crate::services::transaction::segment_root_id;
 use crate::services::web_vitals::{reports_vitals, span_browser, PageVitals, Targets, Vital};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 pub struct SpanV2Processor;
@@ -100,7 +100,7 @@ impl SpanV2Processor {
                     span_id: clamp(&entry.span_id, 32),
                     pageload_span_id: pageload.map(str::to_string),
                     transaction_id: pageload
-                        .map(|span_id| SegmentRoot::id(ctx.project_id, &entry.trace_id, span_id)),
+                        .map(|span_id| segment_root_id(ctx.project_id, &entry.trace_id, span_id)),
                     timestamp,
                     vitals: Vital::from_attributes(&flat),
                     targets: Targets::read(
@@ -119,7 +119,7 @@ impl SpanV2Processor {
 
             if entry.is_segment && SegmentRoot::has(op.as_deref()) {
                 roots.push(SegmentRoot {
-                    id: SegmentRoot::id(ctx.project_id, &entry.trace_id, &entry.span_id),
+                    id: segment_root_id(ctx.project_id, &entry.trace_id, &entry.span_id),
                     trace_id: clamp(&entry.trace_id, 64),
                     span_id: clamp(&entry.span_id, 32),
                     parent_span_id: clamp_opt(entry.parent_span_id.clone(), 32),
@@ -290,16 +290,6 @@ impl SegmentRoot {
     /// SDK marked them as.
     fn has(op: Option<&str>) -> bool {
         !op.is_some_and(|op| op.starts_with("ui.webvital.") || op.starts_with("ui.interaction."))
-    }
-
-    /// The same root always gives the same id, so a root delivered again is
-    /// the same transaction. A version 8 UUID, since a bare hash has random
-    /// version and variant bits, and the client checks a transaction's id
-    /// with a strict `z.uuid()` that rejects most of them (#572).
-    fn id(project_id: i32, trace_id: &str, span_id: &str) -> Uuid {
-        let hash = Sha256::digest(format!("{project_id}:{trace_id}:{span_id}"));
-        let bytes: [u8; 16] = hash[..16].try_into().expect("16 bytes");
-        uuid::Builder::from_custom_bytes(bytes).into_uuid()
     }
 
     /// The transaction an SDK would have sent for it, without what its span

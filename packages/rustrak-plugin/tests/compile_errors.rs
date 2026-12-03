@@ -7,6 +7,6 @@ fn macro_misuse_fails_to_compile() {
 }
 
 #[test]
-fn routes_build_natively() {
+fn routes_and_tasks_build_natively() {
     trybuild::TestCases::new().pass("tests/pass/*.rs");
 }

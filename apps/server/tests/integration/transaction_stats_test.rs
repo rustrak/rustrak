@@ -6,6 +6,7 @@ use crate::common::TestDb;
 use chrono::{Duration, Utc};
 use rustrak::db::DbPool;
 use rustrak::models::CreateProject;
+use rustrak::pagination::SortOrder;
 use rustrak::services::transaction::{StatsFilter, StatsSort, TransactionFilters};
 use rustrak::services::{ProjectService, TransactionService};
 use uuid::Uuid;
@@ -110,6 +111,17 @@ async fn the_list_narrows_and_sorts_as_asked() {
         .await
         .unwrap();
     assert_eq!(rows[0].transaction_name, "GET /search");
+
+    let fewest_calls = StatsFilter {
+        sort: StatsSort::Count,
+        order: SortOrder::Asc,
+        ..Default::default()
+    };
+    let (rows, _) = TransactionService::stats(&db.pool, p, 1, 20, &fewest_calls)
+        .await
+        .unwrap();
+    let names: Vec<_> = rows.iter().map(|r| r.transaction_name.as_str()).collect();
+    assert_eq!(names, ["GET /old", "GET /report", "GET /search"]);
 
     let recent = StatsFilter {
         period_hours: Some(24),
@@ -329,4 +341,29 @@ async fn cancelled_and_unknown_do_not_count_as_failures() {
     .unwrap();
     assert_eq!(points.iter().map(|p| p.count).sum::<i64>(), 4);
     assert_eq!(points.iter().map(|p| p.failures).sum::<i64>(), 1);
+}
+
+#[actix_web::test]
+async fn the_api_ranks_the_other_way_when_asked() {
+    use actix_web::test;
+    let db = TestDb::new().await;
+    let token = crate::common::create_test_token(&db.pool).await;
+    let p = seed(&db.pool).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let req = test::TestRequest::get()
+        .uri(&format!(
+            "/api/projects/{p}/transactions/stats?sort=count&order=asc"
+        ))
+        .insert_header(("Authorization", format!("Bearer {token}")))
+        .to_request();
+    let body: serde_json::Value = test::call_and_read_body_json(&app, req).await;
+
+    let names: Vec<_> = body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["transaction_name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["GET /old", "GET /report", "GET /search"]);
 }

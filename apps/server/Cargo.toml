@@ -1,6 +1,6 @@
 [package]
 name = "rustrak"
-version = "0.36.1"
+version = "0.37.0"
 edition = "2021"
 authors = ["Rustrak Team"]
 description = "Ultra-lightweight error tracking server compatible with Sentry SDKs"
@@ -87,6 +87,9 @@ zstd = "0.14.5"
 futures-util = "0.3.34"
 bytes = "1.12.2"
 
+
+# Uptime assertions: RFC 9535 JSONPath, as Sentry's uptime-checker.
+serde_json_path = "0.7.2"
 
 # Hashing (for grouping key hash)
 regex = "1.13.2"
@@ -247,6 +250,14 @@ strip = true
 [profile.dev]
 opt-level = 0
 debug = true
+
+# Dependencies optimised, our crate not. Argon2 and the bundled SQLite (C, built
+# at the profile's opt-level) were most of the test suite's time at -O0: the
+# integration tests took 165s against 34s with this, on 4 threads. Dependencies
+# compile once and CI restores them from cache; our own crate keeps the fast
+# unoptimised rebuild.
+[profile.dev.package."*"]
+opt-level = 2
 
 [features]
 default = ["sqlite"]
