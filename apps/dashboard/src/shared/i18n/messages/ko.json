@@ -186,6 +186,7 @@
     "close": "닫기",
     "hidePages": "페이지 숨기기",
     "cronsDescription": "예약 작업과 실행 결과.",
+    "uptimeDescription": "서버가 요청하는 URL과 응답 여부.",
     "feedbackDescription": "사용자가 앱에서 보낸 피드백.",
     "rolesDescription": "역할별 권한 정의",
     "mcpDescription": "MCP로 AI 어시스턴트 연결",
@@ -706,6 +707,7 @@
       "logs": "로그",
       "settings": "설정",
       "crons": "크론",
+      "uptime": "업타임",
       "feedback": "사용자 피드백",
       "groupTriage": "분류",
       "groupMonitor": "모니터링",
@@ -1517,7 +1519,9 @@
     "spanCount": "스팬 {count, number}개",
     "table": {
       "most": "큰 순",
+      "least": "작은 순",
       "newest": "최신 순",
+      "oldest": "오래된 순",
       "empty": "필터와 일치하는 트레이스가 없습니다"
     },
     "trace": {
@@ -1644,6 +1648,8 @@
       "events": "오류",
       "transactions": "트랜잭션",
       "logs": "로그",
+      "uptime": "업타임 검사",
+      "crons": "크론 체크인",
       "sourceMaps": "소스맵"
     },
     "overview": {
@@ -1742,6 +1748,8 @@
       "transactions": "트랜잭션 {count, number}개",
       "spans": "스팬 {count, number}개",
       "logs": "로그 {count, number}개",
+      "uptimeChecks": "업타임 검사 {count, number}건",
+      "cronCheckIns": "크론 체크인 {count, number}건",
       "emptyIssues": "빈 이슈 {count, number}개",
       "sourceMaps": "사용하지 않는 소스맵 {count, number}개",
       "pluginRows": "플러그인 행 {count, number}개"
@@ -1750,7 +1758,9 @@
     "kindHint": {
       "events": "오류 이벤트와 이벤트가 하나도 남지 않은 이슈",
       "transactions": "성능 트레이스와 그 스팬",
-      "logs": "구조화된 로그 줄"
+      "logs": "구조화된 로그 줄",
+      "uptime": "모니터링하는 URL로 보낸 요청",
+      "crons": "예약 작업이 보고한 실행"
     },
     "delete": {
       "title": "지금 데이터 삭제",
@@ -2449,6 +2459,8 @@
         "accessHint": "플러그인이 이 서버에서 할 수 있는 일.",
         "database": "자체 데이터베이스",
         "permissions": "추가하는 권한",
+        "network": "외부 호출",
+        "networkSetting": "{setting}에 지정된 호스트",
         "none": "없음",
         "yes": "예",
         "about": "정보",
@@ -2938,7 +2950,8 @@
       "lastSeen": "마지막 발생"
     },
     "table": {
-      "most": "많은 순"
+      "most": "많은 순",
+      "least": "적은 순"
     },
     "detail": {
       "figures": "지표",
@@ -3105,6 +3118,7 @@
       "source-maps": "소스맵 및 디버그 파일",
       "alert-rules": "알림 규칙",
       "monitors": "크론 모니터",
+      "uptime": "업타임 모니터",
       "project": "프로젝트 설정",
       "client-keys": "SDK 키 (DSN)",
       "project-members": "프로젝트 멤버",
@@ -3190,6 +3204,7 @@
       "source-maps": "읽기 쉬운 스택 트레이스를 보여 주는 데 쓰는 소스맵과 디버그 파일.",
       "alert-rules": "조건을 만족하면 Slack, 웹훅, 이메일로 알림을 보내는 규칙.",
       "monitors": "크론 모니터와 체크인.",
+      "uptime": "업타임 모니터와 그 검사 기록. 생성과 편집 권한이 있으면 입력한 어떤 URL이든 서버가 요청하게 할 수 있습니다.",
       "project": "프로젝트 이름, 플랫폼, 데이터, 제품. 삭제 시 프로젝트와 데이터가 영구적으로 제거됩니다.",
       "client-keys": "애플리케이션이 이벤트를 보낼 때 쓰는 SDK 키(DSN). 편집 권한으로 키를 교체하거나 비활성화할 수 있습니다.",
       "project-members": "프로젝트 멤버와 역할. 편집 권한으로 이 프로젝트의 역할을 부여하고 제거할 수 있습니다.",
@@ -3386,6 +3401,130 @@
         "페이지 뒤의 백엔드 작업과 데이터베이스 쿼리를 빠르게 하세요.",
         "HTML을 스트리밍하거나, 가능하면 정적으로 제공하세요."
       ]
+    }
+  },
+  "uptime": {
+    "title": "업타임",
+    "newMonitor": "새 모니터",
+    "count": "모니터 {count, number}개",
+    "downCount": "{count, number}개 다운",
+    "never": "없음",
+    "lastChecked": "마지막 검사 {when}",
+    "ms": "{ms} ms",
+    "checksCount": "검사 {count, number}회",
+    "yes": "예",
+    "no": "아니요",
+    "pageOf": "{total}페이지 중 {page}페이지",
+    "newer": "최신 검사",
+    "older": "이전 검사",
+    "meta": {
+      "listTitle": "업타임 · {project}",
+      "newTitle": "새 업타임 모니터 · {project}",
+      "detailTitle": "{monitor} · 업타임",
+      "editTitle": "{monitor} 편집 · 업타임"
+    },
+    "empty": {
+      "title": "URL이 응답하지 않으면 바로 알 수 있습니다",
+      "description": "Rustrak이 정해진 간격으로 URL을 요청하고, 여러 번 연속으로 실패하면 이슈를 엽니다. 새 모니터로 추가하세요."
+    },
+    "status": {
+      "up": "정상",
+      "down": "다운",
+      "pending": "대기 중",
+      "disabled": "비활성화됨"
+    },
+    "columns": {
+      "monitor": "모니터",
+      "status": "상태",
+      "interval": "간격",
+      "lastCheck": "마지막 검사"
+    },
+    "checkColumns": {
+      "status": "상태",
+      "time": "시각",
+      "code": "HTTP",
+      "duration": "소요 시간",
+      "reason": "사유"
+    },
+    "checkStatus": {
+      "success": "정상",
+      "failure": "실패"
+    },
+    "intervals": {
+      "60": "매분",
+      "300": "5분마다",
+      "600": "10분마다",
+      "1200": "20분마다",
+      "1800": "30분마다",
+      "3600": "매시간"
+    },
+    "detail": {
+      "checks": "검사",
+      "checksHint": "모든 요청, 최신 순.",
+      "noChecks": "아직 검사가 없습니다. 첫 검사는 1분 안에 실행됩니다.",
+      "config": "설정"
+    },
+    "actions": {
+      "edit": "편집",
+      "enable": "활성화",
+      "disable": "비활성화",
+      "enabled": "모니터를 활성화했습니다",
+      "disabled": "모니터를 비활성화했습니다",
+      "updateFailed": "모니터를 업데이트하지 못했습니다",
+      "more": "작업 더 보기",
+      "delete": "삭제",
+      "deleteTitle": "{monitor}을(를) 삭제할까요?",
+      "deleteDescription": "검사 기록도 함께 삭제되며, 이 모니터가 연 이슈는 남습니다.",
+      "confirmDelete": "삭제",
+      "cancel": "취소",
+      "deleted": "모니터를 삭제했습니다",
+      "deleteFailed": "모니터를 삭제하지 못했습니다"
+    },
+    "form": {
+      "newTitle": "새 업타임 모니터",
+      "newDescription": "서버가 정해진 간격으로 요청하는 URL.",
+      "editTitle": "{monitor} 편집",
+      "editDescription": "변경 사항은 다음 검사부터 적용됩니다.",
+      "sectionMonitor": "모니터",
+      "sectionRequest": "요청",
+      "sectionSchedule": "일정과 기준",
+      "name": "이름",
+      "namePlaceholder": "API 상태 확인",
+      "environment": "환경",
+      "url": "URL",
+      "method": "메서드",
+      "headers": "헤더",
+      "headerName": "이름",
+      "headerValue": "값",
+      "addHeader": "헤더 추가",
+      "removeHeader": "헤더 제거",
+      "body": "본문",
+      "bodyHint": "모든 요청에 그대로 보냅니다.",
+      "interval": "간격",
+      "timeout": "제한 시간",
+      "timeoutHint": "요청이 실패로 처리되기 전까지 걸려도 되는 시간.",
+      "msSuffix": "ms",
+      "downtimeThreshold": "다운 기준",
+      "downtimeThresholdHint": "이슈가 열리기 전까지의 연속 실패 검사 수.",
+      "recoveryThreshold": "복구 기준",
+      "recoveryThresholdHint": "이슈가 해결되기 전까지의 연속 성공 검사 수.",
+      "checksSuffix": "회",
+      "traceSampling": "트레이스 샘플링",
+      "traceSamplingHint": "sentry-trace 헤더를 샘플링된 것으로 보내서, 요청이 트레이스로 표시됩니다.",
+      "cancel": "취소",
+      "create": "모니터 만들기",
+      "save": "저장",
+      "created": "모니터를 만들었습니다",
+      "saved": "모니터를 저장했습니다",
+      "saveFailed": "모니터를 저장하지 못했습니다"
+    },
+    "validation": {
+      "nameRequired": "이름을 입력하세요.",
+      "tooLong": "최대 {max}자입니다.",
+      "numberRange": "{min}에서 {max} 사이의 정수를 입력하세요.",
+      "urlInvalid": "http 또는 https URL을 입력하세요.",
+      "headerName": "모든 헤더에 이름이 필요합니다.",
+      "environmentRequired": "환경을 입력하세요."
     }
   }
 }
