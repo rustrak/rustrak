@@ -38,6 +38,9 @@ jobs:
         with:
           persist-credentials: false
 
+      # Keys the Rust cache on rust-toolchain.toml alone: see ci.yml.
+      - name: Remove the runner image's Rust toolchains
+        run: rustup toolchain list --quiet | xargs -r -n1 rustup toolchain uninstall
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
           cache-save-if: ${{ github.event_name == 'push' }}
