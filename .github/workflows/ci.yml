@@ -120,6 +120,15 @@ jobs:
     steps:
       - *checkout
 
+      # rust-cache hashes every installed toolchain into its key, and the
+      # runner image ships its own `stable`, which changes with the image.
+      # Two images in rotation meant two keys and a cold compile on whichever
+      # one main had not saved last. Removing it keys the cache on
+      # rust-toolchain.toml alone; setup-rust-toolchain installs that next.
+      - &drop-image-rust
+        name: Remove the runner image's Rust toolchains
+        run: rustup toolchain list --quiet | xargs -r -n1 rustup toolchain uninstall
+
       # Rust from rust-toolchain.toml, the same the release images use.
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
@@ -174,6 +183,7 @@ jobs:
     steps:
       - *checkout
 
+      - *drop-image-rust
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
           cache-save-if: ${{ github.event_name == 'push' }}
@@ -211,6 +221,7 @@ jobs:
       - *setup-pnpm
       - *setup-node
 
+      - *drop-image-rust
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
           cache-save-if: ${{ github.event_name == 'push' }}
@@ -272,6 +283,7 @@ jobs:
     steps:
       - *checkout
 
+      - *drop-image-rust
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
           cache-save-if: ${{ github.event_name == 'push' }}
@@ -295,6 +307,7 @@ jobs:
     steps:
       - *checkout
 
+      - *drop-image-rust
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
           cache-save-if: ${{ github.event_name == 'push' }}
