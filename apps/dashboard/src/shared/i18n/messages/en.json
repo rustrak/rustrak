@@ -3514,7 +3514,10 @@
       "save": "Save",
       "created": "Monitor created",
       "saved": "Monitor saved",
-      "saveFailed": "Could not save the monitor"
+      "saveFailed": "Could not save the monitor",
+      "assertion": "Assertion",
+      "assertionHint": "What the response must pass, as JSON in Sentry's format. Leave it empty to check for a 2xx answer.",
+      "format": "Format"
     },
     "validation": {
       "nameRequired": "Enter a name.",
@@ -3522,7 +3525,8 @@
       "numberRange": "Enter a whole number from {min} to {max}.",
       "urlInvalid": "Enter an http or https URL.",
       "headerName": "Every header needs a name.",
-      "environmentRequired": "Enter an environment."
+      "environmentRequired": "Enter an environment.",
+      "assertionJson": "Enter a JSON object."
     }
   }
 }
