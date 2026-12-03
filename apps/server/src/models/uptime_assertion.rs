@@ -121,8 +121,9 @@ impl AssertionOp {
                 if selected.is_empty() {
                     return leaf(false);
                 }
+                let glob = compile(operand.pattern())?;
                 for v in selected {
-                    if !operand.eval(*operator, v)? {
+                    if !operand.eval(*operator, v, glob.as_ref())? {
                         return leaf(false);
                     }
                 }
@@ -134,10 +135,12 @@ impl AssertionOp {
                 value_op,
                 value_operand,
             } => {
+                let key_glob = compile(key_operand.pattern())?;
+                let value_glob = compile(value_operand.pattern())?;
                 for (name, value) in r.headers {
-                    if key_operand.eval(*key_op, name.as_str())? {
+                    if key_operand.eval(*key_op, name.as_str(), key_glob.as_ref())? {
                         if let Ok(value) = value.to_str() {
-                            if value_operand.eval(*value_op, value)? {
+                            if value_operand.eval(*value_op, value, value_glob.as_ref())? {
                                 return leaf(true);
                             }
                         }
@@ -193,10 +196,69 @@ fn ordered(ordering: Option<std::cmp::Ordering>, op: Comparison) -> bool {
     }
 }
 
-/// A glob matching `value`; one that does not compile never matches (a
-/// stored assertion passed validation).
-fn glob_matches(pattern: &GlobPattern, value: &str) -> bool {
-    pattern.regex().is_ok_and(|re| re.is_match(value))
+/// An operand's glob, compiled once for every value it is tested on.
+fn compile(pattern: Option<&GlobPattern>) -> Result<Option<regex::Regex>, String> {
+    pattern.map(GlobPattern::regex).transpose()
+}
+
+/// Most `..` segments a JSONPath may have: a descendant segment after
+/// another visits each node once per ancestor.
+const MAX_DESCENDANT_SEGMENTS: usize = 1;
+/// Most copies of one value a path's unions may select (`[0,0]` selects it
+/// twice). Sentry bounds the same work with a budget per evaluation.
+const MAX_UNION_FANOUT: usize = 64;
+
+/// Refuses a path whose matches can multiply: chained `..` segments, or
+/// unions whose selector counts multiply past [`MAX_UNION_FANOUT`]. Read from
+/// the text, quoted names aside; a comma inside a function's parentheses is
+/// an argument, not a selector.
+fn bounded_json_path(path: &str) -> Result<(), String> {
+    let mut descendants = 0;
+    let mut fanout: usize = 1;
+    // Open brackets and parentheses, each bracket with its selector count.
+    let mut open: Vec<(char, usize)> = Vec::new();
+    let mut quote: Option<char> = None;
+    let mut chars = path.chars().peekable();
+    while let Some(c) = chars.next() {
+        if let Some(q) = quote {
+            match c {
+                '\\' => {
+                    chars.next();
+                }
+                c if c == q => quote = None,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '\'' | '"' => quote = Some(c),
+            '.' if chars.peek() == Some(&'.') => {
+                chars.next();
+                descendants += 1;
+            }
+            '[' | '(' => open.push((c, 1)),
+            ',' => {
+                if let Some(('[', selectors)) = open.last_mut() {
+                    *selectors += 1;
+                }
+            }
+            ']' | ')' => {
+                if let Some(('[', selectors)) = open.pop() {
+                    fanout = fanout.saturating_mul(selectors);
+                }
+            }
+            _ => {}
+        }
+    }
+    if descendants > MAX_DESCENDANT_SEGMENTS {
+        return Err(format!("more than {MAX_DESCENDANT_SEGMENTS} `..` segment"));
+    }
+    if fanout > MAX_UNION_FANOUT {
+        return Err(format!(
+            "its unions select up to {fanout} copies of a value, more than {MAX_UNION_FANOUT}"
+        ));
+    }
+    Ok(())
 }
 
 impl AssertionOp {
@@ -226,6 +288,8 @@ impl AssertionOp {
             Self::JsonPath { value, operand, .. } => {
                 serde_json_path::JsonPath::parse(value)
                     .map_err(|e| format!("{at}: invalid JSONPath {value:?}: {e}"))?;
+                bounded_json_path(value)
+                    .map_err(|e| format!("{at}: JSONPath {value:?} is too broad: {e}"))?;
                 glob(operand.pattern())
             }
             Self::HeaderCheck {
@@ -337,29 +401,38 @@ impl GlobPattern {
                     Some(c) => re.push_str(&regex::escape(&c.to_string())),
                     None => return Err("trailing escape".into()),
                 },
+                // relay-pattern's class: a leading `!` negates, `]` always
+                // closes, `\` escapes the next character, `[` is refused,
+                // everything else (`^` too) is itself. An empty class matches
+                // nothing and is dropped, as relay-pattern drops it.
                 '[' => {
-                    re.push('[');
-                    let mut first = true;
-                    loop {
-                        match chars.next() {
-                            Some(']') if !first => break,
-                            Some('!') if first => re.push('^'),
-                            Some(c @ ('\\' | '[' | '&' | '~' | '-' | ']')) => {
-                                // A range's dash stays literal in place; the
-                                // rest are regex class syntax.
-                                if c == '-' {
-                                    re.push('-')
-                                } else {
-                                    re.push('\\');
-                                    re.push(c)
-                                }
-                            }
-                            Some(c) => re.push(c),
-                            None => return Err("unclosed character class".into()),
-                        }
-                        first = false;
+                    let mut class = String::new();
+                    if chars.clone().next() == Some('!') {
+                        chars.next();
+                        class.push('^');
                     }
-                    re.push(']');
+                    let mut empty = true;
+                    loop {
+                        let (c, escaped) = match chars.next() {
+                            Some(']') => break,
+                            Some('[') => return Err("`[` inside a character class".into()),
+                            Some('\\') => (chars.next().ok_or("trailing escape")?, true),
+                            Some(c) => (c, false),
+                            None => return Err("unclosed character class".into()),
+                        };
+                        // An unescaped dash between two characters makes a range.
+                        if c == '-' && !escaped && !empty && chars.clone().next() != Some(']') {
+                            class.push('-');
+                        } else {
+                            class.push_str(&regex::escape(&c.to_string()));
+                        }
+                        empty = false;
+                    }
+                    if !empty {
+                        re.push('[');
+                        re.push_str(&class);
+                        re.push(']');
+                    }
                 }
                 '{' if !in_alternation => {
                     in_alternation = true;
@@ -388,12 +461,17 @@ impl GlobPattern {
 impl JsonPathOperand {
     /// The checker's `JSONPathOperand::eval` on one selected value: a glob
     /// only matches a string, and orders nothing.
-    fn eval(&self, op: Comparison, v: &serde_json::Value) -> Result<bool, String> {
+    fn eval(
+        &self,
+        op: Comparison,
+        v: &serde_json::Value,
+        glob: Option<&regex::Regex>,
+    ) -> Result<bool, String> {
         let equal = || match self {
             Self::None => Ok(false),
             Self::Literal { value } => compare_json(v, value, Comparison::Equals),
-            Self::Glob { pattern } => match v.as_str() {
-                Some(s) => Ok(glob_matches(pattern, s)),
+            Self::Glob { .. } => match v.as_str() {
+                Some(s) => Ok(glob.is_some_and(|re| re.is_match(s))),
                 None => Err(format!("a glob cannot match {v}")),
             },
         };
@@ -417,11 +495,11 @@ impl JsonPathOperand {
 
 impl HeaderOperand {
     /// The checker's `HeaderOperand::eval` on a header's name or value.
-    fn eval(&self, op: Comparison, s: &str) -> Result<bool, String> {
+    fn eval(&self, op: Comparison, s: &str, glob: Option<&regex::Regex>) -> Result<bool, String> {
         let equal = || match self {
             Self::None => Ok(false),
             Self::Literal { value } => compare_header(s, value, Comparison::Equals),
-            Self::Glob { pattern } => Ok(glob_matches(pattern, s)),
+            Self::Glob { .. } => Ok(glob.is_some_and(|re| re.is_match(s))),
         };
         match (op, self) {
             (Comparison::Always, _) => Ok(true),

@@ -377,6 +377,34 @@ fn an_invalid_json_path_is_refused_naming_its_node() {
     assert!(err.contains("JSONPath"), "{err}");
 }
 
+fn path_check(path: &str) -> Result<rustrak::models::uptime::UptimeConfig, String> {
+    with_assertion(json!({"op": "json_path", "value": path, "operator": {"cmp": "always"}}))
+}
+
+#[test]
+fn a_json_path_that_can_multiply_its_matches_is_refused() {
+    // Each `[0,0]` selects every node twice: 2^n copies on a nested body.
+    let err = path_check(&format!("${}", "[0,0]".repeat(30))).unwrap_err();
+    assert!(err.contains("root") && err.contains("JSONPath"), "{err}");
+    // Descendants of descendants: every node once per ancestor, per segment.
+    assert!(path_check("$..*..*").is_err());
+    assert!(path_check("$[?@..a..b]").is_err());
+}
+
+#[test]
+fn ordinary_json_paths_are_accepted() {
+    for path in [
+        "$.status",
+        "$.items[*].status",
+        "$..id",
+        "$['a.b', 'c,d']",
+        "$[0,1,2]",
+        "$[?@.price > 10 && @.name == 'x..y']",
+    ] {
+        assert!(path_check(path).is_ok(), "{path}");
+    }
+}
+
 #[test]
 fn an_invalid_glob_is_refused_naming_its_node() {
     let err = with_assertion(json!({"op": "not", "operand":

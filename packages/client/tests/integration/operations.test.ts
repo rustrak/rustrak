@@ -59,14 +59,8 @@ function sample(
     if (inside.has(name)) return RECURSION;
     return sample(spec.components.schemas[name], new Set(inside).add(name));
   }
-  for (const key of ['oneOf', 'anyOf', 'allOf'] as const) {
-    const options = schema[key] as Schema[] | undefined;
-    if (!options) continue;
-    if (key === 'allOf') {
-      return Object.assign({}, ...options.map((s) => sample(s, inside)));
-    }
-    return sample(options.find((s) => s.type !== 'null') ?? options[0], inside);
-  }
+  const composite = sampleComposite(schema, inside);
+  if (composite !== undefined) return composite;
   if (Array.isArray(schema.enum)) return schema.enum[0];
   const types = [schema.type].flat().filter((t) => t !== 'null');
   switch (types[0]) {
@@ -95,6 +89,19 @@ function sample(
     default:
       return null;
   }
+}
+
+/** A `oneOf`, `anyOf` or `allOf` sampled; `undefined` when it is none. */
+function sampleComposite(schema: Schema, inside: ReadonlySet<string>): unknown {
+  for (const key of ['oneOf', 'anyOf', 'allOf'] as const) {
+    const options = schema[key] as Schema[] | undefined;
+    if (!options) continue;
+    if (key === 'allOf') {
+      return Object.assign({}, ...options.map((s) => sample(s, inside)));
+    }
+    return sample(options.find((s) => s.type !== 'null') ?? options[0], inside);
+  }
+  return undefined;
 }
 
 /** What to call the method with, and the URL and query it must produce. */

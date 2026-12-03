@@ -112,13 +112,13 @@ An assertion is a tree with one node under `root`. Each node has an `op`:
 |---|---|---|
 | `status_code_check` | `value`, `operator` | The status code compares with `value` |
 | `json_path` | `value`, `operator`, `operand` | Every value the [JSONPath](https://www.rfc-editor.org/rfc/rfc9535) in `value` selects compares with `operand`. A path that selects nothing fails. Without `operator`, it passes when the path selects anything |
-| `header_check` | `key_op`, `key_operand`, `value_op`, `value_operand` | One header's name and value both compare |
+| `header_check` | `key_op`, `key_operand`, `value_op`, `value_operand` | One header's name and value both compare. Header names arrive in lowercase, so write `content-type`, not `Content-Type` |
 | `and`, `or` | `children` | Every child passes; at least one passes |
 | `not` | `operand` | The operand fails |
 
 An `operator` is `{"cmp": ...}` with `equals`, `not_equal`, `less_than`, `greater_than`, `always` or `never`. An operand is `{"jsonpath_op": ...}`, or `{"header_op": ...}` in a `header_check`, with one of:
 
-- `literal` and a `value`. Both sides are compared as numbers or booleans when they read as one, as text otherwise.
+- `literal` and a `value`. In a `json_path`, both sides are compared as numbers or booleans when they read as one, as text otherwise. In a `header_check`, a `value` that reads as a number or a boolean makes the header's value compare as one too, and a header that does not read that way fails the check with `assertion_evaluation_error`.
 - `glob` and a `pattern: {"value": ...}`. `*` matches any text, `?` one character, `[a-z]` one of a set and `{a,b}` either word.
 - `none`, only with `always` or `never`.
 
@@ -127,7 +127,7 @@ An `operator` is `{"cmp": ...}` with `equals`, `not_equal`, `less_than`, `greate
 - The assertion alone decides. The status code is checked only if the assertion checks it, so a URL that should answer `404` can be watched too.
 - A failed check records `Assertion failed: ` and the part of the tree that failed, so you see which condition broke without reading the whole assertion.
 - The body is read only when the assertion has a `json_path`, and only its first 10 KB. A body that is not JSON, or a JSON body cut at 10 KB, fails the check with `assertion_evaluation_error`.
-- Saving refuses an assertion with a JSONPath or a glob that does not parse, or with more than 16 nodes. The error names the node, such as `root.children[1]`.
+- Saving refuses an assertion with a JSONPath or a glob that does not parse, or with more than 16 nodes. It also refuses a JSONPath that could select the same value many times over: one with more than one `..`, or with unions such as `[0,0]` that together select more than 64 copies. The error names the node, such as `root.children[1]`.
 
 ## When a URL goes down
 

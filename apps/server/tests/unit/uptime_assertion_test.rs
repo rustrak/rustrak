@@ -159,6 +159,40 @@ fn json_path_glob() {
     assert!(!passes(&a, 200, &none, r#"{"version":"v3.0"}"#));
 }
 
+/// A glob on `$.c`, the way Sentry's relay-pattern reads character classes.
+fn class_matches(pattern: &str, value: &str) -> bool {
+    let a = assertion(json_path(
+        "$.c",
+        "equals",
+        json!({"jsonpath_op": "glob", "pattern": {"value": pattern}}),
+    ));
+    passes(
+        &a,
+        200,
+        &HeaderMap::new(),
+        &json!({ "c": value }).to_string(),
+    )
+}
+
+#[test]
+fn a_backslash_in_a_class_escapes_the_next_character() {
+    assert!(class_matches(r"[\]]", "]"));
+    assert!(!class_matches(r"[\]]", r"\]"));
+    // An escaped dash is the dash, not a range.
+    assert!(class_matches(r"[a\-z]", "-"));
+    assert!(!class_matches(r"[a\-z]", "m"));
+    assert!(class_matches("[a-z]", "m"));
+}
+
+#[test]
+fn only_a_bang_negates_a_class_and_a_caret_is_literal() {
+    assert!(class_matches("[^a]", "^"));
+    assert!(class_matches("[^a]", "a"));
+    assert!(!class_matches("[^a]", "b"));
+    assert!(class_matches("[!a]", "b"));
+    assert!(!class_matches("[!a]", "a"));
+}
+
 #[test]
 fn a_body_that_is_not_json_is_an_evaluation_error() {
     let a = assertion(json!({"op": "json_path", "value": "$.ok"}));
