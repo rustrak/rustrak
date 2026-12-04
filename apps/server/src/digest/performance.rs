@@ -85,8 +85,9 @@ pub struct PerformanceIssues {
     /// Submitted and not finished, so tests can wait for the queue to drain.
     #[cfg(feature = "test-seams")]
     pending: Arc<std::sync::atomic::AtomicUsize>,
-    /// (project, grouping key hash) to (hour, occurrences stored in it).
-    stored: Mutex<HashMap<(i32, String), (i64, u32)>>,
+    /// The current hour, and (project, grouping key hash) to the
+    /// occurrences stored in it.
+    stored: Mutex<(i64, HashMap<(i32, String), u32>)>,
 }
 
 impl PerformanceIssues {
@@ -234,14 +235,15 @@ impl PerformanceIssues {
         }
         let hour = now.timestamp() / 3600;
         let mut stored = self.stored.lock().unwrap_or_else(|e| e.into_inner());
+        let (current, counts) = &mut *stored;
         // Last hour's counts are of no more use.
-        if stored.values().any(|(h, _)| *h != hour) {
-            stored.retain(|_, (h, _)| *h == hour);
+        if *current != hour {
+            counts.clear();
+            *current = hour;
         }
-        let count = &mut stored
+        let count = counts
             .entry((project_id, key_hash.to_string()))
-            .or_insert((hour, 0))
-            .1;
+            .or_insert(0);
         if *count >= max {
             return false;
         }
@@ -254,8 +256,9 @@ impl PerformanceIssues {
     fn give_back_slot(&self, project_id: i32, key_hash: &str, now: DateTime<Utc>) {
         let hour = now.timestamp() / 3600;
         let mut stored = self.stored.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((h, count)) = stored.get_mut(&(project_id, key_hash.to_string())) {
-            if *h == hour {
+        let (current, counts) = &mut *stored;
+        if *current == hour {
+            if let Some(count) = counts.get_mut(&(project_id, key_hash.to_string())) {
                 *count = count.saturating_sub(1);
             }
         }

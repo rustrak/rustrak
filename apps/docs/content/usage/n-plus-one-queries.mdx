@@ -13,7 +13,7 @@ An SDK that [streams its spans](/usage/performance#sdks-that-stream-spans) sends
 Rustrak walks a transaction's spans as Sentry does, depth first and siblings by start time, and reports two shapes:
 
 - **A query repeated in a row.** After a query that loaded the records, the same query runs five times or more in a row, under the same parent span.
-- **A loop of queries.** A run of up to eight spans holding at least one query (an attachment, its blob and its variant, say) repeats three times or more.
+- **A loop of queries.** A run of up to eight spans holding at least one query (an attachment, its blob and its variant, say) repeats three times or more, and its queries take at least 5% of the loop's time: a loop of slow cache reads with a short query inside each is not an N+1.
 
 Either one is reported only when the repeated spans took 50 ms or more together. Two queries are the same when their shapes are, the shape the Queries tab of [Performance](/usage/performance) groups by: values written inline (`"id" = 42`, `'published'`, `IN (1, 2, 3)`) and comments (Rails' query log tags) do not count, so `WHERE id = 7` and `WHERE id = 8` are one query. A command of a store that is not SQL (MongoDB, Elasticsearch) is compared as the SDK sent it.
 

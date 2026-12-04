@@ -221,11 +221,22 @@ fn a_span_without_a_start_adds_no_time() {
         spans.query(&author(id), 2.0);
         spans.query(&ATTACHMENTS.replace("= 1", &format!("= {id}")), 2.0);
     }
+    // 12 ms in all, one query of 2 ms short of the threshold without it.
+    let config = NPlusOneConfig {
+        min_duration_ms: 11.0,
+        ..NPlusOneConfig::default()
+    };
+    assert_eq!(
+        spans.detect_with(&config).len(),
+        1,
+        "12 ms of timed queries"
+    );
+
     spans.spans[1]
         .as_object_mut()
         .unwrap()
         .remove("start_timestamp");
-    assert_eq!(spans.detect(), vec![], "10 ms of timed queries");
+    assert_eq!(spans.detect_with(&config), vec![], "10 ms of timed queries");
 }
 
 #[test]
