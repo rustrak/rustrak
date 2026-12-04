@@ -1440,6 +1440,89 @@ async fn test_assemble_bundle_rejects_oversized_bundle() {
     );
 }
 
+#[actix_web::test]
+async fn test_write_chunks_streams_the_bundle_into_the_writer() {
+    // An artifact bundle is assembled on disk one chunk at a time, so its
+    // size never sits in RAM: the bytes written are the chunks in order.
+    let db = TestDb::new().await;
+    let chunks: Vec<Vec<u8>> = vec![vec![0x11; 40], vec![0x22; 25], vec![0x33; 7]];
+    let checksums: Vec<String> = chunks.iter().map(|c| sha1_hex(c)).collect();
+    let expected: Vec<u8> = chunks.concat();
+    let config = crate::common::config();
+    rustrak::services::sourcemap::store_chunks(
+        &db.pool,
+        checksums.iter().cloned().zip(chunks).collect(),
+        config.max_chunk_size_bytes,
+    )
+    .await
+    .expect("store_chunks must succeed");
+
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("bundle.zip");
+    let mut file = tokio::fs::File::create(&path).await.expect("create file");
+    let written = rustrak::services::sourcemap::write_chunks(
+        &db.pool,
+        &checksums,
+        expected.len(),
+        &sha1_hex(&expected),
+        &mut file,
+    )
+    .await
+    .expect("write_chunks must succeed");
+    drop(file);
+
+    assert_eq!(written, expected.len());
+    assert_eq!(std::fs::read(&path).expect("read bundle"), expected);
+}
+
+#[actix_web::test]
+async fn test_assemble_bundle_rejects_checksum_mismatch() {
+    // The bundle is hashed as it is written, so a wrong checksum still fails
+    // the assembly and stores nothing.
+    let db = TestDb::new().await;
+    let project = ProjectService::create(
+        &db.pool,
+        CreateProject {
+            name: "bundle-checksum".to_string(),
+            slug: Some("bundle-checksum".to_string()),
+            platform: None,
+        },
+    )
+    .await
+    .expect("project creation must succeed");
+
+    let chunk: Vec<u8> = vec![0xCC; 32];
+    let sha1 = sha1_hex(&chunk);
+    let config = crate::common::config();
+    rustrak::services::sourcemap::store_chunks(
+        &db.pool,
+        vec![(sha1.clone(), chunk)],
+        config.max_chunk_size_bytes,
+    )
+    .await
+    .expect("store_chunks must succeed");
+    let store: std::sync::Arc<dyn rustrak::services::SourceMapStore> = std::sync::Arc::new(
+        rustrak::services::LocalSourceMapStore::new(&config.sourcemap_storage_path),
+    );
+
+    let result = rustrak::services::sourcemap::assemble_bundle(
+        &db.pool,
+        store.as_ref(),
+        project.id,
+        &sha1_hex(b"some other bundle"),
+        &[sha1],
+        config.max_bundle_size_bytes(),
+    )
+    .await;
+
+    let err = format!("{:?}", result.expect_err("a wrong checksum must fail"));
+    assert!(
+        err.contains("checksum mismatch"),
+        "error must name the checksum; got: {}",
+        err
+    );
+}
+
 // Guard: assembly_state ENUM in Postgres must be decodable as String.
 //
 // Regression: the first implementation of artifact_bundle_assemble used

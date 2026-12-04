@@ -435,20 +435,22 @@ async fn assemble_bundle_inner(
     max_bundle_size_bytes: usize,
     job_id: Option<i64>,
 ) -> AppResult<()> {
-    let joined = join_chunks(
+    let temp_dir = tempfile::tempdir().map_err(|e| AppError::Internal(e.to_string()))?;
+    let zip_path = temp_dir.path().join("bundle.zip");
+    // Straight to disk: a bundle is up to 64 chunks, and joining it in RAM
+    // first costs its whole size (more while the buffer grows) at once.
+    let mut zip_out = tokio::fs::File::create(&zip_path)
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    write_chunks(
         pool,
         chunk_checksums,
         max_bundle_size_bytes,
         bundle_checksum,
+        &mut zip_out,
     )
     .await?;
-
-    let temp_dir = tempfile::tempdir().map_err(|e| AppError::Internal(e.to_string()))?;
-    let zip_path = temp_dir.path().join("bundle.zip");
-    tokio::fs::write(&zip_path, &joined)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-    drop(joined); // free memory
+    drop(zip_out);
 
     let extract_dir = temp_dir.path().join("extracted");
     let zip_path_owned = zip_path.clone();
@@ -636,23 +638,46 @@ pub(crate) async fn join_chunks(
     checksum: &str,
 ) -> AppResult<Vec<u8>> {
     let mut joined: Vec<u8> = Vec::new();
+    write_chunks(pool, chunk_checksums, max_size_bytes, checksum, &mut joined).await?;
+    Ok(joined)
+}
+
+/// Writes the bytes of `chunk_checksums` in order to `out`, checked against
+/// `checksum`, and returns how many were written. One chunk is in memory at a
+/// time, so writing to a file assembles a bundle of any size in one chunk of RAM.
+pub async fn write_chunks<W: tokio::io::AsyncWrite + Unpin>(
+    pool: &DbPool,
+    chunk_checksums: &[String],
+    max_size_bytes: usize,
+    checksum: &str,
+    out: &mut W,
+) -> AppResult<usize> {
+    use tokio::io::AsyncWriteExt as _;
+
+    let mut hasher = sha1::Sha1::new();
+    let mut written = 0usize;
     for chunk in chunk_checksums {
         let data: Vec<u8> = sqlx::query_scalar("SELECT data FROM chunk WHERE checksum = $1")
             .bind(chunk)
             .fetch_one(pool)
             .await
             .map_err(|_| AppError::Validation(format!("chunk not found: {}", chunk)))?;
-        if joined.len() + data.len() > max_size_bytes {
+        if written + data.len() > max_size_bytes {
             return Err(AppError::Validation(format!(
                 "bundle too large: exceeds {} bytes limit",
                 max_size_bytes
             )));
         }
-        joined.extend_from_slice(&data);
+        hasher.update(&data);
+        out.write_all(&data)
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))?;
+        written += data.len();
     }
+    out.flush()
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
 
-    let mut hasher = sha1::Sha1::new();
-    hasher.update(&joined);
     let computed = hex::encode(hasher.finalize());
     if computed != checksum {
         return Err(AppError::Validation(format!(
@@ -660,7 +685,7 @@ pub(crate) async fn join_chunks(
             checksum, computed
         )));
     }
-    Ok(joined)
+    Ok(written)
 }
 
 /// Stores `file_bytes` in the CAS and records it as `project_id`'s
