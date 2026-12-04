@@ -14889,7 +14889,7 @@
                             "oneOf": [
                               {
                                 "$ref": "#/components/schemas/UptimeCheckReason",
-                                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error` or `failure`; null on success."
+                                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error`, `failure` or `assertion_evaluation_error`; null on\nsuccess."
                               },
                               {
                                 "type": "null"
@@ -20581,6 +20581,163 @@
           }
         }
       },
+      "Assertion": {
+        "type": "object",
+        "required": [
+          "root"
+        ],
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/AssertionOp"
+          }
+        }
+      },
+      "AssertionOp": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "children",
+              "op"
+            ],
+            "properties": {
+              "children": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AssertionOp"
+                }
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "and"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "children",
+              "op"
+            ],
+            "properties": {
+              "children": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AssertionOp"
+                }
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "or"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "operand",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "not"
+                ]
+              },
+              "operand": {
+                "$ref": "#/components/schemas/AssertionOp"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The response's status code compared with `value`.",
+            "required": [
+              "value",
+              "operator",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "status_code_check"
+                ]
+              },
+              "operator": {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              "value": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`value` is an RFC 9535 JSONPath query on the body. Every value it\nselects must pass `operator` against `operand`; none selected fails.",
+            "required": [
+              "value",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "json_path"
+                ]
+              },
+              "operand": {
+                "$ref": "#/components/schemas/JsonPathOperand"
+              },
+              "operator": {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Passes when one header's name and value both pass.",
+            "required": [
+              "key_op",
+              "key_operand",
+              "value_op",
+              "value_operand",
+              "op"
+            ],
+            "properties": {
+              "key_op": {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              "key_operand": {
+                "$ref": "#/components/schemas/HeaderOperand"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "header_check"
+                ]
+              },
+              "value_op": {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              "value_operand": {
+                "$ref": "#/components/schemas/HeaderOperand"
+              }
+            }
+          }
+        ],
+        "description": "One node of the tree."
+      },
       "AssignmentInput": {
         "type": "object",
         "required": [
@@ -21672,6 +21829,94 @@
             "description": "Postgres: the tables a compaction rewrites, in the order it does.\nEmpty on SQLite, which compacts one file."
           }
         }
+      },
+      "Comparison": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "always"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "never"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "less_than"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "greater_than"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "equals"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "not_equal"
+                ]
+              }
+            }
+          }
+        ]
       },
       "ConfigurePlugin": {
         "type": "object",
@@ -22890,6 +23135,17 @@
           }
         }
       },
+      "GlobPattern": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        }
+      },
       "Grouping": {
         "type": "object",
         "description": "Grouping model - maps a grouping key to an issue",
@@ -22925,6 +23181,60 @@
             "format": "int32"
           }
         }
+      },
+      "HeaderOperand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "header_op"
+            ],
+            "properties": {
+              "header_op": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "value",
+              "header_op"
+            ],
+            "properties": {
+              "header_op": {
+                "type": "string",
+                "enum": [
+                  "literal"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "pattern",
+              "header_op"
+            ],
+            "properties": {
+              "header_op": {
+                "type": "string",
+                "enum": [
+                  "glob"
+                ]
+              },
+              "pattern": {
+                "$ref": "#/components/schemas/GlobPattern"
+              }
+            }
+          }
+        ]
       },
       "HistoryTable": {
         "type": "object",
@@ -23485,6 +23795,60 @@
             ]
           }
         }
+      },
+      "JsonPathOperand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "jsonpath_op"
+            ],
+            "properties": {
+              "jsonpath_op": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "value",
+              "jsonpath_op"
+            ],
+            "properties": {
+              "jsonpath_op": {
+                "type": "string",
+                "enum": [
+                  "literal"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "pattern",
+              "jsonpath_op"
+            ],
+            "properties": {
+              "jsonpath_op": {
+                "type": "string",
+                "enum": [
+                  "glob"
+                ]
+              },
+              "pattern": {
+                "$ref": "#/components/schemas/GlobPattern"
+              }
+            }
+          }
+        ]
       },
       "KindAge": {
         "type": "object",
@@ -28514,7 +28878,7 @@
               "object",
               "null"
             ],
-            "description": "The same filters an alert rule takes: `min_level`, `environments`,\n`min_events`."
+            "description": "The same filters an alert rule takes: `min_level`, `environments`,\n`min_events`, `issue_type`."
           },
           "auto_create_issues": {
             "type": [
@@ -28663,7 +29027,8 @@
           "tls_error",
           "connection_error",
           "redirect_error",
-          "failure"
+          "failure",
+          "assertion_evaluation_error"
         ]
       },
       "UptimeCheckResponse": {
@@ -28720,7 +29085,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/UptimeCheckReason",
-                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error` or `failure`; null on success."
+                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error`, `failure` or `assertion_evaluation_error`; null on\nsuccess."
               },
               {
                 "type": "null"
@@ -28753,9 +29118,21 @@
           "timeout_ms",
           "downtime_threshold",
           "recovery_threshold",
-          "trace_sampling"
+          "trace_sampling",
+          "assertion"
         ],
         "properties": {
+          "assertion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Assertion",
+                "description": "What the response must pass, Sentry's; `null` checks for a 2xx."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "body": {
             "type": [
               "string",
@@ -28817,6 +29194,17 @@
         "type": "object",
         "description": "An uptime check as the dashboard sends it: every field optional.",
         "properties": {
+          "assertion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Assertion",
+                "description": "What the response must pass, in Sentry's shape: `{\"root\": op}`, an\nop being `and`/`or` (`children`), `not` (`operand`),\n`status_code_check`, `json_path` or `header_check`. With one, a non-2xx\nanswer passes if the assertion does. Absent keeps it; `null` removes\nit, back to checking for a 2xx."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "body": {
             "type": [
               "string",

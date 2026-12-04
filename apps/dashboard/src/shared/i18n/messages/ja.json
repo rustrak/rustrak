@@ -1108,7 +1108,7 @@
       }
     },
     "sentence": {
-      "layout": "<when></when><env></env><level></level><events></events><notify></notify><frequency></frequency>",
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "<strong>新しいイシュー</strong>が発生したとき",
         "regression": "<strong>解決済みのイシューが再発</strong>したとき",
@@ -1124,7 +1124,13 @@
         "hour": "（最大 <strong>{count} 時間</strong>に 1 回まで）。",
         "day": "（最大 <strong>{count} 日</strong>に 1 回まで）。"
       },
-      "everyTime": "（毎回通知します）。"
+      "everyTime": "（毎回通知します）。",
+      "ofType": "、<strong>{type}</strong>のみ",
+      "notOfType": "、<strong>{type}</strong>を除く",
+      "issueTypes": {
+        "error": "エラー",
+        "uptime_domain_failure": "稼働障害"
+      }
     },
     "editor": {
       "when": "条件",
@@ -1156,7 +1162,51 @@
       "environmentsHint": "発生する必要がある場所です。",
       "summary": "概要",
       "newEnvironment": "新しい環境",
-      "addEnvironment": "追加"
+      "addEnvironment": "追加",
+      "steps": {
+        "when": {
+          "title": "いつ",
+          "hint": "アラートを発火させる出来事。"
+        },
+        "if": {
+          "title": "条件",
+          "hint": "すべてのフィルターを満たすイベントだけがアラートを発火します。"
+        },
+        "then": {
+          "title": "通知先",
+          "hint": "チャンネルはすべてのプロジェクトで共有されます。"
+        }
+      },
+      "filters": {
+        "none": "フィルターなし：すべてのイベントが対象です。",
+        "add": "フィルターを追加",
+        "remove": "{filter} フィルターを削除",
+        "operator": "{filter} の比較",
+        "fields": {
+          "environment": "環境",
+          "level": "レベル",
+          "issueType": "課題の種類",
+          "events": "イベント数"
+        },
+        "hints": {
+          "environment": "これらの環境のみ",
+          "level": "このレベル以上のみ",
+          "issueType": "エラーまたは稼働障害",
+          "events": "課題が繰り返されるまで待つ"
+        },
+        "ops": {
+          "oneOf": "次のいずれか",
+          "atLeast": "次以上",
+          "reaches": "次に達する",
+          "is": "等しい",
+          "isNot": "等しくない"
+        },
+        "eventsUnit": "件",
+        "issueTypes": {
+          "error": "エラー",
+          "uptime_domain_failure": "稼働障害"
+        }
+      }
     },
     "list": {
       "paused": "一時停止中",
@@ -3516,7 +3566,10 @@
       "save": "保存",
       "created": "モニターを作成しました",
       "saved": "モニターを保存しました",
-      "saveFailed": "モニターを保存できませんでした"
+      "saveFailed": "モニターを保存できませんでした",
+      "assertion": "アサーション",
+      "assertionHint": "レスポンスが満たすべき条件（Sentry 形式の JSON）。空の場合は 2xx の応答を確認します。",
+      "format": "整形"
     },
     "validation": {
       "nameRequired": "名前を入力してください。",
@@ -3524,7 +3577,8 @@
       "numberRange": "{min} から {max} の整数を入力してください。",
       "urlInvalid": "http または https の URL を入力してください。",
       "headerName": "各ヘッダーには名前が必要です。",
-      "environmentRequired": "環境を入力してください。"
+      "environmentRequired": "環境を入力してください。",
+      "assertionJson": "JSON オブジェクトを入力してください。"
     }
   }
 }

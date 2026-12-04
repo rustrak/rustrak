@@ -1108,7 +1108,7 @@
       }
     },
     "sentence": {
-      "layout": "<env></env><level></level><when></when><events></events><frequency></frequency><notify></notify>",
+      "layout": "<env></env><level></level><type></type><when></when><events></events><frequency></frequency><notify></notify>",
       "when": {
         "new_issue": "<strong>새 이슈</strong>가 나타나면 ",
         "regression": "<strong>해결한 이슈가 다시 발생</strong>하면 ",
@@ -1124,7 +1124,13 @@
         "hour": "최대 <strong>{count, number}시간에 한 번</strong> ",
         "day": "최대 <strong>{count, plural, =1 {하루} other {#일}}에 한 번</strong> "
       },
-      "everyTime": "매번 "
+      "everyTime": "매번 ",
+      "ofType": "<strong>{type}</strong> 유형인 ",
+      "notOfType": "<strong>{type}</strong> 유형이 아닌 ",
+      "issueTypes": {
+        "error": "오류",
+        "uptime_domain_failure": "업타임 장애"
+      }
     },
     "editor": {
       "when": "조건",
@@ -1156,7 +1162,51 @@
       "environmentsHint": "발생해야 하는 환경.",
       "summary": "요약",
       "newEnvironment": "새 환경",
-      "addEnvironment": "추가"
+      "addEnvironment": "추가",
+      "steps": {
+        "when": {
+          "title": "언제",
+          "hint": "알림을 보내는 계기입니다."
+        },
+        "if": {
+          "title": "조건",
+          "hint": "모든 필터를 만족하는 이벤트만 알림을 보냅니다."
+        },
+        "then": {
+          "title": "알릴 곳",
+          "hint": "채널은 모든 프로젝트가 공유합니다."
+        }
+      },
+      "filters": {
+        "none": "필터 없음: 모든 이벤트가 해당됩니다.",
+        "add": "필터 추가",
+        "remove": "{filter} 필터 제거",
+        "operator": "{filter} 비교 방식",
+        "fields": {
+          "environment": "환경",
+          "level": "레벨",
+          "issueType": "이슈 유형",
+          "events": "이벤트 수"
+        },
+        "hints": {
+          "environment": "이 환경에서만",
+          "level": "이 레벨 이상에서만",
+          "issueType": "오류 또는 업타임 장애",
+          "events": "이슈가 반복될 때까지 기다립니다"
+        },
+        "ops": {
+          "oneOf": "중 하나",
+          "atLeast": "이상",
+          "reaches": "도달",
+          "is": "일치",
+          "isNot": "불일치"
+        },
+        "eventsUnit": "개",
+        "issueTypes": {
+          "error": "오류",
+          "uptime_domain_failure": "업타임 장애"
+        }
+      }
     },
     "list": {
       "paused": "일시 중지됨",
@@ -3516,7 +3566,10 @@
       "save": "저장",
       "created": "모니터를 만들었습니다",
       "saved": "모니터를 저장했습니다",
-      "saveFailed": "모니터를 저장하지 못했습니다"
+      "saveFailed": "모니터를 저장하지 못했습니다",
+      "assertion": "검증 조건",
+      "assertionHint": "응답이 통과해야 하는 조건을 Sentry 형식의 JSON으로 적습니다. 비워 두면 2xx 응답인지만 확인합니다.",
+      "format": "정렬"
     },
     "validation": {
       "nameRequired": "이름을 입력하세요.",
@@ -3524,7 +3577,8 @@
       "numberRange": "{min}에서 {max} 사이의 정수를 입력하세요.",
       "urlInvalid": "http 또는 https URL을 입력하세요.",
       "headerName": "모든 헤더에 이름이 필요합니다.",
-      "environmentRequired": "환경을 입력하세요."
+      "environmentRequired": "환경을 입력하세요.",
+      "assertionJson": "JSON 객체를 입력하세요."
     }
   }
 }

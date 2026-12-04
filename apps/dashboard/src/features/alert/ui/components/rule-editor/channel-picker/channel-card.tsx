@@ -5,12 +5,9 @@ import { ProviderIcon } from '@/features/alert/ui/components/provider-icon';
 import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
- * One integration, on or off.
- *
- * Selection moves the border and the icon's tint, never the card's background.
- * A card that fills in when selected competes with the routing block that
- * opens underneath it, and the two together read as one lit slab rather than
- * as a control and its detail.
+ * One integration, on or off: a row of the step's list. The switch says
+ * which; the row itself stays plain, so a routing block opening underneath
+ * reads as its detail rather than as a second lit box.
  */
 export function ChannelCard({
   integration,
@@ -31,8 +28,7 @@ export function ChannelCard({
   return (
     <label
       className={cn(
-        'flex cursor-pointer items-center has-disabled:cursor-not-allowed justify-between gap-3 rounded-lg border bg-surface px-3 py-2.5 transition-colors hover:bg-surface-hover',
-        selected ? 'border-border-brand' : 'border-border',
+        'flex cursor-pointer items-center has-disabled:cursor-not-allowed justify-between gap-3 px-5 py-3 transition-colors hover:bg-surface-hover',
       )}
     >
       <span className="flex min-w-0 items-center gap-2.5">

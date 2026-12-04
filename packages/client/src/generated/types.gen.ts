@@ -265,6 +265,39 @@ export type AssembleResponse = {
     state: string;
 };
 
+export type Assertion = {
+    root: AssertionOp;
+};
+
+/**
+ * One node of the tree.
+ */
+export type AssertionOp = {
+    children: Array<AssertionOp>;
+    op: 'and';
+} | {
+    children: Array<AssertionOp>;
+    op: 'or';
+} | {
+    op: 'not';
+    operand: AssertionOp;
+} | {
+    op: 'status_code_check';
+    operator: Comparison;
+    value: number;
+} | {
+    op: 'json_path';
+    operand?: JsonPathOperand;
+    operator?: Comparison;
+    value: string;
+} | {
+    key_op: Comparison;
+    key_operand: HeaderOperand;
+    op: 'header_check';
+    value_op: Comparison;
+    value_operand: HeaderOperand;
+};
+
 export type AssignmentInput = {
     /**
      * `null` reaches every project.
@@ -757,6 +790,20 @@ export type Compaction = {
      * Empty on SQLite, which compacts one file.
      */
     tables: Array<TableSize>;
+};
+
+export type Comparison = {
+    cmp: 'always';
+} | {
+    cmp: 'never';
+} | {
+    cmp: 'less_than';
+} | {
+    cmp: 'greater_than';
+} | {
+    cmp: 'equals';
+} | {
+    cmp: 'not_equal';
 };
 
 export type ConfigurePlugin = {
@@ -1339,6 +1386,10 @@ export type GitHubStatus = {
     webhook_url: string;
 };
 
+export type GlobPattern = {
+    value: string;
+};
+
 /**
  * Grouping model - maps a grouping key to an issue
  */
@@ -1349,6 +1400,16 @@ export type Grouping = {
     id: number;
     issue_id: string;
     project_id: number;
+};
+
+export type HeaderOperand = {
+    header_op: 'none';
+} | {
+    header_op: 'literal';
+    value: string;
+} | {
+    header_op: 'glob';
+    pattern: GlobPattern;
 };
 
 /**
@@ -1572,6 +1633,16 @@ export type IssueUpdate = {
     status?: string | null;
     statusDetails?: StatusDetailsUpdate | null;
     substatus?: string | null;
+};
+
+export type JsonPathOperand = {
+    jsonpath_op: 'none';
+} | {
+    jsonpath_op: 'literal';
+    value: string;
+} | {
+    jsonpath_op: 'glob';
+    pattern: GlobPattern;
 };
 
 /**
@@ -3770,7 +3841,7 @@ export type UpdateProject = {
 export type UpdateProjectRepository = {
     /**
      * The same filters an alert rule takes: `min_level`, `environments`,
-     * `min_events`.
+     * `min_events`, `issue_type`.
      */
     auto_create_conditions?: {
         [key: string]: unknown;
@@ -3828,7 +3899,7 @@ export type UpdateUserRole = {
 /**
  * Why a check failed, Sentry's `CheckStatusReasonType`.
  */
-export type UptimeCheckReason = 'timeout' | 'dns_error' | 'tls_error' | 'connection_error' | 'redirect_error' | 'failure';
+export type UptimeCheckReason = 'timeout' | 'dns_error' | 'tls_error' | 'connection_error' | 'redirect_error' | 'failure' | 'assertion_evaluation_error';
 
 /**
  * One check, as the dashboard reads it: Sentry's uptime check entry.
@@ -3857,6 +3928,7 @@ export type UptimeCheckStatus = 'success' | 'failure';
  * A validated uptime check, every default filled in.
  */
 export type UptimeConfig = {
+    assertion: Assertion | null;
     body: string | null;
     /**
      * Consecutive failed checks before the monitor is down.
@@ -3891,6 +3963,7 @@ export type UptimeConfig = {
  * An uptime check as the dashboard sends it: every field optional.
  */
 export type UptimeConfigInput = {
+    assertion?: Assertion | null;
     body?: string | null;
     downtime_threshold?: number | null;
     /**

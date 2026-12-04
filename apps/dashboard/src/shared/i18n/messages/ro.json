@@ -1108,7 +1108,7 @@
       }
     },
     "sentence": {
-      "layout": "<when></when><env></env><level></level><events></events><notify></notify><frequency></frequency>",
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "Când apare <strong>o problemă nouă</strong>",
         "regression": "Când <strong>revine o problemă rezolvată</strong>",
@@ -1124,7 +1124,13 @@
         "hour": ", cel mult o dată la <strong>{count, plural, one {o oră} few {# ore} other {# de ore}}</strong>.",
         "day": ", cel mult o dată la <strong>{count, plural, one {o zi} few {# zile} other {# de zile}}</strong>."
       },
-      "everyTime": ", de fiecare dată."
+      "everyTime": ", de fiecare dată.",
+      "ofType": ", doar pentru <strong>{type}</strong>",
+      "notOfType": ", cu excepția <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "erori",
+        "uptime_domain_failure": "întreruperi de disponibilitate"
+      }
     },
     "editor": {
       "when": "Când",
@@ -1156,7 +1162,51 @@
       "environmentsHint": "Unde trebuie să se întâmple.",
       "summary": "Rezumat",
       "newEnvironment": "Mediu nou",
-      "addEnvironment": "Adaugă"
+      "addEnvironment": "Adaugă",
+      "steps": {
+        "when": {
+          "title": "Când",
+          "hint": "Ce declanșează alerta."
+        },
+        "if": {
+          "title": "Doar dacă",
+          "hint": "Doar evenimentele care îndeplinesc toate filtrele declanșează alerta."
+        },
+        "then": {
+          "title": "Apoi anunță",
+          "hint": "Canalele sunt comune tuturor proiectelor."
+        }
+      },
+      "filters": {
+        "none": "Fără filtre: contează orice eveniment.",
+        "add": "Adaugă filtru",
+        "remove": "Elimină filtrul {filter}",
+        "operator": "Comparația pentru {filter}",
+        "fields": {
+          "environment": "Mediu",
+          "level": "Nivel",
+          "issueType": "Tipul problemei",
+          "events": "Nr. de evenimente"
+        },
+        "hints": {
+          "environment": "Doar în aceste medii",
+          "level": "Doar de la acest nivel în sus",
+          "issueType": "Erori sau întreruperi de disponibilitate",
+          "events": "Așteaptă să se repete problema"
+        },
+        "ops": {
+          "oneOf": "este unul dintre",
+          "atLeast": "este cel puțin",
+          "reaches": "ajunge la",
+          "is": "este",
+          "isNot": "nu este"
+        },
+        "eventsUnit": "evenimente",
+        "issueTypes": {
+          "error": "Eroare",
+          "uptime_domain_failure": "Întrerupere de disponibilitate"
+        }
+      }
     },
     "list": {
       "paused": "În pauză",
@@ -3516,7 +3566,10 @@
       "save": "Salvează",
       "created": "Monitor creat",
       "saved": "Monitor salvat",
-      "saveFailed": "Monitorul nu a putut fi salvat"
+      "saveFailed": "Monitorul nu a putut fi salvat",
+      "assertion": "Aserțiune",
+      "assertionHint": "Ce trebuie să îndeplinească răspunsul, ca JSON în formatul Sentry. Gol verifică un răspuns 2xx.",
+      "format": "Formatează"
     },
     "validation": {
       "nameRequired": "Introdu un nume.",
@@ -3524,7 +3577,8 @@
       "numberRange": "Introdu un număr întreg între {min} și {max}.",
       "urlInvalid": "Introdu un URL http sau https.",
       "headerName": "Fiecare antet are nevoie de un nume.",
-      "environmentRequired": "Introdu un mediu."
+      "environmentRequired": "Introdu un mediu.",
+      "assertionJson": "Introdu un obiect JSON."
     }
   }
 }

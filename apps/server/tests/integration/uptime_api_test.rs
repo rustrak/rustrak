@@ -200,3 +200,32 @@ async fn header_values_are_never_returned_and_survive_an_edit() {
     assert!(stored.contains("Bearer secret"), "{stored}");
     drop(db);
 }
+
+#[actix_web::test]
+async fn an_assertion_is_returned_and_an_invalid_one_is_refused_naming_its_node() {
+    setup!(db, app, token, pid);
+    let assertion = json!({"root": {"op": "and", "children": [
+        {"op": "status_code_check", "value": 204, "operator": {"cmp": "equals"}},
+        {"op": "json_path", "value": "$.data.foo.bar", "operator": {"cmp": "equals"},
+         "operand": {"jsonpath_op": "literal", "value": "baz"}}
+    ]}});
+    let mut b = body("Pinned");
+    b["config"]["assertion"] = assertion.clone();
+    let resp = create!(app, token, pid, b);
+    assert_eq!(resp.status(), 201);
+    let created: Value = test::read_body_json(resp).await;
+    assert_eq!(created["config"]["assertion"], assertion);
+
+    let mut bad = body("Bad path");
+    bad["config"]["assertion"] =
+        json!({"root": {"op": "or", "children": [{"op": "json_path", "value": "data.foo"}]}});
+    let resp = create!(app, token, pid, bad);
+    assert_eq!(resp.status(), 400);
+    let err: Value = test::read_body_json(resp).await;
+    assert!(err.to_string().contains("root.children[0]"), "{err}");
+
+    // An unknown op is refused, never stored as nothing.
+    let mut unknown = body("Unknown op");
+    unknown["config"]["assertion"] = json!({"root": {"op": "json_path_check", "path": "$.a"}});
+    assert_eq!(create!(app, token, pid, unknown).status(), 400);
+}

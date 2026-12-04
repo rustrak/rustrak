@@ -1108,7 +1108,7 @@
       }
     },
     "sentence": {
-      "layout": "<when></when><env></env><level></level><events></events><notify></notify><frequency></frequency>",
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "当出现<strong>新问题</strong>时",
         "regression": "当<strong>已解决的问题回归</strong>时",
@@ -1124,7 +1124,13 @@
         "hour": "，最多每 <strong>{count} 小时</strong>一次。",
         "day": "，最多每 <strong>{count} 天</strong>一次。"
       },
-      "everyTime": "，每次都通知。"
+      "everyTime": "，每次都通知。",
+      "ofType": "，仅限<strong>{type}</strong>",
+      "notOfType": "，<strong>{type}</strong>除外",
+      "issueTypes": {
+        "error": "错误",
+        "uptime_domain_failure": "可用性故障"
+      }
     },
     "editor": {
       "when": "何时",
@@ -1156,7 +1162,51 @@
       "environmentsHint": "必须发生在哪里。",
       "summary": "摘要",
       "newEnvironment": "新环境",
-      "addEnvironment": "添加"
+      "addEnvironment": "添加",
+      "steps": {
+        "when": {
+          "title": "何时",
+          "hint": "触发告警的事件。"
+        },
+        "if": {
+          "title": "仅当",
+          "hint": "只有满足所有筛选条件的事件才会触发告警。"
+        },
+        "then": {
+          "title": "然后通知",
+          "hint": "渠道由所有项目共享。"
+        }
+      },
+      "filters": {
+        "none": "无筛选：任何事件都计入。",
+        "add": "添加筛选",
+        "remove": "移除 {filter} 筛选",
+        "operator": "{filter} 比较方式",
+        "fields": {
+          "environment": "环境",
+          "level": "级别",
+          "issueType": "问题类型",
+          "events": "事件数"
+        },
+        "hints": {
+          "environment": "仅限这些环境",
+          "level": "仅此级别及以上",
+          "issueType": "错误或可用性故障",
+          "events": "等待问题重复出现"
+        },
+        "ops": {
+          "oneOf": "属于",
+          "atLeast": "至少为",
+          "reaches": "达到",
+          "is": "是",
+          "isNot": "不是"
+        },
+        "eventsUnit": "个事件",
+        "issueTypes": {
+          "error": "错误",
+          "uptime_domain_failure": "可用性故障"
+        }
+      }
     },
     "list": {
       "paused": "已暂停",
@@ -3516,7 +3566,10 @@
       "save": "保存",
       "created": "监控已创建",
       "saved": "监控已保存",
-      "saveFailed": "无法保存监控"
+      "saveFailed": "无法保存监控",
+      "assertion": "断言",
+      "assertionHint": "响应必须满足的条件，使用 Sentry 格式的 JSON。留空则检查 2xx 响应。",
+      "format": "格式化"
     },
     "validation": {
       "nameRequired": "请输入名称。",
@@ -3524,7 +3577,8 @@
       "numberRange": "请输入 {min} 到 {max} 之间的整数。",
       "urlInvalid": "请输入 http 或 https URL。",
       "headerName": "每个请求头都需要名称。",
-      "environmentRequired": "请输入环境。"
+      "environmentRequired": "请输入环境。",
+      "assertionJson": "请输入一个 JSON 对象。"
     }
   }
 }

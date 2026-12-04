@@ -1,4 +1,5 @@
 import type {
+  Assertion,
   CreateUptimeMonitor,
   UptimeConfigInput,
   UptimeMethod,
@@ -62,6 +63,13 @@ export function uptimeFormSchema(t: Translate) {
     downtime_threshold: count(1, MAX_THRESHOLD),
     recovery_threshold: count(1, MAX_THRESHOLD),
     trace_sampling: z.boolean(),
+    // Sentry's assertion as JSON; the server checks the tree and names the
+    // node it refuses. Empty checks for a 2xx.
+    assertion: z
+      .string()
+      .refine((a) => a.trim() === '' || parseObject(a) !== undefined, {
+        error: t('validation.assertionJson'),
+      }),
   });
 }
 
@@ -80,6 +88,7 @@ export const DEFAULT_UPTIME_FORM: UptimeFormData = {
   downtime_threshold: 3,
   recovery_threshold: 1,
   trace_sampling: false,
+  assertion: '',
 };
 
 export function formFromMonitor(
@@ -92,6 +101,9 @@ export function formFromMonitor(
       config.interval_seconds as UptimeFormData['interval_seconds'],
     headers: config.headers.map(([name, value]) => ({ name, value })),
     body: config.body ?? '',
+    assertion: config.assertion
+      ? JSON.stringify(config.assertion, null, 2)
+      : '',
     name: monitor.name,
     environment: monitor.environment,
   };
@@ -119,8 +131,22 @@ export function inputFromForm(
       downtime_threshold: data.downtime_threshold,
       recovery_threshold: data.recovery_threshold,
       trace_sampling: data.trace_sampling,
+      // Sent empty as null: the server keeps an assertion left out.
+      assertion: (parseObject(data.assertion) as Assertion | undefined) ?? null,
     },
   };
+}
+
+/** A JSON object, or `undefined` for anything else. */
+function parseObject(text: string): object | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? value
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** An absolute http(s) URL with a host, as the server will request it. */
