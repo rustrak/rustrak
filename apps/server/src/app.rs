@@ -25,7 +25,7 @@ use crate::scheduler::jobs::{
 use crate::services::oauth::{ClientMetadataSource, HttpClientMetadata};
 use crate::services::sourcemap::{DbSourceMapProvider, SourceMapProvider};
 use crate::services::sourcemap_store::{LocalSourceMapStore, SourceMapStore};
-use crate::services::{AlertService, CleanupJob, LoginLimiter, ProjectDeletions};
+use crate::services::{AlertService, CleanupJob, LoginLimiter, ProjectDeletions, TwoFactorLimiter};
 use crate::telemetry::{self, Counters, Reporter, TelemetryStatus};
 use crate::workers::sourcemap_assembly::{AssemblyQueue, AssemblyWorker};
 use crate::workers::supervise;
@@ -50,6 +50,7 @@ pub struct AppState {
     pub cleanup_job: web::Data<CleanupJob>,
     pub project_deletions: web::Data<ProjectDeletions>,
     pub login_limiter: web::Data<LoginLimiter>,
+    pub two_factor_limiter: web::Data<TwoFactorLimiter>,
     pub telemetry_reporter: web::Data<Arc<Reporter>>,
     pub telemetry_status: web::Data<TelemetryStatus>,
     pub metrics: web::Data<MetricsEndpoint>,
@@ -197,6 +198,7 @@ impl AppState {
             cleanup_job,
             project_deletions: web::Data::new(ProjectDeletions::default()),
             login_limiter: web::Data::new(LoginLimiter::default()),
+            two_factor_limiter: web::Data::new(TwoFactorLimiter::default()),
             telemetry_reporter: web::Data::new(telemetry_reporter),
             telemetry_status: web::Data::new(telemetry_status),
             metrics: web::Data::new(metrics),
@@ -498,6 +500,7 @@ pub fn app(
         .app_data(state.cleanup_job.clone())
         .app_data(state.project_deletions.clone())
         .app_data(state.login_limiter.clone())
+        .app_data(state.two_factor_limiter.clone())
         .app_data(state.client_metadata.clone())
         .app_data(state.plugins.clone())
         .app_data(state.registry.clone())

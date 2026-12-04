@@ -532,7 +532,9 @@
       "emailFailedHint": "Delivery failed — copy the invite link and share it yourself.",
       "resendSent": "Invite email resent",
       "resendSentHint": "A fresh invite email is on its way to {email}.",
-      "resendFailed": "Failed to resend the invite email"
+      "resendFailed": "Failed to resend the invite email",
+      "twoFactorReset": "Two-factor reset",
+      "twoFactorResetFailed": "Could not reset two-factor"
     },
     "member": {
       "updatedDescription": "{email} is now {role}."
@@ -594,7 +596,8 @@
       "neverLoggedIn": "Never logged in",
       "lastLogin": "Last login",
       "never": "Never",
-      "changeRole": "Change role"
+      "changeRole": "Change role",
+      "twoFactor": "Two-factor on"
     },
     "membersList": {
       "empty": "No team members yet",
@@ -608,6 +611,11 @@
     "roles": {
       "admin": "Owner",
       "member": "Member"
+    },
+    "resetTwoFactor": {
+      "title": "Reset two-factor for {email}?",
+      "description": "They will sign in with their password alone and can turn it on again. Their sessions end.",
+      "confirm": "Reset two-factor"
     }
   },
   "projects": {
@@ -1941,6 +1949,17 @@
     "panel": {
       "title": "Self-hosted error monitoring.",
       "subtitle": "Compatible with Sentry SDKs. Your infrastructure, your data."
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "subtitle": "Enter the six-digit code from your authenticator app.",
+      "codeLabel": "Authentication code",
+      "codeRequired": "Enter the code from your app.",
+      "invalidCode": "That code did not work. If more than five minutes have passed, go back and sign in again.",
+      "recoveryHint": "Lost your device? Enter one of your recovery codes instead.",
+      "verify": "Verify",
+      "verifying": "Verifying…",
+      "back": "Back"
     }
   },
   "invite": {
@@ -2401,6 +2420,37 @@
         "dialogDescription": "Enter your current password, then the new one twice.",
         "cancel": "Cancel",
         "incorrect": "The current password is incorrect."
+      },
+      "twoFactor": {
+        "title": "Two-factor authentication",
+        "description": "Off. Asks for a code from an authenticator app when you log in.",
+        "since": "On since {date} · {count, plural, =1 {# recovery code} other {# recovery codes}} left",
+        "enable": "Turn on two-factor",
+        "passwordDescription": "Confirm your password to continue.",
+        "continue": "Continue",
+        "scanTitle": "Scan the QR code",
+        "scanDescription": "Scan it with an authenticator app (1Password, Google Authenticator, Authy…), then enter the code it shows.",
+        "qrLabel": "QR code for your authenticator app",
+        "manualEntry": "Can't scan? Enter this key instead:",
+        "copySecret": "Copy key",
+        "copied": "Copied",
+        "codeLabel": "Code from the app",
+        "codeInvalid": "Enter the six digits from your app.",
+        "codeIncorrect": "That code is not right. Try the current one.",
+        "verify": "Verify and turn on",
+        "enabled": "Two-factor authentication is on",
+        "recoveryCodesTitle": "Save your recovery codes",
+        "recoveryCodesDescription": "Each code signs you in once if you lose your device. Keep them somewhere safe: they will not be shown again.",
+        "copy": "Copy",
+        "download": "Download",
+        "done": "Done",
+        "regenerate": "Recovery codes",
+        "regenerateDescription": "Your current recovery codes stop working. Confirm your password to continue.",
+        "disable": "Turn off",
+        "disableDescription": "Your password alone will sign you in again. Confirm your password to continue.",
+        "disabled": "Two-factor authentication is off",
+        "loadFailed": "Could not load the two-factor status.",
+        "disableTitle": "Turn off two-factor authentication?"
       }
     },
     "appearance": {

@@ -532,7 +532,9 @@
       "emailFailedHint": "La entrega falló — copia el enlace de invitación y compártelo tú mismo.",
       "resendSent": "Correo de invitación reenviado",
       "resendSentHint": "Un nuevo correo de invitación va en camino a {email}.",
-      "resendFailed": "No se pudo reenviar el correo de invitación"
+      "resendFailed": "No se pudo reenviar el correo de invitación",
+      "twoFactorReset": "Autenticación en dos pasos restablecida",
+      "twoFactorResetFailed": "No se pudo restablecer la autenticación en dos pasos"
     },
     "member": {
       "updatedDescription": "{email} ahora es {role}."
@@ -594,7 +596,8 @@
       "neverLoggedIn": "Nunca ha iniciado sesión",
       "lastLogin": "Último inicio de sesión",
       "never": "Nunca",
-      "changeRole": "Cambiar rol"
+      "changeRole": "Cambiar rol",
+      "twoFactor": "Autenticación en dos pasos activada"
     },
     "membersList": {
       "empty": "Aún no hay miembros en el equipo",
@@ -608,6 +611,11 @@
     "roles": {
       "admin": "Propietario",
       "member": "Miembro"
+    },
+    "resetTwoFactor": {
+      "title": "¿Restablecer la autenticación en dos pasos de {email}?",
+      "description": "Iniciará sesión solo con su contraseña y podrá activarla de nuevo. Sus sesiones terminan.",
+      "confirm": "Restablecer la autenticación en dos pasos"
     }
   },
   "projects": {
@@ -1941,6 +1949,17 @@
     "panel": {
       "title": "Monitorización de errores autoalojada.",
       "subtitle": "Compatible con los SDK de Sentry. Tu infraestructura, tus datos."
+    },
+    "twoFactor": {
+      "title": "Autenticación en dos pasos",
+      "subtitle": "Introduce el código de seis dígitos de tu aplicación de autenticación.",
+      "codeLabel": "Código de autenticación",
+      "codeRequired": "Introduce el código de tu aplicación.",
+      "invalidCode": "Ese código no funcionó. Si han pasado más de cinco minutos, vuelve e inicia sesión de nuevo.",
+      "recoveryHint": "¿Perdiste tu dispositivo? Introduce uno de tus códigos de recuperación.",
+      "verify": "Verificar",
+      "verifying": "Verificando…",
+      "back": "Volver"
     }
   },
   "invite": {
@@ -2401,6 +2420,37 @@
         "dialogDescription": "Introduce tu contraseña actual y después la nueva dos veces.",
         "cancel": "Cancelar",
         "incorrect": "La contraseña actual es incorrecta."
+      },
+      "twoFactor": {
+        "title": "Autenticación en dos pasos",
+        "description": "Desactivada. Pide un código de una aplicación de autenticación al iniciar sesión.",
+        "since": "Activada desde el {date} · {count, plural, =1 {queda # código de recuperación} other {quedan # códigos de recuperación}}",
+        "enable": "Activar la autenticación en dos pasos",
+        "passwordDescription": "Confirma tu contraseña para continuar.",
+        "continue": "Continuar",
+        "scanTitle": "Escanea el código QR",
+        "scanDescription": "Escanéalo con una aplicación de autenticación (1Password, Google Authenticator, Authy…) e introduce el código que muestra.",
+        "qrLabel": "Código QR para tu aplicación de autenticación",
+        "manualEntry": "¿No puedes escanear? Introduce esta clave:",
+        "copySecret": "Copiar clave",
+        "copied": "Copiado",
+        "codeLabel": "Código de la aplicación",
+        "codeInvalid": "Introduce los seis dígitos de tu aplicación.",
+        "codeIncorrect": "Ese código no es correcto. Prueba con el actual.",
+        "verify": "Verificar y activar",
+        "enabled": "La autenticación en dos pasos está activada",
+        "recoveryCodesTitle": "Guarda tus códigos de recuperación",
+        "recoveryCodesDescription": "Cada código te permite iniciar sesión una vez si pierdes tu dispositivo. Guárdalos en un lugar seguro: no se volverán a mostrar.",
+        "copy": "Copiar",
+        "download": "Descargar",
+        "done": "Listo",
+        "regenerate": "Códigos de recuperación",
+        "regenerateDescription": "Tus códigos de recuperación actuales dejarán de funcionar. Confirma tu contraseña para continuar.",
+        "disable": "Desactivar",
+        "disableDescription": "Solo tu contraseña bastará para iniciar sesión. Confirma tu contraseña para continuar.",
+        "disabled": "La autenticación en dos pasos está desactivada",
+        "loadFailed": "No se pudo cargar el estado de la autenticación en dos pasos.",
+        "disableTitle": "¿Desactivar la autenticación en dos pasos?"
       }
     },
     "appearance": {
