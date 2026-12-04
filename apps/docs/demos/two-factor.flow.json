@@ -1,0 +1,97 @@
+{
+  "title": "Turn on two-factor",
+  "url": "http://localhost:8091/settings/profile",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "steps": [
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Turn on two-factor"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Turn on two-factor"
+      },
+      "tooltip": "Ask for a code from your phone on top of your password"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "role": "textbox",
+        "name": "Current password"
+      },
+      "value": "linden-demo"
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Continue"
+      },
+      "hotspot": false
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "textbox",
+        "name": "Code from the app"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "textbox",
+        "name": "Code from the app"
+      },
+      "tooltip": "Scan the QR code with your authenticator app, then type the code it shows"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "role": "textbox",
+        "name": "Code from the app"
+      },
+      "value": "284913"
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Verify and turn on"
+      },
+      "hotspot": false
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Download"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Done"
+      },
+      "tooltip": "Save these ten recovery codes first. Each one signs you in once if you lose your phone"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "text": "On since"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    }
+  ]
+}

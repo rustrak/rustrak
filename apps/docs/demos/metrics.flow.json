@@ -1,0 +1,29 @@
+{
+  "title": "Read a metric",
+  "url": "http://localhost:8090/projects/2/metrics",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "for": { "text": "All metrics" } },
+    {
+      "action": "click",
+      "target": { "role": "cell", "name": "checkout.duration distribution" },
+      "tooltip": "Every metric the project sends. Open one to chart it"
+    },
+    { "action": "wait", "for": { "role": "button", "name": "carrier" } },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "carrier" },
+      "tooltip": "Split the chart by an attribute: DHL checkouts got slow two days ago"
+    },
+    { "action": "wait", "for": { "role": "heading", "name": "By carrier" } },
+    { "action": "scroll", "target": { "text": "Each value the SDK sent; a row opens it" } },
+    {
+      "action": "click",
+      "target": { "css": "main table tbody tr:first-child button" },
+      "tooltip": "Open a sample to see its attributes and what else its trace holds"
+    },
+    { "action": "wait", "for": { "text": "In this trace" } },
+    { "action": "scroll", "target": { "text": "In this trace" } },
+    { "action": "wait", "ms": 800 }
+  ]
+}
