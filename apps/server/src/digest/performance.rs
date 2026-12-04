@@ -87,8 +87,11 @@ pub struct PerformanceIssues {
     pending: Arc<std::sync::atomic::AtomicUsize>,
     /// The current hour, and (project, grouping key hash) to the
     /// occurrences stored in it.
-    stored: Mutex<(i64, HashMap<(i32, String), u32>)>,
+    stored: Mutex<(i64, HourCounts)>,
 }
+
+/// Occurrences stored this hour, per (project, grouping key hash).
+type HourCounts = HashMap<(i32, String), u32>;
 
 impl PerformanceIssues {
     pub fn new(config: &NPlusOneConfig) -> Self {
