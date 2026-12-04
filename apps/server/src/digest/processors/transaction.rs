@@ -1,10 +1,12 @@
 use super::span::{encode_span_rows, insert_span_rows, text, SpanRow};
 use super::ProcessorCtx;
 use crate::db::payload::{Column, Encoder, NO_DATA};
+use crate::digest::performance::Detection;
 use crate::error::{AppError, AppResult};
 use crate::models::SpanColumns;
 use crate::protocol::{clamp, extract_timestamp, is_stale, relay_level};
 use crate::services::gen_ai::{extract_gen_ai_columns, is_ai_span, GenAiColumns};
+use crate::services::n_plus_one::Trace;
 use crate::services::web_vitals::{event_browser, PageVitals, Targets, Vital};
 use bytes::Bytes;
 use uuid::Uuid;
@@ -15,6 +17,19 @@ impl TransactionProcessor {
     /// Store a transaction payload into the dedicated `transactions` table.
     /// Does NOT create an issue, grouping, or source-map rewrite.
     pub async fn process(&self, work: Bytes, ctx: &ProcessorCtx) -> AppResult<()> {
+        self.process_and_collect(work, ctx, false).await.map(|_| ())
+    }
+
+    /// [`Self::process`], and with `detect`, what N+1 detection reads of the
+    /// transaction it stored: `None` for a retry already stored, or one with
+    /// too few queries to hold an N+1. Collecting is a copy of the spans;
+    /// the detection itself runs later ([`crate::digest::performance`]).
+    pub async fn process_and_collect(
+        &self,
+        work: Bytes,
+        ctx: &ProcessorCtx,
+        detect: bool,
+    ) -> AppResult<Option<Detection>> {
         // Reject malformed payloads instead of persisting a null-data row.
         // The pipeline drops just this item (`drop_malformed_item`).
         let mut data: serde_json::Value = serde_json::from_slice(&work)
@@ -141,6 +156,10 @@ impl TransactionProcessor {
             Some(serde_json::Value::Array(spans)) => spans,
             _ => Vec::new(),
         };
+        // Before the rows take the spans.
+        let trace = detect
+            .then(|| Trace::from_transaction(&data, &spans))
+            .flatten();
         let mut rows: Vec<SpanRow> = spans
             .into_iter()
             .enumerate()
@@ -274,7 +293,7 @@ impl TransactionProcessor {
         .await?;
 
         if inserted.rows_affected() == 0 {
-            return Ok(());
+            return Ok(None);
         }
 
         insert_span_rows(&mut tx, ctx.project_id, rows).await?;
@@ -284,7 +303,20 @@ impl TransactionProcessor {
 
         tx.commit().await?;
 
-        Ok(())
+        Ok(trace.map(|trace| Detection {
+            project_id: ctx.project_id,
+            transaction_id: id,
+            event_id: ctx.event_id,
+            transaction: transaction_name,
+            timestamp,
+            duration_ms,
+            platform,
+            environment,
+            release,
+            trace_id,
+            ingested_at: ctx.ingested_at,
+            trace,
+        }))
     }
 }
 

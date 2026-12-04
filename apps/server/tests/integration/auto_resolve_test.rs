@@ -154,6 +154,24 @@ async fn user_feedback_is_not_auto_resolved() {
     assert_eq!(env.issue("feedback").await.status, "unresolved");
 }
 
+/// An N+1 issue resolves like an error once it stops occurring.
+#[actix_web::test]
+async fn a_performance_issue_is_auto_resolved() {
+    let env = Env::new(Some(24)).await;
+    let n_plus_one = env.event("n+1", 25).await;
+    sqlx::query(
+        "UPDATE issues SET issue_category = 'performance', issue_type = 'n_plus_one_db' WHERE id = $1",
+    )
+    .bind(n_plus_one.id)
+    .execute(env.pool())
+    .await
+    .unwrap();
+
+    env.run().await;
+
+    assert_eq!(env.issue("n+1").await.status, "resolved");
+}
+
 /// Reopening an issue by hand grants it another full age before it is
 /// resolved again (Sentry's `get_recent_unresolved_activities`).
 #[actix_web::test]

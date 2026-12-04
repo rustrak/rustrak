@@ -22,6 +22,7 @@ use uuid::Uuid;
 use crate::auth::ApiActor;
 use crate::config::Config;
 use crate::db::DbPool;
+use crate::digest::performance;
 use crate::error::{AppError, AppResult};
 use crate::models::rbac::{Action, ProjectScope, Resource};
 use crate::models::{Event, Issue, Project, UpdateIssueState};
@@ -293,8 +294,15 @@ impl SentryIssue {
             },
             event_type: if is_error { "error" } else { "default" },
             metadata,
-            issue_type: issue.issue_type.clone(),
-            issue_category: issue.issue_category.clone(),
+            // Sentry's slug, longer than the column holds.
+            issue_type: match issue.issue_type.as_str() {
+                performance::ISSUE_TYPE => performance::SENTRY_ISSUE_TYPE.to_string(),
+                other => other.to_string(),
+            },
+            issue_category: match issue.issue_category.as_str() {
+                performance::CATEGORY => performance::SENTRY_CATEGORY.to_string(),
+                other => other.to_string(),
+            },
             priority: issue.priority.clone(),
             count: issue.digested_event_count.to_string(),
             user_count,
@@ -384,6 +392,7 @@ fn parse_search(query: Option<&str>) -> AppResult<Search> {
             category = match value {
                 "error" => IssueCategory::Error,
                 "feedback" => IssueCategory::Feedback,
+                performance::SENTRY_CATEGORY => IssueCategory::Performance,
                 other => {
                     return Err(AppError::Validation(format!(
                         "Error parsing search query: unsupported issue.category:{other}"

@@ -20,6 +20,7 @@ pub mod login_limiter;
 pub mod mail;
 pub mod message_normalization;
 pub mod monitor;
+pub mod n_plus_one;
 pub mod native;
 pub mod notification;
 pub mod oauth;

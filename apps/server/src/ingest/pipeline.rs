@@ -35,6 +35,31 @@ fn validate_event_json(payload: &[u8]) -> AppResult<()> {
     Ok(())
 }
 
+/// The valid event `payload`, without the `occurrence` an SDK put in it:
+/// only the server's own N+1 detection writes one
+/// ([`crate::digest::performance`]), so an event sent to the DSN never
+/// becomes a performance issue. An event without one is read once.
+fn checked_event(payload: Bytes) -> AppResult<Bytes> {
+    #[derive(serde::Deserialize)]
+    struct Probe {
+        occurrence: Option<serde::de::IgnoredAny>,
+    }
+    // A probe that fails (a duplicated key, say) is not proof there is none.
+    if let Ok(Probe { occurrence: None }) = serde_json::from_slice(&payload) {
+        return Ok(payload);
+    }
+    validate_event_json(&payload)?;
+    Ok(
+        match serde_json::from_slice::<serde_json::Value>(&payload) {
+            Ok(serde_json::Value::Object(mut event)) => {
+                event.remove("occurrence");
+                serde_json::to_vec(&event).map_or(payload, Bytes::from)
+            }
+            _ => payload,
+        },
+    )
+}
+
 /// Relay parity for item payloads: a malformed item is dropped and its
 /// siblings continue (relay-server/src/processing/relay.rs run_one — "This is
 /// not a fatal error case ... other items from the same original envelope must
@@ -246,12 +271,23 @@ pub async fn process_envelope(
     if let Some(txn_payload) = transaction_item {
         let event_id = event_uuid.unwrap_or(delivery_id);
         let ctx = item_ctx(pool, project, event_id, ingested_at, &remote_addr);
-        #[cfg(feature = "sqlite")]
-        let _turn = processors.errors.write_turn().await;
-        drop_malformed_item(
-            processors.transactions.process(txn_payload, &ctx).await,
-            "transaction",
-        )?;
+        let detect = processors.performance.enabled();
+        let stored = {
+            #[cfg(feature = "sqlite")]
+            let _turn = processors.errors.write_turn().await;
+            processors
+                .transactions
+                .process_and_collect(txn_payload, &ctx, detect)
+                .await
+        };
+        let detection = match stored {
+            Ok(detection) => detection,
+            Err(e) => drop_malformed_item(Err(e), "transaction").map(|()| None)?,
+        };
+        // Looked at for N+1 queries later, never while the SDK waits.
+        if let Some(detection) = detection {
+            crate::digest::performance::PerformanceIssues::submit(processors, pool, detection);
+        }
     }
 
     // Persist standalone spans inline; they have no grouping or issue path.
@@ -311,7 +347,7 @@ pub async fn process_envelope(
         unreachable!("an event item requires an event id");
     };
 
-    validate_event_json(&event_item)?;
+    let event_item = checked_event(event_item)?;
 
     // Store metadata beside the raw event so a failed digest can be recovered.
     let metadata = EventMetadata {
@@ -333,6 +369,33 @@ pub async fn enqueue_digest(
     metadata: EventMetadata,
     payload: Bytes,
 ) -> AppResult<()> {
+    enqueue(processors, pool, event_uuid, metadata, payload, true).await
+}
+
+/// [`enqueue_digest`] for an event the server wrote itself and the quota
+/// leaves out: an N+1 occurrence ([`crate::digest::performance`]). Out of
+/// the pending count, it is also out of what `ingest_max_pending_events`
+/// sheds on: the hourly cap of its issue is what bounds it. One left in the
+/// spool by a restart is recovered like any event, and counts as pending
+/// until its digest, which does not count it.
+pub(crate) async fn enqueue_uncounted(
+    processors: &Arc<Processors>,
+    pool: &DbPool,
+    event_uuid: uuid::Uuid,
+    metadata: EventMetadata,
+    payload: Bytes,
+) -> AppResult<()> {
+    enqueue(processors, pool, event_uuid, metadata, payload, false).await
+}
+
+async fn enqueue(
+    processors: &Arc<Processors>,
+    pool: &DbPool,
+    event_uuid: uuid::Uuid,
+    metadata: EventMetadata,
+    payload: Bytes,
+    counted: bool,
+) -> AppResult<()> {
     // Claimed before the file exists so the recovery worker never sees a
     // pending file that no task owns. Released when its digest is over, or
     // here if the store fails and there is nothing to recover.
@@ -351,10 +414,12 @@ pub async fn enqueue_digest(
     crate::failpoint!("ingest.after_link_before_ack");
     // Counted against the quota from here until its digest is over, so the
     // ingest check sees it before the digest counts it in the database.
-    processors
-        .errors
-        .pending()
-        .insert(metadata.project_id, event_uuid);
+    if counted {
+        processors
+            .errors
+            .pending()
+            .insert(metadata.project_id, event_uuid);
+    }
     DigestPipeline::push(
         processors,
         pool,
@@ -1244,7 +1309,10 @@ pub fn shed_by(table: &str) -> &'static [&'static str] {
 
 #[cfg(test)]
 mod tests {
-    use super::{next_recovery_delay, resolve_event_id, stable_delivery_id, validate_event_json};
+    use super::{
+        checked_event, next_recovery_delay, resolve_event_id, stable_delivery_id,
+        validate_event_json,
+    };
     use std::time::Duration;
 
     /// A streamed span batch writes its segment roots into `transactions`
@@ -1359,6 +1427,22 @@ mod tests {
     fn valid_event_json_passes() {
         let payload = br#"{"event_id":"abc","exception":{"values":[{"type":"Error"}]}}"#;
         assert!(validate_event_json(payload).is_ok());
+    }
+
+    #[test]
+    fn an_sdk_event_loses_its_occurrence_however_it_is_written() {
+        let checked = |payload: &'static [u8]| checked_event(bytes::Bytes::from_static(payload));
+        let parsed = |payload| -> serde_json::Value {
+            serde_json::from_slice(&checked(payload).unwrap()).unwrap()
+        };
+        let event = parsed(br#"{"message":"m","occurrence":{"type":"n_plus_one_db"}}"#);
+        assert_eq!(event, serde_json::json!({ "message": "m" }));
+        // The last of two keys is the one a parser keeps.
+        let event = parsed(br#"{"occurrence":null,"occurrence":{"type":"n_plus_one_db"}}"#);
+        assert_eq!(event, serde_json::json!({}));
+        let untouched = br#"{"message":"m"}"#;
+        assert_eq!(checked(untouched).unwrap(), &untouched[..]);
+        assert!(checked(b"{not json").is_err());
     }
 
     #[test]

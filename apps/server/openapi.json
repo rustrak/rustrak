@@ -3789,7 +3789,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Issue category: error (default) or feedback",
+            "description": "Issue category: error (default), feedback or performance",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/IssueCategory"
@@ -7593,7 +7593,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Issue category: error (default) or feedback",
+            "description": "Issue category: error (default), feedback or performance",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/IssueCategory"
@@ -14074,6 +14074,108 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/transactions/{transaction_id}/performance-issues": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "Lists the N+1 queries of a transaction, with the spans they repeat and\nthe performance issue each one is grouped in, when there is one. Empty\nwhen N+1 detection is turned off.",
+        "operationId": "transactions.getPerformanceIssues",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "description": "Transaction ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transaction's N+1 queries, the slowest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/NPlusOneQuery"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "issue_id"
+                        ],
+                        "properties": {
+                          "issue_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid",
+                            "description": "The performance issue it is grouped in, once the digest has created\nit."
+                          }
+                        }
+                      }
+                    ],
+                    "description": "An N+1 query found in a transaction."
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No permission to read performance data",
             "content": {
               "application/json": {
                 "schema": {
@@ -23894,7 +23996,8 @@
         "description": "Which kind of issue a list shows. Feedback is kept out of the default\nlist, as Sentry's `FeedbackGroup` is (`in_default_search=False`).",
         "enum": [
           "error",
-          "feedback"
+          "feedback",
+          "performance"
         ]
       },
       "IssueFilter": {
@@ -25041,6 +25144,70 @@
             "items": {
               "$ref": "#/components/schemas/ProjectPluginPermissions"
             }
+          }
+        }
+      },
+      "NPlusOneQuery": {
+        "type": "object",
+        "description": "One N+1 found in a transaction. A query repeated in several places of\nthe same transaction is one problem: its spans and times add up.",
+        "required": [
+          "query",
+          "op",
+          "pattern",
+          "parent_span_id",
+          "parent_span",
+          "cause_span_ids",
+          "offender_span_ids",
+          "repeats",
+          "duration_ms"
+        ],
+        "properties": {
+          "cause_span_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The query that came before the repeats (a plain N+1), or the loop's\nqueries (a cycle), as Sentry's `cause_span_ids`."
+          },
+          "duration_ms": {
+            "type": "number",
+            "format": "double",
+            "description": "Time taken by the repeated spans, overlaps within a run counted once\nand the runs of one query added up, to the tenth of a millisecond."
+          },
+          "offender_span_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The repeated spans."
+          },
+          "op": {
+            "type": "string",
+            "description": "The repeated query's op, `db.sql.active_record` say."
+          },
+          "parent_span": {
+            "type": "string",
+            "description": "That span as Sentry shows it, `op - description`."
+          },
+          "parent_span_id": {
+            "type": "string",
+            "description": "The span the queries run under."
+          },
+          "pattern": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every query shape of the loop, in order: one for a plain N+1."
+          },
+          "query": {
+            "type": "string",
+            "description": "The repeated query's shape. A cycle's is the smallest shape among its\nqueries, so a loop is named the same whichever record it was caught at."
+          },
+          "repeats": {
+            "type": "integer",
+            "description": "How many times the query (or the loop) ran.",
+            "minimum": 0
           }
         }
       },
@@ -28876,6 +29043,30 @@
             "description": "Every bucket of the window, oldest first."
           }
         }
+      },
+      "TransactionPerformanceIssue": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NPlusOneQuery"
+          },
+          {
+            "type": "object",
+            "required": [
+              "issue_id"
+            ],
+            "properties": {
+              "issue_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "The performance issue it is grouped in, once the digest has created\nit."
+              }
+            }
+          }
+        ],
+        "description": "An N+1 query found in a transaction."
       },
       "TransactionResponse": {
         "type": "object",

@@ -1260,6 +1260,102 @@ async fn test_oversized_transaction_fields_are_stored_not_rejected() {
     server.shutdown();
 }
 
+/// A transaction with an N+1 becomes a performance issue, through the real
+/// HTTP server, its background detection and the digest. The long name and
+/// query check the columns Postgres holds them in.
+#[actix_web::test]
+async fn test_an_n_plus_one_in_a_transaction_becomes_a_performance_issue() {
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "N+1 Transaction").await;
+    let server = TestServer::new(&db).await;
+
+    let now = now_epoch();
+    let columns: Vec<String> = (0..400).map(|i| format!("\"column_{i}\"")).collect();
+    let mut spans = vec![serde_json::json!({
+        "span_id": "2000000000000000",
+        "parent_span_id": "0123456789abcdef",
+        "op": "db.sql.query",
+        "description": "SELECT * FROM posts WHERE status = 'published'",
+        "start_timestamp": now - 0.9,
+        "timestamp": now - 0.89,
+    })];
+    for i in 0..6 {
+        let start = now - 0.8 + f64::from(i) * 0.02;
+        spans.push(serde_json::json!({
+            "span_id": format!("{:016x}", 0x3000_0000_0000_0000_u64 + i as u64),
+            "parent_span_id": "0123456789abcdef",
+            "op": "db.sql.query",
+            "description": format!("SELECT {} FROM authors WHERE id = {i}", columns.join(", ")),
+            "start_timestamp": start,
+            "timestamp": start + 0.015,
+        }));
+    }
+    let transaction = serde_json::json!({
+        "type": "transaction",
+        "transaction": format!("/authors/{}", "x".repeat(400)),
+        "start_timestamp": now - 1.0,
+        "timestamp": now,
+        "platform": "python",
+        "contexts": { "trace": {
+            "trace_id": "0123456789abcdef0123456789abcdef",
+            "span_id": "0123456789abcdef",
+            "op": "http.server"
+        }},
+        "spans": spans,
+    });
+
+    let status = post_items(
+        &server,
+        &project,
+        &[(serde_json::json!({ "type": "transaction" }), transaction)],
+    )
+    .await;
+    assert!(status.is_success(), "ingest returned {status}");
+
+    let (issue_type, category, value): (String, String, String) =
+        crate::common::eventually(|| async {
+            sqlx::query_as(
+                "SELECT issue_type, issue_category, calculated_value FROM issues \
+                 WHERE project_id = $1",
+            )
+            .bind(project.id)
+            .fetch_optional(&db.pool)
+            .await
+            .unwrap()
+        })
+        .await;
+    assert_eq!(issue_type, "n_plus_one_db");
+    assert_eq!(category, "performance");
+    assert!(value.ends_with("FROM authors WHERE id = %s"), "{value}");
+    server.digested(project.id, 1).await;
+
+    // The trace finds the N+1 again and the issue it is grouped in.
+    let transaction_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM transactions WHERE project_id = $1")
+            .bind(project.id)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+    let found: serde_json::Value = reqwest::Client::new()
+        .get(format!(
+            "http://127.0.0.1:{}/api/projects/{}/transactions/{transaction_id}/performance-issues",
+            server.port, project.id
+        ))
+        .bearer_auth(crate::common::create_test_token(&db.pool).await)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(found[0]["repeats"], 6);
+    assert!(found[0]["issue_id"].is_string(), "{found}");
+
+    server.shutdown();
+}
+
 #[actix_web::test]
 async fn test_nul_bytes_in_a_transaction_and_its_spans_are_stored() {
     let db = TestDb::new().await;

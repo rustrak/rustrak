@@ -4,6 +4,7 @@
 use super::event::{alert_type_for_lifecycle, PreparedEvent};
 use super::feedback;
 use crate::config::RateLimitConfig;
+use crate::digest::performance;
 use crate::error::{AppError, AppResult};
 use crate::models::resolution::{ProjectReleases, ReleaseRef};
 use crate::models::{AlertType, Grouping, Issue, STATUS_IGNORED, STATUS_RESOLVED};
@@ -373,18 +374,31 @@ async fn write_batch(
         }
     }
 
-    // The quota, decided once for the batch in batch order.
+    // The quota, decided once for the batch in batch order. An N+1
+    // occurrence is admitted without a count, as its transaction was. It is
+    // still a stored event of its project, which gives it back when the
+    // issue or the event goes.
     let mut quota = None;
     let mut admitted = Vec::new();
     if !fresh.is_empty() {
         let mut rows = lock_quota_rows(conn, &projects).await?;
-        let scopes = admit_batch(
+        let counted = fresh.iter().filter(|i| !batch[**i].performance);
+        let mut scopes = admit_batch(
             &mut rows,
             cfg,
             Utc::now(),
-            fresh.iter().map(|i| batch[*i].r.project_id),
-        );
-        for (&i, scope) in fresh.iter().zip(scopes) {
+            counted.map(|i| batch[*i].r.project_id),
+        )
+        .into_iter();
+        for &i in &fresh {
+            let scope = if batch[i].performance {
+                if let Some(row) = rows.projects.get_mut(&batch[i].r.project_id) {
+                    row.admitted += 1;
+                }
+                None
+            } else {
+                scopes.next().flatten()
+            };
             match scope {
                 Some(scope) => outcomes[i] = Some(EventOutcome::RateLimited(scope)),
                 None => admitted.push(i),
@@ -789,9 +803,10 @@ async fn insert_grouping(
 
 /// A new issue for `e`'s first event and the grouping that leads to it.
 async fn create_group(conn: &mut DbConn, e: &PreparedEvent) -> AppResult<(Issue, Grouping)> {
-    let category = match e.feedback {
-        Some(_) => feedback::CATEGORY,
-        None => "error",
+    let category = match (&e.feedback, e.performance) {
+        (Some(_), _) => feedback::CATEGORY,
+        (None, true) => performance::CATEGORY,
+        (None, false) => "error",
     };
     // An uptime outage's issue keeps its own type, which resolution by age
     // leaves alone (`UPTIME_ISSUE_TYPE`).
@@ -800,6 +815,8 @@ async fn create_group(conn: &mut DbConn, e: &PreparedEvent) -> AppResult<(Issue,
         .starts_with(crate::models::uptime::FINGERPRINT_PREFIX)
     {
         crate::models::uptime::UPTIME_ISSUE_TYPE
+    } else if e.performance {
+        performance::ISSUE_TYPE
     } else {
         category
     };

@@ -1484,7 +1484,7 @@ export type IssueAggregates = {
  * Which kind of issue a list shows. Feedback is kept out of the default
  * list, as Sentry's `FeedbackGroup` is (`in_default_search=False`).
  */
-export type IssueCategory = 'error' | 'feedback';
+export type IssueCategory = 'error' | 'feedback' | 'performance';
 
 /**
  * Filter for issues listing
@@ -1954,6 +1954,52 @@ export type MyAccess = {
 export type MyPluginAccess = {
     everywhere: Array<PluginGrant>;
     projects: Array<ProjectPluginPermissions>;
+};
+
+/**
+ * One N+1 found in a transaction. A query repeated in several places of
+ * the same transaction is one problem: its spans and times add up.
+ */
+export type NPlusOneQuery = {
+    /**
+     * The query that came before the repeats (a plain N+1), or the loop's
+     * queries (a cycle), as Sentry's `cause_span_ids`.
+     */
+    cause_span_ids: Array<string>;
+    /**
+     * Time taken by the repeated spans, overlaps within a run counted once
+     * and the runs of one query added up, to the tenth of a millisecond.
+     */
+    duration_ms: number;
+    /**
+     * The repeated spans.
+     */
+    offender_span_ids: Array<string>;
+    /**
+     * The repeated query's op, `db.sql.active_record` say.
+     */
+    op: string;
+    /**
+     * That span as Sentry shows it, `op - description`.
+     */
+    parent_span: string;
+    /**
+     * The span the queries run under.
+     */
+    parent_span_id: string;
+    /**
+     * Every query shape of the loop, in order: one for a plain N+1.
+     */
+    pattern: Array<string>;
+    /**
+     * The repeated query's shape. A cycle's is the smallest shape among its
+     * queries, so a loop is named the same whichever record it was caught at.
+     */
+    query: string;
+    /**
+     * How many times the query (or the loop) ran.
+     */
+    repeats: number;
 };
 
 /**
@@ -3627,6 +3673,17 @@ export type TransactionOverviewResponse = {
      * Every bucket of the window, oldest first.
      */
     series: Array<TransactionTimeseriesPoint>;
+};
+
+/**
+ * An N+1 query found in a transaction.
+ */
+export type TransactionPerformanceIssue = NPlusOneQuery & {
+    /**
+     * The performance issue it is grouped in, once the digest has created
+     * it.
+     */
+    issue_id: string | null;
 };
 
 /**
@@ -6325,7 +6382,7 @@ export type IssuesListAllData = {
          */
         filter?: IssueFilter;
         /**
-         * Issue category: error (default) or feedback
+         * Issue category: error (default), feedback or performance
          */
         category?: IssueCategory;
         /**
@@ -8191,7 +8248,7 @@ export type IssuesListData = {
          */
         filter?: IssueFilter;
         /**
-         * Issue category: error (default) or feedback
+         * Issue category: error (default), feedback or performance
          */
         category?: IssueCategory;
         /**
@@ -11232,6 +11289,54 @@ export type TransactionsGetResponses = {
 };
 
 export type TransactionsGetResponse = TransactionsGetResponses[keyof TransactionsGetResponses];
+
+export type TransactionsGetPerformanceIssuesData = {
+    body?: never;
+    path: {
+        /**
+         * Project ID
+         */
+        project_id: number;
+        /**
+         * Transaction ID
+         */
+        transaction_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/transactions/{transaction_id}/performance-issues';
+};
+
+export type TransactionsGetPerformanceIssuesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * No permission to read performance data
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type TransactionsGetPerformanceIssuesError = TransactionsGetPerformanceIssuesErrors[keyof TransactionsGetPerformanceIssuesErrors];
+
+export type TransactionsGetPerformanceIssuesResponses = {
+    /**
+     * An N+1 query found in a transaction.
+     */
+    200: Array<NPlusOneQuery & {
+        /**
+         * The performance issue it is grouped in, once the digest has created
+         * it.
+         */
+        issue_id: string | null;
+    }>;
+};
+
+export type TransactionsGetPerformanceIssuesResponse = TransactionsGetPerformanceIssuesResponses[keyof TransactionsGetPerformanceIssuesResponses];
 
 export type TransactionsGetSpansData = {
     body?: never;

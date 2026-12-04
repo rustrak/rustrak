@@ -75,7 +75,7 @@ pub struct ListIssuesQuery {
     #[serde(default)]
     pub filter: IssueFilter,
 
-    /// Issue category: error (default) or feedback
+    /// Issue category: error (default), feedback or performance
     #[serde(default)]
     pub category: IssueCategory,
 

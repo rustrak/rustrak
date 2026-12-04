@@ -685,9 +685,10 @@ impl IssueService {
     }
 
     /// Auto resolve (Sentry's `auto_resolve_project_issues`): resolves, in
-    /// every project with a `resolve_age`, the unresolved issues last seen
-    /// that many hours before `now`, `batch` per transaction so the write
-    /// lock is never held for long. Returns how many it resolved.
+    /// every project with a `resolve_age`, the unresolved errors and
+    /// performance issues (never a feedback) last seen that many hours
+    /// before `now`, `batch` per transaction so the write lock is never held
+    /// for long. Returns how many it resolved.
     pub async fn resolve_by_age(pool: &DbPool, now: DateTime<Utc>, batch: i64) -> AppResult<u64> {
         let projects: Vec<(i32, i64)> =
             sqlx::query_as("SELECT id, resolve_age FROM projects WHERE resolve_age IS NOT NULL AND deleted_at IS NULL")
@@ -705,7 +706,8 @@ impl IssueService {
             let sql = format!(
                 "UPDATE issues SET status = 'resolved', substatus = NULL, status_details = '{{}}' \
                  WHERE status = 'unresolved' AND {} AND id IN (SELECT id FROM issues \
-                     WHERE project_id = $1 AND status = 'unresolved' AND issue_category = 'error' \
+                     WHERE project_id = $1 AND status = 'unresolved' \
+                     AND issue_category IN ('error', 'performance') \
                      AND issue_type <> 'uptime_domain_failure' \
                      AND EXISTS (SELECT 1 FROM projects p WHERE p.id = $1 AND p.deleted_at IS NULL \
                          AND p.resolve_age = $4) \
