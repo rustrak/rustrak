@@ -63,6 +63,8 @@ pub struct Config {
     pub alerts_allow_private_networks: bool,
     /// The global SMTP server alert and invitation emails go through.
     pub smtp: SmtpSettings,
+    /// What makes repeated queries in a transaction an N+1 issue.
+    pub n_plus_one: NPlusOneConfig,
     /// `None` when SSO is not configured.
     pub oidc: Option<OidcConfig>,
     /// `RUSTRAK_BOOTSTRAP_TOKEN`: the first API token of an empty install.
@@ -189,6 +191,11 @@ pub struct OidcConfig {
     /// Refuse password sign-in so SSO is the only way in. Startup rejects the
     /// switch when SSO is not configured: it would lock everyone out.
     pub disable_password_login: bool,
+    /// Skip Rustrak's own two-factor step after an SSO login whose ID token
+    /// says the provider asked for several factors (`amr` holds `mfa`,
+    /// RFC 8176). Off by default: then an account with two-factor sign-in on
+    /// is asked for its code after SSO too.
+    pub trust_provider_mfa: bool,
 }
 
 /// One `OIDC_GROUP_ROLES` entry: members of `group` hold the role named
@@ -255,7 +262,73 @@ impl std::fmt::Debug for OidcConfig {
                 &self.additional_trusted_audiences,
             )
             .field("disable_password_login", &self.disable_password_login)
+            .field("trust_provider_mfa", &self.trust_provider_mfa)
             .finish()
+    }
+}
+
+/// N+1 query detection (`services::n_plus_one`). The thresholds are
+/// Sentry's defaults for its N+1 Query issue type.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NPlusOneConfig {
+    /// `RUSTRAK_N_PLUS_ONE_DETECTION`: off, transactions are stored and nothing is
+    /// looked for in them.
+    pub enabled: bool,
+    /// `RUSTRAK_N_PLUS_ONE_MIN_REPEATS`: how many times in a row one query must run
+    /// (Sentry's `n_plus_one_db.count_threshold`).
+    pub min_repeats: usize,
+    /// `RUSTRAK_N_PLUS_ONE_MIN_CYCLE_REPEATS`: how many times a loop of several
+    /// queries must run (Sentry's MN+1 `minimum_occurrences_of_pattern`).
+    pub min_cycle_repeats: usize,
+    /// `RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS`: the time the repeated spans must take
+    /// together (Sentry's `n_plus_one_db.duration_threshold`).
+    pub min_duration_ms: f64,
+    /// `RUSTRAK_N_PLUS_ONE_MAX_EVENTS_PER_HOUR`: occurrences stored per issue and
+    /// hour. Past it the transaction is still stored, the occurrence is not,
+    /// so a busy endpoint does not fill the events table.
+    pub max_events_per_hour: u32,
+}
+
+impl Default for NPlusOneConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            min_repeats: 5,
+            min_cycle_repeats: 3,
+            min_duration_ms: 50.0,
+            max_events_per_hour: 60,
+        }
+    }
+}
+
+impl NPlusOneConfig {
+    pub fn from_env() -> Result<Self, ConfigError> {
+        let defaults = Self::default();
+        const MIN_DURATION_MS: &str = "RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS";
+        let min_duration_ms = env_number(MIN_DURATION_MS, defaults.min_duration_ms)?;
+        // `NaN` and `inf` parse: one would turn the threshold off, the other
+        // put it out of reach.
+        if !min_duration_ms.is_finite() {
+            return Err(ConfigError::InvalidNumber {
+                name: MIN_DURATION_MS.to_string(),
+                value: min_duration_ms.to_string(),
+            });
+        }
+        Ok(Self {
+            enabled: env_bool("RUSTRAK_N_PLUS_ONE_DETECTION", defaults.enabled)?,
+            // Below two nothing repeats.
+            min_repeats: env_number("RUSTRAK_N_PLUS_ONE_MIN_REPEATS", defaults.min_repeats)?.max(2),
+            min_cycle_repeats: env_number(
+                "RUSTRAK_N_PLUS_ONE_MIN_CYCLE_REPEATS",
+                defaults.min_cycle_repeats,
+            )?
+            .max(2),
+            min_duration_ms: min_duration_ms.max(0.0),
+            max_events_per_hour: env_number(
+                "RUSTRAK_N_PLUS_ONE_MAX_EVENTS_PER_HOUR",
+                defaults.max_events_per_hour,
+            )?,
+        })
     }
 }
 
@@ -310,6 +383,7 @@ impl Default for Config {
             metrics_enabled: false,
             alerts_allow_private_networks: false,
             smtp: SmtpSettings::default(),
+            n_plus_one: NPlusOneConfig::default(),
             oidc: None,
             bootstrap_token: None,
             create_superuser: None,
@@ -396,6 +470,7 @@ impl Config {
                 false,
             )?,
             smtp: SmtpSettings::from_env()?,
+            n_plus_one: NPlusOneConfig::from_env()?,
             oidc: OidcConfig::from_env()?,
             bootstrap_token: env::var("RUSTRAK_BOOTSTRAP_TOKEN").ok().map(Secret),
             create_superuser: env::var("CREATE_SUPERUSER").ok().map(Secret),
@@ -817,6 +892,7 @@ impl OidcConfig {
             group_roles: GroupRole::parse_list(&env::var("OIDC_GROUP_ROLES").unwrap_or_default())?,
             additional_trusted_audiences: list("OIDC_ADDITIONAL_TRUSTED_AUDIENCES"),
             disable_password_login,
+            trust_provider_mfa: env_bool("OIDC_TRUST_PROVIDER_MFA", false)?,
         }))
     }
 }

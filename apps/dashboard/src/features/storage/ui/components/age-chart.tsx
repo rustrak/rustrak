@@ -23,7 +23,9 @@ const COLOR: Record<Kind, string> = {
   events: 'var(--chart-1)',
   transactions: 'var(--chart-2)',
   logs: 'var(--chart-3)',
-  metrics: 'var(--chart-4)',
+  metrics: 'var(--chart-6)',
+  uptime: 'var(--chart-5)',
+  crons: 'var(--chart-4)',
 };
 
 const HEIGHT = 260;

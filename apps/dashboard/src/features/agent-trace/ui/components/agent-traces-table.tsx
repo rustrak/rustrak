@@ -22,7 +22,7 @@ const NO_TRACES: AgentTraceSummary[] = [];
 /**
  * Every agent trace, a row each: which agents ran, then its totals -- how
  * long, how many model and tool calls, how many tokens, how many failed --
- * each a ranking the header sorts by, largest first.
+ * each a ranking the header sorts by, either way.
  */
 export function AgentTracesTable({
   page,
@@ -54,7 +54,7 @@ export function AgentTracesTable({
 
   const columns = useMemo(() => {
     const figure = { align: 'end' as const };
-    const most = { asc: t('table.most'), desc: t('table.most') };
+    const ranked = { asc: t('table.least'), desc: t('table.most') };
     const count = (value: number) => (
       <span
         className={
@@ -105,7 +105,7 @@ export function AgentTracesTable({
           // Kept on a phone, with errors: how long a run took and whether it
           // failed are what a list of runs is read for.
           mobile: true,
-          sortLabels: most,
+          sortLabels: ranked,
           ...figure,
         },
       }),
@@ -116,7 +116,7 @@ export function AgentTracesTable({
         meta: {
           label: t('columns.llmCalls'),
           width: 88,
-          sortLabels: most,
+          sortLabels: ranked,
           ...figure,
         },
       }),
@@ -127,7 +127,7 @@ export function AgentTracesTable({
         meta: {
           label: t('columns.tools'),
           width: 120,
-          sortLabels: most,
+          sortLabels: ranked,
           ...figure,
         },
       }),
@@ -138,7 +138,7 @@ export function AgentTracesTable({
         meta: {
           label: t('columns.tokens'),
           width: 96,
-          sortLabels: most,
+          sortLabels: ranked,
           ...figure,
         },
       }),
@@ -159,7 +159,7 @@ export function AgentTracesTable({
           label: t('columns.errors'),
           width: 88,
           mobile: true,
-          sortLabels: most,
+          sortLabels: ranked,
           ...figure,
         },
       }),
@@ -177,7 +177,7 @@ export function AgentTracesTable({
         meta: {
           label: t('columns.started'),
           width: 128,
-          sortLabels: { asc: t('table.newest'), desc: t('table.newest') },
+          sortLabels: { asc: t('table.oldest'), desc: t('table.newest') },
           ...figure,
         },
       }),

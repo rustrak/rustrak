@@ -264,6 +264,10 @@ Worth knowing:
 - **Assignment required** on the enterprise application keeps everyone outside
   the assigned groups from signing in at all.
 
+## Two-factor sign-in
+
+An account with [two-factor sign-in](/usage/two-factor) on is asked for its code after the provider too, and so is confirming a link to it. When the provider already asks for a second factor, `OIDC_TRUST_PROVIDER_MFA=true` lets an SSO login through without Rustrak's code, but only when the ID token's `amr` claim holds `mfa` (RFC 8176). A login the provider reports as password only still gets the code step.
+
 ## SSO-only login
 
 `OIDC_DISABLE_PASSWORD_LOGIN=true` hides the password form and makes
@@ -355,6 +359,7 @@ client ID, and the log line for a rejected login names each one. For example:
 | `OIDC_GROUP_ROLES` | *(none)* | `;`-separated `<group>=<role>[@<project slug>]` entries; see [Project roles from provider groups](#project-roles-from-provider-groups) |
 | `OIDC_ADDITIONAL_TRUSTED_AUDIENCES` | *(none)* | Comma-separated audiences an ID token may carry besides the client ID. See [Audiences besides the client ID](#audiences-besides-the-client-id) |
 | `OIDC_DISABLE_PASSWORD_LOGIN` | `false` | Refuse password sign-in; the first account stays as break-glass |
+| `OIDC_TRUST_PROVIDER_MFA` | `false` | Skip Rustrak's two-factor code after an SSO login whose `amr` holds `mfa` |
 
 The booleans accept `true/false`, `1/0`, `yes/no` and `on/off`. An empty value
 means unset. Anything else stops Rustrak at startup instead of silently

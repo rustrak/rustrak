@@ -1,0 +1,7 @@
+error: a crontab, #[task("*/5 * * * *")], or a setting holding one, #[task(setting = "schedule")]
+ --> tests/ui/task_with_cron_and_setting.rs:3:1
+  |
+3 | #[task("@daily", setting = "schedule")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `task` (in Nightly builds, run with -Z macro-backtrace for more info)

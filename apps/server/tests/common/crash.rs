@@ -15,11 +15,14 @@ use std::time::{Duration, Instant};
 use rustrak::config::DatabaseConfig;
 use tempfile::TempDir;
 
-/// Envelopes sent per test, `AT_ONCE` at a time with a pause between, so
-/// the digest forms batches of more than one event. The failpoint fires on
-/// its `hit`th pass, so some events are digested before the crash and some
-/// are only acknowledged.
-const ENVELOPES: usize = 32;
+/// Envelopes are sent `AT_ONCE` at a time with a pause between, so the digest
+/// forms batches of more than one event, until the server dies. The failpoint
+/// fires on its `hit`th pass, so some events are digested before the crash
+/// and some are only acknowledged. A fixed count raced the digest: on a slow
+/// runner its `hit`th batch came after the last send, and the crash landed
+/// after the run instead of inside it. `MAX_ENVELOPES` only bounds a server
+/// that never reaches its failpoint.
+const MAX_ENVELOPES: usize = 400;
 const AT_ONCE: usize = 8;
 
 /// The pass a failpoint fires on: an ingest one passes once per event, a
@@ -307,7 +310,7 @@ async fn crash_cycle(
     );
 
     let mut acked = HashSet::new();
-    for group in 0..ENVELOPES / AT_ONCE {
+    for group in 0..MAX_ENVELOPES / AT_ONCE {
         if server.child.try_wait().ok().flatten().is_some() {
             break;
         }
@@ -337,6 +340,9 @@ async fn crash_cycle(
         );
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
+    // Already dead when sending stopped: the crash landed inside the run, even
+    // during its last batch. Alive means the cap ran out first.
+    let mid_run = server.child.try_wait().ok().flatten().is_some();
 
     // The failpoint aborts: SIGABRT, not a clean exit.
     let deadline = Instant::now() + Duration::from_secs(15);
@@ -358,8 +364,8 @@ async fn crash_cycle(
         log_tail(dir)
     );
     assert!(
-        !acked.is_empty() && acked.len() < ENVELOPES,
-        "the crash should land mid-run: {} of {ENVELOPES} acknowledged",
+        !acked.is_empty() && mid_run,
+        "the crash should land mid-run: {} acknowledged, down when sending stopped: {mid_run}",
         acked.len()
     );
     drop(server);

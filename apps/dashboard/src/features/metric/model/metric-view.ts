@@ -144,6 +144,15 @@ export function metricFromId(id: string): MetricRef | undefined {
   return { name, metric_type, unit: unit === 'none' ? null : unit };
 }
 
+/** Whether `metric` is the one `ref` names: a ref of any unit takes them all. */
+export function matchesMetric(ref: MetricRef, metric: MetricRef): boolean {
+  return (
+    ref.name === metric.name &&
+    ref.metric_type === metric.metric_type &&
+    (ref.unit === undefined || ref.unit === metric.unit)
+  );
+}
+
 /** The `unit` the API takes: `none` for no unit, absent for any. */
 export function unitParam(metric: MetricRef): string | undefined {
   return metric.unit === undefined ? undefined : (metric.unit ?? 'none');

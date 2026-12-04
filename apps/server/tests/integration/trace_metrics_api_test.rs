@@ -552,7 +552,7 @@ async fn the_migration_lets_whoever_reads_logs_read_metrics() {
     use std::borrow::Cow;
 
     // The migration that adds metrics, and with them their permission.
-    const VERSION: i64 = 20261212000000;
+    const VERSION: i64 = 20261216000000;
     let dir = tempfile::tempdir().unwrap();
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .max_connections(1)
@@ -671,11 +671,14 @@ async fn a_sampled_metric_counts_for_what_it_stands_for() {
             {"timestamp": at + 30, "name": "latency", "type": "distribution", "value": 1},
             // Out of (0, 1]: read as unsampled, as Relay does.
             {"timestamp": at + 60, "name": "latency", "type": "distribution", "value": 1, "attributes": rate(0.0)},
+            // So small that it stands for more than a float holds: unsampled
+            // too, or every sum over it is infinite.
+            {"timestamp": at + 90, "name": "latency", "type": "distribution", "value": 1, "attributes": rate(1e-310)},
         ]),
     )
     .await;
 
-    for (agg, expected) in [("sum", 10.0), ("count", 6.0), ("min", 1.0), ("max", 2.0)] {
+    for (agg, expected) in [("sum", 11.0), ("count", 7.0), ("min", 1.0), ("max", 2.0)] {
         let value = aggregate(&db, project_id, &token, "latency", "distribution", agg, at).await;
         assert_eq!(value, json!(expected), "{agg}");
     }

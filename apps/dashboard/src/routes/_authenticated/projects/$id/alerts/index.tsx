@@ -120,7 +120,7 @@ function summary(
       count: rules.filter((r) => r.is_enabled).length,
     }),
     failed > 0 ? (
-      <span className="text-sev-error-fg">
+      <span key="failed" className="text-sev-error-fg">
         {t('overview.failedCount', { count: failed })}
       </span>
     ) : null,
@@ -129,7 +129,8 @@ function summary(
 
 /**
  * Metric monitors are monitors over a metric: the API asks for both
- * permissions, and so does their tab.
+ * permissions, and so does their tab. The page around it also reads the
+ * rules, so reaching it at all takes `alert-rules:read` (the nav's gate).
  */
 function canMetricMonitors(
   permissions: ReturnType<typeof usePermissionsLater>,
@@ -202,6 +203,12 @@ function AlertsScreen({
                 integrations={integrations}
               />
             ) : null}
+            {view === 'monitors' ? (
+              <NewMonitorButton
+                projectId={projectId}
+                canCreate={canCreateMonitors}
+              />
+            ) : null}
             <NewAlertButton projectId={projectId} canCreate={canCreate} />
           </div>
         }
@@ -236,7 +243,10 @@ function AlertsScreen({
           <NoChannels href={channelsHref(projectId)} />
         ) : null}
         {view === 'monitors' ? (
-          <MetricMonitorsPane projectId={projectId} />
+          <MetricMonitorsPane
+            projectId={projectId}
+            canCreate={canCreateMonitors}
+          />
         ) : view === 'deliveries' ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-panel">
             <Deliveries projectId={projectId} rules={rules} history={history} />
@@ -263,7 +273,13 @@ function AlertsScreen({
  * The project's metric monitors: each crossing of its threshold opens an
  * issue, which the rules notify of. A row opens its form.
  */
-function MetricMonitorsPane({ projectId }: { projectId: number }) {
+function MetricMonitorsPane({
+  projectId,
+  canCreate,
+}: {
+  projectId: number;
+  canCreate: boolean;
+}) {
   const tMetrics = useTranslations('metrics');
   const monitors = useQuery(metricQueries.monitors(projectId));
   const href = (monitor: MetricMonitor) =>
@@ -272,18 +288,20 @@ function MetricMonitorsPane({ projectId }: { projectId: number }) {
     return (
       <div className="flex flex-col gap-1 py-16 text-center">
         <Text variant="body">{tMetrics('monitors.emptyTitle')}</Text>
-        <Text variant="meta" tone="subtle">
-          {tMetrics.rich('monitors.emptyDescription', {
-            link: (chunks) => (
-              <Link
-                href={newMonitorHref(projectId)}
-                className="text-fg underline"
-              >
-                {chunks}
-              </Link>
-            ),
-          })}
-        </Text>
+        {canCreate ? (
+          <Text variant="meta" tone="subtle">
+            {tMetrics.rich('monitors.emptyDescription', {
+              link: (chunks) => (
+                <Link
+                  href={newMonitorHref(projectId)}
+                  className="text-fg underline"
+                >
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </Text>
+        ) : null}
       </div>
     );
   }
@@ -376,6 +394,23 @@ function NewAlertButton({
       render={<Link href={newAlertHref(projectId)} />}
     >
       {t('overview.new')}
+    </Button>
+  );
+}
+
+/** A new metric monitor, from its own tab. */
+function NewMonitorButton({
+  projectId,
+  canCreate,
+}: {
+  projectId: number;
+  canCreate: boolean;
+}) {
+  const tMetrics = useTranslations('metrics');
+  if (!canCreate) return null;
+  return (
+    <Button icon={NewIcon} render={<Link href={newMonitorHref(projectId)} />}>
+      {tMetrics('monitors.create')}
     </Button>
   );
 }

@@ -179,8 +179,8 @@ fn falls_through_to_session(error: &AppError) -> bool {
 pub struct ApiActor {
     pub user: Option<User>,
     pub access: Access,
-    /// Signed in with a session, rather than holding a token.
-    pub via_session: bool,
+    /// The API token it acts through, if any.
+    pub token: Option<AuthToken>,
 }
 
 impl ApiActor {
@@ -200,7 +200,7 @@ impl ApiActor {
     pub async fn for_token(pool: &DbPool, user_id: Option<i32>) -> AppResult<Self> {
         let Some(uid) = user_id else {
             return Ok(ApiActor {
-                via_session: false,
+                token: None,
                 user: None,
                 access: Access::new(vec![Assignment {
                     project_id: None,
@@ -221,6 +221,7 @@ impl ApiActor {
         let actor = Self::for_token(pool, token.user_id).await?;
         Ok(ApiActor {
             access: actor.access.capped(token.scope()),
+            token: Some(token.clone()),
             ..actor
         })
     }
@@ -228,7 +229,7 @@ impl ApiActor {
     pub async fn for_user(pool: &DbPool, user: User) -> AppResult<Self> {
         let access = RoleService::access_for(pool, &user).await?;
         Ok(ApiActor {
-            via_session: false,
+            token: None,
             user: Some(user),
             access,
         })
@@ -364,10 +365,7 @@ impl FromRequest for ApiActor {
                 ));
             }
             let actor = ApiActor::for_user(pool.get_ref(), authed.0).await?;
-            Ok(scoped(ApiActor {
-                via_session: true,
-                ..actor
-            }))
+            Ok(scoped(actor))
         })
     }
 }

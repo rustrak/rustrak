@@ -109,12 +109,10 @@ function listRead(projectId: number, search: MetricsSearch) {
 
 export const Route = createFileRoute('/_authenticated/projects/$id/metrics/')({
   validateSearch: validateMetricsSearch,
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search }) => scopeOf(search),
   loader: ({ context: { queryClient }, params, deps }) => {
-    void queryClient.query(listRead(params.id, deps)).catch(noop);
-    void queryClient
-      .query(metricQueries.overview(params.id, scopeOf(deps)))
-      .catch(noop);
+    void queryClient.query(metricQueries.list(params.id, deps)).catch(noop);
+    void queryClient.query(metricQueries.overview(params.id, deps)).catch(noop);
     void queryClient.query(projectQueries.environments(params.id)).catch(noop);
   },
   pendingComponent: MetricsLoading,
@@ -239,7 +237,9 @@ function MetricsScreen({
           />
         }
       />
-      {metrics?.length === 0 ? (
+      {/* Empty under an environment filter is the table's own empty rows:
+          the filter lives in its bar and must stay there to be cleared. */}
+      {metrics?.length === 0 && !filterValue(query, 'environment') ? (
         <EmptyState
           title={tPages('metrics.emptyTitle')}
           description={tPages.rich('metrics.emptyDescription', {

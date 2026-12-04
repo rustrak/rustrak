@@ -103,13 +103,14 @@ fn call_site_under_server() -> Option<String> {
     under_server(&file, std::path::Path::new(&root))
 }
 
-/// A route lives in `src/server/routes/`, so every plugin reads the same.
-/// Only checked inside `src/server/`: tests and examples elsewhere are free.
-fn placed() -> syn::Result<()> {
+/// A route lives in `src/server/routes/` and a task in `src/server/tasks/`,
+/// so every plugin reads the same. Only checked inside `src/server/`: tests
+/// and examples elsewhere are free.
+fn placed(what: &str, folder: &str) -> syn::Result<()> {
     match call_site_under_server() {
-        Some(at) if !at.starts_with("routes/") => Err(syn::Error::new(
+        Some(at) if !at.starts_with(&format!("{folder}/")) => Err(syn::Error::new(
             Span::call_site(),
-            format!("a route goes in src/server/routes/ (this is src/server/{at})"),
+            format!("a {what} goes in src/server/{folder}/ (this is src/server/{at})"),
         )),
         _ => Ok(()),
     }
@@ -129,6 +130,40 @@ fn is_ctx(ty: &Type) -> bool {
     }
 }
 
+/// Builds each argument of `func` from the `ctx` in scope: `&Ctx` as it
+/// is, the rest through `FromCtx`. One that fails returns `fail(error)`.
+fn arguments(
+    func: &ItemFn,
+    what: &str,
+    fail: impl Fn(Tokens) -> Tokens,
+) -> syn::Result<(Vec<Tokens>, Vec<Tokens>)> {
+    let mut extract = vec![];
+    let mut call = vec![];
+    for (i, input) in func.sig.inputs.iter().enumerate() {
+        let FnArg::Typed(arg) = input else {
+            return Err(syn::Error::new_spanned(
+                input,
+                format!("{what} is a free function"),
+            ));
+        };
+        if is_ctx(&arg.ty) {
+            call.push(quote! { ctx });
+        } else {
+            let var = format_ident!("__arg{}", i);
+            let ty = &arg.ty;
+            let failed = fail(quote! { e });
+            extract.push(quote! {
+                let #var = match <#ty as ::rustrak_plugin::__private::FromCtx>::from_ctx(ctx) {
+                    ::core::result::Result::Ok(v) => v,
+                    ::core::result::Result::Err(e) => return #failed,
+                };
+            });
+            call.push(quote! { #var });
+        }
+    }
+    Ok((extract, call))
+}
+
 fn route(method: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
     let args = syn::parse_macro_input!(attr as Args);
     let func = syn::parse_macro_input!(item as ItemFn);
@@ -136,7 +171,7 @@ fn route(method: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
-    placed()?;
+    placed("route", "routes")?;
     args.only(&["public", "instance"], &["requires"])?;
     let path = args.path.as_ref().ok_or_else(|| {
         syn::Error::new(
@@ -182,26 +217,9 @@ fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
 
     let name = &func.sig.ident;
     let handler = format_ident!("__rustrak_route_{}", name);
-    let mut extract = vec![];
-    let mut call = vec![];
-    for (i, input) in func.sig.inputs.iter().enumerate() {
-        let FnArg::Typed(arg) = input else {
-            return Err(syn::Error::new_spanned(input, "a route is a free function"));
-        };
-        if is_ctx(&arg.ty) {
-            call.push(quote! { ctx });
-        } else {
-            let var = format_ident!("__arg{}", i);
-            let ty = &arg.ty;
-            extract.push(quote! {
-                let #var = match <#ty as ::rustrak_plugin::__private::FromCtx>::from_ctx(ctx) {
-                    ::core::result::Result::Ok(v) => v,
-                    ::core::result::Result::Err(e) => return ::rustrak_plugin::IntoResponse::into_response(e),
-                };
-            });
-            call.push(quote! { #var });
-        }
-    }
+    let (extract, call) = arguments(func, "a route", |e| {
+        quote! { ::rustrak_plugin::IntoResponse::into_response(#e) }
+    })?;
     Ok(quote! {
         #[doc(hidden)]
         fn #handler(ctx: &::rustrak_plugin::Ctx) -> ::rustrak_plugin::__private::Response {
@@ -260,6 +278,144 @@ pub fn patch(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn delete(attr: TokenStream, item: TokenStream) -> TokenStream {
     route("DELETE", attr, item)
+}
+
+/// `#[task("*/5 * * * *")]`: runs the function on a five-field crontab, read
+/// in UTC. `#[task(setting = "schedule")]` reads the crontab from one of the
+/// plugin's instance text settings instead, which the admin changes. It
+/// takes `&Ctx` (or nothing) and returns `Result<()>`.
+#[proc_macro_attribute]
+pub fn task(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let args = syn::parse_macro_input!(attr as Args);
+    let func = syn::parse_macro_input!(item as ItemFn);
+    expand(task_impl(&args, &func).map(|t| quote! { #func #t }))
+}
+
+fn task_impl(args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
+    placed("task", "tasks")?;
+    args.only(&[], &["setting"])?;
+    // Rustrak parses either at install; here each only has to fit the JSON
+    // line.
+    let fits =
+        |s: &str| !(s.trim().is_empty() || s.contains(['"', '\\']) || s.contains(char::is_control));
+    let when = match (&args.path, args.pair("setting")) {
+        (Some(cron), None) => {
+            let c = cron.value();
+            if !fits(&c) {
+                return Err(syn::Error::new(
+                    cron.span(),
+                    "a crontab such as \"*/5 * * * *\"",
+                ));
+            }
+            format!("\"cron\":\"{c}\"")
+        }
+        (
+            None,
+            Some(Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Str(key),
+                ..
+            })),
+        ) if fits(&key.value()) => {
+            format!("\"setting\":\"{}\"", key.value())
+        }
+        (None, Some(e)) => {
+            return Err(syn::Error::new_spanned(
+                e,
+                "the key of a setting: setting = \"schedule\"",
+            ));
+        }
+        _ => {
+            return Err(syn::Error::new(
+                Span::call_site(),
+                "a crontab, #[task(\"*/5 * * * *\")], or a setting holding one, #[task(setting = \"schedule\")]",
+            ));
+        }
+    };
+    let name = &func.sig.ident;
+    let call = match func.sig.inputs.len() {
+        0 => quote! { #name() },
+        1 if matches!(&func.sig.inputs[0], FnArg::Typed(a) if is_ctx(&a.ty)) => {
+            quote! { #name(ctx) }
+        }
+        _ => {
+            return Err(syn::Error::new_spanned(
+                &func.sig.inputs,
+                "a task takes `&Ctx` or nothing",
+            ));
+        }
+    };
+    let runner = format_ident!("__rustrak_task_{}", name);
+    let line = format!("{{\"name\":\"{name}\",{when}}}\n");
+    let len = line.len();
+    Ok(quote! {
+        #[doc(hidden)]
+        fn #runner(ctx: &::rustrak_plugin::Ctx) -> ::rustrak_plugin::Result<()> {
+            let _ = ctx;
+            #call
+        }
+        ::rustrak_plugin::__private::inventory::submit! {
+            ::rustrak_plugin::__private::TaskDef {
+                name: ::core::stringify!(#name),
+                run: #runner,
+            }
+        }
+        const _: () = {
+            // The section is the component's: a native build has none.
+            #[cfg(target_arch = "wasm32")]
+            #[unsafe(link_section = "rustrak:tasks")]
+            #[used]
+            static TASK: [u8; #len] = ::rustrak_plugin::__private::joined::<#len>(&[#line]);
+        };
+    })
+}
+
+/// `#[job]`: a function Rustrak runs after `ctx.enqueue("name", &payload)`,
+/// in the project it was queued from. It takes `&Ctx` and `Json<T>` (the
+/// payload), in any order, and returns `Result<()>`.
+#[proc_macro_attribute]
+pub fn job(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let args = syn::parse_macro_input!(attr as Args);
+    let func = syn::parse_macro_input!(item as ItemFn);
+    expand(job_impl(&args, &func).map(|t| quote! { #func #t }))
+}
+
+fn job_impl(args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
+    placed("job", "jobs")?;
+    args.only(&[], &[])?;
+    if let Some(p) = &args.path {
+        return Err(syn::Error::new(
+            p.span(),
+            "a job is named after its function: #[job]",
+        ));
+    }
+    let name = &func.sig.ident;
+    let runner = format_ident!("__rustrak_job_{}", name);
+    let (extract, call) = arguments(func, "a job", |e| {
+        quote! { ::core::result::Result::Err(#e) }
+    })?;
+    let line = format!("{{\"name\":\"{name}\"}}\n");
+    let len = line.len();
+    Ok(quote! {
+        #[doc(hidden)]
+        fn #runner(ctx: &::rustrak_plugin::Ctx) -> ::rustrak_plugin::Result<()> {
+            let _ = ctx;
+            #(#extract)*
+            #name(#(#call),*)
+        }
+        ::rustrak_plugin::__private::inventory::submit! {
+            ::rustrak_plugin::__private::JobDef {
+                name: ::core::stringify!(#name),
+                run: #runner,
+            }
+        }
+        const _: () = {
+            // The section is the component's: a native build has none.
+            #[cfg(target_arch = "wasm32")]
+            #[unsafe(link_section = "rustrak:jobs")]
+            #[used]
+            static JOB: [u8; #len] = ::rustrak_plugin::__private::joined::<#len>(&[#line]);
+        };
+    })
 }
 
 #[cfg(test)]

@@ -1,14 +1,87 @@
-//! SMTP plumbing shared by alert emails and invitation emails: an
+//! SMTP plumbing shared by alert, invitation and security emails: an
 //! integration's overrides of the global settings, the transport and HTML
 //! escaping.
 
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Tls, TlsParameters};
-use lettre::{AsyncSmtpTransport, Tokio1Executor};
+use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
 use crate::config::{SmtpSettings, SmtpTls};
+use crate::db::DbPool;
+use crate::error::AppResult;
 use crate::models::EmailConfig;
 use crate::services::{notification, oauth};
+
+/// How long a send may take. lettre's own timeout is per SMTP command.
+const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The SMTP server the instance's own emails (invitations, security notices)
+/// go out through.
+pub struct Smtp {
+    pub settings: SmtpSettings,
+    pub host: String,
+    /// The host is an integration's, not the operator's `SMTP_HOST`.
+    pub from_integration: bool,
+}
+
+impl Smtp {
+    /// The first enabled email integration, field by field over the
+    /// environment's `SMTP_*`, so an instance configured only from the UI can
+    /// send too. `None` when neither names a host.
+    pub async fn resolve(pool: &DbPool, env: &SmtpSettings) -> AppResult<Option<Self>> {
+        let mut settings = env.clone();
+        if let Some(credentials) = first_enabled_email_integration(pool).await? {
+            settings = settings.overridden_by(&credentials);
+        }
+        // The operator's own destination is host and port together: an
+        // integration that only changes the port picks a new destination.
+        let from_integration = (&settings.host, settings.port) != (&env.host, env.port);
+        Ok(settings.host.clone().map(|host| Self {
+            settings,
+            host,
+            from_integration,
+        }))
+    }
+
+    /// Hands `message` to the server, within [`SEND_TIMEOUT`].
+    pub async fn send(&self, message: Message) -> Result<(), String> {
+        // Resolving an integration's host is part of the send, so one bound
+        // covers both.
+        let send = async {
+            let transport = build_transport(
+                &self.host,
+                self.settings.port,
+                self.settings.tls,
+                self.settings.username.as_ref(),
+                self.settings.password.as_ref(),
+                self.from_integration,
+            )
+            .await?;
+            transport.send(message).await.map_err(|e| e.to_string())
+        };
+        tokio::time::timeout(SEND_TIMEOUT, send)
+            .await
+            .map_err(|_| "Timed out sending the email".to_string())??;
+        Ok(())
+    }
+}
+
+/// The credentials of the lowest-id enabled email integration. One whose
+/// credentials do not parse is skipped, as if it were not there.
+async fn first_enabled_email_integration(pool: &DbPool) -> AppResult<Option<EmailConfig>> {
+    let credentials: Option<serde_json::Value> = sqlx::query_scalar(
+        "SELECT credentials FROM alert_integrations
+         WHERE provider_type = 'email' AND is_enabled = TRUE
+         ORDER BY id LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(credentials.and_then(|value| {
+        serde_json::from_value(value)
+            .inspect_err(|e| log::warn!("Ignoring an email integration for email: {e}"))
+            .ok()
+    }))
+}
 
 impl SmtpSettings {
     /// These settings with every field an email integration sets taking

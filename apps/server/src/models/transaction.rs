@@ -478,3 +478,15 @@ pub struct TransactionTimeseriesPoint {
     pub p50_ms: f64,
     pub p95_ms: f64,
 }
+
+/// An N+1 query found in a transaction.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct TransactionPerformanceIssue {
+    /// The performance issue it is grouped in, once the digest has created
+    /// it.
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub issue_id: Option<Uuid>,
+    #[serde(flatten)]
+    pub problem: crate::services::n_plus_one::Problem,
+}

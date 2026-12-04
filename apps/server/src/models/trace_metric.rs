@@ -178,7 +178,8 @@ pub struct MetricAggregateRow {
     /// `group_by`.
     #[cfg_attr(feature = "openapi", schema(required))]
     pub group: Option<String>,
-    /// One value per requested aggregate, in their order.
+    /// One value per distinct aggregate requested, in the order each was
+    /// first asked for: a repeat is read once.
     pub values: Vec<Option<f64>>,
 }
 
@@ -386,7 +387,11 @@ impl TraceMetricContainer<'_> {
                     .pointer("/sentry.client_sample_rate/value")
                     .and_then(|r| r.as_f64())
                     .filter(|r| *r > 0.0 && *r <= 1.0)
-                    .map_or(1.0, |r| 1.0 / r);
+                    .map(|r| 1.0 / r)
+                    // A rate so small its inverse overflows would make every
+                    // sum over it infinite.
+                    .filter(|w| w.is_finite())
+                    .unwrap_or(1.0);
                 Some(m)
             })
             .collect();

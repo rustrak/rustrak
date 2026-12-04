@@ -7,6 +7,7 @@ import {
   RailBlock,
   SegmentedControl,
   SegmentedItem,
+  Text,
 } from '@rustrak/ui';
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
@@ -22,6 +23,7 @@ import {
   FIGURES,
   fromQuery,
   type MetricRef,
+  matchesMetric,
   metricFromId,
   metricId,
   SAMPLE_SORTS,
@@ -176,7 +178,8 @@ export const Route = createFileRoute(
   beforeLoad: ({ search }) => {
     if (!search.metric) throw notFound();
   },
-  loaderDeps: ({ search }) => search,
+  // The chart's kind is drawn, not read.
+  loaderDeps: ({ search: { chart: _, ...deps } }) => deps,
   // Every panel started here and landing on its own: nothing suspends, the
   // header is the address's and each panel draws its own placeholder.
   loader: ({ context: { queryClient }, params, deps }) => {
@@ -219,12 +222,13 @@ function MetricScreen({ metric }: { metric: MetricRef }) {
   const timeseries = useQuery(reads.timeseries);
   const figures = useQuery(reads.figures);
   const samples = useQuery(reads.samples);
-  const attributes = useQuery(reads.attributes).data ?? [];
+  const attributes = useQuery(reads.attributes);
   const breakdown = useQuery({ ...reads.breakdown, enabled: !!search.group });
   const environments = useQuery(projectQueries.environments(projectId)).data;
   const [selectedId, setSelectedId] = useState<string>();
 
-  const summary = list.data?.find((m) => metricId(m) === shown);
+  // An address may name the metric in any unit; the list's are each one.
+  const summary = list.data?.find((m) => matchesMetric(metric, m));
   const unit = summary?.unit ?? metric.unit ?? null;
   // The groups the chart draws, in its order: its first aggregate's.
   const charted = (timeseries.data?.series ?? [])
@@ -276,7 +280,7 @@ function MetricScreen({ metric }: { metric: MetricRef }) {
             <MetricSearch
               state={search}
               shown={metric}
-              attributes={attributes}
+              attributes={attributes.data ?? []}
               onChange={(next) =>
                 narrow({
                   agg: undefined,
@@ -437,18 +441,39 @@ function MetricScreen({ metric }: { metric: MetricRef }) {
 
         <DetailRail>
           <RailBlock title={t('detail.details')}>
-            {summary ? (
-              <MetricFacts metric={summary} environment={search.environment} />
-            ) : (
-              <PanelPlaceholder height={140} />
-            )}
+            <QueryState
+              query={list}
+              placeholder={<PanelPlaceholder height={140} />}
+              title={t('detail.details')}
+            >
+              {() =>
+                summary ? (
+                  <MetricFacts
+                    metric={summary}
+                    environment={search.environment}
+                  />
+                ) : (
+                  <Text variant="meta" tone="subtle">
+                    {t('detail.noSamples')}
+                  </Text>
+                )
+              }
+            </QueryState>
           </RailBlock>
           <RailBlock title={t('columns.attributes')}>
-            <MetricAttributes
-              keys={attributes}
-              group={search.group}
-              onGroup={(group) => narrow({ group })}
-            />
+            <QueryState
+              query={attributes}
+              placeholder={<PanelPlaceholder height={80} />}
+              title={t('columns.attributes')}
+            >
+              {(keys) => (
+                <MetricAttributes
+                  keys={keys}
+                  group={search.group}
+                  onGroup={(group) => narrow({ group })}
+                />
+              )}
+            </QueryState>
           </RailBlock>
         </DetailRail>
       </DetailBody>
@@ -470,7 +495,16 @@ function CreateMonitorButton({
   const t = useTranslations('metrics');
   const search = Route.useSearch();
   const permissions = usePermissionsLater();
-  if (!permissions.can('monitors', 'create', projectId)) return null;
+  // Saving lands on the alerts' monitors, which only who reads alert rules
+  // can open: without that the button would lead to a page that fails.
+  if (
+    !(
+      permissions.can('monitors', 'create', projectId) &&
+      permissions.can('alert-rules', 'read', projectId)
+    )
+  ) {
+    return null;
+  }
   return (
     <Button
       icon={NotificationIcon}

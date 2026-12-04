@@ -1,6 +1,6 @@
 /// The contract between Rustrak and its plugins. Frozen once released: a
 /// change is a new version, and the host keeps serving the old ones.
-package rustrak:plugin@0.1.0;
+package rustrak:plugin@0.1.1;
 
 interface types {
   record request {
@@ -60,6 +60,49 @@ interface settings {
   project: func(project-id: u64) -> string;
 }
 
+/// Work handed off to run later, outside the call that queues it (0.1.1).
+interface jobs {
+  /// Queues the job `name`, declared with `#[job]`, with `payload` (JSON),
+  /// to run `delay-seconds` from now or soon after, in the project of the
+  /// call that queues it. Refused for a job the plugin does not declare,
+  /// a payload over 64 KB or a full queue.
+  enqueue: func(name: string, payload: string, delay-seconds: u32) -> result<_, string>;
+}
+
+/// Requests to the hosts the plugin's config allows (0.1.1). Every other
+/// host is refused before a connection is made, a redirect's included.
+interface fetch {
+  record outgoing-request {
+    method: string,
+    /// http or https.
+    url: string,
+    headers: list<tuple<string, string>>,
+    body: list<u8>,
+    /// Never past what is left of the call's own time.
+    timeout-ms: option<u32>,
+  }
+
+  record incoming-response {
+    status: u16,
+    headers: list<tuple<string, string>>,
+    body: list<u8>,
+  }
+
+  variant fetch-error {
+    /// A host the plugin does not allow, or none allowed at all.
+    not-allowed(string),
+    /// A method, URL or header that is not one.
+    invalid(string),
+    timeout,
+    /// No connection, or it broke: DNS, TLS, a reset.
+    connection(string),
+    /// The response body is over the host's cap.
+    too-large,
+  }
+
+  send: func(request: outgoing-request) -> result<incoming-response, fetch-error>;
+}
+
 interface log {
   enum level { debug, info, warn, error }
   write: func(level: level, message: string);
@@ -69,10 +112,28 @@ world plugin {
   import sql;
   import settings;
   import log;
+  import jobs;
+  import fetch;
 
   use types.{request, response};
 
   /// Serves its routes. Which routes there are is read from the
   /// component's `rustrak:routes` custom section, without running it.
   export handle-http: func(req: request) -> response;
+}
+
+/// What the SDK builds since 0.1.1: a plugin that can also run scheduled
+/// tasks and background jobs. The host calls these only for the names in
+/// the component's `rustrak:tasks` and `rustrak:jobs` custom sections, so a
+/// 0.1.0 plugin, which has neither, loads and runs as before.
+world plugin-with-background {
+  include plugin;
+
+  /// Runs the task `name` for its slot, `scheduled-at` (unix seconds, UTC).
+  /// An error is the reason it failed, for Rustrak's log.
+  export run-task: func(name: string, scheduled-at: s64) -> result<_, string>;
+
+  /// Runs the job `name` with the `payload` it was queued with, in the
+  /// project it was queued from. An error has it tried again later.
+  export run-job: func(name: string, payload: string, project-id: option<u64>) -> result<_, string>;
 }

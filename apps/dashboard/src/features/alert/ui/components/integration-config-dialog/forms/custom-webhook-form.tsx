@@ -167,7 +167,9 @@ export function CustomWebhookForm({
               {
                 name: 'secret',
                 type: 'password',
-                label: t('customWebhook.secretLabel'),
+                label: existingIntegration
+                  ? `${t('customWebhook.secretLabel')} ${t('slack.tokenLabelSuffix')}`
+                  : t('customWebhook.secretLabel'),
                 placeholder: t('webhook.secretPlaceholder'),
                 description: t('customWebhook.secretDescription'),
               },

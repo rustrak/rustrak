@@ -1,0 +1,5 @@
+error: a task takes `&Ctx` or nothing
+ --> tests/ui/task_with_arguments.rs:4:10
+  |
+4 | fn sweep(_ctx: &Ctx, _body: Body) -> Result<()> {
+  |          ^^^^^^^^^^^^^^^^^^^^^^^

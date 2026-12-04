@@ -8,6 +8,7 @@ import {
   chartRows,
   fromBar,
   fromQuery,
+  matchesMetric,
   metricFromId,
   metricId,
   metricsPage,
@@ -95,6 +96,26 @@ describe('metric ids', () => {
       'none',
     );
     expect(unitParam({ name: 'a', metric_type: 'gauge' })).toBeUndefined();
+  });
+});
+
+describe('matchesMetric', () => {
+  const listed = {
+    name: 'latency',
+    metric_type: 'distribution' as const,
+    unit: 'millisecond',
+  };
+  it('matches a metric of any unit by name and type', () => {
+    expect(
+      matchesMetric({ name: 'latency', metric_type: 'distribution' }, listed),
+    ).toBe(true);
+  });
+  it('tells units apart when the reference has one', () => {
+    expect(matchesMetric(listed, listed)).toBe(true);
+    expect(matchesMetric({ ...listed, unit: null }, listed)).toBe(false);
+    expect(matchesMetric({ ...listed, metric_type: 'gauge' }, listed)).toBe(
+      false,
+    );
   });
 });
 

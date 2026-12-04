@@ -36,6 +36,12 @@ export const metricMutations = {
             path: { project_id: projectId, monitor_id: monitorId },
           }),
         ),
+      // Dropped before the monitors refetch: asking again for a deleted
+      // monitor can only answer 404.
+      onSuccess: (_data, _variables, _result, { client }) =>
+        client.removeQueries({
+          queryKey: metricQueries.monitor(projectId, monitorId).queryKey,
+        }),
       meta: { invalidates: [metricQueries.monitors(projectId).queryKey] },
     }),
 };

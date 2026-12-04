@@ -444,6 +444,28 @@ async fn an_issue_resolved_by_hand_while_still_breached_is_reopened() {
 }
 
 #[actix_web::test]
+async fn a_triggered_monitor_whose_event_was_lost_reports_again() {
+    // The status is saved before the breach's event is: a restart between
+    // the two leaves the monitor triggered with no issue behind it.
+    let s = setup().await;
+    let created = create(&s, jobs_above(5.0)).await;
+    sqlx::query("UPDATE metric_monitors SET status = 'triggered' WHERE id = $1")
+        .bind(Uuid::parse_str(created["id"].as_str().unwrap()).unwrap())
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+    let now = Utc::now();
+    jobs(&s.db.pool, s.project_id, now - Duration::minutes(1), &[7.0]).await;
+
+    evaluate(&s, now).await;
+
+    assert_eq!(
+        issues(&s.db.pool, s.project_id).await,
+        [("unresolved".into(), 1)]
+    );
+}
+
+#[actix_web::test]
 async fn a_monitor_reads_only_its_unit() {
     let s = setup().await;
     let mut body = jobs_above(5.0);

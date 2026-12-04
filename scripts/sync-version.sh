@@ -32,8 +32,15 @@ fi
 # dependency to its newest compatible version: each version PR silently
 # upgraded the whole dependency tree, in the one PR CI does not run on.
 cd "$SERVER_DIR" && cargo update --workspace
-# The spec carries the version in `info.version`.
-cd "$SERVER_DIR" && cargo run --bin gen_openapi --features openapi
+# The spec carries the version in `info.version`, the only `version` key at
+# that indent. Edited in place: regenerating it compiled the whole server, four
+# minutes of the release workflow, to change one line.
+OPENAPI_JSON="$SERVER_DIR/openapi.json"
+perl -pi -e "s/^    \"version\": \".+\"/    \"version\": \"$VERSION\"/" "$OPENAPI_JSON"
+if ! grep -Eq "^    \"version\": \"$VERSION\"$" "$OPENAPI_JSON"; then
+  echo "ERROR: failed to update info.version in $OPENAPI_JSON"
+  exit 1
+fi
 
 # The plugin SDK crates are published with the release's number too, the
 # macros crate's version pinned where rustrak-plugin depends on it.

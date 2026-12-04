@@ -37,6 +37,15 @@ export const Route = createFileRoute(
           .catch(noop);
       },
     );
+    startIfAllowed(
+      queryClient,
+      (p) => p.can('issues', 'read', projectId),
+      () => {
+        void queryClient
+          .query(projectQueries.environments(projectId))
+          .catch(noop);
+      },
+    );
   },
   pendingComponent: EditMonitorLoading,
   component: EditMonitorPage,

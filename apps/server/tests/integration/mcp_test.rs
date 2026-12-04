@@ -654,3 +654,59 @@ async fn the_metric_and_trace_tools_answer_through_their_handlers() {
         "{body}"
     );
 }
+
+#[actix_web::test]
+async fn uptime_monitors_are_created_listed_and_masked_through_mcp() {
+    let db = TestDb::new().await;
+    let admin = create_test_token(&db.pool).await;
+    let project = seed_project(&db.pool, "Status").await;
+    let app = crate::common::app(&db.pool).await;
+    test::call_service(&app, set_mcp(&admin, true).to_request()).await;
+
+    let body: Value = test::call_and_read_body_json(
+        &app,
+        call_tool(
+            Some(&admin),
+            "create_uptime_monitor",
+            json!({
+                "project_id": project,
+                "name": "API",
+                "config": {
+                    "url": "https://example.com/health",
+                    "interval_seconds": 300,
+                    "timeout_ms": 5000,
+                    "headers": [["Authorization", "Bearer secret"]]
+                }
+            }),
+        )
+        .to_request(),
+    )
+    .await;
+    let created = tool_output(&body);
+    assert_eq!(created["config"]["headers"][0][1], json!("****"), "{body}");
+    let id = created["id"].as_str().unwrap().to_string();
+
+    let body: Value = test::call_and_read_body_json(
+        &app,
+        call_tool(
+            Some(&admin),
+            "get_uptime_monitor",
+            json!({ "project_id": project, "monitor_id": id }),
+        )
+        .to_request(),
+    )
+    .await;
+    assert_eq!(tool_output(&body)["config"]["interval_seconds"], json!(300));
+
+    let body: Value = test::call_and_read_body_json(
+        &app,
+        call_tool(
+            Some(&admin),
+            "list_uptime_checks",
+            json!({ "project_id": project, "monitor_id": id }),
+        )
+        .to_request(),
+    )
+    .await;
+    assert_eq!(tool_output(&body)["total_count"], json!(0), "{body}");
+}

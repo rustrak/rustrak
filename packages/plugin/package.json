@@ -1,6 +1,6 @@
 {
   "name": "@rustrak/plugin",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "description": "The framework and compiler for Rustrak plugins: configuration, build and packing",
   "homepage": "https://rustrak.dev",
   "repository": {
@@ -47,20 +47,20 @@
     "@vitejs/plugin-react": "6.3.0",
     "fflate": "0.8.3",
     "tailwindcss": "4.3.5",
-    "vite": "8.3.8"
+    "vite": "8.4.0"
   },
   "devDependencies": {
     "@rustrak/ui": "workspace:*",
-    "@tanstack/react-query": "5.108.1",
-    "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
+    "@tanstack/react-query": "5.108.4",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tsdown": "0.23.7",
     "typescript": "6.0.3",
     "use-intl": "4.15.1",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "@rustrak/ui": "workspace:*",

@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use actix_session::storage::{LoadError, SaveError, SessionKey, SessionStore, UpdateError};
 use actix_web::cookie::time::Duration as StateTtl;
 use chrono::{DateTime, Duration, Utc};
+use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 use crate::auth::session::SESSION_USER_ID_KEY;
@@ -42,6 +43,23 @@ fn hash(id: &str) -> String {
 /// an `i32` is its own JSON.
 fn user_id(state: &HashMap<String, String>) -> Option<i32> {
     state.get(SESSION_USER_ID_KEY)?.parse().ok()
+}
+
+/// actix-session hands the state over as JSON values; a row keeps each one
+/// encoded as a JSON string, the format it had before 0.12, so sessions
+/// written before that still load.
+fn encode(state: &Map<String, Value>) -> HashMap<String, String> {
+    state
+        .iter()
+        .map(|(k, v)| (k.clone(), v.to_string()))
+        .collect()
+}
+
+fn decode(data: &str) -> serde_json::Result<Map<String, Value>> {
+    serde_json::from_str::<HashMap<String, String>>(data)?
+        .into_iter()
+        .map(|(k, v)| Ok((k, serde_json::from_str(&v)?)))
+        .collect()
 }
 
 pub struct AuthSessionService;
@@ -87,7 +105,7 @@ impl DbSessionStore {
 }
 
 impl SessionStore for DbSessionStore {
-    async fn load(&self, key: &SessionKey) -> Result<Option<HashMap<String, String>>, LoadError> {
+    async fn load(&self, key: &SessionKey) -> Result<Option<Map<String, Value>>, LoadError> {
         let now = Utc::now();
         let id_hash = hash(key.as_ref());
         let row: Option<(String, DateTime<Utc>)> = sqlx::query_as(
@@ -113,16 +131,17 @@ impl SessionStore for DbSessionStore {
                 .map_err(|e| LoadError::Other(e.into()))?;
         }
 
-        serde_json::from_str(&data)
+        decode(&data)
             .map(Some)
             .map_err(|e| LoadError::Deserialization(e.into()))
     }
 
     async fn save(
         &self,
-        state: HashMap<String, String>,
+        state: Map<String, Value>,
         _ttl: &StateTtl,
     ) -> Result<SessionKey, SaveError> {
+        let state = encode(&state);
         use rand::RngExt;
         // 256 bits from the thread's CSPRNG.
         let bytes: [u8; 32] = rand::rng().random();
@@ -150,9 +169,10 @@ impl SessionStore for DbSessionStore {
     async fn update(
         &self,
         key: SessionKey,
-        state: HashMap<String, String>,
+        state: Map<String, Value>,
         _ttl: &StateTtl,
     ) -> Result<SessionKey, UpdateError> {
+        let state = encode(&state);
         let data =
             serde_json::to_string(&state).map_err(|e| UpdateError::Serialization(e.into()))?;
         sqlx::query("UPDATE sessions SET data = $1, user_id = $2 WHERE id_hash = $3")

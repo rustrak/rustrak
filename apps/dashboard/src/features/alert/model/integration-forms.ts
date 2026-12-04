@@ -278,13 +278,14 @@ export function webhookDefaults(
 ): WebhookFormData {
   const creds = (integration?.credentials ?? {}) as {
     url?: string;
-    secret?: string;
     headers?: Record<string, string>;
   };
   return {
     name: integration?.name ?? '',
     url: creds.url ?? '',
-    secret: creds.secret ?? '',
+    // Never seeded: the server returns it masked, and an empty field means
+    // "leave the stored one alone".
+    secret: '',
     headers: headerRows(creds.headers),
     is_enabled: integration?.is_enabled ?? true,
   };
@@ -336,14 +337,13 @@ export function customWebhookDefaults(
 ): CustomWebhookFormData {
   const creds = (integration?.credentials ?? {}) as {
     url?: string;
-    secret?: string;
     template?: string;
     headers?: Record<string, string>;
   };
   return {
     name: integration?.name ?? '',
     url: creds.url ?? '',
-    secret: creds.secret ?? '',
+    secret: '',
     // Seeded, unlike a secret: the template is configuration, not a
     // credential, and the server returns it in full.
     template: creds.template ?? '',

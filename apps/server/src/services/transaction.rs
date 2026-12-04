@@ -2,18 +2,23 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use futures_util::TryStreamExt;
+use sha2::{Digest, Sha256};
 use sqlx::{QueryBuilder, Row};
 use uuid::Uuid;
 
+use crate::config::NPlusOneConfig;
 use crate::db::dialect::{epoch, in_list, json_list, like_pattern, push_in_list, since_utc};
 use crate::db::payload::Stored;
 use crate::db::DbPool;
+use crate::digest::performance::grouping_key;
 use crate::error::{AppError, AppResult};
 use crate::models::{
     OverviewFigures, SpanResponse, TimeBreakdownResponse, TransactionDetailResponse,
-    TransactionOverviewResponse, TransactionResponse, TransactionStatsResponse,
-    TransactionTimeseriesPoint,
+    TransactionOverviewResponse, TransactionPerformanceIssue, TransactionResponse,
+    TransactionStatsResponse, TransactionTimeseriesPoint,
 };
+use crate::services::hash_grouping_key;
+use crate::services::n_plus_one::{self, Trace};
 use crate::services::scope::bucket_hours;
 use crate::services::span::{span_data, span_object};
 use crate::services::span_description::hex_id;
@@ -61,6 +66,23 @@ macro_rules! spans_of_segment {
 /// The most spans of a segment a transaction is served with: what an SDK
 /// puts in one transaction, and in one envelope of streamed spans.
 const SEGMENT_SPANS: i64 = 1000;
+
+/// The id of the transaction a segment's root span is stored as, made from
+/// the span's own: the same root always gives the same id, so a root
+/// delivered again is the same transaction.
+///
+/// Here rather than beside the ingest that writes the root
+/// (`digest::processors::span_v2`), because the spans streamed for a segment
+/// keep no transaction id of their own: this id, from their trace and
+/// segment, is all a read has to find the transaction they ran in (#695).
+pub(crate) fn segment_root_id(project_id: i32, trace_id: &str, span_id: &str) -> Uuid {
+    // A version 8 UUID, since a bare hash has random version and variant
+    // bits, and the client checks a transaction's id with a strict
+    // `z.uuid()` that rejects most of them (#572).
+    let hash = Sha256::digest(format!("{project_id}:{trace_id}:{span_id}"));
+    let bytes: [u8; 16] = hash[..16].try_into().expect("16 bytes");
+    uuid::Builder::from_custom_bytes(bytes).into_uuid()
+}
 
 /// The columns a [`SpanResponse`] is read from.
 macro_rules! span_response_columns {
@@ -509,6 +531,72 @@ impl TransactionService {
         Ok(spans)
     }
 
+    /// The N+1 queries of a transaction, the slowest first, each with the
+    /// performance issue it is grouped in. Found again from the stored spans
+    /// with the detector the performance stage runs and the current
+    /// settings: the hourly cap does not change what is marked, but a
+    /// threshold changed since, or AI spans left out of storage, can mark
+    /// an N+1 no issue was raised for, or miss one. A streamed segment is
+    /// read as [`Self::get_by_id`] serves it, its first [`SEGMENT_SPANS`]
+    /// spans by start time.
+    pub async fn performance_issues(
+        pool: &DbPool,
+        config: &NPlusOneConfig,
+        project_id: i32,
+        transaction_id: Uuid,
+    ) -> AppResult<Vec<TransactionPerformanceIssue>> {
+        let transaction = Self::get_by_id(pool, project_id, transaction_id).await?;
+        let spans = transaction
+            .data
+            .get("spans")
+            .and_then(|s| s.as_array())
+            .map_or(&[][..], Vec::as_slice);
+        let problems = match Trace::from_transaction(&transaction.data, spans) {
+            // CPU work, off the runtime as in the performance stage.
+            Some(trace) if config.enabled => {
+                let config = config.clone();
+                tokio::task::spawn_blocking(move || n_plus_one::detect(&trace, &config))
+                    .await
+                    .map_err(|e| AppError::Internal(format!("N+1 detection failed: {e}")))?
+            }
+            _ => Vec::new(),
+        };
+        if problems.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let hashes: Vec<String> = problems
+            .iter()
+            .map(|p| hash_grouping_key(&grouping_key(&p.fingerprint)))
+            .collect();
+        let mut query = QueryBuilder::<crate::db::Db>::new(
+            "SELECT grouping_key_hash, issue_id FROM groupings WHERE project_id = ",
+        );
+        query
+            .push_bind(project_id)
+            .push(" AND grouping_key_hash IN (");
+        let mut list = query.separated(", ");
+        for hash in &hashes {
+            list.push_bind(hash);
+        }
+        query.push(")");
+        let issues: HashMap<String, Uuid> = query
+            .build_query_as::<(String, Uuid)>()
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .collect();
+
+        Ok(problems
+            .into_iter()
+            .zip(hashes)
+            .map(|(problem, hash)| TransactionPerformanceIssue {
+                issue_id: issues.get(&hash).copied(),
+                problem,
+            })
+            .collect())
+    }
+
     /// Endpoints -- one per (transaction_name, op) -- with how often they
     /// ran, how long they took and how much of the time they take in all,
     /// most time-consuming first by default, as New Relic and Elastic rank
@@ -610,10 +698,11 @@ impl TransactionService {
              FROM transactions \
              WHERE project_id = $1 AND {} {only} \
              GROUP BY transaction_name, op \
-             ORDER BY {} DESC, transaction_name ASC, op ASC \
+             ORDER BY {} {}, transaction_name ASC, op ASC \
              LIMIT ${limit_at} OFFSET ${}",
             filter.condition(),
             filter.sort.order(),
+            filter.order,
             limit_at + 1,
         );
         let like = filter.like();
@@ -1179,6 +1268,7 @@ pub struct StatsFilter {
     /// Keeps the endpoints whose name contains it, ignoring case.
     pub query: Option<String>,
     pub sort: StatsSort,
+    pub order: crate::pagination::SortOrder,
     pub kind: TransactionKind,
 }
 

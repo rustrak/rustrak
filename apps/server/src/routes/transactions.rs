@@ -2,6 +2,7 @@ use actix_web::{web, HttpResponse};
 use uuid::Uuid;
 
 use crate::auth::ApiActor;
+use crate::config::Config;
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::rbac::{Action, Resource};
@@ -89,6 +90,10 @@ pub struct TransactionStatsQuery {
     #[cfg_attr(feature = "openapi", param(inline))]
     pub sort: crate::services::transaction::StatsSort,
 
+    /// Largest first (`desc`, the default) or smallest first (`asc`).
+    #[serde(default)]
+    pub order: crate::pagination::SortOrder,
+
     /// Only web requests or only jobs; every endpoint by default.
     #[serde(default)]
     #[cfg_attr(feature = "openapi", param(inline))]
@@ -102,6 +107,7 @@ impl TransactionStatsQuery {
             period_hours: Some(crate::routes::period::window_hours(self.period.as_deref())),
             query: self.query.clone(),
             sort: self.sort,
+            order: self.order,
             kind: self.kind,
         }
     }
@@ -252,6 +258,47 @@ pub async fn get_transaction_spans(
     let spans = TransactionService::list_spans(pool.get_ref(), project_id, transaction_id).await?;
 
     Ok(HttpResponse::Ok().json(spans))
+}
+
+#[cfg_attr(feature = "openapi", utoipa::path(
+    get,
+    path = "/api/projects/{project_id}/transactions/{transaction_id}/performance-issues",
+    operation_id = "transactions.getPerformanceIssues",
+    tag = "Transactions",
+    params(
+        ("project_id" = i32, Path, description = "Project ID"),
+        ("transaction_id" = uuid::Uuid, Path, description = "Transaction ID"),
+    ),
+    responses(
+        (status = 200, description = "The transaction's N+1 queries, the slowest first", body = inline(Vec<crate::models::TransactionPerformanceIssue>)),
+        (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "No permission to read performance data", body = crate::error::ErrorResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+/// Lists the N+1 queries of a transaction, with the spans they repeat and
+/// the performance issue each one is grouped in, when there is one. Empty
+/// when N+1 detection is turned off.
+pub async fn get_transaction_performance_issues(
+    pool: web::Data<DbPool>,
+    config: web::Data<Config>,
+    path: web::Path<(i32, Uuid)>,
+    actor: ApiActor,
+) -> AppResult<HttpResponse> {
+    let (project_id, transaction_id) = path.into_inner();
+
+    actor.require(Resource::Performance, Action::Read, Some(project_id))?;
+
+    let issues = TransactionService::performance_issues(
+        pool.get_ref(),
+        &config.n_plus_one,
+        project_id,
+        transaction_id,
+    )
+    .await?;
+
+    Ok(HttpResponse::Ok().json(issues))
 }
 
 #[cfg_attr(feature = "openapi", utoipa::path(
@@ -494,6 +541,9 @@ pub struct ListQueriesQuery {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", param(inline))]
     pub sort: crate::services::queries::QuerySort,
+    /// Largest first (`desc`, the default) or smallest first (`asc`).
+    #[serde(default)]
+    pub order: crate::pagination::SortOrder,
 }
 
 /// Query parameters for one query shape's page.
@@ -512,12 +562,14 @@ fn queries_filter(
     period: &Option<String>,
     query: Option<String>,
     sort: crate::services::queries::QuerySort,
+    order: crate::pagination::SortOrder,
 ) -> crate::services::queries::QueriesFilter {
     crate::services::queries::QueriesFilter {
         environment: environment.clone().filter(|e| !e.is_empty()),
         period_hours: crate::routes::period::window_hours(period.as_deref()),
         query,
         sort,
+        order,
     }
 }
 
@@ -559,6 +611,7 @@ pub async fn list_queries(
         &query.period,
         query.query.clone(),
         query.sort,
+        query.order,
     );
     let (rows, total) = crate::services::queries::QueryService::list(
         pool.get_ref(),
@@ -600,7 +653,13 @@ pub async fn get_query(
     let (project_id, group) = path.into_inner();
     actor.require(Resource::Performance, Action::Read, Some(project_id))?;
 
-    let filter = queries_filter(&query.environment, &query.period, None, Default::default());
+    let filter = queries_filter(
+        &query.environment,
+        &query.period,
+        None,
+        Default::default(),
+        Default::default(),
+    );
     let detail =
         crate::services::queries::QueryService::detail(pool.get_ref(), project_id, &group, &filter)
             .await?
@@ -615,6 +674,7 @@ pub async fn get_query(
         list_transactions,
         get_transaction,
         get_transaction_spans,
+        get_transaction_performance_issues,
         get_transaction_stats,
         get_transaction_stat_group,
         get_transaction_stat_group_timeseries,
@@ -624,6 +684,7 @@ pub async fn get_query(
         TransactionResponse,
         TransactionDetailResponse,
         crate::models::SpanResponse,
+        crate::models::TransactionPerformanceIssue,
         crate::models::TransactionStatsResponse,
         crate::models::TransactionTimeseriesPoint,
         crate::models::TransactionOverviewResponse,
@@ -661,5 +722,9 @@ pub fn configure_project(cfg: &mut web::ServiceConfig) {
         .route(
             "/transactions/{transaction_id}/spans",
             web::get().to(get_transaction_spans),
+        )
+        .route(
+            "/transactions/{transaction_id}/performance-issues",
+            web::get().to(get_transaction_performance_issues),
         );
 }

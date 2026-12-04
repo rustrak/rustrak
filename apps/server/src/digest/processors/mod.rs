@@ -105,6 +105,8 @@ pub struct Processors {
     pub spans: SpanProcessor,
     pub spans_v2: SpanV2Processor,
     pub trace_metrics: TraceMetricsProcessor,
+    /// N+1 detection on stored transactions, off the request path.
+    pub performance: crate::digest::performance::PerformanceIssues,
     /// The commit gate: one permit, which every digest transaction takes
     /// for its batch. Taking it pauses the digest. Lives here, not in a
     /// static, so every app instance (each test server) gets its own.
@@ -130,6 +132,7 @@ impl Processors {
             spans: SpanProcessor,
             spans_v2: SpanV2Processor,
             trace_metrics: TraceMetricsProcessor,
+            performance: crate::digest::performance::PerformanceIssues::new(&config.n_plus_one),
             counters: crate::telemetry::Counters::global(),
         }
     }

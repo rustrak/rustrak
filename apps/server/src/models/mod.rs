@@ -1,7 +1,8 @@
-use serde::de::{Deserializer, Error as _, SeqAccess, Visitor};
+use serde::de::{Deserializer, SeqAccess, Visitor};
 use std::{fmt, marker::PhantomData};
 
-/// Bound allocations from nested log/span containers inside one envelope item.
+/// Bound allocations from nested log/span/metric containers inside one
+/// envelope item: the entries past it are dropped.
 pub(crate) const MAX_CONTAINER_ITEMS: usize = 1024;
 
 pub(crate) fn deserialize_bounded_items<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
@@ -27,13 +28,14 @@ where
         {
             let mut items = Vec::new();
             while let Some(item) = sequence.next_element()? {
-                if items.len() >= MAX_CONTAINER_ITEMS {
-                    return Err(A::Error::custom(format!(
-                        "container contains more than {} items",
-                        MAX_CONTAINER_ITEMS
-                    )));
-                }
                 items.push(item);
+                if items.len() == MAX_CONTAINER_ITEMS {
+                    // Relay keeps every entry; past the cap the rest are
+                    // read without allocating and dropped, not the whole
+                    // container with the ones already kept.
+                    while sequence.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+                    break;
+                }
             }
             Ok(items)
         }
@@ -126,6 +128,8 @@ pub mod storage;
 pub mod token;
 pub mod trace_metric;
 pub mod transaction;
+pub mod uptime;
+pub mod uptime_assertion;
 pub mod user;
 pub mod web_vital;
 
@@ -176,7 +180,7 @@ pub use storage::{
 pub use transaction::{
     span_attributes, OverviewFigures, QueryCall, QueryDetailResponse, QueryStatsResponse,
     QueryTransaction, SpanColumns, SpanDetailResponse, SpanResponse, TimeBreakdownResponse,
-    TransactionDetailResponse, TransactionOverviewResponse, TransactionResponse,
-    TransactionStatsResponse, TransactionTimeseriesPoint,
+    TransactionDetailResponse, TransactionOverviewResponse, TransactionPerformanceIssue,
+    TransactionResponse, TransactionStatsResponse, TransactionTimeseriesPoint,
 };
 pub use user::{ChangePasswordRequest, CreateUserRequest, LoginRequest, User, UserRole};

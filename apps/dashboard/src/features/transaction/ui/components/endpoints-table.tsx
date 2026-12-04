@@ -69,8 +69,7 @@ export function EndpointsTable({
       <span className="text-fg-secondary tabular-nums">{spanDuration(ms)}</span>
     );
     const figure = { align: 'end' as const };
-    // The server ranks from the most down; both directions read the same.
-    const desc = { asc: t('table.most'), desc: t('table.most') };
+    const ranked = { asc: t('table.least'), desc: t('table.most') };
 
     return column.columns([
       column.accessor('transaction_name', {
@@ -118,7 +117,7 @@ export function EndpointsTable({
         meta: {
           label: t('columns.timeSpent'),
           width: 168,
-          sortLabels: desc,
+          sortLabels: ranked,
         },
       }),
       column.accessor('count', {
@@ -136,7 +135,7 @@ export function EndpointsTable({
           // Kept on a phone, with p95: how much and how slow are what an
           // endpoint is compared by.
           mobile: true,
-          sortLabels: desc,
+          sortLabels: ranked,
           ...figure,
         },
       }),
@@ -148,7 +147,7 @@ export function EndpointsTable({
         meta: {
           label: t('columns.avg'),
           width: 92,
-          sortLabels: desc,
+          sortLabels: ranked,
           ...figure,
         },
       }),
@@ -189,7 +188,7 @@ export function EndpointsTable({
         meta: {
           label: t('columns.failures'),
           width: 96,
-          sortLabels: desc,
+          sortLabels: ranked,
           ...figure,
         },
       }),

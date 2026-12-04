@@ -133,6 +133,8 @@ function Editor({
                           transactions_days: own.transactions_days,
                           logs_days: own.logs_days,
                           metrics_days: own.metrics_days,
+                          uptime_days: own.uptime_days,
+                          crons_days: own.crons_days,
                           [WINDOW_FIELD[kind]]: days,
                         })
                       }

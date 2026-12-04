@@ -120,6 +120,15 @@ jobs:
     steps:
       - *checkout
 
+      # rust-cache hashes every installed toolchain into its key, and the
+      # runner image ships its own `stable`, which changes with the image.
+      # Two images in rotation meant two keys and a cold compile on whichever
+      # one main had not saved last. Removing it keys the cache on
+      # rust-toolchain.toml alone; setup-rust-toolchain installs that next.
+      - &drop-image-rust
+        name: Remove the runner image's Rust toolchains
+        run: rustup toolchain list --quiet | xargs -r -n1 rustup toolchain uninstall
+
       # Rust from rust-toolchain.toml, the same the release images use.
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
@@ -174,6 +183,7 @@ jobs:
     steps:
       - *checkout
 
+      - *drop-image-rust
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
           cache-save-if: ${{ github.event_name == 'push' }}
@@ -185,14 +195,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=@rustrak/plugin
 
-      # `openapi` on, so `gen_openapi` is compiled here, in this profile, and
-      # the check below is a run rather than a second compile with a different
-      # feature set.
+      # `openapi` on, so `gen_openapi` is compiled here, in this profile.
       - run: pnpm run test
 
+      # The binary `cargo test` just built, run as is. `pnpm run openapi` would
+      # compile the crate again: without the test-only `test-seams` feature the
+      # self dev-dependency turns on, it is a different build, two minutes long.
       - name: Check OpenAPI spec is up to date
         run: |
-          pnpm run openapi:check || \
+          ./target/debug/gen_openapi && git diff --exit-code -- openapi.json || \
             (echo "::error::openapi.json is out of date. Run: pnpm --filter @rustrak/server openapi" && exit 1)
 
   # ── Coverage: uploaded for README badges, off the PR gate ────────────────
@@ -210,6 +221,7 @@ jobs:
       - *setup-pnpm
       - *setup-node
 
+      - *drop-image-rust
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
           cache-save-if: ${{ github.event_name == 'push' }}
@@ -271,6 +283,7 @@ jobs:
     steps:
       - *checkout
 
+      - *drop-image-rust
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
           cache-save-if: ${{ github.event_name == 'push' }}
@@ -294,6 +307,7 @@ jobs:
     steps:
       - *checkout
 
+      - *drop-image-rust
       - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
         with:
           cache-save-if: ${{ github.event_name == 'push' }}

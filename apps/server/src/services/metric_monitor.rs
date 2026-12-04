@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::metric_monitor::{
-    Comparison, MetricMonitor, MetricMonitorBreach, MetricMonitorStatus, ValidMonitor,
+    MetricMonitor, MetricMonitorBreach, MetricMonitorStatus, ThresholdComparison, ValidMonitor,
 };
 use crate::models::project::Product;
 use crate::models::trace_metric::{MetricAggregate, MetricType};
@@ -40,7 +40,7 @@ fn monitor(row: &<crate::db::Db as sqlx::Database>::Row) -> AppResult<MetricMoni
         query: row.get("query"),
         environment: row.get("environment"),
         window_minutes: row.get("window_minutes"),
-        comparison: from_str::<Comparison>(row.get("comparison"))?,
+        comparison: from_str::<ThresholdComparison>(row.get("comparison"))?,
         threshold: row.get("threshold"),
         status: from_str::<MetricMonitorStatus>(row.get("status"))?,
         last_value: row.get("last_value"),
@@ -132,6 +132,11 @@ impl MetricMonitorService {
             && before.window_minutes == input.window_minutes
             && before.comparison == input.comparison
             && before.threshold == input.threshold;
+        // The old rule's issue is resolved first: a write that fails after
+        // it leaves an issue the next run reopens, never one left open.
+        if !same_rule {
+            Self::resolve_issue(pool, project_id, id).await?;
+        }
         let updated = sqlx::query(
             "UPDATE metric_monitors SET name = $1, metric_name = $2, metric_type = $3, \
              aggregate = $4, query = $5, environment = $6, window_minutes = $7, \
@@ -165,7 +170,6 @@ impl MetricMonitorService {
             .bind(id)
             .execute(pool)
             .await?;
-            Self::resolve_issue(pool, project_id, id).await?;
         }
         Self::get(pool, project_id, id).await
     }
@@ -173,6 +177,9 @@ impl MetricMonitorService {
     /// Deletes a monitor and resolves its open issue, which nothing would
     /// ever close otherwise. Its history stays.
     pub async fn delete(pool: &DbPool, project_id: i32, id: Uuid) -> AppResult<()> {
+        // Resolved first, so a delete that fails can be retried: once the row
+        // is gone, a retry is a 404 that never reaches the issue.
+        Self::resolve_issue(pool, project_id, id).await?;
         let deleted = sqlx::query("DELETE FROM metric_monitors WHERE project_id = $1 AND id = $2")
             .bind(project_id)
             .bind(id)
@@ -182,7 +189,7 @@ impl MetricMonitorService {
         if deleted == 0 {
             return Err(AppError::NotFound(format!("Metric monitor {id}")));
         }
-        Self::resolve_issue(pool, project_id, id).await
+        Ok(())
     }
 
     /// Reads every monitor over the window that ends at `now`. Returns the
@@ -274,9 +281,11 @@ impl MetricMonitorService {
             }
             _ => false,
         };
-        sqlx::query(
+        // Only the monitor as it was read: an edit or a delete while its
+        // window was being read wins, and its result is dropped.
+        let written = sqlx::query(
             "UPDATE metric_monitors SET status = $1, last_value = $2, \
-             last_evaluated_at = $3 WHERE id = $4",
+             last_evaluated_at = $3 WHERE id = $4 AND updated_at = $5",
         )
         .bind(match status {
             MetricMonitorStatus::Ok => "ok",
@@ -285,8 +294,13 @@ impl MetricMonitorService {
         .bind(value)
         .bind(now)
         .bind(m.id)
+        .bind(m.updated_at)
         .execute(pool)
-        .await?;
+        .await?
+        .rows_affected();
+        if written == 0 {
+            return Ok(None);
+        }
 
         Ok(value.filter(|_| report).map(|value| MetricMonitorBreach {
             project_id: m.project_id,
@@ -303,7 +317,8 @@ impl MetricMonitorService {
         }))
     }
 
-    /// Whether the issue a monitor's breaches went into was resolved.
+    /// Whether the issue a monitor's breaches went into was resolved, or
+    /// never opened.
     async fn issue_resolved(pool: &DbPool, project_id: i32, monitor_id: Uuid) -> AppResult<bool> {
         let key_hash = hash_grouping_key(&MetricMonitorBreach::fingerprint(monitor_id));
         let status: Option<String> = sqlx::query_scalar(
@@ -314,7 +329,9 @@ impl MetricMonitorService {
         .bind(key_hash)
         .fetch_optional(pool)
         .await?;
-        Ok(status.as_deref() == Some("resolved"))
+        // No issue at all is one whose event was lost (a restart between
+        // saving the status and storing the event): report it again.
+        Ok(matches!(status.as_deref(), None | Some("resolved")))
     }
 
     /// Resolves the issue a monitor's breaches went into.

@@ -10,7 +10,7 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "version": "0.36.0"
+    "version": "0.37.0"
   },
   "paths": {
     "/api/0/issues/{issue_id}/": {
@@ -3018,7 +3018,7 @@
           "Alert Channels"
         ],
         "summary": "Lists the channels alerts can go through.",
-        "description": "`integrations:read` sees their credentials masked, `integrations:update` in\nfull. Holding an alert-rules permission on any project is enough for the\nrest, without them: choosing where a rule notifies takes a channel's name,\nnot its secrets.",
+        "description": "`integrations:read` sees their credentials masked, `integrations:update`\neverything but the secrets (passwords, tokens, signing secrets, header\nvalues), which no response returns. Holding an alert-rules permission on any project is enough for the\nrest, without them: choosing where a rule notifies takes a channel's name,\nnot its secrets.",
         "operationId": "alertChannels.list",
         "responses": {
           "200": {
@@ -3789,7 +3789,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Issue category: error (default) or feedback",
+            "description": "Issue category: error (default), feedback or performance",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/IssueCategory"
@@ -6120,7 +6120,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "How the agent traces are ranked; every ranking but newest is largest first.",
+              "description": "How the agent traces are ranked.",
               "enum": [
                 "newest",
                 "duration",
@@ -6129,6 +6129,15 @@
                 "tool_calls",
                 "errors"
               ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Largest or newest first (`desc`, the default), or smallest or oldest\nfirst (`asc`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder"
             }
           }
         ],
@@ -7584,7 +7593,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Issue category: error (default) or feedback",
+            "description": "Issue category: error (default), feedback or performance",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/IssueCategory"
@@ -14597,6 +14606,15 @@
                 "max"
               ]
             }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Largest first (`desc`, the default) or smallest first (`asc`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder"
+            }
           }
         ],
         "responses": {
@@ -14926,6 +14944,15 @@
                 "avg",
                 "failure_rate"
               ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Largest first (`desc`, the default) or smallest first (`asc`).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder"
             }
           },
           {
@@ -15470,6 +15497,108 @@
         ]
       }
     },
+    "/api/projects/{project_id}/transactions/{transaction_id}/performance-issues": {
+      "get": {
+        "tags": [
+          "Transactions"
+        ],
+        "summary": "Lists the N+1 queries of a transaction, with the spans they repeat and\nthe performance issue each one is grouped in, when there is one. Empty\nwhen N+1 detection is turned off.",
+        "operationId": "transactions.getPerformanceIssues",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "description": "Transaction ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transaction's N+1 queries, the slowest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/NPlusOneQuery"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "issue_id"
+                        ],
+                        "properties": {
+                          "issue_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid",
+                            "description": "The performance issue it is grouped in, once the digest has created\nit."
+                          }
+                        }
+                      }
+                    ],
+                    "description": "An N+1 query found in a transaction."
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No permission to read performance data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/api/projects/{project_id}/transactions/{transaction_id}/spans": {
       "get": {
         "tags": [
@@ -15710,6 +15839,612 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/uptime": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Lists a project's uptime monitors.",
+        "operationId": "uptime.list",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every uptime monitor of the project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UptimeMonitorResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Creates an uptime monitor in a project.",
+        "operationId": "uptime.create",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUptimeMonitor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UptimeMonitorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name, environment or config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/uptime/{monitor_id}": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Gets one uptime monitor.",
+        "operationId": "uptime.get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Uptime monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The monitor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UptimeMonitorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Updates an uptime monitor.",
+        "operationId": "uptime.update",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Uptime monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUptimeMonitor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UptimeMonitorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name, environment or config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Deletes an uptime monitor and its checks.",
+        "operationId": "uptime.delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Uptime monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted with its checks; its issues stay"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/uptime/{monitor_id}/checks": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Lists an uptime monitor's checks, newest first.",
+        "operationId": "uptime.listChecks",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Uptime monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number (1-indexed, default: 1)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "Items per page (default: 50, max: 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checks, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Offset-based paginated response wrapper",
+                  "required": [
+                    "items",
+                    "total_count",
+                    "page",
+                    "per_page",
+                    "total_pages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "One check, as the dashboard reads it: Sentry's uptime check entry.",
+                        "required": [
+                          "id",
+                          "status",
+                          "status_reason_type",
+                          "status_reason",
+                          "http_status_code",
+                          "duration_ms",
+                          "trace_id",
+                          "scheduled_at",
+                          "created_at"
+                        ],
+                        "properties": {
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "duration_ms": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "format": "int64"
+                          },
+                          "http_status_code": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "format": "int32"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "scheduled_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "status": {
+                            "$ref": "#/components/schemas/UptimeCheckStatus"
+                          },
+                          "status_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status_reason_type": {
+                            "oneOf": [
+                              {
+                                "$ref": "#/components/schemas/UptimeCheckReason",
+                                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error`, `failure` or `assertion_evaluation_error`; null on\nsuccess."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "trace_id": {
+                            "type": "string",
+                            "description": "The trace of the `sentry-trace` header the request carried."
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "per_page": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "total_count": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "total_pages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "per_page out of range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lacks the uptime permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -18491,7 +19226,7 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans and logs: a sample of its\nnewest rows per table (spans, which have no ingest time, are sampled in no\nparticular order), scaled by the row count. It is exact for a project with\nno more rows than the sample.",
+                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
                     "required": [
                       "project_id",
                       "project_name",
@@ -18500,18 +19235,31 @@
                       "spans_count",
                       "logs_count",
                       "metrics_count",
+                      "uptime_checks_count",
+                      "cron_checkins_count",
                       "source_maps_count",
                       "estimated_bytes",
                       "events_bytes",
                       "transactions_bytes",
                       "logs_bytes",
-                      "metrics_bytes"
+                      "metrics_bytes",
+                      "uptime_bytes",
+                      "crons_bytes"
                     ],
                     "properties": {
+                      "cron_checkins_count": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "crons_bytes": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Cron check-ins, estimated from their rows' columns."
+                      },
                       "estimated_bytes": {
                         "type": "integer",
                         "format": "int64",
-                        "description": "`events_bytes + transactions_bytes + logs_bytes + metrics_bytes`."
+                        "description": "`events_bytes + transactions_bytes + logs_bytes + metrics_bytes + uptime_bytes + crons_bytes`."
                       },
                       "events_bytes": {
                         "type": "integer",
@@ -18559,6 +19307,15 @@
                         "description": "Transactions with their spans."
                       },
                       "transactions_count": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "uptime_bytes": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Uptime checks, estimated from their rows' columns."
+                      },
+                      "uptime_checks_count": {
                         "type": "integer",
                         "format": "int64"
                       }
@@ -19127,6 +19884,67 @@
         ]
       }
     },
+    "/api/team/{user_id}/two-factor": {
+      "delete": {
+        "tags": [
+          "Team"
+        ],
+        "summary": "Turn off a user's two-factor sign-in, for someone who lost their\nauthenticator and recovery codes (needs `users:update`). Their sessions\nend.",
+        "operationId": "team.resetTwoFactor",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Two-factor sign-in is off for the user"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden, or the caller's own account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found, or two-factor sign-in was off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/api/telemetry/preview": {
       "get": {
         "tags": [
@@ -19226,8 +20044,8 @@
         "tags": [
           "Tokens"
         ],
-        "summary": "Create a new token (from a signed-in session only)",
-        "description": "A token cannot create tokens: a limited or expiring one could otherwise\nmint itself a way out of its limits.",
+        "summary": "Create a new token",
+        "description": "From a session, or from another token: then the new one never holds more\npermissions or projects, nor lives longer, than the token creating it, and\ninherits what it leaves out. Revoking the creating token revokes it too.",
         "operationId": "tokens.create",
         "requestBody": {
           "content": {
@@ -19251,7 +20069,7 @@
             }
           },
           "400": {
-            "description": "An expiry that is not in the future",
+            "description": "An expiry that is not in the future or later than the creating token's, a permission its resource does not support, or a token too far down a chain to create more",
             "content": {
               "application/json": {
                 "schema": {
@@ -19271,7 +20089,7 @@
             }
           },
           "403": {
-            "description": "Called with a token, missing api-tokens:create, or a permission the caller lacks",
+            "description": "Missing api-tokens:create, or a permission or project the caller lacks",
             "content": {
               "application/json": {
                 "schema": {
@@ -19515,7 +20333,7 @@
             }
           },
           "400": {
-            "description": "Unknown role, or personal permissions with no project",
+            "description": "Unknown role, personal permissions with no project, or one its resource does not support",
             "content": {
               "application/json": {
                 "schema": {
@@ -20006,7 +20824,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Authenticate user and create session",
+        "summary": "Authenticate user and create session. For an account with two-factor\nsign-in on, answers 202 and the session waits for the code.",
         "operationId": "auth.login",
         "requestBody": {
           "content": {
@@ -20025,6 +20843,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Password accepted; the account has two-factor sign-in on, so `POST /auth/login/two-factor` completes it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorChallengeResponse"
                 }
               }
             }
@@ -20051,6 +20879,60 @@
           },
           "429": {
             "description": "Ten attempts for this email in the last minute; `Retry-After` says when to try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/auth/login/two-factor": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Complete a password or SSO login with a code from the authenticator app\nor a recovery code. A recovery code works once.",
+        "operationId": "auth.completeTwoFactorLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong, reused or expired code, or no sign-in is waiting for one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Five wrong codes for this account in the last fifteen minutes; `Retry-After` says when to try again",
             "content": {
               "application/json": {
                 "schema": {
@@ -20223,6 +21105,339 @@
         ]
       }
     },
+    "/auth/me/two-factor": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Whether the current user has two-factor sign-in on.",
+        "operationId": "auth.getTwoFactor",
+        "responses": {
+          "200": {
+            "description": "Two-factor state of the current user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
+    "/auth/me/two-factor/disable": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Turn the current user's two-factor sign-in off.",
+        "operationId": "auth.disableTwoFactor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Two-factor sign-in is off"
+          },
+          "400": {
+            "description": "Wrong password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Two-factor sign-in was already off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many password attempts for this account; `Retry-After` says when to try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
+    "/auth/me/two-factor/enable": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Turn two-factor sign-in on with a code from the secret of the setup.\nEvery other session of the user ends.",
+        "operationId": "auth.enableTwoFactor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorEnableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Two-factor sign-in is on and every other session ended; the recovery codes are shown this once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No setup is in progress in this session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Two-factor sign-in is already on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
+    "/auth/me/two-factor/recovery-codes": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Replace the current user's recovery codes.",
+        "operationId": "auth.regenerateRecoveryCodes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "New recovery codes; the old ones stop working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Two-factor sign-in is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many password attempts for this account; `Retry-After` says when to try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
+    "/auth/me/two-factor/setup": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Start turning two-factor sign-in on: a new secret for the authenticator\napp, kept in this session until `POST /auth/me/two-factor/enable` confirms\na code from it.",
+        "operationId": "auth.setupTwoFactor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A new secret, not active until a code confirms it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorSetupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Two-factor sign-in is already on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many password attempts for this account; `Retry-After` says when to try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session_cookie": []
+          }
+        ]
+      }
+    },
     "/auth/sso/callback": {
       "get": {
         "tags": [
@@ -20276,8 +21491,18 @@
               }
             }
           },
+          "202": {
+            "description": "The account has two-factor sign-in on, so `POST /auth/login/two-factor` completes it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorChallengeResponse"
+                }
+              }
+            }
+          },
           "302": {
-            "description": "Browser redirect to the dashboard, the login page, or the account-link page"
+            "description": "Browser redirect to the dashboard, the login page (its two-factor step included), or the account-link page"
           },
           "401": {
             "description": "Invalid or expired callback",
@@ -20386,7 +21611,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Link the pending SSO identity to its account once the account's password\nis given, and sign in. A wrong password keeps the link pending for a retry.",
+        "summary": "Link the pending SSO identity to its account once the account's password\nis given, and sign in. A wrong password keeps the link pending for a retry.\nAn account with two-factor sign-in also needs its code.",
         "operationId": "auth.confirmSsoLink",
         "requestBody": {
           "content": {
@@ -20409,8 +21634,18 @@
               }
             }
           },
+          "202": {
+            "description": "Password accepted; the account has two-factor sign-in on, so send it again with `code`. Nothing is linked yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorChallengeResponse"
+                }
+              }
+            }
+          },
           "401": {
-            "description": "Wrong password",
+            "description": "Wrong password or code",
             "content": {
               "application/json": {
                 "schema": {
@@ -20431,6 +21666,16 @@
           },
           "409": {
             "description": "The identity belongs to another account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Five wrong codes for this account in the last fifteen minutes; `Retry-After` says when to try again",
             "content": {
               "application/json": {
                 "schema": {
@@ -21333,6 +22578,163 @@
           }
         }
       },
+      "Assertion": {
+        "type": "object",
+        "required": [
+          "root"
+        ],
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/AssertionOp"
+          }
+        }
+      },
+      "AssertionOp": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "children",
+              "op"
+            ],
+            "properties": {
+              "children": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AssertionOp"
+                }
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "and"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "children",
+              "op"
+            ],
+            "properties": {
+              "children": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AssertionOp"
+                }
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "or"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "operand",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "not"
+                ]
+              },
+              "operand": {
+                "$ref": "#/components/schemas/AssertionOp"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The response's status code compared with `value`.",
+            "required": [
+              "value",
+              "operator",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "status_code_check"
+                ]
+              },
+              "operator": {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              "value": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`value` is an RFC 9535 JSONPath query on the body. Every value it\nselects must pass `operator` against `operand`; none selected fails.",
+            "required": [
+              "value",
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "json_path"
+                ]
+              },
+              "operand": {
+                "$ref": "#/components/schemas/JsonPathOperand"
+              },
+              "operator": {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Passes when one header's name and value both pass.",
+            "required": [
+              "key_op",
+              "key_operand",
+              "value_op",
+              "value_operand",
+              "op"
+            ],
+            "properties": {
+              "key_op": {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              "key_operand": {
+                "$ref": "#/components/schemas/HeaderOperand"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "header_check"
+                ]
+              },
+              "value_op": {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              "value_operand": {
+                "$ref": "#/components/schemas/HeaderOperand"
+              }
+            }
+          }
+        ],
+        "description": "One node of the tree."
+      },
       "AssignmentInput": {
         "type": "object",
         "required": [
@@ -21487,7 +22889,8 @@
           "permissions",
           "plugin_permissions",
           "project_ids",
-          "expires_at"
+          "expires_at",
+          "parent_token_id"
         ],
         "properties": {
           "created_at": {
@@ -21517,6 +22920,14 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "parent_token_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The token that created it: revoking that one revokes this one too.\n`null`: created from a session."
           },
           "permissions": {
             "type": [
@@ -22019,9 +23430,15 @@
           "metrics",
           "issues_removed",
           "source_maps",
-          "plugin_rows"
+          "plugin_rows",
+          "uptime_checks",
+          "cron_checkins"
         ],
         "properties": {
+          "cron_checkins": {
+            "type": "integer",
+            "format": "int64"
+          },
           "events": {
             "type": "integer",
             "format": "int64"
@@ -22036,7 +23453,8 @@
           },
           "metrics": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Missing in results saved before metrics existed."
           },
           "plugin_rows": {
             "type": "integer",
@@ -22053,6 +23471,10 @@
             "format": "int64"
           },
           "transactions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uptime_checks": {
             "type": "integer",
             "format": "int64"
           }
@@ -22081,6 +23503,13 @@
           "older_than_days"
         ],
         "properties": {
+          "include_crons": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to purge cron check-ins. Left out, it follows the other flags\nas `include_uptime` does."
+          },
           "include_events": {
             "type": "boolean",
             "description": "Whether to purge error events (and the issues they empty). Defaults to\n`true` so an older client that omits it keeps the \"delete everything\"\nbehaviour."
@@ -22090,12 +23519,22 @@
             "description": "Whether to purge logs. Defaults to `true`."
           },
           "include_metrics": {
-            "type": "boolean",
-            "description": "Whether to purge application metrics. Defaults to `true`."
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to purge application metrics. Left out, it follows the other\nflags as `include_uptime` does."
           },
           "include_transactions": {
             "type": "boolean",
             "description": "Whether to purge transactions (and their cascaded spans). Defaults to `true`."
+          },
+          "include_uptime": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to purge uptime checks. Left out, it follows the other flags:\n`true` only when none of them leaves a kind out, so a cleanup scoped\nby a client from before this kind never reaches it."
           },
           "older_than_days": {
             "type": "integer",
@@ -22402,11 +23841,91 @@
         }
       },
       "Comparison": {
-        "type": "string",
-        "description": "Which side of the threshold is the problem.",
-        "enum": [
-          "above",
-          "below"
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "always"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "never"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "less_than"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "greater_than"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "equals"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmp"
+            ],
+            "properties": {
+              "cmp": {
+                "type": "string",
+                "enum": [
+                  "not_equal"
+                ]
+              }
+            }
+          }
         ]
       },
       "ConfigurePlugin": {
@@ -22429,12 +23948,31 @@
           }
         }
       },
+      "ConfirmPasswordRequest": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The signed-in user's current password."
+          }
+        }
+      },
       "ConfirmSsoLinkRequest": {
         "type": "object",
         "required": [
           "password"
         ],
         "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The code from the authenticator app, or a recovery code, for an\naccount with two-factor sign-in on. Without it such an account gets\n202 and nothing is linked."
+          },
           "password": {
             "type": "string"
           }
@@ -22909,6 +24447,29 @@
           "visibility": {
             "$ref": "#/components/schemas/ViewVisibility",
             "description": "`owner` (default) or `project`."
+          }
+        }
+      },
+      "CreateUptimeMonitor": {
+        "type": "object",
+        "description": "Body of `POST /api/projects/{project_id}/uptime`.",
+        "required": [
+          "name",
+          "config"
+        ],
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/UptimeConfigInput"
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The environment of the issues it opens; `production` when left out."
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -23603,6 +25164,17 @@
           }
         }
       },
+      "GlobPattern": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        }
+      },
       "Grouping": {
         "type": "object",
         "description": "Grouping model - maps a grouping key to an issue",
@@ -23638,6 +25210,60 @@
             "format": "int32"
           }
         }
+      },
+      "HeaderOperand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "header_op"
+            ],
+            "properties": {
+              "header_op": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "value",
+              "header_op"
+            ],
+            "properties": {
+              "header_op": {
+                "type": "string",
+                "enum": [
+                  "literal"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "pattern",
+              "header_op"
+            ],
+            "properties": {
+              "header_op": {
+                "type": "string",
+                "enum": [
+                  "glob"
+                ]
+              },
+              "pattern": {
+                "$ref": "#/components/schemas/GlobPattern"
+              }
+            }
+          }
+        ]
       },
       "HistoryTable": {
         "type": "object",
@@ -23790,7 +25416,8 @@
         "description": "Which kind of issue a list shows. Feedback is kept out of the default\nlist, as Sentry's `FeedbackGroup` is (`in_default_search=False`).",
         "enum": [
           "error",
-          "feedback"
+          "feedback",
+          "performance"
         ]
       },
       "IssueFilter": {
@@ -24199,6 +25826,60 @@
           }
         }
       },
+      "JsonPathOperand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "jsonpath_op"
+            ],
+            "properties": {
+              "jsonpath_op": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "value",
+              "jsonpath_op"
+            ],
+            "properties": {
+              "jsonpath_op": {
+                "type": "string",
+                "enum": [
+                  "literal"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "pattern",
+              "jsonpath_op"
+            ],
+            "properties": {
+              "jsonpath_op": {
+                "type": "string",
+                "enum": [
+                  "glob"
+                ]
+              },
+              "pattern": {
+                "$ref": "#/components/schemas/GlobPattern"
+              }
+            }
+          }
+        ]
+      },
       "KindAge": {
         "type": "object",
         "description": "How long ago a kind of data arrived: rows per age bucket, and the oldest.",
@@ -24563,7 +26244,7 @@
               ],
               "format": "double"
             },
-            "description": "One value per requested aggregate, in their order."
+            "description": "One value per distinct aggregate requested, in the order each was\nfirst asked for: a repeat is read once."
           }
         }
       },
@@ -24631,7 +26312,7 @@
             "$ref": "#/components/schemas/MetricAggregate"
           },
           "comparison": {
-            "$ref": "#/components/schemas/Comparison"
+            "$ref": "#/components/schemas/ThresholdComparison"
           },
           "created_at": {
             "type": "string",
@@ -24660,7 +26341,7 @@
               "null"
             ],
             "format": "double",
-            "description": "The aggregate at the last evaluation; null before the first, and for\na window that held nothing to aggregate."
+            "description": "The aggregate at the last evaluation; null before the first. A window\nwith no samples reads 0 for a sum, a count or a rate, and null for\nthe rest (min, max, avg, percentiles)."
           },
           "metric_name": {
             "type": "string"
@@ -24724,7 +26405,7 @@
             "description": "One the metric type offers, as in the metrics timeseries."
           },
           "comparison": {
-            "$ref": "#/components/schemas/Comparison",
+            "$ref": "#/components/schemas/ThresholdComparison",
             "description": "`above` or `below`."
           },
           "environment": {
@@ -25439,6 +27120,70 @@
           }
         }
       },
+      "NPlusOneQuery": {
+        "type": "object",
+        "description": "One N+1 found in a transaction. A query repeated in several places of\nthe same transaction is one problem: its spans and times add up.",
+        "required": [
+          "query",
+          "op",
+          "pattern",
+          "parent_span_id",
+          "parent_span",
+          "cause_span_ids",
+          "offender_span_ids",
+          "repeats",
+          "duration_ms"
+        ],
+        "properties": {
+          "cause_span_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The query that came before the repeats (a plain N+1), or the loop's\nqueries (a cycle), as Sentry's `cause_span_ids`."
+          },
+          "duration_ms": {
+            "type": "number",
+            "format": "double",
+            "description": "Time taken by the repeated spans, overlaps within a run counted once\nand the runs of one query added up, to the tenth of a millisecond."
+          },
+          "offender_span_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The repeated spans."
+          },
+          "op": {
+            "type": "string",
+            "description": "The repeated query's op, `db.sql.active_record` say."
+          },
+          "parent_span": {
+            "type": "string",
+            "description": "That span as Sentry shows it, `op - description`."
+          },
+          "parent_span_id": {
+            "type": "string",
+            "description": "The span the queries run under."
+          },
+          "pattern": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every query shape of the loop, in order: one for a plain N+1."
+          },
+          "query": {
+            "type": "string",
+            "description": "The repeated query's shape. A cycle's is the smallest shape among its\nqueries, so a loop is named the same whichever record it was caught at."
+          },
+          "repeats": {
+            "type": "integer",
+            "description": "How many times the query (or the loop) ran.",
+            "minimum": 0
+          }
+        }
+      },
       "OAuthGrant": {
         "type": "object",
         "description": "A connected client, as its user sees it.",
@@ -25799,6 +27544,8 @@
           "readme",
           "database",
           "permissions",
+          "network",
+          "networkSettings",
           "allProjects",
           "projects",
           "ui",
@@ -25850,6 +27597,20 @@
           },
           "name": {
             "type": "string"
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The hosts it may call (`*.domain` and `*` included); none, no network."
+          },
+          "networkSettings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its settings where the admin adds hosts it may call."
           },
           "permissions": {
             "type": "array",
@@ -26022,9 +27783,15 @@
           "events",
           "transactions",
           "logs",
-          "metrics"
+          "metrics",
+          "uptime",
+          "crons"
         ],
         "properties": {
+          "crons": {
+            "$ref": "#/components/schemas/KindAge",
+            "description": "Cron check-ins."
+          },
           "events": {
             "$ref": "#/components/schemas/KindAge"
           },
@@ -26041,6 +27808,9 @@
           "transactions": {
             "$ref": "#/components/schemas/KindAge",
             "description": "Transactions; their spans are as old."
+          },
+          "uptime": {
+            "$ref": "#/components/schemas/KindAge"
           }
         }
       },
@@ -26354,9 +28124,19 @@
           "events_days",
           "transactions_days",
           "logs_days",
-          "metrics_days"
+          "metrics_days",
+          "uptime_days",
+          "crons_days"
         ],
         "properties": {
+          "crons_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Left out by clients from before cron retention: kept forever."
+          },
           "events_days": {
             "type": [
               "integer",
@@ -26389,6 +28169,14 @@
               "null"
             ],
             "format": "int64"
+          },
+          "uptime_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Left out by clients from before uptime monitors: kept forever."
           }
         }
       },
@@ -26436,7 +28224,7 @@
       },
       "ProjectStorage": {
         "type": "object",
-        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans and logs: a sample of its\nnewest rows per table (spans, which have no ingest time, are sampled in no\nparticular order), scaled by the row count. It is exact for a project with\nno more rows than the sample.",
+        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
         "required": [
           "project_id",
           "project_name",
@@ -26445,18 +28233,31 @@
           "spans_count",
           "logs_count",
           "metrics_count",
+          "uptime_checks_count",
+          "cron_checkins_count",
           "source_maps_count",
           "estimated_bytes",
           "events_bytes",
           "transactions_bytes",
           "logs_bytes",
-          "metrics_bytes"
+          "metrics_bytes",
+          "uptime_bytes",
+          "crons_bytes"
         ],
         "properties": {
+          "cron_checkins_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "crons_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cron check-ins, estimated from their rows' columns."
+          },
           "estimated_bytes": {
             "type": "integer",
             "format": "int64",
-            "description": "`events_bytes + transactions_bytes + logs_bytes + metrics_bytes`."
+            "description": "`events_bytes + transactions_bytes + logs_bytes + metrics_bytes + uptime_bytes + crons_bytes`."
           },
           "events_bytes": {
             "type": "integer",
@@ -26504,6 +28305,15 @@
             "description": "Transactions with their spans."
           },
           "transactions_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uptime_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Uptime checks, estimated from their rows' columns."
+          },
+          "uptime_checks_count": {
             "type": "integer",
             "format": "int64"
           }
@@ -26767,6 +28577,21 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "RecoveryCodesResponse": {
+        "type": "object",
+        "required": [
+          "recovery_codes"
+        ],
+        "properties": {
+          "recovery_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Shown this once: only their hashes are kept."
           }
         }
       },
@@ -27172,6 +28997,7 @@
           "source-maps",
           "alert-rules",
           "monitors",
+          "uptime",
           "project",
           "client-keys",
           "project-members",
@@ -27268,10 +29094,12 @@
           "defaults": {
             "$ref": "#/components/schemas/RetentionWindows",
             "default": {
+              "crons_days": null,
               "events_days": null,
               "logs_days": null,
               "metrics_days": null,
-              "transactions_days": null
+              "transactions_days": null,
+              "uptime_days": null
             }
           },
           "frequency": {
@@ -27323,9 +29151,19 @@
           "events_days",
           "transactions_days",
           "logs_days",
-          "metrics_days"
+          "metrics_days",
+          "uptime_days",
+          "crons_days"
         ],
         "properties": {
+          "crons_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "default": null
+          },
           "events_days": {
             "type": [
               "integer",
@@ -27358,6 +29196,14 @@
             ],
             "format": "int64",
             "description": "Transactions with their spans.",
+            "default": null
+          },
+          "uptime_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
             "default": null
           }
         }
@@ -28824,9 +30670,15 @@
           "spans_count",
           "logs_count",
           "metrics_count",
+          "uptime_checks_count",
+          "cron_checkins_count",
           "source_maps"
         ],
         "properties": {
+          "cron_checkins_count": {
+            "type": "integer",
+            "format": "int64"
+          },
           "events_count": {
             "type": "integer",
             "format": "int64"
@@ -28853,6 +30705,10 @@
             "description": "Whole-database size in bytes (best-effort, backend-reported)."
           },
           "transactions_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uptime_checks_count": {
             "type": "integer",
             "format": "int64"
           }
@@ -28943,7 +30799,8 @@
           "is_active",
           "is_primary",
           "created_at",
-          "last_login"
+          "last_login",
+          "two_factor_enabled"
         ],
         "properties": {
           "created_at": {
@@ -28973,6 +30830,10 @@
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
+          },
+          "two_factor_enabled": {
+            "type": "boolean",
+            "description": "Whether the user signs in with a second factor."
           }
         }
       },
@@ -29043,6 +30904,14 @@
             ]
           }
         }
+      },
+      "ThresholdComparison": {
+        "type": "string",
+        "description": "Which side of the threshold is the problem.",
+        "enum": [
+          "above",
+          "below"
+        ]
       },
       "TimeBreakdownResponse": {
         "type": "object",
@@ -29122,7 +30991,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "Error events sent in the trace."
+            "description": "Error events sent in the trace, of those stored since trace ids were\nindexed: older ones are not counted."
           },
           "logs": {
             "type": [
@@ -29145,7 +31014,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "Stored spans, a transaction's own root span aside."
+            "description": "Stored spans. A transaction's own root span is one only when it is\nan AI agent's root, which is stored as a span too."
           }
         }
       },
@@ -29238,6 +31107,30 @@
             "description": "Every bucket of the window, oldest first."
           }
         }
+      },
+      "TransactionPerformanceIssue": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NPlusOneQuery"
+          },
+          {
+            "type": "object",
+            "required": [
+              "issue_id"
+            ],
+            "properties": {
+              "issue_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "The performance issue it is grouped in, once the digest has created\nit."
+              }
+            }
+          }
+        ],
+        "description": "An N+1 query found in a transaction."
       },
       "TransactionResponse": {
         "type": "object",
@@ -29406,6 +31299,86 @@
           "p95_ms": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "TwoFactorChallengeResponse": {
+        "type": "object",
+        "description": "The answer to a correct password for an account with two-factor sign-in.",
+        "required": [
+          "two_factor_required"
+        ],
+        "properties": {
+          "two_factor_required": {
+            "type": "boolean",
+            "description": "Always true. After a password or SSO login, the code from the\nauthenticator app, or a recovery code, goes to\n`POST /auth/login/two-factor`; after `POST /auth/sso/link`, send the\npassword again with the code to that same endpoint."
+          }
+        }
+      },
+      "TwoFactorCodeRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six digits from the authenticator app, or a recovery code."
+          }
+        }
+      },
+      "TwoFactorEnableRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six digits from the authenticator app, from the secret of the setup."
+          }
+        }
+      },
+      "TwoFactorSetupResponse": {
+        "type": "object",
+        "required": [
+          "secret",
+          "otpauth_uri"
+        ],
+        "properties": {
+          "otpauth_uri": {
+            "type": "string",
+            "description": "The `otpauth://` URI to show as a QR code."
+          },
+          "secret": {
+            "type": "string",
+            "description": "The base32 secret, for typing into an app that cannot scan."
+          }
+        }
+      },
+      "TwoFactorStatusResponse": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "enabled_at",
+          "recovery_codes_remaining"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "enabled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was turned on, or `null` while it is off."
+          },
+          "recovery_codes_remaining": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Recovery codes not used yet; 0 while it is off."
           }
         }
       },
@@ -29767,7 +31740,7 @@
               "object",
               "null"
             ],
-            "description": "The same filters an alert rule takes: `min_level`, `environments`,\n`min_events`."
+            "description": "The same filters an alert rule takes: `min_level`, `environments`,\n`min_events`, `issue_type`."
           },
           "auto_create_issues": {
             "type": [
@@ -29857,6 +31830,44 @@
           }
         }
       },
+      "UpdateUptimeMonitor": {
+        "type": "object",
+        "description": "Body of `PUT /api/projects/{project_id}/uptime/{id}`. Fields left out keep\ntheir value, including each field of `config`.",
+        "properties": {
+          "config": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UptimeConfigInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UptimeMonitorStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "UpdateUserRole": {
         "type": "object",
         "description": "Request body for changing a user's global role.",
@@ -29868,6 +31879,360 @@
             "$ref": "#/components/schemas/UserRole"
           }
         }
+      },
+      "UptimeCheckReason": {
+        "type": "string",
+        "description": "Why a check failed, Sentry's `CheckStatusReasonType`.",
+        "enum": [
+          "timeout",
+          "dns_error",
+          "tls_error",
+          "connection_error",
+          "redirect_error",
+          "failure",
+          "assertion_evaluation_error"
+        ]
+      },
+      "UptimeCheckResponse": {
+        "type": "object",
+        "description": "One check, as the dashboard reads it: Sentry's uptime check entry.",
+        "required": [
+          "id",
+          "status",
+          "status_reason_type",
+          "status_reason",
+          "http_status_code",
+          "duration_ms",
+          "trace_id",
+          "scheduled_at",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "http_status_code": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduled_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UptimeCheckStatus"
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status_reason_type": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UptimeCheckReason",
+                "description": "`timeout`, `dns_error`, `tls_error`, `connection_error`,\n`redirect_error`, `failure` or `assertion_evaluation_error`; null on\nsuccess."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trace_id": {
+            "type": "string",
+            "description": "The trace of the `sentry-trace` header the request carried."
+          }
+        }
+      },
+      "UptimeCheckStatus": {
+        "type": "string",
+        "description": "The result of a check, as `UptimeCheckResponse.status` holds it.",
+        "enum": [
+          "success",
+          "failure"
+        ]
+      },
+      "UptimeConfig": {
+        "type": "object",
+        "description": "A validated uptime check, every default filled in.",
+        "required": [
+          "url",
+          "method",
+          "headers",
+          "body",
+          "interval_seconds",
+          "timeout_ms",
+          "downtime_threshold",
+          "recovery_threshold",
+          "trace_sampling",
+          "assertion"
+        ],
+        "properties": {
+          "assertion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Assertion",
+                "description": "What the response must pass, Sentry's; `null` checks for a 2xx."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downtime_threshold": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Consecutive failed checks before the monitor is down.",
+            "minimum": 0
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "`[name, value]` pairs, sent as given. Every response shows the values\nas `****`."
+          },
+          "interval_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "One of 60, 300, 600, 1200, 1800 or 3600.",
+            "minimum": 0
+          },
+          "method": {
+            "$ref": "#/components/schemas/UptimeMethod"
+          },
+          "recovery_threshold": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Consecutive successful checks before it is up again.",
+            "minimum": 0
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "trace_sampling": {
+            "type": "boolean",
+            "description": "Sends the request's `sentry-trace` header as sampled."
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "UptimeConfigInput": {
+        "type": "object",
+        "description": "An uptime check as the dashboard sends it: every field optional.",
+        "properties": {
+          "assertion": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Assertion",
+                "description": "What the response must pass, in Sentry's shape: `{\"root\": op}`, an\nop being `and`/`or` (`children`), `not` (`operand`),\n`status_code_check`, `json_path` or `header_check`. With one, a non-2xx\nanswer passes if the assertion does. Absent keeps it; `null` removes\nit, back to checking for a 2xx."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downtime_threshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 720,
+            "minimum": 1
+          },
+          "headers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Extra request headers as `[name, value]` pairs. A value sent back as\n`****` keeps the stored one, unless the URL moved to another scheme,\nhost or port or the number of headers of that name changed: then the\nvalues must be sent again. `host`, `content-length`,\n`transfer-encoding` and `sentry-trace` are refused."
+          },
+          "interval_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Seconds between checks: 60, 300, 600, 1200, 1800 or 3600.",
+            "minimum": 0
+          },
+          "method": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UptimeMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery_threshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 720,
+            "minimum": 1
+          },
+          "timeout_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 60000,
+            "minimum": 1000
+          },
+          "trace_sampling": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UptimeMethod": {
+        "type": "string",
+        "description": "Sentry's `SupportedHTTPMethods`.",
+        "enum": [
+          "GET",
+          "POST",
+          "HEAD",
+          "PUT",
+          "DELETE",
+          "PATCH",
+          "OPTIONS"
+        ]
+      },
+      "UptimeMonitorResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "environment",
+          "status",
+          "uptime_status",
+          "config",
+          "next_check_at",
+          "last_checked_at",
+          "created_at"
+        ],
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/UptimeConfig"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "next_check_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UptimeMonitorStatus"
+          },
+          "uptime_status": {
+            "$ref": "#/components/schemas/UptimeStatus"
+          }
+        }
+      },
+      "UptimeMonitorStatus": {
+        "type": "string",
+        "description": "Whether a monitor runs its checks.",
+        "enum": [
+          "active",
+          "disabled"
+        ]
+      },
+      "UptimeStatus": {
+        "type": "string",
+        "description": "Whether the URL is up: Sentry's `UptimeStatus`. It turns `Failed` after\n`downtime_threshold` failed checks in a row and back to `Ok` only after\n`recovery_threshold` successful ones, so a monitor recovering stays\n`Failed` until then. It is the monitor's health, not the state of its\nissue, which can be resolved by hand while it is down.",
+        "enum": [
+          "ok",
+          "failed"
+        ]
       },
       "UserAccess": {
         "type": "object",

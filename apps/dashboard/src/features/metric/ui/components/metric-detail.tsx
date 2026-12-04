@@ -490,30 +490,46 @@ function TraceSummary({
       </Text>
     );
   }
+  // Its own height while it loads: "in this trace" with nothing after it
+  // would read as a trace that holds nothing.
+  if (summary.isPending) return <p className="min-h-5" />;
   const counts = summary.data;
-  const parts: ReactNode[] = counts
-    ? [
-        counts.errors !== null && t('detail.errors', { count: counts.errors }),
-        counts.logs !== null && (
-          <Link
-            key="logs"
-            href={`/projects/${projectId}/logs?trace=${encodeURIComponent(traceId)}`}
-            className="text-fg-secondary underline-offset-2 hover:text-fg hover:underline"
-          >
-            {t('detail.logs', { count: counts.logs })}
-          </Link>
-        ),
-        counts.spans !== null && t('detail.spans', { count: counts.spans }),
-        counts.metrics !== null &&
-          t('detail.metrics', { count: counts.metrics }),
-      ].filter(Boolean)
+  const parts: [string, ReactNode][] = counts
+    ? (
+        [
+          [
+            'errors',
+            counts.errors !== null &&
+              t('detail.errors', { count: counts.errors }),
+          ],
+          [
+            'logs',
+            counts.logs !== null && (
+              <Link
+                href={`/projects/${projectId}/logs?trace=${encodeURIComponent(traceId)}`}
+                className="text-fg-secondary underline-offset-2 hover:text-fg hover:underline"
+              >
+                {t('detail.logs', { count: counts.logs })}
+              </Link>
+            ),
+          ],
+          [
+            'spans',
+            counts.spans !== null && t('detail.spans', { count: counts.spans }),
+          ],
+          [
+            'metrics',
+            counts.metrics !== null &&
+              t('detail.metrics', { count: counts.metrics }),
+          ],
+        ] satisfies [string, ReactNode][]
+      ).filter(([, part]) => Boolean(part))
     : [];
   return (
     <p className="flex min-h-5 flex-wrap items-center gap-x-2 text-fg-subtle text-meta">
       <span>{t('detail.inTrace')}</span>
-      {parts.map((part, index) => (
-        // Positional: the parts never reorder.
-        <Fragment key={index}>
+      {parts.map(([key, part], index) => (
+        <Fragment key={key}>
           {index > 0 ? <span aria-hidden="true">·</span> : null}
           <span className="text-fg-secondary">{part}</span>
         </Fragment>

@@ -32,12 +32,12 @@ pub fn resolution(window_minutes: i64) -> chrono::Duration {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "lowercase")]
-pub enum Comparison {
+pub enum ThresholdComparison {
     Above,
     Below,
 }
 
-impl Comparison {
+impl ThresholdComparison {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Above => "above",
@@ -83,11 +83,12 @@ pub struct MetricMonitor {
     #[cfg_attr(feature = "openapi", schema(required))]
     pub environment: Option<String>,
     pub window_minutes: i64,
-    pub comparison: Comparison,
+    pub comparison: ThresholdComparison,
     pub threshold: f64,
     pub status: MetricMonitorStatus,
-    /// The aggregate at the last evaluation; null before the first, and for
-    /// a window that held nothing to aggregate.
+    /// The aggregate at the last evaluation; null before the first. A window
+    /// with no samples reads 0 for a sum, a count or a rate, and null for
+    /// the rest (min, max, avg, percentiles).
     #[cfg_attr(feature = "openapi", schema(required))]
     pub last_value: Option<f64>,
     #[cfg_attr(feature = "openapi", schema(required))]
@@ -121,7 +122,7 @@ pub struct MetricMonitorInput {
     /// 5, 10, 15, 30, 60, 120, 180, 240, 360, 720 or 1440.
     pub window_minutes: i64,
     /// `above` or `below`.
-    #[cfg_attr(feature = "openapi", schema(value_type = Comparison))]
+    #[cfg_attr(feature = "openapi", schema(value_type = ThresholdComparison))]
     pub comparison: String,
     pub threshold: f64,
 }
@@ -137,7 +138,7 @@ pub struct ValidMonitor {
     pub query: Option<String>,
     pub environment: Option<String>,
     pub window_minutes: i64,
-    pub comparison: Comparison,
+    pub comparison: ThresholdComparison,
     pub threshold: f64,
 }
 
@@ -172,7 +173,7 @@ impl MetricMonitorInput {
                 format!("the window is one of {WINDOWS:?} minutes"),
             ));
         }
-        let comparison: Comparison = serde_json::from_value(serde_json::Value::from(
+        let comparison: ThresholdComparison = serde_json::from_value(serde_json::Value::from(
             self.comparison.as_str(),
         ))
         .map_err(|_| invalid("comparison", "the comparison is `above` or `below`".into()))?;
@@ -209,7 +210,7 @@ pub struct MetricMonitorBreach {
     pub aggregate: MetricAggregate,
     pub metric_name: String,
     pub value: f64,
-    pub comparison: Comparison,
+    pub comparison: ThresholdComparison,
     pub threshold: f64,
     pub window_minutes: i64,
     pub environment: Option<String>,
@@ -286,7 +287,7 @@ mod tests {
             aggregate: MetricAggregate::P95,
             metric_name: "checkout.duration".into(),
             value: 812.4123,
-            comparison: Comparison::Above,
+            comparison: ThresholdComparison::Above,
             threshold: 500.0,
             window_minutes: 5,
             environment: None,
@@ -320,9 +321,9 @@ mod tests {
 
     #[test]
     fn a_threshold_is_crossed_strictly() {
-        assert!(Comparison::Above.breached(5.1, 5.0));
-        assert!(!Comparison::Above.breached(5.0, 5.0));
-        assert!(Comparison::Below.breached(4.9, 5.0));
-        assert!(!Comparison::Below.breached(5.0, 5.0));
+        assert!(ThresholdComparison::Above.breached(5.1, 5.0));
+        assert!(!ThresholdComparison::Above.breached(5.0, 5.0));
+        assert!(ThresholdComparison::Below.breached(4.9, 5.0));
+        assert!(!ThresholdComparison::Below.breached(5.0, 5.0));
     }
 }

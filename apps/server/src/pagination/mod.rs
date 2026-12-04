@@ -229,6 +229,8 @@ pub enum IssueCategory {
     Error,
     /// User feedback, one issue per submission
     Feedback,
+    /// Performance issues found in transactions: N+1 queries
+    Performance,
 }
 
 impl IssueCategory {
@@ -237,6 +239,7 @@ impl IssueCategory {
         match self {
             Self::Error => "error",
             Self::Feedback => "feedback",
+            Self::Performance => "performance",
         }
     }
 }

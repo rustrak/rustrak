@@ -1,6 +1,6 @@
 {
   "name": "@rustrak/ui",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "description": "Rustrak's design system: the dashboard's components and tokens, for plugin interfaces too",
   "license": "MIT",
   "repository": {
@@ -45,33 +45,33 @@
     "@hugeicons/react": "1.1.10",
     "@tanstack/react-table": "9.3.1",
     "clsx": "2.1.1",
-    "recharts": "3.11.0",
+    "recharts": "3.11.3",
     "tailwind-merge": "3.7.1",
-    "tailwind-variants": "4.0.2"
+    "tailwind-variants": "4.1.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@storybook/addon-a11y": "10.6.8",
-    "@storybook/addon-docs": "10.6.8",
-    "@storybook/addon-themes": "10.6.8",
-    "@storybook/addon-vitest": "10.6.8",
-    "@storybook/react-vite": "10.6.8",
+    "@storybook/addon-a11y": "10.6.9",
+    "@storybook/addon-docs": "10.6.9",
+    "@storybook/addon-themes": "10.6.9",
+    "@storybook/addon-vitest": "10.6.9",
+    "@storybook/react-vite": "10.6.9",
     "@tailwindcss/vite": "4.3.5",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitest/browser": "5.1.1",
-    "@vitest/browser-playwright": "5.1.1",
+    "@vitest/browser": "5.1.2",
+    "@vitest/browser-playwright": "5.1.2",
     "playwright": "1.65.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "storybook": "10.6.8",
+    "storybook": "10.6.9",
     "tailwindcss": "4.3.5",
     "tsdown": "0.23.7",
     "typescript": "6.0.3",
-    "vite": "8.3.8",
-    "vitest": "5.1.1"
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   }
 }

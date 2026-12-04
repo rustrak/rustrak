@@ -1,8 +1,8 @@
 import type {
-  Comparison,
   MetricAggregate,
   MetricMonitor,
   MetricMonitorInput,
+  ThresholdComparison,
 } from '@rustrak/client';
 import { z } from 'zod';
 import type { Translate } from '@/shared/lib/error-copy';
@@ -20,7 +20,7 @@ export const WINDOWS = [
   5, 10, 15, 30, 60, 120, 180, 240, 360, 720, 1440,
 ] as const;
 
-export const COMPARISONS: readonly Comparison[] = ['above', 'below'];
+export const COMPARISONS: readonly ThresholdComparison[] = ['above', 'below'];
 
 /** What the monitor form collects: the metric query, then the rule. */
 export function metricMonitorSchema(t: Translate) {

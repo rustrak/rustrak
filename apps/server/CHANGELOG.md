@@ -1,5 +1,17 @@
 # @rustrak/server
 
+## 0.37.0
+
+### Minor Changes
+
+- [`283cbfa`](https://github.com/rustrak/rustrak/commit/283cbfae2ff143ecceac3f059dab696974c50577) Thanks [@AbianS](https://github.com/AbianS)! - Uptime monitoring: Rustrak requests a URL on an interval, opens an issue after consecutive failures and resolves it on recovery, with dashboard pages, MCP tools and an `uptime` RBAC resource. Uptime checks and cron check-ins are their own storage kinds, and cron check-ins no longer have a fixed 90-day purge. Plugins gain scheduled tasks, background jobs and outbound HTTP to declared hosts. An API token can create narrower tokens, revoked with it. Unsupported permission pairs return a 400 naming the pair. Performance, queries and agent traces sort both ways (@Florian95). Streamed query spans keep their transaction, and an endpoint's totals sum every run (@simpros).
+
+## 0.36.1
+
+### Patch Changes
+
+- [`2076469`](https://github.com/rustrak/rustrak/commit/207646950b4fa8d310a04a2a4f4ddf7cbd6dcd13) Thanks [@AbianS](https://github.com/AbianS)! - Alert channel secrets are never returned by the REST API or MCP and survive an update that leaves them out or sends the mask back. The performance page and Queries tab read their window from the index instead of every span, and the overview uses far less memory. MCP OAuth accepts CIMD clients such as ChatGPT that list `none` among their auth methods. Durations are written in the reader's language, and the performance overview, scope bar and DataTable columns lay out correctly (@Florian95).
+
 ## 0.36.0
 
 ### Minor Changes

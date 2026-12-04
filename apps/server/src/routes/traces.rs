@@ -11,12 +11,14 @@ use crate::models::rbac::{Action, Resource};
 #[derive(Debug, Serialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct TraceSummary {
-    /// Error events sent in the trace.
+    /// Error events sent in the trace, of those stored since trace ids were
+    /// indexed: older ones are not counted.
     #[cfg_attr(feature = "openapi", schema(required))]
     pub errors: Option<i64>,
     #[cfg_attr(feature = "openapi", schema(required))]
     pub logs: Option<i64>,
-    /// Stored spans, a transaction's own root span aside.
+    /// Stored spans. A transaction's own root span is one only when it is
+    /// an AI agent's root, which is stored as a span too.
     #[cfg_attr(feature = "openapi", schema(required))]
     pub spans: Option<i64>,
     /// Metric samples.

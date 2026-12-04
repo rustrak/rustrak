@@ -173,9 +173,26 @@ impl AlertService {
         id: i32,
         input: UpdateAlertIntegration,
     ) -> AppResult<AlertIntegration> {
-        let existing = Self::get_channel(pool, id).await?;
-        if let Some(ref credentials) = input.credentials {
-            create_dispatcher(existing.provider_type, smtp).validate_config(credentials)?;
+        // Read, merge and write in one transaction: the secrets an update keeps
+        // are the ones stored when it writes, not ones another save replaced
+        // in between. BEGIN IMMEDIATE serializes this on SQLite.
+        let mut tx = crate::db::begin_write(pool).await?;
+        #[cfg(feature = "postgres")]
+        const SELECT: &str =
+            "SELECT provider_type, credentials FROM alert_integrations WHERE id = $1 FOR UPDATE";
+        #[cfg(not(feature = "postgres"))]
+        const SELECT: &str =
+            "SELECT provider_type, credentials FROM alert_integrations WHERE id = $1";
+        let (provider_type, stored): (crate::models::ProviderType, serde_json::Value) =
+            sqlx::query_as(SELECT)
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await?
+                .ok_or_else(|| AppError::NotFound(format!("Integration {} not found", id)))?;
+        let mut input = input;
+        if let Some(ref mut credentials) = input.credentials {
+            provider_type.keep_secrets(&stored, credentials)?;
+            create_dispatcher(provider_type, smtp).validate_config(credentials)?;
         }
 
         let integration = sqlx::query_as::<_, AlertIntegration>(
@@ -195,7 +212,7 @@ impl AlertService {
         .bind(&input.name)
         .bind(&input.credentials)
         .bind(input.is_enabled)
-        .fetch_one(pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(|e| {
             if let sqlx::Error::Database(ref db_err) = e {
@@ -206,6 +223,7 @@ impl AlertService {
             }
             AppError::Database(e)
         })?;
+        tx.commit().await?;
 
         Ok(integration)
     }
@@ -613,6 +631,7 @@ impl AlertService {
         let conditions = RuleConditions::from_stored(&rule.conditions);
         if !conditions.matches(
             alert_type,
+            &issue.issue_type,
             facts.level,
             facts.environment,
             issue.digested_event_count,

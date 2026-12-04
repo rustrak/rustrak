@@ -184,7 +184,10 @@ pub(crate) fn dispatch(req: Request) -> bindings::Response {
         .into_iter()
         .find(|r| r.method == req.method && r.path == req.path);
     let response = match route {
-        Some(route) => (route.handler)(&Ctx { request: req }),
+        Some(route) => (route.handler)(&Ctx {
+            request: req,
+            scheduled_at: None,
+        }),
         None => Error::NotFound.into_response(),
     };
     bindings::Response {

@@ -12,13 +12,21 @@ import type { Translate } from '@/shared/lib/error-copy';
 import { formatBytes } from '@/shared/lib/utils';
 
 /** The kinds of data a retention window applies to. */
-export type Kind = 'events' | 'transactions' | 'logs' | 'metrics';
+export type Kind =
+  | 'events'
+  | 'transactions'
+  | 'logs'
+  | 'metrics'
+  | 'uptime'
+  | 'crons';
 
 export const KINDS: readonly Kind[] = [
   'events',
   'transactions',
   'logs',
   'metrics',
+  'uptime',
+  'crons',
 ];
 
 /** The settings field that holds each kind's window. */
@@ -27,6 +35,8 @@ export const WINDOW_FIELD = {
   transactions: 'transactions_days',
   logs: 'logs_days',
   metrics: 'metrics_days',
+  uptime: 'uptime_days',
+  crons: 'crons_days',
 } as const satisfies Record<Kind, keyof RetentionWindows>;
 
 const BYTES_FIELD = {
@@ -34,6 +44,8 @@ const BYTES_FIELD = {
   transactions: 'transactions_bytes',
   logs: 'logs_bytes',
   metrics: 'metrics_bytes',
+  uptime: 'uptime_bytes',
+  crons: 'crons_bytes',
 } as const satisfies Record<Kind, keyof ProjectStorage>;
 
 const COUNT_FIELD = {
@@ -41,7 +53,19 @@ const COUNT_FIELD = {
   transactions: 'transactions_count',
   logs: 'logs_count',
   metrics: 'metrics_count',
+  uptime: 'uptime_checks_count',
+  crons: 'cron_checkins_count',
 } as const satisfies Record<Kind, keyof ProjectStorage>;
+
+/** The cleanup count of each kind's rows. */
+export const REMOVED_FIELD = {
+  events: 'events',
+  transactions: 'transactions',
+  logs: 'logs',
+  metrics: 'metrics',
+  uptime: 'uptime_checks',
+  crons: 'cron_checkins',
+} as const satisfies Record<Kind, keyof CleanupCounts>;
 
 /**
  * The windows the page offers, in days; `null` keeps data forever. They are
@@ -142,6 +166,8 @@ const zero = (): KindBytes => ({
   transactions: 0,
   logs: 0,
   metrics: 0,
+  uptime: 0,
+  crons: 0,
 });
 
 /**
@@ -185,6 +211,8 @@ export function summarize(data: StorageData): Summary {
     transactions: { bytes: 0, rows: 0 },
     logs: { bytes: 0, rows: 0 },
     metrics: { bytes: 0, rows: 0 },
+    uptime: { bytes: 0, rows: 0 },
+    crons: { bytes: 0, rows: 0 },
   };
   const projects: ProjectShare[] = data.projects.map((p) => {
     addToBuckets(p, data, buckets);
@@ -233,7 +261,9 @@ export function estimateBytes(
     KINDS.reduce((sum, kind) => {
       const bytes = projects.reduce((t, p) => t + p[BYTES_FIELD[kind]], 0);
       const rows = projects.reduce((t, p) => t + p[COUNT_FIELD[kind]], 0);
-      return sum + (rows > 0 ? (counts[kind] * bytes) / rows : 0);
+      return (
+        sum + (rows > 0 ? (counts[REMOVED_FIELD[kind]] * bytes) / rows : 0)
+      );
     }, 0),
   );
 }
@@ -289,6 +319,8 @@ export function removedParts(removed: CleanupCounts, t: Translate): string[] {
     [removed.spans, 'unit.spans'],
     [removed.logs, 'unit.logs'],
     [removed.metrics, 'unit.metrics'],
+    [removed.uptime_checks, 'unit.uptimeChecks'],
+    [removed.cron_checkins, 'unit.cronCheckIns'],
     [removed.issues_removed, 'unit.emptyIssues'],
     [removed.source_maps, 'unit.sourceMaps'],
     [removed.plugin_rows, 'unit.pluginRows'],
