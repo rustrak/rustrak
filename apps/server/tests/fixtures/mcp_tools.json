@@ -197,6 +197,30 @@
       "project_id"
     ]
   },
+  "get_metric_aggregates": {
+    "description": "Fold one application metric over the whole window into one value per aggregate: the figures behind a chart, or with group_by a table of the attribute's values (up to 50, most samples first), each with every aggregate. Same name, type, unit, aggregate, group_by, query, period and environment as get_metric_timeseries.",
+    "required": [
+      "aggregate",
+      "name",
+      "project_id",
+      "type"
+    ]
+  },
+  "get_metric_timeseries": {
+    "description": "Aggregate one application metric over time, bucket by bucket. name and type (counter, gauge, distribution) identify the metric. aggregate is one or more, comma separated, each its own series: sum, per_second or per_minute for a counter; min, max, avg, sum, count, per_second or per_minute for a gauge; any of those plus p50, p75, p90, p95, p99 for a distribution. group_by splits it by an attribute (the values with most samples, five series in all, one value at least per aggregate); query filters by attributes as space-separated key:value pairs.",
+    "required": [
+      "aggregate",
+      "name",
+      "project_id",
+      "type"
+    ]
+  },
+  "get_metrics_overview": {
+    "description": "Summarize a Rustrak project's application metrics over a window: how many metrics and samples it holds against the window just before, samples per bucket by type (counter, gauge, distribution), and each metric's samples per bucket, to see which metric got busy or went quiet. Optional window like 24h (default 90 days) and environment.",
+    "required": [
+      "project_id"
+    ]
+  },
   "get_monitor": {
     "description": "Get one cron monitor by slug: its config, environments, last and next expected check-in, and recent check-ins.",
     "required": [
@@ -223,7 +247,7 @@
     ]
   },
   "get_retention": {
-    "description": "Get the storage retention (needs storage:read): how many days each kind of data (error events, transactions with their spans, logs, uptime checks, cron check-ins) is kept by default and per project (null keeps it forever), when the cleanup that enforces it runs (daily or weekly at an hour, UTC), when it runs next and how its last run went.",
+    "description": "Get the storage retention (needs storage:read): how many days each kind of data (error events, transactions with their spans, logs, metrics, uptime checks, cron check-ins) is kept by default and per project (null keeps it forever), when the cleanup that enforces it runs (daily or weekly at an hour, UTC), when it runs next and how its last run went.",
     "required": []
   },
   "get_server_version": {
@@ -239,13 +263,20 @@
     "required": []
   },
   "get_storage_summary": {
-    "description": "Get the instance-wide Rustrak storage summary (needs storage:read): total database size, row counts for events, transactions, spans, logs, uptime checks and cron check-ins, and the exact source-map weight. Use this to see what is consuming storage before cleaning up.",
+    "description": "Get the instance-wide Rustrak storage summary (needs storage:read): total database size, row counts for events, transactions, spans, logs, metrics, uptime checks and cron check-ins, and the exact source-map weight. Use this to see what is consuming storage before cleaning up.",
     "required": []
   },
   "get_token": {
     "description": "Get a token by ID: its prefix, scope and expiry. The value itself is stored hashed and only ever shown on creation.",
     "required": [
       "token_id"
+    ]
+  },
+  "get_trace_summary": {
+    "description": "Count what a Rustrak project stored for one trace: its errors, logs, spans and application metrics, to know where to look next from a metric sample, a log or a span. A count the token cannot read comes back null.",
+    "required": [
+      "project_id",
+      "trace_id"
     ]
   },
   "get_transaction": {
@@ -316,6 +347,20 @@
   },
   "list_logs": {
     "description": "List standalone logs for a Rustrak project (newest first by log timestamp), with offset pagination and optional filters. Each log includes its level, body (message), trace_id/span_id for correlation, severity number, and arbitrary attributes. Filter by level (trace/debug/info/warn/error/fatal), by trace_id to see all logs for one trace, by text in the message, or by a window like 24h.",
+    "required": [
+      "project_id"
+    ]
+  },
+  "list_metric_samples": {
+    "description": "List the samples of one application metric, newest first or sorted by value or time (sort: -timestamp, timestamp, -value, value), each with its value, attributes and the trace_id/span_id it was recorded in, to jump from a spike to the traces behind it. Same name, type, query, period and environment as get_metric_timeseries, with offset pagination.",
+    "required": [
+      "name",
+      "project_id",
+      "type"
+    ]
+  },
+  "list_metrics": {
+    "description": "List the application metrics a Rustrak project sends (Sentry metrics: counters, gauges and distributions), each with its type, unit, sample count in the window and latest sample. Use it to find a metric's exact name and type before querying it. Optional window like 24h (default 90 days) and environment.",
     "required": [
       "project_id"
     ]
@@ -420,7 +465,7 @@
     ]
   },
   "preview_storage_cleanup": {
-    "description": "Dry-run a Rustrak retention cleanup (needs storage:read): report how many events, transactions, spans, logs, uptime checks, cron check-ins and issues would be removed if data older than `older_than_days` were deleted, optionally scoped to one project and to specific data categories. Mutates nothing — always run this before execute_storage_cleanup.",
+    "description": "Dry-run a Rustrak retention cleanup (needs storage:read): report how many events, transactions, spans, logs, metrics, uptime checks, cron check-ins and issues would be removed if data older than `older_than_days` were deleted, optionally scoped to one project and to specific data categories. Mutates nothing — always run this before execute_storage_cleanup.",
     "required": [
       "older_than_days"
     ]

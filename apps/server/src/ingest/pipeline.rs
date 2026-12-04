@@ -118,8 +118,14 @@ pub async fn process_envelope(
     let mut span_v2_items: Vec<Bytes> = Vec::new();
     let mut requires_event_id = false;
     let mut check_in_seen = false;
+    let mut trace_metric_items: Vec<Bytes> = Vec::new();
     let envelope_len = parser.data().len();
     let delivery_id = stable_delivery_id(envelope.headers.event_id.as_deref(), parser.data());
+    let sent_at = envelope
+        .headers
+        .sent_at
+        .as_deref()
+        .and_then(crate::protocol::parse_timestamp);
     let session_clock = crate::digest::session_aggregator::SessionClock::new(
         ingested_at,
         envelope.headers.sent_at.as_deref(),
@@ -187,6 +193,8 @@ pub async fn process_envelope(
                 let _turn = processors.errors.write_turn().await;
                 drop_malformed_item(processors.logs.process(payload, &ctx).await, "log")?;
             }
+            // Stored after the loop: only once it is known to be the only one.
+            EnvelopeItemKind::TraceMetric(payload) => trace_metric_items.push(payload),
             EnvelopeItemKind::Span(payload) => {
                 // Unlike Event/Transaction, an envelope may carry many standalone
                 // span items (Relay: one flat span object per item, no per-envelope
@@ -232,6 +240,24 @@ pub async fn process_envelope(
                 log::debug!("envelope item '{}' ignored", t);
             }
         }
+    }
+    // Relay's `validate::invalid`: a second container is `DuplicateItem`, and
+    // the whole set is dropped with it.
+    match <[Bytes; 1]>::try_from(trace_metric_items) {
+        Ok([payload]) => {
+            let ctx = item_ctx(pool, project, delivery_id, ingested_at, &remote_addr);
+            #[cfg(feature = "sqlite")]
+            let _turn = processors.errors.write_turn().await;
+            drop_malformed_item(
+                processors
+                    .trace_metrics
+                    .process_sent(payload, &ctx, sent_at)
+                    .await,
+                "trace_metric",
+            )?;
+        }
+        Err(items) if items.is_empty() => {}
+        Err(items) => log::debug!("dropping {} duplicate trace_metric items", items.len()),
     }
     drop(parser);
 
@@ -1234,6 +1260,31 @@ async fn report_monitor_failures(
     .await;
 }
 
+/// Evaluates every metric monitor at `now`; the ones that just crossed their
+/// threshold open (or reopen) their issue through the digest.
+pub async fn run_metric_monitors(
+    processors: &Processors,
+    pool: &DbPool,
+    now: chrono::DateTime<Utc>,
+) -> AppResult<usize> {
+    let breaches =
+        crate::services::metric_monitor::MetricMonitorService::evaluate(pool, now).await?;
+    let reported = breaches.len();
+    report_failure_events(
+        processors,
+        pool,
+        breaches.into_iter().map(|breach| {
+            (
+                breach.project_id,
+                breach.monitor_id.to_string(),
+                move |id| breach.to_event(id),
+            )
+        }),
+    )
+    .await;
+    Ok(reported)
+}
+
 /// Digests each `(project, monitor, event)`; `event` builds the payload for
 /// the event id it is given.
 async fn report_failure_events<F>(
@@ -1277,6 +1328,7 @@ fn product_of(item: &EnvelopeItemKind) -> Option<Product> {
         | EnvelopeItemKind::SpanV2Batch(_) => Some(Product::Performance),
         EnvelopeItemKind::Session(_) | EnvelopeItemKind::Sessions(_) => Some(Product::Releases),
         EnvelopeItemKind::Log(_) => Some(Product::Logs),
+        EnvelopeItemKind::TraceMetric(_) => Some(Product::Metrics),
         EnvelopeItemKind::CheckIn(_) => Some(Product::Crons),
         EnvelopeItemKind::Feedback(_) | EnvelopeItemKind::UserReport(_) => Some(Product::Feedback),
         EnvelopeItemKind::Event(_)
@@ -1291,6 +1343,7 @@ fn category_of(item: &EnvelopeItemKind) -> Option<&'static str> {
         EnvelopeItemKind::Transaction(_) => Some("transaction"),
         EnvelopeItemKind::Span(_) | EnvelopeItemKind::SpanV2Batch(_) => Some("span"),
         EnvelopeItemKind::Log(_) => Some("log_item"),
+        EnvelopeItemKind::TraceMetric(_) => Some("trace_metric"),
         _ => None,
     }
 }
@@ -1303,6 +1356,7 @@ pub fn shed_by(table: &str) -> &'static [&'static str] {
     match table {
         "transactions" | "spans" => &["transaction", "span"],
         "logs" => &["log_item"],
+        "trace_metrics" => &["trace_metric"],
         _ => &[],
     }
 }
@@ -1324,6 +1378,7 @@ mod tests {
             assert!(super::shed_by(table).contains(&"transaction"), "{table}");
         }
         assert_eq!(super::shed_by("logs"), ["log_item"]);
+        assert_eq!(super::shed_by("trace_metrics"), ["trace_metric"]);
     }
 
     /// Admission stops at `INGEST_MAX_PENDING_EVENTS`, so a queue that holds

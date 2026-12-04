@@ -4,6 +4,7 @@ mod feedback;
 pub mod logs;
 pub mod span;
 pub mod span_v2;
+pub mod trace_metrics;
 pub mod transaction;
 
 pub(crate) use event::{CommitMode, Prepared};
@@ -12,6 +13,7 @@ pub(crate) use feedback::{Feedback, ATTACHMENTS_KEY};
 pub use logs::LogsProcessor;
 pub use span::SpanProcessor;
 pub use span_v2::SpanV2Processor;
+pub use trace_metrics::TraceMetricsProcessor;
 pub use transaction::TransactionProcessor;
 
 use crate::config::Config;
@@ -102,6 +104,7 @@ pub struct Processors {
     pub logs: LogsProcessor,
     pub spans: SpanProcessor,
     pub spans_v2: SpanV2Processor,
+    pub trace_metrics: TraceMetricsProcessor,
     /// N+1 detection on stored transactions, off the request path.
     pub performance: crate::digest::performance::PerformanceIssues,
     /// The commit gate: one permit, which every digest transaction takes
@@ -128,6 +131,7 @@ impl Processors {
             logs: LogsProcessor,
             spans: SpanProcessor,
             spans_v2: SpanV2Processor,
+            trace_metrics: TraceMetricsProcessor,
             performance: crate::digest::performance::PerformanceIssues::new(&config.n_plus_one),
             counters: crate::telemetry::Counters::global(),
         }

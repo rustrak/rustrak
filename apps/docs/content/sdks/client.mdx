@@ -453,6 +453,27 @@ Every method, grouped as it hangs off the client.
 | `members.remove({ path })` | `DELETE /api/projects/{project_id}/members/{user_id}` | Removes the roles a user holds on this project; roles on all projects and personal permissions stay. |
 | `members.upsert({ path, body })` | `PUT /api/projects/{project_id}/members` | Sets the roles a user holds on the project. |
 
+### Metric monitors
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `metricMonitors.create({ path, body })` | `POST /api/projects/{project_id}/metric-monitors` | Creates a metric monitor: a threshold on a metric query, read over its window, every minute for a short one and up to every 15 for a day. |
+| `metricMonitors.delete({ path })` | `DELETE /api/projects/{project_id}/metric-monitors/{monitor_id}` | Deletes a metric monitor. |
+| `metricMonitors.get({ path })` | `GET /api/projects/{project_id}/metric-monitors/{monitor_id}` | Returns one metric monitor. |
+| `metricMonitors.list({ path })` | `GET /api/projects/{project_id}/metric-monitors` | Lists a project's metric monitors, each with where it stood at its last evaluation. |
+| `metricMonitors.update({ path, body })` | `PUT /api/projects/{project_id}/metric-monitors/{monitor_id}` | Replaces a metric monitor's query and rule. |
+
+### Metrics
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `metrics.aggregates({ path, query })` | `GET /api/projects/{project_id}/metrics/aggregates` | Aggregates one metric over the whole window, optionally one row per value of an attribute. |
+| `metrics.attributes({ path, query })` | `GET /api/projects/{project_id}/metrics/attributes` | Lists the attribute keys one metric's latest samples carry, the ones it can be grouped or filtered by. |
+| `metrics.list({ path, query? })` | `GET /api/projects/{project_id}/metrics` | Lists the application metrics a project sent in the window, each with its type, unit, sample count and latest sample. |
+| `metrics.overview({ path, query? })` | `GET /api/projects/{project_id}/metrics/overview` | Summarizes a project's metrics over the window: how many metrics and samples against the window before, samples per bucket by type, and each metric's samples per bucket. |
+| `metrics.samples({ path, query })` | `GET /api/projects/{project_id}/metrics/samples` | Lists one metric's samples, newest first unless sorted otherwise, each with the trace it was recorded in. |
+| `metrics.timeseries({ path, query })` | `GET /api/projects/{project_id}/metrics/timeseries` | Aggregates one metric over time, optionally split by an attribute. |
+
 ### Monitors
 
 | Method | Endpoint | Description |
@@ -632,6 +653,12 @@ Every method, grouped as it hangs off the client.
 | `tokens.delete({ path })` | `DELETE /api/tokens/{id}` | Revoke a token |
 | `tokens.get({ path })` | `GET /api/tokens/{id}` | Token details, masked |
 | `tokens.list()` | `GET /api/tokens` | List tokens (masked) |
+
+### Traces
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `traces.summary({ path })` | `GET /api/projects/{project_id}/traces/{trace_id}/summary` | Counts the errors, logs, spans and metrics a project stored for one trace. |
 
 ### Transactions
 

@@ -198,6 +198,8 @@ pub enum Product {
     Agents,
     /// `log` items.
     Logs,
+    /// Application metrics: `trace_metric` items.
+    Metrics,
     /// Check-ins, from envelopes and from the cron endpoint.
     Crons,
 }

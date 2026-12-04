@@ -10760,6 +10760,1336 @@
         ]
       }
     },
+    "/api/projects/{project_id}/metric-monitors": {
+      "get": {
+        "tags": [
+          "Metric monitors"
+        ],
+        "summary": "Lists a project's metric monitors, each with where it stood at its last\nevaluation.",
+        "operationId": "metricMonitors.list",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project's metric monitors, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MetricMonitor"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Metric monitors"
+        ],
+        "summary": "Creates a metric monitor: a threshold on a metric query, read over its\nwindow, every minute for a short one and up to every 15 for a day.\nCrossing it opens an issue.",
+        "operationId": "metricMonitors.create",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetricMonitorInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The monitor, evaluated from the next minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricMonitor"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field the evaluator could not run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/metric-monitors/{monitor_id}": {
+      "get": {
+        "tags": [
+          "Metric monitors"
+        ],
+        "summary": "Returns one metric monitor.",
+        "operationId": "metricMonitors.get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Metric monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metric monitor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricMonitor"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Metric monitors"
+        ],
+        "summary": "Replaces a metric monitor's query and rule. Where it stands is kept until\nits next evaluation.",
+        "operationId": "metricMonitors.update",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Metric monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetricMonitorInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The monitor as it now is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricMonitor"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field the evaluator could not run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Metric monitors"
+        ],
+        "summary": "Deletes a metric monitor. The issue its breaches opened stays.",
+        "operationId": "metricMonitors.delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "monitor_id",
+            "in": "path",
+            "description": "Metric monitor ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted; its issue stays"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/metrics": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Lists the application metrics a project sent in the window, each with\nits type, unit, sample count and latest sample.",
+        "operationId": "metrics.list",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "description": "Only this window (`24h`, `7d`...); the last 90 days if absent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "description": "Only the samples sent from this environment.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The metrics, by name then type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MetricSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/metrics/aggregates": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Aggregates one metric over the whole window, optionally one row per value\nof an attribute.",
+        "operationId": "metrics.aggregates",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The metric's name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "The metric's type.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MetricType"
+            }
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "description": "The metric's unit, `none` for samples sent without one; any unit if\nabsent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "aggregate",
+            "in": "query",
+            "description": "How the samples are folded, one or more, comma separated: each its\nown series on a timeseries, its own value in an aggregates row. `sum`, `per_second` or\n`per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the\nrates for a gauge; any of those or `p50`...`p99` for a distribution.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "description": "An attribute to split the series by, keeping the values with most\nsamples: five series in all, one value at least per aggregate, on a\ntimeseries; fifty rows in the aggregates.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "`key:value` attribute filters, space separated, all of which must hold.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "description": "Only this window (`24h`, `7d`...); the last 90 days if absent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "description": "Only the samples sent from this environment.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The aggregates over the window, per group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricAggregates"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown type, an aggregate the type has not, or a malformed query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/metrics/attributes": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Lists the attribute keys one metric's latest samples carry, the ones it\ncan be grouped or filtered by.",
+        "operationId": "metrics.attributes",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The metric's name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "The metric's type.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MetricType"
+            }
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "description": "The metric's unit, `none` for samples sent without one; any unit if\nabsent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "`key:value` attribute filters, space separated, all of which must hold.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "description": "Only this window (`24h`, `7d`...); the last 90 days if absent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "description": "Only the samples sent from this environment.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attribute keys, sorted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown type or a malformed query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/metrics/overview": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Summarizes a project's metrics over the window: how many metrics and\nsamples against the window before, samples per bucket by type, and each\nmetric's samples per bucket.",
+        "operationId": "metrics.overview",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "description": "Only this window (`24h`, `7d`...); the last 90 days if absent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "description": "Only the samples sent from this environment.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The window against the one before, samples per bucket by type and per metric",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/metrics/samples": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Lists one metric's samples, newest first unless sorted otherwise, each with the trace it was\nrecorded in.",
+        "operationId": "metrics.samples",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The metric's name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "The metric's type.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MetricType"
+            }
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "description": "The metric's unit, `none` for samples sent without one; any unit if\nabsent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "`key:value` attribute filters, space separated, all of which must hold.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "description": "Only this window (`24h`, `7d`...); the last 90 days if absent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "description": "Only the samples sent from this environment.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number (1-indexed, default: 1)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "Items per page (default: 20, max: 100)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "The samples' order: `-timestamp` (newest first, the default),\n`timestamp`, `-value` or `value`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MetricSampleSort"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated samples, newest first unless sorted otherwise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Offset-based paginated response wrapper",
+                  "required": [
+                    "items",
+                    "total_count",
+                    "page",
+                    "per_page",
+                    "total_pages"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "One sample as the SDK sent it.",
+                        "required": [
+                          "id",
+                          "name",
+                          "metric_type",
+                          "unit",
+                          "value",
+                          "trace_id",
+                          "span_id",
+                          "attributes",
+                          "environment",
+                          "timestamp"
+                        ],
+                        "properties": {
+                          "attributes": {
+                            "type": "object",
+                            "description": "The typed attribute map (`{\"key\":{\"value\":x,\"type\":\"string\"}}`)."
+                          },
+                          "environment": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "metric_type": {
+                            "$ref": "#/components/schemas/MetricType"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "span_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "timestamp": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "trace_id": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "value": {
+                            "type": "number",
+                            "format": "double"
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "per_page": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "total_count": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "total_pages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown type or sort, or a malformed query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/metrics/timeseries": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Aggregates one metric over time, optionally split by an attribute.",
+        "operationId": "metrics.timeseries",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The metric's name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "The metric's type.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MetricType"
+            }
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "description": "The metric's unit, `none` for samples sent without one; any unit if\nabsent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "aggregate",
+            "in": "query",
+            "description": "How the samples are folded, one or more, comma separated: each its\nown series on a timeseries, its own value in an aggregates row. `sum`, `per_second` or\n`per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the\nrates for a gauge; any of those or `p50`...`p99` for a distribution.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "description": "An attribute to split the series by, keeping the values with most\nsamples: five series in all, one value at least per aggregate, on a\ntimeseries; fifty rows in the aggregates.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "`key:value` attribute filters, space separated, all of which must hold.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "description": "Only this window (`24h`, `7d`...); the last 90 days if absent.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "description": "Only the samples sent from this environment.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The aggregate bucket by bucket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricTimeseries"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown type, an aggregate the type has not, or a malformed query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/api/projects/{project_id}/monitor-stats": {
       "get": {
         "tags": [
@@ -12723,6 +14053,73 @@
           },
           "403": {
             "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/traces/{trace_id}/summary": {
+      "get": {
+        "tags": [
+          "Traces"
+        ],
+        "summary": "Counts the errors, logs, spans and metrics a project stored for one trace.",
+        "operationId": "traces.summary",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "trace_id",
+            "in": "path",
+            "description": "Trace ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The trace's counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -17829,7 +19226,7 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
+                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, metrics, uptime\nchecks and cron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
                     "required": [
                       "project_id",
                       "project_name",
@@ -17837,6 +19234,7 @@
                       "transactions_count",
                       "spans_count",
                       "logs_count",
+                      "metrics_count",
                       "uptime_checks_count",
                       "cron_checkins_count",
                       "source_maps_count",
@@ -17844,6 +19242,7 @@
                       "events_bytes",
                       "transactions_bytes",
                       "logs_bytes",
+                      "metrics_bytes",
                       "uptime_bytes",
                       "crons_bytes"
                     ],
@@ -17860,7 +19259,7 @@
                       "estimated_bytes": {
                         "type": "integer",
                         "format": "int64",
-                        "description": "`events_bytes + transactions_bytes + logs_bytes + uptime_bytes + crons_bytes`."
+                        "description": "`events_bytes + transactions_bytes + logs_bytes + metrics_bytes + uptime_bytes + crons_bytes`."
                       },
                       "events_bytes": {
                         "type": "integer",
@@ -17876,6 +19275,14 @@
                         "format": "int64"
                       },
                       "logs_count": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "metrics_bytes": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "metrics_count": {
                         "type": "integer",
                         "format": "int64"
                       },
@@ -22020,6 +23427,7 @@
           "transactions",
           "spans",
           "logs",
+          "metrics",
           "issues_removed",
           "source_maps",
           "plugin_rows",
@@ -22042,6 +23450,11 @@
           "logs": {
             "type": "integer",
             "format": "int64"
+          },
+          "metrics": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Missing in results saved before metrics existed."
           },
           "plugin_rows": {
             "type": "integer",
@@ -22104,6 +23517,13 @@
           "include_logs": {
             "type": "boolean",
             "description": "Whether to purge logs. Defaults to `true`."
+          },
+          "include_metrics": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to purge application metrics. Left out, it follows the other\nflags as `include_uptime` does."
           },
           "include_transactions": {
             "type": "boolean",
@@ -24782,6 +26202,68 @@
           }
         }
       },
+      "MetricAggregate": {
+        "type": "string",
+        "description": "How a metric's samples are folded into one value per bucket: Sentry's\nExplore → Metrics aggregations.",
+        "enum": [
+          "sum",
+          "per_second",
+          "per_minute",
+          "min",
+          "max",
+          "avg",
+          "count",
+          "p50",
+          "p75",
+          "p90",
+          "p95",
+          "p99"
+        ]
+      },
+      "MetricAggregateRow": {
+        "type": "object",
+        "description": "One group's aggregates.",
+        "required": [
+          "group",
+          "values"
+        ],
+        "properties": {
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attribute's value; null for the samples without it, or with no\n`group_by`."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "description": "One value per distinct aggregate requested, in the order each was\nfirst asked for: a repeat is read once."
+          }
+        }
+      },
+      "MetricAggregates": {
+        "type": "object",
+        "description": "Each of a metric's aggregates over the whole window, one row per group.",
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricAggregateRow"
+            },
+            "description": "One row, or with `group_by` the groups with most samples, most first."
+          }
+        }
+      },
       "MetricDelta": {
         "type": "object",
         "description": "A counter measured over the requested window alongside the same counter\nover the window immediately before it.\n\n`previous` is `None` when the request asked for all time: there is no\nearlier window to compare against, and reporting `0` there would render as\na misleading \"+100%\" in the UI.",
@@ -24799,6 +26281,497 @@
               "integer",
               "null"
             ],
+            "format": "int64"
+          }
+        }
+      },
+      "MetricMonitor": {
+        "type": "object",
+        "description": "A monitor as the API reads and writes it: the query, the rule, and (read\nonly) where it stands.",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "metric_name",
+          "metric_type",
+          "metric_unit",
+          "aggregate",
+          "query",
+          "environment",
+          "window_minutes",
+          "comparison",
+          "threshold",
+          "status",
+          "last_value",
+          "last_evaluated_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "aggregate": {
+            "$ref": "#/components/schemas/MetricAggregate"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/ThresholdComparison"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_evaluated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The aggregate at the last evaluation; null before the first. A window\nwith no samples reads 0 for a sum, a count or a rate, and null for\nthe rest (min, max, avg, percentiles)."
+          },
+          "metric_name": {
+            "type": "string"
+          },
+          "metric_type": {
+            "$ref": "#/components/schemas/MetricType"
+          },
+          "metric_unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The metric's unit, `none` for samples sent without one; null reads\nany unit."
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`key:value` attribute filters, all of which must hold."
+          },
+          "status": {
+            "$ref": "#/components/schemas/MetricMonitorStatus"
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "window_minutes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MetricMonitorInput": {
+        "type": "object",
+        "description": "What a monitor is: the body of a create, and of an update, which\nreplaces it whole.",
+        "required": [
+          "name",
+          "metric_name",
+          "metric_type",
+          "aggregate",
+          "window_minutes",
+          "comparison",
+          "threshold"
+        ],
+        "properties": {
+          "aggregate": {
+            "$ref": "#/components/schemas/MetricAggregate",
+            "description": "One the metric type offers, as in the metrics timeseries."
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/ThresholdComparison",
+            "description": "`above` or `below`."
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metric_name": {
+            "type": "string"
+          },
+          "metric_type": {
+            "$ref": "#/components/schemas/MetricType",
+            "description": "`counter`, `gauge` or `distribution`."
+          },
+          "metric_unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The metric's unit, `none` for samples sent without one; any unit if\nabsent."
+          },
+          "name": {
+            "type": "string"
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`key:value` attribute filters, space separated."
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "window_minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "5, 10, 15, 30, 60, 120, 180, 240, 360, 720 or 1440."
+          }
+        }
+      },
+      "MetricMonitorStatus": {
+        "type": "string",
+        "description": "Where a monitor stood at its last evaluation.",
+        "enum": [
+          "ok",
+          "triggered"
+        ]
+      },
+      "MetricPoint": {
+        "type": "object",
+        "description": "One bucket of a metric series.",
+        "required": [
+          "bucket",
+          "value"
+        ],
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Where the bucket starts."
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The aggregate over the bucket's samples. A sum, count or rate of an\nempty bucket is 0; any other aggregate of one is null, a gap."
+          }
+        }
+      },
+      "MetricSample": {
+        "type": "object",
+        "description": "One sample as the SDK sent it.",
+        "required": [
+          "id",
+          "name",
+          "metric_type",
+          "unit",
+          "value",
+          "trace_id",
+          "span_id",
+          "attributes",
+          "environment",
+          "timestamp"
+        ],
+        "properties": {
+          "attributes": {
+            "type": "object",
+            "description": "The typed attribute map (`{\"key\":{\"value\":x,\"type\":\"string\"}}`)."
+          },
+          "environment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metric_type": {
+            "$ref": "#/components/schemas/MetricType"
+          },
+          "name": {
+            "type": "string"
+          },
+          "span_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "MetricSampleSort": {
+        "type": "string",
+        "description": "The order of a metric's samples.",
+        "enum": [
+          "-timestamp",
+          "timestamp",
+          "-value",
+          "value"
+        ]
+      },
+      "MetricSeries": {
+        "type": "object",
+        "description": "One line of the chart: all the samples, or those of one group.",
+        "required": [
+          "aggregate",
+          "group",
+          "points"
+        ],
+        "properties": {
+          "aggregate": {
+            "$ref": "#/components/schemas/MetricAggregate",
+            "description": "The aggregate this line folds the samples into."
+          },
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The `group_by` attribute's value; null for the samples without it,\nand for the one series of an ungrouped query."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricPoint"
+            }
+          }
+        }
+      },
+      "MetricSummary": {
+        "type": "object",
+        "description": "One metric a project sends, as the metric picker lists it. A name sent\nas two types is two metrics, as in Sentry.",
+        "required": [
+          "name",
+          "metric_type",
+          "unit",
+          "count",
+          "last_seen"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Samples in the window."
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The latest sample's timestamp."
+          },
+          "metric_type": {
+            "$ref": "#/components/schemas/MetricType"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its unit; null for samples sent without one. A name sent in two\nunits is two metrics, as in Sentry."
+          }
+        }
+      },
+      "MetricTimeseries": {
+        "type": "object",
+        "description": "A metric's aggregate over time.",
+        "required": [
+          "interval_seconds",
+          "series"
+        ],
+        "properties": {
+          "interval_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The buckets' width."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricSeries"
+            },
+            "description": "One series, or with `group_by` the five groups with most samples."
+          }
+        }
+      },
+      "MetricTrend": {
+        "type": "object",
+        "description": "One metric's samples per bucket.",
+        "required": [
+          "name",
+          "metric_type",
+          "unit",
+          "counts"
+        ],
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Samples per bucket, aligned with the overview's `series`."
+          },
+          "metric_type": {
+            "$ref": "#/components/schemas/MetricType"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its unit; null for samples sent without one."
+          }
+        }
+      },
+      "MetricType": {
+        "type": "string",
+        "description": "Relay's `MetricType`. An unknown type is `InvalidTraceMetric`.",
+        "enum": [
+          "counter",
+          "gauge",
+          "distribution"
+        ]
+      },
+      "MetricsOverview": {
+        "type": "object",
+        "description": "A project's metrics at a glance: the window against the one before it,\nthe samples per bucket by type, and each metric's samples per bucket.",
+        "required": [
+          "interval_seconds",
+          "current",
+          "previous",
+          "series",
+          "trends"
+        ],
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/MetricsWindow",
+            "description": "The window."
+          },
+          "interval_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The buckets' width, the same as a timeseries over the window."
+          },
+          "previous": {
+            "$ref": "#/components/schemas/MetricsWindow",
+            "description": "The window of the same length just before it."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricsVolumePoint"
+            },
+            "description": "Every bucket of the window, the empty ones too."
+          },
+          "trends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricTrend"
+            },
+            "description": "One per metric seen in the window, ordered as the list; each count is\nthe bucket of `series` at the same index."
+          }
+        }
+      },
+      "MetricsVolumePoint": {
+        "type": "object",
+        "description": "One bucket's samples by metric type.",
+        "required": [
+          "bucket",
+          "counter",
+          "gauge",
+          "distribution"
+        ],
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Where the bucket starts."
+          },
+          "counter": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "distribution": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gauge": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MetricsWindow": {
+        "type": "object",
+        "description": "What a window received.",
+        "required": [
+          "metrics",
+          "samples",
+          "last_seen"
+        ],
+        "properties": {
+          "last_seen": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The latest sample's timestamp; null when the window has none."
+          },
+          "metrics": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Distinct metrics (name, type and unit)."
+          },
+          "samples": {
+            "type": "integer",
             "format": "int64"
           }
         }
@@ -25799,6 +27772,7 @@
           "performance",
           "agents",
           "logs",
+          "metrics",
           "crons"
         ]
       },
@@ -25809,6 +27783,7 @@
           "events",
           "transactions",
           "logs",
+          "metrics",
           "uptime",
           "crons"
         ],
@@ -25821,6 +27796,9 @@
             "$ref": "#/components/schemas/KindAge"
           },
           "logs": {
+            "$ref": "#/components/schemas/KindAge"
+          },
+          "metrics": {
             "$ref": "#/components/schemas/KindAge"
           },
           "project_id": {
@@ -26146,6 +28124,7 @@
           "events_days",
           "transactions_days",
           "logs_days",
+          "metrics_days",
           "uptime_days",
           "crons_days"
         ],
@@ -26171,6 +28150,14 @@
               "null"
             ],
             "format": "int64"
+          },
+          "metrics_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing in settings saved before metrics existed: kept forever."
           },
           "project_id": {
             "type": "integer",
@@ -26237,7 +28224,7 @@
       },
       "ProjectStorage": {
         "type": "object",
-        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
+        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, metrics, uptime\nchecks and cron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
         "required": [
           "project_id",
           "project_name",
@@ -26245,6 +28232,7 @@
           "transactions_count",
           "spans_count",
           "logs_count",
+          "metrics_count",
           "uptime_checks_count",
           "cron_checkins_count",
           "source_maps_count",
@@ -26252,6 +28240,7 @@
           "events_bytes",
           "transactions_bytes",
           "logs_bytes",
+          "metrics_bytes",
           "uptime_bytes",
           "crons_bytes"
         ],
@@ -26268,7 +28257,7 @@
           "estimated_bytes": {
             "type": "integer",
             "format": "int64",
-            "description": "`events_bytes + transactions_bytes + logs_bytes + uptime_bytes + crons_bytes`."
+            "description": "`events_bytes + transactions_bytes + logs_bytes + metrics_bytes + uptime_bytes + crons_bytes`."
           },
           "events_bytes": {
             "type": "integer",
@@ -26284,6 +28273,14 @@
             "format": "int64"
           },
           "logs_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "metrics_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "metrics_count": {
             "type": "integer",
             "format": "int64"
           },
@@ -26994,6 +28991,7 @@
           "issues",
           "performance",
           "logs",
+          "metrics",
           "sessions",
           "releases",
           "source-maps",
@@ -27099,6 +29097,7 @@
               "crons_days": null,
               "events_days": null,
               "logs_days": null,
+              "metrics_days": null,
               "transactions_days": null,
               "uptime_days": null
             }
@@ -27152,6 +29151,7 @@
           "events_days",
           "transactions_days",
           "logs_days",
+          "metrics_days",
           "uptime_days",
           "crons_days"
         ],
@@ -27174,6 +29174,14 @@
             "default": null
           },
           "logs_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "default": null
+          },
+          "metrics_days": {
             "type": [
               "integer",
               "null"
@@ -28661,6 +30669,7 @@
           "transactions_count",
           "spans_count",
           "logs_count",
+          "metrics_count",
           "uptime_checks_count",
           "cron_checkins_count",
           "source_maps"
@@ -28675,6 +30684,10 @@
             "format": "int64"
           },
           "logs_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "metrics_count": {
             "type": "integer",
             "format": "int64"
           },
@@ -28892,6 +30905,14 @@
           }
         }
       },
+      "ThresholdComparison": {
+        "type": "string",
+        "description": "Which side of the threshold is the problem.",
+        "enum": [
+          "above",
+          "below"
+        ]
+      },
       "TimeBreakdownResponse": {
         "type": "object",
         "description": "Where one endpoint's time goes, averaged per call over its latest calls\nin a window: each category is the time its spans cover, overlaps counted\nonce, and the app's own code is the rest of the call.",
@@ -28951,6 +30972,49 @@
               "boolean",
               "null"
             ]
+          }
+        }
+      },
+      "TraceSummary": {
+        "type": "object",
+        "description": "What a project stored for one trace, each count `null` when the caller\ncannot read that data.",
+        "required": [
+          "errors",
+          "logs",
+          "spans",
+          "metrics"
+        ],
+        "properties": {
+          "errors": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Error events sent in the trace, of those stored since trace ids were\nindexed: older ones are not counted."
+          },
+          "logs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "metrics": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Metric samples."
+          },
+          "spans": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Stored spans. A transaction's own root span is one only when it is\nan AI agent's root, which is stored as a span too."
           }
         }
       },

@@ -48,7 +48,10 @@
     "expandSidebar": "展开侧边栏",
     "account": "账户：{name}",
     "openNavigation": "打开导航",
-    "closeNavigation": "关闭导航"
+    "closeNavigation": "关闭导航",
+    "attributes": "属性",
+    "ownAttributes": "自定义",
+    "filterByValue": "按此值筛选"
   },
   "theme": {
     "light": "浅色",
@@ -152,6 +155,7 @@
     "webVitalsDescription": "每个页面对真实用户的加载和响应速度。",
     "agentsDescription": "AI 智能体追踪及其内部 Span。",
     "logsDescription": "实时原始日志流。",
+    "metricsDescription": "你的应用发送的计数器、仪表和分布。",
     "generalDescription": "名称、slug、平台与危险操作区。",
     "alertsDescription": "出现异常时触发的规则。",
     "membersDescription": "谁能访问此项目，以及以什么身份访问。",
@@ -255,7 +259,6 @@
     "emptyValue": "（空）",
     "volumeFailed": "无法加载日志量图表",
     "lineFailed": "无法打开这一行，它可能已被删除。",
-    "attributes": "属性",
     "empty": {
       "title": "此时间范围内没有符合搜索条件的日志"
     },
@@ -290,7 +293,172 @@
     "sameEnvironment": "此环境的日志",
     "copyJson": "复制 JSON",
     "message": "消息",
-    "ownAttributes": "自定义"
+    "attributes": "属性"
+  },
+  "metrics": {
+    "count": "{count, plural, other {# 个指标}}",
+    "groupBy": "分组依据",
+    "noGroup": "不分组",
+    "noValue": "（无值）",
+    "search": "按聚合、分组或属性筛选",
+    "chartFailed": "无法加载图表",
+    "chartOf": "{name} 的 {aggregate}",
+    "emptyWindow": "此时间段内没有样本",
+    "traceLogs": "此 trace 的日志",
+    "types": {
+      "counter": "计数器",
+      "gauge": "仪表",
+      "distribution": "分布"
+    },
+    "columns": {
+      "time": "时间",
+      "value": "值",
+      "trace": "Trace",
+      "attributes": "属性",
+      "metric": "指标",
+      "unit": "单位",
+      "samples": "样本",
+      "lastSeen": "最近出现",
+      "type": "类型",
+      "activity": "活动"
+    },
+    "aggregates": {
+      "sum": "总和",
+      "per_second": "每秒",
+      "per_minute": "每分钟",
+      "min": "最小值",
+      "max": "最大值",
+      "avg": "平均值",
+      "count": "计数",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "指标",
+      "aggregate": "聚合"
+    },
+    "monitors": {
+      "create": "创建监控",
+      "emptyTitle": "还没有指标监控",
+      "emptyDescription": "在<link>指标</link>页面打开一个指标，为你正在查看的内容创建监控。",
+      "loadFailed": "无法加载指标监控",
+      "status": {
+        "ok": "正常",
+        "triggered": "超过阈值"
+      },
+      "comparison": {
+        "above": "高于",
+        "below": "低于"
+      },
+      "rule": "{window}内{comparison} {threshold}",
+      "table": {
+        "monitor": "监控",
+        "reads": "读取",
+        "rule": "规则",
+        "filters": "筛选",
+        "lastValue": "最新值",
+        "lastRun": "最近读取",
+        "noFilters": "全部样本",
+        "notYet": "尚未"
+      },
+      "form": {
+        "title": "创建指标监控",
+        "editTitle": "编辑指标监控",
+        "description": "按其时间窗口读取，窗口越短读取越频繁。越过阈值会创建问题，恢复正常后自动解决。",
+        "name": "名称",
+        "namePlaceholder": "结账变慢",
+        "when": "当它",
+        "threshold": "阈值",
+        "window": "最近",
+        "issueHint": "该 issue 和其他 issue 一样经过你的告警规则：首次为新 issue，恢复后再次发生则为回归。",
+        "saveFailed": "无法保存监控",
+        "saved": "监控已保存",
+        "created": "监控已创建",
+        "delete": "删除",
+        "deleted": "监控已删除",
+        "deleteFailed": "无法删除监控",
+        "cancel": "取消",
+        "save": "保存",
+        "create": "创建监控",
+        "metric": "指标",
+        "metricHint": "读取什么，以及如何聚合其样本。",
+        "metricPlaceholder": "选择指标",
+        "aggregate": "聚合",
+        "filters": "筛选",
+        "filtersHint": "只包含属性匹配的样本，与指标页面相同。",
+        "environment": "环境",
+        "allEnvironments": "所有环境",
+        "condition": "条件",
+        "conditionHint": "读取刚结束的时间窗口：30 分钟以下每分钟一次，一天的窗口每 15 分钟一次。",
+        "over": "最近",
+        "summary": "摘要",
+        "summaryEmpty": "选择指标和阈值。"
+      },
+      "validation": {
+        "nameRequired": "为监控命名",
+        "nameTooLong": "最多 {max} 个字符",
+        "threshold": "请输入数字",
+        "window": "请选择时间窗口",
+        "metric": "请选择指标",
+        "aggregate": "请选择该指标支持的聚合",
+        "query": "筛选格式为 键:值"
+      },
+      "window": "{minutes, select, 60 {1 小时} 120 {2 小时} 180 {3 小时} 240 {4 小时} 360 {6 小时} 720 {12 小时} 1440 {1 天} other {{minutes} 分钟}}",
+      "sentence": "当 {name} 的{aggregate}在最近 {window} 内{comparison} {threshold} 时创建 issue。"
+    },
+    "chartKind": "图表类型",
+    "chartKinds": {
+      "area": "面积",
+      "bars": "柱状"
+    },
+    "samples": "样本",
+    "sortBy": "按{column}排序",
+    "pageOf": "第 {page} 页，共 {total} 页",
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "aggregatesFailed": "无法加载聚合数据",
+    "detail": {
+      "time": "时间",
+      "environment": "环境",
+      "trace": "追踪",
+      "span": "Span",
+      "sameEnvironment": "只显示此环境",
+      "inTrace": "此追踪中",
+      "errors": "{count} 个错误",
+      "logs": "{count} 条日志",
+      "spans": "{count} 个 span",
+      "metrics": "{count} 个指标",
+      "summaryFailed": "无法加载追踪摘要",
+      "allEnvironments": "所有环境",
+      "noKeys": "其样本没有属性",
+      "groupByKey": "按 {key} 拆分图表",
+      "grouped": "已拆分",
+      "figures": "数据",
+      "splitBy": "按 {group} 拆分，样本最多的值",
+      "byGroup": "按 {group}",
+      "byGroupHint": "整个时间段内，样本最多的值优先",
+      "samplesHint": "SDK 发送的每个值；点击行展开",
+      "details": "详情",
+      "noSamples": "此时间段内没有样本"
+    },
+    "searchList": "按名称、类型或环境搜索指标",
+    "overview": {
+      "title": "概览",
+      "metrics": "指标",
+      "samplesPerMinute": "每分钟样本",
+      "samples": "样本",
+      "lastSample": "最近样本",
+      "vsPrevious": "较上一时段 {change}",
+      "noPrevious": "暂无可比较的数据",
+      "samplesChart": "样本",
+      "samplesHint": "收到的样本，按指标类型",
+      "topMetrics": "最活跃的指标",
+      "topMetricsHint": "发送样本最多的指标及其占比",
+      "all": "所有指标"
+    }
   },
   "issues": {
     "columns": {
@@ -712,6 +880,7 @@
       "webVitals": "Web Vitals",
       "agents": "智能体",
       "logs": "日志",
+      "metrics": "指标",
       "settings": "设置",
       "crons": "Crons",
       "uptime": "可用性",
@@ -1112,6 +1281,10 @@
       "new_feedback": {
         "name": "新反馈",
         "description": "用户从你的应用发送了反馈。"
+      },
+      "metric_monitor": {
+        "name": "指标阈值",
+        "description": "指标在时间窗口内越过阈值，创建 issue。"
       }
     },
     "sentence": {
@@ -1248,7 +1421,8 @@
       "noRules": "暂无告警规则。",
       "failedCount": "{count} 次发送失败",
       "tabRules": "告警",
-      "tabDeliveries": "发送记录"
+      "tabDeliveries": "发送记录",
+      "tabMonitors": "指标监控"
     },
     "history": {
       "title": "发送记录",
@@ -1277,7 +1451,8 @@
     "starters": {
       "new_issue": "获知新问题",
       "regression": "获知回归",
-      "new_feedback": "获知用户反馈"
+      "new_feedback": "获知用户反馈",
+      "metric_monitor": "当指标越过阈值时"
     },
     "table": {
       "alert": "告警",
@@ -1704,6 +1879,7 @@
       "events": "错误",
       "transactions": "事务",
       "logs": "日志",
+      "metrics": "指标",
       "uptime": "可用性检查",
       "crons": "Cron 签到",
       "sourceMaps": "Source map"
@@ -1804,6 +1980,7 @@
       "transactions": "{count} 个事务",
       "spans": "{count} 个 span",
       "logs": "{count} 条日志",
+      "metrics": "{count, plural, other {# 个指标}}",
       "uptimeChecks": "{count, plural, other {# 次可用性检查}}",
       "cronCheckIns": "{count, plural, other {# 次 cron 签到}}",
       "emptyIssues": "{count} 个空 issue",
@@ -1815,6 +1992,7 @@
       "events": "错误事件，以及因此变为空的 issue",
       "transactions": "性能追踪及其 span",
       "logs": "结构化日志",
+      "metrics": "计数器、仪表和分布",
       "uptime": "对受监控 URL 的请求",
       "crons": "定时任务上报的运行记录"
     },
@@ -2063,6 +2241,8 @@
       "noEnvironments": "暂无环境",
       "noReleases": "暂无版本",
       "periods": {
+        "1h": "最近 1 小时",
+        "6h": "最近 6 小时",
         "24h": "最近 24 小时",
         "7d": "最近 7 天",
         "14d": "最近 14 天",
@@ -2085,6 +2265,14 @@
       "title": "日志",
       "emptyTitle": "暂无日志",
       "emptyDescription": "使用您的 SDK 发送结构化日志（例如 <code>Sentry.logger.info(...)</code>），即可在此开始收集。"
+    },
+    "metrics": {
+      "meta": {
+        "title": "指标 | {project} | Rustrak"
+      },
+      "title": "指标",
+      "emptyTitle": "还没有指标",
+      "emptyDescription": "从 SDK 发送计数器、仪表和分布（例如 <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>），即可在这里看到。"
     },
     "performance": {
       "meta": {
@@ -2205,7 +2393,12 @@
       "openIssue": "作为问题打开",
       "back": "返回列表"
     },
-    "spanCount": "{count} 个跨度"
+    "spanCount": "{count} 个跨度",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | 指标 | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2496,6 +2689,7 @@
         "releases": "基于会话的版本健康度。",
         "performance": "事务和 span。",
         "logs": "来自 SDK 的结构化日志。",
+        "metrics": "来自 SDK 的计数器、仪表和分布。",
         "crons": "定时任务的签到。",
         "agents": "AI 代理追踪：性能数据中的 gen_ai span。"
       }
@@ -3211,6 +3405,7 @@
       "issues": "问题与事件",
       "performance": "性能与智能体",
       "logs": "日志",
+      "metrics": "指标",
       "sessions": "版本健康度",
       "releases": "版本",
       "source-maps": "Source map 与调试文件",
@@ -3297,6 +3492,7 @@
       "issues": "错误及其事件：查看、解决、忽略、指派、合并和删除。",
       "performance": "事务、Span、端点和 AI 代理追踪。",
       "logs": "项目日志流。",
+      "metrics": "应用指标：计数器、仪表和分布。",
       "sessions": "版本健康度：无崩溃会话和用户。",
       "releases": "版本及其提交和部署。",
       "source-maps": "用于显示可读堆栈的 Source Map 和调试文件。",

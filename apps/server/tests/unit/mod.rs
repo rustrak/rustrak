@@ -39,6 +39,7 @@ mod span_test;
 mod span_v2_test;
 mod storage_test;
 mod telemetry_test;
+mod trace_metric_test;
 mod transaction_processor_test;
 mod two_factor_test;
 mod uptime_assertion_test;

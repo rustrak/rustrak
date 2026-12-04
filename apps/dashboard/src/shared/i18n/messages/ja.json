@@ -48,7 +48,10 @@
     "expandSidebar": "サイドバーを展開",
     "account": "アカウント: {name}",
     "openNavigation": "ナビゲーションを開く",
-    "closeNavigation": "ナビゲーションを閉じる"
+    "closeNavigation": "ナビゲーションを閉じる",
+    "attributes": "属性",
+    "ownAttributes": "カスタム",
+    "filterByValue": "この値で絞り込む"
   },
   "theme": {
     "light": "ライト",
@@ -152,6 +155,7 @@
     "webVitalsDescription": "実際のユーザーに対する各ページの読み込みと応答の速さ。",
     "agentsDescription": "AI エージェントのトレースとその中のスパン。",
     "logsDescription": "到着する生のログストリーム。",
+    "metricsDescription": "アプリが送信するカウンター、ゲージ、分布。",
     "generalDescription": "名前、スラッグ、プラットフォーム、危険な操作。",
     "alertsDescription": "問題が発生したときに発火するルール。",
     "membersDescription": "このプロジェクトにアクセスできるユーザーとその権限。",
@@ -255,7 +259,6 @@
     "emptyValue": "(空)",
     "volumeFailed": "ボリュームチャートを読み込めませんでした",
     "lineFailed": "この行を開けませんでした。削除された可能性があります。",
-    "attributes": "属性",
     "empty": {
       "title": "この期間内に検索に一致するログはありません"
     },
@@ -290,7 +293,172 @@
     "sameEnvironment": "この環境のログ",
     "copyJson": "JSON をコピー",
     "message": "メッセージ",
-    "ownAttributes": "カスタム"
+    "attributes": "属性"
+  },
+  "metrics": {
+    "count": "{count, plural, other {# 件のメトリクス}}",
+    "groupBy": "グループ化",
+    "noGroup": "グループ化なし",
+    "noValue": "（値なし）",
+    "search": "集計、グループ、属性で絞り込む",
+    "chartFailed": "グラフを読み込めませんでした",
+    "chartOf": "{name} の {aggregate}",
+    "emptyWindow": "この期間にサンプルはありません",
+    "traceLogs": "このトレースのログ",
+    "types": {
+      "counter": "カウンター",
+      "gauge": "ゲージ",
+      "distribution": "分布"
+    },
+    "columns": {
+      "time": "時刻",
+      "value": "値",
+      "trace": "トレース",
+      "attributes": "属性",
+      "metric": "メトリクス",
+      "unit": "単位",
+      "samples": "サンプル",
+      "lastSeen": "最終確認",
+      "type": "種類",
+      "activity": "アクティビティ"
+    },
+    "aggregates": {
+      "sum": "合計",
+      "per_second": "毎秒",
+      "per_minute": "毎分",
+      "min": "最小",
+      "max": "最大",
+      "avg": "平均",
+      "count": "件数",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "メトリクス",
+      "aggregate": "集計"
+    },
+    "monitors": {
+      "create": "モニターを作成",
+      "emptyTitle": "メトリクスモニターはまだありません",
+      "emptyDescription": "<link>メトリクス</link>ページでメトリクスを開き、表示中の内容のモニターを作成してください。",
+      "loadFailed": "メトリクスモニターを読み込めませんでした",
+      "status": {
+        "ok": "正常",
+        "triggered": "しきい値超過"
+      },
+      "comparison": {
+        "above": "より上",
+        "below": "より下"
+      },
+      "rule": "{window}で{threshold}{comparison}",
+      "table": {
+        "monitor": "モニター",
+        "reads": "読み取り",
+        "rule": "ルール",
+        "filters": "フィルター",
+        "lastValue": "最新値",
+        "lastRun": "最終読み取り",
+        "noFilters": "すべてのサンプル",
+        "notYet": "まだ"
+      },
+      "form": {
+        "title": "メトリクスモニターを作成",
+        "editTitle": "メトリクスモニターを編集",
+        "description": "ウィンドウごとに読み取り、短いほど頻繁に読み取ります。しきい値を超えると課題が作成され、正常に戻ると解決されます。",
+        "name": "名前",
+        "namePlaceholder": "遅いチェックアウト",
+        "when": "条件",
+        "threshold": "しきい値",
+        "window": "直近",
+        "issueHint": "この issue も他と同じくアラートルールを通ります。初回は新しい issue、回復後の再発はリグレッションです。",
+        "saveFailed": "モニターを保存できませんでした",
+        "saved": "モニターを保存しました",
+        "created": "モニターを作成しました",
+        "delete": "削除",
+        "deleted": "モニターを削除しました",
+        "deleteFailed": "モニターを削除できませんでした",
+        "cancel": "キャンセル",
+        "save": "保存",
+        "create": "モニターを作成",
+        "metric": "メトリクス",
+        "metricHint": "何を読み取り、サンプルをどう集計するか。",
+        "metricPlaceholder": "メトリクスを選択",
+        "aggregate": "集計",
+        "filters": "フィルター",
+        "filtersHint": "メトリクスページと同じく、属性が一致するサンプルのみ。",
+        "environment": "環境",
+        "allEnvironments": "すべての環境",
+        "condition": "条件",
+        "conditionHint": "終わったばかりのウィンドウを読み取ります。30 分未満は毎分、1 日なら 15 分ごとです。",
+        "over": "直近",
+        "summary": "概要",
+        "summaryEmpty": "メトリクスとしきい値を選んでください。"
+      },
+      "validation": {
+        "nameRequired": "モニターに名前を付けてください",
+        "nameTooLong": "{max} 文字以内",
+        "threshold": "数値を入力してください",
+        "window": "ウィンドウを選んでください",
+        "metric": "メトリクスを選んでください",
+        "aggregate": "このメトリクスで使える集計を選んでください",
+        "query": "フィルターは キー:値 の形式で"
+      },
+      "window": "{minutes, select, 60 {1 時間} 120 {2 時間} 180 {3 時間} 240 {4 時間} 360 {6 時間} 720 {12 時間} 1440 {1 日} other {{minutes} 分}}",
+      "sentence": "直近 {window} の {name} の{aggregate}が {threshold} {comparison}のとき issue を開きます。"
+    },
+    "chartKind": "グラフの種類",
+    "chartKinds": {
+      "area": "エリア",
+      "bars": "棒"
+    },
+    "samples": "サンプル",
+    "sortBy": "{column}で並べ替え",
+    "pageOf": "{page} / {total} ページ",
+    "previousPage": "前のページ",
+    "nextPage": "次のページ",
+    "aggregatesFailed": "集計を読み込めませんでした",
+    "detail": {
+      "time": "時刻",
+      "environment": "環境",
+      "trace": "トレース",
+      "span": "スパン",
+      "sameEnvironment": "この環境のみ表示",
+      "inTrace": "このトレース内",
+      "errors": "{count} 件のエラー",
+      "logs": "{count} 件のログ",
+      "spans": "{count} 件のスパン",
+      "metrics": "{count} 件のメトリクス",
+      "summaryFailed": "トレースの概要を読み込めませんでした",
+      "allEnvironments": "すべての環境",
+      "noKeys": "サンプルに属性がありません",
+      "groupByKey": "{key} でグラフを分割",
+      "grouped": "分割中",
+      "figures": "数値",
+      "splitBy": "{group} で分割（サンプルの多い値）",
+      "byGroup": "{group} 別",
+      "byGroupHint": "期間全体、サンプルの多い値から",
+      "samplesHint": "SDK が送った各値。行をクリックで開く",
+      "details": "詳細",
+      "noSamples": "この期間のサンプルはありません"
+    },
+    "searchList": "名前、種類、環境でメトリクスを検索",
+    "overview": {
+      "title": "概要",
+      "metrics": "メトリクス",
+      "samplesPerMinute": "1 分あたりのサンプル",
+      "samples": "サンプル",
+      "lastSample": "最新のサンプル",
+      "vsPrevious": "前の期間比 {change}",
+      "noPrevious": "まだ比較対象がありません",
+      "samplesChart": "サンプル",
+      "samplesHint": "受信したサンプル（メトリクスの種類別）",
+      "topMetrics": "最もアクティブなメトリクス",
+      "topMetricsHint": "サンプルを最も多く送ったメトリクスと全体に占める割合",
+      "all": "すべてのメトリクス"
+    }
   },
   "issues": {
     "columns": {
@@ -712,6 +880,7 @@
       "webVitals": "Web Vitals",
       "agents": "エージェント",
       "logs": "ログ",
+      "metrics": "メトリクス",
       "settings": "設定",
       "crons": "Crons",
       "uptime": "稼働監視",
@@ -1112,6 +1281,10 @@
       "new_feedback": {
         "name": "新しいフィードバック",
         "description": "ユーザーがアプリからフィードバックを送信します。"
+      },
+      "metric_monitor": {
+        "name": "メトリクスしきい値",
+        "description": "メトリクスがウィンドウ内でしきい値を超えると issue を開きます。"
       }
     },
     "sentence": {
@@ -1248,7 +1421,8 @@
       "noRules": "アラートルールはまだありません。",
       "failedCount": "{count} 件の配信に失敗",
       "tabRules": "アラート",
-      "tabDeliveries": "配信"
+      "tabDeliveries": "配信",
+      "tabMonitors": "メトリクスモニター"
     },
     "history": {
       "title": "配信",
@@ -1277,7 +1451,8 @@
     "starters": {
       "new_issue": "新しいイシューの通知を受け取る",
       "regression": "リグレッションの通知を受け取る",
-      "new_feedback": "ユーザーフィードバックの通知を受け取る"
+      "new_feedback": "ユーザーフィードバックの通知を受け取る",
+      "metric_monitor": "メトリクスがしきい値を超えたとき"
     },
     "table": {
       "alert": "アラート",
@@ -1704,6 +1879,7 @@
       "events": "エラー",
       "transactions": "トランザクション",
       "logs": "ログ",
+      "metrics": "メトリクス",
       "uptime": "稼働チェック",
       "crons": "Cron チェックイン",
       "sourceMaps": "ソースマップ"
@@ -1804,6 +1980,7 @@
       "transactions": "{count} 件のトランザクション",
       "spans": "{count} 件のスパン",
       "logs": "{count} 件のログ",
+      "metrics": "{count, plural, other {# 件のメトリクス}}",
       "uptimeChecks": "{count, plural, other {# 件の稼働チェック}}",
       "cronCheckIns": "{count, plural, other {# 件の cron チェックイン}}",
       "emptyIssues": "{count} 件の空のイシュー",
@@ -1815,6 +1992,7 @@
       "events": "エラーイベントと、イベントがなくなったイシュー",
       "transactions": "スパン付きのパフォーマンストレース",
       "logs": "構造化ログ行",
+      "metrics": "カウンター、ゲージ、分布",
       "uptime": "監視対象 URL へのリクエスト",
       "crons": "スケジュールジョブが報告した実行"
     },
@@ -2063,6 +2241,8 @@
       "noEnvironments": "まだ環境はありません",
       "noReleases": "まだリリースはありません",
       "periods": {
+        "1h": "過去 1 時間",
+        "6h": "過去 6 時間",
         "24h": "過去 24 時間",
         "7d": "過去 7 日間",
         "14d": "過去 14 日間",
@@ -2085,6 +2265,14 @@
       "title": "ログ",
       "emptyTitle": "まだログはありません",
       "emptyDescription": "SDK から構造化ログ（例: <code>Sentry.logger.info(...)</code>）を送信すると、ここで収集を開始できます。"
+    },
+    "metrics": {
+      "meta": {
+        "title": "メトリクス | {project} | Rustrak"
+      },
+      "title": "メトリクス",
+      "emptyTitle": "まだメトリクスがありません",
+      "emptyDescription": "SDK からカウンター、ゲージ、分布を送信すると（例: <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>）、ここに表示されます。"
     },
     "performance": {
       "meta": {
@@ -2205,7 +2393,12 @@
       "openIssue": "イシューとして開く",
       "back": "一覧に戻る"
     },
-    "spanCount": "{count} 件のスパン"
+    "spanCount": "{count} 件のスパン",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | メトリクス | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2496,6 +2689,7 @@
         "releases": "セッションに基づくリリースヘルスです。",
         "performance": "トランザクションとスパンです。",
         "logs": "SDK からの構造化ログです。",
+        "metrics": "SDK から送られるカウンター、ゲージ、分布。",
         "crons": "スケジュール済みジョブからのチェックインです。",
         "agents": "AI エージェントのトレース：パフォーマンスデータ内の gen_ai スパンです。"
       }
@@ -3211,6 +3405,7 @@
       "issues": "イシューとイベント",
       "performance": "パフォーマンスとエージェント",
       "logs": "ログ",
+      "metrics": "メトリクス",
       "sessions": "リリースヘルス",
       "releases": "リリース",
       "source-maps": "ソースマップとデバッグファイル",
@@ -3297,6 +3492,7 @@
       "issues": "エラーとそのイベント：表示、解決、無視、割り当て、統合、削除。",
       "performance": "トランザクション、スパン、エンドポイント、AI エージェントのトレース。",
       "logs": "プロジェクトのログストリーム。",
+      "metrics": "アプリケーションメトリクス：カウンター、ゲージ、分布。",
       "sessions": "リリースヘルス：クラッシュフリーセッションとユーザー。",
       "releases": "リリース、そのコミットとデプロイ。",
       "source-maps": "読みやすいスタックトレースを表示するために使用されるソースマップとデバッグファイル。",

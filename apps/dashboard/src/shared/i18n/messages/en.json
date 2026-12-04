@@ -48,7 +48,10 @@
     "expandSidebar": "Expand sidebar",
     "account": "Account: {name}",
     "openNavigation": "Open navigation",
-    "closeNavigation": "Close navigation"
+    "closeNavigation": "Close navigation",
+    "attributes": "Attributes",
+    "ownAttributes": "custom",
+    "filterByValue": "Filter by this value"
   },
   "theme": {
     "light": "Light",
@@ -152,6 +155,7 @@
     "webVitalsDescription": "How fast each page loads and responds for real users.",
     "agentsDescription": "AI agent traces and the spans inside them.",
     "logsDescription": "The raw log stream as it arrives.",
+    "metricsDescription": "Counters, gauges and distributions your app sends.",
     "generalDescription": "Name, slug, platform and the danger zone.",
     "alertsDescription": "Rules that fire when something breaks.",
     "membersDescription": "Who has access to this project, and as what.",
@@ -255,7 +259,6 @@
     "emptyValue": "(empty)",
     "volumeFailed": "Could not load the volume chart",
     "lineFailed": "This line could not be opened. It may have been deleted.",
-    "attributes": "Attributes",
     "empty": {
       "title": "No logs match this search in this window"
     },
@@ -290,7 +293,172 @@
     "sameEnvironment": "Logs in this environment",
     "copyJson": "Copy JSON",
     "message": "Message",
-    "ownAttributes": "custom"
+    "attributes": "Attributes"
+  },
+  "metrics": {
+    "count": "{count, plural, =1 {# metric} other {# metrics}}",
+    "groupBy": "Group by",
+    "noGroup": "No grouping",
+    "noValue": "(no value)",
+    "search": "Filter by aggregate, group or attribute",
+    "chartFailed": "Could not load the chart",
+    "chartOf": "{aggregate} of {name}",
+    "emptyWindow": "No samples in this window",
+    "traceLogs": "Logs of this trace",
+    "types": {
+      "counter": "counter",
+      "gauge": "gauge",
+      "distribution": "distribution"
+    },
+    "columns": {
+      "time": "Time",
+      "value": "Value",
+      "trace": "Trace",
+      "attributes": "Attributes",
+      "metric": "Metric",
+      "unit": "Unit",
+      "samples": "Samples",
+      "lastSeen": "Last seen",
+      "type": "Type",
+      "activity": "Activity"
+    },
+    "aggregates": {
+      "sum": "Sum",
+      "per_second": "Per second",
+      "per_minute": "Per minute",
+      "min": "Min",
+      "max": "Max",
+      "avg": "Average",
+      "count": "Count",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "Metric",
+      "aggregate": "Aggregate"
+    },
+    "monitors": {
+      "create": "Create monitor",
+      "emptyTitle": "No metric monitors yet",
+      "emptyDescription": "Open a metric on the <link>Metrics</link> page and create a monitor of what you are looking at.",
+      "loadFailed": "Could not load the metric monitors",
+      "status": {
+        "ok": "OK",
+        "triggered": "Over its threshold"
+      },
+      "comparison": {
+        "above": "above",
+        "below": "below"
+      },
+      "rule": "{comparison} {threshold} over {window}",
+      "table": {
+        "monitor": "Monitor",
+        "reads": "Reads",
+        "rule": "Rule",
+        "filters": "Filters",
+        "lastValue": "Last value",
+        "lastRun": "Last read",
+        "noFilters": "All samples",
+        "notYet": "Not yet"
+      },
+      "form": {
+        "title": "Create metric monitor",
+        "editTitle": "Edit metric monitor",
+        "description": "Read over its window, more often the shorter it is. Crossing the threshold opens an issue; going back resolves it.",
+        "name": "Name",
+        "namePlaceholder": "Slow checkout",
+        "when": "When it is",
+        "threshold": "Threshold",
+        "window": "Over the last",
+        "issueHint": "The issue goes through your alert rules like any other: a new issue the first time, a regression after it recovered.",
+        "saveFailed": "Could not save the monitor",
+        "saved": "Monitor saved",
+        "created": "Monitor created",
+        "delete": "Delete",
+        "deleted": "Monitor deleted",
+        "deleteFailed": "Could not delete the monitor",
+        "cancel": "Cancel",
+        "save": "Save",
+        "create": "Create monitor",
+        "metric": "Metric",
+        "metricHint": "What is read, and how its samples fold.",
+        "metricPlaceholder": "Pick a metric",
+        "aggregate": "Aggregate",
+        "filters": "Filters",
+        "filtersHint": "Only the samples whose attributes match, as on the metrics page.",
+        "environment": "Environment",
+        "allEnvironments": "All environments",
+        "condition": "Condition",
+        "conditionHint": "Read over the window that just ended: every minute under 30 minutes, every 15 for a day.",
+        "over": "over the last",
+        "summary": "Summary",
+        "summaryEmpty": "Pick a metric and a threshold."
+      },
+      "validation": {
+        "nameRequired": "Give the monitor a name",
+        "nameTooLong": "At most {max} characters",
+        "threshold": "Enter a number",
+        "window": "Pick a window",
+        "metric": "Pick a metric",
+        "aggregate": "Pick an aggregate this metric has",
+        "query": "Write filters as key:value"
+      },
+      "window": "{minutes, select, 60 {1 hour} 120 {2 hours} 180 {3 hours} 240 {4 hours} 360 {6 hours} 720 {12 hours} 1440 {1 day} other {{minutes} min}}",
+      "sentence": "Opens an issue when the {aggregate} of {name} is {comparison} {threshold} over the last {window}."
+    },
+    "chartKind": "Chart type",
+    "chartKinds": {
+      "area": "Area",
+      "bars": "Bars"
+    },
+    "samples": "Samples",
+    "sortBy": "Sort by {column}",
+    "pageOf": "Page {page} of {total}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "aggregatesFailed": "Could not load the aggregates",
+    "detail": {
+      "time": "Time",
+      "environment": "Environment",
+      "trace": "Trace",
+      "span": "Span",
+      "sameEnvironment": "Show only this environment",
+      "inTrace": "In this trace",
+      "errors": "{count, plural, =1 {# error} other {# errors}}",
+      "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "spans": "{count, plural, =1 {# span} other {# spans}}",
+      "metrics": "{count, plural, =1 {# metric} other {# metrics}}",
+      "summaryFailed": "Could not load the trace summary",
+      "allEnvironments": "All environments",
+      "noKeys": "Its samples carry no attributes",
+      "groupByKey": "Split the chart by {key}",
+      "grouped": "split",
+      "figures": "Figures",
+      "splitBy": "Split by {group}, the values with most samples",
+      "byGroup": "By {group}",
+      "byGroupHint": "Over the whole window, the values with most samples first",
+      "samplesHint": "Each value the SDK sent; a row opens it",
+      "details": "Details",
+      "noSamples": "No samples in this window"
+    },
+    "searchList": "Search metrics by name, type or environment",
+    "overview": {
+      "title": "Overview",
+      "metrics": "Metrics",
+      "samplesPerMinute": "Samples per minute",
+      "samples": "Samples",
+      "lastSample": "Last sample",
+      "vsPrevious": "{change} vs the window before",
+      "noPrevious": "Nothing to compare with yet",
+      "samplesChart": "Samples",
+      "samplesHint": "Samples received, by type of metric",
+      "topMetrics": "Most active metrics",
+      "topMetricsHint": "The metrics that sent the most samples, by their share of them all",
+      "all": "All metrics"
+    }
   },
   "issues": {
     "columns": {
@@ -712,6 +880,7 @@
       "webVitals": "Web Vitals",
       "agents": "Agents",
       "logs": "Logs",
+      "metrics": "Metrics",
       "settings": "Settings",
       "crons": "Crons",
       "uptime": "Uptime",
@@ -1112,6 +1281,10 @@
       "new_feedback": {
         "name": "New feedback",
         "description": "A user sends feedback from your app."
+      },
+      "metric_monitor": {
+        "name": "Metric threshold",
+        "description": "A metric crosses a threshold over a window. Opens an issue."
       }
     },
     "sentence": {
@@ -1248,7 +1421,8 @@
       "noRules": "No alert rules yet.",
       "failedCount": "{count, plural, one {# failed delivery} other {# failed deliveries}}",
       "tabRules": "Alerts",
-      "tabDeliveries": "Deliveries"
+      "tabDeliveries": "Deliveries",
+      "tabMonitors": "Metric monitors"
     },
     "history": {
       "title": "Deliveries",
@@ -1277,7 +1451,8 @@
     "starters": {
       "new_issue": "Hear about new issues",
       "regression": "Hear about regressions",
-      "new_feedback": "Hear about user feedback"
+      "new_feedback": "Hear about user feedback",
+      "metric_monitor": "When a metric crosses a threshold"
     },
     "table": {
       "alert": "Alert",
@@ -1704,6 +1879,7 @@
       "events": "Errors",
       "transactions": "Transactions",
       "logs": "Logs",
+      "metrics": "Metrics",
       "uptime": "Uptime checks",
       "crons": "Cron check-ins",
       "sourceMaps": "Source maps"
@@ -1804,6 +1980,7 @@
       "transactions": "{count, plural, =1 {# transaction} other {# transactions}}",
       "spans": "{count, plural, =1 {# span} other {# spans}}",
       "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "metrics": "{count, plural, =1 {# metric} other {# metrics}}",
       "uptimeChecks": "{count, plural, =1 {# uptime check} other {# uptime checks}}",
       "cronCheckIns": "{count, plural, =1 {# cron check-in} other {# cron check-ins}}",
       "emptyIssues": "{count, plural, =1 {# empty issue} other {# empty issues}}",
@@ -1815,6 +1992,7 @@
       "events": "Error events, and the issues left with none",
       "transactions": "Performance traces with their spans",
       "logs": "Structured log lines",
+      "metrics": "Counters, gauges and distributions",
       "uptime": "Requests to your monitored URLs",
       "crons": "Runs your scheduled jobs reported"
     },
@@ -2063,6 +2241,8 @@
       "noEnvironments": "No environments yet",
       "noReleases": "No releases yet",
       "periods": {
+        "1h": "Last hour",
+        "6h": "Last 6 hours",
         "24h": "Last 24 hours",
         "7d": "Last 7 days",
         "14d": "Last 14 days",
@@ -2085,6 +2265,14 @@
       "title": "Logs",
       "emptyTitle": "No logs yet",
       "emptyDescription": "Send structured logs from your SDK (e.g. <code>Sentry.logger.info(...)</code>) to start collecting them here."
+    },
+    "metrics": {
+      "meta": {
+        "title": "Metrics | {project} | Rustrak"
+      },
+      "title": "Metrics",
+      "emptyTitle": "No metrics yet",
+      "emptyDescription": "Send counters, gauges and distributions from your SDK (e.g. <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>) to see them here."
     },
     "performance": {
       "meta": {
@@ -2205,7 +2393,12 @@
       "openIssue": "Open as an issue",
       "back": "Back to the list"
     },
-    "spanCount": "{count, plural, =1 {# span} other {# spans}}"
+    "spanCount": "{count, plural, =1 {# span} other {# spans}}",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | Metrics | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2496,6 +2689,7 @@
         "releases": "Release health, from sessions.",
         "performance": "Transactions and spans.",
         "logs": "Structured logs from the SDK.",
+        "metrics": "Counters, gauges and distributions from the SDK.",
         "crons": "Check-ins from scheduled jobs.",
         "agents": "AI agent traces: the gen_ai spans inside performance data."
       }
@@ -3211,6 +3405,7 @@
       "issues": "Issues and events",
       "performance": "Performance and agents",
       "logs": "Logs",
+      "metrics": "Metrics",
       "sessions": "Release health",
       "releases": "Releases",
       "source-maps": "Source maps and debug files",
@@ -3297,6 +3492,7 @@
       "issues": "Errors and their events: view, resolve, ignore, assign, merge and delete.",
       "performance": "Transactions, spans, endpoints and AI agent traces.",
       "logs": "Project log stream.",
+      "metrics": "Application metrics: counters, gauges and distributions.",
       "sessions": "Release health: crash-free sessions and users.",
       "releases": "Releases, their commits and deploys.",
       "source-maps": "Source maps and debug files used to show readable stack traces.",

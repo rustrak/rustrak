@@ -176,6 +176,7 @@ function Editor({
     include_events: kinds.includes('events'),
     include_transactions: kinds.includes('transactions'),
     include_logs: kinds.includes('logs'),
+    include_metrics: kinds.includes('metrics'),
     include_uptime: kinds.includes('uptime'),
     include_crons: kinds.includes('crons'),
     plugins,

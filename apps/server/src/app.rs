@@ -19,8 +19,8 @@ use crate::routes::dashboard::Dashboard;
 use crate::routes::metrics::MetricsEndpoint;
 use crate::scheduler::engine::Scheduler;
 use crate::scheduler::jobs::{
-    AutoResolveJob, MonitorSweepJob, PayloadDictionaryJob, PluginTasksJob, SessionPurgeJob,
-    StorageCleanupJob, UptimeCheckJob,
+    AutoResolveJob, MetricMonitorJob, MonitorSweepJob, PayloadDictionaryJob, PluginTasksJob,
+    SessionPurgeJob, StorageCleanupJob, UptimeCheckJob,
 };
 use crate::services::oauth::{ClientMetadataSource, HttpClientMetadata};
 use crate::services::sourcemap::{DbSourceMapProvider, SourceMapProvider};
@@ -276,6 +276,7 @@ impl AppState {
         // One tick a minute, the granularity of every schedule.
         let scheduler = Arc::new(Scheduler::new(vec![
             Arc::new(MonitorSweepJob::new(self.processors.clone().into_inner())),
+            Arc::new(MetricMonitorJob::new(self.processors.clone().into_inner())),
             Arc::new(UptimeCheckJob::new(self.processors.clone().into_inner())),
             Arc::new(PluginTasksJob::new(self.plugins.clone().into_inner())),
             Arc::new(SessionPurgeJob),
