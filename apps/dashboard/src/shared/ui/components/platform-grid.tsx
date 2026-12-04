@@ -8,13 +8,13 @@ import {
 } from '@rustrak/ui';
 import { PlatformIcon } from 'platformicons';
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   categoryPlatforms,
   PLATFORM_CATEGORIES,
   type Platform,
   searchPlatforms,
 } from '@/shared/config/platforms';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 
 /** Sentry's generic escape hatch, a real platform id the server accepts. */

@@ -4,7 +4,6 @@ import type {
   AlertType,
 } from '@rustrak/client';
 import { cn, focusRingInset, Skeleton, Switch, Text } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import {
   alertHref,
   cooldownUnit,
@@ -12,6 +11,7 @@ import {
   ruleShape,
 } from '@/features/alert/model/rule-summary';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { AlertTypeIcon } from './alert-type-icon';
 import { ProviderIcon } from './provider-icon';

@@ -14,9 +14,9 @@ import {
 } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { useIssueChange } from '@/features/issue/ui/components/issue-actions';
 import { releaseQueries } from '@/features/release/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { LoadFailure } from '@/shared/ui/components/load-failure';
 
 /**

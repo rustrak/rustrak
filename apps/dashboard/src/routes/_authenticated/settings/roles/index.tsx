@@ -7,10 +7,10 @@ import {
 } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { userQueries } from '@/features/user/api/queries';
 import { RolesList } from '@/features/user/ui/components/roles-list';
 import { startIfAllowed } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 

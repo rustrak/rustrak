@@ -1,12 +1,12 @@
 import { PageHeader } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
 import {
   UptimeForm,
   UptimeFormSkeleton,
 } from '@/features/uptime/ui/components/uptime-form';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';

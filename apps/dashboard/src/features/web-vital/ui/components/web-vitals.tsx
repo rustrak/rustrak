@@ -20,7 +20,6 @@ import {
   useDataTable,
 } from '@rustrak/ui';
 import { type ReactNode, useMemo } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   assessment,
   BAND_TEXT,
@@ -30,6 +29,7 @@ import {
   VITAL_NAMES,
   VITALS,
 } from '@/features/web-vital/model/web-vitals';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { isDaily } from '@/shared/lib/chart-format';
 import {
   RATING_TEXT,

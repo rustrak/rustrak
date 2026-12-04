@@ -19,13 +19,13 @@ import {
 } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { mcpMutations } from '@/features/mcp/api/mutations';
 import {
   type ConnectMethod,
   mcpSnippet,
   type SnippetClient,
 } from '@/features/mcp/lib/snippets';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { CodeBlock } from '@/shared/ui/components/code-block';
 import { Link } from '@/shared/ui/components/link';
 import { type CopyFlags, useCopyFlags } from '@/shared/ui/hooks/use-copy-flags';

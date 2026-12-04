@@ -6,10 +6,10 @@ import {
 } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { pluginQueries } from '@/features/plugin/api/queries';
 import { PluginProjectSetup } from '@/features/plugin/ui/components/plugin-project-setup';
 import { projectQueries } from '@/features/project/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchId } from '@/shared/lib/search-params';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';

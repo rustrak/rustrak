@@ -1,7 +1,7 @@
 import { ReleaseIcon } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import type { PeriodChoice } from '@/shared/lib/period';
 import { scopeActions } from '@/shared/lib/scope-actions';
 import {

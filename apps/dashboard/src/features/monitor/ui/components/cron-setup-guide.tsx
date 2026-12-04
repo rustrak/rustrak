@@ -8,12 +8,12 @@ import {
   Tabs,
 } from '@rustrak/ui';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   CRON_GUIDES,
   type CronGuideId,
   cronGuide,
 } from '@/features/monitor/lib/setup';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { CodeBlock } from '@/shared/ui/components/code-block';
 import { useCopyFlags } from '@/shared/ui/hooks/use-copy-flags';
 import { useSyntaxHighlighter } from '@/shared/ui/hooks/use-syntax-highlighter';

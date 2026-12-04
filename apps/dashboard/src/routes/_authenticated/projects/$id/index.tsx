@@ -3,12 +3,13 @@ import { Page, PageHeader, Separator, Skeleton, Text } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { PlatformIcon } from 'platformicons';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { PluginWidgets } from '@/features/plugin/ui/components/plugin-widgets';
 import { projectQueries } from '@/features/project/api/queries';
 import { savedViewQueries } from '@/features/saved-view/api/queries';
 import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
 import { useEntryView } from '@/features/saved-view/ui/hooks/use-entry-view';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   apiPeriod,
   DEFAULT_PERIOD,

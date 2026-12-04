@@ -1,11 +1,11 @@
 import type { SpanResponse } from '@rustrak/client';
 import { ArrowRightIcon, cn, Text } from '@rustrak/ui';
 import { Fragment } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   agentGraph,
   type GraphAgent,
 } from '@/features/agent-trace/model/conversation';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * The trace as its agents: a card each, in the order they first ran, with

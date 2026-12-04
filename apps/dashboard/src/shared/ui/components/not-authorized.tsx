@@ -1,5 +1,5 @@
 import { SecurityIcon, SettingsEmpty } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * Where a page's content would be, for a reader whose roles do not reach it:

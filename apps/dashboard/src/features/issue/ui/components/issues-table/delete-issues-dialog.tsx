@@ -1,5 +1,5 @@
 import { Button, Dialog, DialogFooter, DialogHeader } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * The confirmation for deleting one issue or a ticked batch.

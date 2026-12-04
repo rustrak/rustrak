@@ -6,7 +6,6 @@ import {
 } from '@rustrak/ui';
 import { useSelector } from '@tanstack/react-form';
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { filledCredentials } from '@/features/alert/lib/credentials';
 import {
   SLACK_FIELD_MAP,
@@ -16,6 +15,7 @@ import {
   slackFormSchema,
 } from '@/features/alert/model/integration-forms';
 import { useIntegrationSubmit } from '@/features/alert/ui/hooks/use-integration-submit';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { revalidateLogic, useAppForm } from '@/shared/ui/components/app-form';
 import { ConfigFooter } from '../fields/config-footer';
 import { EnabledField } from '../fields/enabled-field';

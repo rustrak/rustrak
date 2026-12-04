@@ -7,7 +7,7 @@ import {
   Switch,
 } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { ProjectLogo } from '@/shared/ui/components/projects-picker';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';

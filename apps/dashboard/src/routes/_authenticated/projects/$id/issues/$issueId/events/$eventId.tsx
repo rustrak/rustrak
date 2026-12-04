@@ -8,7 +8,6 @@ import {
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type ReactNode, useDeferredValue, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { eventQueries } from '@/features/event/api/queries';
 import {
   type EventJumpTarget,
@@ -28,6 +27,7 @@ import { PluginWidgets } from '@/features/plugin/ui/components/plugin-widgets';
 import { projectQueries } from '@/features/project/api/queries';
 import { userQueries } from '@/features/user/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 import { EventNavigator } from './$eventId/-components/event-navigator';

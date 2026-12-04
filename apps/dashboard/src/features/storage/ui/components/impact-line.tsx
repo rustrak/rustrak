@@ -1,5 +1,5 @@
 import { SpinnerIcon } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * What a choice deletes, in one line: still counting, failed to count (with

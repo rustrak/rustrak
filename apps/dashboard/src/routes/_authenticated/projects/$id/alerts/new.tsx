@@ -2,7 +2,6 @@ import type { AlertType } from '@rustrak/client';
 import { PageHeader } from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { alertQueries } from '@/features/alert/api/queries';
 import { alertTypes } from '@/features/alert/model/alert-types';
 import { alertHref, alertsHref } from '@/features/alert/model/rule-summary';
@@ -12,6 +11,7 @@ import {
 } from '@/features/alert/ui/components/rule-editor/rule-editor';
 import { projectQueries } from '@/features/project/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchOneOf } from '@/shared/lib/search-params';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';

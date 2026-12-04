@@ -1,11 +1,12 @@
 import type { IssueResponse } from '@rustrak/client';
 import { CopyIcon, cn, Tag, Text } from '@rustrak/ui';
 import { type ReactNode, useState } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { STATUS_TONE, statusDisplay } from '@/features/issue/model/status';
 import { IssueActionBar } from '@/features/issue/ui/components/issue-actions';
 import { levelMark } from '@/shared/config/levels';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { DetailHeader } from '@/shared/ui/components/detail-layout';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 import { ResolveInReleaseDialog } from './resolve-in-release-dialog';

@@ -9,7 +9,6 @@ import {
   Tabs,
 } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
-import { useTranslations } from 'use-intl';
 import { issueMutations } from '@/features/issue/api/mutations';
 import {
   landingAfter,
@@ -19,6 +18,7 @@ import {
 } from '@/features/issue/model/feedback-mailbox';
 import { FeedbackDetail } from '@/features/issue/ui/components/feedback-detail';
 import { FeedbackList } from '@/features/issue/ui/components/feedback-list';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useShortcuts } from '@/shared/ui/hooks/use-shortcuts';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';

@@ -1,6 +1,7 @@
 import type { Schedule } from '@rustrak/client';
-import { useLocale, useTranslations } from 'use-intl';
+import { useLocale } from 'use-intl';
 import { describeCrontab } from '@/features/monitor/lib/crontab-description';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * A schedule in words: "At 03:00", "Every 2 hours". A crontab cronstrue

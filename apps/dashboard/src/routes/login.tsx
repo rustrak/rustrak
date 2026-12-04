@@ -1,9 +1,9 @@
 import { Skeleton, Text, Wordmark } from '@rustrak/ui';
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { userQueries } from '@/features/user/api/queries';
 import { ssoConfigPollInterval } from '@/features/user/model/sso';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { LoginForm } from './-components/login-form';

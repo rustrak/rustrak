@@ -1,6 +1,6 @@
 import { SegmentedControl, SegmentedItem } from '@rustrak/ui';
 import { useTheme } from 'next-themes';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /** Light, dark, or whatever the system says, as one segmented control. */
 export function ThemeSelector() {

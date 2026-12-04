@@ -12,12 +12,13 @@ import {
   Tag,
   Text,
 } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import {
   conversationHref,
   conversationTurns,
 } from '@/features/agent-trace/model/conversation';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { useDuration } from '@/shared/ui/hooks/use-duration';
 

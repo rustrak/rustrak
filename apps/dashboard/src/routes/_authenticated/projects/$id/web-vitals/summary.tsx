@@ -6,11 +6,11 @@ import {
 } from '@rustrak/ui';
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { endpointHref } from '@/features/transaction/model/endpoints';
 import { webVitalQueries } from '@/features/web-vital/api/queries';
 import { pageSpeedHref } from '@/features/web-vital/model/web-vitals';
 import { Verdict } from '@/features/web-vital/ui/components/web-vitals';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchString } from '@/shared/lib/search-params';
 import { Link } from '@/shared/ui/components/link';
 import { QueryState } from '@/shared/ui/components/query-state';

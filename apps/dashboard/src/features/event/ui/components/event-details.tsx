@@ -1,7 +1,8 @@
 import type { EventDetailResponse } from '@rustrak/client';
 import { Button, CopyIcon, SelectedIcon } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { isNonEmpty } from '@/features/event/lib/event-payload';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 

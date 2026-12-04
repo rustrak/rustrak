@@ -11,10 +11,10 @@ import {
 } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { monitorMutations } from '@/features/monitor/api/mutations';
 import { editMonitorHref, monitorsHref } from '@/features/monitor/lib/href';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useRouter } from '@/shared/ui/hooks/use-router';

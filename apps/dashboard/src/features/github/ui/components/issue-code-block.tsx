@@ -1,7 +1,7 @@
 import type { IssueGitHub } from '@rustrak/client';
 import { CommitIcon } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { GitHubMark } from '@/shared/ui/components/github-mark';
 import { Link } from '@/shared/ui/components/link';
 

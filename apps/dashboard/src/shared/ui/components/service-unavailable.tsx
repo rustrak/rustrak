@@ -1,6 +1,6 @@
 import type { RustrakError } from '@rustrak/client';
 import { Button, IntegrationsIcon, RefreshIcon, Text } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   describeError,
   errorGuidance,

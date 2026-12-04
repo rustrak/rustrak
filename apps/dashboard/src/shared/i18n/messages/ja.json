@@ -6,6 +6,7 @@
     "es": "Español",
     "ro": "Română",
     "ja": "日本語",
+    "ko": "한국어",
     "label": "言語",
     "storedOnAccount": "アカウントに保存しました。",
     "saveFailed": "言語を保存できませんでした。",
@@ -1107,6 +1108,7 @@
       }
     },
     "sentence": {
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "<strong>新しいイシュー</strong>が発生したとき",
         "regression": "<strong>解決済みのイシューが再発</strong>したとき",

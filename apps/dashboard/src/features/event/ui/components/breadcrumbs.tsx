@@ -1,8 +1,8 @@
-import { useTranslations } from 'use-intl';
 import {
   type Breadcrumb,
   getSummaryBreadcrumbs,
 } from '@/features/event/lib/breadcrumbs';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { BreadcrumbsExpand } from './breadcrumbs-expand';
 
 /** `items` as `normalizeBreadcrumbs` (event-schema) returns them. */

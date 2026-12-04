@@ -27,11 +27,11 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import type { Row } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { issueMutations } from '@/features/issue/api/mutations';
 import { PRIORITIES } from '@/features/issue/model/actions';
 import type { IssueView } from '@/features/issue/model/issue-table';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import type { Permissions } from '@/shared/lib/permissions';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';

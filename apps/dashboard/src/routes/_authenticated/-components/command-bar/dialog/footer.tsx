@@ -1,6 +1,6 @@
 import { Kbd } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 function Hint({ keys, children }: { keys: string; children: ReactNode }) {
   return (

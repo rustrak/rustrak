@@ -7,12 +7,12 @@ import {
   Input,
   UndoIcon,
 } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import {
   PROJECT_NAME_MAX_LENGTH,
   slugifyPreview,
 } from '@/features/project/model/fields';
 import type { ProjectSlug } from '@/features/project/ui/hooks/use-project-slug';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 import {
   fieldErrorText,

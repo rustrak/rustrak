@@ -20,13 +20,13 @@ import {
 } from '@rustrak/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { githubMutations } from '@/features/github/api/mutations';
 import { githubQueries } from '@/features/github/api/queries';
 import { savableMappings } from '@/features/github/lib/code-mappings';
 import { IssueTemplateFields } from '@/features/github/ui/components/issue-template-fields';
 import type { ApiError } from '@/shared/api/query';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { describeError } from '@/shared/lib/error-copy';
 import {
   conditionsFromForm,

@@ -7,7 +7,6 @@ import {
 } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
-import { useTranslations } from 'use-intl';
 import { monitorQueries } from '@/features/monitor/api/queries';
 import {
   TIMELINE_PERIODS,
@@ -26,6 +25,7 @@ import { MonitorStatus } from '@/features/monitor/ui/components/monitor-status';
 import { ScheduleText } from '@/features/monitor/ui/components/schedule-text';
 import { TimelinePeriodFilter } from '@/features/monitor/ui/components/timeline-period';
 import { projectQueries } from '@/features/project/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchOneOf, searchPage } from '@/shared/lib/search-params';
 import {
   DetailBody,

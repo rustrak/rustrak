@@ -1,11 +1,11 @@
 import { SettingsEmpty, SettingsHeader, StorageIcon } from '@rustrak/ui';
 import { noop } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { storageQueries } from '@/features/storage/api/queries';
 import { StorageViewSkeleton } from '@/features/storage/ui/components/storage-skeletons';
 import { StorageView } from '@/features/storage/ui/components/storage-view';
 import { startIfAllowed } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 

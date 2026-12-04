@@ -1,6 +1,7 @@
 import type { Permission } from '@rustrak/client';
 import { Checkbox } from '@rustrak/ui';
-import { useLocale, useTranslations } from 'use-intl';
+import { useLocale } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   ACTIONS,
   type EditorResource,

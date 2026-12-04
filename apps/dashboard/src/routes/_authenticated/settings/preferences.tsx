@@ -1,9 +1,9 @@
 import { SettingRow, SettingSection, SettingsHeader } from '@rustrak/ui';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { ClockSelector } from '@/features/user/ui/components/clock-selector';
 import { LanguageSelector } from '@/features/user/ui/components/language-selector';
 import { TimeZoneSelector } from '@/features/user/ui/components/time-zone-selector';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { ThemeSelector } from '@/shared/ui/components/theme-selector';
 
 export const Route = createFileRoute('/_authenticated/settings/preferences')({

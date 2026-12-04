@@ -1,7 +1,7 @@
 import type { Permission } from '@rustrak/client';
 import { Count, cn, Tab, TabList, TabPanel, Tabs } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { type EditorResource, modulesOf } from '@/shared/lib/permission-matrix';
 import { PermissionMatrix } from './permission-matrix';
 

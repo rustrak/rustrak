@@ -1,8 +1,8 @@
 import { Button } from '@rustrak/ui';
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
-import { useTranslations } from 'use-intl';
 import { issueQueries } from '@/features/issue/api/queries';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * The feedback users sent about an error issue, newest first: the first page

@@ -12,7 +12,7 @@ import {
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import { useFormatter, useLocale } from 'use-intl';
 import { transactionQueries } from '@/features/transaction/api/queries';
 import {
   type MeasurementRow,
@@ -22,6 +22,7 @@ import {
 } from '@/features/transaction/lib/transaction-payload';
 import { endpointHref } from '@/features/transaction/model/endpoints';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import type { WaterfallRow } from '@/shared/lib/waterfall';
 import { RATING_TEXT } from '@/shared/lib/web-vitals';
 import { DetailMain, DetailRail } from '@/shared/ui/components/detail-layout';

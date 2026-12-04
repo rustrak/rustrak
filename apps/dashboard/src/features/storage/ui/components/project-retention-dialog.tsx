@@ -5,12 +5,12 @@ import type {
   RetentionWindows,
 } from '@rustrak/client';
 import { Dialog, DialogBody, DialogHeader } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import {
   KINDS,
   WINDOW_FIELD,
   windowsFor,
 } from '@/features/storage/model/retention';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 import { useRetentionDraft } from '../hooks/use-retention-draft';
 import { KeepForSelect } from './keep-for-select';

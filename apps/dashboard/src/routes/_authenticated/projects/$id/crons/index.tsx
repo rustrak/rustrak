@@ -15,7 +15,6 @@ import {
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
-import { useTranslations } from 'use-intl';
 import { monitorQueries } from '@/features/monitor/api/queries';
 import { newMonitorHref } from '@/features/monitor/lib/href';
 import {
@@ -32,6 +31,7 @@ import { CronsEmpty } from '@/features/monitor/ui/components/crons-empty';
 import { MonitorList } from '@/features/monitor/ui/components/monitor-list';
 import { TimelinePeriodFilter } from '@/features/monitor/ui/components/timeline-period';
 import { projectQueries } from '@/features/project/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   searchOneOf,
   searchSomeOf,

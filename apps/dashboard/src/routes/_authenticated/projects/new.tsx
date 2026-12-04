@@ -1,10 +1,10 @@
 import { Page, PageHeader, Skeleton } from '@rustrak/ui';
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
 import { CreateProjectForm } from '@/features/project/ui/components/create-project-form/create-project-form';
 import { accessQueries } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';

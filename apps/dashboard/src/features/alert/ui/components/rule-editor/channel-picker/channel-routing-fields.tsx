@@ -1,11 +1,11 @@
 import type { AlertIntegration } from '@rustrak/client';
 import { Input, Textarea } from '@rustrak/ui';
 import { useId } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   routesByUrlOverride,
   routingNeedsOf,
 } from '@/features/alert/lib/routing';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * One labelled routing input, so the three below differ only in their control.

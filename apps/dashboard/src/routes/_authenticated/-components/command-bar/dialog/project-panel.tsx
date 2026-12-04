@@ -1,6 +1,6 @@
 import { PlatformIcon } from 'platformicons';
 import { useEffect, useRef } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 import type { CommandLink, CommandProject } from '../commands';
 

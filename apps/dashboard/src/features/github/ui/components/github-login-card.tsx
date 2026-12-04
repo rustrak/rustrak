@@ -2,8 +2,8 @@ import { Button, Input, SettingRow, SettingSection } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { githubMutations } from '@/features/github/api/mutations';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
 /** The person's GitHub username, which is how assignees cross over. */

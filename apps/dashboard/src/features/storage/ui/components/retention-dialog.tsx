@@ -12,9 +12,10 @@ import {
   SelectItem,
 } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { storageQueries } from '@/features/storage/api/queries';
 import { KINDS, WINDOW_FIELD } from '@/features/storage/model/retention';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useRetentionDraft } from '../hooks/use-retention-draft';
 import { KeepForSelect } from './keep-for-select';
 import { RetentionFooter } from './retention-footer';

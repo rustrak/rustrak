@@ -1,7 +1,6 @@
 import { Panel, PanelPlaceholder } from '@rustrak/ui';
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { transactionQueries } from '@/features/transaction/api/queries';
 import { windowHours } from '@/features/transaction/model/endpoints';
 import {
@@ -13,6 +12,7 @@ import {
   QueryFigures,
   QuerySlowest,
 } from '@/features/transaction/ui/components/query-detail';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   DEFAULT_PERIOD,
   PERFORMANCE_PERIODS,

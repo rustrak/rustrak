@@ -1,8 +1,8 @@
-import { useTranslations } from 'use-intl';
 import {
   type ExceptionChain,
   orderFramesForDisplay,
 } from '@/features/event/lib/format-stack-trace';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { type FrameSourceUrl, StackFrameItem } from './stack-frame-item';
 
 interface StackTraceProps {

@@ -6,6 +6,7 @@
     "es": "Español",
     "ro": "Română",
     "ja": "日本語",
+    "ko": "한국어",
     "label": "Idioma",
     "storedOnAccount": "Guardado en tu cuenta.",
     "saveFailed": "No se pudo guardar tu idioma.",
@@ -1107,6 +1108,7 @@
       }
     },
     "sentence": {
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "Cuando aparece <strong>un problema nuevo</strong>",
         "regression": "Cuando <strong>vuelve un problema resuelto</strong>",

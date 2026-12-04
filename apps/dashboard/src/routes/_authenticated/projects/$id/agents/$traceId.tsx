@@ -7,7 +7,7 @@ import {
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import { useFormatter, useLocale } from 'use-intl';
 import { agentQueries } from '@/features/agent-trace/api/queries';
 import { conversationHref } from '@/features/agent-trace/model/conversation';
 import {
@@ -17,6 +17,7 @@ import {
 } from '@/features/agent-trace/model/trace-summary';
 import { AgentGraphView } from '@/features/agent-trace/ui/components/agent-graph';
 import { SpanDetailPane } from '@/features/agent-trace/ui/components/span-detail-pane';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchOneOf, searchString } from '@/shared/lib/search-params';
 import { Link } from '@/shared/ui/components/link';
 import { PageLoading } from '@/shared/ui/components/page-loading';

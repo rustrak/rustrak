@@ -10,7 +10,7 @@ import {
   useDataTable,
 } from '@rustrak/ui';
 import { type ReactNode, useMemo } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { RelativeTime } from '@/shared/ui/components/relative-time';
 import { useRouter } from '@/shared/ui/hooks/use-router';
 import { useStableFormatter } from '@/shared/ui/hooks/use-stable-formatter';

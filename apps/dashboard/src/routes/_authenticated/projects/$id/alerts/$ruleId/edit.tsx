@@ -1,7 +1,6 @@
 import { PageHeader, Skeleton } from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { alertQueries } from '@/features/alert/api/queries';
 import { alertHref } from '@/features/alert/model/rule-summary';
 import {
@@ -10,6 +9,7 @@ import {
 } from '@/features/alert/ui/components/rule-editor/rule-editor';
 import { projectQueries } from '@/features/project/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';

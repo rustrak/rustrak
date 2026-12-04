@@ -9,8 +9,8 @@ import {
 } from '@rustrak/ui';
 import { useSelector } from '@tanstack/react-form';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import type { HeaderRow } from '@/features/alert/model/integration-forms';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   fieldErrorText,
   useFieldContext,

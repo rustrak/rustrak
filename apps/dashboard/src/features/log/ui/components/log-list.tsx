@@ -14,10 +14,11 @@ import {
   WarningIcon,
 } from '@rustrak/ui';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { matchParts } from '@/features/log/model/log-view';
 import { levelTone } from '@/shared/config/levels';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /** The columns the header and every row share. */
 const COLUMNS =

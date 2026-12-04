@@ -6,8 +6,9 @@ import {
   cn,
   Text,
 } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { useRunDuration } from '@/features/monitor/ui/hooks/use-run-duration';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { CheckInStatusLabel } from './check-in-status';
 
 /**

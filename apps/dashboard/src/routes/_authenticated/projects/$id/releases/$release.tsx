@@ -3,10 +3,10 @@ import { formatFilterQuery, RailBlock, Skeleton } from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
-import { useTranslations } from 'use-intl';
 import { ISSUE_FILTER_VARIANTS } from '@/features/issue/model/issue-table';
 import { projectQueries } from '@/features/project/api/queries';
 import { releaseQueries } from '@/features/release/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   apiPeriod,
   DEFAULT_PERIOD,

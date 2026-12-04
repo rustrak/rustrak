@@ -1,9 +1,10 @@
 import type { MonitorStatsBucket } from '@rustrak/client';
 import { cn, Tooltip } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { checkInFill } from '@/features/monitor/lib/check-in-fill';
 import { tickStatus } from '@/features/monitor/lib/timeline';
 import { useRunDuration } from '@/features/monitor/ui/hooks/use-run-duration';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 const COUNTED = ['ok', 'error', 'timeout', 'missed', 'in_progress'] as const;
 

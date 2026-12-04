@@ -1,10 +1,11 @@
 import { SettingRow, SettingSection, SettingsHeader } from '@rustrak/ui';
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
 import { serverVersionQuery } from '@/shared/api/server-version';
 import { APP_VERSION } from '@/shared/config/constants';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { describeError } from '@/shared/lib/error-copy';
 
 export const Route = createFileRoute('/_authenticated/settings/instance')({

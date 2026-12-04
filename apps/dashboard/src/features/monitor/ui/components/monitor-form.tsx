@@ -3,7 +3,7 @@ import { Button, Input, Skeleton } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
-import { useTimeZone, useTranslations } from 'use-intl';
+import { useTimeZone } from 'use-intl';
 import { monitorMutations } from '@/features/monitor/api/mutations';
 import { monitorHref, monitorsHref } from '@/features/monitor/lib/href';
 import {
@@ -16,6 +16,7 @@ import {
 import { ScheduleField } from '@/features/monitor/ui/components/schedule-field';
 import { SchedulePreview } from '@/features/monitor/ui/components/schedule-preview';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import {
   fieldErrorText,

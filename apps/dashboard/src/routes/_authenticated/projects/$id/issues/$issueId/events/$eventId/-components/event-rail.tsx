@@ -5,7 +5,6 @@ import type {
   IssueResponse,
 } from '@rustrak/client';
 import { RailBlock } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import { IssueCodeBlock } from '@/features/github/ui/components/issue-code-block';
 import { IssueActivity } from '@/features/issue/ui/components/issue-activity';
 import {
@@ -13,6 +12,7 @@ import {
   IssueProperties,
 } from '@/features/issue/ui/components/issue-properties';
 import { TagDistribution } from '@/features/issue/ui/components/tag-distribution';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * The rail: everything about the **issue**, beside the event being read.

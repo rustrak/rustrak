@@ -1,5 +1,5 @@
 import { EnvironmentIcon, TimeIcon } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   PERIOD_CHOICES,
   type PerformancePeriod,

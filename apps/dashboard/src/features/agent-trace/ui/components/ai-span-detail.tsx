@@ -1,7 +1,7 @@
 import type { SpanDetailResponse } from '@rustrak/client';
 import { cn, FactList, Tag, type TagTone } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import {
   aiInput,
   aiOutput,
@@ -11,6 +11,7 @@ import {
   type SpanAttributes,
   tokenBreakdown,
 } from '@/features/agent-trace/model/gen-ai';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useDuration } from '@/shared/ui/hooks/use-duration';
 
 /** The four kinds of AI span, in the waterfall's colours. */

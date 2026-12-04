@@ -2,7 +2,7 @@ import { Panel, RailBlock, Skeleton } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { uptimeQueries } from '@/features/uptime/api/queries';
 import { UptimeActions } from '@/features/uptime/ui/components/uptime-actions';
 import {
@@ -10,6 +10,7 @@ import {
   UptimeFacts,
 } from '@/features/uptime/ui/components/uptime-checks-table';
 import { UptimeStatus } from '@/features/uptime/ui/components/uptime-status';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchPage } from '@/shared/lib/search-params';
 import {
   DetailBody,

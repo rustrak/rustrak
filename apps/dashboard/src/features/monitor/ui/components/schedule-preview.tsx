@@ -1,7 +1,8 @@
 import type { Schedule } from '@rustrak/client';
 import { CronsIcon, InfoIcon, SpinnerIcon } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { useSchedulePreview } from '@/features/monitor/ui/hooks/use-schedule-preview';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { ScheduleText } from './schedule-text';
 
 /**
