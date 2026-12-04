@@ -28,10 +28,13 @@ const PARTICLES: readonly (readonly [string, string, string])[] = [
 /** 으로 is the exception: after ㄹ it is 로, as after a vowel. */
 const EURO = '(으)로';
 
+/** `text` with every regex metacharacter escaped, backslash included. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 const MARKER = new RegExp(
-  [...PARTICLES.map(([marker]) => marker), EURO]
-    .map((marker) => marker.replace(/[()]/g, '\\$&'))
-    .join('|'),
+  [...PARTICLES.map(([marker]) => marker), EURO].map(escapeRegExp).join('|'),
   'g',
 );
 
