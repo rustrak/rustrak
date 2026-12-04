@@ -2781,8 +2781,8 @@ export type ProjectStatsSummary = {
  * Per-project storage breakdown, one row per project (including empty ones).
  *
  * Counts are exact. `estimated_bytes` estimates the JSON payload length this
- * project holds across events, transactions, spans, logs, uptime checks and
- * cron check-ins: a sample of its newest rows per table (spans, which have no
+ * project holds across events, transactions, spans, logs, metrics, uptime
+ * checks and cron check-ins: a sample of its newest rows per table (spans, which have no
  * ingest time, are sampled in no particular order), scaled by the row count.
  * It is exact for a project with no more rows than the sample.
  */
@@ -10341,8 +10341,8 @@ export type MetricsAggregatesData = {
          */
         unit?: string | null;
         /**
-         * How each bucket's samples are folded, one or more, comma separated,
-         * each its own series: `sum`, `per_second` or
+         * How the samples are folded, one or more, comma separated: each its
+         * own series on a timeseries, its own value in an aggregates row. `sum`, `per_second` or
          * `per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the
          * rates for a gauge; any of those or `p50`...`p99` for a distribution.
          */
@@ -10640,8 +10640,8 @@ export type MetricsTimeseriesData = {
          */
         unit?: string | null;
         /**
-         * How each bucket's samples are folded, one or more, comma separated,
-         * each its own series: `sum`, `per_second` or
+         * How the samples are folded, one or more, comma separated: each its
+         * own series on a timeseries, its own value in an aggregates row. `sum`, `per_second` or
          * `per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the
          * rates for a gauge; any of those or `p50`...`p99` for a distribution.
          */

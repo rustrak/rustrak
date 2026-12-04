@@ -41,8 +41,8 @@ pub struct MetricTimeseriesQuery {
     /// The metric's unit, `none` for samples sent without one; any unit if
     /// absent.
     pub unit: Option<String>,
-    /// How each bucket's samples are folded, one or more, comma separated,
-    /// each its own series: `sum`, `per_second` or
+    /// How the samples are folded, one or more, comma separated: each its
+    /// own series on a timeseries, its own value in an aggregates row. `sum`, `per_second` or
     /// `per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the
     /// rates for a gauge; any of those or `p50`...`p99` for a distribution.
     pub aggregate: String,

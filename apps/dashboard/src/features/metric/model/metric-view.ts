@@ -49,7 +49,8 @@ const SHARED_GROUPS: Record<MetricType, readonly MetricAggregate[]> = {
 /**
  * The aggregates `wanted` names (`p50,p99`) that `type` has, as Sentry lets
  * them share a chart: those of the last one's group if it is shared, else
- * the last alone. The type's default when none is left.
+ * the last alone, five at most as the chart has five colours (the latest
+ * picks). The type's default when none is left.
  */
 export function aggregatesFor(
   type: MetricType,
@@ -69,7 +70,7 @@ export function aggregatesFor(
   if (!last) return [allowed[0] ?? 'sum'];
   const shared = SHARED_GROUPS[type];
   return shared.includes(last)
-    ? valid.filter((a) => shared.includes(a))
+    ? valid.filter((a) => shared.includes(a)).slice(-5)
     : [last];
 }
 

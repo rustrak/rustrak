@@ -413,8 +413,11 @@ fn trace_id(raw: &str) -> Option<String> {
 
 /// Relay's `SpanId`: 16 hex digits, not all zero, stored lowercase.
 fn span_id(raw: &str) -> Option<String> {
+    if raw.len() != 16 || !raw.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
     let id = u64::from_str_radix(raw, 16).ok()?;
-    (raw.len() == 16 && id > 0).then(|| format!("{id:016x}"))
+    (id > 0).then(|| format!("{id:016x}"))
 }
 
 /// Relay's `normalize_attribute_types`: an attribute whose value is not of
@@ -502,7 +505,7 @@ fn arrive_attributes(
 
 /// Relay's `normalize_metric_name`: every run of characters outside
 /// `[a-zA-Z0-9_.]` becomes one `_`.
-fn normalize_name(name: &str) -> String {
+pub(crate) fn normalize_name(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut in_run = false;
     for c in name.chars() {

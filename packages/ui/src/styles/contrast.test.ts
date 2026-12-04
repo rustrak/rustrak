@@ -62,6 +62,10 @@ describe('dark theme', () => {
     expect(on('--sev-warning-fg', '--surface-panel')).toBe(7.03);
     expect(on('--sev-warning-fg', '--surface')).toBe(6.66);
   });
+
+  it('sets the sixth chart colour apart from the card', () => {
+    expect(on('--chart-6', '--surface')).toBe(6.43);
+  });
 });
 
 /*
@@ -131,6 +135,10 @@ describe('light theme', () => {
   it('reads severity text on a card', () => {
     expect(on('--sev-error-fg', '--surface')).toBe(5.98);
     expect(on('--sev-warning-fg', '--surface')).toBe(5.32);
+  });
+
+  it('sets the sixth chart colour apart from the card', () => {
+    expect(on('--chart-6', '--surface')).toBe(2.16);
   });
 
   it('keeps the readable tones at AA', () => {

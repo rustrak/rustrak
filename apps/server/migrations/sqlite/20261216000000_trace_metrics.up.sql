@@ -24,7 +24,12 @@ CREATE TABLE trace_metrics (
     ingested_at TEXT NOT NULL
 );
 
-CREATE INDEX idx_trace_metrics_project_name ON trace_metrics(project_id, name, timestamp DESC);
+-- The metric list and overview group by name, type and unit: in that order
+-- the index covers them, so they read the index alone.
+CREATE INDEX idx_trace_metrics_project_metric
+    ON trace_metrics(project_id, name, metric_type, unit, timestamp);
+-- The trace summary counts a trace's metrics.
+CREATE INDEX idx_trace_metrics_project_trace ON trace_metrics(project_id, trace_id);
 -- Retention deletes by `ingested_at`.
 CREATE INDEX idx_trace_metrics_project_ingested ON trace_metrics(project_id, ingested_at);
 CREATE UNIQUE INDEX idx_trace_metrics_dedupe_key
@@ -33,8 +38,9 @@ CREATE UNIQUE INDEX idx_trace_metrics_dedupe_key
 
 -- A new `metrics` resource. Every role that could read logs, its sibling
 -- under monitoring, can read metrics too, so a member does not lose the
--- page until an admin edits their role.
+-- page until an admin edits their role. Any logs permission reads them:
+-- writing implies reading.
 INSERT INTO role_permissions (role_id, resource, action)
-SELECT role_id, 'metrics', 'read' FROM role_permissions
-WHERE resource = 'logs' AND action = 'read'
+SELECT DISTINCT role_id, 'metrics', 'read' FROM role_permissions
+WHERE resource = 'logs'
 ON CONFLICT DO NOTHING;

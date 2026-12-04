@@ -228,8 +228,11 @@ function MetricScreen({ metric }: { metric: MetricRef }) {
   const [selectedId, setSelectedId] = useState<string>();
 
   // An address may name the metric in any unit; the list's are each one.
-  const summary = list.data?.find((m) => matchesMetric(metric, m));
-  const unit = summary?.unit ?? metric.unit ?? null;
+  const matching = list.data?.filter((m) => matchesMetric(metric, m)) ?? [];
+  const summary = matching[0];
+  // Values folded across several units carry none of them.
+  const unit =
+    matching.length === 1 ? (summary?.unit ?? null) : (metric.unit ?? null);
   // The groups the chart draws, in its order: its first aggregate's.
   const charted = (timeseries.data?.series ?? [])
     .filter((s) => s.aggregate === aggregates[0])
@@ -238,7 +241,7 @@ function MetricScreen({ metric }: { metric: MetricRef }) {
   /** A change to the query: the samples start over at their first page. */
   const narrow = (next: Partial<MetricPageSearch>) =>
     navigate({
-      search: (prev) => ({ ...prev, ...next, metric: shown, page: undefined }),
+      search: (prev) => ({ ...prev, metric: shown, ...next, page: undefined }),
     });
 
   return (

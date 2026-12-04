@@ -28,6 +28,7 @@ import {
   useAppForm,
 } from '@/shared/ui/components/app-form';
 import { FormRow } from '@/shared/ui/components/form-row';
+import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 
 /** Every environment, in the environment select. */
 const ALL = '';
@@ -67,6 +68,7 @@ export function MetricMonitorEditor({
     metricMutations.deleteMonitor(projectId, monitor?.id ?? ''),
   );
   const isPending = create.isPending || update.isPending || remove.isPending;
+  const canDelete = usePermissionsLater().can('monitors', 'delete', projectId);
 
   const schema = useMemo(() => metricMonitorSchema(t), [t]);
   const form = useMonitorForm(initial, schema, (value) => onSubmit(value));
@@ -211,6 +213,7 @@ export function MetricMonitorEditor({
               : t('monitors.form.summaryEmpty')
           }
           editing={Boolean(monitor)}
+          canDelete={canDelete}
           saving={create.isPending || update.isPending}
           deleting={remove.isPending}
           disabled={isPending}
@@ -439,6 +442,7 @@ function ConditionRow({
 function SummaryRail({
   sentence,
   editing,
+  canDelete,
   saving,
   deleting,
   disabled,
@@ -448,6 +452,7 @@ function SummaryRail({
 }: {
   sentence: string;
   editing: boolean;
+  canDelete: boolean;
   saving: boolean;
   deleting: boolean;
   disabled: boolean;
@@ -462,13 +467,18 @@ function SummaryRail({
       <p className="text-body text-fg-secondary leading-relaxed">{sentence}</p>
       <p className="text-fg-subtle text-hint">{t('monitors.form.issueHint')}</p>
       <div className="flex flex-col gap-2 border-border-divider border-t pt-4">
-        <Button type="submit" variant="primary" loading={saving}>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={saving}
+          disabled={disabled}
+        >
           {t(editing ? 'monitors.form.save' : 'monitors.form.create')}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={disabled}>
           {t('monitors.form.cancel')}
         </Button>
-        {editing ? (
+        {editing && canDelete ? (
           <Button
             variant="danger"
             loading={deleting}

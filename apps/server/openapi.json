@@ -11306,7 +11306,7 @@
           {
             "name": "aggregate",
             "in": "query",
-            "description": "How each bucket's samples are folded, one or more, comma separated,\neach its own series: `sum`, `per_second` or\n`per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the\nrates for a gauge; any of those or `p50`...`p99` for a distribution.",
+            "description": "How the samples are folded, one or more, comma separated: each its\nown series on a timeseries, its own value in an aggregates row. `sum`, `per_second` or\n`per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the\nrates for a gauge; any of those or `p50`...`p99` for a distribution.",
             "required": true,
             "schema": {
               "type": "string"
@@ -11976,7 +11976,7 @@
           {
             "name": "aggregate",
             "in": "query",
-            "description": "How each bucket's samples are folded, one or more, comma separated,\neach its own series: `sum`, `per_second` or\n`per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the\nrates for a gauge; any of those or `p50`...`p99` for a distribution.",
+            "description": "How the samples are folded, one or more, comma separated: each its\nown series on a timeseries, its own value in an aggregates row. `sum`, `per_second` or\n`per_minute` for a counter; `min`, `max`, `avg`, `sum`, `count` or the\nrates for a gauge; any of those or `p50`...`p99` for a distribution.",
             "required": true,
             "schema": {
               "type": "string"
@@ -19226,7 +19226,7 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
+                    "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, metrics, uptime\nchecks and cron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
                     "required": [
                       "project_id",
                       "project_name",
@@ -28224,7 +28224,7 @@
       },
       "ProjectStorage": {
         "type": "object",
-        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, uptime checks and\ncron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
+        "description": "Per-project storage breakdown, one row per project (including empty ones).\n\nCounts are exact. `estimated_bytes` estimates the JSON payload length this\nproject holds across events, transactions, spans, logs, metrics, uptime\nchecks and cron check-ins: a sample of its newest rows per table (spans, which have no\ningest time, are sampled in no particular order), scaled by the row count.\nIt is exact for a project with no more rows than the sample.",
         "required": [
           "project_id",
           "project_name",

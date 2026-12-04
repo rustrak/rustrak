@@ -55,6 +55,12 @@ describe('aggregatesFor', () => {
     expect(aggregatesFor('gauge', 'min,max')).toEqual(['min', 'max']);
   });
 
+  it('keeps the five latest picks, one per chart colour', () => {
+    expect(
+      aggregatesFor('distribution', 'p50,p75,p90,p95,p99,avg,min,max'),
+    ).toEqual(['p95', 'p99', 'avg', 'min', 'max']);
+  });
+
   it('keeps only the last pick when it is of another group, as Sentry does', () => {
     expect(aggregatesFor('distribution', 'p50,sum')).toEqual(['sum']);
     expect(aggregatesFor('distribution', 'sum,p50')).toEqual(['p50']);

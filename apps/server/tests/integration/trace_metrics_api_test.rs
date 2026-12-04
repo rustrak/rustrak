@@ -576,20 +576,24 @@ async fn the_migration_lets_whoever_reads_logs_read_metrics() {
     );
     before.run(&pool).await.unwrap();
 
-    for (name, resource) in [("Reader", "logs"), ("Triage", "issues")] {
+    // Writing logs implies reading them, so an editor reads metrics too.
+    for (name, resource, action) in [
+        ("Reader", "logs", "read"),
+        ("Editor", "logs", "update"),
+        ("Triage", "issues", "read"),
+    ] {
         let role: i64 = sqlx::query_scalar("INSERT INTO roles (name) VALUES ($1) RETURNING id")
             .bind(name)
             .fetch_one(&pool)
             .await
             .unwrap();
-        sqlx::query(
-            "INSERT INTO role_permissions (role_id, resource, action) VALUES ($1, $2, 'read')",
-        )
-        .bind(role)
-        .bind(resource)
-        .execute(&pool)
-        .await
-        .unwrap();
+        sqlx::query("INSERT INTO role_permissions (role_id, resource, action) VALUES ($1, $2, $3)")
+            .bind(role)
+            .bind(resource)
+            .bind(action)
+            .execute(&pool)
+            .await
+            .unwrap();
     }
 
     all.run(&pool).await.unwrap();
@@ -601,7 +605,7 @@ async fn the_migration_lets_whoever_reads_logs_read_metrics() {
     .fetch_all(&pool)
     .await
     .unwrap();
-    assert_eq!(readers, ["Reader"]);
+    assert_eq!(readers, ["Editor", "Reader"]);
 }
 
 #[actix_web::test]

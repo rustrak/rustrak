@@ -158,6 +158,14 @@ impl MetricMonitorInput {
             return Err(AppError::Validation("a monitor needs a metric".into())
                 .with_field("metric_name", FieldErrorCode::Required));
         }
+        // Ingest stores names as Relay normalizes them: one it would rewrite
+        // never matches a sample, and the editor cannot round-trip a `:`.
+        if crate::models::trace_metric::normalize_name(&metric_name) != metric_name {
+            return Err(invalid(
+                "metric_name",
+                "a metric name holds only letters, digits, `_` and `.`".into(),
+            ));
+        }
         let metric_type = MetricType::parse(&self.metric_type).map_err(|_| {
             invalid(
                 "metric_type",
@@ -277,6 +285,26 @@ fn round(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_metric_name_ingest_would_never_store_is_refused() {
+        let input = |metric_name: &str| -> MetricMonitorInput {
+            serde_json::from_value(serde_json::json!({
+                "name": "Cache",
+                "metric_name": metric_name,
+                "metric_type": "counter",
+                "aggregate": "sum",
+                "window_minutes": 5,
+                "comparison": "above",
+                "threshold": 1,
+            }))
+            .unwrap()
+        };
+        assert!(input("cache.hit_rate").validate().is_ok());
+        // The editor reads `counter:cache:hit` as the metric `cache` in `hit`.
+        assert!(input("cache:hit").validate().is_err());
+        assert!(input("jobs processed").validate().is_err());
+    }
 
     #[test]
     fn a_breach_reads_as_a_sentence() {

@@ -158,18 +158,21 @@ fn trace_and_span_ids_are_read_as_relay_reads_them() {
         // The nil trace becomes a random one; a zero or short span id is none.
         r#"{"timestamp":1544719860.0,"trace_id":"00000000000000000000000000000000","span_id":"0000000000000000","name":"c","type":"counter","value":1}"#.to_string(),
         metric(r#""span_id":"b0e6","name":"d","type":"counter","value":1"#),
+        // `from_str_radix` takes a sign; Relay's hex digits do not.
+        metric(r#""span_id":"+000000000000001","name":"e","type":"counter","value":1"#),
     ]);
 
     let metrics = TraceMetricContainer::parse(&body).unwrap();
 
     let names: Vec<_> = metrics.iter().map(|m| m.name.as_str()).collect();
-    assert_eq!(names, ["a", "c", "d"]);
+    assert_eq!(names, ["a", "c", "d", "e"]);
     assert_eq!(metrics[0].trace_id, TRACE);
     assert_eq!(metrics[0].span_id.as_deref(), Some("b0e6f15b45c36b12"));
     assert_eq!(metrics[1].trace_id.len(), 32);
     assert_ne!(metrics[1].trace_id, "00000000000000000000000000000000");
     assert_eq!(metrics[1].span_id, None);
     assert_eq!(metrics[2].span_id, None);
+    assert_eq!(metrics[3].span_id, None);
 }
 
 #[test]

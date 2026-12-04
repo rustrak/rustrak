@@ -43,7 +43,12 @@ function useValue() {
   const format = useFormatter();
   return (value: number, unit: string | null, aggregate?: MetricAggregate) => {
     const suffix = aggregate && !keepsUnit(aggregate) ? '' : unitSuffix(unit);
-    return `${format.number(value, { maximumFractionDigits: 2 })}${suffix ? ` ${suffix}` : ''}`;
+    // A rate under 1 keeps its significant digits: 0.0012/s is not 0.
+    const digits =
+      value !== 0 && Math.abs(value) < 1
+        ? { maximumSignificantDigits: 2 }
+        : { maximumFractionDigits: 2 };
+    return `${format.number(value, digits)}${suffix ? ` ${suffix}` : ''}`;
   };
 }
 
