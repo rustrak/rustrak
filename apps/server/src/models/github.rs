@@ -181,7 +181,7 @@ pub struct UpdateProjectRepository {
     #[serde(default)]
     pub auto_create_issues: Option<bool>,
     /// The same filters an alert rule takes: `min_level`, `environments`,
-    /// `min_events`.
+    /// `min_events`, `issue_type`.
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(value_type = Option<Object>))]
     pub auto_create_conditions: Option<serde_json::Value>,

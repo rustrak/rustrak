@@ -26,6 +26,15 @@ pub struct CleanupRequest {
     /// Whether to purge logs. Defaults to `true`.
     #[serde(default = "default_true")]
     pub include_logs: bool,
+    /// Whether to purge uptime checks. Left out, it follows the other flags:
+    /// `true` only when none of them leaves a kind out, so a cleanup scoped
+    /// by a client from before this kind never reaches it.
+    #[serde(default)]
+    pub include_uptime: Option<bool>,
+    /// Whether to purge cron check-ins. Left out, it follows the other flags
+    /// as `include_uptime` does.
+    #[serde(default)]
+    pub include_crons: Option<bool>,
     /// Plugins whose history (their tables with `created_at`) goes too, older
     /// than the same window. Only for every project: their history has no
     /// project Rustrak knows.
@@ -49,10 +58,13 @@ impl CleanupRequest {
 
     /// The data-category selection this request describes.
     pub fn filter(&self) -> CleanupFilter {
+        let everything = self.include_events && self.include_transactions && self.include_logs;
         CleanupFilter {
             include_events: self.include_events,
             include_transactions: self.include_transactions,
             include_logs: self.include_logs,
+            include_uptime: self.include_uptime.unwrap_or(everything),
+            include_crons: self.include_crons.unwrap_or(everything),
         }
     }
 }
@@ -81,6 +93,8 @@ pub struct CleanupFilter {
     pub include_events: bool,
     pub include_transactions: bool,
     pub include_logs: bool,
+    pub include_uptime: bool,
+    pub include_crons: bool,
 }
 
 impl CleanupFilter {
@@ -90,6 +104,8 @@ impl CleanupFilter {
             include_events: true,
             include_transactions: true,
             include_logs: true,
+            include_uptime: true,
+            include_crons: true,
         }
     }
 }
@@ -108,6 +124,8 @@ pub struct StorageSummary {
     pub transactions_count: i64,
     pub spans_count: i64,
     pub logs_count: i64,
+    pub uptime_checks_count: i64,
+    pub cron_checkins_count: i64,
     /// Exact source-map weight + file count.
     pub source_maps: SourceMapStorage,
 }
@@ -133,10 +151,18 @@ pub struct CleanupCounts {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(required))]
     pub plugin_rows: i64,
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub uptime_checks: i64,
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub cron_checkins: i64,
 }
 
 impl std::ops::AddAssign for CleanupCounts {
     fn add_assign(&mut self, other: Self) {
+        self.cron_checkins += other.cron_checkins;
+        self.uptime_checks += other.uptime_checks;
         self.plugin_rows += other.plugin_rows;
         self.events += other.events;
         self.transactions += other.transactions;
@@ -277,10 +303,10 @@ pub struct SourceMapGcResult {
 /// Per-project storage breakdown, one row per project (including empty ones).
 ///
 /// Counts are exact. `estimated_bytes` estimates the JSON payload length this
-/// project holds across events, transactions, spans and logs: a sample of its
-/// newest rows per table (spans, which have no ingest time, are sampled in no
-/// particular order), scaled by the row count. It is exact for a project with
-/// no more rows than the sample.
+/// project holds across events, transactions, spans, logs, uptime checks and
+/// cron check-ins: a sample of its newest rows per table (spans, which have no
+/// ingest time, are sampled in no particular order), scaled by the row count.
+/// It is exact for a project with no more rows than the sample.
 #[derive(Debug, Default, Serialize, PartialEq)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ProjectStorage {
@@ -290,14 +316,20 @@ pub struct ProjectStorage {
     pub transactions_count: i64,
     pub spans_count: i64,
     pub logs_count: i64,
+    pub uptime_checks_count: i64,
+    pub cron_checkins_count: i64,
     pub source_maps_count: i64,
-    /// `events_bytes + transactions_bytes + logs_bytes`.
+    /// `events_bytes + transactions_bytes + logs_bytes + uptime_bytes + crons_bytes`.
     pub estimated_bytes: i64,
     /// Events with their attachments.
     pub events_bytes: i64,
     /// Transactions with their spans.
     pub transactions_bytes: i64,
     pub logs_bytes: i64,
+    /// Uptime checks, estimated from their rows' columns.
+    pub uptime_bytes: i64,
+    /// Cron check-ins, estimated from their rows' columns.
+    pub crons_bytes: i64,
 }
 
 /// Upper bounds, in days, of the age buckets: under 7 days, 7–14, 14–30,
@@ -323,6 +355,9 @@ pub struct ProjectAge {
     /// Transactions; their spans are as old.
     pub transactions: KindAge,
     pub logs: KindAge,
+    pub uptime: KindAge,
+    /// Cron check-ins.
+    pub crons: KindAge,
 }
 
 /// The age of everything the instance holds, by project and kind, keyed on
@@ -369,27 +404,80 @@ pub struct RetentionWindows {
     #[cfg_attr(feature = "openapi", schema(required))]
     #[schemars(description = "Logs")]
     pub logs_days: Option<i64>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    #[schemars(description = "Uptime checks")]
+    pub uptime_days: Option<i64>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    #[schemars(description = "Cron check-ins")]
+    pub crons_days: Option<i64>,
 }
 
 impl RetentionWindows {
     /// Whether anything is ever deleted.
     pub fn deletes_anything(&self) -> bool {
-        self.events_days.is_some() || self.transactions_days.is_some() || self.logs_days.is_some()
+        self.events_days.is_some()
+            || self.transactions_days.is_some()
+            || self.logs_days.is_some()
+            || self.uptime_days.is_some()
+            || self.crons_days.is_some()
     }
 
     /// One `(days, filter)` per kind with a window: each kind has its own
     /// cutoff, so each is its own purge.
     pub fn steps(&self) -> impl Iterator<Item = (i64, CleanupFilter)> {
-        let only = |events, transactions, logs| CleanupFilter {
-            include_events: events,
-            include_transactions: transactions,
-            include_logs: logs,
+        let none = CleanupFilter {
+            include_events: false,
+            include_transactions: false,
+            include_logs: false,
+            include_uptime: false,
+            include_crons: false,
         };
         [
-            self.events_days.map(|d| (d, only(true, false, false))),
-            self.transactions_days
-                .map(|d| (d, only(false, true, false))),
-            self.logs_days.map(|d| (d, only(false, false, true))),
+            self.events_days.map(|d| {
+                (
+                    d,
+                    CleanupFilter {
+                        include_events: true,
+                        ..none
+                    },
+                )
+            }),
+            self.transactions_days.map(|d| {
+                (
+                    d,
+                    CleanupFilter {
+                        include_transactions: true,
+                        ..none
+                    },
+                )
+            }),
+            self.logs_days.map(|d| {
+                (
+                    d,
+                    CleanupFilter {
+                        include_logs: true,
+                        ..none
+                    },
+                )
+            }),
+            self.uptime_days.map(|d| {
+                (
+                    d,
+                    CleanupFilter {
+                        include_uptime: true,
+                        ..none
+                    },
+                )
+            }),
+            self.crons_days.map(|d| {
+                (
+                    d,
+                    CleanupFilter {
+                        include_crons: true,
+                        ..none
+                    },
+                )
+            }),
         ]
         .into_iter()
         .flatten()
@@ -401,6 +489,8 @@ impl RetentionWindows {
             ("events_days", self.events_days),
             ("transactions_days", self.transactions_days),
             ("logs_days", self.logs_days),
+            ("uptime_days", self.uptime_days),
+            ("crons_days", self.crons_days),
         ] {
             if let Some(days) = days {
                 validate_retention(days)
@@ -423,6 +513,14 @@ pub struct ProjectRetention {
     pub transactions_days: Option<i64>,
     #[cfg_attr(feature = "openapi", schema(required))]
     pub logs_days: Option<i64>,
+    /// Left out by clients from before uptime monitors: kept forever.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub uptime_days: Option<i64>,
+    /// Left out by clients from before cron retention: kept forever.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub crons_days: Option<i64>,
 }
 
 impl ProjectRetention {
@@ -431,6 +529,8 @@ impl ProjectRetention {
             events_days: self.events_days,
             transactions_days: self.transactions_days,
             logs_days: self.logs_days,
+            uptime_days: self.uptime_days,
+            crons_days: self.crons_days,
         }
     }
 }

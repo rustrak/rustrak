@@ -64,6 +64,8 @@ import { Route as AuthenticatedProjectsIdSettingsGeneralRouteImport } from './ro
 import { Route as AuthenticatedProjectsIdSettingsGithubRouteImport } from './routes/_authenticated/projects/$id/settings/github';
 import { Route as AuthenticatedProjectsIdSettingsMembersRouteImport } from './routes/_authenticated/projects/$id/settings/members';
 import { Route as AuthenticatedProjectsIdSettingsProductsRouteImport } from './routes/_authenticated/projects/$id/settings/products';
+import { Route as AuthenticatedProjectsIdUptimeIndexRouteImport } from './routes/_authenticated/projects/$id/uptime/index';
+import { Route as AuthenticatedProjectsIdUptimeNewRouteImport } from './routes/_authenticated/projects/$id/uptime/new';
 import { Route as AuthenticatedProjectsIdWebVitalsIndexRouteImport } from './routes/_authenticated/projects/$id/web-vitals/index';
 import { Route as AuthenticatedProjectsIdWebVitalsVitalRouteImport } from './routes/_authenticated/projects/$id/web-vitals/$vital';
 import { Route as AuthenticatedProjectsIdWebVitalsSummaryRouteImport } from './routes/_authenticated/projects/$id/web-vitals/summary';
@@ -79,6 +81,8 @@ import { Route as AuthenticatedProjectsIdCronsMSlugIndexRouteImport } from './ro
 import { Route as AuthenticatedProjectsIdCronsMSlugEditRouteImport } from './routes/_authenticated/projects/$id/crons/m/$slug/edit';
 import { Route as AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRouteImport } from './routes/_authenticated/projects/$id/issues/$issueId/events/$eventId';
 import { Route as AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRouteImport } from './routes/_authenticated/projects/$id/issues/$issueId/events/empty';
+import { Route as AuthenticatedProjectsIdUptimeMMonitorIdIndexRouteImport } from './routes/_authenticated/projects/$id/uptime/m/$monitorId/index';
+import { Route as AuthenticatedProjectsIdUptimeMMonitorIdEditRouteImport } from './routes/_authenticated/projects/$id/uptime/m/$monitorId/edit';
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -401,6 +405,18 @@ const AuthenticatedProjectsIdSettingsProductsRoute =
     path: '/products',
     getParentRoute: () => AuthenticatedProjectsIdSettingsRoute,
   } as any);
+const AuthenticatedProjectsIdUptimeIndexRoute =
+  AuthenticatedProjectsIdUptimeIndexRouteImport.update({
+    id: '/uptime/',
+    path: '/uptime/',
+    getParentRoute: () => AuthenticatedProjectsIdRoute,
+  } as any);
+const AuthenticatedProjectsIdUptimeNewRoute =
+  AuthenticatedProjectsIdUptimeNewRouteImport.update({
+    id: '/uptime/new',
+    path: '/uptime/new',
+    getParentRoute: () => AuthenticatedProjectsIdRoute,
+  } as any);
 const AuthenticatedProjectsIdWebVitalsIndexRoute =
   AuthenticatedProjectsIdWebVitalsIndexRouteImport.update({
     id: '/web-vitals/',
@@ -491,6 +507,18 @@ const AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute =
     path: '/issues/$issueId/events/empty',
     getParentRoute: () => AuthenticatedProjectsIdRoute,
   } as any);
+const AuthenticatedProjectsIdUptimeMMonitorIdIndexRoute =
+  AuthenticatedProjectsIdUptimeMMonitorIdIndexRouteImport.update({
+    id: '/uptime/m/$monitorId/',
+    path: '/uptime/m/$monitorId/',
+    getParentRoute: () => AuthenticatedProjectsIdRoute,
+  } as any);
+const AuthenticatedProjectsIdUptimeMMonitorIdEditRoute =
+  AuthenticatedProjectsIdUptimeMMonitorIdEditRouteImport.update({
+    id: '/uptime/m/$monitorId/edit',
+    path: '/uptime/m/$monitorId/edit',
+    getParentRoute: () => AuthenticatedProjectsIdRoute,
+  } as any);
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
@@ -539,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id/settings/github': typeof AuthenticatedProjectsIdSettingsGithubRoute;
   '/projects/$id/settings/members': typeof AuthenticatedProjectsIdSettingsMembersRoute;
   '/projects/$id/settings/products': typeof AuthenticatedProjectsIdSettingsProductsRoute;
+  '/projects/$id/uptime/new': typeof AuthenticatedProjectsIdUptimeNewRoute;
   '/projects/$id/web-vitals/$vital': typeof AuthenticatedProjectsIdWebVitalsVitalRoute;
   '/projects/$id/web-vitals/summary': typeof AuthenticatedProjectsIdWebVitalsSummaryRoute;
   '/projects/$id/agents/': typeof AuthenticatedProjectsIdAgentsIndexRoute;
@@ -549,6 +578,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id/performance/': typeof AuthenticatedProjectsIdPerformanceIndexRoute;
   '/projects/$id/releases/': typeof AuthenticatedProjectsIdReleasesIndexRoute;
   '/projects/$id/settings/': typeof AuthenticatedProjectsIdSettingsIndexRoute;
+  '/projects/$id/uptime/': typeof AuthenticatedProjectsIdUptimeIndexRoute;
   '/projects/$id/web-vitals/': typeof AuthenticatedProjectsIdWebVitalsIndexRoute;
   '/projects/$id/agents/conversations/$conversationId': typeof AuthenticatedProjectsIdAgentsConversationsConversationIdRoute;
   '/projects/$id/alerts/$ruleId/edit': typeof AuthenticatedProjectsIdAlertsRuleIdEditRoute;
@@ -561,7 +591,9 @@ export interface FileRoutesByFullPath {
   '/projects/$id/crons/m/$slug/edit': typeof AuthenticatedProjectsIdCronsMSlugEditRoute;
   '/projects/$id/issues/$issueId/events/$eventId': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute;
   '/projects/$id/issues/$issueId/events/empty': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute;
+  '/projects/$id/uptime/m/$monitorId/edit': typeof AuthenticatedProjectsIdUptimeMMonitorIdEditRoute;
   '/projects/$id/crons/m/$slug/': typeof AuthenticatedProjectsIdCronsMSlugIndexRoute;
+  '/projects/$id/uptime/m/$monitorId/': typeof AuthenticatedProjectsIdUptimeMMonitorIdIndexRoute;
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute;
@@ -607,6 +639,7 @@ export interface FileRoutesByTo {
   '/projects/$id/settings/github': typeof AuthenticatedProjectsIdSettingsGithubRoute;
   '/projects/$id/settings/members': typeof AuthenticatedProjectsIdSettingsMembersRoute;
   '/projects/$id/settings/products': typeof AuthenticatedProjectsIdSettingsProductsRoute;
+  '/projects/$id/uptime/new': typeof AuthenticatedProjectsIdUptimeNewRoute;
   '/projects/$id/web-vitals/$vital': typeof AuthenticatedProjectsIdWebVitalsVitalRoute;
   '/projects/$id/web-vitals/summary': typeof AuthenticatedProjectsIdWebVitalsSummaryRoute;
   '/projects/$id/agents': typeof AuthenticatedProjectsIdAgentsIndexRoute;
@@ -617,6 +650,7 @@ export interface FileRoutesByTo {
   '/projects/$id/performance': typeof AuthenticatedProjectsIdPerformanceIndexRoute;
   '/projects/$id/releases': typeof AuthenticatedProjectsIdReleasesIndexRoute;
   '/projects/$id/settings': typeof AuthenticatedProjectsIdSettingsIndexRoute;
+  '/projects/$id/uptime': typeof AuthenticatedProjectsIdUptimeIndexRoute;
   '/projects/$id/web-vitals': typeof AuthenticatedProjectsIdWebVitalsIndexRoute;
   '/projects/$id/agents/conversations/$conversationId': typeof AuthenticatedProjectsIdAgentsConversationsConversationIdRoute;
   '/projects/$id/alerts/$ruleId/edit': typeof AuthenticatedProjectsIdAlertsRuleIdEditRoute;
@@ -629,7 +663,9 @@ export interface FileRoutesByTo {
   '/projects/$id/crons/m/$slug/edit': typeof AuthenticatedProjectsIdCronsMSlugEditRoute;
   '/projects/$id/issues/$issueId/events/$eventId': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute;
   '/projects/$id/issues/$issueId/events/empty': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute;
+  '/projects/$id/uptime/m/$monitorId/edit': typeof AuthenticatedProjectsIdUptimeMMonitorIdEditRoute;
   '/projects/$id/crons/m/$slug': typeof AuthenticatedProjectsIdCronsMSlugIndexRoute;
+  '/projects/$id/uptime/m/$monitorId': typeof AuthenticatedProjectsIdUptimeMMonitorIdIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -680,6 +716,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$id/settings/github': typeof AuthenticatedProjectsIdSettingsGithubRoute;
   '/_authenticated/projects/$id/settings/members': typeof AuthenticatedProjectsIdSettingsMembersRoute;
   '/_authenticated/projects/$id/settings/products': typeof AuthenticatedProjectsIdSettingsProductsRoute;
+  '/_authenticated/projects/$id/uptime/new': typeof AuthenticatedProjectsIdUptimeNewRoute;
   '/_authenticated/projects/$id/web-vitals/$vital': typeof AuthenticatedProjectsIdWebVitalsVitalRoute;
   '/_authenticated/projects/$id/web-vitals/summary': typeof AuthenticatedProjectsIdWebVitalsSummaryRoute;
   '/_authenticated/projects/$id/agents/': typeof AuthenticatedProjectsIdAgentsIndexRoute;
@@ -690,6 +727,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$id/performance/': typeof AuthenticatedProjectsIdPerformanceIndexRoute;
   '/_authenticated/projects/$id/releases/': typeof AuthenticatedProjectsIdReleasesIndexRoute;
   '/_authenticated/projects/$id/settings/': typeof AuthenticatedProjectsIdSettingsIndexRoute;
+  '/_authenticated/projects/$id/uptime/': typeof AuthenticatedProjectsIdUptimeIndexRoute;
   '/_authenticated/projects/$id/web-vitals/': typeof AuthenticatedProjectsIdWebVitalsIndexRoute;
   '/_authenticated/projects/$id/agents/conversations/$conversationId': typeof AuthenticatedProjectsIdAgentsConversationsConversationIdRoute;
   '/_authenticated/projects/$id/alerts/$ruleId/edit': typeof AuthenticatedProjectsIdAlertsRuleIdEditRoute;
@@ -702,7 +740,9 @@ export interface FileRoutesById {
   '/_authenticated/projects/$id/crons/m/$slug/edit': typeof AuthenticatedProjectsIdCronsMSlugEditRoute;
   '/_authenticated/projects/$id/issues/$issueId/events/$eventId': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute;
   '/_authenticated/projects/$id/issues/$issueId/events/empty': typeof AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute;
+  '/_authenticated/projects/$id/uptime/m/$monitorId/edit': typeof AuthenticatedProjectsIdUptimeMMonitorIdEditRoute;
   '/_authenticated/projects/$id/crons/m/$slug/': typeof AuthenticatedProjectsIdCronsMSlugIndexRoute;
+  '/_authenticated/projects/$id/uptime/m/$monitorId/': typeof AuthenticatedProjectsIdUptimeMMonitorIdIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -753,6 +793,7 @@ export interface FileRouteTypes {
     | '/projects/$id/settings/github'
     | '/projects/$id/settings/members'
     | '/projects/$id/settings/products'
+    | '/projects/$id/uptime/new'
     | '/projects/$id/web-vitals/$vital'
     | '/projects/$id/web-vitals/summary'
     | '/projects/$id/agents/'
@@ -763,6 +804,7 @@ export interface FileRouteTypes {
     | '/projects/$id/performance/'
     | '/projects/$id/releases/'
     | '/projects/$id/settings/'
+    | '/projects/$id/uptime/'
     | '/projects/$id/web-vitals/'
     | '/projects/$id/agents/conversations/$conversationId'
     | '/projects/$id/alerts/$ruleId/edit'
@@ -775,7 +817,9 @@ export interface FileRouteTypes {
     | '/projects/$id/crons/m/$slug/edit'
     | '/projects/$id/issues/$issueId/events/$eventId'
     | '/projects/$id/issues/$issueId/events/empty'
-    | '/projects/$id/crons/m/$slug/';
+    | '/projects/$id/uptime/m/$monitorId/edit'
+    | '/projects/$id/crons/m/$slug/'
+    | '/projects/$id/uptime/m/$monitorId/';
   fileRoutesByTo: FileRoutesByTo;
   to:
     | '/'
@@ -821,6 +865,7 @@ export interface FileRouteTypes {
     | '/projects/$id/settings/github'
     | '/projects/$id/settings/members'
     | '/projects/$id/settings/products'
+    | '/projects/$id/uptime/new'
     | '/projects/$id/web-vitals/$vital'
     | '/projects/$id/web-vitals/summary'
     | '/projects/$id/agents'
@@ -831,6 +876,7 @@ export interface FileRouteTypes {
     | '/projects/$id/performance'
     | '/projects/$id/releases'
     | '/projects/$id/settings'
+    | '/projects/$id/uptime'
     | '/projects/$id/web-vitals'
     | '/projects/$id/agents/conversations/$conversationId'
     | '/projects/$id/alerts/$ruleId/edit'
@@ -843,7 +889,9 @@ export interface FileRouteTypes {
     | '/projects/$id/crons/m/$slug/edit'
     | '/projects/$id/issues/$issueId/events/$eventId'
     | '/projects/$id/issues/$issueId/events/empty'
-    | '/projects/$id/crons/m/$slug';
+    | '/projects/$id/uptime/m/$monitorId/edit'
+    | '/projects/$id/crons/m/$slug'
+    | '/projects/$id/uptime/m/$monitorId';
   id:
     | '__root__'
     | '/'
@@ -893,6 +941,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$id/settings/github'
     | '/_authenticated/projects/$id/settings/members'
     | '/_authenticated/projects/$id/settings/products'
+    | '/_authenticated/projects/$id/uptime/new'
     | '/_authenticated/projects/$id/web-vitals/$vital'
     | '/_authenticated/projects/$id/web-vitals/summary'
     | '/_authenticated/projects/$id/agents/'
@@ -903,6 +952,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$id/performance/'
     | '/_authenticated/projects/$id/releases/'
     | '/_authenticated/projects/$id/settings/'
+    | '/_authenticated/projects/$id/uptime/'
     | '/_authenticated/projects/$id/web-vitals/'
     | '/_authenticated/projects/$id/agents/conversations/$conversationId'
     | '/_authenticated/projects/$id/alerts/$ruleId/edit'
@@ -915,7 +965,9 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$id/crons/m/$slug/edit'
     | '/_authenticated/projects/$id/issues/$issueId/events/$eventId'
     | '/_authenticated/projects/$id/issues/$issueId/events/empty'
-    | '/_authenticated/projects/$id/crons/m/$slug/';
+    | '/_authenticated/projects/$id/uptime/m/$monitorId/edit'
+    | '/_authenticated/projects/$id/crons/m/$slug/'
+    | '/_authenticated/projects/$id/uptime/m/$monitorId/';
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -1314,6 +1366,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsIdSettingsProductsRouteImport;
       parentRoute: typeof AuthenticatedProjectsIdSettingsRoute;
     };
+    '/_authenticated/projects/$id/uptime/': {
+      id: '/_authenticated/projects/$id/uptime/';
+      path: '/uptime';
+      fullPath: '/projects/$id/uptime/';
+      preLoaderRoute: typeof AuthenticatedProjectsIdUptimeIndexRouteImport;
+      parentRoute: typeof AuthenticatedProjectsIdRoute;
+    };
+    '/_authenticated/projects/$id/uptime/new': {
+      id: '/_authenticated/projects/$id/uptime/new';
+      path: '/uptime/new';
+      fullPath: '/projects/$id/uptime/new';
+      preLoaderRoute: typeof AuthenticatedProjectsIdUptimeNewRouteImport;
+      parentRoute: typeof AuthenticatedProjectsIdRoute;
+    };
     '/_authenticated/projects/$id/web-vitals/': {
       id: '/_authenticated/projects/$id/web-vitals/';
       path: '/web-vitals';
@@ -1417,6 +1483,20 @@ declare module '@tanstack/react-router' {
       path: '/issues/$issueId/events/empty';
       fullPath: '/projects/$id/issues/$issueId/events/empty';
       preLoaderRoute: typeof AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRouteImport;
+      parentRoute: typeof AuthenticatedProjectsIdRoute;
+    };
+    '/_authenticated/projects/$id/uptime/m/$monitorId/': {
+      id: '/_authenticated/projects/$id/uptime/m/$monitorId/';
+      path: '/uptime/m/$monitorId';
+      fullPath: '/projects/$id/uptime/m/$monitorId/';
+      preLoaderRoute: typeof AuthenticatedProjectsIdUptimeMMonitorIdIndexRouteImport;
+      parentRoute: typeof AuthenticatedProjectsIdRoute;
+    };
+    '/_authenticated/projects/$id/uptime/m/$monitorId/edit': {
+      id: '/_authenticated/projects/$id/uptime/m/$monitorId/edit';
+      path: '/uptime/m/$monitorId/edit';
+      fullPath: '/projects/$id/uptime/m/$monitorId/edit';
+      preLoaderRoute: typeof AuthenticatedProjectsIdUptimeMMonitorIdEditRouteImport;
       parentRoute: typeof AuthenticatedProjectsIdRoute;
     };
   }
@@ -1525,6 +1605,7 @@ interface AuthenticatedProjectsIdRouteChildren {
   AuthenticatedProjectsIdPerformanceTxnIdRoute: typeof AuthenticatedProjectsIdPerformanceTxnIdRoute;
   AuthenticatedProjectsIdPerformanceSummaryRoute: typeof AuthenticatedProjectsIdPerformanceSummaryRoute;
   AuthenticatedProjectsIdReleasesReleaseRoute: typeof AuthenticatedProjectsIdReleasesReleaseRoute;
+  AuthenticatedProjectsIdUptimeNewRoute: typeof AuthenticatedProjectsIdUptimeNewRoute;
   AuthenticatedProjectsIdWebVitalsVitalRoute: typeof AuthenticatedProjectsIdWebVitalsVitalRoute;
   AuthenticatedProjectsIdWebVitalsSummaryRoute: typeof AuthenticatedProjectsIdWebVitalsSummaryRoute;
   AuthenticatedProjectsIdAgentsIndexRoute: typeof AuthenticatedProjectsIdAgentsIndexRoute;
@@ -1534,6 +1615,7 @@ interface AuthenticatedProjectsIdRouteChildren {
   AuthenticatedProjectsIdIssuesIndexRoute: typeof AuthenticatedProjectsIdIssuesIndexRoute;
   AuthenticatedProjectsIdPerformanceIndexRoute: typeof AuthenticatedProjectsIdPerformanceIndexRoute;
   AuthenticatedProjectsIdReleasesIndexRoute: typeof AuthenticatedProjectsIdReleasesIndexRoute;
+  AuthenticatedProjectsIdUptimeIndexRoute: typeof AuthenticatedProjectsIdUptimeIndexRoute;
   AuthenticatedProjectsIdWebVitalsIndexRoute: typeof AuthenticatedProjectsIdWebVitalsIndexRoute;
   AuthenticatedProjectsIdAgentsConversationsConversationIdRoute: typeof AuthenticatedProjectsIdAgentsConversationsConversationIdRoute;
   AuthenticatedProjectsIdAlertsRuleIdEditRoute: typeof AuthenticatedProjectsIdAlertsRuleIdEditRoute;
@@ -1545,7 +1627,9 @@ interface AuthenticatedProjectsIdRouteChildren {
   AuthenticatedProjectsIdCronsMSlugEditRoute: typeof AuthenticatedProjectsIdCronsMSlugEditRoute;
   AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute: typeof AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute;
   AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute: typeof AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute;
+  AuthenticatedProjectsIdUptimeMMonitorIdEditRoute: typeof AuthenticatedProjectsIdUptimeMMonitorIdEditRoute;
   AuthenticatedProjectsIdCronsMSlugIndexRoute: typeof AuthenticatedProjectsIdCronsMSlugIndexRoute;
+  AuthenticatedProjectsIdUptimeMMonitorIdIndexRoute: typeof AuthenticatedProjectsIdUptimeMMonitorIdIndexRoute;
 }
 
 const AuthenticatedProjectsIdRouteChildren: AuthenticatedProjectsIdRouteChildren =
@@ -1565,6 +1649,8 @@ const AuthenticatedProjectsIdRouteChildren: AuthenticatedProjectsIdRouteChildren
       AuthenticatedProjectsIdPerformanceSummaryRoute,
     AuthenticatedProjectsIdReleasesReleaseRoute:
       AuthenticatedProjectsIdReleasesReleaseRoute,
+    AuthenticatedProjectsIdUptimeNewRoute:
+      AuthenticatedProjectsIdUptimeNewRoute,
     AuthenticatedProjectsIdWebVitalsVitalRoute:
       AuthenticatedProjectsIdWebVitalsVitalRoute,
     AuthenticatedProjectsIdWebVitalsSummaryRoute:
@@ -1583,6 +1669,8 @@ const AuthenticatedProjectsIdRouteChildren: AuthenticatedProjectsIdRouteChildren
       AuthenticatedProjectsIdPerformanceIndexRoute,
     AuthenticatedProjectsIdReleasesIndexRoute:
       AuthenticatedProjectsIdReleasesIndexRoute,
+    AuthenticatedProjectsIdUptimeIndexRoute:
+      AuthenticatedProjectsIdUptimeIndexRoute,
     AuthenticatedProjectsIdWebVitalsIndexRoute:
       AuthenticatedProjectsIdWebVitalsIndexRoute,
     AuthenticatedProjectsIdAgentsConversationsConversationIdRoute:
@@ -1605,8 +1693,12 @@ const AuthenticatedProjectsIdRouteChildren: AuthenticatedProjectsIdRouteChildren
       AuthenticatedProjectsIdIssuesIssueIdEventsEventIdRoute,
     AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute:
       AuthenticatedProjectsIdIssuesIssueIdEventsEmptyRoute,
+    AuthenticatedProjectsIdUptimeMMonitorIdEditRoute:
+      AuthenticatedProjectsIdUptimeMMonitorIdEditRoute,
     AuthenticatedProjectsIdCronsMSlugIndexRoute:
       AuthenticatedProjectsIdCronsMSlugIndexRoute,
+    AuthenticatedProjectsIdUptimeMMonitorIdIndexRoute:
+      AuthenticatedProjectsIdUptimeMMonitorIdIndexRoute,
   };
 
 const AuthenticatedProjectsIdRouteWithChildren =

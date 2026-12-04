@@ -286,11 +286,17 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 |---|---|---|
 | `auth.acceptInvitation({ body })` | `POST /auth/accept-invitation` | Accept a pending invitation: creates the user (with the invite's email + role) and logs in. |
 | `auth.changePassword({ body })` | `POST /auth/me/password` | Change the current user's password. |
+| `auth.completeTwoFactorLogin({ body })` | `POST /auth/login/two-factor` | Complete a password or SSO login with a code from the authenticator app or a recovery code. |
 | `auth.confirmSsoLink({ body })` | `POST /auth/sso/link` | Link the pending SSO identity to its account once the account's password is given, and sign in. |
+| `auth.disableTwoFactor({ body })` | `POST /auth/me/two-factor/disable` | Turn the current user's two-factor sign-in off. |
+| `auth.enableTwoFactor({ body })` | `POST /auth/me/two-factor/enable` | Turn two-factor sign-in on with a code from the secret of the setup. |
 | `auth.getCurrentUser()` | `GET /auth/me` | Get current authenticated user |
 | `auth.getInvitation({ path })` | `GET /auth/invitation/{token}` | Returns the invitation's details if it is still acceptable (for the accept page). |
-| `auth.login({ body })` | `POST /auth/login` | Authenticate user and create session |
+| `auth.getTwoFactor()` | `GET /auth/me/two-factor` | Whether the current user has two-factor sign-in on. |
+| `auth.login({ body })` | `POST /auth/login` | Authenticate user and create session. |
 | `auth.logout()` | `POST /auth/logout` | Clear session |
+| `auth.regenerateRecoveryCodes({ body })` | `POST /auth/me/two-factor/recovery-codes` | Replace the current user's recovery codes. |
+| `auth.setupTwoFactor({ body })` | `POST /auth/me/two-factor/setup` | Start turning two-factor sign-in on: a new secret for the authenticator app, kept in this session until `POST /auth/me/two-factor/enable` confirms a code from it. |
 | `auth.ssoCallback({ query? })` | `GET /auth/sso/callback` | Validate the provider response, resolve or provision the local account, and establish the normal Rustrak session. |
 | `auth.ssoConfig()` | `GET /auth/sso/config` | Public, non-sensitive information used to render the login page. |
 | `auth.ssoLink()` | `GET /auth/sso/link` | The account an SSO login matched, shown while its owner confirms. |
@@ -556,6 +562,7 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 |---|---|---|
 | `team.deleteUser({ path })` | `DELETE /api/team/{user_id}` | Remove a user from the instance (needs `users:delete`) |
 | `team.list()` | `GET /api/team` | List all users (needs `users:read`) |
+| `team.resetTwoFactor({ path })` | `DELETE /api/team/{user_id}/two-factor` | Turn off a user's two-factor sign-in, for someone who lost their authenticator and recovery codes (needs `users:update`). |
 | `team.updateRole({ path, body })` | `PATCH /api/team/{user_id}/role` | Change a user's global role (needs `users:update`) |
 
 ### Telemetry
@@ -568,7 +575,7 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `tokens.create({ body })` | `POST /api/tokens` | Create a new token (from a signed-in session only) |
+| `tokens.create({ body })` | `POST /api/tokens` | Create a new token |
 | `tokens.delete({ path })` | `DELETE /api/tokens/{id}` | Revoke a token |
 | `tokens.get({ path })` | `GET /api/tokens/{id}` | Token details, masked |
 | `tokens.list()` | `GET /api/tokens` | List tokens (masked) |
@@ -588,6 +595,17 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 | `transactions.getStats({ path, query? })` | `GET /api/projects/{project_id}/transactions/stats` | Returns paginated aggregate performance stats (count, time spent, p50/p95/p99 latency, failure rate) grouped by transaction name + op, the most time spent first unless `sort` asks otherwise. |
 | `transactions.list({ path, query? })` | `GET /api/projects/{project_id}/transactions` | Lists transactions for a project with offset-based pagination (newest or slowest first), over a window of 90 days at most. |
 | `transactions.listQueries({ path, query? })` | `GET /api/projects/{project_id}/transactions/queries` | Lists the database queries of a window grouped by their shape (values, comments and layout taken out), the most time spent in the database first, with how often each ran, its average, its slowest run and its share of that time. |
+
+### Uptime
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `uptime.create({ path, body })` | `POST /api/projects/{project_id}/uptime` | Creates an uptime monitor in a project. |
+| `uptime.delete({ path })` | `DELETE /api/projects/{project_id}/uptime/{monitor_id}` | Deletes an uptime monitor and its checks. |
+| `uptime.get({ path })` | `GET /api/projects/{project_id}/uptime/{monitor_id}` | Gets one uptime monitor. |
+| `uptime.list({ path })` | `GET /api/projects/{project_id}/uptime` | Lists a project's uptime monitors. |
+| `uptime.listChecks({ path, query? })` | `GET /api/projects/{project_id}/uptime/{monitor_id}/checks` | Lists an uptime monitor's checks, newest first. |
+| `uptime.update({ path, body })` | `PUT /api/projects/{project_id}/uptime/{monitor_id}` | Updates an uptime monitor. |
 
 ### Web Vitals
 

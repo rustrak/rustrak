@@ -18,6 +18,7 @@ import { useRouter } from '@/shared/ui/hooks/use-router';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 import { pluginMutations } from '../../api/mutations';
 import { readmeIn } from '../../model/plugins';
+import { settingText } from '../../model/settings';
 import { Verification, VersionLine } from './plugin-catalog';
 import { PluginMark } from './plugin-icon';
 import { PluginProjects } from './plugin-projects';
@@ -105,6 +106,7 @@ function AboutRail({
   projects: number;
 }) {
   const t = useTranslations('settings');
+  const locale = useLocale();
   const none = t('plugins.detail.none');
   const pages = plugin.ui?.pages.length ?? 0;
   const widgets = plugin.ui?.widgets.length ?? 0;
@@ -169,6 +171,17 @@ function AboutRail({
               plugin.permissions
                 .map((p) => `${p.resource} (${p.actions.join(', ')})`)
                 .join(' · ') || none,
+            ],
+            [
+              t('plugins.detail.network'),
+              [
+                ...plugin.network,
+                ...plugin.networkSettings.map((key) =>
+                  t('plugins.detail.networkSetting', {
+                    setting: settingText(plugin.messages, locale, key, 'label'),
+                  }),
+                ),
+              ].join(' · ') || none,
             ],
           ]}
         />

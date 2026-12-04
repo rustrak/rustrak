@@ -201,6 +201,22 @@ describe('customWebhookDefaults', () => {
   });
 });
 
+describe('a stored signing secret (#658)', () => {
+  // The server returns it masked; blank on the wire keeps the stored one.
+  const integration = {
+    id: 1,
+    name: 'Hook',
+    provider_type: 'webhook',
+    credentials: { url: 'https://example.test/h', secret: '****' },
+    is_enabled: true,
+  } as never;
+
+  it('is never seeded into the form', () => {
+    expect(webhookDefaults(integration).secret).toBe('');
+    expect(customWebhookDefaults(integration).secret).toBe('');
+  });
+});
+
 describe('custom headers (#419)', () => {
   const rows = (...pairs: [string, string][]) =>
     pairs.map(([name, value]) => ({ name, value }));

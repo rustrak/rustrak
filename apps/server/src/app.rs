@@ -19,12 +19,13 @@ use crate::routes::dashboard::Dashboard;
 use crate::routes::metrics::MetricsEndpoint;
 use crate::scheduler::engine::Scheduler;
 use crate::scheduler::jobs::{
-    AutoResolveJob, MonitorSweepJob, PayloadDictionaryJob, SessionPurgeJob, StorageCleanupJob,
+    AutoResolveJob, MonitorSweepJob, PayloadDictionaryJob, PluginTasksJob, SessionPurgeJob,
+    StorageCleanupJob, UptimeCheckJob,
 };
 use crate::services::oauth::{ClientMetadataSource, HttpClientMetadata};
 use crate::services::sourcemap::{DbSourceMapProvider, SourceMapProvider};
 use crate::services::sourcemap_store::{LocalSourceMapStore, SourceMapStore};
-use crate::services::{AlertService, CleanupJob, LoginLimiter, ProjectDeletions};
+use crate::services::{AlertService, CleanupJob, LoginLimiter, ProjectDeletions, TwoFactorLimiter};
 use crate::telemetry::{self, Counters, Reporter, TelemetryStatus};
 use crate::workers::sourcemap_assembly::{AssemblyQueue, AssemblyWorker};
 use crate::workers::supervise;
@@ -49,6 +50,7 @@ pub struct AppState {
     pub cleanup_job: web::Data<CleanupJob>,
     pub project_deletions: web::Data<ProjectDeletions>,
     pub login_limiter: web::Data<LoginLimiter>,
+    pub two_factor_limiter: web::Data<TwoFactorLimiter>,
     pub telemetry_reporter: web::Data<Arc<Reporter>>,
     pub telemetry_status: web::Data<TelemetryStatus>,
     pub metrics: web::Data<MetricsEndpoint>,
@@ -196,6 +198,7 @@ impl AppState {
             cleanup_job,
             project_deletions: web::Data::new(ProjectDeletions::default()),
             login_limiter: web::Data::new(LoginLimiter::default()),
+            two_factor_limiter: web::Data::new(TwoFactorLimiter::default()),
             telemetry_reporter: web::Data::new(telemetry_reporter),
             telemetry_status: web::Data::new(telemetry_status),
             metrics: web::Data::new(metrics),
@@ -273,6 +276,8 @@ impl AppState {
         // One tick a minute, the granularity of every schedule.
         let scheduler = Arc::new(Scheduler::new(vec![
             Arc::new(MonitorSweepJob::new(self.processors.clone().into_inner())),
+            Arc::new(UptimeCheckJob::new(self.processors.clone().into_inner())),
+            Arc::new(PluginTasksJob::new(self.plugins.clone().into_inner())),
             Arc::new(SessionPurgeJob),
             Arc::new(PayloadDictionaryJob),
             Arc::new(AutoResolveJob),
@@ -294,6 +299,28 @@ impl AppState {
                         if let Err(e) = scheduler.tick(&pool, chrono::Utc::now()).await {
                             log::error!("Scheduler tick failed: {:?}", e);
                         }
+                    }
+                }
+            }
+        });
+
+        // Plugins' queued jobs: run as soon as one is queued, and polled for
+        // the ones delayed or waiting to be tried again.
+        supervise("plugin jobs", {
+            let pool = pool.clone();
+            let plugins = self.plugins.clone().into_inner();
+            move || {
+                let pool = pool.clone();
+                let plugins = Arc::clone(&plugins);
+                async move {
+                    loop {
+                        match plugins.run_jobs(&pool, chrono::Utc::now()).await {
+                            // Some ran: more may have come due meanwhile.
+                            Ok(n) if n > 0 => continue,
+                            Ok(_) => {}
+                            Err(e) => log::error!("Plugin jobs failed: {e:?}"),
+                        }
+                        plugins.wait_for_jobs(Duration::from_secs(5)).await;
                     }
                 }
             }
@@ -473,6 +500,7 @@ pub fn app(
         .app_data(state.cleanup_job.clone())
         .app_data(state.project_deletions.clone())
         .app_data(state.login_limiter.clone())
+        .app_data(state.two_factor_limiter.clone())
         .app_data(state.client_metadata.clone())
         .app_data(state.plugins.clone())
         .app_data(state.registry.clone())

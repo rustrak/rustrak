@@ -102,7 +102,11 @@ export function WebhookForm({
           <form.AppField name="secret">
             {() => (
               <TextInputField
-                label={t('webhook.secretLabel')}
+                label={
+                  existingIntegration
+                    ? `${t('webhook.secretLabel')} ${t('slack.tokenLabelSuffix')}`
+                    : t('webhook.secretLabel')
+                }
                 placeholder={t('webhook.secretPlaceholder')}
                 description={t('webhook.secretDescription')}
                 type="password"

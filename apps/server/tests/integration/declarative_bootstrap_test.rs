@@ -721,3 +721,42 @@ async fn a_bootstrap_token_is_not_added_beside_existing_ones() {
         "the existing token still works"
     );
 }
+
+/// A new value revokes the old one, and with it every token the old one
+/// created: rotating a leaked token leaves nothing it minted behind. A new
+/// description alone revokes nothing.
+#[tokio::test]
+async fn rotating_a_declared_token_revokes_the_tokens_it_created() {
+    let db = TestDb::new().await;
+    apply(&db, &token("ci", TOKEN, "CI")).await;
+    let parent = AuthTokenService::get_by_token(&db.pool, TOKEN)
+        .await
+        .unwrap()
+        .unwrap();
+    let child = AuthTokenService::create(
+        &db.pool,
+        CreateAuthToken {
+            parent_token_id: Some(parent.id),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap()
+    .token;
+    let alive = |db: &TestDb| {
+        let pool = db.pool.clone();
+        let child = child.clone();
+        async move {
+            AuthTokenService::get_by_token(&pool, &child)
+                .await
+                .unwrap()
+                .is_some()
+        }
+    };
+
+    apply(&db, &token("ci", TOKEN, "CI, renamed")).await;
+    assert!(alive(&db).await, "a new description revoked its tokens");
+
+    apply(&db, &token("ci", NEW_TOKEN, "CI, rotated")).await;
+    assert!(!alive(&db).await, "the old value's tokens outlived it");
+}

@@ -185,6 +185,7 @@
     "close": "关闭",
     "hidePages": "隐藏页面",
     "cronsDescription": "定时任务及其运行情况。",
+    "uptimeDescription": "服务器请求的 URL 及其是否响应。",
     "feedbackDescription": "用户在应用中提交的反馈。",
     "rolesDescription": "定义每个角色可以执行的操作",
     "mcpDescription": "通过 MCP 连接 AI 助手",
@@ -531,7 +532,9 @@
       "emailFailedHint": "邮件投递失败——请复制邀请链接并自行分享。",
       "resendSent": "邀请邮件已重发",
       "resendSentHint": "新的邀请邮件正在发往 {email}。",
-      "resendFailed": "重发邀请邮件失败"
+      "resendFailed": "重发邀请邮件失败",
+      "twoFactorReset": "已重置双重验证",
+      "twoFactorResetFailed": "无法重置双重验证"
     },
     "member": {
       "updatedDescription": "{email} 现在是{role}。"
@@ -593,7 +596,8 @@
       "neverLoggedIn": "从未登录",
       "lastLogin": "上次登录",
       "never": "从未",
-      "changeRole": "更改角色"
+      "changeRole": "更改角色",
+      "twoFactor": "已开启双重验证"
     },
     "membersList": {
       "empty": "还没有团队成员",
@@ -607,6 +611,11 @@
     "roles": {
       "admin": "所有者",
       "member": "成员"
+    },
+    "resetTwoFactor": {
+      "title": "重置 {email} 的双重验证？",
+      "description": "对方将仅用密码登录，之后可再次开启。其所有会话将结束。",
+      "confirm": "重置双重验证"
     }
   },
   "projects": {
@@ -705,6 +714,7 @@
       "logs": "日志",
       "settings": "设置",
       "crons": "Crons",
+      "uptime": "可用性",
       "feedback": "用户反馈",
       "groupTriage": "分诊",
       "groupMonitor": "监控",
@@ -1120,7 +1130,13 @@
         "hour": "，最多每 <strong>{count} 小时</strong>一次。",
         "day": "，最多每 <strong>{count} 天</strong>一次。"
       },
-      "everyTime": "，每次都通知。"
+      "everyTime": "，每次都通知。",
+      "ofType": "，仅限<strong>{type}</strong>",
+      "notOfType": "，<strong>{type}</strong>除外",
+      "issueTypes": {
+        "error": "错误",
+        "uptime_domain_failure": "可用性故障"
+      }
     },
     "editor": {
       "when": "何时",
@@ -1152,7 +1168,51 @@
       "environmentsHint": "必须发生在哪里。",
       "summary": "摘要",
       "newEnvironment": "新环境",
-      "addEnvironment": "添加"
+      "addEnvironment": "添加",
+      "steps": {
+        "when": {
+          "title": "何时",
+          "hint": "触发告警的事件。"
+        },
+        "if": {
+          "title": "仅当",
+          "hint": "只有满足所有筛选条件的事件才会触发告警。"
+        },
+        "then": {
+          "title": "然后通知",
+          "hint": "渠道由所有项目共享。"
+        }
+      },
+      "filters": {
+        "none": "无筛选：任何事件都计入。",
+        "add": "添加筛选",
+        "remove": "移除 {filter} 筛选",
+        "operator": "{filter} 比较方式",
+        "fields": {
+          "environment": "环境",
+          "level": "级别",
+          "issueType": "问题类型",
+          "events": "事件数"
+        },
+        "hints": {
+          "environment": "仅限这些环境",
+          "level": "仅此级别及以上",
+          "issueType": "错误或可用性故障",
+          "events": "等待问题重复出现"
+        },
+        "ops": {
+          "oneOf": "属于",
+          "atLeast": "至少为",
+          "reaches": "达到",
+          "is": "是",
+          "isNot": "不是"
+        },
+        "eventsUnit": "个事件",
+        "issueTypes": {
+          "error": "错误",
+          "uptime_domain_failure": "可用性故障"
+        }
+      }
     },
     "list": {
       "paused": "已暂停",
@@ -1515,7 +1575,9 @@
     "spanCount": "{count} 个 span",
     "table": {
       "most": "从大到小",
+      "least": "从小到大",
       "newest": "最新在前",
+      "oldest": "最早在前",
       "empty": "没有符合这些筛选条件的追踪"
     },
     "trace": {
@@ -1621,7 +1683,8 @@
       "title": "删除令牌？",
       "description": "这将永久删除此令牌，使用它的服务将立即失去访问权限，且无法撤销。",
       "cancel": "取消",
-      "confirm": "删除"
+      "confirm": "删除",
+      "cascade": "由它直接或间接创建的 {count} 个令牌也会被撤销。"
     },
     "scope": {
       "allPermissions": "账户的全部权限",
@@ -1630,7 +1693,8 @@
       "projects": "{count} 个项目",
       "noExpiry": "永不过期",
       "expired": "已过期",
-      "expires": "{date} 过期"
+      "expires": "{date} 过期",
+      "createdBy": "由 {label} 创建"
     }
   },
   "storage": {
@@ -1640,6 +1704,8 @@
       "events": "错误",
       "transactions": "事务",
       "logs": "日志",
+      "uptime": "可用性检查",
+      "crons": "Cron 签到",
       "sourceMaps": "Source map"
     },
     "overview": {
@@ -1738,6 +1804,8 @@
       "transactions": "{count} 个事务",
       "spans": "{count} 个 span",
       "logs": "{count} 条日志",
+      "uptimeChecks": "{count, plural, other {# 次可用性检查}}",
+      "cronCheckIns": "{count, plural, other {# 次 cron 签到}}",
       "emptyIssues": "{count} 个空 issue",
       "sourceMaps": "{count} 个未使用的 source map",
       "pluginRows": "{count} 行插件数据"
@@ -1746,7 +1814,9 @@
     "kindHint": {
       "events": "错误事件，以及因此变为空的 issue",
       "transactions": "性能追踪及其 span",
-      "logs": "结构化日志"
+      "logs": "结构化日志",
+      "uptime": "对受监控 URL 的请求",
+      "crons": "定时任务上报的运行记录"
     },
     "delete": {
       "title": "立即删除数据",
@@ -1879,6 +1949,17 @@
     "panel": {
       "title": "自托管错误监控。",
       "subtitle": "兼容 Sentry SDK。你的基础设施，你的数据。"
+    },
+    "twoFactor": {
+      "title": "双重验证",
+      "subtitle": "输入身份验证器应用中的六位数验证码。",
+      "codeLabel": "验证码",
+      "codeRequired": "请输入应用中的验证码。",
+      "invalidCode": "验证码无效。如果已超过五分钟，请返回并重新登录。",
+      "recoveryHint": "设备丢失？请改为输入一个恢复码。",
+      "verify": "验证",
+      "verifying": "正在验证…",
+      "back": "返回"
     }
   },
   "invite": {
@@ -2339,6 +2420,37 @@
         "dialogDescription": "输入当前密码，然后输入两次新密码。",
         "cancel": "取消",
         "incorrect": "当前密码不正确。"
+      },
+      "twoFactor": {
+        "title": "双重验证",
+        "description": "已关闭。登录时要求输入身份验证器应用的验证码。",
+        "since": "自 {date} 起开启 · 剩余 {count} 个恢复码",
+        "enable": "开启双重验证",
+        "passwordDescription": "请确认密码以继续。",
+        "continue": "继续",
+        "scanTitle": "扫描二维码",
+        "scanDescription": "使用身份验证器应用（1Password、Google Authenticator、Authy 等）扫描，然后输入显示的验证码。",
+        "qrLabel": "身份验证器应用的二维码",
+        "manualEntry": "无法扫描？请改为输入此密钥：",
+        "copySecret": "复制密钥",
+        "copied": "已复制",
+        "codeLabel": "应用中的验证码",
+        "codeInvalid": "请输入应用中的六位数字。",
+        "codeIncorrect": "验证码不正确，请输入当前的验证码。",
+        "verify": "验证并开启",
+        "enabled": "双重验证已开启",
+        "recoveryCodesTitle": "保存恢复码",
+        "recoveryCodesDescription": "设备丢失时，每个恢复码可登录一次。请妥善保存，它们不会再次显示。",
+        "copy": "复制",
+        "download": "下载",
+        "done": "完成",
+        "regenerate": "恢复码",
+        "regenerateDescription": "当前的恢复码将失效。请确认密码以继续。",
+        "disable": "关闭",
+        "disableDescription": "之后仅凭密码即可登录。请确认密码以继续。",
+        "disabled": "双重验证已关闭",
+        "loadFailed": "无法加载双重验证状态。",
+        "disableTitle": "关闭双重验证？"
       }
     },
     "appearance": {
@@ -2445,6 +2557,8 @@
         "accessHint": "插件在此服务器上可以执行的操作。",
         "database": "独立数据库",
         "permissions": "新增的权限",
+        "network": "可访问",
+        "networkSetting": "{setting} 中的主机",
         "none": "无",
         "yes": "是",
         "about": "关于",
@@ -2934,7 +3048,8 @@
       "lastSeen": "最近"
     },
     "table": {
-      "most": "从大到小"
+      "most": "从大到小",
+      "least": "从小到大"
     },
     "detail": {
       "figures": "指标",
@@ -3101,6 +3216,7 @@
       "source-maps": "Source map 与调试文件",
       "alert-rules": "告警规则",
       "monitors": "Cron 监控",
+      "uptime": "可用性监控",
       "project": "项目设置",
       "client-keys": "SDK 密钥（DSN）",
       "project-members": "项目成员",
@@ -3186,6 +3302,7 @@
       "source-maps": "用于显示可读堆栈的 Source Map 和调试文件。",
       "alert-rules": "满足条件时通过 Slack、Webhook 或邮件发送通知的规则。",
       "monitors": "Cron 监控及其签到。",
+      "uptime": "可用性监控及其检查。创建和编辑后，服务器会请求你输入的任意 URL",
       "project": "项目名称、平台、数据和产品。删除操作将永久移除项目及其数据。",
       "client-keys": "应用用于发送事件的 SDK 密钥（DSN）。编辑权限可轮换或禁用密钥。",
       "project-members": "项目成员及其角色。编辑权限可在此项目中分配和移除角色。",
@@ -3382,6 +3499,134 @@
         "加快页面背后的后端处理和数据库查询。",
         "尽可能流式传输 HTML 或静态提供。"
       ]
+    }
+  },
+  "uptime": {
+    "title": "可用性",
+    "newMonitor": "新建监控",
+    "count": "{count, plural, other {# 个监控}}",
+    "downCount": "{count, plural, other {# 个宕机}}",
+    "never": "从未",
+    "lastChecked": "上次检查 {when}",
+    "ms": "{ms} 毫秒",
+    "checksCount": "{count, plural, other {# 次检查}}",
+    "yes": "是",
+    "no": "否",
+    "pageOf": "第 {page} 页,共 {total} 页",
+    "newer": "较新",
+    "older": "较旧",
+    "meta": {
+      "listTitle": "可用性 · {project}",
+      "newTitle": "新建可用性监控 · {project}",
+      "detailTitle": "{monitor} · 可用性",
+      "editTitle": "编辑 {monitor} · 可用性"
+    },
+    "empty": {
+      "title": "在 URL 无响应时第一时间知道",
+      "description": "Rustrak 定期请求一个 URL，连续多次失败时会创建一个问题。点击新建监控添加一个。"
+    },
+    "status": {
+      "up": "正常",
+      "down": "宕机",
+      "pending": "等待中",
+      "disabled": "已停用"
+    },
+    "columns": {
+      "monitor": "监控",
+      "status": "状态",
+      "interval": "间隔",
+      "lastCheck": "上次检查"
+    },
+    "checkColumns": {
+      "status": "状态",
+      "time": "时间",
+      "code": "HTTP",
+      "duration": "耗时",
+      "reason": "原因"
+    },
+    "checkStatus": {
+      "success": "正常",
+      "failure": "失败"
+    },
+    "intervals": {
+      "60": "每分钟",
+      "300": "每 5 分钟",
+      "600": "每 10 分钟",
+      "1200": "每 20 分钟",
+      "1800": "每 30 分钟",
+      "3600": "每小时"
+    },
+    "detail": {
+      "checks": "检查",
+      "checksHint": "每次请求,最新的在前。",
+      "noChecks": "还没有检查。第一次检查将在一分钟内运行。",
+      "config": "配置"
+    },
+    "actions": {
+      "edit": "编辑",
+      "enable": "启用",
+      "disable": "停用",
+      "enabled": "监控已启用",
+      "disabled": "监控已停用",
+      "updateFailed": "无法更新监控",
+      "more": "更多操作",
+      "delete": "删除",
+      "deleteTitle": "删除 {monitor}?",
+      "deleteDescription": "其检查会一并删除,问题会保留。",
+      "confirmDelete": "删除",
+      "cancel": "取消",
+      "deleted": "监控已删除",
+      "deleteFailed": "无法删除监控"
+    },
+    "form": {
+      "newTitle": "新建可用性监控",
+      "newDescription": "服务器定期请求的 URL。",
+      "editTitle": "编辑 {monitor}",
+      "editDescription": "更改从下一次检查起生效。",
+      "sectionMonitor": "监控",
+      "sectionRequest": "请求",
+      "sectionSchedule": "频率与阈值",
+      "name": "名称",
+      "namePlaceholder": "API 健康",
+      "environment": "环境",
+      "url": "URL",
+      "method": "方法",
+      "headers": "请求头",
+      "headerName": "名称",
+      "headerValue": "值",
+      "addHeader": "添加请求头",
+      "removeHeader": "移除请求头",
+      "body": "请求体",
+      "bodyHint": "每次请求原样发送。",
+      "interval": "间隔",
+      "timeout": "超时",
+      "timeoutHint": "请求在判定失败前可持续的时间。",
+      "msSuffix": "毫秒",
+      "downtimeThreshold": "宕机判定",
+      "downtimeThresholdHint": "连续失败多少次后创建问题。",
+      "recoveryThreshold": "恢复判定",
+      "recoveryThresholdHint": "连续成功多少次后解决问题。",
+      "checksSuffix": "次检查",
+      "traceSampling": "采样追踪",
+      "traceSamplingHint": "以采样方式发送 sentry-trace 请求头,使请求显示为追踪。",
+      "cancel": "取消",
+      "create": "创建监控",
+      "save": "保存",
+      "created": "监控已创建",
+      "saved": "监控已保存",
+      "saveFailed": "无法保存监控",
+      "assertion": "断言",
+      "assertionHint": "响应必须满足的条件，使用 Sentry 格式的 JSON。留空则检查 2xx 响应。",
+      "format": "格式化"
+    },
+    "validation": {
+      "nameRequired": "请输入名称。",
+      "tooLong": "最多 {max} 个字符。",
+      "numberRange": "请输入 {min} 到 {max} 之间的整数。",
+      "urlInvalid": "请输入 http 或 https URL。",
+      "headerName": "每个请求头都需要名称。",
+      "environmentRequired": "请输入环境。",
+      "assertionJson": "请输入一个 JSON 对象。"
     }
   }
 }

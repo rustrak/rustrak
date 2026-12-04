@@ -21,14 +21,14 @@
     "version-packages": "changeset version && bash scripts/sync-version.sh"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
-    "@changesets/changelog-github": "1.0.1",
-    "@changesets/cli": "3.0.3",
+    "@biomejs/biome": "2.6.9",
+    "@changesets/changelog-github": "2.0.0",
+    "@changesets/cli": "3.1.0",
     "react-doctor": "0.9.23",
     "turbo": "2.11.13",
     "typescript": "6.0.3"
   },
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=22.18"
   }

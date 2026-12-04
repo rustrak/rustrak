@@ -1,0 +1,38 @@
+{
+  "title": "Assert on the response",
+  "url": "http://localhost:8090/projects/2/uptime",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "for": { "role": "link", "name": "New monitor" } },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Orders API health" },
+      "hotspot": false
+    },
+    { "action": "wait", "for": { "role": "heading", "name": "Checks" } },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Edit" },
+      "hotspot": false
+    },
+    { "action": "wait", "for": { "role": "textbox", "name": "Assertion" } },
+    {
+      "action": "click",
+      "target": { "role": "textbox", "name": "Assertion" },
+      "tooltip": "Healthy means a 200 whose body has \"status\": \"ok\". Write it as JSON, in Sentry's format",
+      "zoom": 1.4
+    },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Cancel" },
+      "hotspot": false
+    },
+    { "action": "wait", "for": { "role": "heading", "name": "Checks" } },
+    {
+      "action": "click",
+      "target": { "role": "cell", "name": "Assertion failed", "nth": 0 },
+      "tooltip": "The API answered 200 with \"degraded\", so the check failed. The reason names the condition that broke",
+      "zoom": 1.6
+    }
+  ]
+}

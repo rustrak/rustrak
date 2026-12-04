@@ -20,6 +20,11 @@ pub struct AuthToken {
     pub last_used_at: Option<DateTime<Utc>>,
     pub expires_at: Option<DateTime<Utc>>,
     pub all_permissions: bool,
+    /// The token that created it, if a token did.
+    pub parent_token_id: Option<i32>,
+    /// How many tokens up its chain goes: 0 for one created from a session.
+    #[serde(skip)]
+    pub depth: i32,
     pub all_projects: bool,
     #[sqlx(skip)]
     pub permissions: Vec<Permission>,
@@ -49,6 +54,9 @@ pub struct CreateAuthToken {
     /// When it stops working. Omitted or `null`: never.
     #[serde(default)]
     pub expires_at: Option<DateTime<Utc>>,
+    /// The token creating it, set by the server: revoking that one revokes this.
+    #[serde(skip)]
+    pub parent_token_id: Option<i32>,
 }
 
 /// Response that includes the full token (only on creation)
@@ -95,6 +103,10 @@ pub struct AuthTokenResponse {
     pub project_ids: Option<Vec<i32>>,
     #[cfg_attr(feature = "openapi", schema(required))]
     pub expires_at: Option<DateTime<Utc>>,
+    /// The token that created it: revoking that one revokes this one too.
+    /// `null`: created from a session.
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub parent_token_id: Option<i32>,
 }
 
 impl AuthToken {
@@ -135,6 +147,7 @@ impl AuthToken {
             plugin_permissions: self.plugin_permissions.clone(),
             project_ids: self.projects_or_all(),
             expires_at: self.expires_at,
+            parent_token_id: self.parent_token_id,
         }
     }
 

@@ -620,21 +620,14 @@ async fn environments_are_tracked_separately() {
     assert_eq!(status("staging"), MonitorEnvironmentStatus::Error);
 }
 
+/// Check-ins age out by the storage retention (the `crons` kind), never by
+/// the sweep: the sweep keeps one 94 days old.
 #[actix_web::test]
-async fn sweep_drops_check_ins_older_than_the_retention() {
+async fn sweep_keeps_old_check_ins_for_the_storage_retention() {
     let db = TestDb::new().await;
     let pid = project(&db.pool).await;
     upsert(&db.pool, pid, 1, at("2026-01-01T05:00:00Z")).await;
-    MonitorService::process_check_in(
-        &db.pool,
-        pid,
-        check_in(Uuid::new_v4(), CheckInStatus::Ok, None),
-        at("2026-03-20T05:00:00Z"),
-    )
-    .await
-    .unwrap();
 
-    // 2026-04-05 is 94 days after the first check-in, 16 after the second.
     MonitorService::sweep(&db.pool, at("2026-04-05T05:00:00Z"))
         .await
         .unwrap();
@@ -644,10 +637,7 @@ async fn sweep_drops_check_ins_older_than_the_retention() {
         .unwrap();
     assert!(rows
         .iter()
-        .all(|c| c.date_added > at("2026-03-01T00:00:00Z")));
-    assert!(rows
-        .iter()
-        .any(|c| c.date_added == at("2026-03-20T05:00:00Z")));
+        .any(|c| c.date_added == at("2026-01-01T05:00:00Z")));
 }
 
 #[actix_web::test]

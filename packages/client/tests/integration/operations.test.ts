@@ -18,6 +18,9 @@ import { server } from '../setup.js';
 const BASE = 'http://rustrak.test';
 const CHUNK_NAME = 'da39a3ee5e6b4b0d3255bfef95601890afd80709';
 
+/** What `sample` answers for a schema already being built. */
+const RECURSION = Symbol('recursion');
+
 /** A string that satisfies `schema`'s pattern, format or length. */
 function sampleString(schema: Schema): string {
   if (typeof schema.pattern === 'string') {
@@ -41,20 +44,23 @@ function sampleString(schema: Schema): string {
   );
 }
 
-/** A value that satisfies `schema`, built from the spec alone. */
-function sample(schema: Schema | undefined): unknown {
+/**
+ * A value that satisfies `schema`, built from the spec alone. `inside` holds
+ * the schemas being built: a recursive one (an assertion's `and` of
+ * assertions) stops there, as an empty list.
+ */
+function sample(
+  schema: Schema | undefined,
+  inside: ReadonlySet<string> = new Set(),
+): unknown {
   if (!schema) return {};
   if (typeof schema.$ref === 'string') {
-    return sample(spec.components.schemas[schema.$ref.split('/').pop()!]);
+    const name = schema.$ref.split('/').pop()!;
+    if (inside.has(name)) return RECURSION;
+    return sample(spec.components.schemas[name], new Set(inside).add(name));
   }
-  for (const key of ['oneOf', 'anyOf', 'allOf'] as const) {
-    const options = schema[key] as Schema[] | undefined;
-    if (!options) continue;
-    if (key === 'allOf') {
-      return Object.assign({}, ...options.map((s) => sample(s)));
-    }
-    return sample(options.find((s) => s.type !== 'null') ?? options[0]);
-  }
+  const composite = sampleComposite(schema, inside);
+  if (composite !== undefined) return composite;
   if (Array.isArray(schema.enum)) return schema.enum[0];
   const types = [schema.type].flat().filter((t) => t !== 'null');
   switch (types[0]) {
@@ -66,17 +72,36 @@ function sample(schema: Schema | undefined): unknown {
     case 'boolean':
       return true;
     case 'array':
-      return [sample(schema.items as Schema)];
+      // A tuple (`[name, value]`) lists each position in `prefixItems`.
+      if (Array.isArray(schema.prefixItems)) {
+        return (schema.prefixItems as Schema[]).map((s) => sample(s, inside));
+      }
+      return [sample(schema.items as Schema, inside)].filter(
+        (item) => item !== RECURSION,
+      );
     case 'object':
     case undefined: {
       const properties = (schema.properties ?? {}) as Record<string, Schema>;
       return Object.fromEntries(
-        Object.entries(properties).map(([k, v]) => [k, sample(v)]),
+        Object.entries(properties).map(([k, v]) => [k, sample(v, inside)]),
       );
     }
     default:
       return null;
   }
+}
+
+/** A `oneOf`, `anyOf` or `allOf` sampled; `undefined` when it is none. */
+function sampleComposite(schema: Schema, inside: ReadonlySet<string>): unknown {
+  for (const key of ['oneOf', 'anyOf', 'allOf'] as const) {
+    const options = schema[key] as Schema[] | undefined;
+    if (!options) continue;
+    if (key === 'allOf') {
+      return Object.assign({}, ...options.map((s) => sample(s, inside)));
+    }
+    return sample(options.find((s) => s.type !== 'null') ?? options[0], inside);
+  }
+  return undefined;
 }
 
 /** What to call the method with, and the URL and query it must produce. */

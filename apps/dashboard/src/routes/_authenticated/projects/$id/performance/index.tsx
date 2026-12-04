@@ -7,6 +7,7 @@ import type {
   TransactionsListQueriesResponse,
 } from '@rustrak/client';
 import {
+  type DataTableQuery,
   EmptyState,
   type FilterVariants,
   Page,
@@ -89,8 +90,8 @@ interface PerformanceSearch extends TableSearch {
 const table = tableSearch({
   variants: VARIANTS,
   pageSize: PAGE_SIZE,
-  // The API ranks by one known column, always from the most down. The two
-  // tabs share the address, so a sort either of them knows is kept.
+  // The API ranks by one known column, either way. The two tabs share the
+  // address, so a sort either of them knows is kept.
   normalise: (query) => ({
     ...query,
     sorting: query.sorting
@@ -99,12 +100,22 @@ const table = tableSearch({
           SORTS.includes(s.id as StatsSort) ||
           QUERY_SORTS.includes(s.id as QuerySort),
       )
-      .slice(0, 1)
-      .map((s) => ({ ...s, desc: true })),
+      .slice(0, 1),
   }),
   // The ranking the page is about, shown as the sort it is.
   defaultSort: { id: 'time_spent', desc: true },
 });
+
+/**
+ * Ascending only when asked, for a sort this tab knows: the API ranks largest
+ * first by default, and an unknown sort falls back to its default ranking.
+ */
+function sortOrder(query: DataTableQuery, known: readonly string[]) {
+  const [sort] = query.sorting;
+  return sort && known.includes(sort.id) && !sort.desc
+    ? ('asc' as const)
+    : undefined;
+}
 
 function statsParams(
   search: PerformanceSearch,
@@ -115,6 +126,7 @@ function statsParams(
     query: query.search || undefined,
     period: search.period ?? DEFAULT_PERIOD,
     sort: SORTS.find((s) => s === query.sorting[0]?.id),
+    order: sortOrder(query, SORTS),
     page: query.pagination.pageIndex + 1,
     per_page: query.pagination.pageSize,
     kind: search.kind,
@@ -142,6 +154,7 @@ function queriesParams(
     query: query.search || undefined,
     period: search.period ?? DEFAULT_PERIOD,
     sort: QUERY_SORTS.find((s) => s === query.sorting[0]?.id),
+    order: sortOrder(query, QUERY_SORTS),
     page: query.pagination.pageIndex + 1,
     per_page: query.pagination.pageSize,
   };

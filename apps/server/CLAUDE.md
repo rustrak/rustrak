@@ -51,6 +51,18 @@ Session auth is better UX for people; token auth is the standard for machines.
 
 DSN format: `http://<sentry_key>@<host>/<project_id>`.
 
+**Two-factor sign-in** (`routes/two_factor.rs`, `services/two_factor.rs`) is
+TOTP plus one-time recovery codes, asked for on every way in once it is on,
+as Sentry does. A correct password, or an SSO callback, for such an account
+answers `202` (a browser callback redirects to `/login?step=two-factor`) and
+keeps a pending sign-in in the session, never `user_id`; `POST
+/auth/login/two-factor` completes it. `OIDC_TRUST_PROVIDER_MFA` skips it for an
+SSO login whose ID token's `amr` holds `mfa`. Codes go
+through `TwoFactorLimiter`, a map of its own keyed by user id, never the
+email-keyed `LoginLimiter`, whose keys a caller chooses. `POST /auth/sso/link`
+asks for it too, before anything is linked. Changes to it email the person
+(`services/security_email.rs`, in the background, only when SMTP resolves).
+
 ## Permissions (`src/models/rbac.rs`)
 
 A person's access is set on one page: a role and where it applies, or
@@ -86,9 +98,11 @@ per combination of permissions and projects.
 - **No escalation**: writing a role, assigning one, inviting with one or
   adding a project member all need `Access::covers` (you hold it, where it
   applies). Nobody edits their own assignments or project roles.
-- **Tokens are created from a session only**, with `api-tokens:create`, never
-  with another token and never with a permission the creator lacks, so a
-  limited token cannot mint its way out.
+- **Tokens are created** with `api-tokens:create`, never with a permission the
+  creator lacks. A token can create one (#688, for Terraform), only within
+  itself: permissions, projects and expiry are a subset of its own, what it
+  leaves out is inherited, and revoking it revokes what it created
+  (`parent_token_id ON DELETE CASCADE`). A limited token cannot mint its way out.
 - **Tokens** act as their owner narrowed by their own scope
   (`Access::capped`: permissions, projects, expiry). A token with no owner
   (legacy) holds everything.

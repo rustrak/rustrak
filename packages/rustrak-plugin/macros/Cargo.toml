@@ -1,6 +1,6 @@
 [package]
 name = "rustrak-plugin-macros"
-version = "0.36.0"
+version = "0.37.0"
 edition = "2024"
 description = "The attribute macros of rustrak-plugin. Use them through that crate."
 license = "MIT"
@@ -10,6 +10,6 @@ repository = "https://github.com/rustrak/rustrak"
 proc-macro = true
 
 [dependencies]
-syn = { version = "2.0.119", features = ["full"] }
+syn = { version = "3.0.10", features = ["full"] }
 quote = "1.0.47"
 proc-macro2 = "1.0.107"

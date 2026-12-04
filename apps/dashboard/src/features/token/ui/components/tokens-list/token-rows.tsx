@@ -1,6 +1,7 @@
 import type { AuthTokenResponse } from '@rustrak/client';
 import { SettingsListItem, TokensIcon } from '@rustrak/ui';
 import { useFormatter, useTranslations } from 'use-intl';
+import { createdBy } from '@/features/token/model/lineage';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { TokenActions } from './token-actions';
 
@@ -28,6 +29,7 @@ export function TokenRows({ tokens, isBusy, onDelete }: TokenListProps) {
     });
     // The server already appends "..." to the prefix.
     const prefix = token.token_prefix.replace(/\.+$/, '');
+    const creator = createdBy(tokens, token);
     const expired =
       token.expires_at !== null && new Date(token.expires_at) <= new Date();
     const scope = [
@@ -44,7 +46,14 @@ export function TokenRows({ tokens, isBusy, onDelete }: TokenListProps) {
           : t('scope.expires', {
               date: format.dateTime(new Date(token.expires_at), 'date'),
             }),
-    ].join(' · ');
+      creator &&
+        t('scope.createdBy', {
+          label:
+            creator.description || creator.token_prefix.replace(/\.+$/, '…'),
+        }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
     const used = token.last_used_at
       ? t('usedOn', { time: relativeTime(new Date(token.last_used_at)) })
       : t('neverUsed');

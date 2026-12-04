@@ -1,18 +1,53 @@
 use crate::__private::bindings::Request;
-use crate::__private::bindings::rustrak::plugin::settings;
+use crate::__private::bindings::rustrak::plugin::{jobs, settings};
 use crate::db::Db;
 use crate::http::Error;
 
 /// Everything a handler can reach: the request, the plugin's database and
-/// its settings.
+/// its settings. A scheduled task gets one too, with an empty request.
 pub struct Ctx {
     pub(crate) request: Request,
+    pub(crate) scheduled_at: Option<i64>,
 }
 
 impl Ctx {
     /// The plugin's own SQLite database.
     pub fn db(&self) -> Db {
         Db
+    }
+
+    /// A request to one of the hosts the plugin allows
+    /// (`network.allowedHosts` in rustrak.config.ts):
+    /// `ctx.fetch("GET", "https://api.github.com/zen").send()?`.
+    pub fn fetch(&self, method: &str, url: &str) -> crate::Fetch {
+        crate::Fetch::new(method, url)
+    }
+
+    /// In a scheduled task, the slot it runs for (unix seconds, UTC): the
+    /// same for every attempt at that slot, so a task can stay idempotent.
+    pub fn scheduled_at(&self) -> Option<i64> {
+        self.scheduled_at
+    }
+
+    /// Queues the job `name`, a `#[job]` function, with `payload`, to run
+    /// after this call, in its project. Rustrak stores it first, so it
+    /// survives a restart.
+    pub fn enqueue<T: serde::Serialize>(&self, name: &str, payload: &T) -> Result<(), Error> {
+        self.enqueue_after(std::time::Duration::ZERO, name, payload)
+    }
+
+    /// [`Ctx::enqueue`], to run `delay` from now (whole seconds, 30 days at
+    /// most) or soon after.
+    pub fn enqueue_after<T: serde::Serialize>(
+        &self,
+        delay: std::time::Duration,
+        name: &str,
+        payload: &T,
+    ) -> Result<(), Error> {
+        let payload = serde_json::to_string(payload)
+            .map_err(|e| Error::Internal(format!("job {name}: {e}")))?;
+        let delay = u32::try_from(delay.as_secs()).unwrap_or(u32::MAX);
+        jobs::enqueue(name, &payload, delay).map_err(Error::Internal)
     }
 
     /// The project the request is for, on project routes.

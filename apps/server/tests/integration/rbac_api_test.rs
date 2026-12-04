@@ -1548,3 +1548,99 @@ async fn alert_rule_holders_list_channels_without_their_credentials() {
     let (status, _) = call!(app, get, "/api/integrations", unrelated.token);
     assert_eq!(status, 403);
 }
+
+/// What a 400 for an unsupported `(resource, action)` pair looks like.
+fn assert_unsupported_pair(status: u16, body: &Value) {
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(
+        body["error"]["fields"],
+        json!([{ "field": "permissions", "code": "invalid" }])
+    );
+    assert_eq!(
+        body["error"]["message"],
+        "Validation error: \"project\" does not support \"read\" (supports: update, delete)"
+    );
+}
+
+#[actix_web::test]
+async fn a_role_with_an_unsupported_pair_is_refused_not_trimmed() {
+    let db = TestDb::new().await;
+    let owner = who(&db.pool, "o@x.com", true).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let (status, body) = call!(
+        app,
+        post,
+        "/api/roles",
+        owner.token,
+        json!({ "name": "probe", "description": "", "permissions": [
+            { "resource": "project", "action": "read" },
+            { "resource": "issues", "action": "read" },
+        ]})
+    );
+    assert_unsupported_pair(status, &body);
+    let (_, roles) = call!(app, get, "/api/roles", owner.token);
+    assert!(!roles
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r["name"] == "probe"));
+}
+
+#[actix_web::test]
+async fn updating_a_role_with_an_unsupported_pair_is_refused_and_leaves_it_as_it_was() {
+    let db = TestDb::new().await;
+    let owner = who(&db.pool, "o@x.com", true).await;
+    let id = role(&db.pool, "readers", &[(Resource::Issues, Action::Read)]).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let (status, body) = call!(
+        app,
+        put,
+        format!("/api/roles/{id}"),
+        owner.token,
+        json!({ "name": "readers", "description": "", "permissions": [
+            { "resource": "project", "action": "read" },
+        ]})
+    );
+    assert_unsupported_pair(status, &body);
+    let (_, roles) = call!(app, get, "/api/roles", owner.token);
+    let kept = roles
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == id)
+        .unwrap();
+    assert_eq!(
+        kept["permissions"],
+        json!([{ "resource": "issues", "action": "read" }])
+    );
+}
+
+#[actix_web::test]
+async fn personal_permissions_with_an_unsupported_pair_are_refused() {
+    let db = TestDb::new().await;
+    let owner = who(&db.pool, "o@x.com", true).await;
+    let u = who(&db.pool, "u@x.com", false).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let (status, body) = call!(
+        app,
+        put,
+        format!("/api/users/{}/assignments", u.id),
+        owner.token,
+        json!({ "assignments": [], "personal": {
+            "permissions": [{ "resource": "project", "action": "read" }],
+            "project_ids": null,
+        }})
+    );
+    assert_unsupported_pair(status, &body);
+    assert!(!access_of(&db.pool, u.id).await.is_owner());
+    let (_, body) = call!(
+        app,
+        get,
+        format!("/api/users/{}/assignments", u.id),
+        owner.token
+    );
+    assert_eq!(body["assignments"], json!([]), "{body}");
+}

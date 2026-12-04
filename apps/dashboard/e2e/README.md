@@ -58,7 +58,7 @@ watching that test, and only that test, go red.
 | The Queries tab groups a query run with other values, keeps the tab after a reload and opens where it runs | `telemetry` | The tab not read back from the URL, or a row opening the wrong query |
 | The overview lists the queries that take the most time, and one opens its page | `telemetry` | The panel reading nothing, or a row opening the wrong query |
 | The overview shows its four figures whole | `telemetry` | The queries panel under them taking their height, the values cut off |
-| The Queries tab ranks by the slowest run when the address asks for it | `telemetry` | The sort dropped before it reaches the API |
+| The Queries tab ranks by the slowest run when the address asks for it, and the least time first when the header asks | `telemetry` | The sort, or its direction, dropped before it reaches the API |
 | Logs can be searched by message | `telemetry` | The search ignored |
 | Logs narrowed to one environment stay narrowed after a reload, and a line opens in place with its attributes | `telemetry` | The environment not sent to the API |
 | A long log attribute opens in full from its row, line breaks kept | `telemetry` | A stack trace cut to one line with an ellipsis (#649) |

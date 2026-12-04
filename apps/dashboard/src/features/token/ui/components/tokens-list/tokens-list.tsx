@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 import { tokenMutations } from '@/features/token/api/mutations';
+import { revokedWith } from '@/features/token/model/lineage';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 import { CreateTokenDialog } from './create-token-dialog';
 import { TokenRows } from './token-rows';
@@ -68,9 +69,12 @@ export function TokensList({
     });
 
   const confirmDelete = async (token: AuthTokenResponse) => {
+    const cascade = revokedWith(tokens, token.id);
     const ok = await confirm({
       title: t('deleteDialog.title'),
-      description: t('deleteDialog.description'),
+      description: cascade
+        ? `${t('deleteDialog.description')} ${t('deleteDialog.cascade', { count: cascade })}`
+        : t('deleteDialog.description'),
       tone: 'danger',
       confirmLabel: t('deleteDialog.confirm'),
       cancelLabel: t('deleteDialog.cancel'),

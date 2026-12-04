@@ -547,9 +547,7 @@ impl IssueService {
     /// Creates an issue for its first event on the caller's connection, so
     /// the digest creates it in the transaction that groups the event. The
     /// caller serialises writers per project: `digest_order` is the next one.
-    /// The pair is the issue's `(issue_type, issue_category)`: `error` twice
-    /// for an error, `feedback` twice for a feedback, `n_plus_one_db` and
-    /// `performance` for an N+1.
+    /// `kind` is the issue's `(issue_category, issue_type)`.
     pub async fn create_in(
         conn: &mut <Db as sqlx::Database>::Connection,
         project_id: i32,
@@ -557,7 +555,7 @@ impl IssueService {
         denormalized: &DenormalizedFields,
         level: Option<&str>,
         platform: Option<&str>,
-        (issue_type, category): (&str, &str),
+        (category, issue_type): (&str, &str),
     ) -> AppResult<Issue> {
         let max_order: Option<i32> =
             sqlx::query_scalar("SELECT MAX(digest_order) FROM issues WHERE project_id = $1")
@@ -576,7 +574,7 @@ impl IssueService {
             )
             VALUES (
                 $1, $2, $3, $4, $4, 1, 1, $5, $6, $7, $8, $9, $10, $11, $12,
-                'unresolved', 'new', $13, $14, $15, $16, $16, $17, $18, {NEXT_NUMERIC_ID}
+                'unresolved', 'new', $13, $14, $15, $16, $16, $18, $17, {NEXT_NUMERIC_ID}
             )
             RETURNING *
             "#,
@@ -597,8 +595,8 @@ impl IssueService {
         .bind(&denormalized.culprit)
         .bind(&denormalized.logger)
         .bind(&denormalized.release)
-        .bind(issue_type)
         .bind(category)
+        .bind(issue_type)
         .fetch_one(&mut *conn)
         .await?)
     }
@@ -710,6 +708,7 @@ impl IssueService {
                  WHERE status = 'unresolved' AND {} AND id IN (SELECT id FROM issues \
                      WHERE project_id = $1 AND status = 'unresolved' \
                      AND issue_category IN ('error', 'performance') \
+                     AND issue_type <> 'uptime_domain_failure' \
                      AND EXISTS (SELECT 1 FROM projects p WHERE p.id = $1 AND p.deleted_at IS NULL \
                          AND p.resolve_age = $4) \
                      AND {} AND NOT EXISTS (SELECT 1 FROM issue_activity a \

@@ -185,6 +185,7 @@
     "close": "cerrar",
     "hidePages": "ocultar páginas",
     "cronsDescription": "Tareas programadas y cómo fueron sus ejecuciones.",
+    "uptimeDescription": "URL que el servidor consulta y si responden.",
     "feedbackDescription": "Lo que tus usuarios han reportado desde la app.",
     "rolesDescription": "Define qué puede hacer cada rol",
     "mcpDescription": "Conecta asistentes de IA por MCP",
@@ -531,7 +532,9 @@
       "emailFailedHint": "La entrega falló — copia el enlace de invitación y compártelo tú mismo.",
       "resendSent": "Correo de invitación reenviado",
       "resendSentHint": "Un nuevo correo de invitación va en camino a {email}.",
-      "resendFailed": "No se pudo reenviar el correo de invitación"
+      "resendFailed": "No se pudo reenviar el correo de invitación",
+      "twoFactorReset": "Autenticación en dos pasos restablecida",
+      "twoFactorResetFailed": "No se pudo restablecer la autenticación en dos pasos"
     },
     "member": {
       "updatedDescription": "{email} ahora es {role}."
@@ -593,7 +596,8 @@
       "neverLoggedIn": "Nunca ha iniciado sesión",
       "lastLogin": "Último inicio de sesión",
       "never": "Nunca",
-      "changeRole": "Cambiar rol"
+      "changeRole": "Cambiar rol",
+      "twoFactor": "Autenticación en dos pasos activada"
     },
     "membersList": {
       "empty": "Aún no hay miembros en el equipo",
@@ -607,6 +611,11 @@
     "roles": {
       "admin": "Propietario",
       "member": "Miembro"
+    },
+    "resetTwoFactor": {
+      "title": "¿Restablecer la autenticación en dos pasos de {email}?",
+      "description": "Iniciará sesión solo con su contraseña y podrá activarla de nuevo. Sus sesiones terminan.",
+      "confirm": "Restablecer la autenticación en dos pasos"
     }
   },
   "projects": {
@@ -705,6 +714,7 @@
       "logs": "Logs",
       "settings": "Configuración",
       "crons": "Crons",
+      "uptime": "Uptime",
       "feedback": "Feedback de usuarios",
       "groupTriage": "Triaje",
       "groupMonitor": "Monitorización",
@@ -1120,7 +1130,13 @@
         "hour": ", como mucho una vez cada <strong>{count, plural, one {hora} other {# horas}}</strong>.",
         "day": ", como mucho una vez cada <strong>{count, plural, one {día} other {# días}}</strong>."
       },
-      "everyTime": ", cada vez."
+      "everyTime": ", cada vez.",
+      "ofType": ", solo para <strong>{type}</strong>",
+      "notOfType": ", salvo <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "errores",
+        "uptime_domain_failure": "caídas de uptime"
+      }
     },
     "editor": {
       "when": "Cuándo",
@@ -1152,7 +1168,51 @@
       "environmentsHint": "Dónde tiene que ocurrir.",
       "summary": "Resumen",
       "newEnvironment": "Nuevo entorno",
-      "addEnvironment": "Añadir"
+      "addEnvironment": "Añadir",
+      "steps": {
+        "when": {
+          "title": "Cuándo",
+          "hint": "Qué dispara la alerta."
+        },
+        "if": {
+          "title": "Solo si",
+          "hint": "Solo los eventos que cumplan todos los filtros disparan la alerta."
+        },
+        "then": {
+          "title": "Entonces avisa a",
+          "hint": "Los canales son comunes a todos los proyectos."
+        }
+      },
+      "filters": {
+        "none": "Sin filtros: cuenta cualquier evento.",
+        "add": "Añadir filtro",
+        "remove": "Quitar el filtro {filter}",
+        "operator": "Comparación de {filter}",
+        "fields": {
+          "environment": "Entorno",
+          "level": "Nivel",
+          "issueType": "Tipo de issue",
+          "events": "Nº de eventos"
+        },
+        "hints": {
+          "environment": "Solo en estos entornos",
+          "level": "Solo desde este nivel",
+          "issueType": "Errores o caídas de uptime",
+          "events": "Esperar a que el issue se repita"
+        },
+        "ops": {
+          "oneOf": "es uno de",
+          "atLeast": "es al menos",
+          "reaches": "llega a",
+          "is": "es",
+          "isNot": "no es"
+        },
+        "eventsUnit": "eventos",
+        "issueTypes": {
+          "error": "Error",
+          "uptime_domain_failure": "Caída de uptime"
+        }
+      }
     },
     "list": {
       "paused": "En pausa",
@@ -1515,7 +1575,9 @@
     "spanCount": "{count, plural, one {# span} other {# spans}}",
     "table": {
       "most": "Mayor primero",
+      "least": "Menor primero",
       "newest": "Más recientes primero",
+      "oldest": "Más antiguas primero",
       "empty": "Ninguna traza coincide con estos filtros"
     },
     "trace": {
@@ -1621,7 +1683,8 @@
       "title": "¿Eliminar el token?",
       "description": "Esto eliminará definitivamente este token. Los servicios que lo usen perderán el acceso inmediatamente. La acción no se puede deshacer.",
       "cancel": "Cancelar",
-      "confirm": "Eliminar"
+      "confirm": "Eliminar",
+      "cascade": "{count, plural, one {También revoca el token creado a partir de él.} other {También revoca los # tokens creados a partir de él, directamente o a través de otros.}}"
     },
     "scope": {
       "allPermissions": "Todos los permisos de la cuenta",
@@ -1630,7 +1693,8 @@
       "projects": "{count, plural, one {# proyecto} other {# proyectos}}",
       "noExpiry": "sin caducidad",
       "expired": "caducado",
-      "expires": "caduca el {date}"
+      "expires": "caduca el {date}",
+      "createdBy": "Creado por {label}"
     }
   },
   "storage": {
@@ -1640,6 +1704,8 @@
       "events": "Errores",
       "transactions": "Transacciones",
       "logs": "Logs",
+      "uptime": "Checks de uptime",
+      "crons": "Check-ins de cron",
       "sourceMaps": "Source maps"
     },
     "overview": {
@@ -1738,6 +1804,8 @@
       "transactions": "{count, plural, =1 {# transacción} other {# transacciones}}",
       "spans": "{count, plural, =1 {# span} other {# spans}}",
       "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "uptimeChecks": "{count, plural, =1 {# check de uptime} other {# checks de uptime}}",
+      "cronCheckIns": "{count, plural, =1 {# check-in de cron} other {# check-ins de cron}}",
       "emptyIssues": "{count, plural, =1 {# issue vacía} other {# issues vacías}}",
       "sourceMaps": "{count, plural, =1 {# source map sin usar} other {# source maps sin usar}}",
       "pluginRows": "{count, plural, =1 {# fila de plugins} other {# filas de plugins}}"
@@ -1746,7 +1814,9 @@
     "kindHint": {
       "events": "Eventos de error, y las issues que se queden sin ninguno",
       "transactions": "Trazas de rendimiento con sus spans",
-      "logs": "Líneas de log estructuradas"
+      "logs": "Líneas de log estructuradas",
+      "uptime": "Peticiones a las URL monitorizadas",
+      "crons": "Ejecuciones que han reportado tus tareas programadas"
     },
     "delete": {
       "title": "Borrar datos ahora",
@@ -1879,6 +1949,17 @@
     "panel": {
       "title": "Monitorización de errores autoalojada.",
       "subtitle": "Compatible con los SDK de Sentry. Tu infraestructura, tus datos."
+    },
+    "twoFactor": {
+      "title": "Autenticación en dos pasos",
+      "subtitle": "Introduce el código de seis dígitos de tu aplicación de autenticación.",
+      "codeLabel": "Código de autenticación",
+      "codeRequired": "Introduce el código de tu aplicación.",
+      "invalidCode": "Ese código no funcionó. Si han pasado más de cinco minutos, vuelve e inicia sesión de nuevo.",
+      "recoveryHint": "¿Perdiste tu dispositivo? Introduce uno de tus códigos de recuperación.",
+      "verify": "Verificar",
+      "verifying": "Verificando…",
+      "back": "Volver"
     }
   },
   "invite": {
@@ -2339,6 +2420,37 @@
         "dialogDescription": "Introduce tu contraseña actual y después la nueva dos veces.",
         "cancel": "Cancelar",
         "incorrect": "La contraseña actual es incorrecta."
+      },
+      "twoFactor": {
+        "title": "Autenticación en dos pasos",
+        "description": "Desactivada. Pide un código de una aplicación de autenticación al iniciar sesión.",
+        "since": "Activada desde el {date} · {count, plural, =1 {queda # código de recuperación} other {quedan # códigos de recuperación}}",
+        "enable": "Activar la autenticación en dos pasos",
+        "passwordDescription": "Confirma tu contraseña para continuar.",
+        "continue": "Continuar",
+        "scanTitle": "Escanea el código QR",
+        "scanDescription": "Escanéalo con una aplicación de autenticación (1Password, Google Authenticator, Authy…) e introduce el código que muestra.",
+        "qrLabel": "Código QR para tu aplicación de autenticación",
+        "manualEntry": "¿No puedes escanear? Introduce esta clave:",
+        "copySecret": "Copiar clave",
+        "copied": "Copiado",
+        "codeLabel": "Código de la aplicación",
+        "codeInvalid": "Introduce los seis dígitos de tu aplicación.",
+        "codeIncorrect": "Ese código no es correcto. Prueba con el actual.",
+        "verify": "Verificar y activar",
+        "enabled": "La autenticación en dos pasos está activada",
+        "recoveryCodesTitle": "Guarda tus códigos de recuperación",
+        "recoveryCodesDescription": "Cada código te permite iniciar sesión una vez si pierdes tu dispositivo. Guárdalos en un lugar seguro: no se volverán a mostrar.",
+        "copy": "Copiar",
+        "download": "Descargar",
+        "done": "Listo",
+        "regenerate": "Códigos de recuperación",
+        "regenerateDescription": "Tus códigos de recuperación actuales dejarán de funcionar. Confirma tu contraseña para continuar.",
+        "disable": "Desactivar",
+        "disableDescription": "Solo tu contraseña bastará para iniciar sesión. Confirma tu contraseña para continuar.",
+        "disabled": "La autenticación en dos pasos está desactivada",
+        "loadFailed": "No se pudo cargar el estado de la autenticación en dos pasos.",
+        "disableTitle": "¿Desactivar la autenticación en dos pasos?"
       }
     },
     "appearance": {
@@ -2445,6 +2557,8 @@
         "accessHint": "Lo que el plugin puede hacer en este servidor.",
         "database": "Su propia base de datos",
         "permissions": "Permisos que añade",
+        "network": "Llama a",
+        "networkSetting": "los hosts de {setting}",
         "none": "Ninguno",
         "yes": "Sí",
         "about": "Acerca de",
@@ -2934,7 +3048,8 @@
       "lastSeen": "Última vez"
     },
     "table": {
-      "most": "Mayor primero"
+      "most": "Mayor primero",
+      "least": "Menor primero"
     },
     "detail": {
       "figures": "Cifras",
@@ -3101,6 +3216,7 @@
       "source-maps": "Source maps y archivos de depuración",
       "alert-rules": "Reglas de alerta",
       "monitors": "Monitores cron",
+      "uptime": "Monitores de uptime",
       "project": "Ajustes del proyecto",
       "client-keys": "Claves del SDK (DSN)",
       "project-members": "Miembros del proyecto",
@@ -3186,6 +3302,7 @@
       "source-maps": "Source maps y archivos de depuración para ver stack traces legibles.",
       "alert-rules": "Reglas que envían notificaciones por Slack, webhook o email cuando se cumplen sus condiciones.",
       "monitors": "Monitores de cron y sus check-ins.",
+      "uptime": "Monitores de uptime y sus checks. Crear y editar permiten que el servidor consulte cualquier URL que se indique.",
       "project": "Nombre, plataforma, datos y productos del proyecto. Eliminar borra de forma permanente el proyecto y sus datos.",
       "client-keys": "Claves del SDK (DSN) con las que las aplicaciones envían eventos. Editar permite rotarlas o desactivarlas.",
       "project-members": "Miembros del proyecto y sus roles. Editar permite asignar y retirar roles en este proyecto.",
@@ -3382,6 +3499,134 @@
         "Acelera el trabajo del backend y las consultas a base de datos de la página.",
         "Envía el HTML en streaming, o sírvelo estático cuando puedas."
       ]
+    }
+  },
+  "uptime": {
+    "title": "Uptime",
+    "newMonitor": "Nuevo monitor",
+    "count": "{count, plural, =1 {# monitor} other {# monitores}}",
+    "downCount": "{count, plural, =1 {# caído} other {# caídos}}",
+    "never": "Nunca",
+    "lastChecked": "Último check {when}",
+    "ms": "{ms} ms",
+    "checksCount": "{count, plural, =1 {# check} other {# checks}}",
+    "yes": "Sí",
+    "no": "No",
+    "pageOf": "Página {page} de {total}",
+    "newer": "Más recientes",
+    "older": "Más antiguos",
+    "meta": {
+      "listTitle": "Uptime · {project}",
+      "newTitle": "Nuevo monitor de uptime · {project}",
+      "detailTitle": "{monitor} · Uptime",
+      "editTitle": "Editar {monitor} · Uptime"
+    },
+    "empty": {
+      "title": "Entérate cuando una URL deja de responder",
+      "description": "Rustrak consulta una URL cada cierto tiempo y abre una incidencia cuando falla varias veces seguidas. Añade una con Nuevo monitor."
+    },
+    "status": {
+      "up": "Activo",
+      "down": "Caído",
+      "pending": "Pendiente",
+      "disabled": "Desactivado"
+    },
+    "columns": {
+      "monitor": "Monitor",
+      "status": "Estado",
+      "interval": "Intervalo",
+      "lastCheck": "Último check"
+    },
+    "checkColumns": {
+      "status": "Estado",
+      "time": "Hora",
+      "code": "HTTP",
+      "duration": "Duración",
+      "reason": "Motivo"
+    },
+    "checkStatus": {
+      "success": "Activo",
+      "failure": "Fallido"
+    },
+    "intervals": {
+      "60": "Cada minuto",
+      "300": "Cada 5 min",
+      "600": "Cada 10 min",
+      "1200": "Cada 20 min",
+      "1800": "Cada 30 min",
+      "3600": "Cada hora"
+    },
+    "detail": {
+      "checks": "Checks",
+      "checksHint": "Cada petición, la más reciente primero.",
+      "noChecks": "Aún no hay checks. El primero se ejecuta en menos de un minuto.",
+      "config": "Configuración"
+    },
+    "actions": {
+      "edit": "Editar",
+      "enable": "Activar",
+      "disable": "Desactivar",
+      "enabled": "Monitor activado",
+      "disabled": "Monitor desactivado",
+      "updateFailed": "No se pudo actualizar el monitor",
+      "more": "Más acciones",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar {monitor}?",
+      "deleteDescription": "Sus checks se eliminan con él. Sus incidencias se mantienen.",
+      "confirmDelete": "Eliminar",
+      "cancel": "Cancelar",
+      "deleted": "Monitor eliminado",
+      "deleteFailed": "No se pudo eliminar el monitor"
+    },
+    "form": {
+      "newTitle": "Nuevo monitor de uptime",
+      "newDescription": "Una URL que el servidor consulta cada cierto tiempo.",
+      "editTitle": "Editar {monitor}",
+      "editDescription": "Los cambios se aplican desde el siguiente check.",
+      "sectionMonitor": "Monitor",
+      "sectionRequest": "Petición",
+      "sectionSchedule": "Frecuencia y umbrales",
+      "name": "Nombre",
+      "namePlaceholder": "Salud de la API",
+      "environment": "Entorno",
+      "url": "URL",
+      "method": "Método",
+      "headers": "Cabeceras",
+      "headerName": "Nombre",
+      "headerValue": "Valor",
+      "addHeader": "Añadir cabecera",
+      "removeHeader": "Quitar cabecera",
+      "body": "Cuerpo",
+      "bodyHint": "Se envía tal cual en cada petición.",
+      "interval": "Intervalo",
+      "timeout": "Tiempo límite",
+      "timeoutHint": "Cuánto puede tardar una petición antes de fallar.",
+      "msSuffix": "ms",
+      "downtimeThreshold": "Caído tras",
+      "downtimeThresholdHint": "Checks fallidos seguidos antes de abrir una incidencia.",
+      "recoveryThreshold": "Activo tras",
+      "recoveryThresholdHint": "Checks correctos seguidos antes de resolver la incidencia.",
+      "checksSuffix": "checks",
+      "traceSampling": "Muestrear trazas",
+      "traceSamplingHint": "Envía la cabecera sentry-trace como muestreada, para que la petición aparezca como traza.",
+      "cancel": "Cancelar",
+      "create": "Crear monitor",
+      "save": "Guardar",
+      "created": "Monitor creado",
+      "saved": "Monitor guardado",
+      "saveFailed": "No se pudo guardar el monitor",
+      "assertion": "Aserción",
+      "assertionHint": "Lo que debe cumplir la respuesta, en JSON con el formato de Sentry. Vacío comprueba una respuesta 2xx.",
+      "format": "Formatear"
+    },
+    "validation": {
+      "nameRequired": "Escribe un nombre.",
+      "tooLong": "Como máximo {max} caracteres.",
+      "numberRange": "Escribe un número entero de {min} a {max}.",
+      "urlInvalid": "Escribe una URL http o https.",
+      "headerName": "Cada cabecera necesita un nombre.",
+      "environmentRequired": "Escribe un entorno.",
+      "assertionJson": "Introduce un objeto JSON."
     }
   }
 }

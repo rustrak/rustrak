@@ -90,6 +90,10 @@ pub struct TransactionStatsQuery {
     #[cfg_attr(feature = "openapi", param(inline))]
     pub sort: crate::services::transaction::StatsSort,
 
+    /// Largest first (`desc`, the default) or smallest first (`asc`).
+    #[serde(default)]
+    pub order: crate::pagination::SortOrder,
+
     /// Only web requests or only jobs; every endpoint by default.
     #[serde(default)]
     #[cfg_attr(feature = "openapi", param(inline))]
@@ -103,6 +107,7 @@ impl TransactionStatsQuery {
             period_hours: Some(crate::routes::period::window_hours(self.period.as_deref())),
             query: self.query.clone(),
             sort: self.sort,
+            order: self.order,
             kind: self.kind,
         }
     }
@@ -536,6 +541,9 @@ pub struct ListQueriesQuery {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", param(inline))]
     pub sort: crate::services::queries::QuerySort,
+    /// Largest first (`desc`, the default) or smallest first (`asc`).
+    #[serde(default)]
+    pub order: crate::pagination::SortOrder,
 }
 
 /// Query parameters for one query shape's page.
@@ -554,12 +562,14 @@ fn queries_filter(
     period: &Option<String>,
     query: Option<String>,
     sort: crate::services::queries::QuerySort,
+    order: crate::pagination::SortOrder,
 ) -> crate::services::queries::QueriesFilter {
     crate::services::queries::QueriesFilter {
         environment: environment.clone().filter(|e| !e.is_empty()),
         period_hours: crate::routes::period::window_hours(period.as_deref()),
         query,
         sort,
+        order,
     }
 }
 
@@ -601,6 +611,7 @@ pub async fn list_queries(
         &query.period,
         query.query.clone(),
         query.sort,
+        query.order,
     );
     let (rows, total) = crate::services::queries::QueryService::list(
         pool.get_ref(),
@@ -642,7 +653,13 @@ pub async fn get_query(
     let (project_id, group) = path.into_inner();
     actor.require(Resource::Performance, Action::Read, Some(project_id))?;
 
-    let filter = queries_filter(&query.environment, &query.period, None, Default::default());
+    let filter = queries_filter(
+        &query.environment,
+        &query.period,
+        None,
+        Default::default(),
+        Default::default(),
+    );
     let detail =
         crate::services::queries::QueryService::detail(pool.get_ref(), project_id, &group, &filter)
             .await?

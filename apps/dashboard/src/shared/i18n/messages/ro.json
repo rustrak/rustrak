@@ -185,6 +185,7 @@
     "close": "închide",
     "hidePages": "ascunde paginile",
     "cronsDescription": "Sarcinile programate și cum au decurs rulările lor.",
+    "uptimeDescription": "URL-urile pe care serverul le interoghează și dacă răspund.",
     "feedbackDescription": "Ce au raportat utilizatorii din aplicație.",
     "rolesDescription": "Definește ce poate face fiecare rol",
     "mcpDescription": "Conectează asistenți AI prin MCP",
@@ -531,7 +532,9 @@
       "emailFailedHint": "Livrarea a eșuat — copiază linkul de invitație și distribuie-l tu însuți.",
       "resendSent": "E-mail de invitație retrimis",
       "resendSentHint": "Un nou e-mail de invitație pleacă către {email}.",
-      "resendFailed": "Retrimitera e-mailului de invitație a eșuat"
+      "resendFailed": "Retrimitera e-mailului de invitație a eșuat",
+      "twoFactorReset": "Autentificarea în doi pași a fost resetată",
+      "twoFactorResetFailed": "Nu s-a putut reseta autentificarea în doi pași"
     },
     "member": {
       "updatedDescription": "{email} are acum rolul {role}."
@@ -593,7 +596,8 @@
       "neverLoggedIn": "Nu s-a autentificat niciodată",
       "lastLogin": "Ultima autentificare",
       "never": "Niciodată",
-      "changeRole": "Schimbă rolul"
+      "changeRole": "Schimbă rolul",
+      "twoFactor": "Autentificare în doi pași activată"
     },
     "membersList": {
       "empty": "Încă nu există membri în echipă",
@@ -607,6 +611,11 @@
     "roles": {
       "admin": "Proprietar",
       "member": "Membru"
+    },
+    "resetTwoFactor": {
+      "title": "Resetezi autentificarea în doi pași pentru {email}?",
+      "description": "Se va conecta doar cu parola și o poate reactiva. Sesiunile sale se încheie.",
+      "confirm": "Resetează autentificarea în doi pași"
     }
   },
   "projects": {
@@ -705,6 +714,7 @@
       "logs": "Jurnale",
       "settings": "Setări",
       "crons": "Crons",
+      "uptime": "Disponibilitate",
       "feedback": "Feedback utilizatori",
       "groupTriage": "Triere",
       "groupMonitor": "Monitorizare",
@@ -1120,7 +1130,13 @@
         "hour": ", cel mult o dată la <strong>{count, plural, one {o oră} few {# ore} other {# de ore}}</strong>.",
         "day": ", cel mult o dată la <strong>{count, plural, one {o zi} few {# zile} other {# de zile}}</strong>."
       },
-      "everyTime": ", de fiecare dată."
+      "everyTime": ", de fiecare dată.",
+      "ofType": ", doar pentru <strong>{type}</strong>",
+      "notOfType": ", cu excepția <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "erori",
+        "uptime_domain_failure": "întreruperi de disponibilitate"
+      }
     },
     "editor": {
       "when": "Când",
@@ -1152,7 +1168,51 @@
       "environmentsHint": "Unde trebuie să se întâmple.",
       "summary": "Rezumat",
       "newEnvironment": "Mediu nou",
-      "addEnvironment": "Adaugă"
+      "addEnvironment": "Adaugă",
+      "steps": {
+        "when": {
+          "title": "Când",
+          "hint": "Ce declanșează alerta."
+        },
+        "if": {
+          "title": "Doar dacă",
+          "hint": "Doar evenimentele care îndeplinesc toate filtrele declanșează alerta."
+        },
+        "then": {
+          "title": "Apoi anunță",
+          "hint": "Canalele sunt comune tuturor proiectelor."
+        }
+      },
+      "filters": {
+        "none": "Fără filtre: contează orice eveniment.",
+        "add": "Adaugă filtru",
+        "remove": "Elimină filtrul {filter}",
+        "operator": "Comparația pentru {filter}",
+        "fields": {
+          "environment": "Mediu",
+          "level": "Nivel",
+          "issueType": "Tipul problemei",
+          "events": "Nr. de evenimente"
+        },
+        "hints": {
+          "environment": "Doar în aceste medii",
+          "level": "Doar de la acest nivel în sus",
+          "issueType": "Erori sau întreruperi de disponibilitate",
+          "events": "Așteaptă să se repete problema"
+        },
+        "ops": {
+          "oneOf": "este unul dintre",
+          "atLeast": "este cel puțin",
+          "reaches": "ajunge la",
+          "is": "este",
+          "isNot": "nu este"
+        },
+        "eventsUnit": "evenimente",
+        "issueTypes": {
+          "error": "Eroare",
+          "uptime_domain_failure": "Întrerupere de disponibilitate"
+        }
+      }
     },
     "list": {
       "paused": "În pauză",
@@ -1515,7 +1575,9 @@
     "spanCount": "{count, plural, one {# span} few {# span-uri} other {# de span-uri}}",
     "table": {
       "most": "Cel mai mare întâi",
+      "least": "Cel mai mic întâi",
       "newest": "Cele mai noi întâi",
+      "oldest": "Cele mai vechi întâi",
       "empty": "Niciun trace nu corespunde acestor filtre"
     },
     "trace": {
@@ -1621,7 +1683,8 @@
       "title": "Ștergi token-ul?",
       "description": "Aceasta va șterge definitiv acest token. Orice serviciu care îl folosește va pierde accesul imediat. Acțiunea nu poate fi anulată.",
       "cancel": "Anulează",
-      "confirm": "Șterge"
+      "confirm": "Șterge",
+      "cascade": "{count, plural, one {Revocă și tokenul creat pornind de la el.} few {Revocă și cele # tokenuri create pornind de la el, direct sau prin altele.} other {Revocă și cele # de tokenuri create pornind de la el, direct sau prin altele.}}"
     },
     "scope": {
       "allPermissions": "Toate permisiunile contului",
@@ -1630,7 +1693,8 @@
       "projects": "{count, plural, one {# proiect} few {# proiecte} other {# de proiecte}}",
       "noExpiry": "fără expirare",
       "expired": "expirat",
-      "expires": "expiră pe {date}"
+      "expires": "expiră pe {date}",
+      "createdBy": "Creat de {label}"
     }
   },
   "storage": {
@@ -1640,6 +1704,8 @@
       "events": "Erori",
       "transactions": "Tranzacții",
       "logs": "Loguri",
+      "uptime": "Verificări de disponibilitate",
+      "crons": "Check-in-uri cron",
       "sourceMaps": "Source maps"
     },
     "overview": {
@@ -1738,6 +1804,8 @@
       "transactions": "{count, plural, =1 {# tranzacție} other {# tranzacții}}",
       "spans": "{count, plural, =1 {# span} other {# spanuri}}",
       "logs": "{count, plural, =1 {# log} other {# loguri}}",
+      "uptimeChecks": "{count, plural, =1 {# verificare de disponibilitate} other {# verificări de disponibilitate}}",
+      "cronCheckIns": "{count, plural, =1 {# check-in cron} other {# check-in-uri cron}}",
       "emptyIssues": "{count, plural, =1 {# issue gol} other {# issues goale}}",
       "sourceMaps": "{count, plural, =1 {# source map nefolosit} other {# source maps nefolosite}}",
       "pluginRows": "{count, plural, =1 {# rând de plugin} few {# rânduri de pluginuri} other {# de rânduri de pluginuri}}"
@@ -1746,7 +1814,9 @@
     "kindHint": {
       "events": "Evenimente de eroare și issues rămase fără niciunul",
       "transactions": "Trasee de performanță cu spanurile lor",
-      "logs": "Linii de log structurate"
+      "logs": "Linii de log structurate",
+      "uptime": "Cereri către URL-urile monitorizate",
+      "crons": "Rulări raportate de joburile programate"
     },
     "delete": {
       "title": "Șterge date acum",
@@ -1879,6 +1949,17 @@
     "panel": {
       "title": "Monitorizarea erorilor, găzduită de tine.",
       "subtitle": "Compatibil cu SDK-urile Sentry. Infrastructura ta, datele tale."
+    },
+    "twoFactor": {
+      "title": "Autentificare în doi pași",
+      "subtitle": "Introdu codul de șase cifre din aplicația de autentificare.",
+      "codeLabel": "Cod de autentificare",
+      "codeRequired": "Introdu codul din aplicație.",
+      "invalidCode": "Codul nu a funcționat. Dacă au trecut mai mult de cinci minute, întoarce-te și autentifică-te din nou.",
+      "recoveryHint": "Ai pierdut dispozitivul? Introdu unul dintre codurile de recuperare.",
+      "verify": "Verifică",
+      "verifying": "Se verifică…",
+      "back": "Înapoi"
     }
   },
   "invite": {
@@ -2339,6 +2420,37 @@
         "dialogDescription": "Introdu parola actuală, apoi pe cea nouă de două ori.",
         "cancel": "Anulează",
         "incorrect": "Parola actuală este incorectă."
+      },
+      "twoFactor": {
+        "title": "Autentificare în doi pași",
+        "description": "Dezactivată. Cere un cod dintr-o aplicație de autentificare la conectare.",
+        "since": "Activată din {date} · {count, plural, one {# cod de recuperare rămas} few {# coduri de recuperare rămase} other {# de coduri de recuperare rămase}}",
+        "enable": "Activează autentificarea în doi pași",
+        "passwordDescription": "Confirmă parola pentru a continua.",
+        "continue": "Continuă",
+        "scanTitle": "Scanează codul QR",
+        "scanDescription": "Scanează-l cu o aplicație de autentificare (1Password, Google Authenticator, Authy…), apoi introdu codul afișat.",
+        "qrLabel": "Cod QR pentru aplicația de autentificare",
+        "manualEntry": "Nu poți scana? Introdu această cheie:",
+        "copySecret": "Copiază cheia",
+        "copied": "Copiat",
+        "codeLabel": "Codul din aplicație",
+        "codeInvalid": "Introdu cele șase cifre din aplicație.",
+        "codeIncorrect": "Codul nu este corect. Încearcă codul curent.",
+        "verify": "Verifică și activează",
+        "enabled": "Autentificarea în doi pași este activată",
+        "recoveryCodesTitle": "Salvează codurile de recuperare",
+        "recoveryCodesDescription": "Fiecare cod te conectează o singură dată dacă pierzi dispozitivul. Păstrează-le în siguranță: nu vor mai fi afișate.",
+        "copy": "Copiază",
+        "download": "Descarcă",
+        "done": "Gata",
+        "regenerate": "Coduri de recuperare",
+        "regenerateDescription": "Codurile de recuperare actuale nu vor mai funcționa. Confirmă parola pentru a continua.",
+        "disable": "Dezactivează",
+        "disableDescription": "Doar parola te va conecta din nou. Confirmă parola pentru a continua.",
+        "disabled": "Autentificarea în doi pași este dezactivată",
+        "loadFailed": "Nu s-a putut încărca starea autentificării în doi pași.",
+        "disableTitle": "Dezactivezi autentificarea în doi pași?"
       }
     },
     "appearance": {
@@ -2445,6 +2557,8 @@
         "accessHint": "Ce poate face pluginul pe acest server.",
         "database": "Propria bază de date",
         "permissions": "Permisiuni adăugate",
+        "network": "Apelează",
+        "networkSetting": "gazdele din {setting}",
         "none": "Niciuna",
         "yes": "Da",
         "about": "Despre",
@@ -2934,7 +3048,8 @@
       "lastSeen": "Ultima dată"
     },
     "table": {
-      "most": "Cele mai mari întâi"
+      "most": "Cele mai mari întâi",
+      "least": "Cele mai mici întâi"
     },
     "detail": {
       "figures": "Cifre",
@@ -3101,6 +3216,7 @@
       "source-maps": "Source maps și fișiere de depanare",
       "alert-rules": "Reguli de alertă",
       "monitors": "Monitoare cron",
+      "uptime": "Monitoare de disponibilitate",
       "project": "Setările proiectului",
       "client-keys": "Chei SDK (DSN)",
       "project-members": "Membrii proiectului",
@@ -3186,6 +3302,7 @@
       "source-maps": "Source maps și fișiere de depanare pentru stack trace-uri lizibile.",
       "alert-rules": "Reguli care trimit notificări prin Slack, webhook sau e-mail când condițiile sunt îndeplinite.",
       "monitors": "Monitoare cron și check-in-urile lor.",
+      "uptime": "Monitoare de disponibilitate și verificările lor. Crearea și editarea permit serverului să interogheze orice URL introdus.",
       "project": "Numele, platforma, datele și produsele proiectului. Ștergerea elimină definitiv proiectul și datele sale.",
       "client-keys": "Cheile SDK (DSN) folosite de aplicații pentru a trimite evenimente. Editarea permite rotirea sau dezactivarea lor.",
       "project-members": "Membrii proiectului și rolurile lor. Editarea permite atribuirea și eliminarea rolurilor în acest proiect.",
@@ -3382,6 +3499,134 @@
         "Accelerează munca backend-ului și interogările bazei de date din spatele paginii.",
         "Trimite HTML-ul în streaming sau servește-l static când poți."
       ]
+    }
+  },
+  "uptime": {
+    "title": "Disponibilitate",
+    "newMonitor": "Monitor nou",
+    "count": "{count, plural, =1 {# monitor} other {# monitoare}}",
+    "downCount": "{count, plural, =1 {# căzut} other {# căzute}}",
+    "never": "Niciodată",
+    "lastChecked": "Ultima verificare {when}",
+    "ms": "{ms} ms",
+    "checksCount": "{count, plural, =1 {# verificare} other {# verificări}}",
+    "yes": "Da",
+    "no": "Nu",
+    "pageOf": "Pagina {page} din {total}",
+    "newer": "Mai noi",
+    "older": "Mai vechi",
+    "meta": {
+      "listTitle": "Disponibilitate · {project}",
+      "newTitle": "Monitor de disponibilitate nou · {project}",
+      "detailTitle": "{monitor} · Disponibilitate",
+      "editTitle": "Editează {monitor} · Disponibilitate"
+    },
+    "empty": {
+      "title": "Află când un URL nu mai răspunde",
+      "description": "Rustrak cere un URL la un interval și deschide o problemă când eșuează de mai multe ori la rând. Adaugă unul cu Monitor nou."
+    },
+    "status": {
+      "up": "Funcțional",
+      "down": "Căzut",
+      "pending": "În așteptare",
+      "disabled": "Dezactivat"
+    },
+    "columns": {
+      "monitor": "Monitor",
+      "status": "Stare",
+      "interval": "Interval",
+      "lastCheck": "Ultima verificare"
+    },
+    "checkColumns": {
+      "status": "Stare",
+      "time": "Ora",
+      "code": "HTTP",
+      "duration": "Durată",
+      "reason": "Motiv"
+    },
+    "checkStatus": {
+      "success": "Funcțional",
+      "failure": "Eșuat"
+    },
+    "intervals": {
+      "60": "În fiecare minut",
+      "300": "La fiecare 5 min",
+      "600": "La fiecare 10 min",
+      "1200": "La fiecare 20 min",
+      "1800": "La fiecare 30 min",
+      "3600": "În fiecare oră"
+    },
+    "detail": {
+      "checks": "Verificări",
+      "checksHint": "Fiecare cerere, cea mai recentă prima.",
+      "noChecks": "Încă nu există verificări. Prima rulează într-un minut.",
+      "config": "Configurare"
+    },
+    "actions": {
+      "edit": "Editează",
+      "enable": "Activează",
+      "disable": "Dezactivează",
+      "enabled": "Monitor activat",
+      "disabled": "Monitor dezactivat",
+      "updateFailed": "Monitorul nu a putut fi actualizat",
+      "more": "Mai multe acțiuni",
+      "delete": "Șterge",
+      "deleteTitle": "Ștergi {monitor}?",
+      "deleteDescription": "Verificările lui se șterg odată cu el. Problemele rămân.",
+      "confirmDelete": "Șterge",
+      "cancel": "Anulează",
+      "deleted": "Monitor șters",
+      "deleteFailed": "Monitorul nu a putut fi șters"
+    },
+    "form": {
+      "newTitle": "Monitor de disponibilitate nou",
+      "newDescription": "Un URL pe care serverul îl interoghează la un interval.",
+      "editTitle": "Editează {monitor}",
+      "editDescription": "Modificările se aplică de la următoarea verificare.",
+      "sectionMonitor": "Monitor",
+      "sectionRequest": "Cerere",
+      "sectionSchedule": "Frecvență și praguri",
+      "name": "Nume",
+      "namePlaceholder": "Starea API-ului",
+      "environment": "Mediu",
+      "url": "URL",
+      "method": "Metodă",
+      "headers": "Antete",
+      "headerName": "Nume",
+      "headerValue": "Valoare",
+      "addHeader": "Adaugă antet",
+      "removeHeader": "Elimină antetul",
+      "body": "Corp",
+      "bodyHint": "Trimis ca atare cu fiecare cerere.",
+      "interval": "Interval",
+      "timeout": "Timp limită",
+      "timeoutHint": "Cât poate dura o cerere înainte să eșueze.",
+      "msSuffix": "ms",
+      "downtimeThreshold": "Căzut după",
+      "downtimeThresholdHint": "Verificări eșuate la rând înainte să se deschidă o problemă.",
+      "recoveryThreshold": "Funcțional după",
+      "recoveryThresholdHint": "Verificări reușite la rând înainte să se rezolve problema.",
+      "checksSuffix": "verificări",
+      "traceSampling": "Eșantionează urme",
+      "traceSamplingHint": "Trimite antetul sentry-trace ca eșantionat, ca cererea să apară ca urmă.",
+      "cancel": "Anulează",
+      "create": "Creează monitorul",
+      "save": "Salvează",
+      "created": "Monitor creat",
+      "saved": "Monitor salvat",
+      "saveFailed": "Monitorul nu a putut fi salvat",
+      "assertion": "Aserțiune",
+      "assertionHint": "Ce trebuie să îndeplinească răspunsul, ca JSON în formatul Sentry. Gol verifică un răspuns 2xx.",
+      "format": "Formatează"
+    },
+    "validation": {
+      "nameRequired": "Introdu un nume.",
+      "tooLong": "Cel mult {max} caractere.",
+      "numberRange": "Introdu un număr întreg între {min} și {max}.",
+      "urlInvalid": "Introdu un URL http sau https.",
+      "headerName": "Fiecare antet are nevoie de un nume.",
+      "environmentRequired": "Introdu un mediu.",
+      "assertionJson": "Introdu un obiect JSON."
     }
   }
 }
