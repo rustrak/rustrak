@@ -1,0 +1,24 @@
+{
+  "title": "Create a metric monitor",
+  "url": "http://localhost:8090/projects/2/metrics/summary?metric=distribution%3Acheckout.duration%3Amillisecond&q=carrier%3Adhl",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "for": { "role": "link", "name": "Create monitor" } },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Create monitor" },
+      "tooltip": "Watch what the chart shows: the p95 of DHL checkouts"
+    },
+    { "action": "wait", "for": { "role": "spinbutton", "name": "Threshold" } },
+    { "action": "fill", "target": { "role": "textbox", "name": "Slow checkout" }, "value": "Slow DHL checkout" },
+    { "action": "fill", "target": { "role": "spinbutton", "name": "Threshold" }, "value": "1500" },
+    { "action": "click", "target": { "role": "combobox", "name": "Over the last" }, "hotspot": false },
+    { "action": "click", "target": { "role": "option", "name": "15 min" }, "hotspot": false },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "Create monitor" },
+      "tooltip": "Check the sentence, then create it. Crossing the line opens an issue"
+    },
+    { "action": "wait", "ms": 1500 }
+  ]
+}
