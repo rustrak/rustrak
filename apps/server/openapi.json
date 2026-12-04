@@ -19389,7 +19389,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Complete a password login with a code from the authenticator app or a\nrecovery code. A recovery code works once.",
+        "summary": "Complete a password or SSO login with a code from the authenticator app\nor a recovery code. A recovery code works once.",
         "operationId": "auth.completeTwoFactorLogin",
         "requestBody": {
           "content": {
@@ -19682,6 +19682,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many password attempts for this account; `Retry-After` says when to try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -19702,7 +19712,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+                "$ref": "#/components/schemas/TwoFactorEnableRequest"
               }
             }
           },
@@ -19824,6 +19834,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many password attempts for this account; `Retry-After` says when to try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -19883,6 +19903,16 @@
           },
           "409": {
             "description": "Two-factor sign-in is already on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many password attempts for this account; `Retry-After` says when to try again",
             "content": {
               "application/json": {
                 "schema": {
@@ -29026,7 +29056,7 @@
         "properties": {
           "two_factor_required": {
             "type": "boolean",
-            "description": "Always true: the code from the authenticator app, or a recovery\ncode, goes to `POST /auth/login/two-factor`."
+            "description": "Always true. After a password or SSO login, the code from the\nauthenticator app, or a recovery code, goes to\n`POST /auth/login/two-factor`; after `POST /auth/sso/link`, send the\npassword again with the code to that same endpoint."
           }
         }
       },
@@ -29039,6 +29069,18 @@
           "code": {
             "type": "string",
             "description": "Six digits from the authenticator app, or a recovery code."
+          }
+        }
+      },
+      "TwoFactorEnableRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six digits from the authenticator app, from the secret of the setup."
           }
         }
       },

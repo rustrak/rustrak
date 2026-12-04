@@ -418,6 +418,7 @@ impl Modify for SecurityAddon {
         crate::routes::team::UpdateUserRole,
         crate::routes::two_factor::TwoFactorChallengeResponse,
         crate::routes::two_factor::TwoFactorCodeRequest,
+        crate::routes::two_factor::TwoFactorEnableRequest,
         crate::routes::two_factor::ConfirmPasswordRequest,
         crate::routes::two_factor::TwoFactorStatusResponse,
         crate::routes::two_factor::TwoFactorSetupResponse,

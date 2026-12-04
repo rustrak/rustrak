@@ -930,8 +930,16 @@ async fn test_sso_link_asks_for_the_second_factor_of_an_account_that_has_one() {
             .set_json(serde_json::json!({ "password": "password123", "code": code }))
             .to_request()
     };
-    let wrong = if code == "000000" { "111111" } else { "000000" };
-    assert_eq!(test::call_service(&app, link(wrong)).await.status(), 401);
+    // None of the steps the server could accept, with room for the clock.
+    let key = base32_decode(&secret).unwrap();
+    let near: Vec<String> = (-3..=3)
+        .map(|offset| format!("{:06}", hotp(&key, (step + offset) as u64).unwrap()))
+        .collect();
+    let wrong = (0..)
+        .map(|n| format!("{n:06}"))
+        .find(|candidate| !near.contains(candidate))
+        .unwrap();
+    assert_eq!(test::call_service(&app, link(&wrong)).await.status(), 401);
 
     let right = test::call_service(&app, link(&code)).await;
     assert_eq!(right.status(), 200);

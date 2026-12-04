@@ -4346,8 +4346,8 @@ export class Auth extends HeyApiClient {
     }
     
     /**
-     * Complete a password login with a code from the authenticator app or a
-     * recovery code. A recovery code works once.
+     * Complete a password or SSO login with a code from the authenticator app
+     * or a recovery code. A recovery code works once.
      */
     public completeTwoFactorLogin<ThrowOnError extends boolean = false>(options: Options<AuthCompleteTwoFactorLoginData, ThrowOnError>): RequestResult<AuthCompleteTwoFactorLoginResponses, AuthCompleteTwoFactorLoginErrors, ThrowOnError> {
         return (options.client ?? this.client).post<AuthCompleteTwoFactorLoginResponses, AuthCompleteTwoFactorLoginErrors, ThrowOnError>({

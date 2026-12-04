@@ -3705,8 +3705,10 @@ export type TransactionTimeseriesPoint = {
  */
 export type TwoFactorChallengeResponse = {
     /**
-     * Always true: the code from the authenticator app, or a recovery
-     * code, goes to `POST /auth/login/two-factor`.
+     * Always true. After a password or SSO login, the code from the
+     * authenticator app, or a recovery code, goes to
+     * `POST /auth/login/two-factor`; after `POST /auth/sso/link`, send the
+     * password again with the code to that same endpoint.
      */
     two_factor_required: boolean;
 };
@@ -3714,6 +3716,13 @@ export type TwoFactorChallengeResponse = {
 export type TwoFactorCodeRequest = {
     /**
      * Six digits from the authenticator app, or a recovery code.
+     */
+    code: string;
+};
+
+export type TwoFactorEnableRequest = {
+    /**
+     * Six digits from the authenticator app, from the secret of the setup.
      */
     code: string;
 };
@@ -14091,6 +14100,10 @@ export type AuthDisableTwoFactorErrors = {
      * Two-factor sign-in was already off
      */
     404: ErrorResponse;
+    /**
+     * Too many password attempts for this account; `Retry-After` says when to try again
+     */
+    429: ErrorResponse;
 };
 
 export type AuthDisableTwoFactorError = AuthDisableTwoFactorErrors[keyof AuthDisableTwoFactorErrors];
@@ -14105,7 +14118,7 @@ export type AuthDisableTwoFactorResponses = {
 export type AuthDisableTwoFactorResponse = AuthDisableTwoFactorResponses[keyof AuthDisableTwoFactorResponses];
 
 export type AuthEnableTwoFactorData = {
-    body: TwoFactorCodeRequest;
+    body: TwoFactorEnableRequest;
     path?: never;
     query?: never;
     url: '/auth/me/two-factor/enable';
@@ -14161,6 +14174,10 @@ export type AuthRegenerateRecoveryCodesErrors = {
      * Two-factor sign-in is off
      */
     404: ErrorResponse;
+    /**
+     * Too many password attempts for this account; `Retry-After` says when to try again
+     */
+    429: ErrorResponse;
 };
 
 export type AuthRegenerateRecoveryCodesError = AuthRegenerateRecoveryCodesErrors[keyof AuthRegenerateRecoveryCodesErrors];
@@ -14194,6 +14211,10 @@ export type AuthSetupTwoFactorErrors = {
      * Two-factor sign-in is already on
      */
     409: ErrorResponse;
+    /**
+     * Too many password attempts for this account; `Retry-After` says when to try again
+     */
+    429: ErrorResponse;
 };
 
 export type AuthSetupTwoFactorError = AuthSetupTwoFactorErrors[keyof AuthSetupTwoFactorErrors];

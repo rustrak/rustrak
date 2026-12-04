@@ -277,6 +277,90 @@ async fn guesses_at_the_code_are_rate_limited_per_account() {
     assert_eq!(resp.status(), 429);
 }
 
+/// A sign-in left over from before a password change is refused without
+/// spending the account's code budget.
+#[actix_web::test]
+async fn a_stale_sign_in_spends_no_code_attempt() {
+    let db = TestDb::new().await;
+    seed_user(&db.pool, "flo@x.com", UserRole::Member).await;
+    let app = crate::common::app(&db.pool).await;
+    let mut cookie = login(&app, "flo@x.com").await;
+    let (secret, _, _) = enable(&app, &mut cookie).await;
+
+    let mut stale = Vec::new();
+    for _ in 0..6 {
+        stale.push(password_step(&app, "flo@x.com").await.1);
+    }
+    let resp = post(
+        &app,
+        "/auth/me/password",
+        Some(&cookie),
+        json!({ "current_password": "password123", "new_password": "password456" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 204);
+    for pending in &stale {
+        let resp = post(
+            &app,
+            "/auth/login/two-factor",
+            pending.as_ref(),
+            json!({ "code": wrong_code(&secret) }),
+        )
+        .await;
+        assert_eq!(resp.status(), 401);
+    }
+
+    let resp = post(
+        &app,
+        "/auth/login",
+        None,
+        json!({ "email": "flo@x.com", "password": "password456" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 202);
+    let pending = next_cookie(&resp, None);
+    let resp = post(
+        &app,
+        "/auth/login/two-factor",
+        pending.as_ref(),
+        json!({ "code": code(&secret, 1) }),
+    )
+    .await;
+    assert_eq!(resp.status(), 200);
+}
+
+/// Guessing the password where a signed-in session confirms it (to turn
+/// two-factor sign-in off, say) spends the same budget a password login does.
+#[actix_web::test]
+async fn guesses_at_the_password_behind_a_session_are_rate_limited() {
+    let db = TestDb::new().await;
+    seed_user(&db.pool, "gus@x.com", UserRole::Member).await;
+    let app = crate::common::app(&db.pool).await;
+    let mut cookie = login(&app, "gus@x.com").await;
+    enable(&app, &mut cookie).await;
+
+    let mut statuses = Vec::new();
+    for _ in 0..10 {
+        let resp = post(
+            &app,
+            "/auth/me/two-factor/disable",
+            Some(&cookie),
+            json!({ "password": "wrong" }),
+        )
+        .await;
+        statuses.push(resp.status().as_u16());
+    }
+    assert_eq!(statuses.last(), Some(&429), "{statuses:?}");
+    let resp = post(
+        &app,
+        "/auth/me/two-factor/disable",
+        Some(&cookie),
+        json!({ "password": "password123" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 429, "even the right password waits");
+}
+
 /// The code budget is not the password one: a login whose "email" names the
 /// budget's key must not spend another account's codes.
 #[actix_web::test]

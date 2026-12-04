@@ -57,10 +57,11 @@ The old ones no longer work.\n\n\
 If you did not do this, change your password."
             ),
             Self::TooManyCodes => format!(
-                "Someone entered the right password for your Rustrak account and then \
-too many wrong two-factor codes, at {at}. Codes are refused for the next \
-15 minutes.\n\n\
-If this was not you, someone else knows your password: change it."
+                "Someone got past the first step of signing in to your Rustrak account \
+(your password or your SSO provider) and then entered too many wrong \
+two-factor codes, at {at}. Codes are refused for the next 15 minutes.\n\n\
+If this was not you, change your password, or tell your admin if you sign \
+in with SSO."
             ),
         }
     }

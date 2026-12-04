@@ -233,6 +233,38 @@ export function LoginForm({
   /** An SSO login is waiting for the account's two-factor code. */
   codeStep: boolean;
 }) {
+  const router = useRouter();
+  const [awaitingCode, setAwaitingCode] = useState(false);
+
+  if (awaitingCode || codeStep) {
+    return (
+      <TwoFactorStep
+        onBack={() => {
+          setAwaitingCode(false);
+          if (codeStep) router.push('/login');
+        }}
+      />
+    );
+  }
+  // Unmounted while the code step shows, so "Back" finds it empty again.
+  return (
+    <PasswordStep
+      ssoConfig={ssoConfig}
+      ssoFailed={ssoFailed}
+      onCodeRequired={() => setAwaitingCode(true)}
+    />
+  );
+}
+
+function PasswordStep({
+  ssoConfig,
+  ssoFailed,
+  onCodeRequired,
+}: {
+  ssoConfig: SsoConfigResponse | null;
+  ssoFailed: boolean;
+  onCodeRequired: () => void;
+}) {
   const t = useTranslations('auth');
   const router = useRouter();
   const login = useMutation(userMutations.login());
@@ -241,7 +273,6 @@ export function LoginForm({
   const isSsoPending = stillBusy(sso);
   const busy = isPending || isSsoPending;
   const [showPassword, setShowPassword] = useState(false);
-  const [awaitingCode, setAwaitingCode] = useState(false);
   // Not `useState(ssoFailed)`: a callback failure arrives as `?error=sso`, so
   // the prop is the source of truth and copying it into state would freeze it
   // at the value the first render saw. These two flags only record what the
@@ -273,7 +304,7 @@ export function LoginForm({
 
       login.mutate(value, {
         onSuccess: ({ twoFactorRequired }) => {
-          if (twoFactorRequired) setAwaitingCode(true);
+          if (twoFactorRequired) onCodeRequired();
           else router.push('/');
         },
         onError: ({ error }) => setServerErrors(form, loginFailure(error, t)),
@@ -287,19 +318,6 @@ export function LoginForm({
       onSuccess: (url) => window.location.assign(url),
     });
   };
-
-  if (awaitingCode || codeStep) {
-    return (
-      <TwoFactorStep
-        onBack={() => {
-          login.reset();
-          form.reset();
-          setAwaitingCode(false);
-          if (codeStep) router.push('/login');
-        }}
-      />
-    );
-  }
 
   return (
     <div className="flex flex-col gap-6">

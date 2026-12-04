@@ -2707,6 +2707,10 @@ export const zTwoFactorCodeRequest = z.object({
     code: z.string()
 });
 
+export const zTwoFactorEnableRequest = z.object({
+    code: z.string()
+});
+
 export const zTwoFactorSetupResponse = z.object({
     otpauth_uri: z.string(),
     secret: z.string()
@@ -6108,7 +6112,7 @@ export const zAuthDisableTwoFactorBody = zConfirmPasswordRequest;
  */
 export const zAuthDisableTwoFactorResponse = z.void();
 
-export const zAuthEnableTwoFactorBody = zTwoFactorCodeRequest;
+export const zAuthEnableTwoFactorBody = zTwoFactorEnableRequest;
 
 /**
  * Two-factor sign-in is on and every other session ended; the recovery codes are shown this once

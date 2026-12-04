@@ -339,7 +339,7 @@ Every method, grouped as it hangs off the client.
 |---|---|---|
 | `auth.acceptInvitation({ body })` | `POST /auth/accept-invitation` | Accept a pending invitation: creates the user (with the invite's email + role) and logs in. |
 | `auth.changePassword({ body })` | `POST /auth/me/password` | Change the current user's password. |
-| `auth.completeTwoFactorLogin({ body })` | `POST /auth/login/two-factor` | Complete a password login with a code from the authenticator app or a recovery code. |
+| `auth.completeTwoFactorLogin({ body })` | `POST /auth/login/two-factor` | Complete a password or SSO login with a code from the authenticator app or a recovery code. |
 | `auth.confirmSsoLink({ body })` | `POST /auth/sso/link` | Link the pending SSO identity to its account once the account's password is given, and sign in. |
 | `auth.disableTwoFactor({ body })` | `POST /auth/me/two-factor/disable` | Turn the current user's two-factor sign-in off. |
 | `auth.enableTwoFactor({ body })` | `POST /auth/me/two-factor/enable` | Turn two-factor sign-in on with a code from the secret of the setup. |

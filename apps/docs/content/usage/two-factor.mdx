@@ -32,7 +32,7 @@ In **Settings → Profile**, click **Turn off** and enter your password.
 
 ## Security emails
 
-When Rustrak can send email (`SMTP_HOST` in the [environment](/configuration/environment), or an email integration), it tells you when two-factor sign-in is turned on or off for your account, when an admin resets it, when new recovery codes are made, and when someone enters your password and then too many wrong codes. A change you did not make means someone else knows your password.
+When Rustrak can send email (`SMTP_HOST` in the [environment](/configuration/environment), or an email integration), it tells you when two-factor sign-in is turned on or off for your account, when an admin resets it, when new recovery codes are made, and when someone enters your password and then too many wrong codes. An admin's reset is their doing, not a sign of trouble. Any other change you did not make, or a lockout you did not cause, means someone got past your password or your SSO provider: change your password, or tell your admin.
 
 ## Reset it for someone
 
@@ -44,7 +44,13 @@ When a member has lost both their device and their recovery codes, anyone with t
 # Is it on for me, and how many recovery codes are left?
 curl -b cookies.txt https://rustrak.example.com/auth/me/two-factor
 
-# A password login for such an account answers 202; send the code next
+# A password login for such an account answers 202 and keeps the sign-in
+# waiting in the session cookie
+curl -c cookies.txt -X POST https://rustrak.example.com/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "ana@example.com", "password": "your-password"}'
+
+# Then send the code with that cookie
 curl -b cookies.txt -c cookies.txt -X POST https://rustrak.example.com/auth/login/two-factor \
   -H "Content-Type: application/json" -d '{"code": "123456"}'
 

@@ -21,7 +21,7 @@ use crate::models::rbac::{Action, Resource};
 use crate::models::User;
 use crate::services::security_email::{self, SecurityNotice};
 use crate::services::two_factor::{self, TwoFactorService};
-use crate::services::{TwoFactorLimiter, UsersService};
+use crate::services::{LoginLimiter, TwoFactorLimiter, UsersService};
 
 use super::auth::AuthResponse;
 
@@ -62,8 +62,10 @@ fn password_fingerprint(user: &User) -> String {
 #[derive(Serialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct TwoFactorChallengeResponse {
-    /// Always true: the code from the authenticator app, or a recovery
-    /// code, goes to `POST /auth/login/two-factor`.
+    /// Always true. After a password or SSO login, the code from the
+    /// authenticator app, or a recovery code, goes to
+    /// `POST /auth/login/two-factor`; after `POST /auth/sso/link`, send the
+    /// password again with the code to that same endpoint.
     pub two_factor_required: bool,
 }
 
@@ -71,6 +73,13 @@ pub struct TwoFactorChallengeResponse {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct TwoFactorCodeRequest {
     /// Six digits from the authenticator app, or a recovery code.
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct TwoFactorEnableRequest {
+    /// Six digits from the authenticator app, from the secret of the setup.
     pub code: String,
 }
 
@@ -138,8 +147,13 @@ async fn password_matches(user: User, password: &str) -> AppResult<bool> {
         .map_err(|e| AppError::Internal(format!("Password check task failed: {e}")))?
 }
 
-/// A wrong password blames the `password` field.
-async fn confirm_password(user: User, password: &str) -> AppResult<()> {
+/// A wrong password blames the `password` field. Each try spends the
+/// account's password login budget, so a stolen session cannot guess its way
+/// past the password to turn the second factor off.
+async fn confirm_password(limiter: &LoginLimiter, user: User, password: &str) -> AppResult<()> {
+    limiter
+        .attempt(&user.email)
+        .map_err(AppError::TooManyRequests)?;
     if password_matches(user, password).await? {
         Ok(())
     } else {
@@ -149,7 +163,7 @@ async fn confirm_password(user: User, password: &str) -> AppResult<()> {
 }
 
 /// Takes one code attempt for `user_id`. The attempt that locks the account
-/// tells its owner: whoever made it knew their password.
+/// tells its owner: whoever made it got past the first factor.
 async fn take_code_attempt(
     pool: &DbPool,
     limiter: &TwoFactorLimiter,
@@ -159,14 +173,17 @@ async fn take_code_attempt(
     let Err(lockout) = limiter.attempt(user_id) else {
         return Ok(());
     };
+    // The email is a courtesy: a failed lookup still answers with the lockout.
     if lockout.first {
-        if let Some(user) = UsersService::get_by_id(pool, user_id).await? {
-            security_email::notify(
+        match UsersService::get_by_id(pool, user_id).await {
+            Ok(Some(user)) => security_email::notify(
                 pool,
                 &config.smtp,
                 &user.email,
                 SecurityNotice::TooManyCodes,
-            );
+            ),
+            Ok(None) => {}
+            Err(e) => log::warn!("No lockout email for user {user_id}: {e}"),
         }
     }
     Err(AppError::TooManyRequests(lockout.retry_after))
@@ -224,8 +241,8 @@ pub(crate) async fn second_factor_for_link(
     ),
     security(()),
 ))]
-/// Complete a password login with a code from the authenticator app or a
-/// recovery code. A recovery code works once.
+/// Complete a password or SSO login with a code from the authenticator app
+/// or a recovery code. A recovery code works once.
 pub async fn complete_sign_in(
     pool: web::Data<DbPool>,
     limiter: web::Data<TwoFactorLimiter>,
@@ -249,12 +266,8 @@ pub async fn complete_sign_in(
         ));
     }
 
-    // Per account, not per session: a new password login must not reset the
-    // count of guesses at six digits. Taken before the check, so guesses sent
-    // at once each spend one, and handed back when the code was right.
-    take_code_attempt(pool.get_ref(), &limiter, &config, pending.user_id).await?;
-
-    // Before the code, so a code is not spent on a sign-in that cannot end.
+    // Before the code, so a code is not spent on a sign-in that cannot end,
+    // and before the attempt, so a stale sign-in spends none.
     let user = UsersService::get_by_id(pool.get_ref(), pending.user_id)
         .await?
         .ok_or_else(|| AppError::Unauthorized("User not found".to_string()))?;
@@ -266,13 +279,22 @@ pub async fn complete_sign_in(
         ));
     }
 
+    // Per account, not per session: a new password login must not reset the
+    // count of guesses at six digits. Taken before the check, so guesses sent
+    // at once each spend one, and handed back when the code was right.
+    take_code_attempt(pool.get_ref(), &limiter, &config, pending.user_id).await?;
+
     if !TwoFactorService::verify(pool.get_ref(), pending.user_id, &body.code).await? {
         return Err(incorrect_code());
     }
 
     limiter.refund(user.id);
     session.remove(PENDING_KEY);
-    UsersService::update_last_login(pool.get_ref(), user.id).await?;
+    // The code is spent: a failed write of this metadata must not cost the
+    // sign-in it was spent on.
+    if let Err(e) = UsersService::update_last_login(pool.get_ref(), user.id).await {
+        log::warn!("Could not record the last login of user {}: {e}", user.id);
+    }
     // As for every sign-in here, the session is stored once the handler
     // returns: a reset or a new password that commits after the checks above
     // does not reach it. Closing that needs sessions to carry a revocation
@@ -324,6 +346,7 @@ pub async fn get_status(
         (status = 400, description = "Wrong password", body = crate::error::ErrorResponse),
         (status = 401, description = "Not authenticated", body = crate::error::ErrorResponse),
         (status = 409, description = "Two-factor sign-in is already on", body = crate::error::ErrorResponse),
+        (status = 429, description = "Too many password attempts for this account; `Retry-After` says when to try again", body = crate::error::ErrorResponse),
     ),
     security(("session_cookie" = [])),
 ))]
@@ -333,6 +356,7 @@ pub async fn get_status(
 pub async fn setup(
     user: AuthenticatedUser,
     pool: web::Data<DbPool>,
+    limiter: web::Data<LoginLimiter>,
     session: Session,
     body: web::Json<ConfirmPasswordRequest>,
 ) -> AppResult<HttpResponse> {
@@ -343,7 +367,7 @@ pub async fn setup(
         ));
     }
     let (user_id, email) = (user.id, user.email.clone());
-    confirm_password(user, &body.password).await?;
+    confirm_password(&limiter, user, &body.password).await?;
 
     let secret = two_factor::generate_secret();
     session
@@ -366,7 +390,7 @@ pub async fn setup(
     path = "/auth/me/two-factor/enable",
     operation_id = "auth.enableTwoFactor",
     tag = "Auth",
-    request_body = TwoFactorCodeRequest,
+    request_body = TwoFactorEnableRequest,
     responses(
         (status = 200, description = "Two-factor sign-in is on and every other session ended; the recovery codes are shown this once", body = RecoveryCodesResponse),
         (status = 400, description = "Wrong code", body = crate::error::ErrorResponse),
@@ -383,7 +407,7 @@ pub async fn enable(
     pool: web::Data<DbPool>,
     config: web::Data<Config>,
     session: Session,
-    body: web::Json<TwoFactorCodeRequest>,
+    body: web::Json<TwoFactorEnableRequest>,
 ) -> AppResult<HttpResponse> {
     let secret = session
         .get::<PendingSetup>(SETUP_KEY)
@@ -432,6 +456,7 @@ pub async fn enable(
         (status = 400, description = "Wrong password", body = crate::error::ErrorResponse),
         (status = 401, description = "Not authenticated", body = crate::error::ErrorResponse),
         (status = 404, description = "Two-factor sign-in is off", body = crate::error::ErrorResponse),
+        (status = 429, description = "Too many password attempts for this account; `Retry-After` says when to try again", body = crate::error::ErrorResponse),
     ),
     security(("session_cookie" = [])),
 ))]
@@ -439,6 +464,7 @@ pub async fn enable(
 pub async fn regenerate_recovery_codes(
     user: AuthenticatedUser,
     pool: web::Data<DbPool>,
+    limiter: web::Data<LoginLimiter>,
     config: web::Data<Config>,
     body: web::Json<ConfirmPasswordRequest>,
 ) -> AppResult<HttpResponse> {
@@ -446,7 +472,7 @@ pub async fn regenerate_recovery_codes(
     if !TwoFactorService::is_enabled(pool.get_ref(), user_id).await? {
         return Err(AppError::NotFound("Two-factor sign-in is off".to_string()));
     }
-    confirm_password(user.0, &body.password).await?;
+    confirm_password(&limiter, user.0, &body.password).await?;
     // Checked again with the write: it may have been turned off meanwhile.
     let codes = TwoFactorService::regenerate_recovery_codes(pool.get_ref(), user_id)
         .await?
@@ -473,6 +499,7 @@ pub async fn regenerate_recovery_codes(
         (status = 400, description = "Wrong password", body = crate::error::ErrorResponse),
         (status = 401, description = "Not authenticated", body = crate::error::ErrorResponse),
         (status = 404, description = "Two-factor sign-in was already off", body = crate::error::ErrorResponse),
+        (status = 429, description = "Too many password attempts for this account; `Retry-After` says when to try again", body = crate::error::ErrorResponse),
     ),
     security(("session_cookie" = [])),
 ))]
@@ -480,6 +507,7 @@ pub async fn regenerate_recovery_codes(
 pub async fn disable(
     user: AuthenticatedUser,
     pool: web::Data<DbPool>,
+    limiter: web::Data<LoginLimiter>,
     config: web::Data<Config>,
     body: web::Json<ConfirmPasswordRequest>,
 ) -> AppResult<HttpResponse> {
@@ -487,7 +515,7 @@ pub async fn disable(
     if !TwoFactorService::is_enabled(pool.get_ref(), user_id).await? {
         return Err(AppError::NotFound("Two-factor sign-in is off".to_string()));
     }
-    confirm_password(user.0, &body.password).await?;
+    confirm_password(&limiter, user.0, &body.password).await?;
     if !TwoFactorService::disable(pool.get_ref(), user_id).await? {
         return Err(AppError::NotFound("Two-factor sign-in is off".to_string()));
     }
