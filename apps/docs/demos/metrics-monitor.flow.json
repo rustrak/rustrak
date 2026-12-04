@@ -10,10 +10,26 @@
       "tooltip": "Watch what the chart shows: the p95 of DHL checkouts"
     },
     { "action": "wait", "for": { "role": "spinbutton", "name": "Threshold" } },
-    { "action": "fill", "target": { "role": "textbox", "name": "Slow checkout" }, "value": "Slow DHL checkout" },
-    { "action": "fill", "target": { "role": "spinbutton", "name": "Threshold" }, "value": "1500" },
-    { "action": "click", "target": { "role": "combobox", "name": "Over the last" }, "hotspot": false },
-    { "action": "click", "target": { "role": "option", "name": "15 min" }, "hotspot": false },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "Slow checkout" },
+      "value": "Slow DHL checkout"
+    },
+    {
+      "action": "fill",
+      "target": { "role": "spinbutton", "name": "Threshold" },
+      "value": "1500"
+    },
+    {
+      "action": "click",
+      "target": { "role": "combobox", "name": "Over the last" },
+      "hotspot": false
+    },
+    {
+      "action": "click",
+      "target": { "role": "option", "name": "15 min" },
+      "hotspot": false
+    },
     {
       "action": "click",
       "target": { "role": "button", "name": "Create monitor" },

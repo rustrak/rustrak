@@ -16,7 +16,10 @@
       "tooltip": "Split the chart by an attribute: DHL checkouts got slow two days ago"
     },
     { "action": "wait", "for": { "role": "heading", "name": "By carrier" } },
-    { "action": "scroll", "target": { "text": "Each value the SDK sent; a row opens it" } },
+    {
+      "action": "scroll",
+      "target": { "text": "Each value the SDK sent; a row opens it" }
+    },
     {
       "action": "click",
       "target": { "css": "main table tbody tr:first-child button" },
