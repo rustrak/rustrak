@@ -982,6 +982,7 @@
       "label": "Sentry DSN",
       "description": "The DSN of the Sentry project that receives the events. Leave it empty to remove it.",
       "saved": "Events will also be sent to Sentry",
+      "savedPaused": "DSN saved. Forwarding is off until you turn it on.",
       "removed": "Events are no longer sent to Sentry",
       "saveFailed": "Failed to save the Sentry DSN",
       "switch": "Forward events",

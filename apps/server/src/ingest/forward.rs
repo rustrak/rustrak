@@ -7,16 +7,23 @@
 //! otherwise), so the header line is rewritten and the items go unchanged.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use actix_web::HttpRequest;
 use bytes::Bytes;
 use tokio::sync::Semaphore;
 use url::Url;
 
-/// Forwards in flight at once, each holding its envelope; one more is
-/// dropped, so a slow or dead Sentry cannot grow memory.
-const IN_FLIGHT: usize = 32;
+use crate::services::notification;
+
+/// Bytes of envelopes in flight at once; one that does not fit is dropped,
+/// so a slow or dead Sentry cannot grow memory.
+const BUDGET: usize = 32 * 1024 * 1024;
+/// What a small envelope counts for, so at most 32 are in flight.
+const FLOOR: usize = BUDGET / 32;
+
+/// Set on every forward. A request carrying it is never forwarded, so a DSN
+/// that leads back to a Rustrak cannot send an event round forever.
+pub const FORWARDED_HEADER: &str = "X-Rustrak-Forwarded";
 
 /// Where a DSN's envelopes go, and the key they go with.
 pub struct Target {
@@ -65,18 +72,13 @@ fn rewrite_header(envelope: &[u8], dsn: &str) -> Option<Vec<u8>> {
 }
 
 pub struct Forwarder {
-    http: reqwest::Client,
-    slots: Arc<Semaphore>,
+    bytes: Arc<Semaphore>,
 }
 
 impl Default for Forwarder {
     fn default() -> Self {
         Self {
-            http: reqwest::Client::builder()
-                .timeout(Duration::from_secs(30))
-                .build()
-                .unwrap_or_default(),
-            slots: Arc::new(Semaphore::new(IN_FLIGHT)),
+            bytes: Arc::new(Semaphore::new(BUDGET)),
         }
     }
 }
@@ -87,16 +89,26 @@ impl Forwarder {
         let Some(target) = parse_dsn(dsn) else {
             return;
         };
-        let Ok(slot) = self.slots.clone().try_acquire_owned() else {
+        // Whoever edits the project picks the DSN, so it goes where an alert
+        // may go and no further (#504).
+        if !notification::destination_allowed(&target.endpoint) {
+            log::warn!(
+                "Forward to {} refused: not on the public internet",
+                target.endpoint
+            );
+            return;
+        }
+        let permits = u32::try_from(envelope.len().max(FLOOR)).unwrap_or(u32::MAX);
+        let Ok(slot) = self.bytes.clone().try_acquire_many_owned(permits) else {
             log::warn!("Forward to {} dropped: too many in flight", target.endpoint);
             return;
         };
         let Some(body) = rewrite_header(envelope, dsn) else {
             return;
         };
-        let mut request = self
-            .http
+        let mut request = notification::shared_http_client()
             .post(target.endpoint.clone())
+            .header(FORWARDED_HEADER, "1")
             .header(
                 "X-Sentry-Auth",
                 format!("Sentry sentry_key={}, sentry_version=7", target.key),

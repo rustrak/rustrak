@@ -982,6 +982,7 @@
       "label": "Sentry DSN",
       "description": "イベントを受け取る Sentry プロジェクトの DSN。空にすると削除されます。",
       "saved": "イベントは Sentry にも送信されます",
+      "savedPaused": "DSN を保存しました。オンにするまで転送はオフのままです。",
       "removed": "イベントは Sentry に送信されなくなりました",
       "saveFailed": "Sentry DSN を保存できませんでした",
       "switch": "イベントを転送",

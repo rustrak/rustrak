@@ -104,9 +104,9 @@ rusqlite = { version = "0.43", features = ["bundled", "hooks", "limits"] }
 # Plugins run as WebAssembly components. 48 is a wasmtime LTS line (24 months
 # of security fixes). Only what the host uses: the default features add about
 # 3.5 MB to a stripped binary.
-wasmtime = { version = "51.0.0", default-features = false, features = ["std", "runtime", "cranelift", "component-model", "pooling-allocator"] }
+wasmtime = { version = "51.0.1", default-features = false, features = ["std", "runtime", "cranelift", "component-model", "pooling-allocator"] }
 wasmparser = "0.263.0"
-wasmtime-wasi = { version = "51.0.0", default-features = false, features = ["p2"] }
+wasmtime-wasi = { version = "51.0.1", default-features = false, features = ["p2"] }
 
 # formatting edge cases match.
 dynfmt = { version = "0.2", features = ["python", "curly"] }

@@ -982,6 +982,7 @@
       "label": "DSN Sentry",
       "description": "DSN-ul proiectului Sentry care primește evenimentele. Lasă gol pentru a-l elimina.",
       "saved": "Evenimentele vor fi trimise și către Sentry",
+      "savedPaused": "DSN salvat. Redirecționarea rămâne oprită până o activezi.",
       "removed": "Evenimentele nu mai sunt trimise către Sentry",
       "saveFailed": "DSN-ul Sentry nu a putut fi salvat",
       "switch": "Redirecționează evenimentele",

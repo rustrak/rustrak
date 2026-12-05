@@ -982,6 +982,7 @@
       "label": "Sentry DSN",
       "description": "接收事件的 Sentry 项目的 DSN。留空即移除。",
       "saved": "事件也将发送到 Sentry",
+      "savedPaused": "DSN 已保存。转发保持关闭，直到你将其打开。",
       "removed": "事件不再发送到 Sentry",
       "saveFailed": "无法保存 Sentry DSN",
       "switch": "转发事件",

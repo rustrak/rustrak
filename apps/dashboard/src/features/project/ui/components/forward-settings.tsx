@@ -61,7 +61,8 @@ export function ForwardSettings({
       {
         onSuccess: () => {
           form.setFieldValue('forward_dsn', next);
-          toast.success(next ? t('saved') : t('removed'));
+          if (!next) toast.success(t('removed'));
+          else toast.success(enabled ? t('saved') : t('savedPaused'));
         },
         onError: (error) => {
           const applied = applyServerFieldErrors(form, error.error, {

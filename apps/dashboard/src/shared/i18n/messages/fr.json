@@ -982,6 +982,7 @@
       "label": "DSN Sentry",
       "description": "Le DSN du projet Sentry qui reçoit les événements. Laissez vide pour le retirer.",
       "saved": "Les événements seront aussi envoyés à Sentry",
+      "savedPaused": "DSN enregistré. Le transfert reste désactivé jusqu'à ce que vous l'activiez.",
       "removed": "Les événements ne sont plus envoyés à Sentry",
       "saveFailed": "Échec de l'enregistrement du DSN Sentry",
       "switch": "Transférer les événements",

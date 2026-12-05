@@ -39,24 +39,40 @@ impl Received {
 /// A Sentry that records every request and answers `status`. Returns the
 /// DSN of its project 42.
 async fn fake_sentry(status: u16) -> (String, mpsc::UnboundedReceiver<Received>) {
+    sentry_on_loopback(Some(status)).await
+}
+
+/// A Sentry that records every request and never answers it.
+async fn hanging_sentry() -> (String, mpsc::UnboundedReceiver<Received>) {
+    sentry_on_loopback(None).await
+}
+
+async fn sentry_on_loopback(status: Option<u16>) -> (String, mpsc::UnboundedReceiver<Received>) {
+    // Forwards follow the alerts' network rule; the fake lives on loopback.
+    rustrak::services::notification::allow_private_destinations(true);
     let (tx, rx) = mpsc::unbounded_channel();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     let server = HttpServer::new(move || {
         let tx = tx.clone();
-        App::new().default_service(web::to(move |req: HttpRequest, body: web::Bytes| {
-            let tx = tx.clone();
-            async move {
-                tx.send(Received {
-                    path: req.path().to_string(),
-                    query: req.query_string().to_string(),
-                    headers: req.headers().clone(),
-                    body,
-                })
-                .ok();
-                HttpResponse::build(StatusCode::from_u16(status).unwrap()).finish()
-            }
-        }))
+        App::new()
+            .app_data(web::PayloadConfig::new(64 << 20))
+            .default_service(web::to(move |req: HttpRequest, body: web::Bytes| {
+                let tx = tx.clone();
+                async move {
+                    tx.send(Received {
+                        path: req.path().to_string(),
+                        query: req.query_string().to_string(),
+                        headers: req.headers().clone(),
+                        body,
+                    })
+                    .ok();
+                    let Some(status) = status else {
+                        return std::future::pending().await;
+                    };
+                    HttpResponse::build(StatusCode::from_u16(status).unwrap()).finish()
+                }
+            }))
     })
     .workers(1)
     .disable_signals()
@@ -384,4 +400,48 @@ async fn a_forward_dsn_that_is_not_a_dsn_is_refused() {
     let (status, body) =
         set_forward_dsn(&app, &project, json!("https://key@o1.ingest.sentry.io/42")).await;
     assert_eq!(status, 200, "{body}");
+}
+
+/// A DSN that leads back to a Rustrak, this one or another forwarding here,
+/// must not send an event round forever: a forward is marked, and a marked
+/// request is stored but never forwarded again.
+#[actix_web::test]
+async fn a_forwarded_envelope_is_not_forwarded_again() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+    let (target, mut received) = fake_sentry(200).await;
+    set_forward_dsn(&app, &project, json!(target)).await;
+
+    let req = post_envelope(&project)
+        .set_payload(envelope(&project))
+        .to_request();
+    assert_eq!(test::call_service(&app, req).await.status(), 200);
+    let sent = next(&mut received).await;
+    let mark = rustrak::ingest::forward::FORWARDED_HEADER;
+    assert!(sent.headers.contains_key(mark));
+
+    let req = post_envelope(&project)
+        .insert_header((mark, "1"))
+        .set_payload(envelope(&project))
+        .to_request();
+    assert_eq!(test::call_service(&app, req).await.status(), 200);
+    nothing_sent(&mut received).await;
+}
+
+/// A slow Sentry holds every envelope it has not answered; past a budget of
+/// bytes the next one is dropped, so up to 100 MB bodies cannot pile up.
+#[actix_web::test]
+async fn forwards_a_slow_sentry_holds_stay_within_a_byte_budget() {
+    let (target, mut received) = hanging_sentry().await;
+    let forwarder = rustrak::ingest::forward::Forwarder::default();
+    let req = test::TestRequest::default().to_http_request();
+    let big = web::Bytes::from(format!("{{}}\n{}", "x".repeat(20 << 20)));
+
+    forwarder.send(&target, &req, &big);
+    next(&mut received).await;
+    forwarder.send(&target, &req, &big);
+    nothing_sent(&mut received).await;
+    forwarder.send(&target, &req, &web::Bytes::from_static(b"{}\n"));
+    next(&mut received).await;
 }

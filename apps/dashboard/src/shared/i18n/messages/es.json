@@ -982,6 +982,7 @@
       "label": "DSN de Sentry",
       "description": "El DSN del proyecto de Sentry que recibe los eventos. Déjalo vacío para quitarlo.",
       "saved": "Los eventos también se enviarán a Sentry",
+      "savedPaused": "DSN guardado. El reenvío sigue desactivado hasta que lo actives.",
       "removed": "Los eventos ya no se envían a Sentry",
       "saveFailed": "No se pudo guardar el DSN de Sentry",
       "switch": "Reenviar eventos",

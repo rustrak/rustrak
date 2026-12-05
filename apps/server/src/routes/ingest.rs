@@ -91,11 +91,12 @@ async fn ingest(
             .insert_header((header::ACCEPT_ENCODING, decompression::ACCEPT_ENCODING))
             .finish());
     }
-    let forward_dsn = auth
-        .project
-        .forward_dsn
-        .as_deref()
-        .filter(|_| auth.project.forward_enabled);
+    let forward_dsn = auth.project.forward_dsn.as_deref().filter(|_| {
+        auth.project.forward_enabled
+            && !req
+                .headers()
+                .contains_key(crate::ingest::forward::FORWARDED_HEADER)
+    });
     // A refused body is still read when it has to be forwarded.
     let refused = match (refusal(&processors, &config, &auth)?, forward_dsn) {
         (Some(refused), None) => return Ok(refused),
