@@ -103,11 +103,20 @@ async fn ingest(
         (refused, _) => refused,
     };
     // Held until the envelope is parsed: see `LARGE_BODY_SLOTS`.
-    let (body, large_body) = read_body(auth.project.id, &req, payload).await?;
-    let body = if is_event {
-        event_envelope(body)?
-    } else {
-        body
+    let read = async {
+        let (body, large_body) = read_body(auth.project.id, &req, payload).await?;
+        let body = if is_event {
+            event_envelope(body)?
+        } else {
+            body
+        };
+        AppResult::Ok((body, large_body))
+    }
+    .await;
+    // A refused SDK hears 429 and backs off, whatever its body was.
+    let (body, large_body) = match read {
+        Ok(read) => read,
+        Err(e) => return refused.ok_or(e),
     };
     // Before the quota and the filters, so Sentry keeps receiving what it
     // did before Rustrak was put in front of it.

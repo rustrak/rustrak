@@ -988,7 +988,7 @@
       "switch": "Forward events",
       "enabled": "Forwarding to Sentry is on",
       "disabled": "Forwarding to Sentry is off. The DSN is kept.",
-      "switchDescription": "Also send every event this project receives to Sentry, so you can try Rustrak without leaving it. Turning it off keeps the DSN."
+      "switchDescription": "Also send the events this project receives to Sentry, when it can keep up, so you can try Rustrak without leaving it. Turning it off keeps the DSN."
     }
   },
   "alerts": {

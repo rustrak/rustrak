@@ -988,7 +988,7 @@
       "switch": "イベントを転送",
       "enabled": "Sentry への転送を有効にしました",
       "disabled": "Sentry への転送を無効にしました。DSN は保持されます。",
-      "switchDescription": "このプロジェクトが受け取るすべてのイベントを Sentry にも送信し、Sentry を使い続けたまま Rustrak を試せます。オフにしても DSN は保持されます。"
+      "switchDescription": "このプロジェクトが受け取るイベントを可能な限り Sentry にも送信し、Sentry を使い続けたまま Rustrak を試せます。オフにしても DSN は保持されます。"
     }
   },
   "alerts": {

@@ -445,3 +445,74 @@ async fn forwards_a_slow_sentry_holds_stay_within_a_byte_budget() {
     forwarder.send(&target, &req, &web::Bytes::from_static(b"{}\n"));
     next(&mut received).await;
 }
+
+/// One envelope past the whole budget still goes when nothing else is in
+/// flight, and holds the budget until it is answered.
+#[actix_web::test]
+async fn an_envelope_larger_than_the_budget_is_forwarded_alone() {
+    let (target, mut received) = hanging_sentry().await;
+    let forwarder = rustrak::ingest::forward::Forwarder::default();
+    let req = test::TestRequest::default().to_http_request();
+    let huge = web::Bytes::from(format!("{{}}\n{}", "x".repeat(40 << 20)));
+
+    forwarder.send(&target, &req, &huge);
+    next(&mut received).await;
+    forwarder.send(&target, &req, &web::Bytes::from_static(b"{}\n"));
+    nothing_sent(&mut received).await;
+}
+
+/// The parser refuses a header past 8 KiB; forwarding does not parse one
+/// either, whatever the items behind it weigh.
+#[actix_web::test]
+async fn an_envelope_with_an_oversized_header_is_not_forwarded() {
+    let (target, mut received) = fake_sentry(200).await;
+    let forwarder = rustrak::ingest::forward::Forwarder::default();
+    let req = test::TestRequest::default().to_http_request();
+    let header = json!({ "pad": "x".repeat(9 * 1024) });
+
+    forwarder.send(&target, &req, &web::Bytes::from(format!("{header}\n")));
+    nothing_sent(&mut received).await;
+}
+
+/// A refused request still answers 429 when its body cannot be read, so the
+/// SDK backs off instead of seeing a validation error.
+#[actix_web::test]
+async fn a_refused_store_with_a_broken_body_still_answers_429() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let state = crate::common::state(
+        &db.pool,
+        Config {
+            rate_limit: RateLimitConfig {
+                max_events_per_minute: 100_000,
+                max_events_per_hour: 100_000,
+                max_events_per_project_per_minute: 1,
+                max_events_per_project_per_hour: 100_000,
+            },
+            ..crate::common::config()
+        },
+    )
+    .await;
+    let app = crate::common::app_with(&state).await;
+    let slots = std::sync::Arc::clone(&state.processors.processing_slot);
+    let all = slots.available_permits() as u32;
+    let _paused = slots.try_acquire_many_owned(all).unwrap();
+    let (target, _received) = fake_sentry(200).await;
+    set_forward_dsn(&app, &project, json!(target)).await;
+
+    let store = |body: &'static str| {
+        test::TestRequest::post()
+            .uri(&format!(
+                "/api/{}/store/?sentry_key={}",
+                project.id, project.key
+            ))
+            .insert_header(("Content-Type", "application/json"))
+            .set_payload(body)
+            .to_request()
+    };
+    for _ in 0..2 {
+        test::call_service(&app, store(r#"{"message":"hello"}"#)).await;
+    }
+    let resp = test::call_service(&app, store("not json")).await;
+    assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+}

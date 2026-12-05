@@ -18,8 +18,12 @@ use crate::services::notification;
 /// Bytes of envelopes in flight at once; one that does not fit is dropped,
 /// so a slow or dead Sentry cannot grow memory.
 const BUDGET: usize = 32 * 1024 * 1024;
-/// What a small envelope counts for, so at most 32 are in flight.
+/// What a small envelope counts for, so at most 32 are in flight. A larger
+/// one than the budget counts for all of it, so it goes alone.
 const FLOOR: usize = BUDGET / 32;
+
+/// What the envelope parser accepts for a header line.
+const MAX_HEADER_SIZE: usize = 8 * 1024;
 
 /// Set on every forward. A request carrying it is never forwarded, so a DSN
 /// that leads back to a Rustrak cannot send an event round forever.
@@ -63,6 +67,10 @@ fn rewrite_header(envelope: &[u8], dsn: &str) -> Option<Vec<u8>> {
         .iter()
         .position(|&b| b == b'\n')
         .unwrap_or(envelope.len());
+    // The parser's own limit: past it the header is not even deserialized.
+    if end > MAX_HEADER_SIZE {
+        return None;
+    }
     let mut header: serde_json::Map<String, serde_json::Value> =
         serde_json::from_slice(&envelope[..end]).ok()?;
     header.insert("dsn".to_string(), dsn.into());
@@ -98,7 +106,7 @@ impl Forwarder {
             );
             return;
         }
-        let permits = u32::try_from(envelope.len().max(FLOOR)).unwrap_or(u32::MAX);
+        let permits = u32::try_from(envelope.len().clamp(FLOOR, BUDGET)).unwrap_or(u32::MAX);
         let Ok(slot) = self.bytes.clone().try_acquire_many_owned(permits) else {
             log::warn!("Forward to {} dropped: too many in flight", target.endpoint);
             return;

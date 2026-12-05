@@ -988,7 +988,7 @@
       "switch": "Redirecționează evenimentele",
       "enabled": "Redirecționarea către Sentry este activă",
       "disabled": "Redirecționarea către Sentry este oprită. DSN-ul este păstrat.",
-      "switchDescription": "Trimite și către Sentry fiecare eveniment primit de acest proiect, ca să poți încerca Rustrak fără să renunți la el. Dezactivarea păstrează DSN-ul."
+      "switchDescription": "Trimite și către Sentry evenimentele primite de acest proiect, cât timp poate ține pasul, ca să poți încerca Rustrak fără să renunți la el. Dezactivarea păstrează DSN-ul."
     }
   },
   "alerts": {

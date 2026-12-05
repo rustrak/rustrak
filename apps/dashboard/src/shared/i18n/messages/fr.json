@@ -988,7 +988,7 @@
       "switch": "Transférer les événements",
       "enabled": "Le transfert vers Sentry est activé",
       "disabled": "Le transfert vers Sentry est désactivé. Le DSN est conservé.",
-      "switchDescription": "Envoie aussi à Sentry chaque événement reçu par ce projet, pour essayer Rustrak sans le quitter. Le désactiver conserve le DSN."
+      "switchDescription": "Envoie aussi à Sentry les événements reçus par ce projet, tant qu'il suit le rythme, pour essayer Rustrak sans le quitter. Le désactiver conserve le DSN."
     }
   },
   "alerts": {

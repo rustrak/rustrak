@@ -988,7 +988,7 @@
       "switch": "Reenviar eventos",
       "enabled": "El reenvío a Sentry está activado",
       "disabled": "El reenvío a Sentry está desactivado. El DSN se mantiene.",
-      "switchDescription": "Envía también a Sentry cada evento que recibe este proyecto, para que puedas probar Rustrak sin dejarlo. Al desactivarlo se mantiene el DSN."
+      "switchDescription": "Envía también a Sentry los eventos que recibe este proyecto, siempre que pueda seguir el ritmo, para que puedas probar Rustrak sin dejarlo. Al desactivarlo se mantiene el DSN."
     }
   },
   "alerts": {
