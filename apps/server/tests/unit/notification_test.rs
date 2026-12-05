@@ -199,7 +199,7 @@ fn test_email_validate_config_recipients_are_routing_concern() {
 /// An HTTP server on loopback that answers every request with a 500 carrying
 /// `internal-secret`, standing in for an internal service. Returns its address
 /// and a flag that turns true when anything connects to it.
-async fn internal_service() -> (
+pub(super) async fn internal_service() -> (
     std::net::SocketAddr,
     std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) {

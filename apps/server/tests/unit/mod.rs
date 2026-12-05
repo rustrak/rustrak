@@ -7,6 +7,7 @@ mod bootstrap_file_test;
 mod config_test;
 mod decompression_test;
 mod envelope_parser_test;
+mod forward_test;
 mod gen_ai_aggregation_test;
 mod gen_ai_test;
 mod github_issue_text_test;

@@ -2690,6 +2690,16 @@ export type ProjectResponse = {
      */
     disabled_products: Array<Product>;
     dsn: string | null;
+    /**
+     * The Sentry DSN incoming envelopes are also sent to, or `null` when
+     * none is. `null` without `client-keys:read` on the project, as is
+     * `dsn`: its key lets anyone send to that Sentry.
+     */
+    forward_dsn: string | null;
+    /**
+     * Whether `forward_dsn` is sent to. Off keeps the DSN.
+     */
+    forward_enabled: boolean;
     id: number;
     name: string;
     platform: string | null;
@@ -4247,6 +4257,16 @@ export type UpdateProject = {
      * cannot be one of them (400). Data already stored is kept.
      */
     disabled_products?: Array<Product> | null;
+    /**
+     * A Sentry DSN to also send every incoming envelope to, best effort,
+     * so Sentry keeps receiving what it does today. Rejected with a 400 if
+     * it is not a DSN. Absent leaves it as it is; `null` or `""` stops it.
+     */
+    forward_dsn?: string | null;
+    /**
+     * Turns forwarding off or back on, keeping `forward_dsn`.
+     */
+    forward_enabled?: boolean | null;
     name?: string | null;
     /**
      * Manual override of the project's platform, such as `python-django` or
@@ -7030,6 +7050,16 @@ export type ProjectsListResponses = {
              */
             disabled_products: Array<Product>;
             dsn: string | null;
+            /**
+             * The Sentry DSN incoming envelopes are also sent to, or `null` when
+             * none is. `null` without `client-keys:read` on the project, as is
+             * `dsn`: its key lets anyone send to that Sentry.
+             */
+            forward_dsn: string | null;
+            /**
+             * Whether `forward_dsn` is sent to. Off keeps the DSN.
+             */
+            forward_enabled: boolean;
             id: number;
             name: string;
             platform: string | null;
@@ -7196,6 +7226,10 @@ export type ProjectsUpdateErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Forwarding settings without client-keys read
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */

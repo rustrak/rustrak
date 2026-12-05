@@ -78,7 +78,7 @@ pub(crate) async fn deliver(
     let (client, request) = request.build_split();
     let request =
         request.map_err(|e| NotificationResult::failure(format!("Invalid request: {e}"), None))?;
-    if !private_destinations_allowed() && !destination_allowed(request.url()) {
+    if !destination_allowed(request.url()) {
         return Err(NotificationResult::failure(NotPublic.to_string(), None));
     }
     let mut response = client.execute(request).await.map_err(|e| {
@@ -159,10 +159,13 @@ fn refused_as_not_public(e: &reqwest::Error) -> bool {
     false
 }
 
-/// Whether a URL whose host is an IP literal points at the public internet.
-/// Names are checked by [`PublicOnly`] instead: an IP literal never reaches the
-/// resolver.
-fn destination_allowed(url: &url::Url) -> bool {
+/// Whether a URL whose host is an IP literal may be reached: the public
+/// internet, or anywhere with [`allow_private_destinations`]. Names are
+/// checked by [`PublicOnly`] instead: an IP literal never reaches the resolver.
+pub(crate) fn destination_allowed(url: &url::Url) -> bool {
+    if private_destinations_allowed() {
+        return true;
+    }
     match url.host() {
         Some(url::Host::Ipv4(ip)) => crate::services::oauth::is_public(ip.into()),
         Some(url::Host::Ipv6(ip)) => crate::services::oauth::is_public(ip.into()),

@@ -23,6 +23,7 @@ mod event_lookup_test;
 mod events_api_test;
 mod feedback_test;
 mod field_errors_test;
+mod forward_test;
 mod github_test;
 mod global_issues_test;
 mod health_test;

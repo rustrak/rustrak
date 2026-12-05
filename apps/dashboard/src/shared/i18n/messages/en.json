@@ -976,6 +976,19 @@
       "days": "{count, plural, one {# day} other {# days}}",
       "saved": "Auto resolve saved",
       "saveFailed": "Could not save auto resolve"
+    },
+    "forward": {
+      "title": "Forward to Sentry",
+      "label": "Sentry DSN",
+      "description": "The DSN of the Sentry project that receives the events. Leave it empty to remove it.",
+      "saved": "Events will also be sent to Sentry",
+      "savedPaused": "DSN saved. Forwarding is off until you turn it on.",
+      "removed": "Events are no longer sent to Sentry",
+      "saveFailed": "Failed to save the Sentry DSN",
+      "switch": "Forward events",
+      "enabled": "Forwarding to Sentry is on",
+      "disabled": "Forwarding to Sentry is off. The DSN is kept.",
+      "switchDescription": "Also send the events this project receives to Sentry, when it can keep up, so you can try Rustrak without leaving it. Turning it off keeps the DSN."
     }
   },
   "alerts": {

@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
 import { ClientKeysSettings } from '@/features/project/ui/components/client-keys-settings';
+import { ForwardSettings } from '@/features/project/ui/components/forward-settings';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
@@ -20,7 +21,8 @@ function ClientKeysPage() {
   const { id } = Route.useParams();
   // Started by the project layout's loader.
   const { data: project } = useSuspenseQuery(projectQueries.detail(id));
-  const canRead = usePermissions().can('client-keys', 'read', project.id);
+  const permissions = usePermissions();
+  const canRead = permissions.can('client-keys', 'read', project.id);
 
   return (
     <>
@@ -31,7 +33,13 @@ function ClientKeysPage() {
       />
 
       {canRead && project.dsn ? (
-        <ClientKeysSettings project={project} dsn={project.dsn} />
+        <>
+          <ClientKeysSettings project={project} dsn={project.dsn} />
+          <ForwardSettings
+            project={project}
+            readOnly={!permissions.can('project', 'update', project.id)}
+          />
+        </>
       ) : (
         <NotAuthorized />
       )}
