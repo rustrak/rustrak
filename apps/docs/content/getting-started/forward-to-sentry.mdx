@@ -1,0 +1,54 @@
+---
+description: "Try Rustrak without leaving Sentry: a project sends a copy of every event it receives to a Sentry DSN, so both see the same errors until you choose."
+---
+
+# Forward to Sentry
+
+Point your SDK at Rustrak and keep Sentry getting every event, so you can compare the two on real traffic before you switch. You need a Rustrak project ([quickstart](/getting-started/quickstart)) and the DSN of the Sentry project that receives your events today.
+
+## Turn it on
+
+1. Open the project's **Settings → SDK** and find **Forward to Sentry**.
+2. Paste the Sentry project's DSN in **Sentry DSN** and press Enter. The field saves on its own, also when you leave it.
+3. Change the DSN in your app's `Sentry.init` to the Rustrak one, shown on the same page.
+
+From then on every envelope the project receives also goes to Sentry. The SDK sends once, to Rustrak, and Rustrak sends Sentry its own copy.
+
+A value that is not a DSN is refused under the field with `forward_dsn must be a Sentry DSN, like https://<key>@sentry.io/<project_id>`. Any Sentry works: sentry.io or one you host yourself, as long as Rustrak can reach it.
+
+<InteractiveDemo src="/demos/forward-to-sentry.openshowcase" />
+
+## Pause or stop
+
+The **Forward events** switch pauses forwarding and keeps the DSN, so you can turn it back on later. To stop for good, empty **Sentry DSN** and press Enter.
+
+## What Sentry gets
+
+Sentry stores the same event it would have stored from the SDK: Rustrak sends the envelope with its items unchanged and only rewrites the `dsn` in its header to Sentry's. It also passes on the client's `Origin`, `User-Agent` and address (`X-Forwarded-For`), so Sentry's user IP, browser and OS still describe the client and not your Rustrak server.
+
+Rustrak forwards before its own quota, [event limits](/usage/projects#event-limits) and [products](/usage/projects#turn-products-off). An event Rustrak drops still reaches Sentry, so Sentry keeps receiving what it did before.
+
+Errors, messages, transactions, logs, replays and the rest of what comes through `/envelope/` and `/store/` are forwarded. Not forwarded:
+
+- Minidumps, Unreal crash reports and security reports (CSP), which use their own endpoints.
+- Requests Rustrak refuses before reading the body: a wrong key, an unsupported encoding, a body over the size limit, or a server shedding load.
+
+## When Sentry is slow or down
+
+Forwarding is best effort. The SDK never waits for it, and a Sentry that fails or answers `429` is only logged; Rustrak stores the event as usual. Nothing is retried. If Sentry falls behind, Rustrak keeps at most 32 envelopes (32 MB) on their way to it and drops the ones that do not fit.
+
+The DSN must point at a public address. A Sentry on `localhost` or a private network is refused, and the server logs `Forward to <url> refused: not on the public internet`. Set [`RUSTRAK_ALERTS_ALLOW_PRIVATE_NETWORKS=on`](/configuration/environment) to allow it; the same variable covers alerts.
+
+## Who can change it
+
+The Sentry DSN contains a key that lets anyone send to that Sentry project, so it is guarded like the project's own DSN. Without `client-keys` read on the project, the API returns `forward_dsn` as `null` and refuses to change forwarding with `403`. Changing it also needs `project` update. See [Roles & permissions](/usage/roles).
+
+## Through the API
+
+`PATCH /api/projects/{id}` takes both fields:
+
+```json
+{ "forward_dsn": "https://<key>@o0.ingest.sentry.io/<project_id>", "forward_enabled": true }
+```
+
+`forward_enabled: false` pauses it. `forward_dsn: null` or `""` removes the DSN.

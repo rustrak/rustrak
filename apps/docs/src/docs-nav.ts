@@ -37,6 +37,7 @@ export const TABS: NavTab[] = [
           item('getting-started/overview', 'Overview'),
           item('getting-started/installation', 'Installation'),
           item('getting-started/quickstart', 'Quickstart'),
+          item('getting-started/forward-to-sentry', 'Forward to Sentry'),
         ],
       },
       {
