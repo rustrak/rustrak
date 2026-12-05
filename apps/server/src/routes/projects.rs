@@ -24,6 +24,7 @@ fn keys_if_held(actor: &ApiActor, mut response: ProjectResponse) -> ProjectRespo
     {
         response.sentry_key = None;
         response.dsn = None;
+        response.forward_dsn = None;
     }
     response
 }
@@ -252,6 +253,7 @@ pub async fn create_project(
         (status = 200, description = "Project updated", body = ProjectResponse),
         (status = 400, description = "Invalid value, such as a limit above the server's", body = crate::error::ErrorResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forwarding settings without client-keys read", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
         (status = 409, description = "Conflict", body = crate::error::ErrorResponse),
     ),
@@ -267,6 +269,11 @@ pub async fn update_project(
 ) -> AppResult<HttpResponse> {
     let id = path.into_inner();
     actor.require(Resource::Project, Action::Update, Some(id))?;
+    // Where events are forwarded is set by whoever may see the keys: a DSN
+    // chosen without them would send every event somewhere unseen.
+    if body.forward_dsn.is_some() || body.forward_enabled.is_some() {
+        actor.require(Resource::ClientKeys, Action::Read, Some(id))?;
+    }
     // A project's limit can only tighten the operator's: one above it would
     // be stored and silently never apply.
     let limits = &config.rate_limit;

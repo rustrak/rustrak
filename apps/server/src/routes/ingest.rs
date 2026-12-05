@@ -7,6 +7,7 @@ use crate::config::Config;
 use crate::db::DbPool;
 use crate::digest::processors::Processors;
 use crate::error::{AppError, AppResult};
+use crate::ingest::forward::Forwarder;
 use crate::ingest::{decompression, pipeline, read_body};
 use crate::models::monitor::{CheckIn, CheckInStatus};
 use crate::models::Product;
@@ -90,22 +91,46 @@ async fn ingest(
             .insert_header((header::ACCEPT_ENCODING, decompression::ACCEPT_ENCODING))
             .finish());
     }
-    if let Some(refused) = refusal(&processors, &config, &auth)? {
+    let forward_dsn = auth.project.forward_dsn.as_deref().filter(|_| {
+        auth.project.forward_enabled
+            && !req
+                .headers()
+                .contains_key(crate::ingest::forward::FORWARDED_HEADER)
+    });
+    // A refused body is still read when it has to be forwarded.
+    let refused = match (refusal(&processors, &config, &auth)?, forward_dsn) {
+        (Some(refused), None) => return Ok(refused),
+        (refused, _) => refused,
+    };
+    // Held until the envelope is parsed: see `LARGE_BODY_SLOTS`.
+    let read = async {
+        let (body, large_body) = read_body(auth.project.id, &req, payload).await?;
+        let body = if is_event {
+            event_envelope(body)?
+        } else {
+            body
+        };
+        AppResult::Ok((body, large_body))
+    }
+    .await;
+    // A refused SDK hears 429 and backs off, whatever its body was.
+    let (body, large_body) = match read {
+        Ok(read) => read,
+        Err(e) => return refused.ok_or(e),
+    };
+    // Before the quota and the filters, so Sentry keeps receiving what it
+    // did before Rustrak was put in front of it.
+    if let (Some(dsn), Some(forwarder)) = (forward_dsn, req.app_data::<web::Data<Forwarder>>()) {
+        forwarder.send(dsn, &req, &body);
+    }
+    if let Some(refused) = refused {
         return Ok(refused);
     }
-    // Held until the envelope is parsed: see `LARGE_BODY_SLOTS`.
-    let (body, large_body) = read_body(auth.project.id, &req, payload).await?;
     // Again now: requests that passed together may have used the last of
     // the quota while this body arrived.
     if let Some(refused) = refusal(&processors, &config, &auth)? {
         return Ok(refused);
     }
-
-    let body = if is_event {
-        event_envelope(body)?
-    } else {
-        body
-    };
     let ingested_at = Utc::now();
     let remote_addr = req
         .connection_info()

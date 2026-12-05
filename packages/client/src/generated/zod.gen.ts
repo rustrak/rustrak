@@ -1605,6 +1605,8 @@ export const zProjectResponse = z.object({
     digested_event_count: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     disabled_products: z.array(zProduct),
     dsn: z.nullable(z.string()),
+    forward_dsn: z.nullable(z.string()),
+    forward_enabled: z.boolean(),
     id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     name: z.string(),
     platform: z.nullable(z.string()),
@@ -3095,6 +3097,8 @@ export const zUpdatePreferencesRequest = z.object({
  */
 export const zUpdateProject = z.object({
     disabled_products: z.nullish(z.array(zProduct)),
+    forward_dsn: z.nullish(z.string()),
+    forward_enabled: z.nullish(z.boolean()),
     name: z.nullish(z.string()),
     platform: z.nullish(z.string()),
     product_order: z.nullish(z.array(zProduct)),
@@ -4124,6 +4128,8 @@ export const zProjectsListResponse = z.object({
         digested_event_count: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
         disabled_products: z.array(zProduct),
         dsn: z.nullable(z.string()),
+        forward_dsn: z.nullable(z.string()),
+        forward_enabled: z.boolean(),
         id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
         name: z.string(),
         platform: z.nullable(z.string()),

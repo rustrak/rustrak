@@ -1035,12 +1035,18 @@ async fn the_ingest_key_needs_client_keys_read() {
         Some(p),
     )
     .await;
+    // The key in a forward DSN lets anyone send to that Sentry.
+    sqlx::query("UPDATE projects SET forward_dsn = 'https://k@sentry.example.com/1' WHERE id = $1")
+        .bind(p)
+        .execute(&db.pool)
+        .await
+        .unwrap();
     let app = crate::common::app(&db.pool).await;
 
     let (status, body) = call!(app, get, format!("/api/projects/{p}"), logs.token);
     assert_eq!(status, 200, "{body}");
     assert!(
-        body["sentry_key"].is_null() && body["dsn"].is_null(),
+        body["sentry_key"].is_null() && body["dsn"].is_null() && body["forward_dsn"].is_null(),
         "{body}"
     );
     let (_, body) = call!(app, get, "/api/projects", logs.token);
@@ -1052,11 +1058,52 @@ async fn the_ingest_key_needs_client_keys_read() {
 
     let (_, body) = call!(app, get, format!("/api/projects/{p}"), keys.token);
     assert!(
-        body["sentry_key"].is_string() && body["dsn"].is_string(),
+        body["sentry_key"].is_string()
+            && body["dsn"].is_string()
+            && body["forward_dsn"].is_string(),
         "{body}"
     );
     let (_, body) = call!(app, get, "/api/projects", keys.token);
     assert!(body["items"][0]["dsn"].is_string(), "{body}");
+}
+
+/// Where a project's events are forwarded is set by whoever may see its keys:
+/// a DSN chosen without them would send every event somewhere unseen.
+#[actix_web::test]
+async fn forwarding_settings_need_client_keys_read() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    let editor = holder(
+        &db.pool,
+        "editor@x.com",
+        &[(Resource::Project, Action::Update)],
+        Some(p),
+    )
+    .await;
+    let keys = holder(
+        &db.pool,
+        "keys@x.com",
+        &[
+            (Resource::Project, Action::Update),
+            (Resource::ClientKeys, Action::Read),
+        ],
+        Some(p),
+    )
+    .await;
+    let app = crate::common::app(&db.pool).await;
+    let uri = format!("/api/projects/{p}");
+
+    for change in [
+        json!({ "forward_dsn": "https://k@sentry.example.com/1" }),
+        json!({ "forward_enabled": false }),
+    ] {
+        let (status, body) = call!(app, patch, uri, editor.token, change.clone());
+        assert_eq!(status, 403, "{change}: {body}");
+        let (status, body) = call!(app, patch, uri, keys.token, change.clone());
+        assert_eq!(status, 200, "{change}: {body}");
+    }
+    let (status, body) = call!(app, patch, uri, editor.token, json!({ "name": "Renamed" }));
+    assert_eq!(status, 200, "{body}");
 }
 
 #[actix_web::test]

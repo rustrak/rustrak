@@ -976,6 +976,19 @@
       "days": "{count, plural, one {# día} other {# días}}",
       "saved": "Resolución automática guardada",
       "saveFailed": "No se pudo guardar la resolución automática"
+    },
+    "forward": {
+      "title": "Reenviar a Sentry",
+      "label": "DSN de Sentry",
+      "description": "El DSN del proyecto de Sentry que recibe los eventos. Déjalo vacío para quitarlo.",
+      "saved": "Los eventos también se enviarán a Sentry",
+      "savedPaused": "DSN guardado. El reenvío sigue desactivado hasta que lo actives.",
+      "removed": "Los eventos ya no se envían a Sentry",
+      "saveFailed": "No se pudo guardar el DSN de Sentry",
+      "switch": "Reenviar eventos",
+      "enabled": "El reenvío a Sentry está activado",
+      "disabled": "El reenvío a Sentry está desactivado. El DSN se mantiene.",
+      "switchDescription": "Envía también a Sentry los eventos que recibe este proyecto, siempre que pueda seguir el ritmo, para que puedas probar Rustrak sin dejarlo. Al desactivarlo se mantiene el DSN."
     }
   },
   "alerts": {

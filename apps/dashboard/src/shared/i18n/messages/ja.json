@@ -976,6 +976,19 @@
       "days": "{count} 日",
       "saved": "自動解決を保存しました",
       "saveFailed": "自動解決を保存できませんでした"
+    },
+    "forward": {
+      "title": "Sentry への転送",
+      "label": "Sentry DSN",
+      "description": "イベントを受け取る Sentry プロジェクトの DSN。空にすると削除されます。",
+      "saved": "イベントは Sentry にも送信されます",
+      "savedPaused": "DSN を保存しました。オンにするまで転送はオフのままです。",
+      "removed": "イベントは Sentry に送信されなくなりました",
+      "saveFailed": "Sentry DSN を保存できませんでした",
+      "switch": "イベントを転送",
+      "enabled": "Sentry への転送を有効にしました",
+      "disabled": "Sentry への転送を無効にしました。DSN は保持されます。",
+      "switchDescription": "このプロジェクトが受け取るイベントを可能な限り Sentry にも送信し、Sentry を使い続けたまま Rustrak を試せます。オフにしても DSN は保持されます。"
     }
   },
   "alerts": {
