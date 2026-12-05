@@ -9,6 +9,28 @@ use crate::models::{
 };
 use crate::pagination::{ProjectSort, SortOrder};
 
+/// Whether a project had an issue seen inside a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectActivity {
+    /// An issue was seen inside the window
+    Active,
+    /// No issue was seen inside the window, never-seen projects included
+    Inactive,
+}
+
+/// What narrows the projects list, beyond the caller's own access.
+#[derive(Debug, Default)]
+pub struct ProjectFilters<'a> {
+    /// Matches the name or slug, case-insensitively
+    pub query: Option<&'a str>,
+    /// Kept or dropped by whether an issue was seen since the instant
+    pub activity: Option<(ProjectActivity, chrono::DateTime<chrono::Utc>)>,
+    /// Keeps the projects on one of these platforms; empty keeps them all
+    pub platforms: Vec<&'a str>,
+}
+
 /// Whether [`ProjectService::update_inner`] runs the slug availability
 /// pre-check before the UPDATE.
 ///
@@ -71,7 +93,7 @@ impl ProjectService {
         ids: Option<&[i32]>,
         sort: ProjectSort,
         order: SortOrder,
-        query: Option<&str>,
+        filters: &ProjectFilters<'_>,
         page: i64,
         per_page: i64,
     ) -> AppResult<(Vec<Project>, i64)> {
@@ -80,9 +102,10 @@ impl ProjectService {
         }
         let offset = crate::pagination::offset(page, per_page);
         let ids = ids.unwrap_or_default();
-        let pattern = like_pattern(query);
+        let pattern = like_pattern(filters.query);
 
-        // Binds: the ids ($1..$n), then the pattern, then LIMIT and OFFSET.
+        // Binds: the ids ($1..$n), the pattern, the activity instant, the
+        // platforms, then LIMIT and OFFSET.
         let mut filter = String::from("deleted_at IS NULL");
         if !ids.is_empty() {
             let list: Vec<String> = (1..=ids.len()).map(|i| format!("${i}")).collect();
@@ -94,6 +117,25 @@ impl ProjectService {
             filter += &format!(
                 " AND (LOWER(name) LIKE ${n} ESCAPE '\\' OR LOWER(slug) LIKE ${n} ESCAPE '\\')"
             );
+        }
+        if let Some((activity, _)) = filters.activity {
+            n += 1;
+            let not = match activity {
+                ProjectActivity::Active => "",
+                ProjectActivity::Inactive => "NOT ",
+            };
+            filter += &format!(
+                " AND {not}EXISTS (SELECT 1 FROM issues i \
+                 WHERE i.project_id = projects.id AND i.last_seen >= ${n})"
+            );
+        }
+        let since = filters.activity.map(|(_, since)| since);
+        if !filters.platforms.is_empty() {
+            let list: Vec<String> = (n + 1..=n + filters.platforms.len())
+                .map(|i| format!("${i}"))
+                .collect();
+            n += filters.platforms.len();
+            filter += &format!(" AND platform IN ({})", list.join(", "));
         }
 
         let dir = order.as_str();
@@ -114,6 +156,12 @@ impl ProjectService {
         }
         if let Some(pattern) = &pattern {
             count_q = count_q.bind(pattern);
+        }
+        if let Some(since) = since {
+            count_q = count_q.bind(since);
+        }
+        for platform in &filters.platforms {
+            count_q = count_q.bind(platform);
         }
         let total_count = count_q.fetch_one(pool).await?.0;
 
@@ -139,6 +187,12 @@ impl ProjectService {
         }
         if let Some(pattern) = &pattern {
             q = q.bind(pattern);
+        }
+        if let Some(since) = since {
+            q = q.bind(since);
+        }
+        for platform in &filters.platforms {
+            q = q.bind(platform);
         }
         let projects = q.bind(per_page).bind(offset).fetch_all(pool).await?;
 

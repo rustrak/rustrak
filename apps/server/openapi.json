@@ -4491,6 +4491,46 @@
                 "null"
               ]
             }
+          },
+          {
+            "name": "activity",
+            "in": "query",
+            "description": "Keeps the projects with (`active`) or without (`inactive`) an issue\nseen inside `activity_period`",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectActivity"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "activity_period",
+            "in": "query",
+            "description": "Window for `activity` (e.g. `24h`, `7d`, up to `90d`; default `24h`)",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "description": "Keeps the projects on these platforms, comma-separated (e.g.\n`python,javascript`)",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -27774,6 +27814,14 @@
           "logs",
           "metrics",
           "crons"
+        ]
+      },
+      "ProjectActivity": {
+        "type": "string",
+        "description": "Whether a project had an issue seen inside a window.",
+        "enum": [
+          "active",
+          "inactive"
         ]
       },
       "ProjectAge": {

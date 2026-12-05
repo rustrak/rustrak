@@ -2190,6 +2190,12 @@
         "label": "Layout",
         "cards": "Cards",
         "list": "List"
+      },
+      "filters": {
+        "type": "Type",
+        "status": "Status",
+        "active": "Active",
+        "inactive": "Inactive"
       }
     },
     "newProject": {

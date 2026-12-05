@@ -2190,6 +2190,12 @@
         "label": "Vista",
         "cards": "Tarjetas",
         "list": "Lista"
+      },
+      "filters": {
+        "type": "Tipo",
+        "status": "Estado",
+        "active": "Activo",
+        "inactive": "Inactivo"
       }
     },
     "newProject": {
