@@ -244,6 +244,10 @@ pub struct Project {
     /// Hours an unresolved issue may go unseen before it is resolved
     /// (Sentry's `sentry:resolve_age`); `None` never resolves by age.
     pub resolve_age: Option<i64>,
+    /// The Sentry DSN this project's incoming envelopes are also sent to.
+    pub forward_dsn: Option<String>,
+    /// Whether `forward_dsn` is sent to; off keeps the DSN.
+    pub forward_enabled: bool,
 }
 
 /// The longest auto-resolve age, in hours: Sentry's settings slider stops at
@@ -296,10 +300,10 @@ pub struct UpdateProject {
     /// The project's own events-per-minute limit. It can only tighten the
     /// operator's `MAX_EVENTS_PER_PROJECT_PER_MINUTE`, never raise it.
     /// Absent leaves it as it is; `null` removes it.
-    #[serde(default, deserialize_with = "deserialize_optional_limit")]
+    #[serde(default, deserialize_with = "deserialize_nullable")]
     pub rate_limit_per_minute: Option<Option<i64>>,
     /// The same for the hour, against `MAX_EVENTS_PER_PROJECT_PER_HOUR`.
-    #[serde(default, deserialize_with = "deserialize_optional_limit")]
+    #[serde(default, deserialize_with = "deserialize_nullable")]
     pub rate_limit_per_hour: Option<Option<i64>>,
     /// The products to stop storing, replacing the current list. `issues`
     /// cannot be one of them (400). Data already stored is kept.
@@ -310,17 +314,25 @@ pub struct UpdateProject {
     /// an event, from 1 to 720 (Sentry's `resolveAge`). Any later event
     /// reopens it as regressed. Absent leaves it as it is; `null` turns it
     /// off.
-    #[serde(default, deserialize_with = "deserialize_optional_limit")]
+    #[serde(default, deserialize_with = "deserialize_nullable")]
     pub resolve_age: Option<Option<i64>>,
+    /// A Sentry DSN to also send every incoming envelope to, best effort,
+    /// so Sentry keeps receiving what it does today. Rejected with a 400 if
+    /// it is not a DSN. Absent leaves it as it is; `null` or `""` stops it.
+    #[serde(default, deserialize_with = "deserialize_nullable")]
+    pub forward_dsn: Option<Option<String>>,
+    /// Turns forwarding off or back on, keeping `forward_dsn`.
+    pub forward_enabled: Option<bool>,
 }
 
 /// Keeps a missing key (`None`) apart from an explicit `null` (`Some(None)`),
 /// which plain `Option<Option<T>>` collapses.
-fn deserialize_optional_limit<'de, D>(deserializer: D) -> Result<Option<Option<i64>>, D::Error>
+fn deserialize_nullable<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
 {
-    Option::<i64>::deserialize(deserializer).map(Some)
+    Option::<T>::deserialize(deserializer).map(Some)
 }
 
 /// Response with DSN included
@@ -370,6 +382,13 @@ pub struct ProjectResponse {
     /// `null` when auto resolve is off.
     #[cfg_attr(feature = "openapi", schema(required))]
     pub resolve_age: Option<i64>,
+    /// The Sentry DSN incoming envelopes are also sent to, or `null` when
+    /// none is. `null` without `client-keys:read` on the project, as is
+    /// `dsn`: its key lets anyone send to that Sentry.
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub forward_dsn: Option<String>,
+    /// Whether `forward_dsn` is sent to. Off keeps the DSN.
+    pub forward_enabled: bool,
 }
 
 impl Project {
@@ -406,6 +425,8 @@ impl Project {
             disabled_products: self.disabled_products.0.clone(),
             product_order: self.product_order.0.clone(),
             resolve_age: self.resolve_age,
+            forward_dsn: self.forward_dsn.clone(),
+            forward_enabled: self.forward_enabled,
             stats: None,
         }
     }
@@ -449,6 +470,8 @@ mod tests {
             disabled_products: Default::default(),
             product_order: Default::default(),
             resolve_age: None,
+            forward_dsn: None,
+            forward_enabled: true,
         }
     }
 

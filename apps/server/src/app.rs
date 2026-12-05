@@ -59,6 +59,8 @@ pub struct AppState {
     pub plugins: web::Data<PluginHost>,
     /// The signed index of published plugins.
     pub registry: web::Data<crate::plugins::registry::Registry>,
+    /// Sends envelopes on to the Sentry a project names (#714).
+    pub forwarder: web::Data<crate::ingest::forward::Forwarder>,
     /// The compiled dashboard, if one was shipped alongside the binary.
     /// Detected once: `HttpServer::new` builds the app once per worker, and a
     /// directory appearing halfway through would split the server.
@@ -205,6 +207,7 @@ impl AppState {
             client_metadata: web::Data::new(Arc::new(HttpClientMetadata)),
             plugins,
             registry: web::Data::new(registry),
+            forwarder: web::Data::new(Default::default()),
             dashboard,
         })
     }
@@ -505,6 +508,7 @@ pub fn app(
         .app_data(state.client_metadata.clone())
         .app_data(state.plugins.clone())
         .app_data(state.registry.clone())
+        .app_data(state.forwarder.clone())
         // `Logger::default()`'s format, plus the incident id a 5xx echoes
         // in `INCIDENT_ID_HEADER`. `error_response` never sees the request
         // and so cannot name the route in its own log line; this is the

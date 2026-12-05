@@ -4530,7 +4530,9 @@
                           "platform",
                           "disabled_products",
                           "product_order",
-                          "resolve_age"
+                          "resolve_age",
+                          "forward_dsn",
+                          "forward_enabled"
                         ],
                         "properties": {
                           "created_at": {
@@ -4553,6 +4555,17 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "forward_dsn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The Sentry DSN incoming envelopes are also sent to, or `null` when\nnone is. `null` without `client-keys:read` on the project, as is\n`dsn`: its key lets anyone send to that Sentry."
+                          },
+                          "forward_enabled": {
+                            "type": "boolean",
+                            "description": "Whether `forward_dsn` is sent to. Off keeps the DSN."
                           },
                           "id": {
                             "type": "integer",
@@ -28013,7 +28026,9 @@
           "platform",
           "disabled_products",
           "product_order",
-          "resolve_age"
+          "resolve_age",
+          "forward_dsn",
+          "forward_enabled"
         ],
         "properties": {
           "created_at": {
@@ -28036,6 +28051,17 @@
               "string",
               "null"
             ]
+          },
+          "forward_dsn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Sentry DSN incoming envelopes are also sent to, or `null` when\nnone is. `null` without `client-keys:read` on the project, as is\n`dsn`: its key lets anyone send to that Sentry."
+          },
+          "forward_enabled": {
+            "type": "boolean",
+            "description": "Whether `forward_dsn` is sent to. Off keeps the DSN."
           },
           "id": {
             "type": "integer",
@@ -31671,6 +31697,20 @@
               "$ref": "#/components/schemas/Product"
             },
             "description": "The products to stop storing, replacing the current list. `issues`\ncannot be one of them (400). Data already stored is kept."
+          },
+          "forward_dsn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A Sentry DSN to also send every incoming envelope to, best effort,\nso Sentry keeps receiving what it does today. Rejected with a 400 if\nit is not a DSN. Absent leaves it as it is; `null` or `\"\"` stops it."
+          },
+          "forward_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Turns forwarding off or back on, keeping `forward_dsn`."
           },
           "name": {
             "type": [

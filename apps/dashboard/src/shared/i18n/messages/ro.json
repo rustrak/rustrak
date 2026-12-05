@@ -976,6 +976,18 @@
       "days": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
       "saved": "Rezolvarea automată a fost salvată",
       "saveFailed": "Rezolvarea automată nu a putut fi salvată"
+    },
+    "forward": {
+      "title": "Redirecționare către Sentry",
+      "label": "DSN Sentry",
+      "description": "DSN-ul proiectului Sentry care primește evenimentele. Lasă gol pentru a-l elimina.",
+      "saved": "Evenimentele vor fi trimise și către Sentry",
+      "removed": "Evenimentele nu mai sunt trimise către Sentry",
+      "saveFailed": "DSN-ul Sentry nu a putut fi salvat",
+      "switch": "Redirecționează evenimentele",
+      "enabled": "Redirecționarea către Sentry este activă",
+      "disabled": "Redirecționarea către Sentry este oprită. DSN-ul este păstrat.",
+      "switchDescription": "Trimite și către Sentry fiecare eveniment primit de acest proiect, ca să poți încerca Rustrak fără să renunți la el. Dezactivarea păstrează DSN-ul."
     }
   },
   "alerts": {

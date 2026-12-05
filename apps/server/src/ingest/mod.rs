@@ -1,5 +1,6 @@
 pub mod decompression;
 pub mod envelope;
+pub mod forward;
 pub mod parser;
 pub mod pipeline;
 pub mod storage;

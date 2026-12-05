@@ -1035,12 +1035,18 @@ async fn the_ingest_key_needs_client_keys_read() {
         Some(p),
     )
     .await;
+    // The key in a forward DSN lets anyone send to that Sentry.
+    sqlx::query("UPDATE projects SET forward_dsn = 'https://k@sentry.example.com/1' WHERE id = $1")
+        .bind(p)
+        .execute(&db.pool)
+        .await
+        .unwrap();
     let app = crate::common::app(&db.pool).await;
 
     let (status, body) = call!(app, get, format!("/api/projects/{p}"), logs.token);
     assert_eq!(status, 200, "{body}");
     assert!(
-        body["sentry_key"].is_null() && body["dsn"].is_null(),
+        body["sentry_key"].is_null() && body["dsn"].is_null() && body["forward_dsn"].is_null(),
         "{body}"
     );
     let (_, body) = call!(app, get, "/api/projects", logs.token);
@@ -1052,7 +1058,9 @@ async fn the_ingest_key_needs_client_keys_read() {
 
     let (_, body) = call!(app, get, format!("/api/projects/{p}"), keys.token);
     assert!(
-        body["sentry_key"].is_string() && body["dsn"].is_string(),
+        body["sentry_key"].is_string()
+            && body["dsn"].is_string()
+            && body["forward_dsn"].is_string(),
         "{body}"
     );
     let (_, body) = call!(app, get, "/api/projects", keys.token);

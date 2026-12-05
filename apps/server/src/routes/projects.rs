@@ -22,6 +22,7 @@ fn keys_if_held(actor: &ApiActor, mut response: ProjectResponse) -> ProjectRespo
     {
         response.sentry_key = None;
         response.dsn = None;
+        response.forward_dsn = None;
     }
     response
 }
