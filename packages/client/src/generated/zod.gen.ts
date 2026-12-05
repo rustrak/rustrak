@@ -1495,6 +1495,11 @@ export const zProduct = z.enum([
     'crons'
 ]);
 
+/**
+ * Whether a project had an issue seen inside a window.
+ */
+export const zProjectActivity = z.enum(['active', 'inactive']);
+
 export const zProjectAge = z.object({
     crons: zKindAge,
     events: zKindAge,
@@ -4108,7 +4113,10 @@ export const zProjectsListQuery = z.object({
     sort: z.optional(zProjectSort),
     order: z.optional(zSortOrder),
     query: z.nullish(z.string()),
-    stats_period: z.nullish(z.string())
+    stats_period: z.nullish(z.string()),
+    activity: z.nullish(zProjectActivity),
+    activity_period: z.nullish(z.string()),
+    platform: z.nullish(z.string())
 });
 
 /**

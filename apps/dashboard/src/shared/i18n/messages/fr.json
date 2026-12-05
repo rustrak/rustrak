@@ -2203,6 +2203,12 @@
         "label": "Affichage",
         "cards": "Cartes",
         "list": "Liste"
+      },
+      "filters": {
+        "type": "Type",
+        "status": "Statut",
+        "active": "Actif",
+        "inactive": "Inactif"
       }
     },
     "newProject": {

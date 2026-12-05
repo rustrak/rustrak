@@ -309,6 +309,7 @@ impl Modify for SecurityAddon {
         crate::pagination::SortOrder,
         crate::pagination::IssueSort,
         crate::pagination::ProjectSort,
+        crate::services::ProjectActivity,
         crate::pagination::IssueCategory,
         crate::models::issue::IssueStatsWindow,
         crate::routes::auth::UpdatePreferencesRequest,

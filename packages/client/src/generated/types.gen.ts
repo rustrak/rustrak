@@ -2569,6 +2569,11 @@ export type PreviewTemplateResponse = {
  */
 export type Product = 'issues' | 'feedback' | 'releases' | 'performance' | 'agents' | 'logs' | 'metrics' | 'crons';
 
+/**
+ * Whether a project had an issue seen inside a window.
+ */
+export type ProjectActivity = 'active' | 'inactive';
+
 export type ProjectAge = {
     /**
      * Cron check-ins.
@@ -7024,6 +7029,20 @@ export type ProjectsListData = {
          * way.
          */
         stats_period?: string | null;
+        /**
+         * Keeps the projects with (`active`) or without (`inactive`) an issue
+         * seen inside `activity_period`
+         */
+        activity?: ProjectActivity | null;
+        /**
+         * Window for `activity` (e.g. `24h`, `7d`, up to `90d`; default `24h`)
+         */
+        activity_period?: string | null;
+        /**
+         * Keeps the projects on these platforms, comma-separated (e.g.
+         * `python,javascript`)
+         */
+        platform?: string | null;
     };
     url: '/api/projects';
 };

@@ -71,7 +71,7 @@ pub use issue_social::IssueSocialService;
 pub use log::{LogFilters, LogService};
 pub use login_limiter::{Lockout, LoginLimiter, TwoFactorLimiter};
 pub use notification::{create_dispatcher, NotificationDispatcher, NotificationResult};
-pub use project::ProjectService;
+pub use project::{ProjectActivity, ProjectFilters, ProjectService};
 pub use project_deletion::ProjectDeletions;
 pub use rate_limit::{Pending, PendingQuota, QuotaScope, RateLimitService};
 pub use release::ReleaseService;

@@ -1259,6 +1259,33 @@ async fn project_stats_need_issues_read() {
 }
 
 #[actix_web::test]
+async fn project_activity_filter_needs_issues_read() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    let members = holder(
+        &db.pool,
+        "m@x.com",
+        &[(Resource::ProjectMembers, Action::Read)],
+        Some(p),
+    )
+    .await;
+    let issues = holder(
+        &db.pool,
+        "i@x.com",
+        &[(Resource::Issues, Action::Read)],
+        Some(p),
+    )
+    .await;
+    let app = crate::common::app(&db.pool).await;
+    let uri = "/api/projects?activity=inactive";
+
+    let (_, body) = call!(app, get, uri, members.token);
+    assert_eq!(body["total_count"], 0, "{body}");
+    let (_, body) = call!(app, get, uri, issues.token);
+    assert_eq!(body["total_count"], 1, "{body}");
+}
+
+#[actix_web::test]
 async fn a_releases_new_issues_need_issues_read() {
     let db = TestDb::new().await;
     let p = project(&db.pool).await;

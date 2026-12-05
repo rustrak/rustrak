@@ -9,7 +9,9 @@ use crate::models::{CreateProject, ProjectResponse, UpdateProject};
 use crate::pagination::{OffsetPaginatedResponse, ProjectSort, SortOrder};
 use crate::routes::period::parse_period_hours;
 use crate::services::stats::StatsService;
-use crate::services::{CleanupJob, ProjectDeletions, ProjectService, RoleService};
+use crate::services::{
+    CleanupJob, ProjectActivity, ProjectDeletions, ProjectFilters, ProjectService, RoleService,
+};
 
 #[cfg(feature = "openapi")]
 use utoipa::OpenApi;
@@ -62,6 +64,17 @@ pub struct ListProjectsQuery {
     /// way.
     #[serde(default)]
     pub stats_period: Option<String>,
+
+    /// Keeps the projects with (`active`) or without (`inactive`) an issue
+    /// seen inside `activity_period`
+    pub activity: Option<ProjectActivity>,
+
+    /// Window for `activity` (e.g. `24h`, `7d`, up to `90d`; default `24h`)
+    pub activity_period: Option<String>,
+
+    /// Keeps the projects on these platforms, comma-separated (e.g.
+    /// `python,javascript`)
+    pub platform: Option<String>,
 }
 
 #[cfg_attr(feature = "openapi", utoipa::path(
@@ -86,7 +99,13 @@ pub async fn list_projects(
     actor: ApiActor,
 ) -> AppResult<HttpResponse> {
     let per_page = crate::pagination::per_page(query.per_page)?;
-    let ids = match actor.visible_projects() {
+    // Activity is read from issues, so filtering on it needs issues:read.
+    let scope = if query.activity.is_some() {
+        actor.projects_where(Resource::Issues, Action::Read)
+    } else {
+        actor.visible_projects()
+    };
+    let ids = match scope {
         ProjectScope::All => None,
         ProjectScope::Only(ids) => Some(ids),
     };
@@ -95,7 +114,21 @@ pub async fn list_projects(
         ids.as_deref(),
         query.sort,
         query.order,
-        query.query.as_deref(),
+        &ProjectFilters {
+            query: query.query.as_deref(),
+            activity: query.activity.map(|activity| {
+                let hours = parse_period_hours(query.activity_period.as_deref()).unwrap_or(24);
+                (
+                    activity,
+                    chrono::Utc::now() - chrono::Duration::hours(hours),
+                )
+            }),
+            platforms: query
+                .platform
+                .as_deref()
+                .map(|list| list.split(',').filter(|p| !p.is_empty()).collect())
+                .unwrap_or_default(),
+        },
         query.page,
         per_page,
     )

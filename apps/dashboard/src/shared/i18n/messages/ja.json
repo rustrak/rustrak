@@ -2203,6 +2203,12 @@
         "label": "表示",
         "cards": "カード",
         "list": "リスト"
+      },
+      "filters": {
+        "type": "種類",
+        "status": "ステータス",
+        "active": "アクティブ",
+        "inactive": "非アクティブ"
       }
     },
     "newProject": {

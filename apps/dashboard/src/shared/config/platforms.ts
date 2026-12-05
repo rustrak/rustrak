@@ -389,6 +389,7 @@ export const PLATFORM_CATEGORIES: readonly PlatformCategory[] = [
       'android',
       'apple-ios',
       'capacitor',
+      'cocoa',
       'cordova',
       'dart',
       'dotnet-maui',

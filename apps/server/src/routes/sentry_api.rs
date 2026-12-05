@@ -148,7 +148,7 @@ pub async fn list_projects(
         ids.as_deref(),
         ProjectSort::Created,
         SortOrder::Desc,
-        None,
+        &Default::default(),
         page.number + 1,
         page.size,
     )

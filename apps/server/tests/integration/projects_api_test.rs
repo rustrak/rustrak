@@ -935,3 +935,70 @@ async fn test_list_projects_filters_by_query() {
     assert_eq!(names(&body), ["Checkout API", "checkout-web"]);
     assert_eq!(body["total_count"], 2);
 }
+
+/// #717: active means an issue seen inside the window; inactive is the rest,
+/// quiet projects included. Both count only what they keep.
+#[actix_web::test]
+async fn test_list_projects_filters_by_activity_in_a_period() {
+    let db = TestDb::new().await;
+    let recent = crate::common::create_test_project(&db.pool, "Recent").await;
+    let stale = crate::common::create_test_project(&db.pool, "Stale").await;
+    crate::common::create_test_project(&db.pool, "Quiet").await;
+    seed_issue_seen(&db, recent.id, 2).await;
+    seed_issue_seen(&db, stale.id, 24 * 10).await;
+
+    let active = list_projects_json(
+        &db,
+        "/api/projects?activity=active&activity_period=7d&sort=name&order=asc",
+    )
+    .await;
+    assert_eq!(names(&active), ["Recent"]);
+    assert_eq!(active["total_count"], 1);
+
+    let inactive = list_projects_json(
+        &db,
+        "/api/projects?activity=inactive&activity_period=7d&sort=name&order=asc",
+    )
+    .await;
+    assert_eq!(names(&inactive), ["Quiet", "Stale"]);
+    assert_eq!(inactive["total_count"], 2);
+
+    let month = list_projects_json(
+        &db,
+        "/api/projects?activity=active&activity_period=30d&sort=name&order=asc",
+    )
+    .await;
+    assert_eq!(names(&month), ["Recent", "Stale"]);
+}
+
+/// #717: one platform or several, comma-separated; a project with none
+/// matches no platform.
+#[actix_web::test]
+async fn test_list_projects_filters_by_platform() {
+    let db = TestDb::new().await;
+    for (name, platform) in [
+        ("Api", Some("python")),
+        ("Web", Some("javascript")),
+        ("Ios", Some("cocoa")),
+        ("Unknown", None),
+    ] {
+        let project = crate::common::create_test_project(&db.pool, name).await;
+        sqlx::query("UPDATE projects SET platform = $1 WHERE id = $2")
+            .bind(platform)
+            .bind(project.id)
+            .execute(&db.pool)
+            .await
+            .unwrap();
+    }
+
+    let one = list_projects_json(&db, "/api/projects?platform=python").await;
+    assert_eq!(names(&one), ["Api"]);
+    assert_eq!(one["total_count"], 1);
+
+    let two = list_projects_json(
+        &db,
+        "/api/projects?platform=javascript,cocoa&sort=name&order=asc",
+    )
+    .await;
+    assert_eq!(names(&two), ["Ios", "Web"]);
+}

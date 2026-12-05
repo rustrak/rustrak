@@ -2203,6 +2203,12 @@
         "label": "布局",
         "cards": "卡片",
         "list": "列表"
+      },
+      "filters": {
+        "type": "类型",
+        "status": "状态",
+        "active": "活跃",
+        "inactive": "不活跃"
       }
     },
     "newProject": {

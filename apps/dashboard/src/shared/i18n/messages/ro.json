@@ -2203,6 +2203,12 @@
         "label": "Afișare",
         "cards": "Carduri",
         "list": "Listă"
+      },
+      "filters": {
+        "type": "Tip",
+        "status": "Stare",
+        "active": "Activ",
+        "inactive": "Inactiv"
       }
     },
     "newProject": {
