@@ -269,8 +269,11 @@ function ProjectsToolbar({ search }: { search: ProjectsSearch }) {
       />
       <ScopeBar>
         <PeriodSegment
-          period={search.period ?? 'all'}
-          choices={[...ACTIVITY_PERIODS, 'all']}
+          // A status is read over the last day unless a window is picked.
+          period={search.period ?? (search.status ? '24h' : 'all')}
+          choices={
+            search.status ? [...ACTIVITY_PERIODS] : [...ACTIVITY_PERIODS, 'all']
+          }
           onChange={(next) =>
             navigate({
               search: (previous) => ({

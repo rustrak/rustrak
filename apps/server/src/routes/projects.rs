@@ -99,7 +99,13 @@ pub async fn list_projects(
     actor: ApiActor,
 ) -> AppResult<HttpResponse> {
     let per_page = crate::pagination::per_page(query.per_page)?;
-    let ids = match actor.visible_projects() {
+    // Activity is read from issues, so filtering on it needs issues:read.
+    let scope = if query.activity.is_some() {
+        actor.projects_where(Resource::Issues, Action::Read)
+    } else {
+        actor.visible_projects()
+    };
+    let ids = match scope {
         ProjectScope::All => None,
         ProjectScope::Only(ids) => Some(ids),
     };

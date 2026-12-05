@@ -25,6 +25,8 @@ describe('projectListFilters', () => {
     const platforms = platform?.split(',') ?? [];
     expect(platforms).toContain('android');
     expect(platforms).toContain('flutter');
+    // What the Cocoa SDK reports, so auto-detected iOS projects.
+    expect(platforms).toContain('cocoa');
     expect(platforms).not.toContain('python');
     expect(new Set(platforms).size).toBe(platforms.length);
 
