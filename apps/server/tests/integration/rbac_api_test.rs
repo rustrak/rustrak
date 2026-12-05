@@ -1067,6 +1067,45 @@ async fn the_ingest_key_needs_client_keys_read() {
     assert!(body["items"][0]["dsn"].is_string(), "{body}");
 }
 
+/// Where a project's events are forwarded is set by whoever may see its keys:
+/// a DSN chosen without them would send every event somewhere unseen.
+#[actix_web::test]
+async fn forwarding_settings_need_client_keys_read() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    let editor = holder(
+        &db.pool,
+        "editor@x.com",
+        &[(Resource::Project, Action::Update)],
+        Some(p),
+    )
+    .await;
+    let keys = holder(
+        &db.pool,
+        "keys@x.com",
+        &[
+            (Resource::Project, Action::Update),
+            (Resource::ClientKeys, Action::Read),
+        ],
+        Some(p),
+    )
+    .await;
+    let app = crate::common::app(&db.pool).await;
+    let uri = format!("/api/projects/{p}");
+
+    for change in [
+        json!({ "forward_dsn": "https://k@sentry.example.com/1" }),
+        json!({ "forward_enabled": false }),
+    ] {
+        let (status, body) = call!(app, patch, uri, editor.token, change.clone());
+        assert_eq!(status, 403, "{change}: {body}");
+        let (status, body) = call!(app, patch, uri, keys.token, change.clone());
+        assert_eq!(status, 200, "{change}: {body}");
+    }
+    let (status, body) = call!(app, patch, uri, editor.token, json!({ "name": "Renamed" }));
+    assert_eq!(status, 200, "{body}");
+}
+
 #[actix_web::test]
 async fn chunk_upload_needs_a_source_map_grant_somewhere() {
     let db = TestDb::new().await;

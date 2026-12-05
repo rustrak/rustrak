@@ -7227,6 +7227,10 @@ export type ProjectsUpdateErrors = {
      */
     401: ErrorResponse;
     /**
+     * Forwarding settings without client-keys read
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
