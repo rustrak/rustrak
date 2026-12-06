@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-use crate::db::payload::{Column, Encoder, NO_DATA};
 use crate::db::DbPool;
+use crate::db::payload::{Column, Encoder, NO_DATA};
 use crate::digest::performance::Occurrence;
 use crate::error::{AppError, AppResult};
 use crate::models::{AlertType, Event, EventSummary};

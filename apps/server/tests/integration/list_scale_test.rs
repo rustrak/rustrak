@@ -2,13 +2,13 @@
 //! total stops at a cap, as Sentry's `count_hits` does, the span list takes a
 //! window, and every page is still reachable.
 
-use crate::common::{create_test_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token};
 use actix_web::test;
 use chrono::{DateTime, Duration, Utc};
 use rustrak::db::DbPool;
 use rustrak::digest::processors::{ProcessorCtx, SpanProcessor};
 use rustrak::pagination::MAX_HITS;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 async fn get(pool: &DbPool, token: &str, uri: String) -> Value {

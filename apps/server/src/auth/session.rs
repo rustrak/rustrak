@@ -1,5 +1,5 @@
 use actix_session::Session;
-use actix_web::{dev::Payload, Error, FromRequest, HttpRequest};
+use actix_web::{Error, FromRequest, HttpRequest, dev::Payload};
 use std::pin::Pin;
 
 use crate::error::{AppError, AppResult};

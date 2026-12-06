@@ -4,7 +4,7 @@
 use crate::db::DbPool;
 use crate::error::AppResult;
 
-use super::{blur_count, Plugins, Volume};
+use super::{Plugins, Volume, blur_count};
 
 impl Volume {
     pub async fn collect(pool: &DbPool) -> AppResult<Self> {

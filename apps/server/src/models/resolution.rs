@@ -148,10 +148,10 @@ pub fn has_resolution(
             if res.release.id == release.id {
                 return false;
             }
-            if follows_semver {
-                if let Some(order) = compare_versions(&res.release.version, &release.version) {
-                    return order == Ordering::Greater;
-                }
+            if follows_semver
+                && let Some(order) = compare_versions(&res.release.version, &release.version)
+            {
+                return order == Ordering::Greater;
             }
             res.release.date_created >= release.date_created
         }

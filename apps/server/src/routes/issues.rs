@@ -1,11 +1,11 @@
-use actix_web::{web, HttpRequest, HttpResponse};
+use actix_web::{HttpRequest, HttpResponse, web};
 use uuid::Uuid;
 
 use crate::auth::ApiActor;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
-use crate::models::rbac::{Action, ProjectScope, Resource};
 use crate::models::IssueResponse;
+use crate::models::rbac::{Action, ProjectScope, Resource};
 use crate::models::{BulkDeleteIssues, BulkUpdateIssues, UpdateIssueState};
 use crate::pagination::{
     IssueCategory, IssueFilter, IssueSort, OffsetPaginatedResponse, SortOrder,

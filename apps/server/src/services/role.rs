@@ -5,7 +5,7 @@ use crate::db::{Db, DbPool};
 use crate::error::{AppError, AppResult, FieldErrorCode};
 use crate::models::rbac::{self, Access, Action, Assignment, Grants, Resource, Scope};
 use crate::models::{
-    grants_of, Permission, PersonalAccess, PluginGrant, Role, RoleAssignment, User, UserRole,
+    Permission, PersonalAccess, PluginGrant, Role, RoleAssignment, User, UserRole, grants_of,
 };
 use crate::plugins::host::PluginHost;
 

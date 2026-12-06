@@ -7,7 +7,7 @@ use crate::common::{create_test_project, create_test_token};
 use actix_web::test;
 use chrono::Utc;
 use rustrak::digest::processors::{ProcessorCtx, TransactionProcessor};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 async fn store_test_transaction(pool: &rustrak::db::DbPool, project_id: i32, name: &str) {

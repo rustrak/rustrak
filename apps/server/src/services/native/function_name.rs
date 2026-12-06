@@ -249,7 +249,7 @@ fn trim_native_function_name(function: &str, platform: &str) -> String {
             if token == "static" {
                 token = tokens.get(of + 2)?.clone();
             }
-            let token = token.strip_prefix(':').unwrap_or(&token).to_string();
+            let token = token.trim_prefix(':').to_string();
             Some(format!("initializer expression of {token}"))
         })
     } else if !tokens.is_empty() {

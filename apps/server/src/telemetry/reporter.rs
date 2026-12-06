@@ -3,15 +3,15 @@
 //! never touches the request path.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use crate::db::DbPool;
 use crate::error::AppResult;
 
 use super::{
-    instance_id, probe, ConfigFacts, Counters, Plugins, Report, Sampler, Sink, Volume, SCHEMA,
+    ConfigFacts, Counters, Plugins, Report, SCHEMA, Sampler, Sink, Volume, instance_id, probe,
 };
 
 /// What `main` knows and the reporter cannot find out by itself.

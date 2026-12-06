@@ -107,10 +107,10 @@ async fn serves_the_declared_project_and_its_dsn_to_the_declared_token() {
         if let Ok(Some(status)) = child.0.try_wait() {
             panic!("the server exited ({status})");
         }
-        if let Ok(r) = client.get(&url).bearer_auth(TOKEN).send().await {
-            if r.status().is_success() {
-                break r.json().await.unwrap();
-            }
+        if let Ok(r) = client.get(&url).bearer_auth(TOKEN).send().await
+            && r.status().is_success()
+        {
+            break r.json().await.unwrap();
         }
         assert!(Instant::now() < deadline, "the server never answered");
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -234,10 +234,10 @@ async fn the_bootstrap_token_variable_sets_the_token_and_never_prints_it() {
         if let Ok(Some(status)) = child.0.try_wait() {
             panic!("the server exited ({status})");
         }
-        if let Ok(r) = client.get(&url).bearer_auth(TOKEN).send().await {
-            if r.status().is_success() {
-                break;
-            }
+        if let Ok(r) = client.get(&url).bearer_auth(TOKEN).send().await
+            && r.status().is_success()
+        {
+            break;
         }
         assert!(Instant::now() < deadline, "the token never worked");
         tokio::time::sleep(Duration::from_millis(50)).await;

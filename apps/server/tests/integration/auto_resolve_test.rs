@@ -5,14 +5,14 @@
 //! (`src/sentry/tasks/auto_resolve_issues.py`).
 
 use super::digest_test::digest_in_order;
-use crate::common::{create_test_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token};
 use chrono::{DateTime, Duration, Utc};
 use rustrak::db::DbPool;
 use rustrak::models::{Issue, Project, UpdateProject};
 use rustrak::scheduler::engine::{JobContext, ScheduledJob};
 use rustrak::scheduler::jobs::AutoResolveJob;
 use rustrak::services::{IssueService, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 use uuid::Uuid;
 

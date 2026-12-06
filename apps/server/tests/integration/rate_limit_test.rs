@@ -2,8 +2,8 @@
 //!
 //! Tests that rate limiting is enforced during event ingestion.
 
-use crate::common::create_ingest_project;
 use crate::common::TestDb;
+use crate::common::create_ingest_project;
 use actix_web::test;
 use chrono::{Duration, SubsecRound, Utc};
 use rustrak::config::{Config, RateLimitConfig};

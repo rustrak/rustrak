@@ -1,10 +1,10 @@
 //! Saved views (#531): a page's address saved under a name, personal or
 //! shared with the project, and the one each page opens on by default.
 
-use crate::common::{app, create_test_project, grant_project_role, seed_user, token_for, TestDb};
+use crate::common::{TestDb, app, create_test_project, grant_project_role, seed_user, token_for};
 use actix_web::test;
 use rustrak::models::UserRole;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 struct Team {
     db: TestDb,

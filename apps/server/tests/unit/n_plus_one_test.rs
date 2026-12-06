@@ -2,8 +2,8 @@
 //! (`services::n_plus_one`): what is an N+1, and the near misses that are not.
 
 use rustrak::config::NPlusOneConfig;
-use rustrak::services::n_plus_one::{detect, Problem, Trace};
-use serde_json::{json, Value};
+use rustrak::services::n_plus_one::{Problem, Trace, detect};
+use serde_json::{Value, json};
 
 const ROOT: &str = "a000000000000000";
 const VIEW: &str = "b000000000000000";
@@ -949,9 +949,11 @@ fn timestamps_may_be_rfc_3339_strings() {
         for key in ["start_timestamp", "timestamp"] {
             let epoch = span[key].as_f64().unwrap();
             let micros = (epoch * 1_000_000.0).round() as i64;
-            span[key] = json!(chrono::DateTime::from_timestamp_micros(micros)
-                .unwrap()
-                .to_rfc3339());
+            span[key] = json!(
+                chrono::DateTime::from_timestamp_micros(micros)
+                    .unwrap()
+                    .to_rfc3339()
+            );
         }
     }
     let problems = spans.detect();

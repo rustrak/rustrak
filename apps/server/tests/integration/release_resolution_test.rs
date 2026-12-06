@@ -8,13 +8,13 @@
 //! `src/sentry/api/helpers/group_index/update.py`).
 
 use super::digest_test::digest_in_order;
-use crate::common::{create_test_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token};
 use actix_web::test;
 use chrono::{DateTime, Duration, Utc};
 use rustrak::db::DbPool;
 use rustrak::models::{Issue, Project};
 use rustrak::services::{IssueService, IssueSocialService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -815,8 +815,8 @@ async fn sentry_api_resolves_in_a_release() {
 mod clear_expired {
     use super::*;
     use rustrak::models::resolution::{ReleaseRef, ResolutionPlan, ResolutionType};
-    use rustrak::services::grouping::get_denormalized_fields;
     use rustrak::services::ResolutionService;
+    use rustrak::services::grouping::get_denormalized_fields;
 
     async fn release(env: &Env, version: &str, minutes: i64) -> ReleaseRef {
         env.insert_release(version, minutes).await;

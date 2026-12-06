@@ -611,8 +611,8 @@ impl OidcService {
 
 #[cfg(test)]
 mod tests {
-    use super::{require_https, HttpsClient, OidcHttpError, SsoClaims};
-    use openidconnect::{http, url::Url, AsyncHttpClient};
+    use super::{HttpsClient, OidcHttpError, SsoClaims, require_https};
+    use openidconnect::{AsyncHttpClient, http, url::Url};
 
     /// A group name that contains a comma is one group. Splitting entries would
     /// invent memberships the provider never asserted.

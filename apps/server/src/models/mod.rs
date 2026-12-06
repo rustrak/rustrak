@@ -153,34 +153,34 @@ pub use invitation::{
     AcceptInvitation, CreateInvitation, Invitation, InvitationResponse, InvitationStatus,
 };
 pub use issue::{
-    status_change, substatus_valid_for_status, BulkDeleteIssues, BulkUpdateIssues,
-    FeedbackResponse, Issue, IssueResponse, StatusChange, StatusDetailsUpdate, UpdateIssueState,
-    STATUS_IGNORED, STATUS_RESOLVED, STATUS_UNRESOLVED,
+    BulkDeleteIssues, BulkUpdateIssues, FeedbackResponse, Issue, IssueResponse, STATUS_IGNORED,
+    STATUS_RESOLVED, STATUS_UNRESOLVED, StatusChange, StatusDetailsUpdate, UpdateIssueState,
+    status_change, substatus_valid_for_status,
 };
 pub use log::{LogAttribute, LogAttributeType, LogResponse, LogVolumePoint};
 pub use project::{
-    CreateProject, Product, Project, ProjectResponse, UpdateProject, MAX_RESOLVE_AGE_HOURS,
-    SELECTABLE_PLATFORMS, VALID_PLATFORMS,
+    CreateProject, MAX_RESOLVE_AGE_HOURS, Product, Project, ProjectResponse, SELECTABLE_PLATFORMS,
+    UpdateProject, VALID_PLATFORMS,
 };
 pub use release::{
-    is_valid_environment, is_valid_version, CommitAuthor, CommitInput, CommitResponse,
-    CreateDeploy, CreateOrgRelease, CreateRelease, DeployResponse, Detail, FieldErrors,
-    OrgReleaseResponse, ProjectRef, RefInput, Release, ReleaseProject, ReleaseResponse,
-    ReleaseSummary, UpdateOrgRelease, UpdateRelease,
+    CommitAuthor, CommitInput, CommitResponse, CreateDeploy, CreateOrgRelease, CreateRelease,
+    DeployResponse, Detail, FieldErrors, OrgReleaseResponse, ProjectRef, RefInput, Release,
+    ReleaseProject, ReleaseResponse, ReleaseSummary, UpdateOrgRelease, UpdateRelease,
+    is_valid_environment, is_valid_version,
 };
-pub use role::{grants_of, Permission, PersonalAccess, PluginGrant, Role, RoleAssignment};
-pub use span_v2::{parse_span_v2_container, SpanV2Entry};
+pub use role::{Permission, PersonalAccess, PluginGrant, Role, RoleAssignment, grants_of};
+pub use span_v2::{SpanV2Entry, parse_span_v2_container};
 pub use stats::{EventTimeseriesPoint, MetricDelta, ProjectStatsSummary};
 pub use storage::{
-    CleanupCounts, CleanupFilter, CleanupFrequency, CleanupKind, CleanupRequest, CleanupState,
-    CleanupStatus, CompactedTable, Compaction, KindAge, ProjectAge, ProjectRetention,
+    AGE_BUCKET_DAYS, CleanupCounts, CleanupFilter, CleanupFrequency, CleanupKind, CleanupRequest,
+    CleanupState, CleanupStatus, CompactedTable, Compaction, KindAge, ProjectAge, ProjectRetention,
     ProjectStorage, RetentionResponse, RetentionRun, RetentionSettings, RetentionWindows,
-    SourceMapGcResult, SourceMapStorage, StorageAge, StorageSummary, TableSize, AGE_BUCKET_DAYS,
+    SourceMapGcResult, SourceMapStorage, StorageAge, StorageSummary, TableSize,
 };
 pub use transaction::{
-    span_attributes, OverviewFigures, QueryCall, QueryDetailResponse, QueryStatsResponse,
-    QueryTransaction, SpanColumns, SpanDetailResponse, SpanResponse, TimeBreakdownResponse,
+    OverviewFigures, QueryCall, QueryDetailResponse, QueryStatsResponse, QueryTransaction,
+    SpanColumns, SpanDetailResponse, SpanResponse, TimeBreakdownResponse,
     TransactionDetailResponse, TransactionOverviewResponse, TransactionPerformanceIssue,
-    TransactionResponse, TransactionStatsResponse, TransactionTimeseriesPoint,
+    TransactionResponse, TransactionStatsResponse, TransactionTimeseriesPoint, span_attributes,
 };
 pub use user::{ChangePasswordRequest, CreateUserRequest, LoginRequest, User, UserRole};

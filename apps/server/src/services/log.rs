@@ -4,14 +4,14 @@ use chrono::{DateTime, Utc};
 use sqlx::Row;
 use uuid::Uuid;
 
+use crate::db::DbPool;
 use crate::db::dialect::{
     attribute_compare, attribute_equals, attribute_member, epoch, json_object_members,
     like_pattern, member_type, since,
 };
-use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::{LogAttribute, LogAttributeType, LogResponse, LogVolumePoint};
-use crate::search::{attribute_filter, is_attribute_key, search_tokens, AttributeMatch};
+use crate::search::{AttributeMatch, attribute_filter, is_attribute_key, search_tokens};
 use crate::services::scope::bucket_hours;
 
 pub struct LogService;

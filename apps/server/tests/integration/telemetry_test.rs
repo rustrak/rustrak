@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use actix_web::{web, App, HttpResponse, HttpServer};
+use actix_web::{App, HttpResponse, HttpServer, web};
 use serde_json::Value;
 
 use crate::common::telemetry::sample_report;
@@ -413,7 +413,7 @@ mod reporter {
 
     use crate::common::TestDb;
     use rustrak::telemetry::{
-        instance_id, ConfigFacts, Context, Counters, Report, Reporter, Schedule, Sink, SinkError,
+        ConfigFacts, Context, Counters, Report, Reporter, Schedule, Sink, SinkError, instance_id,
     };
 
     /// Keeps every report; fails the first `fail_first` sends.
@@ -569,7 +569,7 @@ mod reporter {
 }
 
 mod middleware {
-    use actix_web::{http::StatusCode, test, web, App, HttpResponse};
+    use actix_web::{App, HttpResponse, http::StatusCode, test, web};
     use rustrak::middleware::telemetry::TelemetryMiddleware;
     use rustrak::telemetry::Counters;
 
@@ -751,8 +751,8 @@ mod digest {
     use crate::common::TestDb;
 
     use rustrak::digest::processors::Processors;
-    use rustrak::ingest::pipeline::digest_stored_event;
     use rustrak::ingest::EventMetadata;
+    use rustrak::ingest::pipeline::digest_stored_event;
     use rustrak::models::CreateProject;
     use rustrak::services::ProjectService;
     use rustrak::telemetry::Counters;
@@ -1018,7 +1018,7 @@ mod preview {
         actix_http::Request,
         Response = actix_web::dev::ServiceResponse,
         Error = actix_web::Error,
-    > {
+    > + use<> {
         let mut state = crate::common::state(pool, crate::common::config()).await;
         state.telemetry_status = web::Data::new(status);
         state.telemetry_reporter = web::Data::new(reporter);

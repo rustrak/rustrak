@@ -1,7 +1,7 @@
 //! `GET /api/projects/{id}/traces/{trace_id}/summary`: how many errors, logs,
 //! spans and metrics a project stored for one trace.
 
-use crate::common::{create_test_token, process_error_event, TestDb};
+use crate::common::{TestDb, create_test_token, process_error_event};
 use actix_web::test;
 use chrono::Utc;
 use rustrak::db::DbPool;
@@ -10,7 +10,7 @@ use rustrak::ingest::EventMetadata;
 use rustrak::models::rbac::{Action, Resource};
 use rustrak::models::{CreateAuthToken, CreateProject, CreateUserRequest, Permission, UserRole};
 use rustrak::services::{AuthTokenService, ProjectService, RoleService, UsersService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 const TRACE: &str = "5b8efff798038103d269b633813fc60c";

@@ -12,15 +12,15 @@ use sqlx::types::Json;
 use uuid::Uuid;
 
 use crate::db::dialect::epoch;
-use crate::db::{begin_write, Db, DbPool};
+use crate::db::{Db, DbPool, begin_write};
 use crate::error::{AppError, AppResult, FieldErrorCode};
-use crate::models::monitor::{
-    slugify_monitor_slug, validate_monitor_name, CheckIn, CheckInResponse, CheckInStatus,
-    CreateMonitor, FailureReason, MonitorConfig, MonitorEnvironmentResponse,
-    MonitorEnvironmentStats, MonitorEnvironmentStatus, MonitorFailure, MonitorResponse,
-    MonitorStatsBucket, UpdateMonitor, MAX_MAX_RUNTIME,
-};
 use crate::models::Product;
+use crate::models::monitor::{
+    CheckIn, CheckInResponse, CheckInStatus, CreateMonitor, FailureReason, MAX_MAX_RUNTIME,
+    MonitorConfig, MonitorEnvironmentResponse, MonitorEnvironmentStats, MonitorEnvironmentStatus,
+    MonitorFailure, MonitorResponse, MonitorStatsBucket, UpdateMonitor, slugify_monitor_slug,
+    validate_monitor_name,
+};
 use crate::protocol::clamp;
 use crate::services::hash_grouping_key;
 

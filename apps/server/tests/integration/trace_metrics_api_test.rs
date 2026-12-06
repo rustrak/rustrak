@@ -2,14 +2,14 @@
 //! `/api/projects/{id}/metrics`, its timeseries, samples and attributes.
 //! Aggregations follow Sentry's Explore → Metrics per metric type.
 
-use crate::common::create_test_token;
 use crate::common::TestDb;
+use crate::common::create_test_token;
 use actix_web::test;
 use chrono::Utc;
 use rustrak::digest::processors::{ProcessorCtx, TraceMetricsProcessor};
 use rustrak::models::CreateProject;
 use rustrak::services::ProjectService;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 const HOUR: i64 = 3600;
@@ -851,7 +851,9 @@ async fn one_aggregate_the_type_has_not_refuses_the_list() {
     for list in ["sum,p95", "sum,", ""] {
         let (status, body) = get(
             &db.pool,
-            &format!("/api/projects/{project_id}/metrics/timeseries?name=m&type=counter&aggregate={list}"),
+            &format!(
+                "/api/projects/{project_id}/metrics/timeseries?name=m&type=counter&aggregate={list}"
+            ),
             &token,
         )
         .await;

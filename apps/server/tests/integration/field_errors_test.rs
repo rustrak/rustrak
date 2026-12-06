@@ -9,10 +9,10 @@
 //! hand-building the error, which is the only way this catches a dropped
 //! `.with_field(...)`.
 
-use crate::common::seed_user;
 use crate::common::TestDb;
+use crate::common::seed_user;
 use actix_web::body::to_bytes;
-use actix_web::{test, ResponseError};
+use actix_web::{ResponseError, test};
 use rustrak::db::DbPool;
 use rustrak::error::{AppError, FieldErrorCode};
 use rustrak::models::{
@@ -20,7 +20,7 @@ use rustrak::models::{
     UpdateAlertIntegration, UpdateProject, UserRole,
 };
 use rustrak::services::{AlertService, AuthTokenService, InvitationService, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 // ---------------------------------------------------------------------------
 // Helpers

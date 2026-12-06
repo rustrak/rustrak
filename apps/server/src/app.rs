@@ -7,7 +7,7 @@ use std::time::Duration;
 use actix_session::SessionMiddleware;
 use actix_web::body::MessageBody;
 use actix_web::dev::{ServiceFactory, ServiceRequest, ServiceResponse};
-use actix_web::{middleware, web, App};
+use actix_web::{App, middleware, web};
 
 use crate::auth::{OidcService, OidcState};
 use crate::config::Config;
@@ -382,10 +382,10 @@ impl AppState {
                 async move {
                     loop {
                         tokio::time::sleep(Duration::from_secs(1)).await;
-                        if let Err(e) = processors.errors.checkpoint_when_caught_up(&pool).await {
-                            if !processors.errors.is_draining() {
-                                log::warn!("WAL checkpoint failed: {e:?}");
-                            }
+                        if let Err(e) = processors.errors.checkpoint_when_caught_up(&pool).await
+                            && !processors.errors.is_draining()
+                        {
+                            log::warn!("WAL checkpoint failed: {e:?}");
                         }
                     }
                 }
@@ -485,10 +485,10 @@ pub fn app(
     impl ServiceFactory<
         ServiceRequest,
         Config = (),
-        Response = ServiceResponse<impl MessageBody>,
+        Response = ServiceResponse<impl MessageBody + use<>>,
         Error = actix_web::Error,
         InitError = (),
-    >,
+    > + use<>,
 > {
     let app = App::new()
         .app_data(state.pool.clone())

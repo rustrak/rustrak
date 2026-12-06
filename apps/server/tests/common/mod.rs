@@ -10,7 +10,7 @@ pub mod plugins;
 pub mod telemetry;
 
 pub use db::TestDb;
-pub use fixtures::{create_envelope, create_envelope_no_length, EventBuilder, StackFrame};
+pub use fixtures::{EventBuilder, StackFrame, create_envelope, create_envelope_no_length};
 
 use actix_web::body::MessageBody;
 use actix_web::dev::{Service, ServiceResponse};
@@ -99,7 +99,8 @@ where
 /// The production app over `state`, ready for `test::call_service`.
 pub async fn app_with(
     state: &AppState,
-) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> {
+) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> + use<>
+{
     BoxedBody {
         service: actix_web::test::init_service(rustrak::app::app(state)).await,
     }
@@ -108,7 +109,8 @@ pub async fn app_with(
 /// The production app over a test database, with [`config`].
 pub async fn app(
     pool: &DbPool,
-) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> {
+) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> + use<>
+{
     app_with_config(pool, config()).await
 }
 
@@ -116,7 +118,8 @@ pub async fn app(
 pub async fn app_with_config(
     pool: &DbPool,
     config: Config,
-) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> {
+) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> + use<>
+{
     app_with(&state(pool, config).await).await
 }
 
@@ -227,8 +230,8 @@ pub fn null_sourcemap_provider() -> Arc<dyn SourceMapProvider> {
 /// The role named `name`, created on first use: the install ships none, so the
 /// suite keeps the sets existing memberships migrate to, plus a workspace admin.
 pub async fn ensure_role(pool: &DbPool, name: &str) -> i32 {
-    use rustrak::models::rbac::{Action, Resource, Scope};
     use rustrak::models::Permission;
+    use rustrak::models::rbac::{Action, Resource, Scope};
     use rustrak::services::RoleService;
 
     if let Some(role) = RoleService::list(pool)
@@ -361,6 +364,9 @@ pub fn has_files(dir: &std::path::Path) -> bool {
     })
 }
 
+/// Serializes every test that reads or writes the environment: changing it
+/// while another thread reads it is undefined behaviour, which is why
+/// `set_var` and `remove_var` are `unsafe`.
 static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Exclusive use of the process environment: sets and removes variables, and
@@ -387,13 +393,15 @@ impl EnvGuard {
 
     pub fn set(&mut self, name: &str, value: &str) -> &mut Self {
         self.save(name);
-        std::env::set_var(name, value);
+        // SAFETY: see `ENV_LOCK`, which this guard holds.
+        unsafe { std::env::set_var(name, value) };
         self
     }
 
     pub fn remove(&mut self, name: &str) -> &mut Self {
         self.save(name);
-        std::env::remove_var(name);
+        // SAFETY: see `ENV_LOCK`, which this guard holds.
+        unsafe { std::env::remove_var(name) };
         self
     }
 
@@ -408,9 +416,10 @@ impl EnvGuard {
 impl Drop for EnvGuard {
     fn drop(&mut self) {
         for (name, value) in self.saved.drain(..).rev() {
+            // SAFETY: see `ENV_LOCK`, which this guard still holds.
             match value {
-                Some(v) => std::env::set_var(&name, v),
-                None => std::env::remove_var(&name),
+                Some(v) => unsafe { std::env::set_var(&name, v) },
+                None => unsafe { std::env::remove_var(&name) },
             }
         }
     }

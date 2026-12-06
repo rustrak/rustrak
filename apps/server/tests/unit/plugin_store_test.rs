@@ -93,12 +93,14 @@ fn plugin_sql_cannot_attach_another_file_or_change_pragmas() {
         Err(SqlError::Other(_))
     ));
     assert!(!other.exists());
-    assert!(db
-        .execute("PRAGMA max_page_count = 1000000", &[], FAR)
-        .is_err());
-    assert!(db
-        .execute("DELETE FROM _rustrak_migrations", &[], FAR)
-        .is_err());
+    assert!(
+        db.execute("PRAGMA max_page_count = 1000000", &[], FAR)
+            .is_err()
+    );
+    assert!(
+        db.execute("DELETE FROM _rustrak_migrations", &[], FAR)
+            .is_err()
+    );
 }
 
 #[test]

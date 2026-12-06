@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
-use crate::models::source_file::{AssembleResponse, AssemblyJob, SourceMapFile, DIF_JOB_KIND};
+use crate::models::source_file::{AssembleResponse, AssemblyJob, DIF_JOB_KIND, SourceMapFile};
 use crate::services::sourcemap_store::SourceMapStore;
 use crate::workers::sourcemap_assembly::AssemblyQueue;
 
@@ -1051,12 +1051,12 @@ async fn rewrite_frames_under(
             let pre_start = l.saturating_sub(3);
             let post_end = ranges.len().min(l + 4);
 
-            let existing_function = event_data[root_key]["values"][value_idx]["stacktrace"]
-                ["frames"][frame_idx]
-                .get("function")
-                .and_then(|f| f.as_str())
-                .unwrap_or("")
-                .to_string();
+            let existing_function =
+                event_data[root_key]["values"][value_idx]["stacktrace"]["frames"][frame_idx]
+                    .get("function")
+                    .and_then(|f| f.as_str())
+                    .unwrap_or("")
+                    .to_string();
 
             let new_lineno = src_line + 1; // back to 1-indexed
             let new_colno = src_col;
@@ -1147,7 +1147,7 @@ pub async fn enqueue_assembly(
             }
         }
         Some(job) if job.state != "error" => {
-            return Ok(job_response(job.state.as_str(), job.detail))
+            return Ok(job_response(job.state.as_str(), job.detail));
         }
         Some(job) => Some(job),
         None => None,
@@ -1159,10 +1159,10 @@ pub async fn enqueue_assembly(
         // hear the failure, as Sentry answers, not be asked to upload again.
         // Sentry forgets that state after 10 minutes (`set_assemble_status`,
         // `ex=600`); then the file is unknown and its chunks are asked for.
-        if let Some(job) = failed {
-            if chrono::Utc::now() - job.updated_at < chrono::Duration::minutes(10) {
-                return Ok(job_response("error", job.detail));
-            }
+        if let Some(job) = failed
+            && chrono::Utc::now() - job.updated_at < chrono::Duration::minutes(10)
+        {
+            return Ok(job_response("error", job.detail));
         }
         return Ok(not_found(missing));
     }
@@ -1255,7 +1255,7 @@ async fn dif_reupload(
     new: &NewJob<'_>,
 ) -> AppResult<Option<AssembleResponse>> {
     use crate::services::debug_file::{
-        alias_proguard_mapping, debug_file_holder, proguard_uuid_from_name, COVERED_BY_DSYM,
+        COVERED_BY_DSYM, alias_proguard_mapping, debug_file_holder, proguard_uuid_from_name,
     };
     let requested = new.name.and_then(proguard_uuid_from_name);
     if requested.is_some()

@@ -5,7 +5,7 @@ use rmcp::schemars::{self, JsonSchema};
 use rmcp::{tool, tool_router};
 use serde::Deserialize;
 
-use super::{done, reply, NoArgs, RustrakMcp};
+use super::{NoArgs, RustrakMcp, done, reply};
 use crate::routes::tokens;
 
 #[derive(Deserialize, JsonSchema)]

@@ -33,10 +33,12 @@ async fn ingest_event_cleanup_removes_the_payload() {
     let got = read_event(dir.path(), 99999, &event_id).await.unwrap();
     assert_eq!(got.as_deref(), Some(&payload[..]));
     delete_event(dir.path(), 99999, &event_id).await.unwrap();
-    assert!(read_event(dir.path(), 99999, &event_id)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        read_event(dir.path(), 99999, &event_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 /// Inserts a chunk row directly (CAS table: checksum PK, size, data BYTEA).

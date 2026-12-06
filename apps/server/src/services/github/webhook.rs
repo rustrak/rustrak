@@ -2,9 +2,9 @@
 //! closed, reopened, assigned or commented on, and commits pushed.
 
 use chrono::{DateTime, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use super::{fixes_references, GitHubService};
+use super::{GitHubService, fixes_references};
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::github::{GitHubApp, RepoCommit};

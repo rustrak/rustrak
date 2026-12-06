@@ -22,8 +22,8 @@ use async_trait::async_trait;
 use chrono::Utc;
 
 use super::json_template;
-use super::webhook::{own_headers, request_headers, validate_headers, WebhookNotifier};
-use super::{deliver, http_result, NotificationDispatcher, NotificationResult};
+use super::webhook::{WebhookNotifier, own_headers, request_headers, validate_headers};
+use super::{NotificationDispatcher, NotificationResult, deliver, http_result};
 use crate::error::{AppError, AppResult};
 use crate::models::{AlertIntegration, AlertPayload, CustomWebhookConfig, WebhookRoutingOverride};
 
@@ -246,7 +246,7 @@ impl NotificationDispatcher for CustomWebhookNotifier {
                     return NotificationResult::failure(
                         format!("Invalid custom webhook credentials: {}", e),
                         None,
-                    )
+                    );
                 }
             };
 
@@ -263,7 +263,7 @@ impl NotificationDispatcher for CustomWebhookNotifier {
                     "Custom webhook URL not configured in credentials or routing_override"
                         .to_string(),
                     None,
-                )
+                );
             }
         };
 
@@ -705,10 +705,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(parsed["msg_type"], "text");
-        assert!(parsed["content"]["text"]
-            .as_str()
-            .unwrap()
-            .starts_with("Rustrak: Test error (TEST-1)"));
+        assert!(
+            parsed["content"]["text"]
+                .as_str()
+                .unwrap()
+                .starts_with("Rustrak: Test error (TEST-1)")
+        );
     }
 
     #[test]
@@ -923,10 +925,12 @@ mod tests {
             .send(&integration, &json!({}), &create_test_payload())
             .await;
         assert!(!result.success);
-        assert!(result
-            .error_message
-            .unwrap_or_default()
-            .contains("URL not configured"));
+        assert!(
+            result
+                .error_message
+                .unwrap_or_default()
+                .contains("URL not configured")
+        );
     }
 
     #[tokio::test]
@@ -943,10 +947,12 @@ mod tests {
             .send(&integration, &json!({}), &create_test_payload())
             .await;
         assert!(!result.success);
-        assert!(result
-            .error_message
-            .unwrap_or_default()
-            .contains("undefined"));
+        assert!(
+            result
+                .error_message
+                .unwrap_or_default()
+                .contains("undefined")
+        );
     }
 
     #[tokio::test]
@@ -1145,10 +1151,12 @@ connection: close
             !result.success,
             "a body past the limit must fail rather than buffer"
         );
-        assert!(result
-            .error_message
-            .unwrap_or_default()
-            .contains("failed to read response body"));
+        assert!(
+            result
+                .error_message
+                .unwrap_or_default()
+                .contains("failed to read response body")
+        );
     }
 
     #[tokio::test]
@@ -1167,9 +1175,11 @@ truncated!";
             .await;
         assert!(!result.success, "an unreadable 200 body is a failure");
         assert_eq!(result.http_status, Some(200));
-        assert!(result
-            .error_message
-            .unwrap_or_default()
-            .contains("failed to read response body"));
+        assert!(
+            result
+                .error_message
+                .unwrap_or_default()
+                .contains("failed to read response body")
+        );
     }
 }

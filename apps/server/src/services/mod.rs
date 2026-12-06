@@ -59,25 +59,25 @@ pub use auth_token::{AuthTokenService, DeclaredToken};
 pub use event::EventService;
 pub use event_trim::trim_oversized_event;
 pub use gen_ai::{
-    extract_gen_ai_columns, infer_operation_type, is_ai_span, normalize_gen_ai_attributes,
-    GenAiColumns,
+    GenAiColumns, extract_gen_ai_columns, infer_operation_type, is_ai_span,
+    normalize_gen_ai_attributes,
 };
 pub use grouping::{
-    calculate_grouping_key, get_denormalized_fields, hash_grouping_key, DenormalizedFields,
+    DenormalizedFields, calculate_grouping_key, get_denormalized_fields, hash_grouping_key,
 };
 pub use invitation::InvitationService;
 pub use issue::IssueService;
 pub use issue_social::IssueSocialService;
 pub use log::{LogFilters, LogService};
 pub use login_limiter::{Lockout, LoginLimiter, TwoFactorLimiter};
-pub use notification::{create_dispatcher, NotificationDispatcher, NotificationResult};
+pub use notification::{NotificationDispatcher, NotificationResult, create_dispatcher};
 pub use project::{ProjectActivity, ProjectFilters, ProjectService};
 pub use project_deletion::ProjectDeletions;
 pub use rate_limit::{Pending, PendingQuota, QuotaScope, RateLimitService};
 pub use release::ReleaseService;
 pub use resolution::ResolutionService;
 pub use role::RoleService;
-pub use sourcemap::{rewrite_frames, DbSourceMapProvider, SourceMapEntry, SourceMapProvider};
+pub use sourcemap::{DbSourceMapProvider, SourceMapEntry, SourceMapProvider, rewrite_frames};
 pub use sourcemap_store::{LocalSourceMapStore, SourceMapStore, StoreError};
 pub use span::{SpanFilters, SpanService};
 pub use stats::StatsService;

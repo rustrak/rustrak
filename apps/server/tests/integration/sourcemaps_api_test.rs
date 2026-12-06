@@ -1,7 +1,7 @@
 //! The source map upload API: org probe, chunk upload, assemble, listing.
 
-use crate::common::create_test_token;
 use crate::common::TestDb;
+use crate::common::create_test_token;
 use actix_web::test;
 use rustrak::models::CreateProject;
 use rustrak::services::{LocalSourceMapStore, ProjectService};
@@ -2330,14 +2330,18 @@ async fn the_migration_keeps_stored_maps_and_queued_chunk_lists() {
     let file_id = "0f0e0d0c-aaaa-bbbb-cccc-ddddeeeeffff";
     let (a, b) = ("a".repeat(40), "b".repeat(40));
     for statement in [
-        format!("INSERT INTO source_file(id, checksum, size, storage_path) VALUES ('{file_id}', '{a}', 3, '{a}')"),
+        format!(
+            "INSERT INTO source_file(id, checksum, size, storage_path) VALUES ('{file_id}', '{a}', 3, '{a}')"
+        ),
         format!(
             "INSERT INTO source_file_metadata(id, project_id, debug_id, file_type, file_id) \
              VALUES ('{}', {}, '{debug_id}', 'source_map', '{file_id}')",
             Uuid::new_v4(),
             project_id
         ),
-        format!("INSERT INTO chunk(checksum, size, data) VALUES ('{a}', 1, x'61'), ('{b}', 1, x'62')"),
+        format!(
+            "INSERT INTO chunk(checksum, size, data) VALUES ('{a}', 1, x'61'), ('{b}', 1, x'62')"
+        ),
         format!(
             "INSERT INTO assembly_jobs(id, bundle_checksum, project_id, chunks) \
              VALUES (7, '{}', {}, '[\"{a}\",\"{b}\",\"{a}\"]')",

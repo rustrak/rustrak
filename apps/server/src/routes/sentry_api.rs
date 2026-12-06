@@ -14,7 +14,7 @@ use std::collections::HashMap;
 
 use crate::search::search_tokens;
 
-use actix_web::{web, HttpRequest, HttpResponse};
+use actix_web::{HttpRequest, HttpResponse, web};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -396,7 +396,7 @@ fn parse_search(query: Option<&str>) -> AppResult<Search> {
                 other => {
                     return Err(AppError::Validation(format!(
                         "Error parsing search query: unsupported issue.category:{other}"
-                    )))
+                    )));
                 }
             };
             continue;
@@ -408,7 +408,7 @@ fn parse_search(query: Option<&str>) -> AppResult<Search> {
             Some(other) => {
                 return Err(AppError::Validation(format!(
                     "Error parsing search query: unsupported is:{other}"
-                )))
+                )));
             }
             None => text.push(token),
         }

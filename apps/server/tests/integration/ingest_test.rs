@@ -2,10 +2,10 @@
 //!
 //! Tests event ingestion via the Sentry-compatible envelope endpoint.
 
-use crate::common::{create_ingest_project, create_test_token, eventually, TestDb};
+use crate::common::{TestDb, create_ingest_project, create_test_token, eventually};
 use actix_web::test;
 use rustrak::config::Config;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -22,10 +22,10 @@ async fn wait_for_spans<S>(
 ) -> Vec<Value>
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let token = create_test_token(pool).await;
     eventually(|| async {
@@ -212,9 +212,11 @@ async fn test_ingest_moves_a_trace_metric_from_the_future_to_when_it_arrived() {
         now + 30.0,
     );
     let envelope = format!("{{}}\n{}", trace_metric_item(&container));
-    assert!(send_envelope(&app, project_id, &sentry_key, envelope)
-        .await
-        .is_success());
+    assert!(
+        send_envelope(&app, project_id, &sentry_key, envelope)
+            .await
+            .is_success()
+    );
 
     let rows: Vec<(
         String,
@@ -246,9 +248,11 @@ async fn test_ingest_moves_a_trace_metric_from_the_future_to_when_it_arrived() {
         "{{\"sent_at\":\"{sent_at}\"}}\n{}",
         trace_metric_item(&container)
     );
-    assert!(send_envelope(&app, project_id, &sentry_key, envelope)
-        .await
-        .is_success());
+    assert!(
+        send_envelope(&app, project_id, &sentry_key, envelope)
+            .await
+            .is_success()
+    );
     let (stored, ingested): (chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>) =
         sqlx::query_as("SELECT timestamp, ingested_at FROM trace_metrics WHERE name = 'drifted'")
             .fetch_one(&db.pool)

@@ -7,15 +7,15 @@ use rustrak::db::DbPool;
 use rustrak::models::rbac::{Action, Resource};
 use rustrak::models::{CreateProject, CreateUserRequest, UserRole};
 use rustrak::services::{AuthTokenService, ProjectService, UsersService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 async fn status<S>(app: &S, uri: &str, token: &str) -> u16
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let req = test::TestRequest::get()
         .uri(uri)
@@ -63,10 +63,10 @@ async fn project(pool: &DbPool, name: &str) -> i32 {
 async fn login<S>(app: &S, email: &str) -> Cookie<'static>
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let req = test::TestRequest::post()
         .uri("/auth/login")
@@ -74,17 +74,17 @@ where
         .to_request();
     let resp = test::call_service(app, req).await;
     assert_eq!(resp.status(), 200);
-    let cookie = resp.response().cookies().next().unwrap().into_owned();
-    cookie
+
+    resp.response().cookies().next().unwrap().into_owned()
 }
 
 async fn create<S>(app: &S, session: &Cookie<'static>, body: Value) -> (u16, Value)
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let req = test::TestRequest::post()
         .uri("/api/tokens")
@@ -215,10 +215,10 @@ async fn creating_a_token_needs_the_permission() {
 async fn mint<S>(app: &S, token: &str, body: Value) -> (u16, Value)
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let req = test::TestRequest::post()
         .uri("/api/tokens")
@@ -542,10 +542,12 @@ async fn tokens_written_before_hashing_keep_working_once_hashed() {
     AuthTokenService::hash_plaintext_tokens(&db.pool)
         .await
         .unwrap();
-    assert!(AuthTokenService::get_by_token(&db.pool, raw)
-        .await
-        .unwrap()
-        .is_some());
+    assert!(
+        AuthTokenService::get_by_token(&db.pool, raw)
+            .await
+            .unwrap()
+            .is_some()
+    );
     let app = crate::common::app(&db.pool).await;
     assert_eq!(status(&app, "/api/tokens", raw).await, 200);
 }

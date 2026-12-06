@@ -5,7 +5,7 @@ use rmcp::schemars::{self, JsonSchema};
 use rmcp::{tool, tool_router};
 use serde::Deserialize;
 
-use super::{reply, uuid, InProject, RustrakMcp};
+use super::{InProject, RustrakMcp, reply, uuid};
 use crate::error::AppResult;
 use crate::routes::transactions;
 

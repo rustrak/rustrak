@@ -9,7 +9,7 @@ pub mod transaction;
 
 pub(crate) use event::{CommitMode, Prepared};
 pub use event::{Digested, ErrorProcessor, SpoolRef};
-pub(crate) use feedback::{Feedback, ATTACHMENTS_KEY};
+pub(crate) use feedback::{ATTACHMENTS_KEY, Feedback};
 pub use logs::LogsProcessor;
 pub use span::SpanProcessor;
 pub use span_v2::SpanV2Processor;

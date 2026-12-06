@@ -7,12 +7,12 @@
 //! same single-use, expiring token the manual-share path hands back.
 
 use chrono::{DateTime, Utc};
-use lettre::message::{header::ContentType, MultiPart, SinglePart};
 use lettre::Message;
+use lettre::message::{MultiPart, SinglePart, header::ContentType};
 use serde::Serialize;
 
 use crate::config::Config;
-use crate::config::{SmtpSettings, DEFAULT_FROM};
+use crate::config::{DEFAULT_FROM, SmtpSettings};
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::{Invitation, UserRole};
@@ -241,10 +241,12 @@ mod tests {
             Some("https://rustrak.example.com"),
         )
         .unwrap();
-        assert!(mailer
-            .send(&invitation(), "admin@example.com")
-            .await
-            .is_err());
+        assert!(
+            mailer
+                .send(&invitation(), "admin@example.com")
+                .await
+                .is_err()
+        );
     }
 
     #[test]

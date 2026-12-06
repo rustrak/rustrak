@@ -4,14 +4,14 @@
 //! Requests are shaped the way a `2026-07-28` client sends them: stateless,
 //! with no `initialize` handshake, the protocol version carried in `_meta`.
 
-use crate::common::create_test_token;
 use crate::common::TestDb;
+use crate::common::create_test_token;
 use crate::common::{call_tool, set_mcp};
 use actix_web::test;
 use rustrak::db::DbPool;
 use rustrak::models::{CreateAuthToken, CreateProject, CreateUserRequest, UserRole};
 use rustrak::services::{AuthTokenService, ProjectService, UsersService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 async fn seed_member_token(pool: &DbPool, email: &str) -> (i32, String) {
     let user = UsersService::create_user(

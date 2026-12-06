@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-use super::counters::{Counters, Rejection, Shed, LATENCY_BOUNDS_MS};
+use super::counters::{Counters, LATENCY_BOUNDS_MS, Rejection, Shed};
 
 /// The spool gauges. `pending` is the in-memory count of events whose digest
 /// is not over; `bytes` and `oldest_seconds` come from a periodic walk of the
@@ -237,16 +237,20 @@ mod tests {
     #[test]
     fn a_halted_digest_shows_in_its_gauge() {
         let counters = Counters::new();
-        assert!(counters
-            .render(Spool::default(), None)
-            .contains("\nrustrak_digest_halted 0\n"));
+        assert!(
+            counters
+                .render(Spool::default(), None)
+                .contains("\nrustrak_digest_halted 0\n")
+        );
         let halted = Spool {
             digest_halted: true,
             ..Spool::default()
         };
-        assert!(counters
-            .render(halted, None)
-            .contains("\nrustrak_digest_halted 1\n"));
+        assert!(
+            counters
+                .render(halted, None)
+                .contains("\nrustrak_digest_halted 1\n")
+        );
     }
 
     #[test]

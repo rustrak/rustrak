@@ -11,7 +11,7 @@ use lettre::message::header::ContentType;
 use lettre::{AsyncTransport, Message};
 
 use super::{NotificationDispatcher, NotificationResult};
-use crate::config::{SmtpSettings, DEFAULT_FROM};
+use crate::config::{DEFAULT_FROM, SmtpSettings};
 use crate::error::{AppError, AppResult};
 use crate::models::{AlertIntegration, AlertPayload, EmailConfig, EmailRoutingOverride};
 use crate::services::mail::{self, html_escape};
@@ -223,7 +223,7 @@ This alert was sent by Rustrak for project {project_name}."#,
                     return NotificationResult::failure(
                         format!("Failed to build email: {}", e),
                         None,
-                    )
+                    );
                 }
             };
 
@@ -257,7 +257,7 @@ This alert was sent by Rustrak for project {project_name}."#,
                     return NotificationResult::failure(
                         format!("Failed to send email to {}: {}", recipient, e),
                         None,
-                    )
+                    );
                 }
             }
         }
@@ -297,7 +297,7 @@ impl NotificationDispatcher for EmailNotifier {
                 return NotificationResult::failure(
                     format!("Invalid email credentials: {}", e),
                     None,
-                )
+                );
             }
         };
 
@@ -305,7 +305,7 @@ impl NotificationDispatcher for EmailNotifier {
         let routing_override: EmailRoutingOverride = match serde_json::from_value(routing.clone()) {
             Ok(r) => r,
             Err(e) => {
-                return NotificationResult::failure(format!("Invalid email routing: {}", e), None)
+                return NotificationResult::failure(format!("Invalid email routing: {}", e), None);
             }
         };
 

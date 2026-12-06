@@ -1,5 +1,5 @@
 use actix_session::Session;
-use actix_web::{web, HttpRequest, HttpResponse, Responder};
+use actix_web::{HttpRequest, HttpResponse, Responder, web};
 use serde::{Deserialize, Serialize};
 
 use chrono::{DateTime, Utc};
@@ -773,17 +773,17 @@ pub async fn update_current_user(
 
     // Only a present, non-null value is checked. Absent leaves the column
     // alone and `null` clears it, and neither is a value to validate.
-    if let Some(Some(language)) = body.language.as_ref() {
-        if !is_language_tag(language) {
-            return Err(AppError::Validation("Invalid language tag".to_string())
-                .with_field("language", FieldErrorCode::Invalid));
-        }
+    if let Some(Some(language)) = body.language.as_ref()
+        && !is_language_tag(language)
+    {
+        return Err(AppError::Validation("Invalid language tag".to_string())
+            .with_field("language", FieldErrorCode::Invalid));
     }
-    if let Some(Some(timezone)) = body.timezone.as_ref() {
-        if !is_time_zone_name(timezone) {
-            return Err(AppError::Validation("Invalid timezone name".to_string())
-                .with_field("timezone", FieldErrorCode::Invalid));
-        }
+    if let Some(Some(timezone)) = body.timezone.as_ref()
+        && !is_time_zone_name(timezone)
+    {
+        return Err(AppError::Validation("Invalid timezone name".to_string())
+            .with_field("timezone", FieldErrorCode::Invalid));
     }
 
     UsersService::update_preferences(

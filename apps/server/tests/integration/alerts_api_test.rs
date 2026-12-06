@@ -1626,7 +1626,7 @@ mod rule_cache {
     use actix_web::test;
     use rustrak::db::DbPool;
     use rustrak::ingest::EventMetadata;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     struct Setup {
         db: TestDb,

@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::services::jvm::{
-    build_proguard_cache, PROGUARD_CACHE_FILE_TYPE, PROGUARD_FILE_TYPE, SOURCE_BUNDLE_FILE_TYPE,
+    PROGUARD_CACHE_FILE_TYPE, PROGUARD_FILE_TYPE, SOURCE_BUNDLE_FILE_TYPE, build_proguard_cache,
 };
 use crate::services::native::{MACHO_FILE_TYPE, SYMCACHE_FILE_TYPE};
 use crate::services::source_bundle::bundle_manifest;

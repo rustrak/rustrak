@@ -1,6 +1,6 @@
 //! Invitation routes.
 
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use chrono::Utc;
 
 use crate::auth::ApiActor;
@@ -115,10 +115,10 @@ pub async fn create_invitation(
     };
 
     let mut invitation = InvitationService::create(pool.get_ref(), input, inviter.id).await?;
-    if let Some(mailer) = mailer {
-        if let Err(e) = deliver(pool.get_ref(), &mailer, &mut invitation, &inviter.email).await {
-            log::error!("Invitation email to {} failed: {e}", invitation.email);
-        }
+    if let Some(mailer) = mailer
+        && let Err(e) = deliver(pool.get_ref(), &mailer, &mut invitation, &inviter.email).await
+    {
+        log::error!("Invitation email to {} failed: {e}", invitation.email);
     }
 
     Ok(HttpResponse::Created().json(InvitationResponse::from(invitation)))

@@ -1,7 +1,7 @@
 [package]
 name = "rustrak"
 version = "0.38.0"
-edition = "2021"
+edition = "2024"
 authors = ["Rustrak Team"]
 description = "Ultra-lightweight error tracking server compatible with Sentry SDKs"
 license = "AGPL-3.0-only"

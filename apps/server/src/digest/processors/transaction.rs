@@ -1,13 +1,13 @@
-use super::span::{encode_span_rows, insert_span_rows, text, SpanRow};
 use super::ProcessorCtx;
+use super::span::{SpanRow, encode_span_rows, insert_span_rows, text};
 use crate::db::payload::{Column, Encoder, NO_DATA};
 use crate::digest::performance::Detection;
 use crate::error::{AppError, AppResult};
 use crate::models::SpanColumns;
 use crate::protocol::{clamp, extract_timestamp, is_stale, relay_level};
-use crate::services::gen_ai::{extract_gen_ai_columns, is_ai_span, GenAiColumns};
+use crate::services::gen_ai::{GenAiColumns, extract_gen_ai_columns, is_ai_span};
 use crate::services::n_plus_one::Trace;
-use crate::services::web_vitals::{event_browser, PageVitals, Targets, Vital};
+use crate::services::web_vitals::{PageVitals, Targets, Vital, event_browser};
 use bytes::Bytes;
 use uuid::Uuid;
 
@@ -333,12 +333,11 @@ fn strip_ai_data(data: &mut serde_json::Value) {
     if let Some(spans) = data.get_mut("spans").and_then(|s| s.as_array_mut()) {
         spans.retain(|span| !ai(span));
     }
-    if let Some(trace) = data.pointer_mut("/contexts/trace") {
-        if ai(trace) {
-            if let Some(trace) = trace.as_object_mut() {
-                trace.remove("data");
-            }
-        }
+    if let Some(trace) = data.pointer_mut("/contexts/trace")
+        && ai(trace)
+        && let Some(trace) = trace.as_object_mut()
+    {
+        trace.remove("data");
     }
 }
 
@@ -381,21 +380,17 @@ fn span_row(
 /// No `op` is an absent key, a null or a value that is not a string, which
 /// Relay's parser empties; an empty string is an `op`.
 fn default_op(span: &mut serde_json::Value) {
-    if let Some(span) = span.as_object_mut() {
-        if !span.get("op").is_some_and(|op| op.is_string()) {
-            span.insert("op".to_string(), "default".into());
-        }
+    if let Some(span) = span.as_object_mut()
+        && !span.get("op").is_some_and(|op| op.is_string())
+    {
+        span.insert("op".to_string(), "default".into());
     }
 }
 
 /// Extracts a top-level string field from the payload, defaulting to empty.
 /// `None` for the empty string `extract_str` returns when a field is absent.
 fn non_empty(value: &str) -> Option<&str> {
-    if value.is_empty() {
-        None
-    } else {
-        Some(value)
-    }
+    if value.is_empty() { None } else { Some(value) }
 }
 
 fn extract_str(data: &serde_json::Value, key: &str, max_chars: usize) -> String {

@@ -21,10 +21,11 @@ pub(crate) fn search_tokens(query: &str) -> Vec<&str> {
         }
         let token_start = *start.get_or_insert(i);
         let opens_value = token_start == i || query[..i].ends_with(':');
-        if c == '"' && opens_value {
-            if let Some(close) = closing_quote(&query[i + 1..]).map(|end| i + 1 + end) {
-                while chars.next_if(|&(j, _)| j <= close).is_some() {}
-            }
+        if c == '"'
+            && opens_value
+            && let Some(close) = closing_quote(&query[i + 1..]).map(|end| i + 1 + end)
+        {
+            while chars.next_if(|&(j, _)| j <= close).is_some() {}
         }
     }
     if let Some(s) = start {

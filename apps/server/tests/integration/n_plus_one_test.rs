@@ -18,7 +18,7 @@ use rustrak::models::{
 use rustrak::pagination::{IssueCategory, IssueFilter, IssueSort, SortOrder};
 use rustrak::services::scope::Scope;
 use rustrak::services::{AlertService, IssueService, ProjectService, RoleService, StatsService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 struct Setup {

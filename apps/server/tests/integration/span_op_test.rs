@@ -1,11 +1,11 @@
 //! What the API answers for a transaction and spans sent without an `op`
 //! (#559): `"default"`, as sentry.io does, everywhere an op is read.
 
-use crate::common::{create_test_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token};
 use actix_web::test;
 use chrono::Utc;
 use rustrak::digest::processors::{ProcessorCtx, SpanV2Processor, TransactionProcessor};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 const TRACE: &str = "4c79f60c11214eb38604f4ae0781bfb2";

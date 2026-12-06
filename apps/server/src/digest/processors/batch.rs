@@ -1,7 +1,7 @@
 //! The digest's write: one transaction for a batch of prepared events, and
 //! the fold that turns a batch's events into one write per issue.
 
-use super::event::{alert_type_for_lifecycle, PreparedEvent};
+use super::event::{PreparedEvent, alert_type_for_lifecycle};
 use super::feedback;
 use crate::config::RateLimitConfig;
 use crate::digest::performance;
@@ -10,7 +10,7 @@ use crate::models::resolution::{ProjectReleases, ReleaseRef};
 use crate::models::{AlertType, Grouping, Issue, STATUS_IGNORED, STATUS_RESOLVED};
 use crate::protocol::clamp;
 use crate::services::event::{EventLink, EventRow};
-use crate::services::rate_limit::{admit_batch, lock_quota_rows, write_quota_rows, QuotaScope};
+use crate::services::rate_limit::{QuotaScope, admit_batch, lock_quota_rows, write_quota_rows};
 use crate::services::resolution::{self, StoredResolution};
 use crate::services::{DenormalizedFields, IssueService, ResolutionService};
 use chrono::{DateTime, Utc};

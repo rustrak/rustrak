@@ -63,9 +63,13 @@ const VALID_TEMPLATE: &str = r#"{"msgtype":"text","text":{"content":"{{ issue.ti
 fn test_custom_webhook_factory_returns_dispatcher() {
     // create_dispatcher must know the variant or this panics on None behavior
     let dispatcher = create_dispatcher(ProviderType::CustomWebhook, &Default::default());
-    assert!(dispatcher
-        .validate_config(&json!({"url": "https://example.com/hook", "template": VALID_TEMPLATE}))
-        .is_ok());
+    assert!(
+        dispatcher
+            .validate_config(
+                &json!({"url": "https://example.com/hook", "template": VALID_TEMPLATE})
+            )
+            .is_ok()
+    );
 }
 
 #[test]

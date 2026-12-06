@@ -2,7 +2,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};
 
-use super::{reply, NoArgs, RustrakMcp};
+use super::{NoArgs, RustrakMcp, reply};
 use crate::routes::health;
 
 #[tool_router(router = health_tools, vis = "pub(super)")]

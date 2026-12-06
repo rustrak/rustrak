@@ -5,17 +5,17 @@
 //! see usage or trigger a purge. Bearer tokens are user-scoped so the actor
 //! inherits the user's global role.
 
+use crate::common::TestDb;
 use crate::common::create_test_project;
 use crate::common::seed_user;
 use crate::common::token_for;
-use crate::common::TestDb;
 use actix_web::{test, web};
 use chrono::Utc;
 use rustrak::db::DbPool;
 use rustrak::models::{CleanupFilter, CreateProject, UserRole};
 use rustrak::services::sourcemap_store::{LocalSourceMapStore, SourceMapStore};
 use rustrak::services::{CleanupJob, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -28,7 +28,7 @@ async fn storage_app(
     actix_http::Request,
     Response = actix_web::dev::ServiceResponse,
     Error = actix_web::Error,
-> {
+> + use<> {
     let config = rustrak::config::Config {
         sourcemap_storage_path: std::env::temp_dir()
             .join("rustrak-storage-test")
@@ -165,10 +165,10 @@ async fn execute_cleanup_is_admin_only() {
 async fn wait_for_cleanup<S>(app: &S, token: &str) -> Value
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     crate::common::eventually(|| async {
         let req = test::TestRequest::get()
@@ -471,10 +471,10 @@ async fn run_retention_job(pool: &DbPool, cleanup: web::Data<CleanupJob>) {
 async fn put_retention<S>(app: &S, token: &str, settings: &Value) -> actix_web::dev::ServiceResponse
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let req = test::TestRequest::put()
         .uri("/api/storage/retention")
@@ -875,10 +875,12 @@ async fn a_cleanup_cut_short_by_a_restart_is_not_shown_as_running() {
         .to_request();
     let body: Value = test::read_body_json(test::call_service(&app, req).await).await;
     assert_eq!(body["last_run"]["status"], "error");
-    assert!(body["last_run"]["error"]
-        .as_str()
-        .unwrap()
-        .contains("restart"));
+    assert!(
+        body["last_run"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("restart")
+    );
 }
 
 #[actix_web::test]
@@ -1385,10 +1387,10 @@ async fn a_database_created_before_incremental_mode_keeps_its_freed_pages() {
 async fn get_compaction<S>(app: &S, token: &str) -> actix_web::dev::ServiceResponse
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let (k, v) = bearer(token);
     let req = test::TestRequest::get()
@@ -1402,10 +1404,10 @@ where
 async fn post_compaction<S>(app: &S, token: &str) -> actix_web::dev::ServiceResponse
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let (k, v) = bearer(token);
     let req = test::TestRequest::post()
@@ -1760,10 +1762,10 @@ async fn send<S>(
 )
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let started = std::time::Instant::now();
     let req = test::TestRequest::post()
@@ -1799,10 +1801,10 @@ async fn compaction_stopped_at<S>(
 ) -> sqlx::PgConnection
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     use sqlx::Connection;
     let mut reader = sqlx::PgConnection::connect_with(&pool.connect_options())

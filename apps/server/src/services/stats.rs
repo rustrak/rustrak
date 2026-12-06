@@ -9,15 +9,15 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
 
+use crate::db::DbPool;
 use crate::db::dialect::{
     bucket, bucket_time, compare_time, compare_utc, epoch, in_list, since_utc,
 };
-use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::stats::{
     EventTimeseriesPoint, MetricDelta, ProjectListStats, ProjectStatsSummary,
 };
-use crate::services::scope::{scope_clause, Scope};
+use crate::services::scope::{Scope, scope_clause};
 
 /// Levels the timeseries breaks out by name. Anything else (`debug`, or a
 /// level an SDK invented) folds into the `info` bucket so the four series

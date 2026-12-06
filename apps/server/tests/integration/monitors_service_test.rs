@@ -10,8 +10,8 @@ use rustrak::models::monitor::{
 };
 use rustrak::models::schedule::Schedule;
 use rustrak::models::{CreateProject, Product, UpdateProject};
-use rustrak::services::monitor::MonitorService;
 use rustrak::services::ProjectService;
+use rustrak::services::monitor::MonitorService;
 use uuid::Uuid;
 
 fn at(s: &str) -> DateTime<Utc> {
@@ -94,10 +94,12 @@ async fn check_in_for_unknown_monitor_without_config_is_dropped() {
     .await;
 
     assert!(result.is_err());
-    assert!(MonitorService::list(&db.pool, pid)
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        MonitorService::list(&db.pool, pid)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// Copies of `backup` under other slugs until the project has `count`
@@ -445,10 +447,12 @@ async fn sweep_marks_a_missed_check_in_and_moves_the_schedule_forward() {
     upsert(&db.pool, pid, 1, at("2026-01-01T05:00:00Z")).await;
 
     // Due 06:00, latest 06:01. Nothing yet at 06:00:30.
-    assert!(MonitorService::sweep(&db.pool, at("2026-01-01T06:00:30Z"))
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        MonitorService::sweep(&db.pool, at("2026-01-01T06:00:30Z"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
 
     let failures = MonitorService::sweep(&db.pool, at("2026-01-01T06:01:00Z"))
         .await
@@ -476,10 +480,12 @@ async fn sweep_marks_a_missed_check_in_and_moves_the_schedule_forward() {
     assert_eq!(missed.expected_time, Some(at("2026-01-01T06:00:00Z")));
 
     // Running again at the same instant must not miss the same slot twice.
-    assert!(MonitorService::sweep(&db.pool, at("2026-01-01T06:01:00Z"))
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        MonitorService::sweep(&db.pool, at("2026-01-01T06:01:00Z"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[actix_web::test]
@@ -516,19 +522,23 @@ async fn sweep_with_crons_off_raises_nothing_and_keeps_the_schedule_current() {
         .unwrap();
 
     // Check-ins are dropped at ingest, so a due slot is no failure.
-    assert!(MonitorService::sweep(&db.pool, at("2026-01-01T10:30:00Z"))
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        MonitorService::sweep(&db.pool, at("2026-01-01T10:30:00Z"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
 
     // Turned back on, the slots slept through are not one late miss either.
     ProjectService::update(&db.pool, pid, crons(vec![]))
         .await
         .unwrap();
-    assert!(MonitorService::sweep(&db.pool, at("2026-01-01T10:31:00Z"))
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        MonitorService::sweep(&db.pool, at("2026-01-01T10:31:00Z"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
     let monitor = MonitorService::get_by_slug(&db.pool, pid, "backup")
         .await
         .unwrap();
@@ -553,10 +563,12 @@ async fn sweep_times_out_a_check_in_open_past_max_runtime() {
     .await
     .unwrap();
 
-    assert!(MonitorService::sweep(&db.pool, at("2026-01-01T05:09:00Z"))
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        MonitorService::sweep(&db.pool, at("2026-01-01T05:09:00Z"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
     let failures = MonitorService::sweep(&db.pool, at("2026-01-01T05:10:00Z"))
         .await
         .unwrap();
@@ -635,9 +647,10 @@ async fn sweep_keeps_old_check_ins_for_the_storage_retention() {
     let (rows, _) = MonitorService::list_checkins(&db.pool, pid, "backup", None, 1, 50)
         .await
         .unwrap();
-    assert!(rows
-        .iter()
-        .any(|c| c.date_added == at("2026-01-01T05:00:00Z")));
+    assert!(
+        rows.iter()
+            .any(|c| c.date_added == at("2026-01-01T05:00:00Z"))
+    );
 }
 
 #[actix_web::test]

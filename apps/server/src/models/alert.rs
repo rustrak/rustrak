@@ -481,18 +481,18 @@ impl RuleConditions {
         let invalid = |e: String| crate::error::AppError::Validation(format!("conditions: {e}"));
         let conditions: Self =
             serde_json::from_value(value.clone()).map_err(|e| invalid(e.to_string()))?;
-        if let Some(level) = &conditions.min_level {
-            if !LEVELS.contains(&level.as_str()) {
-                return Err(invalid(format!("unknown level '{level}'")));
-            }
+        if let Some(level) = &conditions.min_level
+            && !LEVELS.contains(&level.as_str())
+        {
+            return Err(invalid(format!("unknown level '{level}'")));
         }
         if conditions.min_events.is_some_and(|n| n < 1) {
             return Err(invalid("min_events must be at least 1".into()));
         }
-        if let Some(t) = &conditions.issue_type {
-            if !ISSUE_TYPES.contains(&t.value.as_str()) {
-                return Err(invalid(format!("unknown issue type '{}'", t.value)));
-            }
+        if let Some(t) = &conditions.issue_type
+            && !ISSUE_TYPES.contains(&t.value.as_str())
+        {
+            return Err(invalid(format!("unknown issue type '{}'", t.value)));
         }
         Ok(conditions)
     }
@@ -664,11 +664,13 @@ mod tests {
             created_at: now,
             sent_at: None,
         };
-        assert!(!serde_json::to_value(history)
-            .unwrap()
-            .as_object()
-            .unwrap()
-            .contains_key("payload"));
+        assert!(
+            !serde_json::to_value(history)
+                .unwrap()
+                .as_object()
+                .unwrap()
+                .contains_key("payload")
+        );
     }
 
     fn conditions(value: serde_json::Value) -> RuleConditions {
