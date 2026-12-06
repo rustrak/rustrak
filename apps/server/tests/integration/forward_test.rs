@@ -5,14 +5,14 @@ use std::io::Write as _;
 use std::time::Duration;
 
 use actix_web::dev::{Service, ServiceResponse};
-use actix_web::http::header::HeaderMap;
 use actix_web::http::StatusCode;
-use actix_web::{test, web, App, HttpRequest, HttpResponse, HttpServer};
+use actix_web::http::header::HeaderMap;
+use actix_web::{App, HttpRequest, HttpResponse, HttpServer, test, web};
 use rustrak::config::{Config, RateLimitConfig};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use crate::common::{create_ingest_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_ingest_project, create_test_token};
 
 const TARGET_KEY: &str = "0123456789abcdef0123456789abcdef";
 const ITEMS: &str = "{\"type\":\"event\",\"length\":20}\n{\"message\":\"hello\"}\n";

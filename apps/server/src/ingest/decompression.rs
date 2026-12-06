@@ -1,4 +1,4 @@
-use actix_web::{web, HttpRequest};
+use actix_web::{HttpRequest, web};
 use bytes::Bytes;
 use std::io::Read;
 use tokio::sync::{Semaphore, SemaphorePermit};
@@ -321,7 +321,7 @@ fn decode_up_to(body: Bytes, coding: Option<&str>, limit: usize) -> AppResult<By
         Some(other) => {
             return Err(AppError::Validation(format!(
                 "Unsupported Content-Encoding: {other}"
-            )))
+            )));
         }
     };
     let mut decoded = Vec::new();
@@ -358,7 +358,7 @@ pub fn content_encoding(req: &HttpRequest) -> AppResult<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use futures_util::{stream, StreamExt};
+    use futures_util::{StreamExt, stream};
     use std::time::Duration;
 
     type Chunk = Result<Bytes, actix_web::error::PayloadError>;

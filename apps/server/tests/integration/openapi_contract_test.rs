@@ -23,7 +23,7 @@ use rustrak::services::{
     AuthTokenService, EventService, IssueService, ProjectService, ReleaseService, UsersService,
 };
 use rustrak::telemetry::{ConfigFacts, Context, Counters, Report, Reporter, Sink, SinkError};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Arc;
 use utoipa::OpenApi;
 use uuid::Uuid;

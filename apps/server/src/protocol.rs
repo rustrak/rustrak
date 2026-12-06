@@ -128,10 +128,10 @@ pub(crate) fn is_valid_email(email: &str) -> bool {
     }
 
     // TLD must be at least 2 chars
-    if let Some(tld) = domain_parts.last() {
-        if tld.len() < 2 {
-            return false;
-        }
+    if let Some(tld) = domain_parts.last()
+        && tld.len() < 2
+    {
+        return false;
     }
 
     true

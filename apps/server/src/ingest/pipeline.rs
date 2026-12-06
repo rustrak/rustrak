@@ -9,8 +9,8 @@ use chrono::Utc;
 use sha2::{Digest as _, Sha256};
 
 use crate::db::DbPool;
-use crate::digest::processors::event::PreparedEvent;
 use crate::digest::processors::ATTACHMENTS_KEY;
+use crate::digest::processors::event::PreparedEvent;
 use crate::digest::processors::{
     CommitMode, Digested, Prepared, ProcessorCtx, Processors, SpoolRef,
 };
@@ -18,8 +18,8 @@ use crate::error::{AppError, AppResult};
 use crate::ingest::envelope::Attachment;
 use crate::ingest::storage::list_pending_names;
 use crate::ingest::{
-    detach_payload_if_needed, store_event_with_metadata, EnvelopeItemKind, EnvelopeParser,
-    EventMetadata, MAX_ATTACHMENT_SIZE,
+    EnvelopeItemKind, EnvelopeParser, EventMetadata, MAX_ATTACHMENT_SIZE, detach_payload_if_needed,
+    store_event_with_metadata,
 };
 use crate::models::monitor::{CheckIn, MonitorFailure};
 use crate::models::{Product, Project};
@@ -136,14 +136,14 @@ pub async fn process_envelope(
         }
         // A product the project turned off is dropped like filtered data: a
         // 200 for the envelope, nothing stored, siblings kept.
-        if let Some(product) = product_of(&item_kind) {
-            if !project.keeps(product) {
-                log::debug!(
-                    "dropping {product:?} item: turned off for project {}",
-                    project.id
-                );
-                continue;
-            }
+        if let Some(product) = product_of(&item_kind)
+            && !project.keeps(product)
+        {
+            log::debug!(
+                "dropping {product:?} item: turned off for project {}",
+                project.id
+            );
+            continue;
         }
         // Its table is being compacted: Relay's rate limit, siblings kept.
         if category_of(&item_kind).is_some_and(|c| shed.contains(&c)) {
@@ -1195,7 +1195,7 @@ pub async fn process_check_in(
                         return Err(AppError::NotFound(format!(
                             "Monitor {} does not exist; send a monitor_config to create it",
                             check_in.monitor_slug
-                        )))
+                        )));
                     }
                 }
             }

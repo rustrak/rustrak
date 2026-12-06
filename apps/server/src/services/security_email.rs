@@ -4,10 +4,10 @@
 //! failure is logged and never fails the request that caused it.
 
 use chrono::{DateTime, Utc};
-use lettre::message::header::ContentType;
 use lettre::Message;
+use lettre::message::header::ContentType;
 
-use crate::config::{SmtpSettings, DEFAULT_FROM};
+use crate::config::{DEFAULT_FROM, SmtpSettings};
 use crate::db::DbPool;
 use crate::services::mail;
 
@@ -130,9 +130,11 @@ mod tests {
         assert!(wire.contains("From: rustrak@example.com"));
         assert!(wire.contains("Subject: Two-factor sign-in turned off"));
         // The body is wrapped on the wire; its text is checked unwrapped.
-        assert!(SecurityNotice::TwoFactorOff
-            .body("2026-12-03 10:15 UTC")
-            .contains("at 2026-12-03 10:15 UTC"));
+        assert!(
+            SecurityNotice::TwoFactorOff
+                .body("2026-12-03 10:15 UTC")
+                .contains("at 2026-12-03 10:15 UTC")
+        );
     }
 
     #[test]
@@ -154,19 +156,23 @@ mod tests {
     #[test]
     fn a_bad_sender_falls_back_and_a_bad_recipient_is_refused() {
         let now = Utc::now();
-        assert!(message(
-            "not an address",
-            "ana@example.com",
-            SecurityNotice::TwoFactorOn,
-            now
-        )
-        .is_ok());
-        assert!(message(
-            "rustrak@example.com",
-            "nope",
-            SecurityNotice::TwoFactorOn,
-            now
-        )
-        .is_err());
+        assert!(
+            message(
+                "not an address",
+                "ana@example.com",
+                SecurityNotice::TwoFactorOn,
+                now
+            )
+            .is_ok()
+        );
+        assert!(
+            message(
+                "rustrak@example.com",
+                "nope",
+                SecurityNotice::TwoFactorOn,
+                now
+            )
+            .is_err()
+        );
     }
 }

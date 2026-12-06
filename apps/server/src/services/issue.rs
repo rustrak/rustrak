@@ -7,9 +7,9 @@ use crate::db::dialect::{
 use crate::db::payload::{self, Column, Decompress};
 use crate::db::{Db, DbPool};
 use crate::error::{AppError, AppResult};
+use crate::models::StatusChange;
 use crate::models::rbac::ProjectScope;
 use crate::models::resolution::{self, ProjectReleases, ResolveTarget};
-use crate::models::StatusChange;
 use crate::models::{Grouping, Issue};
 use crate::pagination::{IssueCategory, IssueFilter, IssueSort, SortOrder};
 use crate::services::github;
@@ -192,19 +192,18 @@ fn extract_raw_tags(tags: &serde_json::Value) -> Vec<(String, String)> {
         serde_json::Value::Array(items) => {
             for item in items {
                 if let Some(arr) = item.as_array() {
-                    if arr.len() == 2 {
-                        if let (Some(k), Some(v)) = (arr[0].as_str(), value_to_tag_string(&arr[1]))
-                        {
-                            out.push((k.to_string(), v));
-                        }
-                    }
-                } else if let Some(obj) = item.as_object() {
-                    if let (Some(k), Some(v)) = (
-                        obj.get("key").and_then(|k| k.as_str()),
-                        obj.get("value").and_then(value_to_tag_string_opt),
-                    ) {
+                    if arr.len() == 2
+                        && let (Some(k), Some(v)) = (arr[0].as_str(), value_to_tag_string(&arr[1]))
+                    {
                         out.push((k.to_string(), v));
                     }
+                } else if let Some(obj) = item.as_object()
+                    && let (Some(k), Some(v)) = (
+                        obj.get("key").and_then(|k| k.as_str()),
+                        obj.get("value").and_then(value_to_tag_string_opt),
+                    )
+                {
+                    out.push((k.to_string(), v));
                 }
             }
         }
@@ -237,10 +236,10 @@ pub(crate) fn user_identity_from_user_field(user: &serde_json::Value) -> Option<
         ("email", "email"),
         ("ip_address", "ip"),
     ] {
-        if let Some(s) = user.get(field).and_then(|v| v.as_str()) {
-            if !s.is_empty() {
-                return Some(format!("{key}:{s}"));
-            }
+        if let Some(s) = user.get(field).and_then(|v| v.as_str())
+            && !s.is_empty()
+        {
+            return Some(format!("{key}:{s}"));
         }
     }
     None

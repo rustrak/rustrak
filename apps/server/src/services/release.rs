@@ -2,13 +2,13 @@ use std::collections::{BTreeSet, HashMap};
 
 use chrono::{DateTime, Utc};
 
-use crate::db::dialect::{in_list, json_list, since, since_day, since_utc};
 use crate::db::DbPool;
+use crate::db::dialect::{in_list, json_list, since, since_day, since_utc};
 use crate::error::{AppError, AppResult};
 use crate::models::session::crash_free_rate;
 use crate::models::{
-    is_valid_version, CommitAuthor, CommitInput, CommitResponse, CreateDeploy, CreateRelease,
-    DeployResponse, OrgReleaseResponse, Release, ReleaseProject, ReleaseSummary, UpdateRelease,
+    CommitAuthor, CommitInput, CommitResponse, CreateDeploy, CreateRelease, DeployResponse,
+    OrgReleaseResponse, Release, ReleaseProject, ReleaseSummary, UpdateRelease, is_valid_version,
 };
 use crate::services::ResolutionService;
 

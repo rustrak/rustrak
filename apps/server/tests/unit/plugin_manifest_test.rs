@@ -289,9 +289,11 @@ fn a_task_can_read_its_crontab_from_an_instance_text_setting() {
 #[test]
 fn refuses_a_task_setting_that_cannot_hold_its_crontab() {
     let undeclared = with_background(SCHEDULE, r#"[{"name":"digest","setting":"nope"}]"#, "[]");
-    assert!(undeclared
-        .unwrap_err()
-        .contains("task digest: setting nope"));
+    assert!(
+        undeclared
+            .unwrap_err()
+            .contains("task digest: setting nope")
+    );
     // A task runs for the instance, not in a project.
     let per_project = with_background(
         SCHEDULE,
@@ -429,7 +431,9 @@ fn hosts_are_read_from_commas_spaces_and_lines() {
         ["a.com", "*.b.com", "c.com", "d.com"]
     );
     assert!(parse_hosts("  ").unwrap().is_empty());
-    assert!(parse_hosts("a.com, https://b.com")
-        .unwrap_err()
-        .contains("https://b.com"));
+    assert!(
+        parse_hosts("a.com, https://b.com")
+            .unwrap_err()
+            .contains("https://b.com")
+    );
 }

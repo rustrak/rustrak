@@ -4,7 +4,7 @@
 //! span only refers to it. Sentry keeps the raw description as well
 //! (`sentry.raw_description`): every reader gets the same text as before.
 
-use crate::common::{create_test_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token};
 use actix_web::test;
 use chrono::Utc;
 use rustrak::db::DbPool;
@@ -12,12 +12,11 @@ use rustrak::digest::processors::{
     ProcessorCtx, SpanProcessor, SpanV2Processor, TransactionProcessor,
 };
 use rustrak::services::StorageService;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 /// What Doctrine writes for one entity: long, and the same on every call.
-const SQL: &str =
-    "SELECT t0.id AS id_1, t0.name AS name_2, t0.email AS email_3, t0.status AS status_4, \
+const SQL: &str = "SELECT t0.id AS id_1, t0.name AS name_2, t0.email AS email_3, t0.status AS status_4, \
                    t0.created_at AS created_at_5 FROM app_customer t0 WHERE t0.id = ?";
 
 fn ctx(pool: &DbPool, project_id: i32) -> ProcessorCtx {
@@ -150,10 +149,12 @@ async fn short_and_one_off_descriptions_stay_in_their_rows() {
     }
 
     assert!(descriptions(&db.pool, project.id).await.is_empty());
-    assert!(stored(&db.pool, project.id)
-        .await
-        .iter()
-        .all(|(inline, stored)| *inline && !*stored));
+    assert!(
+        stored(&db.pool, project.id)
+            .await
+            .iter()
+            .all(|(inline, stored)| *inline && !*stored)
+    );
 }
 
 #[actix_web::test]
@@ -216,13 +217,17 @@ async fn a_project_at_its_limit_keeps_new_descriptions_in_their_rows() {
         transaction(&db.pool, project.id, SQL).await;
     }
 
-    assert!(!descriptions(&db.pool, project.id)
-        .await
-        .contains(&SQL.to_string()));
-    assert!(stored(&db.pool, project.id)
-        .await
-        .iter()
-        .all(|(inline, stored)| *inline && !*stored));
+    assert!(
+        !descriptions(&db.pool, project.id)
+            .await
+            .contains(&SQL.to_string())
+    );
+    assert!(
+        stored(&db.pool, project.id)
+            .await
+            .iter()
+            .all(|(inline, stored)| *inline && !*stored)
+    );
 }
 
 #[actix_web::test]

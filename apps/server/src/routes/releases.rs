@@ -1,12 +1,12 @@
 use actix_web::http::StatusCode;
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 
 use crate::auth::ApiActor;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::rbac::{Action, Resource};
 use crate::models::{
-    is_valid_version, CreateOrgRelease, CreateRelease, UpdateOrgRelease, UpdateRelease,
+    CreateOrgRelease, CreateRelease, UpdateOrgRelease, UpdateRelease, is_valid_version,
 };
 use crate::services::release::SummaryFilter;
 use crate::services::{IssueService, ProjectService, ReleaseService};
@@ -451,13 +451,13 @@ pub async fn update_org_release(
     if project_ids.is_empty() {
         return Err(release_not_found(&version));
     }
-    if let Some(commits) = &input.commits {
-        if !commits.iter().all(|c| c.is_valid()) {
-            return Ok(field_error(
-                "commits",
-                "Invalid commit: id (at most 64 characters) is required",
-            ));
-        }
+    if let Some(commits) = &input.commits
+        && !commits.iter().all(|c| c.is_valid())
+    {
+        return Ok(field_error(
+            "commits",
+            "Invalid commit: id (at most 64 characters) is required",
+        ));
     }
     for &project_id in &project_ids {
         let update = UpdateRelease {

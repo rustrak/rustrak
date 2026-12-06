@@ -1,14 +1,14 @@
 //! The source map assembly worker as the server runs it: woken by an
 //! assemble request, and picking up at startup what a previous run left.
 
-use crate::common::{create_test_token, eventually, TestDb};
+use crate::common::{TestDb, create_test_token, eventually};
 use crate::integration::sourcemaps_api_test::sha1_hex;
 use actix_web::test;
 use rustrak::app::AppState;
 use rustrak::models::CreateProject;
-use rustrak::services::sourcemap::{list_files, rewrite_frames, store_chunks};
 use rustrak::services::ProjectService;
-use serde_json::{json, Value};
+use rustrak::services::sourcemap::{list_files, rewrite_frames, store_chunks};
+use serde_json::{Value, json};
 use std::io::Write as _;
 use zip::write::SimpleFileOptions;
 
@@ -161,10 +161,12 @@ async fn an_archive_entry_outside_the_bundle_fails_the_job() {
 
     let answer = server.assembled("traversal", &bundle).await;
     assert_eq!(answer["state"], "error");
-    assert!(answer["detail"]
-        .as_str()
-        .unwrap()
-        .contains("path traversal"));
+    assert!(
+        answer["detail"]
+            .as_str()
+            .unwrap()
+            .contains("path traversal")
+    );
 }
 
 #[actix_web::test]

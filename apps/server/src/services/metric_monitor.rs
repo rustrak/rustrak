@@ -14,12 +14,11 @@ use crate::models::metric_monitor::{
 use crate::models::project::Product;
 use crate::models::trace_metric::{MetricAggregate, MetricType};
 use crate::services::hash_grouping_key;
-use crate::services::trace_metric::{parse_query, MetricFilters, MetricKey, TraceMetricService};
+use crate::services::trace_metric::{MetricFilters, MetricKey, TraceMetricService, parse_query};
 
 pub struct MetricMonitorService;
 
-const COLUMNS: &str =
-    "id, project_id, name, metric_name, metric_type, metric_unit, aggregate, query, \
+const COLUMNS: &str = "id, project_id, name, metric_name, metric_type, metric_unit, aggregate, query, \
      environment, window_minutes, comparison, threshold, status, last_value, \
      last_evaluated_at, created_at, updated_at";
 

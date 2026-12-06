@@ -14,7 +14,7 @@ use mimalloc as _;
 const PURGE_DELAY: c_int = 15;
 const ALLOW_THP: c_int = 43;
 
-extern "C" {
+unsafe extern "C" {
     #[cfg(any(target_os = "linux", test))]
     fn mi_option_get(option: c_int) -> c_long;
     fn mi_option_set_default(option: c_int, value: c_long);

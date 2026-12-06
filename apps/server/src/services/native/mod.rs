@@ -13,14 +13,14 @@ mod function_name;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use symbolic_common::{InstructionInfo, Language, Name};
 use symbolic_debuginfo::{Archive, FileFormat};
 use symbolic_demangle::{Demangle, DemangleOptions};
 use symbolic_symcache::{SymCache, SymCacheConverter};
 use uuid::Uuid;
 
-use crate::services::source_bundle::{get_context_lines, SourceBundle};
+use crate::services::source_bundle::{SourceBundle, get_context_lines};
 
 pub use function_name::{replace_enclosed_string, split_func_tokens, trim_function_name};
 
@@ -197,10 +197,10 @@ pub fn symbolicate_event(event: &mut Value, files: &NativeFiles<'_>) {
 
     let mut referenced = HashSet::new();
     for frame in requests.iter().flatten() {
-        if let Some(addr) = hex(&frame["instruction_addr"]) {
-            if let Some(m) = lookup.get(addr, addr_mode(frame.get("addr_mode"), &lookup)) {
-                referenced.insert(m.index);
-            }
+        if let Some(addr) = hex(&frame["instruction_addr"])
+            && let Some(m) = lookup.get(addr, addr_mode(frame.get("addr_mode"), &lookup))
+        {
+            referenced.insert(m.index);
         }
     }
 
@@ -406,10 +406,10 @@ fn hex_string(addr: u64) -> String {
 /// Sentry's `get_os_from_event`.
 fn os_from_event(event: &Value) -> Option<String> {
     let os = &event["contexts"]["os"];
-    if os["type"] == "os" {
-        if let Some(name) = os["name"].as_str() {
-            return Some(name.to_lowercase());
-        }
+    if os["type"] == "os"
+        && let Some(name) = os["name"].as_str()
+    {
+        return Some(name.to_lowercase());
     }
     event["debug_meta"]["sdk_info"]["sdk_name"]
         .as_str()
@@ -523,15 +523,15 @@ fn merge_frame(frame: &mut Value, symbolicated: &CompleteFrame, platform: &str) 
     let Some(obj) = frame.as_object_mut() else {
         return;
     };
-    if platform != "csharp" {
-        if let Some(function) = symbolicated.function.as_deref().filter(|f| !f.is_empty()) {
-            let raw = trim(function, 256);
-            let trimmed = trim(&trim_function_name(function, platform), 256);
-            if trimmed != raw {
-                obj.insert("raw_function".into(), raw.into());
-            }
-            obj.insert("function".into(), trimmed.into());
+    if platform != "csharp"
+        && let Some(function) = symbolicated.function.as_deref().filter(|f| !f.is_empty())
+    {
+        let raw = trim(function, 256);
+        let trimmed = trim(&trim_function_name(function, platform), 256);
+        if trimmed != raw {
+            obj.insert("raw_function".into(), raw.into());
         }
+        obj.insert("function".into(), trimmed.into());
     }
     if let Some(addr) = symbolicated.instruction_addr {
         obj.insert("instruction_addr".into(), hex_string(addr).into());
@@ -550,10 +550,10 @@ fn merge_frame(frame: &mut Value, symbolicated: &CompleteFrame, platform: &str) 
     if let Some(lineno) = symbolicated.lineno.filter(|&l| l != 0) {
         obj.insert("lineno".into(), lineno.into());
     }
-    if platform != "csharp" {
-        if let Some(package) = symbolicated.package.as_deref().filter(|p| !p.is_empty()) {
-            obj.insert("package".into(), package.into());
-        }
+    if platform != "csharp"
+        && let Some(package) = symbolicated.package.as_deref().filter(|p| !p.is_empty())
+    {
+        obj.insert("package".into(), package.into());
     }
     if !symbolicated.pre_context.is_empty() {
         obj.insert(

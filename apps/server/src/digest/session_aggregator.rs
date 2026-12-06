@@ -8,8 +8,8 @@ use tokio::sync::Mutex;
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::session::{
-    classify, is_valid_environment, is_valid_release, parse_ts, SessionAggregateItem,
-    SessionAggregates, SessionOutcome, SessionStatus, SessionUpdate,
+    SessionAggregateItem, SessionAggregates, SessionOutcome, SessionStatus, SessionUpdate,
+    classify, is_valid_environment, is_valid_release, parse_ts,
 };
 
 const OVERFLOW_RELEASE: &str = "<overflow>";
@@ -470,14 +470,13 @@ pub fn apply_update(
         return;
     };
     // Relay raises an earlier `timestamp` to `started`, then checks it too.
-    if let Some(raw) = update.timestamp.as_deref() {
-        if !clock
+    if let Some(raw) = update.timestamp.as_deref()
+        && !clock
             .correct(raw)
             .is_some_and(|ts| clock.in_window(ts.max(started)))
-        {
-            log::debug!("session update stamped outside the accepted window, dropping");
-            return;
-        }
+    {
+        log::debug!("session update stamped outside the accepted window, dropping");
+        return;
     }
     let bucket = truncate_to_minute(started);
 

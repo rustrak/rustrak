@@ -1,10 +1,10 @@
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 
 use crate::auth::ApiActor;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
-use crate::models::rbac::{Action, Resource};
 use crate::models::CreateAuthToken;
+use crate::models::rbac::{Action, Resource};
 #[cfg(feature = "openapi")]
 use crate::models::{AuthTokenCreatedResponse, AuthTokenResponse};
 use crate::services::AuthTokenService;
@@ -107,13 +107,13 @@ pub async fn create_token(
                 return Err(crate::services::role::beyond_your_own());
             }
         }
-        if let Some(limit) = parent.expires_at {
-            if *body.expires_at.get_or_insert(limit) > limit {
-                return Err(AppError::Validation(
-                    "expires_at cannot be later than the creating token's".to_string(),
-                )
-                .with_field("expires_at", crate::error::FieldErrorCode::Invalid));
-            }
+        if let Some(limit) = parent.expires_at
+            && *body.expires_at.get_or_insert(limit) > limit
+        {
+            return Err(AppError::Validation(
+                "expires_at cannot be later than the creating token's".to_string(),
+            )
+            .with_field("expires_at", crate::error::FieldErrorCode::Invalid));
         }
     }
     let lacking = body

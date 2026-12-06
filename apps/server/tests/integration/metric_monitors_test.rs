@@ -2,15 +2,15 @@
 //! minute over its window. Crossing it opens an issue through the regular
 //! digest, as Sentry's metric monitors do; going back resolves it.
 
-use crate::common::{create_test_token, TestDb};
+use crate::common::{TestDb, create_test_token};
 use actix_web::test;
 use chrono::{DateTime, Duration, Utc};
 use rustrak::db::DbPool;
 use rustrak::digest::processors::{ProcessorCtx, TraceMetricsProcessor};
-use rustrak::models::project::Product;
 use rustrak::models::CreateProject;
+use rustrak::models::project::Product;
 use rustrak::services::ProjectService;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 struct Setup {

@@ -5,7 +5,7 @@ use rmcp::schemars::{self, JsonSchema};
 use rmcp::{tool, tool_router};
 use serde::Deserialize;
 
-use super::{refuse, reply, NoArgs, RustrakMcp};
+use super::{NoArgs, RustrakMcp, refuse, reply};
 use crate::models::storage::{CleanupRequest, RetentionSettings};
 use crate::routes::storage;
 
@@ -77,7 +77,9 @@ impl RustrakMcp {
         Parameters(a): Parameters<ExecuteCleanupArgs>,
     ) -> CallToolResult {
         if a.confirm != Some(true) {
-            return refuse("execute_storage_cleanup is destructive and was not confirmed. Run preview_storage_cleanup first, then call again with confirm=true to proceed.");
+            return refuse(
+                "execute_storage_cleanup is destructive and was not confirmed. Run preview_storage_cleanup first, then call again with confirm=true to proceed.",
+            );
         }
         reply(async {
             storage::execute_cleanup(
@@ -122,7 +124,9 @@ impl RustrakMcp {
         Parameters(a): Parameters<ConfirmArgs>,
     ) -> CallToolResult {
         if a.confirm != Some(true) {
-            return refuse("gc_storage_source_maps is destructive and was not confirmed. Run preview_storage_source_maps_gc first, then call again with confirm=true to proceed.");
+            return refuse(
+                "gc_storage_source_maps is destructive and was not confirmed. Run preview_storage_source_maps_gc first, then call again with confirm=true to proceed.",
+            );
         }
         reply(async {
             storage::gc_source_maps(
@@ -168,7 +172,9 @@ impl RustrakMcp {
     )]
     async fn run_retention(&self, Parameters(a): Parameters<ConfirmArgs>) -> CallToolResult {
         if a.confirm != Some(true) {
-            return refuse("run_retention is destructive and was not confirmed. Run preview_retention, show the user what goes, then call again with confirm=true to proceed.");
+            return refuse(
+                "run_retention is destructive and was not confirmed. Run preview_retention, show the user what goes, then call again with confirm=true to proceed.",
+            );
         }
         reply(async {
             storage::run_retention(
@@ -192,7 +198,9 @@ impl RustrakMcp {
     ) -> CallToolResult {
         let deletes = a.settings.deletes_anything();
         if deletes && a.confirm != Some(true) {
-            return refuse("update_retention with a retention window schedules permanent deletion and was not confirmed. Run preview_retention, show the user what goes, then call again with confirm=true to proceed.");
+            return refuse(
+                "update_retention with a retention window schedules permanent deletion and was not confirmed. Run preview_retention, show the user what goes, then call again with confirm=true to proceed.",
+            );
         }
         reply(async {
             storage::update_retention(

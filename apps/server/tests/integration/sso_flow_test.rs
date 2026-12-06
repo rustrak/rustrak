@@ -5,7 +5,7 @@
 use crate::common::TestDb;
 use actix_web::cookie::Cookie;
 use actix_web::dev::{Service, ServiceResponse};
-use actix_web::{test, web, App, HttpRequest, HttpResponse, HttpServer};
+use actix_web::{App, HttpRequest, HttpResponse, HttpServer, test, web};
 use base64::Engine;
 use openidconnect::core::{
     CoreEdDsaPrivateSigningKey, CoreGenderClaim, CoreJsonWebKeySet,
@@ -368,7 +368,8 @@ async fn db_with_owner() -> TestDb {
 async fn rustrak_app(
     pool: &rustrak::db::DbPool,
     oidc: Option<OidcService>,
-) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> {
+) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> + use<>
+{
     let mut state = crate::common::state(pool, crate::common::config()).await;
     // What a settled discovery leaves behind: the settings the service was
     // discovered with, plus the provider. Tests of the retry path build the
@@ -889,8 +890,8 @@ async fn test_sso_asks_the_owner_of_an_existing_account_for_its_password() {
 
 #[actix_web::test]
 async fn test_sso_link_asks_for_the_second_factor_of_an_account_that_has_one() {
-    use rustrak::services::two_factor::{base32_decode, generate_secret, hotp, step_at};
     use rustrak::services::TwoFactorService;
+    use rustrak::services::two_factor::{base32_decode, generate_secret, hotp, step_at};
 
     let db = TestDb::new().await;
     let existing = create_password_account(&db.pool, "owner@example.com").await;
@@ -1044,9 +1045,11 @@ async fn test_an_sso_login_asks_for_the_code_of_an_account_with_two_factor() {
     )
     .await;
     assert_eq!(resp.status(), 200);
-    assert!(current_user(&app, session_cookie(&resp).unwrap())
-        .await
-        .is_some());
+    assert!(
+        current_user(&app, session_cookie(&resp).unwrap())
+            .await
+            .is_some()
+    );
 
     // A client that does not want HTML gets the same answer as a password login.
     let login = start_login(&app).await;

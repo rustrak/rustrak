@@ -7,9 +7,9 @@ use sqlx::{QueryBuilder, Row};
 use uuid::Uuid;
 
 use crate::config::NPlusOneConfig;
+use crate::db::DbPool;
 use crate::db::dialect::{epoch, in_list, json_list, like_pattern, push_in_list, since_utc};
 use crate::db::payload::Stored;
-use crate::db::DbPool;
 use crate::digest::performance::grouping_key;
 use crate::error::{AppError, AppResult};
 use crate::models::{
@@ -349,7 +349,7 @@ impl TransactionService {
         root: &str,
         data: &mut serde_json::Value,
     ) -> AppResult<()> {
-        use serde_json::{json, Value};
+        use serde_json::{Value, json};
         let rows = sqlx::query(concat!(
             "SELECT id, span_id, ",
             crate::span_hex_id!("parent_span_id"),
@@ -430,10 +430,9 @@ impl TransactionService {
             if let Some(trace) = data
                 .pointer_mut("/contexts/trace")
                 .filter(|t| t.is_object())
+                && trace.get("data").is_none()
             {
-                if trace.get("data").is_none() {
-                    trace["data"] = attributes.clone();
-                }
+                trace["data"] = attributes.clone();
             }
         }
         spans.truncate(SEGMENT_SPANS as usize);
@@ -1255,7 +1254,9 @@ impl StatsSort {
             Self::TimeSpent => "SUM(duration_ms)",
             Self::Count => "COUNT(*)",
             Self::Avg => "AVG(duration_ms)",
-            Self::FailureRate => "SUM(CASE WHEN status IS NOT NULL AND status NOT IN ('ok', 'cancelled', 'unknown') THEN 1 ELSE 0 END) * 1.0 / COUNT(*)",
+            Self::FailureRate => {
+                "SUM(CASE WHEN status IS NOT NULL AND status NOT IN ('ok', 'cancelled', 'unknown') THEN 1 ELSE 0 END) * 1.0 / COUNT(*)"
+            }
         }
     }
 }

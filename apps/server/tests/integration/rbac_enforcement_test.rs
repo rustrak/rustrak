@@ -61,10 +61,10 @@ async fn project(pool: &DbPool, name: &str) -> i32 {
 async fn status<S>(app: &S, method: &str, uri: &str, token: &str) -> u16
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let req = match method {
         "GET" => test::TestRequest::get(),

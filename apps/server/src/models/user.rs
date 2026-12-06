@@ -233,9 +233,10 @@ mod tests {
         // Produced with argon2 0.5.3 for "correct horse battery staple".
         let legacy = "$argon2id$v=19$m=19456,t=2,p=1$a3PYmB2M+IrrehO7MdwvLA$ctbNYOFfMLfV8AS53fAY+IiSE6FSVQ8f6f20o5C5pH4";
         let user = user_with_hash(legacy);
-        assert!(user
-            .verify_password("correct horse battery staple")
-            .unwrap());
+        assert!(
+            user.verify_password("correct horse battery staple")
+                .unwrap()
+        );
         assert!(!user.verify_password("wrong").unwrap());
     }
 

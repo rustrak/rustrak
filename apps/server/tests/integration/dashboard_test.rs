@@ -11,7 +11,7 @@
 //! text/html` and every client parses it as a bug in itself).
 
 use actix_web::http::Method;
-use actix_web::{test, App};
+use actix_web::{App, test};
 use rustrak::config::DashboardConfig;
 use rustrak::routes::dashboard::Dashboard;
 use serde_json::Value;

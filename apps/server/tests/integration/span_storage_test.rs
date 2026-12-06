@@ -9,7 +9,7 @@ use crate::common::{
 use actix_web::test;
 use chrono::Utc;
 use rustrak::digest::processors::{ProcessorCtx, TransactionProcessor};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 const TRACE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -646,10 +646,12 @@ async fn with_agents_off_the_rebuilt_spans_leave_the_ai_ones_out() {
         format!("/api/projects/{}/transactions/{txn_id}", project.id),
     )
     .await;
-    assert!(stored_json(&pool, "transactions", txn_id)
-        .await
-        .get("spans")
-        .is_none());
+    assert!(
+        stored_json(&pool, "transactions", txn_id)
+            .await
+            .get("spans")
+            .is_none()
+    );
     assert_eq!(body["data"], without_ai_spans(&payload));
 }
 

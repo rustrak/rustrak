@@ -5,7 +5,7 @@ use rmcp::{tool, tool_router};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use super::{reply, RustrakMcp};
+use super::{RustrakMcp, reply};
 use crate::routes::traces;
 
 /// A project and one of its traces.

@@ -1,11 +1,11 @@
 use slug::slugify;
 
-use crate::db::dialect::like_pattern;
 use crate::db::DbPool;
+use crate::db::dialect::like_pattern;
 use crate::error::{AppError, AppResult, FieldErrorCode};
 use crate::models::{
-    CreateProject, Product, Project, QuotaWindows, UpdateProject, MAX_RESOLVE_AGE_HOURS,
-    SELECTABLE_PLATFORMS, VALID_PLATFORMS,
+    CreateProject, MAX_RESOLVE_AGE_HOURS, Product, Project, QuotaWindows, SELECTABLE_PLATFORMS,
+    UpdateProject, VALID_PLATFORMS,
 };
 use crate::pagination::{ProjectSort, SortOrder};
 
@@ -584,31 +584,31 @@ impl ProjectService {
         .fetch_one(pool)
         .await
         .map_err(|e| {
-            if let sqlx::Error::Database(ref db_err) = e {
-                if db_err.is_unique_violation() {
-                    // The availability check above is TOCTOU-racy: a concurrent
-                    // update can take the slug between the SELECT and this
-                    // UPDATE. Without this arm a slug-only update loses the
-                    // race as a 500 instead of a 409. Both dialects name the
-                    // column in the message (Postgres `projects_slug_key`,
-                    // SQLite `projects.slug`), which is what distinguishes it
-                    // from the name constraint.
-                    if db_err.message().contains("slug") {
-                        if let Some(ref slug) = slug {
-                            return AppError::Conflict(format!(
-                                "Project with slug '{}' already exists",
-                                slug
-                            ))
-                            .with_field("slug", FieldErrorCode::AlreadyExists);
-                        }
-                    }
-                    if let Some(name) = name {
-                        return AppError::Conflict(format!(
-                            "Project with name '{}' already exists",
-                            name
-                        ))
-                        .with_field("name", FieldErrorCode::AlreadyExists);
-                    }
+            if let sqlx::Error::Database(ref db_err) = e
+                && db_err.is_unique_violation()
+            {
+                // The availability check above is TOCTOU-racy: a concurrent
+                // update can take the slug between the SELECT and this
+                // UPDATE. Without this arm a slug-only update loses the
+                // race as a 500 instead of a 409. Both dialects name the
+                // column in the message (Postgres `projects_slug_key`,
+                // SQLite `projects.slug`), which is what distinguishes it
+                // from the name constraint.
+                if db_err.message().contains("slug")
+                    && let Some(ref slug) = slug
+                {
+                    return AppError::Conflict(format!(
+                        "Project with slug '{}' already exists",
+                        slug
+                    ))
+                    .with_field("slug", FieldErrorCode::AlreadyExists);
+                }
+                if let Some(name) = name {
+                    return AppError::Conflict(format!(
+                        "Project with name '{}' already exists",
+                        name
+                    ))
+                    .with_field("name", FieldErrorCode::AlreadyExists);
                 }
             }
             AppError::Database(e)
@@ -834,14 +834,14 @@ impl ProjectService {
                     .with_field("name", FieldErrorCode::AlreadyExists));
                 }
                 insert(&new_slug).await.map_err(|e| {
-                    if let sqlx::Error::Database(ref db_err) = e {
-                        if db_err.is_unique_violation() {
-                            return AppError::Conflict(format!(
-                                "Project with name '{}' already exists",
-                                name
-                            ))
-                            .with_field("name", FieldErrorCode::AlreadyExists);
-                        }
+                    if let sqlx::Error::Database(ref db_err) = e
+                        && db_err.is_unique_violation()
+                    {
+                        return AppError::Conflict(format!(
+                            "Project with name '{}' already exists",
+                            name
+                        ))
+                        .with_field("name", FieldErrorCode::AlreadyExists);
                     }
                     AppError::Database(e)
                 })

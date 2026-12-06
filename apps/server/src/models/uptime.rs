@@ -214,7 +214,7 @@ impl UptimeConfigInput {
             None if existing.is_some_and(|c| !c.headers.is_empty()) => {
                 return Err(invalid(
                     "the URL moved to another origin: send the headers again",
-                ))
+                ));
             }
             None => Vec::new(),
         };

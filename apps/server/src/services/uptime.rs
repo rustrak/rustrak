@@ -8,9 +8,9 @@ use futures_util::StreamExt;
 use sqlx::types::Json;
 use uuid::Uuid;
 
-use crate::db::{begin_write, Db, DbPool};
+use crate::db::{Db, DbPool, begin_write};
 use crate::error::{AppError, AppResult, FieldErrorCode};
-use crate::models::monitor::{validate_monitor_name, MAX_ENVIRONMENT_LENGTH};
+use crate::models::monitor::{MAX_ENVIRONMENT_LENGTH, validate_monitor_name};
 use crate::models::uptime::{
     Assertion, CreateUptimeMonitor, UpdateUptimeMonitor, UptimeCheckResponse, UptimeConfig,
     UptimeFailure, UptimeMonitorResponse, UptimeMonitorStatus, UptimeStatus,

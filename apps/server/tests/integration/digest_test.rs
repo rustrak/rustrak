@@ -2,9 +2,9 @@
 //!
 //! Tests the complete event digest workflow: ingest -> grouping -> issue creation.
 
+use crate::common::TestDb;
 use crate::common::create_test_project;
 use crate::common::process_error_event;
-use crate::common::TestDb;
 use chrono::Utc;
 use rustrak::config::RateLimitConfig;
 use rustrak::ingest::EventMetadata;
@@ -2542,10 +2542,12 @@ async fn test_bulk_status_change_records_activity() {
     assert_eq!(activity.len(), 1);
     assert_eq!(activity[0].activity_type, "set_resolved_in_release");
     assert_eq!(activity[0].data, r#"{"version":""}"#);
-    assert!(IssueSocialService::list_activity(&db.pool, theirs.id)
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        IssueSocialService::list_activity(&db.pool, theirs.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[actix_web::test]
@@ -3306,15 +3308,19 @@ async fn test_seen_tracking_resets_on_new_event() {
     ingest_error_event(&db.pool, project.id, temp_dir.path(), &cfg, &e1).await;
     let issue_id = only_issue_id(&db.pool, project.id).await;
 
-    assert!(!IssueSocialService::has_seen(&db.pool, issue_id, user_id)
-        .await
-        .unwrap());
+    assert!(
+        !IssueSocialService::has_seen(&db.pool, issue_id, user_id)
+            .await
+            .unwrap()
+    );
     IssueSocialService::mark_seen(&db.pool, issue_id, user_id)
         .await
         .unwrap();
-    assert!(IssueSocialService::has_seen(&db.pool, issue_id, user_id)
-        .await
-        .unwrap());
+    assert!(
+        IssueSocialService::has_seen(&db.pool, issue_id, user_id)
+            .await
+            .unwrap()
+    );
 
     // A new event bumps last_seen → no longer "seen".
     let e2 = Uuid::new_v4().to_string().replace("-", "");
@@ -3329,9 +3335,11 @@ async fn test_seen_tracking_resets_on_new_event() {
         later,
     )
     .await;
-    assert!(!IssueSocialService::has_seen(&db.pool, issue_id, user_id)
-        .await
-        .unwrap());
+    assert!(
+        !IssueSocialService::has_seen(&db.pool, issue_id, user_id)
+            .await
+            .unwrap()
+    );
 }
 
 #[actix_web::test]
@@ -3455,10 +3463,12 @@ async fn test_issue_stats_buckets_each_event_once() {
     expected[0] = 1;
     assert_eq!(counts, expected);
     let start = series[0].0;
-    assert!(series
-        .iter()
-        .enumerate()
-        .all(|(i, (t, _))| *t == start + i as i64 * 3600));
+    assert!(
+        series
+            .iter()
+            .enumerate()
+            .all(|(i, (t, _))| *t == start + i as i64 * 3600)
+    );
 }
 
 /// The tag and user aggregates read only `tags` and `user`, whatever else an

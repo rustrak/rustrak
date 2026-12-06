@@ -8,7 +8,7 @@
 //! skip it.
 
 use actix_session::Session;
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -17,8 +17,8 @@ use crate::auth::{self, ApiActor, AuthenticatedUser};
 use crate::config::Config;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult, FieldErrorCode};
-use crate::models::rbac::{Action, Resource};
 use crate::models::User;
+use crate::models::rbac::{Action, Resource};
 use crate::services::security_email::{self, SecurityNotice};
 use crate::services::two_factor::{self, TwoFactorService};
 use crate::services::{LoginLimiter, TwoFactorLimiter, UsersService};

@@ -7,9 +7,9 @@ use actix_web::test;
 use chrono::Utc;
 use rustrak::models::UserRole;
 use rustrak::services::two_factor::{base32_decode, hotp, step_at};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::common::{login, seed_user, token_for, TestDb};
+use crate::common::{TestDb, login, seed_user, token_for};
 
 trait App: Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> {}
 impl<S> App for S where
@@ -78,10 +78,12 @@ async fn enable(app: &impl App, cookie: &mut Cookie<'static>) -> (String, Vec<St
     *cookie = next_cookie(&resp, Some(cookie)).unwrap();
     let body: Value = test::read_body_json(resp).await;
     let secret = body["secret"].as_str().unwrap().to_string();
-    assert!(body["otpauth_uri"]
-        .as_str()
-        .unwrap()
-        .starts_with("otpauth://totp/Rustrak:"));
+    assert!(
+        body["otpauth_uri"]
+            .as_str()
+            .unwrap()
+            .starts_with("otpauth://totp/Rustrak:")
+    );
 
     let step = now_step();
     let resp = post(

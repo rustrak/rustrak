@@ -6,7 +6,7 @@ use rmcp::{tool, tool_router};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::{done, reply, InProject, ProjectArgs, RustrakMcp};
+use super::{InProject, ProjectArgs, RustrakMcp, done, reply};
 use crate::models::uptime::{CreateUptimeMonitor, UpdateUptimeMonitor};
 use crate::routes::uptime;
 

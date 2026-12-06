@@ -32,7 +32,7 @@ use crate::digest::processors::Processors;
 use crate::ingest::EventMetadata;
 use crate::services::n_plus_one::{self, Problem, Trace};
 use chrono::{DateTime, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -147,8 +147,11 @@ impl PerformanceIssues {
         let receiver = Arc::clone(&processors.performance.receiver);
         let mut receiver = receiver.lock().await;
         while let Some(detection) = receiver.recv().await {
+            // Counts the transaction as finished when dropped, even by a panic.
             #[cfg(feature = "test-seams")]
-            let _done = Done(Arc::clone(&processors.performance.pending));
+            let _done = std::mem::DropGuard::new(&processors.performance.pending, |pending| {
+                pending.fetch_sub(1, Ordering::SeqCst);
+            });
             if let Err(e) = Self::handle(&processors, &pool, detection).await {
                 log::warn!("N+1 detection failed for a transaction: {e:?}");
             }
@@ -260,22 +263,11 @@ impl PerformanceIssues {
         let hour = now.timestamp() / 3600;
         let mut stored = self.stored.lock().unwrap_or_else(|e| e.into_inner());
         let (current, counts) = &mut *stored;
-        if *current == hour {
-            if let Some(count) = counts.get_mut(&(project_id, key_hash.to_string())) {
-                *count = count.saturating_sub(1);
-            }
+        if *current == hour
+            && let Some(count) = counts.get_mut(&(project_id, key_hash.to_string()))
+        {
+            *count = count.saturating_sub(1);
         }
-    }
-}
-
-/// Counts a submitted transaction as finished when dropped, even by a panic.
-#[cfg(feature = "test-seams")]
-struct Done(Arc<std::sync::atomic::AtomicUsize>);
-
-#[cfg(feature = "test-seams")]
-impl Drop for Done {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 

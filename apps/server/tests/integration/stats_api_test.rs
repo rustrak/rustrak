@@ -10,10 +10,10 @@
 
 use crate::common::create_test_project;
 use rustrak::db::DbPool;
+use rustrak::services::ReleaseService;
 use rustrak::services::release::SummaryFilter;
 use rustrak::services::scope::Scope;
 use rustrak::services::stats::StatsService;
-use rustrak::services::ReleaseService;
 use uuid::Uuid;
 
 use crate::common::TestDb;
@@ -811,13 +811,13 @@ async fn place_in_environment(pool: &DbPool, project_id: i32, issue_id: Uuid, en
         "INSERT INTO issue_environments (issue_id, project_id, environment, first_seen, last_seen) \
          VALUES ($1, $2, $3, $4, $4)",
     )
-        .bind(issue_id)
-        .bind(project_id)
-        .bind(environment)
-        .bind(chrono::Utc::now())
-        .execute(pool)
-        .await
-        .expect("seed issue environment failed");
+    .bind(issue_id)
+    .bind(project_id)
+    .bind(environment)
+    .bind(chrono::Utc::now())
+    .execute(pool)
+    .await
+    .expect("seed issue environment failed");
 }
 
 #[actix_web::test]

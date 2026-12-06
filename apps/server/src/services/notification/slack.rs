@@ -11,7 +11,7 @@
 use async_trait::async_trait;
 use serde_json::json;
 
-use super::{deliver, NotificationDispatcher, NotificationResult};
+use super::{NotificationDispatcher, NotificationResult, deliver};
 use crate::error::{AppError, AppResult};
 use crate::models::{
     AlertIntegration, AlertPayload, SlackBotTokenConfig, SlackConfig, SlackRoutingOverride,
@@ -193,7 +193,7 @@ impl SlackNotifier {
         .await
         {
             Ok((status, _)) if (200..=299).contains(&status) => {
-                return NotificationResult::success(Some(status))
+                return NotificationResult::success(Some(status));
             }
             Ok(answer) => answer,
             Err(failure) => return failure,
@@ -248,7 +248,7 @@ impl SlackNotifier {
                 return NotificationResult::failure(
                     format!("Failed to parse Slack API response: {}", e),
                     Some(http_status),
-                )
+                );
             }
         };
         if json_body["ok"].as_bool() == Some(true) {
@@ -284,7 +284,7 @@ impl NotificationDispatcher for SlackNotifier {
                 return NotificationResult::failure(
                     format!("Invalid Slack credentials: {}", e),
                     None,
-                )
+                );
             }
         };
 
@@ -433,10 +433,12 @@ mod tests {
         let mut payload = create_test_payload();
         payload.issue.level = None;
         let message = SlackNotifier::format_webhook_message(&payload);
-        assert!(message["text"]
-            .as_str()
-            .unwrap()
-            .ends_with("(TEST-1, 5 events) <https://example.com/issues/abc-123>"));
+        assert!(
+            message["text"]
+                .as_str()
+                .unwrap()
+                .ends_with("(TEST-1, 5 events) <https://example.com/issues/abc-123>")
+        );
     }
 
     #[test]

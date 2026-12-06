@@ -10,7 +10,7 @@ use rustrak::db::DbPool;
 use rustrak::error::{AppError, AppResult};
 use rustrak::models::schedule::Schedule;
 use rustrak::scheduler::engine::{JobContext, JobRunStatus, Misfire, ScheduledJob, Scheduler};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
 fn at(s: &str) -> DateTime<Utc> {

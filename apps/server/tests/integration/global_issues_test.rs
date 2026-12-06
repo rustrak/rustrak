@@ -2,14 +2,14 @@
 //! may read issues on, narrowed by `?project=`, as Sentry's organization
 //! issues endpoint.
 
+use crate::common::{TestDb, token_for};
 use crate::common::{create_test_project, create_test_token, grant_project_role, seed_user};
-use crate::common::{token_for, TestDb};
 use actix_web::test;
 use chrono::Utc;
 use rustrak::db::DbPool;
 use rustrak::models::{Issue, UserRole};
-use rustrak::services::grouping::DenormalizedFields;
 use rustrak::services::IssueService;
+use rustrak::services::grouping::DenormalizedFields;
 use serde_json::Value;
 
 async fn seed_issue(pool: &DbPool, project_id: i32, calc_type: &str) -> Issue {

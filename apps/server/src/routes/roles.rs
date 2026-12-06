@@ -3,16 +3,16 @@
 //! Nobody can write a permission into a role, or hand a role out, beyond what
 //! they hold themselves; and nobody edits their own assignments.
 
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::ApiActor;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult, FieldErrorCode};
-use crate::models::rbac::{Action, Resource, Scope};
 #[cfg(feature = "openapi")]
 use crate::models::Role;
-use crate::models::{grants_of, Permission, PersonalAccess, PluginGrant, RoleAssignment};
+use crate::models::rbac::{Action, Resource, Scope};
+use crate::models::{Permission, PersonalAccess, PluginGrant, RoleAssignment, grants_of};
 use crate::plugins::host::PluginHost;
 use crate::services::role::{beyond_your_own, check_supported};
 use crate::services::{RoleService, UsersService};

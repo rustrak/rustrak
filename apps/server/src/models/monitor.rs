@@ -7,7 +7,7 @@
 //! instant here as it would in Sentry.
 
 use crate::error::{AppError, AppResult, FieldErrorCode};
-use crate::models::schedule::{parse_timezone, truncate_to_minute, Schedule};
+use crate::models::schedule::{Schedule, parse_timezone, truncate_to_minute};
 use chrono::{DateTime, Duration, Utc};
 use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};

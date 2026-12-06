@@ -9,24 +9,24 @@
 use std::convert::Infallible;
 use std::sync::Arc;
 
-use actix_web::http::header::{HeaderName, HeaderValue, AUTHORIZATION, HOST, WWW_AUTHENTICATE};
 use actix_web::http::StatusCode;
-use actix_web::{web, HttpRequest, HttpResponse};
+use actix_web::http::header::{AUTHORIZATION, HOST, HeaderName, HeaderValue, WWW_AUTHENTICATE};
+use actix_web::{HttpRequest, HttpResponse, web};
 use futures_util::StreamExt;
 use http_body_util::{BodyStream, Full};
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use serde::{Deserialize, Serialize};
 
-use crate::auth::extractors::api_token;
 use crate::auth::ApiActor;
+use crate::auth::extractors::api_token;
 use crate::config::Config;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::mcp::RustrakMcp;
 use crate::models::rbac::{Action, Resource};
 use crate::routes::oauth;
-use crate::services::oauth::{OAuthService, ACCESS_PREFIX};
+use crate::services::oauth::{ACCESS_PREFIX, OAuthService};
 
 /// Turns `/mcp` on or off: the body of `PUT /api/settings/mcp`.
 #[derive(Debug, Deserialize)]

@@ -4,8 +4,8 @@
 use chrono::Utc;
 use rustrak::digest::processors::{ProcessorCtx, SpanProcessor};
 use rustrak::models::CreateProject;
-use rustrak::services::span::{SpanFilters, SpanService};
 use rustrak::services::ProjectService;
+use rustrak::services::span::{SpanFilters, SpanService};
 use serde_json::json;
 use uuid::Uuid;
 

@@ -924,7 +924,7 @@ impl SecurityConfig {
         }
         let session_key = match &secret {
             Some(secret) if secret.len() < Self::MIN_SECRET_LEN => {
-                return Err(ConfigError::SessionSecretTooShort { len: secret.len() })
+                return Err(ConfigError::SessionSecretTooShort { len: secret.len() });
             }
             Some(secret) => Key::from(secret.as_bytes()),
             None => Key::generate(),

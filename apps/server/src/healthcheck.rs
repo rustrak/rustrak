@@ -96,9 +96,11 @@ mod tests {
         assert_eq!(targets("10.0.0.5", 9000), addr("10.0.0.5:9000"));
         let localhost = targets("localhost", 8080);
         assert!(!localhost.is_empty());
-        assert!(localhost
-            .iter()
-            .all(|a| a.port() == 8080 && a.ip().is_loopback()));
+        assert!(
+            localhost
+                .iter()
+                .all(|a| a.port() == 8080 && a.ip().is_loopback())
+        );
     }
 
     fn closed_port() -> SocketAddr {

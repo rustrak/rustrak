@@ -13,8 +13,8 @@ use std::sync::LazyLock;
 
 use proguard::{ProguardCache, ProguardMapping};
 
-use crate::services::source_bundle::{get_context_lines, SourceBundle};
-use serde_json::{json, Value};
+use crate::services::source_bundle::{SourceBundle, get_context_lines};
+use serde_json::{Value, json};
 
 /// `source_file_metadata.file_type` of an uploaded ProGuard mapping, as uploaded.
 pub const PROGUARD_FILE_TYPE: &str = "proguard";
@@ -751,10 +751,11 @@ fn map_stacktrace(
                 }
             }
             for mapped in frames.iter_mut() {
-                if let Some(package) = release_package {
-                    if mapped.module.starts_with(package) && mapped.in_app.is_none() {
-                        mapped.in_app = Some(true);
-                    }
+                if let Some(package) = release_package
+                    && mapped.module.starts_with(package)
+                    && mapped.in_app.is_none()
+                {
+                    mapped.in_app = Some(true);
                 }
             }
         }

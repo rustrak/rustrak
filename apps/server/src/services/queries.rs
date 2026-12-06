@@ -7,11 +7,11 @@ use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Row};
 use uuid::Uuid;
 
-use crate::db::dialect::{in_list, json_list, like_pattern, since_utc};
 use crate::db::DbPool;
+use crate::db::dialect::{in_list, json_list, like_pattern, since_utc};
 use crate::error::AppResult;
 use crate::models::{QueryCall, QueryDetailResponse, QueryStatsResponse, QueryTransaction};
-use crate::services::transaction::{percentile_cont, segment_root_id, series, Sample};
+use crate::services::transaction::{Sample, percentile_cont, segment_root_id, series};
 
 /// How many endpoints and slowest calls a query's page lists.
 const LISTED: i64 = 10;

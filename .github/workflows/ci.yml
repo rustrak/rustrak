@@ -46,9 +46,6 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # Incremental compilation trades a slower first build for faster rebuilds of
-  # the same tree. CI never rebuilds the same tree.
-  CARGO_INCREMENTAL: "0"
   # Full debug info is what makes a test build slow to write and to link, and
   # nothing here runs a debugger. Line tables keep file and line in a panic's
   # backtrace, which is the one thing a failing test needs.

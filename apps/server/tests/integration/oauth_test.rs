@@ -17,7 +17,7 @@ use rustrak::error::{AppError, AppResult};
 use rustrak::models::{CreateAuthToken, CreateProject, CreateUserRequest, UserRole};
 use rustrak::services::oauth::{ClientMetadata, ClientMetadataSource};
 use rustrak::services::{AuthTokenService, ProjectService, UsersService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::Digest;
 
 use crate::common::TestDb;
@@ -93,14 +93,14 @@ fn challenge(verifier: &str) -> String {
 
 async fn app(
     pool: &DbPool,
-) -> impl Service<Request, Response = ServiceResponse, Error = actix_web::Error> {
+) -> impl Service<Request, Response = ServiceResponse, Error = actix_web::Error> + use<> {
     app_with(pool, Some(ISSUER)).await
 }
 
 async fn app_with(
     pool: &DbPool,
     public_url: Option<&str>,
-) -> impl Service<Request, Response = ServiceResponse, Error = actix_web::Error> {
+) -> impl Service<Request, Response = ServiceResponse, Error = actix_web::Error> + use<> {
     app_configured(
         pool,
         Config {
@@ -114,7 +114,7 @@ async fn app_with(
 async fn app_configured(
     pool: &DbPool,
     config: Config,
-) -> impl Service<Request, Response = ServiceResponse, Error = actix_web::Error> {
+) -> impl Service<Request, Response = ServiceResponse, Error = actix_web::Error> + use<> {
     let mut state = crate::common::state(pool, config).await;
     state.client_metadata = web::Data::new(Arc::new(FakeClients) as Arc<dyn ClientMetadataSource>);
     crate::common::app_with(&state).await

@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
-use actix_web::{http::header, web, HttpResponse};
+use actix_web::{HttpResponse, http::header, web};
 
 use crate::db::DbPool;
 use crate::digest::processors::Processors;
-use crate::telemetry::metrics::Spool;
 use crate::telemetry::Counters;
+use crate::telemetry::metrics::Spool;
 
 /// How long a database size reading is reused.
 const DB_SIZE_TTL: Duration = Duration::from_secs(15);

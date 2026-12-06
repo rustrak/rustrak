@@ -698,12 +698,12 @@ fn repeats(walk: &Walk, config: &NPlusOneConfig) -> Vec<Problem> {
         store(source, &run, &mut found);
         run.clear();
         // The last repeat may be the source of a new run.
-        if let Some(previous) = previous.filter(|p| is_parent(&parents, p.span)) {
-            if continues(previous, &run) {
-                source = Some(previous);
-                run.push(step);
-                continue;
-            }
+        if let Some(previous) = previous.filter(|p| is_parent(&parents, p.span))
+            && continues(previous, &run)
+        {
+            source = Some(previous);
+            run.push(step);
+            continue;
         }
         source = is_parent(&parents, span).then_some(step);
     }
@@ -774,10 +774,10 @@ fn cycles(walk: &Walk, config: &NPlusOneConfig) -> Vec<Problem> {
             None => remember(&mut recent, step),
         }
     }
-    if let Some((pattern, spans, _)) = &following {
-        if let Some(problem) = cycle_problem(walk, config, pattern, spans) {
-            found.push(problem);
-        }
+    if let Some((pattern, spans, _)) = &following
+        && let Some(problem) = cycle_problem(walk, config, pattern, spans)
+    {
+        found.push(problem);
     }
     found
 }

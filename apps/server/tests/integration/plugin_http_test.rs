@@ -6,7 +6,7 @@ use actix_web::http::StatusCode;
 use actix_web::test;
 use rustrak::plugins::host::Source;
 
-use crate::common::{self, plugins::hello_rtp, TestDb};
+use crate::common::{self, TestDb, plugins::hello_rtp};
 
 async fn body(resp: actix_web::dev::ServiceResponse) -> String {
     String::from_utf8(test::read_body(resp).await.to_vec()).unwrap()

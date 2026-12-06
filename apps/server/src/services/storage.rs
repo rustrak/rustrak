@@ -13,9 +13,9 @@ use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::storage::validate_retention;
 use crate::models::{
-    CleanupCounts, CleanupFilter, CleanupKind, CleanupState, CleanupStatus, KindAge, ProjectAge,
-    ProjectStorage, RetentionSettings, SourceMapGcResult, SourceMapStorage, StorageAge,
-    StorageSummary, AGE_BUCKET_DAYS,
+    AGE_BUCKET_DAYS, CleanupCounts, CleanupFilter, CleanupKind, CleanupState, CleanupStatus,
+    KindAge, ProjectAge, ProjectStorage, RetentionSettings, SourceMapGcResult, SourceMapStorage,
+    StorageAge, StorageSummary,
 };
 use crate::services::sourcemap_store::SourceMapStore;
 
@@ -303,15 +303,13 @@ impl CleanupJob {
                         if tokio::time::timeout(REFRESH_WAIT, self.reading.lock())
                             .await
                             .is_ok()
-                        {
-                            if let Some((_, fresh)) = self
+                            && let Some((_, fresh)) = self
                                 .snapshot
                                 .lock()
                                 .unwrap_or_else(PoisonError::into_inner)
                                 .clone()
-                            {
-                                return Ok(fresh);
-                            }
+                        {
+                            return Ok(fresh);
                         }
                         return Ok(snapshot);
                     };
@@ -357,10 +355,9 @@ impl CleanupJob {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
+                && !cleaned_since(*read_at, &lock(&status))
             {
-                if !cleaned_since(*read_at, &lock(&status)) {
-                    return Ok(Arc::clone(snapshot));
-                }
+                return Ok(Arc::clone(snapshot));
             }
             let read_at = Utc::now();
             let snapshot = Arc::new(StorageService::snapshot(&pool).await?);

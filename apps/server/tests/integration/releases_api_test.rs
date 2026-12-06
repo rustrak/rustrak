@@ -9,9 +9,9 @@ use crate::common::TestDb;
 use crate::common::{create_test_project, create_test_token};
 use actix_web::test;
 use chrono::Utc;
-use rustrak::services::grouping::DenormalizedFields;
 use rustrak::services::IssueService;
-use serde_json::{json, Value};
+use rustrak::services::grouping::DenormalizedFields;
+use serde_json::{Value, json};
 
 async fn create_test_issue(
     pool: &rustrak::db::DbPool,
@@ -80,10 +80,12 @@ async fn test_new_issues_for_release_returns_matching_issues() {
     let body: Value = test::read_body_json(resp).await;
     let issues = body.as_array().unwrap();
     assert_eq!(issues.len(), 1);
-    assert!(issues[0]["title"]
-        .as_str()
-        .unwrap()
-        .contains("In this release"));
+    assert!(
+        issues[0]["title"]
+            .as_str()
+            .unwrap()
+            .contains("In this release")
+    );
 }
 
 #[actix_web::test]

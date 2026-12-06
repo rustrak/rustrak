@@ -1,9 +1,9 @@
 //! The reader's own sidebar: which projects it shows, and in what order.
 
-use crate::common::{create_test_token, seed_user, token_for, TestDb};
+use crate::common::{TestDb, create_test_token, seed_user, token_for};
 use actix_web::test;
 use rustrak::models::UserRole;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 async fn call(db: &TestDb, token: &str, body: Option<Value>) -> (u16, Value) {
     let app = crate::common::app(&db.pool).await;

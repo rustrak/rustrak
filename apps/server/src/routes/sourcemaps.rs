@@ -1,5 +1,5 @@
 use actix_multipart::Multipart;
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
 use sha1::Digest as _;
@@ -12,9 +12,9 @@ use crate::error::{AppError, AppResult};
 use crate::models::rbac::{Action, Resource};
 #[cfg(feature = "openapi")]
 use crate::models::source_file::AssembleResponse;
-use crate::models::source_file::{SourceMapFile, DIF_JOB_KIND};
-use crate::services::sourcemap::{enqueue_assembly, not_found, store_chunks, NewJob};
+use crate::models::source_file::{DIF_JOB_KIND, SourceMapFile};
 use crate::services::ProjectService;
+use crate::services::sourcemap::{NewJob, enqueue_assembly, not_found, store_chunks};
 use crate::workers::sourcemap_assembly::AssemblyQueue;
 
 /// Multipart chunk upload.
@@ -351,12 +351,12 @@ pub async fn dif_assemble(
                 "'{checksum}' and its chunks must be SHA-1 hex digests"
             )));
         }
-        if let Some(id) = &file.debug_id {
-            if id.is_empty() || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
-                return Err(AppError::Validation(format!(
-                    "'{id}' does not match '^[A-Fa-f0-9-]+$'"
-                )));
-            }
+        if let Some(id) = &file.debug_id
+            && (id.is_empty() || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
+        {
+            return Err(AppError::Validation(format!(
+                "'{id}' does not match '^[A-Fa-f0-9-]+$'"
+            )));
         }
     }
 

@@ -1,6 +1,6 @@
 //! Alert routes for managing notification channels and alert rules.
 
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use chrono::Utc;
 use serde::Deserialize;
 
@@ -9,16 +9,16 @@ use crate::config::Config;
 use crate::db::DbPool;
 use crate::digest::processors::Processors;
 use crate::error::{AppError, AppResult};
-use crate::models::rbac::{Action, Resource};
 #[cfg(feature = "openapi")]
 use crate::models::AlertRuleResponse;
+use crate::models::rbac::{Action, Resource};
 use crate::models::{
     AlertIntegration, AlertPayload, CreateAlertIntegration, CreateAlertRule, EmailRoutingOverride,
     IssueInfo, ProjectInfo, ProviderType, SlackRoutingOverride, UpdateAlertIntegration,
     UpdateAlertRule, WebhookRoutingOverride,
 };
 use crate::services::notification::webhook::validate_headers;
-use crate::services::{create_dispatcher, AlertService, ProjectService};
+use crate::services::{AlertService, ProjectService, create_dispatcher};
 
 #[cfg(feature = "openapi")]
 use utoipa::OpenApi;
@@ -94,12 +94,13 @@ pub fn validate_routing_override(
                     "Webhook requires a URL in credentials or routing_override".to_string(),
                 ));
             }
-            if let Some(url) = &r.url {
-                if !url.starts_with("http://") && !url.starts_with("https://") {
-                    return Err(AppError::Validation(format!(
-                        "routing_override.url must be http or https, got: {url}"
-                    )));
-                }
+            if let Some(url) = &r.url
+                && !url.starts_with("http://")
+                && !url.starts_with("https://")
+            {
+                return Err(AppError::Validation(format!(
+                    "routing_override.url must be http or https, got: {url}"
+                )));
             }
             validate_headers(r.extra_headers.as_ref())?;
         }

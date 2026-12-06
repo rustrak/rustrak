@@ -260,9 +260,11 @@ fn removing_a_repeated_header_needs_the_others_again() {
     let mut v = minimal();
     v["headers"] = json!([["X-Key", "a"], ["X-Key", "b"]]);
     let existing = input(v).validate(None).unwrap();
-    assert!(input(json!({"headers": [["X-Key", "****"]]}))
-        .validate(Some(&existing))
-        .is_err());
+    assert!(
+        input(json!({"headers": [["X-Key", "****"]]}))
+            .validate(Some(&existing))
+            .is_err()
+    );
     let resent = input(json!({"headers": [["X-Key", "b"]]}))
         .validate(Some(&existing))
         .unwrap();

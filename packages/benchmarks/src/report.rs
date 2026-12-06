@@ -583,7 +583,7 @@ impl BenchmarkResults {
             );
         }
 
-        if let (Some(ref memory), Some(ref cpu)) = (
+        if let (Some(memory), Some(cpu)) = (
             &self.results.postgres_memory_mb,
             &self.results.postgres_cpu_percent,
         ) {

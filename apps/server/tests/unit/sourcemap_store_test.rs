@@ -49,14 +49,18 @@ async fn test_store_exists_after_put() {
         )
         .await
         .unwrap();
-    assert!(store
-        .exists("ab12345678ab12345678ab12345678ab12345678")
-        .await
-        .unwrap());
-    assert!(!store
-        .exists("1111111111111111111111111111111111111111")
-        .await
-        .unwrap());
+    assert!(
+        store
+            .exists("ab12345678ab12345678ab12345678ab12345678")
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .exists("1111111111111111111111111111111111111111")
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]

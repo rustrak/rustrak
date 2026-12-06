@@ -5,9 +5,9 @@
 use actix_web::http::StatusCode;
 use actix_web::test;
 use rustrak::plugins::host::Source;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::common::{self, plugins::hello_rtp, TestDb};
+use crate::common::{self, TestDb, plugins::hello_rtp};
 
 /// Hits written straight into hello's file: two of 40 days ago, one of today,
 /// and a day already counted (no created_at).

@@ -6,7 +6,7 @@ use rustrak::db::DbPool;
 use rustrak::models::rbac::{Action, Resource};
 use rustrak::models::{CreateAuthToken, CreateProject, CreateUserRequest, Permission, UserRole};
 use rustrak::services::{AuthTokenService, ProjectService, RoleService, UsersService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 macro_rules! call {
     ($app:expr, $method:ident, $uri:expr, $token:expr) => {
@@ -182,11 +182,12 @@ async fn roles_are_managed_with_the_roles_permission_and_never_beyond_your_own()
 
     let (status, body) = call!(app, get, "/api/roles", editor_of_roles.token);
     assert_eq!(status, 200);
-    assert!(body
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|r| r["name"] == "Readers"));
+    assert!(
+        body.as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["name"] == "Readers")
+    );
 
     let (status, _) = call!(
         app,
@@ -1654,11 +1655,13 @@ async fn a_role_with_an_unsupported_pair_is_refused_not_trimmed() {
     );
     assert_unsupported_pair(status, &body);
     let (_, roles) = call!(app, get, "/api/roles", owner.token);
-    assert!(!roles
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|r| r["name"] == "probe"));
+    assert!(
+        !roles
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["name"] == "probe")
+    );
 }
 
 #[actix_web::test]

@@ -1,4 +1,4 @@
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 
 use crate::auth::ApiActor;
 use crate::db::DbPool;
@@ -12,7 +12,7 @@ use crate::models::trace_metric::{
     MetricAggregates, MetricSample, MetricSummary, MetricTimeseries, MetricType, MetricsOverview,
 };
 use crate::pagination::OffsetPaginatedResponse;
-use crate::services::trace_metric::{parse_query, MetricFilters, MetricKey, TraceMetricService};
+use crate::services::trace_metric::{MetricFilters, MetricKey, TraceMetricService, parse_query};
 
 #[cfg(feature = "openapi")]
 use utoipa::OpenApi;

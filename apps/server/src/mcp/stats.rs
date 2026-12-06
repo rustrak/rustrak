@@ -3,7 +3,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};
 
-use super::{reply, InProject, RustrakMcp};
+use super::{InProject, RustrakMcp, reply};
 use crate::routes::stats;
 
 #[tool_router(router = stats_tools, vis = "pub(super)")]
