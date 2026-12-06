@@ -113,7 +113,9 @@ TREES="wt"
 [ "$BASELINE" = 1 ] && TREES="main wt"
 build_cmd=""
 # main compiles with its own Rust, so a toolchain bump is measured too.
-MAIN_RUST=$(git -C "$REPO" show "$BASE":rust-toolchain.toml | sed -n 's/^channel *= *"\(.*\)"/\1/p')
+MAIN_RUST=$RUST
+[ "$BASELINE" = 1 ] &&
+    MAIN_RUST=$(git -C "$REPO" show "$BASE":rust-toolchain.toml | sed -n 's/^channel *= *"\(.*\)"/\1/p')
 for tree in $TREES; do
     cargo="cargo"
     if [ "$tree" = main ] && [ "$MAIN_RUST" != "$RUST" ]; then
