@@ -26,35 +26,37 @@ pub fn probe(addr: SocketAddr) -> bool {
     stream.read_exact(&mut status).is_ok() && status.ends_with(b" 200")
 }
 
-/// The address the server listens on, from `HOST` and `PORT` as the server
+/// True when any of `addrs` answers `GET /health` with a 200.
+pub fn healthy(addrs: &[SocketAddr]) -> bool {
+    addrs.iter().any(|&addr| probe(addr))
+}
+
+/// The addresses the server listens on, from `HOST` and `PORT` as the server
 /// reads them (defaults `0.0.0.0` and 8080).
-pub fn local_addr() -> SocketAddr {
+pub fn local_addrs() -> Vec<SocketAddr> {
     let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
     let port = std::env::var("PORT")
         .ok()
         .and_then(|p| p.trim().parse().ok())
         .unwrap_or(8080);
-    target(&host, port)
+    targets(&host, port)
 }
 
 /// Where to reach a server bound to `host`: a wildcard bind (`0.0.0.0`, `::`)
 /// is reached on loopback, any other address on itself.
-fn target(host: &str, port: u16) -> SocketAddr {
+fn targets(host: &str, port: u16) -> Vec<SocketAddr> {
     let ip = match host.parse::<IpAddr>() {
         Ok(IpAddr::V4(ip)) if ip.is_unspecified() => Ipv4Addr::LOCALHOST.into(),
         Ok(IpAddr::V6(ip)) if ip.is_unspecified() => Ipv6Addr::LOCALHOST.into(),
         Ok(ip) => ip,
-        // A hostname such as `localhost`: resolve it as the bind did.
-        Err(_) => match (host, port)
-            .to_socket_addrs()
-            .ok()
-            .and_then(|mut a| a.next())
-        {
-            Some(addr) => return addr,
-            None => Ipv4Addr::LOCALHOST.into(),
+        // A hostname such as `localhost`: every address it resolves to, since
+        // the server starts when it binds any one of them.
+        Err(_) => match (host, port).to_socket_addrs() {
+            Ok(addrs) => return addrs.collect(),
+            Err(_) => Ipv4Addr::LOCALHOST.into(),
         },
     };
-    SocketAddr::new(ip, port)
+    vec![SocketAddr::new(ip, port)]
 }
 
 #[cfg(test)]
@@ -87,19 +89,32 @@ mod tests {
     }
 
     #[test]
-    fn target_follows_host() {
-        assert_eq!(target("0.0.0.0", 8080), "127.0.0.1:8080".parse().unwrap());
-        assert_eq!(target("::", 8080), "[::1]:8080".parse().unwrap());
-        assert_eq!(target("10.0.0.5", 9000), "10.0.0.5:9000".parse().unwrap());
-        assert_eq!(target("localhost", 8080).port(), 8080);
-        assert!(target("localhost", 8080).ip().is_loopback());
+    fn targets_follow_host() {
+        let addr = |s: &str| vec![s.parse::<SocketAddr>().unwrap()];
+        assert_eq!(targets("0.0.0.0", 8080), addr("127.0.0.1:8080"));
+        assert_eq!(targets("::", 8080), addr("[::1]:8080"));
+        assert_eq!(targets("10.0.0.5", 9000), addr("10.0.0.5:9000"));
+        let localhost = targets("localhost", 8080);
+        assert!(!localhost.is_empty());
+        assert!(localhost
+            .iter()
+            .all(|a| a.port() == 8080 && a.ip().is_loopback()));
+    }
+
+    fn closed_port() -> SocketAddr {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap()
     }
 
     #[test]
     fn unhealthy_when_nothing_listens() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
-        drop(listener);
-        assert!(!probe(addr));
+        assert!(!probe(closed_port()));
+        assert!(!healthy(&[closed_port()]));
+    }
+
+    #[test]
+    fn healthy_when_a_later_address_answers() {
+        let serving = serve_once(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n");
+        assert!(healthy(&[closed_port(), serving]));
     }
 }

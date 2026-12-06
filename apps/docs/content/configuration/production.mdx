@@ -251,9 +251,15 @@ services:
       interval: 30s
 ```
 
-On Kubernetes, prefer HTTP probes:
+On Kubernetes, prefer HTTP probes. Migrations run before the server starts
+listening, so a startup probe holds the liveness probe back until it answers;
+raise `failureThreshold` if an upgrade migrates a large database.
 
 ```yaml
+startupProbe:
+  httpGet: { path: /health, port: 8080 }
+  periodSeconds: 5
+  failureThreshold: 60
 livenessProbe:
   httpGet: { path: /health, port: 8080 }
 readinessProbe:
