@@ -57,18 +57,6 @@ const preview: Preview = {
         ],
       },
     },
-    options: {
-      storySort: {
-        order: [
-          'Overview',
-          'Foundations',
-          ['Colour', 'Typography', 'Space', 'Motion', 'Icons', 'Accessibility'],
-          'Components',
-          'Charts',
-          'Shell',
-        ],
-      },
-    },
   },
 
   decorators: [
