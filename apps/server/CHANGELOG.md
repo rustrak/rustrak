@@ -1,5 +1,11 @@
 # @rustrak/server
 
+## 0.38.1
+
+### Patch Changes
+
+- [`1e7aa0b`](https://github.com/rustrak/rustrak/commit/1e7aa0beb2dcb4fd9b14897847a391a487b50a9b) Thanks [@AbianS](https://github.com/AbianS)! - Forward a project's incoming events to a Sentry DSN, so Sentry keeps receiving them while you try Rustrak. Filter the projects list by platform and by recent activity. The Docker image now has a `HEALTHCHECK`, run by the new `rustrak healthcheck` subcommand. Built with Rust 1.100 and edition 2024.
+
 ## 0.38.0
 
 ### Minor Changes

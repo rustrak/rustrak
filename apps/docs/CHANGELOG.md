@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.8
+
+### Patch Changes
+
+- [`1e7aa0b`](https://github.com/rustrak/rustrak/commit/1e7aa0beb2dcb4fd9b14897847a391a487b50a9b) Thanks [@AbianS](https://github.com/AbianS)! - New Forward to Sentry page with an interactive demo, and the projects, roles and production checklist pages updated to match.
+- Updated dependencies []:
+  - @rustrak/ui@0.38.1
+
 ## 0.19.7
 
 ### Patch Changes
