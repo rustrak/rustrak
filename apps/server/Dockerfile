@@ -70,5 +70,8 @@ ENV INGEST_DIR=/data/ingest
 ENV RUSTRAK_PLUGINS_DIR=/data/plugins
 VOLUME /data
 EXPOSE 8080
+# Distroless has no shell or curl, so the binary probes its own /health.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD ["/app/rustrak", "healthcheck"]
 USER nonroot
 CMD ["/app/rustrak"]

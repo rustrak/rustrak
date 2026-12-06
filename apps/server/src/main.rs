@@ -12,6 +12,10 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> std::io::Result<()> {
     dotenvy::dotenv().ok();
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        let healthy = rustrak::healthcheck::probe(rustrak::healthcheck::local_addr());
+        std::process::exit(if healthy { 0 } else { 1 });
+    }
     rustrak::allocator::tune();
 
     let log_timezone = config::log_timezone();

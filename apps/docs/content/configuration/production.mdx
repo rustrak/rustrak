@@ -235,6 +235,31 @@ GET /health        # Liveness
 GET /health/ready  # Readiness
 ```
 
+Neither needs credentials. `/health/ready` answers 503 when the database is
+unreachable.
+
+The Docker image runs its own check: `docker ps` shows the container as
+`healthy` once `/health` answers. The image has no shell or curl, so to write
+the check yourself (Compose, Kubernetes exec probe), call the binary:
+
+```yaml
+# docker-compose.yml
+services:
+  server:
+    healthcheck:
+      test: ["CMD", "/app/rustrak", "healthcheck"]
+      interval: 30s
+```
+
+On Kubernetes, prefer HTTP probes:
+
+```yaml
+livenessProbe:
+  httpGet: { path: /health, port: 8080 }
+readinessProbe:
+  httpGet: { path: /health/ready, port: 8080 }
+```
+
 ### Restart policy
 
 ```yaml
