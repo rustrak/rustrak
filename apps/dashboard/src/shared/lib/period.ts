@@ -94,11 +94,12 @@ const PERIOD_KEY = 'rustrak:period';
  * only when its address names no window: the address, and a default saved
  * view, still come first.
  *
- * A page keeps the window it was entered with until the reader moves to
- * another page (`refresh`, on each change of path): a pick writes its window
- * into the address, so the page as it was, still rendered while the new reads
- * load, must keep reading the old one; and a pick in another tab must not
- * change one half of a page.
+ * An address keeps the window it was entered with (`enter`, on each new
+ * address): a pick writes its window into the new address, so the address as
+ * it was, still rendered while the new reads load, must keep reading the old
+ * one; and a pick in another tab must not change one half of a page. A new
+ * address without a window (another page, a saved view with none) takes the
+ * last pick up.
  *
  * `storage` is read on every call, since touching it throws where the browser
  * refuses site data; the pages then open on the default, as before.
@@ -121,9 +122,9 @@ export function createPeriodStore(storage: () => PeriodStorage) {
         // Refused: the pages keep opening on the default.
       }
     },
-    /** Takes the last pick up, for the page the reader is moving to. */
-    refresh() {
-      current = stored();
+    /** The reader moves to an address with this search. */
+    enter(search: Record<string, unknown>) {
+      if (!('period' in search)) current = stored();
     },
     /** The window for a page, read through its own list (`read`). */
     read<P extends string>(read: (value: unknown) => P | undefined): P {

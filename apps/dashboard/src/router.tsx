@@ -47,8 +47,8 @@ export function createAppRouter(queryClient: QueryClient) {
     },
   });
   // Before the new page's loaders read it: see `lastPeriod`.
-  router.subscribe('onBeforeNavigate', ({ pathChanged }) => {
-    if (pathChanged) lastPeriod.refresh();
+  router.subscribe('onBeforeNavigate', ({ hrefChanged, toLocation }) => {
+    if (hrefChanged) lastPeriod.enter(toLocation.search);
   });
   return router;
 }
