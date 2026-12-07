@@ -735,6 +735,10 @@ async fn test_sso_round_trip_provisions_the_account_and_signs_it_in() {
         me["is_admin"], false,
         "an account SSO provisions joins as a member"
     );
+    assert_eq!(
+        me["has_password"], false,
+        "an account SSO provisions signs in through SSO only"
+    );
 }
 
 #[actix_web::test]
@@ -1728,4 +1732,271 @@ async fn test_sso_start_renews_into_a_signed_out_session() {
         current_user(&app, renewed).await.is_none(),
         "the renewed session must not be signed in"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Accounts created ahead of their first SSO sign-in (#728)
+// ---------------------------------------------------------------------------
+
+/// The owner's bearer token on an instance from [`db_with_owner`].
+async fn owner_token(pool: &rustrak::db::DbPool) -> String {
+    let owner = UsersService::get_by_email(pool, "admin@example.com")
+        .await
+        .unwrap()
+        .unwrap();
+    crate::common::token_for(pool, owner.id).await
+}
+
+async fn create_ahead<S>(app: &S, token: &str, body: Value) -> ServiceResponse
+where
+    S: Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error>,
+{
+    test::call_service(
+        app,
+        test::TestRequest::post()
+            .uri("/api/team")
+            .insert_header(("Authorization", format!("Bearer {token}")))
+            .set_json(body)
+            .to_request(),
+    )
+    .await
+}
+
+/// Neither linking nor provisioning: only accounts created ahead get in.
+fn allowlist_config(provider: &FakeProvider) -> OidcConfig {
+    let mut config = provider.config();
+    config.auto_provision = false;
+    config.link_existing_accounts = false;
+    config
+}
+
+#[actix_web::test]
+async fn test_an_account_created_ahead_links_on_its_first_sso_sign_in() {
+    let db = db_with_owner().await;
+    let provider = FakeProvider::start(person("sub-1", "new@example.com")).await;
+    let service = OidcService::discover(allowlist_config(&provider))
+        .await
+        .unwrap();
+    let app = rustrak_app(&db.pool, Some(service)).await;
+    let token = owner_token(&db.pool).await;
+
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "New@Example.com", "role": "member" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 201);
+    let created: Value = test::read_body_json(resp).await;
+    assert_eq!(created["email"], "new@example.com");
+    assert_eq!(created["role"], "member");
+    assert!(created["last_login"].is_null());
+
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(location(&resp), "/");
+    let me = current_user(&app, session_cookie(&resp).unwrap())
+        .await
+        .expect("the account created ahead signs in");
+    assert_eq!(me["id"], created["id"]);
+    assert_eq!(me["has_password"], false);
+}
+
+#[actix_web::test]
+async fn test_an_account_created_ahead_has_no_password() {
+    let db = db_with_owner().await;
+    let provider = FakeProvider::start(person("sub-1", "new@example.com")).await;
+    let service = OidcService::discover(provider.config()).await.unwrap();
+    let app = rustrak_app(&db.pool, Some(service)).await;
+    let token = owner_token(&db.pool).await;
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "new@example.com", "role": "member" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 201);
+
+    for password in ["", "password123"] {
+        let resp = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/auth/login")
+                .set_json(serde_json::json!({ "email": "new@example.com", "password": password }))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(resp.status(), 401, "password {password:?} must not sign in");
+    }
+}
+
+#[actix_web::test]
+async fn test_an_account_created_ahead_is_not_linked_from_an_unverified_email() {
+    let db = db_with_owner().await;
+    let provider = FakeProvider::start(ProviderUser {
+        email_verified: false,
+        ..person("sub-1", "new@example.com")
+    })
+    .await;
+    let mut config = allowlist_config(&provider);
+    config.require_email_verified = false;
+    let app = rustrak_app(&db.pool, Some(OidcService::discover(config).await.unwrap())).await;
+    let token = owner_token(&db.pool).await;
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "new@example.com", "role": "member" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 201);
+
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_ne!(location(&resp), "/", "an unverified email links nothing");
+    assert!(
+        current_user(&app, session_cookie(&resp).unwrap())
+            .await
+            .is_none()
+    );
+}
+
+#[actix_web::test]
+async fn test_an_account_created_ahead_links_only_its_first_identity() {
+    let db = db_with_owner().await;
+    let provider = FakeProvider::start(person("sub-1", "new@example.com")).await;
+    let service = OidcService::discover(allowlist_config(&provider))
+        .await
+        .unwrap();
+    let app = rustrak_app(&db.pool, Some(service)).await;
+    let token = owner_token(&db.pool).await;
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "new@example.com", "role": "member" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 201);
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(location(&resp), "/");
+
+    // Another identity at the provider claiming the same email.
+    provider.set_user(person("sub-2", "new@example.com"));
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_ne!(location(&resp), "/");
+    assert!(
+        current_user(&app, session_cookie(&resp).unwrap())
+            .await
+            .is_none()
+    );
+}
+
+#[actix_web::test]
+async fn test_an_account_created_with_a_subject_ignores_the_email_claim() {
+    let db = db_with_owner().await;
+    let provider = FakeProvider::start(person("sub-2", "new@example.com")).await;
+    let service = OidcService::discover(allowlist_config(&provider))
+        .await
+        .unwrap();
+    let app = rustrak_app(&db.pool, Some(service)).await;
+    let token = owner_token(&db.pool).await;
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "new@example.com", "role": "member", "sso_subject": "sub-1" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 201);
+    let created: Value = test::read_body_json(resp).await;
+
+    // The right email from the wrong subject gets nothing.
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_ne!(location(&resp), "/");
+
+    // The subject signs in, whatever email it now carries.
+    provider.set_user(person("sub-1", "renamed@example.com"));
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(location(&resp), "/");
+    let me = current_user(&app, session_cookie(&resp).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(me["id"], created["id"]);
+}
+
+#[actix_web::test]
+async fn test_creating_an_account_ahead_is_refused_when_it_cannot_be_done() {
+    let db = db_with_owner().await;
+    let provider = FakeProvider::start(person("sub-1", "new@example.com")).await;
+    let service = OidcService::discover(provider.config()).await.unwrap();
+    let app = rustrak_app(&db.pool, Some(service)).await;
+    let token = owner_token(&db.pool).await;
+    let body = |email: &str, role: &str| serde_json::json!({ "email": email, "role": role });
+
+    // Taken email, twice over: an account, then a subject already linked.
+    let resp = create_ahead(&app, &token, body("admin@example.com", "member")).await;
+    assert_eq!(resp.status(), 409);
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "a@example.com", "role": "member", "sso_subject": "s" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 201);
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "b@example.com", "role": "member", "sso_subject": "s" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 409);
+    assert!(
+        UsersService::get_by_email(&db.pool, "b@example.com")
+            .await
+            .unwrap()
+            .is_none(),
+        "a refused subject leaves no account behind"
+    );
+
+    let resp = create_ahead(&app, &token, body("not-an-email", "member")).await;
+    assert_eq!(resp.status(), 400);
+    let resp = create_ahead(&app, &token, body("c@example.com", "superuser")).await;
+    assert_eq!(resp.status(), 400);
+
+    // Without users:create.
+    let member = crate::common::seed_user(
+        &db.pool,
+        "member@example.com",
+        rustrak::models::UserRole::Member,
+    )
+    .await;
+    let member_token = crate::common::token_for(&db.pool, member.id).await;
+    let resp = create_ahead(&app, &member_token, body("c@example.com", "member")).await;
+    assert_eq!(resp.status(), 403);
+
+    // With users:create, but not an owner: no owners.
+    let role = crate::common::ensure_role(&db.pool, "Workspace Admin").await;
+    rustrak::services::RoleService::assign(&db.pool, member.id, role, None)
+        .await
+        .unwrap();
+    let resp = create_ahead(&app, &member_token, body("c@example.com", "admin")).await;
+    assert_eq!(resp.status(), 403);
+    let resp = create_ahead(&app, &member_token, body("c@example.com", "member")).await;
+    assert_eq!(resp.status(), 201);
+}
+
+#[actix_web::test]
+async fn test_creating_an_account_ahead_needs_sso() {
+    let db = db_with_owner().await;
+    let app = rustrak_app(&db.pool, None).await;
+    let token = owner_token(&db.pool).await;
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "new@example.com", "role": "member" }),
+    )
+    .await;
+    assert_eq!(resp.status(), 400);
 }

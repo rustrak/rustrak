@@ -677,6 +677,15 @@
       "whereLabel": "範囲",
       "allProjects": "すべてのプロジェクト"
     },
+    "createAccount": {
+      "open": "SSO アカウントを作成",
+      "title": "SSO アカウントを作成",
+      "description": "{provider} でサインインするユーザー向けです。アカウントにパスワードはなく、初回のサインインで紐付けられます。すぐに一覧に表示されます。",
+      "subjectLabel": "Subject（任意）",
+      "subjectHint": "{provider} でのユーザー ID です。指定すると、アカウントはその ID に紐付けられ、メールアドレスでは検索されません。",
+      "fieldSubject": "この SSO ID",
+      "submit": "アカウントを作成"
+    },
     "toast": {
       "createFailed": "招待の作成に失敗しました",
       "created": "招待を作成しました",
@@ -702,7 +711,10 @@
       "resendSentHint": "新しい招待メールを {email} に送信中です。",
       "resendFailed": "招待メールの再送信に失敗しました",
       "twoFactorReset": "2要素認証をリセットしました",
-      "twoFactorResetFailed": "2要素認証をリセットできませんでした"
+      "twoFactorResetFailed": "2要素認証をリセットできませんでした",
+      "accountCreated": "アカウントを作成しました",
+      "accountCreatedHint": "{email} は {provider} でサインインできるようになりました。",
+      "accountFailed": "アカウントを作成できませんでした"
     },
     "member": {
       "updatedDescription": "{email} は {role} になりました。"
@@ -2633,6 +2645,10 @@
         "cancel": "キャンセル",
         "incorrect": "現在のパスワードが正しくありません。"
       },
+      "ssoOnly": {
+        "title": "サインイン",
+        "description": "パスワードと 2 段階目の認証は ID プロバイダーが管理します。"
+      },
       "twoFactor": {
         "title": "2要素認証",
         "description": "オフ。サインイン時に認証アプリのコードを要求します。",
@@ -3499,7 +3515,7 @@
     },
     "resourceHelp": {
       "projects": "新しいプロジェクトを作成します。少なくとも1つのプロジェクト権限が必要で、その権限は作成したプロジェクトにも適用されます。",
-      "users": "メンバーを表示し、権限を管理し、削除します。他のオーナーを管理できるのはオーナーのみです。",
+      "users": "メンバーを表示し、初回の SSO サインイン前にアカウントを作成し、権限を管理し、削除します。他のオーナーを管理できるのはオーナーのみです。",
       "invitations": "リンクまたはメールで招待を送信し、保留中の招待を表示・取り消しします。招待には、自分が持つ権限のみを含められます。",
       "roles": "ロールを表示、作成、編集、削除します。ロールには、自分が持つ権限のみを含められます。",
       "api-tokens": "他のメンバーに属する API トークンを表示し、取り消します。メンバーはこの権限なしで自分のトークンを管理できます。",

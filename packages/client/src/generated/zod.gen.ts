@@ -3303,6 +3303,15 @@ export const zCreateInvitation = z.object({
 });
 
 /**
+ * Request body for creating an account ahead of its first SSO sign-in.
+ */
+export const zCreateTeamUser = z.object({
+    email: z.string(),
+    role: zUserRole,
+    sso_subject: z.nullish(z.string())
+});
+
+/**
  * Public-facing invitation info for the accept page.
  */
 export const zInvitationInfoResponse = z.object({
@@ -3352,6 +3361,7 @@ export const zUpdateUserRole = z.object({
 export const zUserResponse = z.object({
     clock_24h: z.nullable(z.boolean()),
     email: z.string(),
+    has_password: z.boolean(),
     id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     is_admin: z.boolean(),
     language: z.nullable(z.string()),
@@ -6379,6 +6389,13 @@ export const zStorageGetSummaryResponse = zStorageSummary;
  * List of team members
  */
 export const zTeamListResponse = z.array(zTeamMemberResponse);
+
+export const zTeamCreateUserBody = zCreateTeamUser;
+
+/**
+ * Account created
+ */
+export const zTeamCreateUserResponse = zTeamMemberResponse;
 
 export const zTeamDeleteUserPath = z.object({
     user_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))

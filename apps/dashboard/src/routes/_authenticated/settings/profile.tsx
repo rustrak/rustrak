@@ -37,10 +37,22 @@ function ProfilePage() {
             {user.is_admin ? tUser('roles.admin') : tUser('roles.member')}
           </p>
         </SettingRow>
-        <SettingRow title={t('account.password.title')}>
-          <ChangePasswordDialog />
-        </SettingRow>
-        <TwoFactorSettings />
+        {user.has_password ? (
+          <>
+            <SettingRow title={t('account.password.title')}>
+              <ChangePasswordDialog />
+            </SettingRow>
+            <TwoFactorSettings />
+          </>
+        ) : (
+          // Both ask for the current password, which this account has none of.
+          <SettingRow
+            title={t('account.ssoOnly.title')}
+            description={t('account.ssoOnly.description')}
+          >
+            <p className="text-value text-fg">SSO</p>
+          </SettingRow>
+        )}
       </SettingSection>
     </>
   );

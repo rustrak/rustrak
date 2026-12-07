@@ -677,6 +677,15 @@
       "whereLabel": "范围",
       "allProjects": "所有项目"
     },
+    "createAccount": {
+      "open": "创建 SSO 账户",
+      "title": "创建 SSO 账户",
+      "description": "用于将通过 {provider} 登录的人员。该账户没有密码：首次登录时完成关联，并且会立即出现在列表中。",
+      "subjectLabel": "Subject（可选）",
+      "subjectHint": "其在 {provider} 中的用户 ID。填写后，账户将关联到该身份，不再通过邮箱查找。",
+      "fieldSubject": "该 SSO 身份",
+      "submit": "创建账户"
+    },
     "toast": {
       "createFailed": "创建邀请失败",
       "created": "邀请已创建",
@@ -702,7 +711,10 @@
       "resendSentHint": "新的邀请邮件正在发往 {email}。",
       "resendFailed": "重发邀请邮件失败",
       "twoFactorReset": "已重置双重验证",
-      "twoFactorResetFailed": "无法重置双重验证"
+      "twoFactorResetFailed": "无法重置双重验证",
+      "accountCreated": "账户已创建",
+      "accountCreatedHint": "{email} 现在可以通过 {provider} 登录。",
+      "accountFailed": "无法创建账户"
     },
     "member": {
       "updatedDescription": "{email} 现在是{role}。"
@@ -2633,6 +2645,10 @@
         "cancel": "取消",
         "incorrect": "当前密码不正确。"
       },
+      "ssoOnly": {
+        "title": "登录",
+        "description": "你的密码和第二重验证由身份提供商管理。"
+      },
       "twoFactor": {
         "title": "双重验证",
         "description": "已关闭。登录时要求输入身份验证器应用的验证码。",
@@ -3499,7 +3515,7 @@
     },
     "resourceHelp": {
       "projects": "创建新项目。至少需要一项项目权限，该权限会扩展到所创建的项目。",
-      "users": "查看成员、管理其访问权限并移除成员。只有所有者可以管理其他所有者。",
+      "users": "查看成员、在其首次 SSO 登录前创建账户、管理其访问权限并移除成员。只有所有者可以管理其他所有者。",
       "invitations": "通过链接或邮件发送邀请、查看待处理的邀请并撤销。邀请只能包含你拥有的权限。",
       "roles": "查看、创建、编辑和删除角色。角色只能包含你拥有的权限。",
       "api-tokens": "查看和撤销其他成员的 API 令牌。成员无需此权限即可管理自己的令牌。",

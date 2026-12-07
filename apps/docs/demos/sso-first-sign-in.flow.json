@@ -1,0 +1,41 @@
+{
+  "title": "Sign in through SSO",
+  "url": "http://localhost:8090/login",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    {
+      "action": "wait",
+      "for": { "role": "button", "name": "Continue with Linden ID" }
+    },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "Continue with Linden ID" },
+      "tooltip": "Noor's account was created ahead, so she signs in through Linden ID"
+    },
+    {
+      "action": "fill",
+      "target": { "label": "Username or email" },
+      "value": "noor"
+    },
+    {
+      "action": "fill",
+      "target": { "label": "Password", "exact": true },
+      "value": "linden-demo"
+    },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "Sign In" },
+      "tooltip": "The provider checks who she is. Her first sign-in links the account created for her"
+    },
+    {
+      "action": "wait",
+      "for": { "role": "heading", "name": "Projects" }
+    },
+    { "action": "goto", "url": "http://localhost:8090/settings/profile" },
+    {
+      "action": "wait",
+      "for": { "text": "Sign-in" }
+    },
+    { "action": "wait", "ms": 1000 }
+  ]
+}

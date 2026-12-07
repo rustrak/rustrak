@@ -312,6 +312,7 @@ async fn test_get_current_user_authenticated() {
 
     let body: Value = test::read_body_json(me_resp).await;
     assert_eq!(body["email"], "currentuser@example.com");
+    assert_eq!(body["has_password"], true);
 }
 
 #[actix_web::test]

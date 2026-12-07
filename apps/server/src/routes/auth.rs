@@ -48,6 +48,9 @@ pub(crate) struct UserResponse {
     /// chose, which leaves the clock to their language.
     #[cfg_attr(feature = "openapi", schema(required))]
     clock_24h: Option<bool>,
+    /// False for an account that signs in through SSO only: it has no
+    /// password to change or to confirm a change with.
+    has_password: bool,
 }
 
 const OIDC_STATE_KEY: &str = "oidc_state";
@@ -134,6 +137,7 @@ pub struct SsoCallbackQuery {
 impl From<User> for UserResponse {
     fn from(user: User) -> Self {
         let is_admin = user.is_admin();
+        let has_password = user.has_password();
         Self {
             id: user.id,
             email: user.email,
@@ -142,6 +146,7 @@ impl From<User> for UserResponse {
             language: user.language,
             timezone: user.timezone,
             clock_24h: user.clock_24h,
+            has_password,
         }
     }
 }
