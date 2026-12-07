@@ -581,6 +581,7 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `team.createUser({ body })` | `POST /api/team` | Create an account ahead of its first SSO sign-in (needs `users:create`). |
 | `team.deleteUser({ path })` | `DELETE /api/team/{user_id}` | Remove a user from the instance (needs `users:delete`) |
 | `team.list()` | `GET /api/team` | List all users (needs `users:read`) |
 | `team.resetTwoFactor({ path })` | `DELETE /api/team/{user_id}/two-factor` | Turn off a user's two-factor sign-in, for someone who lost their authenticator and recovery codes (needs `users:update`). |

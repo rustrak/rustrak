@@ -677,6 +677,15 @@
       "whereLabel": "Domeniu",
       "allProjects": "Toate proiectele"
     },
+    "createAccount": {
+      "open": "Creează cont SSO",
+      "title": "Creează un cont SSO",
+      "description": "Pentru cineva care se va autentifica prin {provider}. Contul nu are parolă: prima autentificare îl leagă, iar persoana apare deja în listă.",
+      "subjectLabel": "Subject (opțional)",
+      "subjectHint": "ID-ul său de utilizator în {provider}. Cu el, contul se leagă de acea identitate și e-mailul nu este folosit pentru a-l găsi.",
+      "fieldSubject": "Această identitate SSO",
+      "submit": "Creează contul"
+    },
     "toast": {
       "createFailed": "Crearea invitației a eșuat",
       "created": "Invitație creată",
@@ -702,7 +711,10 @@
       "resendSentHint": "Un nou e-mail de invitație pleacă către {email}.",
       "resendFailed": "Retrimitera e-mailului de invitație a eșuat",
       "twoFactorReset": "Autentificarea în doi pași a fost resetată",
-      "twoFactorResetFailed": "Nu s-a putut reseta autentificarea în doi pași"
+      "twoFactorResetFailed": "Nu s-a putut reseta autentificarea în doi pași",
+      "accountCreated": "Cont creat",
+      "accountCreatedHint": "Prima autentificare prin {provider} leagă contul lui {email}.",
+      "accountFailed": "Contul nu a putut fi creat"
     },
     "member": {
       "updatedDescription": "{email} are acum rolul {role}."
@@ -2633,6 +2645,10 @@
         "cancel": "Anulează",
         "incorrect": "Parola actuală este incorectă."
       },
+      "ssoOnly": {
+        "title": "Autentificare",
+        "description": "Furnizorul tău de identitate îți gestionează autentificarea, inclusiv un al doilea factor, dacă îl cere."
+      },
       "twoFactor": {
         "title": "Autentificare în doi pași",
         "description": "Dezactivată. Cere un cod dintr-o aplicație de autentificare la conectare.",
@@ -3499,7 +3515,7 @@
     },
     "resourceHelp": {
       "projects": "Creează proiecte. Necesită cel puțin o permisiune de proiect, extinsă la proiectele create.",
-      "users": "Vizualizează membrii, gestionează accesul lor și elimină-i. Doar proprietarii pot gestiona alți proprietari.",
+      "users": "Vizualizează membrii, creează conturi înainte de prima lor autentificare SSO, gestionează accesul lor și elimină-i. Doar proprietarii pot gestiona alți proprietari.",
       "invitations": "Trimite invitații prin link sau e-mail, vezi-le pe cele în așteptare și revocă-le. Pot include doar permisiuni pe care le ai.",
       "roles": "Vizualizează, creează, editează și șterge roluri. Pot include doar permisiuni pe care le ai.",
       "api-tokens": "Vizualizează și revocă tokenurile API ale altor membri. Fiecare membru le gestionează pe ale sale fără această permisiune.",

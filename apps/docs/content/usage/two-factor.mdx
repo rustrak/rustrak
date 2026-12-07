@@ -8,6 +8,8 @@ With two-factor sign-in on, your password is not enough to get in: Rustrak also 
 
 The code is asked on every way in: a password login, [single sign-on](/configuration/sso), and linking an SSO identity to your account. If your identity provider already asks for a second factor, an admin can set `OIDC_TRUST_PROVIDER_MFA=true`. An SSO login the provider reports as multi-factor then skips Rustrak's code.
 
+An account without a Rustrak password, such as one created for SSO, cannot turn two-factor on here: **Settings → Profile** shows **Sign-in: SSO** instead. Whether a second factor is asked is then up to your identity provider.
+
 ## Turn it on
 
 1. In **Settings → Profile**, click **Turn on two-factor**.

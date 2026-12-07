@@ -677,6 +677,15 @@
       "whereLabel": "Portée",
       "allProjects": "Tous les projets"
     },
+    "createAccount": {
+      "open": "Créer un compte SSO",
+      "title": "Créer un compte SSO",
+      "description": "Pour une personne qui se connectera via {provider}. Le compte n’a pas de mot de passe : sa première connexion le lie, et elle apparaît dès maintenant dans la liste.",
+      "subjectLabel": "Subject (facultatif)",
+      "subjectHint": "Son identifiant utilisateur dans {provider}. Avec lui, le compte est lié à cette identité et l’e-mail n’est pas utilisé pour le retrouver.",
+      "fieldSubject": "Cette identité SSO",
+      "submit": "Créer le compte"
+    },
     "toast": {
       "createFailed": "Échec de la création de l’invitation",
       "created": "Invitation créée",
@@ -702,7 +711,10 @@
       "resendSentHint": "Un nouvel e-mail d'invitation part vers {email}.",
       "resendFailed": "Échec du renvoi de l'e-mail d'invitation",
       "twoFactorReset": "Double authentification réinitialisée",
-      "twoFactorResetFailed": "Impossible de réinitialiser la double authentification"
+      "twoFactorResetFailed": "Impossible de réinitialiser la double authentification",
+      "accountCreated": "Compte créé",
+      "accountCreatedHint": "Sa première connexion via {provider} associe le compte de {email}.",
+      "accountFailed": "Impossible de créer le compte"
     },
     "member": {
       "updatedDescription": "{email} est maintenant {role}."
@@ -2633,6 +2645,10 @@
         "cancel": "Annuler",
         "incorrect": "Le mot de passe actuel est incorrect."
       },
+      "ssoOnly": {
+        "title": "Connexion",
+        "description": "Votre fournisseur d’identité gère votre connexion, y compris un second facteur s’il en demande un."
+      },
       "twoFactor": {
         "title": "Authentification à deux facteurs",
         "description": "Désactivée. Demande un code d’une application d’authentification à la connexion.",
@@ -3499,7 +3515,7 @@
     },
     "resourceHelp": {
       "projects": "Créer des projets. Nécessite au moins une permission de projet, étendue aux projets créés.",
-      "users": "Consulter les membres, gérer leur accès et les retirer. Seuls les propriétaires peuvent gérer d’autres propriétaires.",
+      "users": "Consulter les membres, créer des comptes avant leur première connexion SSO, gérer leur accès et les retirer. Seuls les propriétaires peuvent gérer d’autres propriétaires.",
       "invitations": "Envoyer des invitations par lien ou e-mail, consulter celles en attente et les révoquer. Elles ne peuvent inclure que vos propres permissions.",
       "roles": "Consulter, créer, modifier et supprimer des rôles. Ils ne peuvent inclure que vos propres permissions.",
       "api-tokens": "Consulter et révoquer les jetons d’API d’autres membres. Chaque membre gère les siens sans cette permission.",

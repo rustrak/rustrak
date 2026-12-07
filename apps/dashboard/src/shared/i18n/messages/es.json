@@ -677,6 +677,15 @@
       "whereLabel": "Alcance",
       "allProjects": "Todos los proyectos"
     },
+    "createAccount": {
+      "open": "Crear cuenta SSO",
+      "title": "Crear una cuenta SSO",
+      "description": "Para alguien que entrará con {provider}. La cuenta no tiene contraseña: su primer inicio de sesión la enlaza, y ya aparece en la lista.",
+      "subjectLabel": "Subject (opcional)",
+      "subjectHint": "Su ID de usuario en {provider}. Con él, la cuenta se enlaza a esa identidad y no se busca por el email.",
+      "fieldSubject": "una cuenta con esa identidad SSO",
+      "submit": "Crear cuenta"
+    },
     "toast": {
       "createFailed": "No se pudo crear la invitación",
       "created": "Invitación creada",
@@ -702,7 +711,10 @@
       "resendSentHint": "Un nuevo correo de invitación va en camino a {email}.",
       "resendFailed": "No se pudo reenviar el correo de invitación",
       "twoFactorReset": "Autenticación en dos pasos restablecida",
-      "twoFactorResetFailed": "No se pudo restablecer la autenticación en dos pasos"
+      "twoFactorResetFailed": "No se pudo restablecer la autenticación en dos pasos",
+      "accountCreated": "Cuenta creada",
+      "accountCreatedHint": "Su primer inicio de sesión con {provider} enlaza la cuenta de {email}.",
+      "accountFailed": "No se pudo crear la cuenta"
     },
     "member": {
       "updatedDescription": "{email} ahora es {role}."
@@ -2633,6 +2645,10 @@
         "cancel": "Cancelar",
         "incorrect": "La contraseña actual es incorrecta."
       },
+      "ssoOnly": {
+        "title": "Inicio de sesión",
+        "description": "Tu proveedor de identidad gestiona el inicio de sesión, incluido el segundo factor si lo pide."
+      },
       "twoFactor": {
         "title": "Autenticación en dos pasos",
         "description": "Desactivada. Pide un código de una aplicación de autenticación al iniciar sesión.",
@@ -3499,7 +3515,7 @@
     },
     "resourceHelp": {
       "projects": "Crear proyectos. Requiere al menos un permiso de proyecto, que se extiende a los proyectos creados.",
-      "users": "Ver a los miembros, gestionar su acceso y eliminarlos. Solo los propietarios pueden gestionar a otros propietarios.",
+      "users": "Ver a los miembros, crear cuentas antes de su primer inicio de sesión por SSO, gestionar su acceso y eliminarlos. Solo los propietarios pueden gestionar a otros propietarios.",
       "invitations": "Enviar invitaciones por enlace o email, ver las pendientes y revocarlas. Las invitaciones solo pueden incluir permisos que tengas.",
       "roles": "Ver, crear, editar y eliminar roles. Los roles solo pueden incluir permisos que tengas.",
       "api-tokens": "Ver y revocar los tokens de API de otros miembros. Cada miembro gestiona los suyos sin este permiso.",

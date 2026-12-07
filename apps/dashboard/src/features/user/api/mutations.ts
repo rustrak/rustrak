@@ -10,6 +10,7 @@
 import type {
   AcceptInvitation,
   CreateInvitation,
+  CreateTeamUser,
   LoginRequest,
   RoleInput,
   SetAccess,
@@ -209,6 +210,17 @@ export const userMutations = {
       meta: {
         invalidates: [userQueries.team().queryKey, accessQueries.root()],
       },
+    }),
+  /**
+   * Create an account ahead of its first SSO sign-in. It has no password and
+   * links to the first identity the provider signs in with that email.
+   */
+  createAhead: () =>
+    mutationOptions({
+      mutationFn: (body: CreateTeamUser) =>
+        orThrow(api().team.createUser({ body })),
+      // Every project's member candidates now include them.
+      meta: { invalidates: [userQueries.team().queryKey, allProjects()] },
     }),
   /**
    * Remove a user from the instance; the server refuses yourself, the primary

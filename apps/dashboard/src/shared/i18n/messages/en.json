@@ -677,6 +677,15 @@
       "whereLabel": "Scope",
       "allProjects": "All projects"
     },
+    "createAccount": {
+      "open": "Create SSO account",
+      "title": "Create an SSO account",
+      "description": "For someone who will sign in through {provider}. The account has no password: their first sign-in links it, and they are on the list right away.",
+      "subjectLabel": "Subject (optional)",
+      "subjectHint": "Their user ID in {provider}. With it, the account links to that identity and the email claim is not used to find it.",
+      "fieldSubject": "That SSO identity",
+      "submit": "Create account"
+    },
     "toast": {
       "createFailed": "Failed to create invitation",
       "created": "Invitation created",
@@ -702,7 +711,10 @@
       "resendSentHint": "A fresh invite email is on its way to {email}.",
       "resendFailed": "Failed to resend the invite email",
       "twoFactorReset": "Two-factor reset",
-      "twoFactorResetFailed": "Could not reset two-factor"
+      "twoFactorResetFailed": "Could not reset two-factor",
+      "accountCreated": "Account created",
+      "accountCreatedHint": "Their first sign-in through {provider} links the account to {email}.",
+      "accountFailed": "Failed to create the account"
     },
     "member": {
       "updatedDescription": "{email} is now {role}."
@@ -2633,6 +2645,10 @@
         "cancel": "Cancel",
         "incorrect": "The current password is incorrect."
       },
+      "ssoOnly": {
+        "title": "Sign-in",
+        "description": "Your identity provider handles your sign-in, including any second factor it asks for."
+      },
       "twoFactor": {
         "title": "Two-factor authentication",
         "description": "Off. Asks for a code from an authenticator app when you log in.",
@@ -3499,7 +3515,7 @@
     },
     "resourceHelp": {
       "projects": "Create new projects. Requires at least one project permission, which extends to the projects created.",
-      "users": "View members, manage their access and remove them. Only owners can manage other owners.",
+      "users": "View members, create accounts ahead of their first SSO sign-in, manage their access and remove them. Only owners can manage other owners.",
       "invitations": "Send invitations by link or email, view pending invitations and revoke them. Invitations can only include permissions you hold.",
       "roles": "View, create, edit and delete roles. Roles can only include permissions you hold.",
       "api-tokens": "View and revoke API tokens belonging to other members. Members manage their own tokens without this permission.",

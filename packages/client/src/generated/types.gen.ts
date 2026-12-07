@@ -1072,6 +1072,19 @@ export type CreateSavedView = {
 };
 
 /**
+ * Request body for creating an account ahead of its first SSO sign-in.
+ */
+export type CreateTeamUser = {
+    email: string;
+    role: UserRole;
+    /**
+     * The provider's `sub` for this person. The account is then linked to
+     * it now, and the email claim is never used to find it.
+     */
+    sso_subject?: string | null;
+};
+
+/**
  * Body of `POST /api/projects/{project_id}/uptime`.
  */
 export type CreateUptimeMonitor = {
@@ -4542,6 +4555,11 @@ export type UserResponse = {
      */
     clock_24h: boolean | null;
     email: string;
+    /**
+     * False for an account that signs in through SSO only: it has no
+     * password to change or to confirm a change with.
+     */
+    has_password: boolean;
     id: number;
     /**
      * Convenience flag derived from `role` (kept for backward compatibility).
@@ -14436,6 +14454,43 @@ export type TeamListResponses = {
 };
 
 export type TeamListResponse = TeamListResponses[keyof TeamListResponses];
+
+export type TeamCreateUserData = {
+    body: CreateTeamUser;
+    path?: never;
+    query?: never;
+    url: '/api/team';
+};
+
+export type TeamCreateUserErrors = {
+    /**
+     * Invalid email or role, or SSO is not configured
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Email already a user or pending invite, or subject already linked
+     */
+    409: ErrorResponse;
+};
+
+export type TeamCreateUserError = TeamCreateUserErrors[keyof TeamCreateUserErrors];
+
+export type TeamCreateUserResponses = {
+    /**
+     * Account created
+     */
+    201: TeamMemberResponse;
+};
+
+export type TeamCreateUserResponse = TeamCreateUserResponses[keyof TeamCreateUserResponses];
 
 export type TeamDeleteUserData = {
     body?: never;

@@ -4,7 +4,7 @@ use actix_web::{HttpResponse, web};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::auth::ApiActor;
+use crate::auth::{ApiActor, OidcState};
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult, FieldErrorCode};
 use crate::models::rbac::{Action, Resource};
@@ -82,6 +82,72 @@ pub async fn list_team(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<Ht
         .collect();
 
     Ok(HttpResponse::Ok().json(responses))
+}
+
+/// Request body for creating an account ahead of its first SSO sign-in.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct CreateTeamUser {
+    #[schemars(description = "Email the provider will sign them in with")]
+    pub email: String,
+    #[cfg_attr(feature = "openapi", schema(value_type = crate::models::UserRole))]
+    #[schemars(description = "Global role: admin or member")]
+    pub role: String,
+    /// The provider's `sub` for this person. The account is then linked to
+    /// it now, and the email claim is never used to find it.
+    pub sso_subject: Option<String>,
+}
+
+#[cfg_attr(feature = "openapi", utoipa::path(
+    post,
+    path = "/api/team",
+    operation_id = "team.createUser",
+    tag = "Team",
+    request_body = CreateTeamUser,
+    responses(
+        (status = 201, description = "Account created", body = TeamMemberResponse),
+        (status = 400, description = "Invalid email or role, or SSO is not configured", body = crate::error::ErrorResponse),
+        (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
+        (status = 409, description = "Email already a user or pending invite, or subject already linked", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+/// Create an account ahead of its first SSO sign-in (needs `users:create`).
+/// It has no password: its first SSO sign-in with this verified email, or
+/// with `sso_subject`, signs in to it, so its roles can be given before then.
+pub async fn create_user(
+    pool: web::Data<DbPool>,
+    oidc: web::Data<OidcState>,
+    actor: ApiActor,
+    body: web::Json<CreateTeamUser>,
+) -> AppResult<HttpResponse> {
+    actor.require(Resource::Users, Action::Create, None)?;
+
+    let role = UserRole::parse(&body.role).ok_or_else(|| {
+        AppError::Validation(format!("Invalid role: {}", body.role))
+            .with_field("role", FieldErrorCode::Invalid)
+    })?;
+    if role == UserRole::Admin && !actor.is_owner() {
+        return Err(AppError::Forbidden(
+            "Only an owner can create an owner".to_string(),
+        ));
+    }
+    // Without SSO the account could never sign in.
+    let Some(config) = oidc.config() else {
+        return Err(AppError::Validation(
+            "Accounts are created ahead only for SSO, which is not configured".to_string(),
+        ));
+    };
+    let identity = body
+        .sso_subject
+        .as_deref()
+        .filter(|subject| !subject.trim().is_empty())
+        .map(|subject| (config.issuer_url.as_str(), subject));
+
+    let user = UsersService::create_ahead(pool.get_ref(), &body.email, role, identity).await?;
+    let primary_id = UsersService::primary_user_id(pool.get_ref()).await?;
+    Ok(HttpResponse::Created().json(TeamMemberResponse::from_user(user, primary_id, &[])))
 }
 
 #[cfg_attr(feature = "openapi", utoipa::path(
@@ -222,8 +288,8 @@ pub async fn delete_user(
 #[cfg(feature = "openapi")]
 #[derive(OpenApi)]
 #[openapi(
-    paths(list_team, update_team_role, delete_user),
-    components(schemas(TeamMemberResponse, UpdateUserRole))
+    paths(list_team, create_user, update_team_role, delete_user),
+    components(schemas(TeamMemberResponse, CreateTeamUser, UpdateUserRole))
 )]
 pub struct TeamApi;
 
@@ -231,6 +297,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.service(
         web::scope("/api/team")
             .route("", web::get().to(list_team))
+            .route("", web::post().to(create_user))
             .route("/{user_id}/role", web::patch().to(update_team_role))
             .route("/{user_id}", web::delete().to(delete_user))
             .route(
