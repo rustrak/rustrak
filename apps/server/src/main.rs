@@ -1,6 +1,6 @@
 use actix_web::HttpServer;
 
-use rustrak::app::{app, AppState};
+use rustrak::app::{AppState, app};
 use rustrak::bootstrap::{self, file::BootstrapFile};
 use rustrak::config;
 use rustrak::db;
@@ -12,6 +12,10 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> std::io::Result<()> {
     dotenvy::dotenv().ok();
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        let healthy = rustrak::healthcheck::healthy(&rustrak::healthcheck::local_addrs());
+        std::process::exit(if healthy { 0 } else { 1 });
+    }
     rustrak::allocator::tune();
 
     let log_timezone = config::log_timezone();
@@ -112,10 +116,10 @@ async fn serve(
             std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
         })?;
     }
-    if let Some(value) = &config.bootstrap_token {
-        if let Err(e) = bootstrap::bootstrap_token(&db_pool, value.expose()).await {
-            log::error!("Failed to create the bootstrap token: {e}");
-        }
+    if let Some(value) = &config.bootstrap_token
+        && let Err(e) = bootstrap::bootstrap_token(&db_pool, value.expose()).await
+    {
+        log::error!("Failed to create the bootstrap token: {e}");
     }
     if let Err(e) = bootstrap::create_superuser_if_needed(
         &db_pool,
@@ -226,7 +230,7 @@ async fn stop_signal() -> i32 {
     const SIGINT_EXIT: i32 = 130;
     #[cfg(unix)]
     {
-        use tokio::signal::unix::{signal, SignalKind};
+        use tokio::signal::unix::{SignalKind, signal};
         match signal(SignalKind::terminate()) {
             Ok(mut term) => {
                 tokio::select! {

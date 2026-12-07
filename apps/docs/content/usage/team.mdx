@@ -30,7 +30,7 @@ You can only offer what you hold yourself: a role beyond your own permissions is
 
 The invitee opens the link, sets a password and is signed in, with the role from the invitation. With **No access** they see an empty project list until someone gives them a role.
 
-With [single sign-on](/configuration/sso), people can also sign in through your identity provider.
+With [single sign-on](/configuration/sso) configured, **Create SSO account** next to **Invite** adds someone who signs in through your identity provider: no link to share and no password. See [Accounts created ahead of the first sign-in](/configuration/sso#accounts-created-ahead-of-the-first-sign-in).
 
 <InteractiveDemo src="/demos/team.openshowcase" />
 
@@ -62,7 +62,7 @@ These permissions belong to that one person. They do not appear under **Settings
 
 ## Manage the team
 
-In **Settings → Members**, the **Actions** menu next to each person has **Change role**, for owners only, and **Remove**.
+In **Settings → Members**, the **Actions** menu next to each person has **Change role**, for owners only, **Reset two-factor**, for someone with [two-factor sign-in](/usage/two-factor) on, and **Remove**.
 
 Making a member an owner keeps their roles but ignores them. Making them a member again brings those roles back.
 

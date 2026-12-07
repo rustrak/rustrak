@@ -49,7 +49,10 @@
     "expandSidebar": "Expand sidebar",
     "account": "Account: {name}",
     "openNavigation": "Open navigation",
-    "closeNavigation": "Close navigation"
+    "closeNavigation": "Close navigation",
+    "attributes": "Attributes",
+    "ownAttributes": "custom",
+    "filterByValue": "Filter by this value"
   },
   "theme": {
     "light": "Light",
@@ -153,6 +156,7 @@
     "webVitalsDescription": "How fast each page loads and responds for real users.",
     "agentsDescription": "AI agent traces and the spans inside them.",
     "logsDescription": "The raw log stream as it arrives.",
+    "metricsDescription": "Counters, gauges and distributions your app sends.",
     "generalDescription": "Name, slug, platform and the danger zone.",
     "alertsDescription": "Rules that fire when something breaks.",
     "membersDescription": "Who has access to this project, and as what.",
@@ -256,7 +260,6 @@
     "emptyValue": "(empty)",
     "volumeFailed": "Could not load the volume chart",
     "lineFailed": "This line could not be opened. It may have been deleted.",
-    "attributes": "Attributes",
     "empty": {
       "title": "No logs match this search in this window"
     },
@@ -291,7 +294,172 @@
     "sameEnvironment": "Logs in this environment",
     "copyJson": "Copy JSON",
     "message": "Message",
-    "ownAttributes": "custom"
+    "attributes": "Attributes"
+  },
+  "metrics": {
+    "count": "{count, plural, =1 {# metric} other {# metrics}}",
+    "groupBy": "Group by",
+    "noGroup": "No grouping",
+    "noValue": "(no value)",
+    "search": "Filter by aggregate, group or attribute",
+    "chartFailed": "Could not load the chart",
+    "chartOf": "{aggregate} of {name}",
+    "emptyWindow": "No samples in this window",
+    "traceLogs": "Logs of this trace",
+    "types": {
+      "counter": "counter",
+      "gauge": "gauge",
+      "distribution": "distribution"
+    },
+    "columns": {
+      "time": "Time",
+      "value": "Value",
+      "trace": "Trace",
+      "attributes": "Attributes",
+      "metric": "Metric",
+      "unit": "Unit",
+      "samples": "Samples",
+      "lastSeen": "Last seen",
+      "type": "Type",
+      "activity": "Activity"
+    },
+    "aggregates": {
+      "sum": "Sum",
+      "per_second": "Per second",
+      "per_minute": "Per minute",
+      "min": "Min",
+      "max": "Max",
+      "avg": "Average",
+      "count": "Count",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "Metric",
+      "aggregate": "Aggregate"
+    },
+    "monitors": {
+      "create": "Create monitor",
+      "emptyTitle": "No metric monitors yet",
+      "emptyDescription": "Open a metric on the <link>Metrics</link> page and create a monitor of what you are looking at.",
+      "loadFailed": "Could not load the metric monitors",
+      "status": {
+        "ok": "OK",
+        "triggered": "Over its threshold"
+      },
+      "comparison": {
+        "above": "above",
+        "below": "below"
+      },
+      "rule": "{comparison} {threshold} over {window}",
+      "table": {
+        "monitor": "Monitor",
+        "reads": "Reads",
+        "rule": "Rule",
+        "filters": "Filters",
+        "lastValue": "Last value",
+        "lastRun": "Last read",
+        "noFilters": "All samples",
+        "notYet": "Not yet"
+      },
+      "form": {
+        "title": "Create metric monitor",
+        "editTitle": "Edit metric monitor",
+        "description": "Read over its window, more often the shorter it is. Crossing the threshold opens an issue; going back resolves it.",
+        "name": "Name",
+        "namePlaceholder": "Slow checkout",
+        "when": "When it is",
+        "threshold": "Threshold",
+        "window": "Over the last",
+        "issueHint": "The issue goes through your alert rules like any other: a new issue the first time, a regression after it recovered.",
+        "saveFailed": "Could not save the monitor",
+        "saved": "Monitor saved",
+        "created": "Monitor created",
+        "delete": "Delete",
+        "deleted": "Monitor deleted",
+        "deleteFailed": "Could not delete the monitor",
+        "cancel": "Cancel",
+        "save": "Save",
+        "create": "Create monitor",
+        "metric": "Metric",
+        "metricHint": "What is read, and how its samples fold.",
+        "metricPlaceholder": "Pick a metric",
+        "aggregate": "Aggregate",
+        "filters": "Filters",
+        "filtersHint": "Only the samples whose attributes match, as on the metrics page.",
+        "environment": "Environment",
+        "allEnvironments": "All environments",
+        "condition": "Condition",
+        "conditionHint": "Read over the window that just ended: every minute under 30 minutes, every 15 for a day.",
+        "over": "over the last",
+        "summary": "Summary",
+        "summaryEmpty": "Pick a metric and a threshold."
+      },
+      "validation": {
+        "nameRequired": "Give the monitor a name",
+        "nameTooLong": "At most {max} characters",
+        "threshold": "Enter a number",
+        "window": "Pick a window",
+        "metric": "Pick a metric",
+        "aggregate": "Pick an aggregate this metric has",
+        "query": "Write filters as key:value"
+      },
+      "window": "{minutes, select, 60 {1 hour} 120 {2 hours} 180 {3 hours} 240 {4 hours} 360 {6 hours} 720 {12 hours} 1440 {1 day} other {{minutes} min}}",
+      "sentence": "Opens an issue when the {aggregate} of {name} is {comparison} {threshold} over the last {window}."
+    },
+    "chartKind": "Chart type",
+    "chartKinds": {
+      "area": "Area",
+      "bars": "Bars"
+    },
+    "samples": "Samples",
+    "sortBy": "Sort by {column}",
+    "pageOf": "Page {page} of {total}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "aggregatesFailed": "Could not load the aggregates",
+    "detail": {
+      "time": "Time",
+      "environment": "Environment",
+      "trace": "Trace",
+      "span": "Span",
+      "sameEnvironment": "Show only this environment",
+      "inTrace": "In this trace",
+      "errors": "{count, plural, =1 {# error} other {# errors}}",
+      "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "spans": "{count, plural, =1 {# span} other {# spans}}",
+      "metrics": "{count, plural, =1 {# metric} other {# metrics}}",
+      "summaryFailed": "Could not load the trace summary",
+      "allEnvironments": "All environments",
+      "noKeys": "Its samples carry no attributes",
+      "groupByKey": "Split the chart by {key}",
+      "grouped": "split",
+      "figures": "Figures",
+      "splitBy": "Split by {group}, the values with most samples",
+      "byGroup": "By {group}",
+      "byGroupHint": "Over the whole window, the values with most samples first",
+      "samplesHint": "Each value the SDK sent; a row opens it",
+      "details": "Details",
+      "noSamples": "No samples in this window"
+    },
+    "searchList": "Search metrics by name, type or environment",
+    "overview": {
+      "title": "Overview",
+      "metrics": "Metrics",
+      "samplesPerMinute": "Samples per minute",
+      "samples": "Samples",
+      "lastSample": "Last sample",
+      "vsPrevious": "{change} vs the window before",
+      "noPrevious": "Nothing to compare with yet",
+      "samplesChart": "Samples",
+      "samplesHint": "Samples received, by type of metric",
+      "topMetrics": "Most active metrics",
+      "topMetricsHint": "The metrics that sent the most samples, by their share of them all",
+      "all": "All metrics"
+    }
   },
   "issues": {
     "columns": {
@@ -510,6 +678,15 @@
       "whereLabel": "Scope",
       "allProjects": "All projects"
     },
+    "createAccount": {
+      "open": "Create SSO account",
+      "title": "Create an SSO account",
+      "description": "For someone who will sign in through {provider}. The account has no password: their first sign-in links it, and they are on the list right away.",
+      "subjectLabel": "Subject (optional)",
+      "subjectHint": "Their user ID in {provider}. With it, the account links to that identity and the email claim is not used to find it.",
+      "fieldSubject": "That SSO identity",
+      "submit": "Create account"
+    },
     "toast": {
       "createFailed": "Failed to create invitation",
       "created": "Invitation created",
@@ -533,7 +710,12 @@
       "emailFailedHint": "Delivery failed — copy the invite link and share it yourself.",
       "resendSent": "Invite email resent",
       "resendSentHint": "A fresh invite email is on its way to {email}.",
-      "resendFailed": "Failed to resend the invite email"
+      "resendFailed": "Failed to resend the invite email",
+      "twoFactorReset": "Two-factor reset",
+      "twoFactorResetFailed": "Could not reset two-factor",
+      "accountCreated": "Account created",
+      "accountCreatedHint": "Their first sign-in through {provider} links the account to {email}.",
+      "accountFailed": "Failed to create the account"
     },
     "member": {
       "updatedDescription": "{email} is now {role}."
@@ -595,7 +777,8 @@
       "neverLoggedIn": "Never logged in",
       "lastLogin": "Last login",
       "never": "Never",
-      "changeRole": "Change role"
+      "changeRole": "Change role",
+      "twoFactor": "Two-factor on"
     },
     "membersList": {
       "empty": "No team members yet",
@@ -609,6 +792,11 @@
     "roles": {
       "admin": "Owner",
       "member": "Member"
+    },
+    "resetTwoFactor": {
+      "title": "Reset two-factor for {email}?",
+      "description": "They will sign in with their password alone and can turn it on again. Their sessions end.",
+      "confirm": "Reset two-factor"
     }
   },
   "projects": {
@@ -705,6 +893,7 @@
       "webVitals": "Web Vitals",
       "agents": "Agents",
       "logs": "Logs",
+      "metrics": "Metrics",
       "settings": "Settings",
       "crons": "Crons",
       "uptime": "Uptime",
@@ -800,6 +989,19 @@
       "days": "{count, plural, one {# day} other {# days}}",
       "saved": "Auto resolve saved",
       "saveFailed": "Could not save auto resolve"
+    },
+    "forward": {
+      "title": "Forward to Sentry",
+      "label": "Sentry DSN",
+      "description": "The DSN of the Sentry project that receives the events. Leave it empty to remove it.",
+      "saved": "Events will also be sent to Sentry",
+      "savedPaused": "DSN saved. Forwarding is off until you turn it on.",
+      "removed": "Events are no longer sent to Sentry",
+      "saveFailed": "Failed to save the Sentry DSN",
+      "switch": "Forward events",
+      "enabled": "Forwarding to Sentry is on",
+      "disabled": "Forwarding to Sentry is off. The DSN is kept.",
+      "switchDescription": "Also send the events this project receives to Sentry, when it can keep up, so you can try Rustrak without leaving it. Turning it off keeps the DSN."
     }
   },
   "alerts": {
@@ -1105,10 +1307,14 @@
       "new_feedback": {
         "name": "New feedback",
         "description": "A user sends feedback from your app."
+      },
+      "metric_monitor": {
+        "name": "Metric threshold",
+        "description": "A metric crosses a threshold over a window. Opens an issue."
       }
     },
     "sentence": {
-      "layout": "<when></when><env></env><level></level><events></events><notify></notify><frequency></frequency>",
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "When <strong>a new issue</strong> appears",
         "regression": "When <strong>a resolved issue comes back</strong>",
@@ -1124,7 +1330,13 @@
         "hour": ", at most once every <strong>{count, plural, one {hour} other {# hours}}</strong>.",
         "day": ", at most once every <strong>{count, plural, one {day} other {# days}}</strong>."
       },
-      "everyTime": ", every time."
+      "everyTime": ", every time.",
+      "ofType": ", only for <strong>{type}</strong>",
+      "notOfType": ", except <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "errors",
+        "uptime_domain_failure": "uptime outages"
+      }
     },
     "editor": {
       "when": "When",
@@ -1156,7 +1368,51 @@
       "environmentsHint": "Where it has to happen.",
       "summary": "Summary",
       "newEnvironment": "New environment",
-      "addEnvironment": "Add"
+      "addEnvironment": "Add",
+      "steps": {
+        "when": {
+          "title": "When",
+          "hint": "What fires the alert."
+        },
+        "if": {
+          "title": "Only if",
+          "hint": "Only events that meet every filter fire the alert."
+        },
+        "then": {
+          "title": "Then notify",
+          "hint": "Channels are shared by every project."
+        }
+      },
+      "filters": {
+        "none": "No filters: every event counts.",
+        "add": "Add filter",
+        "remove": "Remove the {filter} filter",
+        "operator": "{filter} comparison",
+        "fields": {
+          "environment": "Environment",
+          "level": "Level",
+          "issueType": "Issue type",
+          "events": "Event count"
+        },
+        "hints": {
+          "environment": "Only in these environments",
+          "level": "Only at this level or higher",
+          "issueType": "Errors or uptime outages",
+          "events": "Wait until the issue repeats"
+        },
+        "ops": {
+          "oneOf": "is one of",
+          "atLeast": "is at least",
+          "reaches": "reaches",
+          "is": "is",
+          "isNot": "is not"
+        },
+        "eventsUnit": "events",
+        "issueTypes": {
+          "error": "Error",
+          "uptime_domain_failure": "Uptime outage"
+        }
+      }
     },
     "list": {
       "paused": "Paused",
@@ -1192,7 +1448,8 @@
       "noRules": "No alert rules yet.",
       "failedCount": "{count, plural, one {# failed delivery} other {# failed deliveries}}",
       "tabRules": "Alerts",
-      "tabDeliveries": "Deliveries"
+      "tabDeliveries": "Deliveries",
+      "tabMonitors": "Metric monitors"
     },
     "history": {
       "title": "Deliveries",
@@ -1221,7 +1478,8 @@
     "starters": {
       "new_issue": "Hear about new issues",
       "regression": "Hear about regressions",
-      "new_feedback": "Hear about user feedback"
+      "new_feedback": "Hear about user feedback",
+      "metric_monitor": "When a metric crosses a threshold"
     },
     "table": {
       "alert": "Alert",
@@ -1648,6 +1906,7 @@
       "events": "Errors",
       "transactions": "Transactions",
       "logs": "Logs",
+      "metrics": "Metrics",
       "uptime": "Uptime checks",
       "crons": "Cron check-ins",
       "sourceMaps": "Source maps"
@@ -1748,6 +2007,7 @@
       "transactions": "{count, plural, =1 {# transaction} other {# transactions}}",
       "spans": "{count, plural, =1 {# span} other {# spans}}",
       "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "metrics": "{count, plural, =1 {# metric} other {# metrics}}",
       "uptimeChecks": "{count, plural, =1 {# uptime check} other {# uptime checks}}",
       "cronCheckIns": "{count, plural, =1 {# cron check-in} other {# cron check-ins}}",
       "emptyIssues": "{count, plural, =1 {# empty issue} other {# empty issues}}",
@@ -1759,6 +2019,7 @@
       "events": "Error events, and the issues left with none",
       "transactions": "Performance traces with their spans",
       "logs": "Structured log lines",
+      "metrics": "Counters, gauges and distributions",
       "uptime": "Requests to your monitored URLs",
       "crons": "Runs your scheduled jobs reported"
     },
@@ -1893,6 +2154,17 @@
     "panel": {
       "title": "Self-hosted error monitoring.",
       "subtitle": "Compatible with Sentry SDKs. Your infrastructure, your data."
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "subtitle": "Enter the six-digit code from your authenticator app.",
+      "codeLabel": "Authentication code",
+      "codeRequired": "Enter the code from your app.",
+      "invalidCode": "That code did not work. If more than five minutes have passed, go back and sign in again.",
+      "recoveryHint": "Lost your device? Enter one of your recovery codes instead.",
+      "verify": "Verify",
+      "verifying": "Verifying…",
+      "back": "Back"
     }
   },
   "invite": {
@@ -1945,6 +2217,12 @@
         "label": "Layout",
         "cards": "Cards",
         "list": "List"
+      },
+      "filters": {
+        "type": "Type",
+        "status": "Status",
+        "active": "Active",
+        "inactive": "Inactive"
       }
     },
     "newProject": {
@@ -1996,6 +2274,8 @@
       "noEnvironments": "No environments yet",
       "noReleases": "No releases yet",
       "periods": {
+        "1h": "Last hour",
+        "6h": "Last 6 hours",
         "24h": "Last 24 hours",
         "7d": "Last 7 days",
         "14d": "Last 14 days",
@@ -2018,6 +2298,14 @@
       "title": "Logs",
       "emptyTitle": "No logs yet",
       "emptyDescription": "Send structured logs from your SDK (e.g. <code>Sentry.logger.info(...)</code>) to start collecting them here."
+    },
+    "metrics": {
+      "meta": {
+        "title": "Metrics | {project} | Rustrak"
+      },
+      "title": "Metrics",
+      "emptyTitle": "No metrics yet",
+      "emptyDescription": "Send counters, gauges and distributions from your SDK (e.g. <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>) to see them here."
     },
     "performance": {
       "meta": {
@@ -2138,7 +2426,12 @@
       "openIssue": "Open as an issue",
       "back": "Back to the list"
     },
-    "spanCount": "{count, plural, =1 {# span} other {# spans}}"
+    "spanCount": "{count, plural, =1 {# span} other {# spans}}",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | Metrics | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2353,6 +2646,41 @@
         "dialogDescription": "Enter your current password, then the new one twice.",
         "cancel": "Cancel",
         "incorrect": "The current password is incorrect."
+      },
+      "ssoOnly": {
+        "title": "Sign-in",
+        "description": "Your identity provider handles your sign-in, including any second factor it asks for."
+      },
+      "twoFactor": {
+        "title": "Two-factor authentication",
+        "description": "Off. Asks for a code from an authenticator app when you log in.",
+        "since": "On since {date} · {count, plural, =1 {# recovery code} other {# recovery codes}} left",
+        "enable": "Turn on two-factor",
+        "passwordDescription": "Confirm your password to continue.",
+        "continue": "Continue",
+        "scanTitle": "Scan the QR code",
+        "scanDescription": "Scan it with an authenticator app (1Password, Google Authenticator, Authy…), then enter the code it shows.",
+        "qrLabel": "QR code for your authenticator app",
+        "manualEntry": "Can't scan? Enter this key instead:",
+        "copySecret": "Copy key",
+        "copied": "Copied",
+        "codeLabel": "Code from the app",
+        "codeInvalid": "Enter the six digits from your app.",
+        "codeIncorrect": "That code is not right. Try the current one.",
+        "verify": "Verify and turn on",
+        "enabled": "Two-factor authentication is on",
+        "recoveryCodesTitle": "Save your recovery codes",
+        "recoveryCodesDescription": "Each code signs you in once if you lose your device. Keep them somewhere safe: they will not be shown again.",
+        "copy": "Copy",
+        "download": "Download",
+        "done": "Done",
+        "regenerate": "Recovery codes",
+        "regenerateDescription": "Your current recovery codes stop working. Confirm your password to continue.",
+        "disable": "Turn off",
+        "disableDescription": "Your password alone will sign you in again. Confirm your password to continue.",
+        "disabled": "Two-factor authentication is off",
+        "loadFailed": "Could not load the two-factor status.",
+        "disableTitle": "Turn off two-factor authentication?"
       }
     },
     "appearance": {
@@ -2398,6 +2726,7 @@
         "releases": "Release health, from sessions.",
         "performance": "Transactions and spans.",
         "logs": "Structured logs from the SDK.",
+        "metrics": "Counters, gauges and distributions from the SDK.",
         "crons": "Check-ins from scheduled jobs.",
         "agents": "AI agent traces: the gen_ai spans inside performance data."
       }
@@ -3113,6 +3442,7 @@
       "issues": "Issues and events",
       "performance": "Performance and agents",
       "logs": "Logs",
+      "metrics": "Metrics",
       "sessions": "Release health",
       "releases": "Releases",
       "source-maps": "Source maps and debug files",
@@ -3187,7 +3517,7 @@
     },
     "resourceHelp": {
       "projects": "Create new projects. Requires at least one project permission, which extends to the projects created.",
-      "users": "View members, manage their access and remove them. Only owners can manage other owners.",
+      "users": "View members, create accounts ahead of their first SSO sign-in, manage their access and remove them. Only owners can manage other owners.",
       "invitations": "Send invitations by link or email, view pending invitations and revoke them. Invitations can only include permissions you hold.",
       "roles": "View, create, edit and delete roles. Roles can only include permissions you hold.",
       "api-tokens": "View and revoke API tokens belonging to other members. Members manage their own tokens without this permission.",
@@ -3199,6 +3529,7 @@
       "issues": "Errors and their events: view, resolve, ignore, assign, merge and delete.",
       "performance": "Transactions, spans, endpoints and AI agent traces.",
       "logs": "Project log stream.",
+      "metrics": "Application metrics: counters, gauges and distributions.",
       "sessions": "Release health: crash-free sessions and users.",
       "releases": "Releases, their commits and deploys.",
       "source-maps": "Source maps and debug files used to show readable stack traces.",
@@ -3516,7 +3847,10 @@
       "save": "Save",
       "created": "Monitor created",
       "saved": "Monitor saved",
-      "saveFailed": "Could not save the monitor"
+      "saveFailed": "Could not save the monitor",
+      "assertion": "Assertion",
+      "assertionHint": "What the response must pass, as JSON in Sentry's format. Leave it empty to check for a 2xx answer.",
+      "format": "Format"
     },
     "validation": {
       "nameRequired": "Enter a name.",
@@ -3524,7 +3858,8 @@
       "numberRange": "Enter a whole number from {min} to {max}.",
       "urlInvalid": "Enter an http or https URL.",
       "headerName": "Every header needs a name.",
-      "environmentRequired": "Enter an environment."
+      "environmentRequired": "Enter an environment.",
+      "assertionJson": "Enter a JSON object."
     }
   }
 }

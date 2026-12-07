@@ -1,5 +1,5 @@
 use crate::plugins::host::PluginHost;
-use actix_web::{dev::Payload, web, FromRequest, HttpRequest};
+use actix_web::{FromRequest, HttpRequest, dev::Payload, web};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -245,13 +245,12 @@ impl ApiActor {
         action: rbac::Action,
         project_id: Option<i32>,
     ) -> AppResult<()> {
-        if let Some(id) = project_id {
-            if !self
+        if let Some(id) = project_id
+            && !self
                 .access
                 .can(Resource::Project, rbac::Action::Read, Some(id))
-            {
-                return Err(AppError::NotFound(format!("Project {id} not found")));
-            }
+        {
+            return Err(AppError::NotFound(format!("Project {id} not found")));
         }
         if self.access.can(resource, action, project_id) {
             Ok(())
@@ -345,7 +344,7 @@ impl FromRequest for ApiActor {
                 Ok(token) => {
                     return ApiActor::for_api_token(pool.get_ref(), &token)
                         .await
-                        .map(scoped)
+                        .map(scoped);
                 }
                 Err(ref e) if falls_through_to_session(e) => {}
                 Err(e) => return Err(e),

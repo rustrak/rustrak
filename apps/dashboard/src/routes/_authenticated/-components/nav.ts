@@ -12,6 +12,7 @@ import {
   LinkIcon,
   LogsIcon,
   MemberIcon,
+  MetricsIcon,
   NetworkIcon,
   NotificationIcon,
   OverviewIcon,
@@ -364,6 +365,17 @@ export const PROJECT_GROUPS: {
         command: {
           descriptionKey: 'commands.logsDescription',
           keywords: ['logs', 'stream'],
+        },
+      },
+      {
+        key: 'metrics',
+        icon: MetricsIcon,
+        href: '/metrics',
+        reads: 'metrics',
+        product: 'metrics',
+        command: {
+          descriptionKey: 'commands.metricsDescription',
+          keywords: ['metrics', 'counters', 'gauges', 'distributions'],
         },
       },
       {

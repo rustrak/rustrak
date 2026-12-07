@@ -762,10 +762,10 @@ pub fn parse_issue_reference(reference: &str, default_repo: Option<&str>) -> Opt
     if let Some(n) = reference.strip_prefix('#') {
         return Some((default_repo?.to_string(), number(n)?));
     }
-    if let Some((repo, n)) = reference.split_once('#') {
-        if is_repo_full_name(repo) {
-            return Some((repo.to_string(), number(n)?));
-        }
+    if let Some((repo, n)) = reference.split_once('#')
+        && is_repo_full_name(repo)
+    {
+        return Some((repo.to_string(), number(n)?));
     }
     let url = url::Url::parse(reference).ok()?;
     if !matches!(url.scheme(), "https" | "http")

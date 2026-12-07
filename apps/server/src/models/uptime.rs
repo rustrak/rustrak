@@ -6,6 +6,7 @@
 //! `uptime/endpoints/validators.py`.
 
 use crate::error::{AppError, AppResult};
+pub use crate::models::uptime_assertion::Assertion;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -79,6 +80,10 @@ pub struct UptimeConfig {
     pub recovery_threshold: u32,
     /// Sends the request's `sentry-trace` header as sampled.
     pub trace_sampling: bool,
+    /// What the response must pass, Sentry's; `null` checks for a 2xx.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub assertion: Option<Assertion>,
 }
 
 impl UptimeConfig {
@@ -140,6 +145,26 @@ pub struct UptimeConfigInput {
     pub recovery_threshold: Option<u32>,
     #[schemars(description = "Send the sentry-trace header as sampled")]
     pub trace_sampling: Option<bool>,
+    /// What the response must pass, in Sentry's shape: `{"root": op}`, an
+    /// op being `and`/`or` (`children`), `not` (`operand`),
+    /// `status_code_check`, `json_path` or `header_check`. With one, a non-2xx
+    /// answer passes if the assertion does. Absent keeps it; `null` removes
+    /// it, back to checking for a 2xx.
+    #[serde(default, deserialize_with = "explicit_null")]
+    #[cfg_attr(feature = "openapi", schema(value_type = Option<Assertion>))]
+    #[schemars(
+        with = "Option<Assertion>",
+        description = "Sentry's uptime assertion: {\"root\": op}. Ops: and/or {children}, not {operand}, status_code_check {value, operator}, json_path {value: RFC 9535 path, operator, operand: {jsonpath_op: none|literal|glob}}, header_check {key_op, key_operand, value_op, value_operand: {header_op: none|literal|glob}}. operator is {cmp: equals|not_equal|less_than|greater_than|always|never}. With one, a non-2xx answer passes if it does. Absent keeps it; null removes it"
+    )]
+    pub assertion: Option<Option<Assertion>>,
+}
+
+/// Keeps a missing key (`None`) apart from an explicit `null` (`Some(None)`).
+fn explicit_null<'de, D>(deserializer: D) -> Result<Option<Option<Assertion>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<Assertion>::deserialize(deserializer).map(Some)
 }
 
 impl UptimeConfigInput {
@@ -189,7 +214,7 @@ impl UptimeConfigInput {
             None if existing.is_some_and(|c| !c.headers.is_empty()) => {
                 return Err(invalid(
                     "the URL moved to another origin: send the headers again",
-                ))
+                ));
             }
             None => Vec::new(),
         };
@@ -291,7 +316,14 @@ impl UptimeConfigInput {
                 .trace_sampling
                 .or_else(|| existing.map(|c| c.trace_sampling))
                 .unwrap_or(false),
+            assertion: match self.assertion {
+                Some(assertion) => assertion,
+                None => existing.and_then(|c| c.assertion.clone()),
+            },
         };
+        if let Some(assertion) = &config.assertion {
+            assertion.validate().map_err(|e| invalid(&e))?;
+        }
         if config.request_size() > MAX_REQUEST_SIZE_BYTES {
             return Err(invalid(&format!(
                 "the request is larger than {MAX_REQUEST_SIZE_BYTES} bytes"
@@ -501,8 +533,11 @@ pub enum UptimeCheckReason {
     TlsError,
     ConnectionError,
     RedirectError,
-    /// A non-2xx answer.
+    /// A non-2xx answer, or one that failed the monitor's assertion.
     Failure,
+    /// An answer the assertion could not be evaluated on, such as a body
+    /// that is not JSON.
+    AssertionEvaluationError,
 }
 
 /// One check, as the dashboard reads it: Sentry's uptime check entry.
@@ -513,7 +548,8 @@ pub struct UptimeCheckResponse {
     #[cfg_attr(feature = "openapi", schema(value_type = UptimeCheckStatus))]
     pub status: String,
     /// `timeout`, `dns_error`, `tls_error`, `connection_error`,
-    /// `redirect_error` or `failure`; null on success.
+    /// `redirect_error`, `failure` or `assertion_evaluation_error`; null on
+    /// success.
     #[cfg_attr(feature = "openapi", schema(value_type = Option<UptimeCheckReason>, required))]
     pub status_reason_type: Option<String>,
     #[cfg_attr(feature = "openapi", schema(required))]

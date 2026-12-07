@@ -641,6 +641,8 @@ describe('Error Handling', () => {
                 rate_limit_per_minute: null,
                 rate_limit_per_hour: null,
                 resolve_age: null,
+                forward_dsn: null,
+                forward_enabled: true,
                 created_at: 'invalid-date',
                 updated_at: '2026-01-20T10:00:00.000Z',
               },

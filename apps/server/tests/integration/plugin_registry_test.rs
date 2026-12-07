@@ -4,10 +4,10 @@
 
 use actix_web::http::StatusCode;
 use actix_web::test;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::common::{self, plugins::hello_rtp, TestDb};
+use crate::common::{self, TestDb, plugins::hello_rtp};
 
 /// A registry in a folder: hello's package, an index naming it, the index's
 /// minisign signature with a key made for this test, and that key.
@@ -114,13 +114,14 @@ async fn a_published_plugin_installs_from_the_registry_as_verified() {
     .await;
     assert_eq!(resp.status(), StatusCode::OK);
     assert_eq!(resp.headers().get("content-type").unwrap(), "image/svg+xml");
-    assert!(resp
-        .headers()
-        .get("content-security-policy")
-        .unwrap()
-        .to_str()
-        .unwrap()
-        .contains("sandbox"));
+    assert!(
+        resp.headers()
+            .get("content-security-policy")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .contains("sandbox")
+    );
 
     let req = test::TestRequest::post()
         .uri("/api/settings/plugins/registry/hello")
@@ -235,8 +236,10 @@ async fn the_official_keys_trust_the_official_registry() {
         .to_request();
     let listing: Value = test::call_and_read_body_json(&app, req).await;
     assert_eq!(listing["available"], true, "{listing}");
-    assert!(rustrak::plugins::registry::OFFICIAL_INDEX
-        .ends_with("rustrak/plugins/main/registry/index.json"));
+    assert!(
+        rustrak::plugins::registry::OFFICIAL_INDEX
+            .ends_with("rustrak/plugins/main/registry/index.json")
+    );
 }
 
 #[actix_web::test]

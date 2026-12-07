@@ -1,6 +1,8 @@
 import { EnvironmentIcon, TimeIcon } from '@rustrak/ui';
 import { useTranslations } from 'use-intl';
 import {
+  lastPeriod,
+  type MetricsPeriod,
   PERIOD_CHOICES,
   type PerformancePeriod,
   type PeriodChoice,
@@ -8,7 +10,7 @@ import {
 import { scopeActions } from '@/shared/lib/scope-actions';
 import { ScopeBar, ScopeSegment } from '@/shared/ui/components/scope-bar';
 
-type AnyPeriod = PeriodChoice | PerformancePeriod;
+type AnyPeriod = PeriodChoice | PerformancePeriod | MetricsPeriod;
 
 interface PeriodProps<P extends AnyPeriod> {
   period: P;
@@ -45,7 +47,11 @@ export function PeriodSegment<P extends AnyPeriod = PeriodChoice>({
         selected: value === period,
         // All time stands apart: it is the one with nothing to compare to.
         separated: value === 'all',
-        onSelect: () => onChange(value),
+        onSelect: () => {
+          // Every page opens on the last pick: see `lastPeriod`.
+          lastPeriod.remember(value);
+          onChange(value);
+        },
       }))}
     />
   );

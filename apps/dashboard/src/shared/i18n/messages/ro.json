@@ -49,7 +49,10 @@
     "expandSidebar": "Extinde bara laterală",
     "account": "Cont: {name}",
     "openNavigation": "Deschide navigarea",
-    "closeNavigation": "Închide navigarea"
+    "closeNavigation": "Închide navigarea",
+    "attributes": "Atribute",
+    "ownAttributes": "proprii",
+    "filterByValue": "Filtrează după această valoare"
   },
   "theme": {
     "light": "Luminos",
@@ -153,6 +156,7 @@
     "webVitalsDescription": "Cât de repede se încarcă și răspunde fiecare pagină pentru utilizatori reali.",
     "agentsDescription": "Trace-urile agenților AI și span-urile din interiorul lor.",
     "logsDescription": "Fluxul brut de jurnale, exact cum sosesc.",
+    "metricsDescription": "Contoarele, gauge-urile și distribuțiile trimise de aplicație.",
     "generalDescription": "Numele, slug-ul, platforma și zona de risc.",
     "alertsDescription": "Reguli care se declanșează când ceva se strică.",
     "membersDescription": "Cine are acces la acest proiect și cu ce rol.",
@@ -256,7 +260,6 @@
     "emptyValue": "(gol)",
     "volumeFailed": "Graficul de volum nu a putut fi încărcat",
     "lineFailed": "Această linie nu a putut fi deschisă. Poate a fost ștearsă.",
-    "attributes": "Atribute",
     "empty": {
       "title": "Niciun jurnal nu corespunde acestei căutări în această perioadă"
     },
@@ -291,7 +294,172 @@
     "sameEnvironment": "Logurile din acest mediu",
     "copyJson": "Copiază JSON",
     "message": "Mesaj",
-    "ownAttributes": "proprii"
+    "attributes": "Atribute"
+  },
+  "metrics": {
+    "count": "{count, plural, one {# metrică} few {# metrici} other {# de metrici}}",
+    "groupBy": "Grupează după",
+    "noGroup": "Fără grupare",
+    "noValue": "(fără valoare)",
+    "search": "Filtrează după agregare, grup sau atribut",
+    "chartFailed": "Graficul nu a putut fi încărcat",
+    "chartOf": "{aggregate} pentru {name}",
+    "emptyWindow": "Nicio mostră în această perioadă",
+    "traceLogs": "Logurile acestui trace",
+    "types": {
+      "counter": "contor",
+      "gauge": "gauge",
+      "distribution": "distribuție"
+    },
+    "columns": {
+      "time": "Ora",
+      "value": "Valoare",
+      "trace": "Trace",
+      "attributes": "Atribute",
+      "metric": "Metrică",
+      "unit": "Unitate",
+      "samples": "Eșantioane",
+      "lastSeen": "Văzut ultima dată",
+      "type": "Tip",
+      "activity": "Activitate"
+    },
+    "aggregates": {
+      "sum": "Sumă",
+      "per_second": "Pe secundă",
+      "per_minute": "Pe minut",
+      "min": "Min",
+      "max": "Max",
+      "avg": "Medie",
+      "count": "Număr",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "Metrică",
+      "aggregate": "Agregare"
+    },
+    "monitors": {
+      "create": "Creează monitor",
+      "emptyTitle": "Încă nu există monitoare de metrici",
+      "emptyDescription": "Deschide o metrică în pagina <link>Metrici</link> și creează un monitor pentru ce vezi.",
+      "loadFailed": "Monitoarele de metrici nu au putut fi încărcate",
+      "status": {
+        "ok": "OK",
+        "triggered": "Peste prag"
+      },
+      "comparison": {
+        "above": "peste",
+        "below": "sub"
+      },
+      "rule": "{comparison} {threshold} în {window}",
+      "table": {
+        "monitor": "Monitor",
+        "reads": "Citește",
+        "rule": "Regulă",
+        "filters": "Filtre",
+        "lastValue": "Ultima valoare",
+        "lastRun": "Ultima citire",
+        "noFilters": "Toate mostrele",
+        "notYet": "Încă nu"
+      },
+      "form": {
+        "title": "Creează monitor de metrică",
+        "editTitle": "Editează monitorul de metrică",
+        "description": "Se citește pe fereastra sa, cu atât mai des cu cât e mai scurtă. Depășirea pragului deschide o problemă; revenirea la normal o rezolvă.",
+        "name": "Nume",
+        "namePlaceholder": "Checkout lent",
+        "when": "Când este",
+        "threshold": "Prag",
+        "window": "În ultimele",
+        "issueHint": "Issue-ul trece prin regulile de alertă ca oricare altul: issue nou prima dată, regresie după o revenire.",
+        "saveFailed": "Monitorul nu a putut fi salvat",
+        "saved": "Monitor salvat",
+        "created": "Monitor creat",
+        "delete": "Șterge",
+        "deleted": "Monitor șters",
+        "deleteFailed": "Monitorul nu a putut fi șters",
+        "cancel": "Anulează",
+        "save": "Salvează",
+        "create": "Creează monitorul",
+        "metric": "Metrică",
+        "metricHint": "Ce se citește și cum se agregă mostrele.",
+        "metricPlaceholder": "Alege o metrică",
+        "aggregate": "Agregare",
+        "filters": "Filtre",
+        "filtersHint": "Doar mostrele ale căror atribute se potrivesc, ca în pagina de metrici.",
+        "environment": "Mediu",
+        "allEnvironments": "Toate mediile",
+        "condition": "Condiție",
+        "conditionHint": "Se citește pe fereastra care tocmai s-a încheiat: în fiecare minut sub 30 de minute, la fiecare 15 pentru o zi.",
+        "over": "în ultimele",
+        "summary": "Rezumat",
+        "summaryEmpty": "Alege o metrică și un prag."
+      },
+      "validation": {
+        "nameRequired": "Dă un nume monitorului",
+        "nameTooLong": "Cel mult {max} caractere",
+        "threshold": "Introdu un număr",
+        "window": "Alege o fereastră",
+        "metric": "Alege o metrică",
+        "aggregate": "Alege o agregare pe care o are metrica",
+        "query": "Scrie filtrele ca cheie:valoare"
+      },
+      "window": "{minutes, select, 60 {1 oră} 120 {2 ore} 180 {3 ore} 240 {4 ore} 360 {6 ore} 720 {12 ore} 1440 {1 zi} other {{minutes} min}}",
+      "sentence": "Deschide un issue când {aggregate} pentru {name} este {comparison} {threshold} în ultimele {window}."
+    },
+    "chartKind": "Tip de grafic",
+    "chartKinds": {
+      "area": "Arie",
+      "bars": "Bare"
+    },
+    "samples": "Eșantioane",
+    "sortBy": "Sortează după {column}",
+    "pageOf": "Pagina {page} din {total}",
+    "previousPage": "Pagina anterioară",
+    "nextPage": "Pagina următoare",
+    "aggregatesFailed": "Agregatele nu au putut fi încărcate",
+    "detail": {
+      "time": "Ora",
+      "environment": "Mediu",
+      "trace": "Trace",
+      "span": "Span",
+      "sameEnvironment": "Arată doar acest mediu",
+      "inTrace": "În acest trace",
+      "errors": "{count, plural, one {# eroare} few {# erori} other {# de erori}}",
+      "logs": "{count, plural, one {# log} few {# loguri} other {# de loguri}}",
+      "spans": "{count, plural, one {# span} few {# span-uri} other {# de span-uri}}",
+      "metrics": "{count, plural, one {# metrică} few {# metrici} other {# de metrici}}",
+      "summaryFailed": "Rezumatul trace-ului nu a putut fi încărcat",
+      "allEnvironments": "Toate mediile",
+      "noKeys": "Eșantioanele sale nu au atribute",
+      "groupByKey": "Împarte graficul după {key}",
+      "grouped": "împărțit",
+      "figures": "Cifre",
+      "splitBy": "Împărțit după {group}, valorile cu cele mai multe eșantioane",
+      "byGroup": "După {group}",
+      "byGroupHint": "Pe toată perioada, întâi valorile cu cele mai multe eșantioane",
+      "samplesHint": "Fiecare valoare trimisă de SDK; un rând o deschide",
+      "details": "Detalii",
+      "noSamples": "Nicio mostră în această perioadă"
+    },
+    "searchList": "Caută metrici după nume, tip sau mediu",
+    "overview": {
+      "title": "Rezumat",
+      "metrics": "Metrici",
+      "samplesPerMinute": "Eșantioane pe minut",
+      "samples": "Eșantioane",
+      "lastSample": "Ultimul eșantion",
+      "vsPrevious": "{change} față de perioada anterioară",
+      "noPrevious": "Încă nu există cu ce compara",
+      "samplesChart": "Eșantioane",
+      "samplesHint": "Eșantioane primite, după tipul metricii",
+      "topMetrics": "Cele mai active metrici",
+      "topMetricsHint": "Metricile care au trimis cele mai multe eșantioane, după partea lor din total",
+      "all": "Toate metricile"
+    }
   },
   "issues": {
     "columns": {
@@ -510,6 +678,15 @@
       "whereLabel": "Domeniu",
       "allProjects": "Toate proiectele"
     },
+    "createAccount": {
+      "open": "Creează cont SSO",
+      "title": "Creează un cont SSO",
+      "description": "Pentru cineva care se va autentifica prin {provider}. Contul nu are parolă: prima autentificare îl leagă, iar persoana apare deja în listă.",
+      "subjectLabel": "Subject (opțional)",
+      "subjectHint": "ID-ul său de utilizator în {provider}. Cu el, contul se leagă de acea identitate și e-mailul nu este folosit pentru a-l găsi.",
+      "fieldSubject": "Această identitate SSO",
+      "submit": "Creează contul"
+    },
     "toast": {
       "createFailed": "Crearea invitației a eșuat",
       "created": "Invitație creată",
@@ -533,7 +710,12 @@
       "emailFailedHint": "Livrarea a eșuat — copiază linkul de invitație și distribuie-l tu însuți.",
       "resendSent": "E-mail de invitație retrimis",
       "resendSentHint": "Un nou e-mail de invitație pleacă către {email}.",
-      "resendFailed": "Retrimitera e-mailului de invitație a eșuat"
+      "resendFailed": "Retrimitera e-mailului de invitație a eșuat",
+      "twoFactorReset": "Autentificarea în doi pași a fost resetată",
+      "twoFactorResetFailed": "Nu s-a putut reseta autentificarea în doi pași",
+      "accountCreated": "Cont creat",
+      "accountCreatedHint": "Prima autentificare prin {provider} leagă contul lui {email}.",
+      "accountFailed": "Contul nu a putut fi creat"
     },
     "member": {
       "updatedDescription": "{email} are acum rolul {role}."
@@ -595,7 +777,8 @@
       "neverLoggedIn": "Nu s-a autentificat niciodată",
       "lastLogin": "Ultima autentificare",
       "never": "Niciodată",
-      "changeRole": "Schimbă rolul"
+      "changeRole": "Schimbă rolul",
+      "twoFactor": "Autentificare în doi pași activată"
     },
     "membersList": {
       "empty": "Încă nu există membri în echipă",
@@ -609,6 +792,11 @@
     "roles": {
       "admin": "Proprietar",
       "member": "Membru"
+    },
+    "resetTwoFactor": {
+      "title": "Resetezi autentificarea în doi pași pentru {email}?",
+      "description": "Se va conecta doar cu parola și o poate reactiva. Sesiunile sale se încheie.",
+      "confirm": "Resetează autentificarea în doi pași"
     }
   },
   "projects": {
@@ -705,6 +893,7 @@
       "webVitals": "Web Vitals",
       "agents": "Agenți",
       "logs": "Jurnale",
+      "metrics": "Metrici",
       "settings": "Setări",
       "crons": "Crons",
       "uptime": "Disponibilitate",
@@ -800,6 +989,19 @@
       "days": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
       "saved": "Rezolvarea automată a fost salvată",
       "saveFailed": "Rezolvarea automată nu a putut fi salvată"
+    },
+    "forward": {
+      "title": "Redirecționare către Sentry",
+      "label": "DSN Sentry",
+      "description": "DSN-ul proiectului Sentry care primește evenimentele. Lasă gol pentru a-l elimina.",
+      "saved": "Evenimentele vor fi trimise și către Sentry",
+      "savedPaused": "DSN salvat. Redirecționarea rămâne oprită până o activezi.",
+      "removed": "Evenimentele nu mai sunt trimise către Sentry",
+      "saveFailed": "DSN-ul Sentry nu a putut fi salvat",
+      "switch": "Redirecționează evenimentele",
+      "enabled": "Redirecționarea către Sentry este activă",
+      "disabled": "Redirecționarea către Sentry este oprită. DSN-ul este păstrat.",
+      "switchDescription": "Trimite și către Sentry evenimentele primite de acest proiect, cât timp poate ține pasul, ca să poți încerca Rustrak fără să renunți la el. Dezactivarea păstrează DSN-ul."
     }
   },
   "alerts": {
@@ -1105,10 +1307,14 @@
       "new_feedback": {
         "name": "Feedback nou",
         "description": "Un utilizator trimite feedback din aplicație."
+      },
+      "metric_monitor": {
+        "name": "Prag de metrică",
+        "description": "O metrică depășește un prag într-o fereastră. Deschide un issue."
       }
     },
     "sentence": {
-      "layout": "<when></when><env></env><level></level><events></events><notify></notify><frequency></frequency>",
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "Când apare <strong>o problemă nouă</strong>",
         "regression": "Când <strong>revine o problemă rezolvată</strong>",
@@ -1124,7 +1330,13 @@
         "hour": ", cel mult o dată la <strong>{count, plural, one {o oră} few {# ore} other {# de ore}}</strong>.",
         "day": ", cel mult o dată la <strong>{count, plural, one {o zi} few {# zile} other {# de zile}}</strong>."
       },
-      "everyTime": ", de fiecare dată."
+      "everyTime": ", de fiecare dată.",
+      "ofType": ", doar pentru <strong>{type}</strong>",
+      "notOfType": ", cu excepția <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "erori",
+        "uptime_domain_failure": "întreruperi de disponibilitate"
+      }
     },
     "editor": {
       "when": "Când",
@@ -1156,7 +1368,51 @@
       "environmentsHint": "Unde trebuie să se întâmple.",
       "summary": "Rezumat",
       "newEnvironment": "Mediu nou",
-      "addEnvironment": "Adaugă"
+      "addEnvironment": "Adaugă",
+      "steps": {
+        "when": {
+          "title": "Când",
+          "hint": "Ce declanșează alerta."
+        },
+        "if": {
+          "title": "Doar dacă",
+          "hint": "Doar evenimentele care îndeplinesc toate filtrele declanșează alerta."
+        },
+        "then": {
+          "title": "Apoi anunță",
+          "hint": "Canalele sunt comune tuturor proiectelor."
+        }
+      },
+      "filters": {
+        "none": "Fără filtre: contează orice eveniment.",
+        "add": "Adaugă filtru",
+        "remove": "Elimină filtrul {filter}",
+        "operator": "Comparația pentru {filter}",
+        "fields": {
+          "environment": "Mediu",
+          "level": "Nivel",
+          "issueType": "Tipul problemei",
+          "events": "Nr. de evenimente"
+        },
+        "hints": {
+          "environment": "Doar în aceste medii",
+          "level": "Doar de la acest nivel în sus",
+          "issueType": "Erori sau întreruperi de disponibilitate",
+          "events": "Așteaptă să se repete problema"
+        },
+        "ops": {
+          "oneOf": "este unul dintre",
+          "atLeast": "este cel puțin",
+          "reaches": "ajunge la",
+          "is": "este",
+          "isNot": "nu este"
+        },
+        "eventsUnit": "evenimente",
+        "issueTypes": {
+          "error": "Eroare",
+          "uptime_domain_failure": "Întrerupere de disponibilitate"
+        }
+      }
     },
     "list": {
       "paused": "În pauză",
@@ -1192,7 +1448,8 @@
       "noRules": "Nu există încă reguli de alertă.",
       "failedCount": "{count, plural, one {# trimitere eșuată} few {# trimiteri eșuate} other {# de trimiteri eșuate}}",
       "tabRules": "Alerte",
-      "tabDeliveries": "Trimiteri"
+      "tabDeliveries": "Trimiteri",
+      "tabMonitors": "Monitoare de metrici"
     },
     "history": {
       "title": "Trimiteri",
@@ -1221,7 +1478,8 @@
     "starters": {
       "new_issue": "Să aflu de probleme noi",
       "regression": "Să aflu de regresii",
-      "new_feedback": "Să aflu de feedback-ul utilizatorilor"
+      "new_feedback": "Să aflu de feedback-ul utilizatorilor",
+      "metric_monitor": "Când o metrică depășește un prag"
     },
     "table": {
       "alert": "Alertă",
@@ -1648,6 +1906,7 @@
       "events": "Erori",
       "transactions": "Tranzacții",
       "logs": "Loguri",
+      "metrics": "Metrici",
       "uptime": "Verificări de disponibilitate",
       "crons": "Check-in-uri cron",
       "sourceMaps": "Source maps"
@@ -1748,6 +2007,7 @@
       "transactions": "{count, plural, =1 {# tranzacție} other {# tranzacții}}",
       "spans": "{count, plural, =1 {# span} other {# spanuri}}",
       "logs": "{count, plural, =1 {# log} other {# loguri}}",
+      "metrics": "{count, plural, =1 {# metrică} other {# metrici}}",
       "uptimeChecks": "{count, plural, =1 {# verificare de disponibilitate} other {# verificări de disponibilitate}}",
       "cronCheckIns": "{count, plural, =1 {# check-in cron} other {# check-in-uri cron}}",
       "emptyIssues": "{count, plural, =1 {# issue gol} other {# issues goale}}",
@@ -1759,6 +2019,7 @@
       "events": "Evenimente de eroare și issues rămase fără niciunul",
       "transactions": "Trasee de performanță cu spanurile lor",
       "logs": "Linii de log structurate",
+      "metrics": "Contoare, gauge-uri și distribuții",
       "uptime": "Cereri către URL-urile monitorizate",
       "crons": "Rulări raportate de joburile programate"
     },
@@ -1893,6 +2154,17 @@
     "panel": {
       "title": "Monitorizarea erorilor, găzduită de tine.",
       "subtitle": "Compatibil cu SDK-urile Sentry. Infrastructura ta, datele tale."
+    },
+    "twoFactor": {
+      "title": "Autentificare în doi pași",
+      "subtitle": "Introdu codul de șase cifre din aplicația de autentificare.",
+      "codeLabel": "Cod de autentificare",
+      "codeRequired": "Introdu codul din aplicație.",
+      "invalidCode": "Codul nu a funcționat. Dacă au trecut mai mult de cinci minute, întoarce-te și autentifică-te din nou.",
+      "recoveryHint": "Ai pierdut dispozitivul? Introdu unul dintre codurile de recuperare.",
+      "verify": "Verifică",
+      "verifying": "Se verifică…",
+      "back": "Înapoi"
     }
   },
   "invite": {
@@ -1945,6 +2217,12 @@
         "label": "Afișare",
         "cards": "Carduri",
         "list": "Listă"
+      },
+      "filters": {
+        "type": "Tip",
+        "status": "Stare",
+        "active": "Activ",
+        "inactive": "Inactiv"
       }
     },
     "newProject": {
@@ -1996,6 +2274,8 @@
       "noEnvironments": "Încă nu există medii",
       "noReleases": "Încă nu există release-uri",
       "periods": {
+        "1h": "Ultima oră",
+        "6h": "Ultimele 6 ore",
         "24h": "Ultimele 24 de ore",
         "7d": "Ultimele 7 zile",
         "14d": "Ultimele 14 zile",
@@ -2018,6 +2298,14 @@
       "title": "Jurnale",
       "emptyTitle": "Încă nu există jurnale",
       "emptyDescription": "Trimite jurnale structurate din SDK-ul tău (de ex. <code>Sentry.logger.info(...)</code>) pentru a începe colectarea lor aici."
+    },
+    "metrics": {
+      "meta": {
+        "title": "Metrici | {project} | Rustrak"
+      },
+      "title": "Metrici",
+      "emptyTitle": "Încă nu există metrici",
+      "emptyDescription": "Trimite contoare, gauge-uri și distribuții din SDK (de ex. <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>) ca să le vezi aici."
     },
     "performance": {
       "meta": {
@@ -2138,7 +2426,12 @@
       "openIssue": "Deschide ca problemă",
       "back": "Înapoi la listă"
     },
-    "spanCount": "{count, plural, one {# span} few {# span-uri} other {# de span-uri}}"
+    "spanCount": "{count, plural, one {# span} few {# span-uri} other {# de span-uri}}",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | Metrici | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2353,6 +2646,41 @@
         "dialogDescription": "Introdu parola actuală, apoi pe cea nouă de două ori.",
         "cancel": "Anulează",
         "incorrect": "Parola actuală este incorectă."
+      },
+      "ssoOnly": {
+        "title": "Autentificare",
+        "description": "Furnizorul tău de identitate îți gestionează autentificarea, inclusiv un al doilea factor, dacă îl cere."
+      },
+      "twoFactor": {
+        "title": "Autentificare în doi pași",
+        "description": "Dezactivată. Cere un cod dintr-o aplicație de autentificare la conectare.",
+        "since": "Activată din {date} · {count, plural, one {# cod de recuperare rămas} few {# coduri de recuperare rămase} other {# de coduri de recuperare rămase}}",
+        "enable": "Activează autentificarea în doi pași",
+        "passwordDescription": "Confirmă parola pentru a continua.",
+        "continue": "Continuă",
+        "scanTitle": "Scanează codul QR",
+        "scanDescription": "Scanează-l cu o aplicație de autentificare (1Password, Google Authenticator, Authy…), apoi introdu codul afișat.",
+        "qrLabel": "Cod QR pentru aplicația de autentificare",
+        "manualEntry": "Nu poți scana? Introdu această cheie:",
+        "copySecret": "Copiază cheia",
+        "copied": "Copiat",
+        "codeLabel": "Codul din aplicație",
+        "codeInvalid": "Introdu cele șase cifre din aplicație.",
+        "codeIncorrect": "Codul nu este corect. Încearcă codul curent.",
+        "verify": "Verifică și activează",
+        "enabled": "Autentificarea în doi pași este activată",
+        "recoveryCodesTitle": "Salvează codurile de recuperare",
+        "recoveryCodesDescription": "Fiecare cod te conectează o singură dată dacă pierzi dispozitivul. Păstrează-le în siguranță: nu vor mai fi afișate.",
+        "copy": "Copiază",
+        "download": "Descarcă",
+        "done": "Gata",
+        "regenerate": "Coduri de recuperare",
+        "regenerateDescription": "Codurile de recuperare actuale nu vor mai funcționa. Confirmă parola pentru a continua.",
+        "disable": "Dezactivează",
+        "disableDescription": "Doar parola te va conecta din nou. Confirmă parola pentru a continua.",
+        "disabled": "Autentificarea în doi pași este dezactivată",
+        "loadFailed": "Nu s-a putut încărca starea autentificării în doi pași.",
+        "disableTitle": "Dezactivezi autentificarea în doi pași?"
       }
     },
     "appearance": {
@@ -2398,6 +2726,7 @@
         "releases": "Sănătatea versiunilor, din sesiuni.",
         "performance": "Tranzacții și span-uri.",
         "logs": "Loguri structurate din SDK.",
+        "metrics": "Contoare, gauge-uri și distribuții trimise de SDK.",
         "crons": "Check-in-uri ale sarcinilor programate.",
         "agents": "Urme ale agenților AI: span-urile gen_ai din datele de performanță."
       }
@@ -3113,6 +3442,7 @@
       "issues": "Probleme și evenimente",
       "performance": "Performanță și agenți",
       "logs": "Jurnale",
+      "metrics": "Metrici",
       "sessions": "Sănătatea versiunilor",
       "releases": "Versiuni",
       "source-maps": "Source maps și fișiere de depanare",
@@ -3187,7 +3517,7 @@
     },
     "resourceHelp": {
       "projects": "Creează proiecte. Necesită cel puțin o permisiune de proiect, extinsă la proiectele create.",
-      "users": "Vizualizează membrii, gestionează accesul lor și elimină-i. Doar proprietarii pot gestiona alți proprietari.",
+      "users": "Vizualizează membrii, creează conturi înainte de prima lor autentificare SSO, gestionează accesul lor și elimină-i. Doar proprietarii pot gestiona alți proprietari.",
       "invitations": "Trimite invitații prin link sau e-mail, vezi-le pe cele în așteptare și revocă-le. Pot include doar permisiuni pe care le ai.",
       "roles": "Vizualizează, creează, editează și șterge roluri. Pot include doar permisiuni pe care le ai.",
       "api-tokens": "Vizualizează și revocă tokenurile API ale altor membri. Fiecare membru le gestionează pe ale sale fără această permisiune.",
@@ -3199,6 +3529,7 @@
       "issues": "Erori și evenimentele lor: vezi, rezolvă, ignoră, asignează, unește și șterge.",
       "performance": "Tranzacții, spanuri, endpointuri și trace-uri de agenți AI.",
       "logs": "Fluxul de jurnale al proiectului.",
+      "metrics": "Metricile aplicației: contoare, gauge-uri și distribuții.",
       "sessions": "Sănătatea release-urilor: sesiuni și utilizatori fără crash.",
       "releases": "Release-uri, commiturile și deploy-urile lor.",
       "source-maps": "Source maps și fișiere de depanare pentru stack trace-uri lizibile.",
@@ -3516,7 +3847,10 @@
       "save": "Salvează",
       "created": "Monitor creat",
       "saved": "Monitor salvat",
-      "saveFailed": "Monitorul nu a putut fi salvat"
+      "saveFailed": "Monitorul nu a putut fi salvat",
+      "assertion": "Aserțiune",
+      "assertionHint": "Ce trebuie să îndeplinească răspunsul, ca JSON în formatul Sentry. Gol verifică un răspuns 2xx.",
+      "format": "Formatează"
     },
     "validation": {
       "nameRequired": "Introdu un nume.",
@@ -3524,7 +3858,8 @@
       "numberRange": "Introdu un număr întreg între {min} și {max}.",
       "urlInvalid": "Introdu un URL http sau https.",
       "headerName": "Fiecare antet are nevoie de un nume.",
-      "environmentRequired": "Introdu un mediu."
+      "environmentRequired": "Introdu un mediu.",
+      "assertionJson": "Introdu un obiect JSON."
     }
   }
 }

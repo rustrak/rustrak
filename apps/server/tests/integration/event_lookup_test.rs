@@ -7,7 +7,7 @@ use rustrak::services::grouping::DenormalizedFields;
 use rustrak::services::{
     AuthTokenService, EventService, IssueService, ProjectService, UsersService,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[actix_web::test]

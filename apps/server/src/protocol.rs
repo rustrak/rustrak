@@ -6,6 +6,8 @@ use chrono::{DateTime, Datelike, TimeZone, Utc};
 
 /// Relay's `max_log_size`: one log, alone or in a container.
 pub(crate) const MAX_LOG_SIZE: usize = 2 * 1024 * 1024;
+/// Relay's `max_trace_metric_size`: one metric in its container.
+pub(crate) const MAX_TRACE_METRIC_SIZE: usize = 1024 * 1024;
 /// Relay's `max_span_size`: one span, alone or in a v2 container.
 pub(crate) const MAX_SPAN_SIZE: usize = 10 * 1024 * 1024;
 
@@ -126,10 +128,10 @@ pub(crate) fn is_valid_email(email: &str) -> bool {
     }
 
     // TLD must be at least 2 chars
-    if let Some(tld) = domain_parts.last() {
-        if tld.len() < 2 {
-            return false;
-        }
+    if let Some(tld) = domain_parts.last()
+        && tld.len() < 2
+    {
+        return false;
     }
 
     true

@@ -8,7 +8,7 @@ mod load;
 mod procfs;
 mod server;
 
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use clap::{Args, ValueEnum};
 use load::{Target, Template};
 use procfs::Sample;

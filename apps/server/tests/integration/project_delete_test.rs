@@ -3,13 +3,13 @@
 //! are removed afterwards, in batches, by a background run that a restart
 //! picks up again.
 
-use crate::common::{create_test_project, create_test_token, eventually, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token, eventually};
 use actix_web::test;
 use chrono::Utc;
 use rustrak::db::DbPool;
 use rustrak::digest::processors::{LogsProcessor, ProcessorCtx, TransactionProcessor};
 use rustrak::services::{ProjectDeletions, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 /// A transaction with two spans, two log lines and one issue with an event.
@@ -270,9 +270,11 @@ async fn deleting_a_project_twice_is_not_found() {
         matches!(again, Err(rustrak::error::AppError::NotFound(_))),
         "{again:?}"
     );
-    assert!(ProjectService::get_by_id(&db.pool, doomed.id)
-        .await
-        .is_err());
+    assert!(
+        ProjectService::get_by_id(&db.pool, doomed.id)
+            .await
+            .is_err()
+    );
 }
 
 #[actix_web::test]

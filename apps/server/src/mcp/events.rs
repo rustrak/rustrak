@@ -1,6 +1,6 @@
 use actix_web::body::MessageBody;
 use actix_web::http::header::CONTENT_TYPE;
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use base64::Engine as _;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
@@ -9,7 +9,7 @@ use rmcp::{tool, tool_router};
 use serde::Deserialize;
 
 use super::issues::OnIssue;
-use super::{from_error, refuse, reply, uuid, RustrakMcp};
+use super::{RustrakMcp, from_error, refuse, reply, uuid};
 use crate::routes::events;
 
 #[derive(Deserialize, JsonSchema)]

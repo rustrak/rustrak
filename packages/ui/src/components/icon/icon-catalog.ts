@@ -12,6 +12,7 @@ import {
   Braces,
   Bug,
   CalendarClock,
+  ChartLine,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -122,6 +123,7 @@ export const PerformanceIcon = fromHugeicons('PerformanceIcon', Zap);
 export const AgentsIcon = fromHugeicons('AgentsIcon', Bot);
 export const WebVitalsIcon = fromHugeicons('WebVitalsIcon', Gauge);
 export const LogsIcon = fromHugeicons('LogsIcon', ScrollText);
+export const MetricsIcon = fromHugeicons('MetricsIcon', ChartLine);
 export const CronsIcon = fromHugeicons('CronsIcon', CalendarClock);
 export const FeedbackIcon = fromHugeicons('FeedbackIcon', MessageSquare);
 export const SettingsIcon = fromHugeicons('SettingsIcon', Settings);
@@ -267,6 +269,7 @@ export const icons = {
   performance: PerformanceIcon,
   agents: AgentsIcon,
   logs: LogsIcon,
+  metrics: MetricsIcon,
   settings: SettingsIcon,
   chevronRight: ChevronRightIcon,
   chevronLeft: ChevronLeftIcon,

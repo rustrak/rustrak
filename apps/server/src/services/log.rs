@@ -4,14 +4,14 @@ use chrono::{DateTime, Utc};
 use sqlx::Row;
 use uuid::Uuid;
 
+use crate::db::DbPool;
 use crate::db::dialect::{
     attribute_compare, attribute_equals, attribute_member, epoch, json_object_members,
     like_pattern, member_type, since,
 };
-use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::{LogAttribute, LogAttributeType, LogResponse, LogVolumePoint};
-use crate::search::{attribute_filter, is_attribute_key, search_tokens, AttributeMatch};
+use crate::search::{AttributeMatch, attribute_filter, is_attribute_key, search_tokens};
 use crate::services::scope::bucket_hours;
 
 pub struct LogService;
@@ -357,7 +357,7 @@ fn log_response(row: &<crate::db::Db as sqlx::Database>::Row) -> LogResponse {
 
 /// [`bucket_hours`] for the dashboard's windows; past them, as many whole
 /// days as keep it near sixty buckets.
-fn volume_bucket_hours(span_hours: i64) -> i64 {
+pub(crate) fn volume_bucket_hours(span_hours: i64) -> i64 {
     if span_hours <= 90 * 24 {
         bucket_hours(span_hours)
     } else {

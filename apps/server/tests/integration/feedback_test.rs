@@ -6,7 +6,7 @@
 //! `feedback`), kept out of the default issue list, and a legacy user report
 //! is shimmed into one (`shim_to_feedback.py`).
 
-use crate::common::{process_error_event, TestDb};
+use crate::common::{TestDb, process_error_event};
 use actix_web::dev::{Service, ServiceResponse};
 use actix_web::test;
 use chrono::Utc;
@@ -20,7 +20,7 @@ use rustrak::models::{
 use rustrak::pagination::{IssueCategory, IssueFilter, IssueSort, SortOrder};
 use rustrak::services::scope::Scope;
 use rustrak::services::{AlertService, IssueService, IssueSocialService, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::Path;
 use uuid::Uuid;
 
@@ -207,9 +207,11 @@ async fn invalid_feedback_is_dropped() {
         json!({ "message": too_long }),
         json!({ "message": "ok", "associated_event_id": "not-a-uuid" }),
     ] {
-        assert!(digest(&s, &feedback_event(&new_id(), feedback))
-            .await
-            .is_err());
+        assert!(
+            digest(&s, &feedback_event(&new_id(), feedback))
+                .await
+                .is_err()
+        );
     }
     assert!(issues(&s.db.pool, s.project.id).await.is_empty());
 }
@@ -910,13 +912,14 @@ async fn an_attachment_that_is_not_an_image_is_only_ever_downloaded() {
         resp.headers().get("content-type").unwrap(),
         "application/octet-stream"
     );
-    assert!(resp
-        .headers()
-        .get("content-disposition")
-        .unwrap()
-        .to_str()
-        .unwrap()
-        .starts_with("attachment"));
+    assert!(
+        resp.headers()
+            .get("content-disposition")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("attachment")
+    );
 }
 
 #[actix_web::test]

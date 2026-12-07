@@ -125,6 +125,24 @@ fn log_item() -> (serde_json::Value, String) {
     )
 }
 
+fn trace_metric_item() -> (serde_json::Value, String) {
+    let metrics = json!({ "items": [{
+        "timestamp": chrono::Utc::now().timestamp() as f64,
+        "trace_id": "5b8efff798038103d269b633813fc60c",
+        "name": "jobs.processed",
+        "type": "counter",
+        "value": 1
+    }]});
+    (
+        json!({
+            "type": "trace_metric",
+            "item_count": 1,
+            "content_type": "application/vnd.sentry.items.trace-metric+json"
+        }),
+        metrics.to_string(),
+    )
+}
+
 fn transaction_item(spans: serde_json::Value) -> (serde_json::Value, String) {
     let txn = json!({
         "event_id": Uuid::new_v4().simple().to_string(),
@@ -181,6 +199,7 @@ async fn a_new_project_has_every_product_on() {
         Product::Performance,
         Product::Agents,
         Product::Logs,
+        Product::Metrics,
         Product::Crons,
     ] {
         assert!(project.keeps(product), "{product:?} is on by default");
@@ -265,6 +284,27 @@ async fn logs_on_stores_the_log() {
     let _dir = send(&db, project_id, &key, &[log_item()]).await;
 
     assert_eq!(count(&db, "logs", project_id).await, 1);
+}
+
+#[actix_web::test]
+async fn metrics_off_drops_the_metrics_and_keeps_the_error() {
+    let db = TestDb::new().await;
+    let (project_id, key) = project_without(&db, "No metrics", vec![Product::Metrics]).await;
+
+    let _dir = send(&db, project_id, &key, &[trace_metric_item(), error_item()]).await;
+
+    wait_for_events(&db, project_id, 1).await;
+    assert_eq!(count(&db, "trace_metrics", project_id).await, 0);
+}
+
+#[actix_web::test]
+async fn metrics_on_stores_the_metrics() {
+    let db = TestDb::new().await;
+    let (project_id, key) = project_without(&db, "With metrics", vec![]).await;
+
+    let _dir = send(&db, project_id, &key, &[trace_metric_item()]).await;
+
+    assert_eq!(count(&db, "trace_metrics", project_id).await, 1);
 }
 
 #[actix_web::test]

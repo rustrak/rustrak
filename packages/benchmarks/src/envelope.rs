@@ -3,8 +3,8 @@
 //! Generates valid Sentry envelope format payloads for load testing.
 
 use chrono::{DateTime, Utc};
-use flate2::write::GzEncoder;
 use flate2::Compression;
+use flate2::write::GzEncoder;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use uuid::Uuid;

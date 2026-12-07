@@ -2,20 +2,19 @@
 //! `ctx.fetch`, never any other, not even through a redirect, within its
 //! time budget and a cap on what it reads back.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use actix_web::http::StatusCode;
 use actix_web::test;
 use rustrak::plugins::host::Source;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::common::{
-    self,
+    self, TestDb,
     plugins::{hello_rtp, hello_rtp_with},
-    TestDb,
 };
 
 /// A server on 127.0.0.1 (the host hello allows): `/echo` answers with the

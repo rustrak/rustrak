@@ -49,7 +49,10 @@
     "expandSidebar": "Développer la barre latérale",
     "account": "Compte : {name}",
     "openNavigation": "Ouvrir la navigation",
-    "closeNavigation": "Fermer la navigation"
+    "closeNavigation": "Fermer la navigation",
+    "attributes": "Attributs",
+    "ownAttributes": "personnalisés",
+    "filterByValue": "Filtrer sur cette valeur"
   },
   "theme": {
     "light": "Clair",
@@ -153,6 +156,7 @@
     "webVitalsDescription": "La vitesse de chargement et de réponse de chaque page pour de vrais utilisateurs.",
     "agentsDescription": "Traces d’agents IA et spans qu’elles contiennent.",
     "logsDescription": "Le flux brut des journaux au fil de leur arrivée.",
+    "metricsDescription": "Les compteurs, jauges et distributions envoyés par votre app.",
     "generalDescription": "Nom, slug, plateforme et zone de danger.",
     "alertsDescription": "Règles qui se déclenchent quand quelque chose casse.",
     "membersDescription": "Qui a accès à ce projet, et avec quel rôle.",
@@ -256,7 +260,6 @@
     "emptyValue": "(vide)",
     "volumeFailed": "Impossible de charger le graphique de volume",
     "lineFailed": "Impossible d’ouvrir cette ligne. Elle a peut-être été supprimée.",
-    "attributes": "Attributs",
     "empty": {
       "title": "Aucun journal ne correspond à cette recherche sur cette période"
     },
@@ -291,7 +294,172 @@
     "sameEnvironment": "Logs de cet environnement",
     "copyJson": "Copier le JSON",
     "message": "Message",
-    "ownAttributes": "personnalisés"
+    "attributes": "Attributs"
+  },
+  "metrics": {
+    "count": "{count, plural, =1 {# métrique} other {# métriques}}",
+    "groupBy": "Grouper par",
+    "noGroup": "Sans regroupement",
+    "noValue": "(aucune valeur)",
+    "search": "Filtrer par agrégat, groupe ou attribut",
+    "chartFailed": "Impossible de charger le graphique",
+    "chartOf": "{aggregate} de {name}",
+    "emptyWindow": "Aucun échantillon sur cette période",
+    "traceLogs": "Logs de cette trace",
+    "types": {
+      "counter": "compteur",
+      "gauge": "jauge",
+      "distribution": "distribution"
+    },
+    "columns": {
+      "time": "Heure",
+      "value": "Valeur",
+      "trace": "Trace",
+      "attributes": "Attributs",
+      "metric": "Métrique",
+      "unit": "Unité",
+      "samples": "Échantillons",
+      "lastSeen": "Vu pour la dernière fois",
+      "type": "Type",
+      "activity": "Activité"
+    },
+    "aggregates": {
+      "sum": "Somme",
+      "per_second": "Par seconde",
+      "per_minute": "Par minute",
+      "min": "Min",
+      "max": "Max",
+      "avg": "Moyenne",
+      "count": "Nombre",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "Métrique",
+      "aggregate": "Agrégation"
+    },
+    "monitors": {
+      "create": "Créer un moniteur",
+      "emptyTitle": "Aucun moniteur de métrique pour l’instant",
+      "emptyDescription": "Ouvrez une métrique sur la page <link>Métriques</link> et créez un moniteur de ce que vous voyez.",
+      "loadFailed": "Impossible de charger les moniteurs de métriques",
+      "status": {
+        "ok": "OK",
+        "triggered": "Au-delà du seuil"
+      },
+      "comparison": {
+        "above": "au-dessus de",
+        "below": "en dessous de"
+      },
+      "rule": "{comparison} {threshold} sur {window}",
+      "table": {
+        "monitor": "Moniteur",
+        "reads": "Lit",
+        "rule": "Règle",
+        "filters": "Filtres",
+        "lastValue": "Dernière valeur",
+        "lastRun": "Dernière lecture",
+        "noFilters": "Tous les échantillons",
+        "notYet": "Pas encore"
+      },
+      "form": {
+        "title": "Créer un moniteur de métrique",
+        "editTitle": "Modifier le moniteur de métrique",
+        "description": "Lu sur sa fenêtre, d’autant plus souvent qu’elle est courte. Franchir le seuil ouvre un problème ; revenir à la normale le résout.",
+        "name": "Nom",
+        "namePlaceholder": "Paiement lent",
+        "when": "Quand elle est",
+        "threshold": "Seuil",
+        "window": "Sur les dernières",
+        "issueHint": "L’issue passe par vos règles d’alerte comme les autres : nouvelle issue la première fois, régression après un rétablissement.",
+        "saveFailed": "Impossible d’enregistrer le moniteur",
+        "saved": "Moniteur enregistré",
+        "created": "Moniteur créé",
+        "delete": "Supprimer",
+        "deleted": "Moniteur supprimé",
+        "deleteFailed": "Impossible de supprimer le moniteur",
+        "cancel": "Annuler",
+        "save": "Enregistrer",
+        "create": "Créer le moniteur",
+        "metric": "Métrique",
+        "metricHint": "Ce qui est lu, et comment ses échantillons sont agrégés.",
+        "metricPlaceholder": "Choisissez une métrique",
+        "aggregate": "Agrégation",
+        "filters": "Filtres",
+        "filtersHint": "Seulement les échantillons dont les attributs correspondent, comme sur la page des métriques.",
+        "environment": "Environnement",
+        "allEnvironments": "Tous les environnements",
+        "condition": "Condition",
+        "conditionHint": "Lu sur la fenêtre qui vient de se terminer : chaque minute sous 30 minutes, toutes les 15 pour une journée.",
+        "over": "sur les dernières",
+        "summary": "Résumé",
+        "summaryEmpty": "Choisissez une métrique et un seuil."
+      },
+      "validation": {
+        "nameRequired": "Donnez un nom au moniteur",
+        "nameTooLong": "{max} caractères au plus",
+        "threshold": "Saisissez un nombre",
+        "window": "Choisissez une fenêtre",
+        "metric": "Choisissez une métrique",
+        "aggregate": "Choisissez une agrégation de cette métrique",
+        "query": "Écrivez les filtres en clé:valeur"
+      },
+      "window": "{minutes, select, 60 {1 heure} 120 {2 heures} 180 {3 heures} 240 {4 heures} 360 {6 heures} 720 {12 heures} 1440 {1 jour} other {{minutes} min}}",
+      "sentence": "Ouvre une issue quand {aggregate} de {name} est {comparison} {threshold} sur {window}."
+    },
+    "chartKind": "Type de graphique",
+    "chartKinds": {
+      "area": "Aire",
+      "bars": "Barres"
+    },
+    "samples": "Échantillons",
+    "sortBy": "Trier par {column}",
+    "pageOf": "Page {page} sur {total}",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "aggregatesFailed": "Impossible de charger les agrégats",
+    "detail": {
+      "time": "Heure",
+      "environment": "Environnement",
+      "trace": "Trace",
+      "span": "Span",
+      "sameEnvironment": "Afficher seulement cet environnement",
+      "inTrace": "Dans cette trace",
+      "errors": "{count, plural, =1 {# erreur} other {# erreurs}}",
+      "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "spans": "{count, plural, =1 {# span} other {# spans}}",
+      "metrics": "{count, plural, =1 {# métrique} other {# métriques}}",
+      "summaryFailed": "Impossible de charger le résumé de la trace",
+      "allEnvironments": "Tous les environnements",
+      "noKeys": "Ses échantillons ne portent aucun attribut",
+      "groupByKey": "Répartir le graphique par {key}",
+      "grouped": "réparti",
+      "figures": "Chiffres",
+      "splitBy": "Réparti par {group}, les valeurs les plus fréquentes",
+      "byGroup": "Par {group}",
+      "byGroupHint": "Sur toute la période, les valeurs les plus fréquentes en premier",
+      "samplesHint": "Chaque valeur envoyée par le SDK ; une ligne l’ouvre",
+      "details": "Détails",
+      "noSamples": "Aucun échantillon sur cette période"
+    },
+    "searchList": "Rechercher des métriques par nom, type ou environnement",
+    "overview": {
+      "title": "Vue d’ensemble",
+      "metrics": "Métriques",
+      "samplesPerMinute": "Échantillons par minute",
+      "samples": "Échantillons",
+      "lastSample": "Dernier échantillon",
+      "vsPrevious": "{change} par rapport à la période précédente",
+      "noPrevious": "Rien à comparer pour l’instant",
+      "samplesChart": "Échantillons",
+      "samplesHint": "Échantillons reçus, par type de métrique",
+      "topMetrics": "Métriques les plus actives",
+      "topMetricsHint": "Les métriques qui ont envoyé le plus d’échantillons, par leur part du total",
+      "all": "Toutes les métriques"
+    }
   },
   "issues": {
     "columns": {
@@ -510,6 +678,15 @@
       "whereLabel": "Portée",
       "allProjects": "Tous les projets"
     },
+    "createAccount": {
+      "open": "Créer un compte SSO",
+      "title": "Créer un compte SSO",
+      "description": "Pour une personne qui se connectera via {provider}. Le compte n’a pas de mot de passe : sa première connexion le lie, et elle apparaît dès maintenant dans la liste.",
+      "subjectLabel": "Subject (facultatif)",
+      "subjectHint": "Son identifiant utilisateur dans {provider}. Avec lui, le compte est lié à cette identité et l’e-mail n’est pas utilisé pour le retrouver.",
+      "fieldSubject": "Cette identité SSO",
+      "submit": "Créer le compte"
+    },
     "toast": {
       "createFailed": "Échec de la création de l’invitation",
       "created": "Invitation créée",
@@ -533,7 +710,12 @@
       "emailFailedHint": "L'envoi a échoué — copiez le lien d'invitation et partagez-le vous-même.",
       "resendSent": "E-mail d'invitation renvoyé",
       "resendSentHint": "Un nouvel e-mail d'invitation part vers {email}.",
-      "resendFailed": "Échec du renvoi de l'e-mail d'invitation"
+      "resendFailed": "Échec du renvoi de l'e-mail d'invitation",
+      "twoFactorReset": "Double authentification réinitialisée",
+      "twoFactorResetFailed": "Impossible de réinitialiser la double authentification",
+      "accountCreated": "Compte créé",
+      "accountCreatedHint": "Sa première connexion via {provider} associe le compte de {email}.",
+      "accountFailed": "Impossible de créer le compte"
     },
     "member": {
       "updatedDescription": "{email} est maintenant {role}."
@@ -595,7 +777,8 @@
       "neverLoggedIn": "Jamais connecté",
       "lastLogin": "Dernière connexion",
       "never": "Jamais",
-      "changeRole": "Changer le rôle"
+      "changeRole": "Changer le rôle",
+      "twoFactor": "Double authentification activée"
     },
     "membersList": {
       "empty": "Aucun membre dans l’équipe pour le moment",
@@ -609,6 +792,11 @@
     "roles": {
       "admin": "Propriétaire",
       "member": "Membre"
+    },
+    "resetTwoFactor": {
+      "title": "Réinitialiser la double authentification de {email} ?",
+      "description": "Cette personne se connectera avec son seul mot de passe et pourra la réactiver. Ses sessions prennent fin.",
+      "confirm": "Réinitialiser la double authentification"
     }
   },
   "projects": {
@@ -705,6 +893,7 @@
       "webVitals": "Web Vitals",
       "agents": "Agents",
       "logs": "Logs",
+      "metrics": "Métriques",
       "settings": "Paramètres",
       "crons": "Crons",
       "uptime": "Disponibilité",
@@ -800,6 +989,19 @@
       "days": "{count, plural, one {# jour} other {# jours}}",
       "saved": "Résolution automatique enregistrée",
       "saveFailed": "Impossible d'enregistrer la résolution automatique"
+    },
+    "forward": {
+      "title": "Transférer vers Sentry",
+      "label": "DSN Sentry",
+      "description": "Le DSN du projet Sentry qui reçoit les événements. Laissez vide pour le retirer.",
+      "saved": "Les événements seront aussi envoyés à Sentry",
+      "savedPaused": "DSN enregistré. Le transfert reste désactivé jusqu'à ce que vous l'activiez.",
+      "removed": "Les événements ne sont plus envoyés à Sentry",
+      "saveFailed": "Échec de l'enregistrement du DSN Sentry",
+      "switch": "Transférer les événements",
+      "enabled": "Le transfert vers Sentry est activé",
+      "disabled": "Le transfert vers Sentry est désactivé. Le DSN est conservé.",
+      "switchDescription": "Envoie aussi à Sentry les événements reçus par ce projet, tant qu'il suit le rythme, pour essayer Rustrak sans le quitter. Le désactiver conserve le DSN."
     }
   },
   "alerts": {
@@ -1105,10 +1307,14 @@
       "new_feedback": {
         "name": "Nouveau retour",
         "description": "Un utilisateur envoie un retour depuis votre app."
+      },
+      "metric_monitor": {
+        "name": "Seuil de métrique",
+        "description": "Une métrique franchit un seuil sur une fenêtre. Ouvre une issue."
       }
     },
     "sentence": {
-      "layout": "<when></when><env></env><level></level><events></events><notify></notify><frequency></frequency>",
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "Quand <strong>un nouveau problème</strong> apparaît",
         "regression": "Quand <strong>un problème résolu revient</strong>",
@@ -1124,7 +1330,13 @@
         "hour": ", au plus une fois toutes les <strong>{count, plural, one {heure} other {# heures}}</strong>.",
         "day": ", au plus une fois tous les <strong>{count, plural, one {jour} other {# jours}}</strong>."
       },
-      "everyTime": ", à chaque fois."
+      "everyTime": ", à chaque fois.",
+      "ofType": ", uniquement pour les <strong>{type}</strong>",
+      "notOfType": ", sauf les <strong>{type}</strong>",
+      "issueTypes": {
+        "error": "erreurs",
+        "uptime_domain_failure": "pannes de disponibilité"
+      }
     },
     "editor": {
       "when": "Quand",
@@ -1156,7 +1368,51 @@
       "environmentsHint": "Où cela doit se produire.",
       "summary": "Résumé",
       "newEnvironment": "Nouvel environnement",
-      "addEnvironment": "Ajouter"
+      "addEnvironment": "Ajouter",
+      "steps": {
+        "when": {
+          "title": "Quand",
+          "hint": "Ce qui déclenche l'alerte."
+        },
+        "if": {
+          "title": "Seulement si",
+          "hint": "Seuls les événements qui remplissent tous les filtres déclenchent l'alerte."
+        },
+        "then": {
+          "title": "Alors prévenir",
+          "hint": "Les canaux sont partagés par tous les projets."
+        }
+      },
+      "filters": {
+        "none": "Aucun filtre : tout événement compte.",
+        "add": "Ajouter un filtre",
+        "remove": "Retirer le filtre {filter}",
+        "operator": "Comparaison de {filter}",
+        "fields": {
+          "environment": "Environnement",
+          "level": "Niveau",
+          "issueType": "Type de problème",
+          "events": "Nombre d'événements"
+        },
+        "hints": {
+          "environment": "Seulement dans ces environnements",
+          "level": "Seulement à partir de ce niveau",
+          "issueType": "Erreurs ou pannes de disponibilité",
+          "events": "Attendre que le problème se répète"
+        },
+        "ops": {
+          "oneOf": "est l'un de",
+          "atLeast": "est au moins",
+          "reaches": "atteint",
+          "is": "est",
+          "isNot": "n'est pas"
+        },
+        "eventsUnit": "événements",
+        "issueTypes": {
+          "error": "Erreur",
+          "uptime_domain_failure": "Panne de disponibilité"
+        }
+      }
     },
     "list": {
       "paused": "En pause",
@@ -1192,7 +1448,8 @@
       "noRules": "Aucune règle d'alerte pour le moment.",
       "failedCount": "{count, plural, one {# envoi en échec} other {# envois en échec}}",
       "tabRules": "Alertes",
-      "tabDeliveries": "Envois"
+      "tabDeliveries": "Envois",
+      "tabMonitors": "Moniteurs de métriques"
     },
     "history": {
       "title": "Envois",
@@ -1221,7 +1478,8 @@
     "starters": {
       "new_issue": "Être prévenu des nouveaux problèmes",
       "regression": "Être prévenu des régressions",
-      "new_feedback": "Être prévenu des retours utilisateurs"
+      "new_feedback": "Être prévenu des retours utilisateurs",
+      "metric_monitor": "Quand une métrique franchit un seuil"
     },
     "table": {
       "alert": "Alerte",
@@ -1648,6 +1906,7 @@
       "events": "Erreurs",
       "transactions": "Transactions",
       "logs": "Logs",
+      "metrics": "Métriques",
       "uptime": "Vérifications de disponibilité",
       "crons": "Check-ins cron",
       "sourceMaps": "Source maps"
@@ -1748,6 +2007,7 @@
       "transactions": "{count, plural, =1 {# transaction} other {# transactions}}",
       "spans": "{count, plural, =1 {# span} other {# spans}}",
       "logs": "{count, plural, =1 {# log} other {# logs}}",
+      "metrics": "{count, plural, =1 {# métrique} other {# métriques}}",
       "uptimeChecks": "{count, plural, =1 {# vérification de disponibilité} other {# vérifications de disponibilité}}",
       "cronCheckIns": "{count, plural, =1 {# check-in cron} other {# check-ins cron}}",
       "emptyIssues": "{count, plural, =1 {# issue vide} other {# issues vides}}",
@@ -1759,6 +2019,7 @@
       "events": "Événements d’erreur, et les issues qui n’en ont plus",
       "transactions": "Traces de performance avec leurs spans",
       "logs": "Lignes de log structurées",
+      "metrics": "Compteurs, jauges et distributions",
       "uptime": "Requêtes vers vos URL surveillées",
       "crons": "Exécutions signalées par vos tâches planifiées"
     },
@@ -1893,6 +2154,17 @@
     "panel": {
       "title": "Surveillance des erreurs auto-hébergée.",
       "subtitle": "Compatible avec les SDK Sentry. Votre infrastructure, vos données."
+    },
+    "twoFactor": {
+      "title": "Authentification à deux facteurs",
+      "subtitle": "Saisissez le code à six chiffres de votre application d’authentification.",
+      "codeLabel": "Code d’authentification",
+      "codeRequired": "Saisissez le code de votre application.",
+      "invalidCode": "Ce code n’a pas fonctionné. Si plus de cinq minutes se sont écoulées, revenez en arrière et reconnectez-vous.",
+      "recoveryHint": "Appareil perdu ? Saisissez plutôt l’un de vos codes de récupération.",
+      "verify": "Vérifier",
+      "verifying": "Vérification…",
+      "back": "Retour"
     }
   },
   "invite": {
@@ -1945,6 +2217,12 @@
         "label": "Affichage",
         "cards": "Cartes",
         "list": "Liste"
+      },
+      "filters": {
+        "type": "Type",
+        "status": "Statut",
+        "active": "Actif",
+        "inactive": "Inactif"
       }
     },
     "newProject": {
@@ -1996,6 +2274,8 @@
       "noEnvironments": "Pas encore d’environnements",
       "noReleases": "Pas encore de releases",
       "periods": {
+        "1h": "Dernière heure",
+        "6h": "6 dernières heures",
         "24h": "Dernières 24 heures",
         "7d": "7 derniers jours",
         "14d": "14 derniers jours",
@@ -2018,6 +2298,14 @@
       "title": "Logs",
       "emptyTitle": "Aucun journal pour le moment",
       "emptyDescription": "Envoyez des journaux structurés depuis votre SDK (ex. <code>Sentry.logger.info(...)</code>) pour commencer à les collecter ici."
+    },
+    "metrics": {
+      "meta": {
+        "title": "Métriques | {project} | Rustrak"
+      },
+      "title": "Métriques",
+      "emptyTitle": "Aucune métrique pour l’instant",
+      "emptyDescription": "Envoyez des compteurs, jauges et distributions depuis votre SDK (par ex. <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>) pour les voir ici."
     },
     "performance": {
       "meta": {
@@ -2138,7 +2426,12 @@
       "openIssue": "Ouvrir comme ticket",
       "back": "Retour à la liste"
     },
-    "spanCount": "{count, plural, =1 {# span} other {# spans}}"
+    "spanCount": "{count, plural, =1 {# span} other {# spans}}",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | Métriques | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2353,6 +2646,41 @@
         "dialogDescription": "Saisissez votre mot de passe actuel, puis le nouveau deux fois.",
         "cancel": "Annuler",
         "incorrect": "Le mot de passe actuel est incorrect."
+      },
+      "ssoOnly": {
+        "title": "Connexion",
+        "description": "Votre fournisseur d’identité gère votre connexion, y compris un second facteur s’il en demande un."
+      },
+      "twoFactor": {
+        "title": "Authentification à deux facteurs",
+        "description": "Désactivée. Demande un code d’une application d’authentification à la connexion.",
+        "since": "Activée depuis le {date} · {count, plural, =1 {# code de récupération restant} other {# codes de récupération restants}}",
+        "enable": "Activer la double authentification",
+        "passwordDescription": "Confirmez votre mot de passe pour continuer.",
+        "continue": "Continuer",
+        "scanTitle": "Scannez le code QR",
+        "scanDescription": "Scannez-le avec une application d’authentification (1Password, Google Authenticator, Authy…), puis saisissez le code affiché.",
+        "qrLabel": "Code QR pour votre application d’authentification",
+        "manualEntry": "Impossible de scanner ? Saisissez cette clé :",
+        "copySecret": "Copier la clé",
+        "copied": "Copié",
+        "codeLabel": "Code de l’application",
+        "codeInvalid": "Saisissez les six chiffres de votre application.",
+        "codeIncorrect": "Ce code est incorrect. Essayez le code actuel.",
+        "verify": "Vérifier et activer",
+        "enabled": "L’authentification à deux facteurs est activée",
+        "recoveryCodesTitle": "Enregistrez vos codes de récupération",
+        "recoveryCodesDescription": "Chaque code vous connecte une fois si vous perdez votre appareil. Conservez-les en lieu sûr : ils ne seront plus affichés.",
+        "copy": "Copier",
+        "download": "Télécharger",
+        "done": "Terminé",
+        "regenerate": "Codes de récupération",
+        "regenerateDescription": "Vos codes de récupération actuels cesseront de fonctionner. Confirmez votre mot de passe pour continuer.",
+        "disable": "Désactiver",
+        "disableDescription": "Votre mot de passe suffira de nouveau pour vous connecter. Confirmez votre mot de passe pour continuer.",
+        "disabled": "L’authentification à deux facteurs est désactivée",
+        "loadFailed": "Impossible de charger l’état de la double authentification.",
+        "disableTitle": "Désactiver l’authentification à deux facteurs ?"
       }
     },
     "appearance": {
@@ -2398,6 +2726,7 @@
         "releases": "Santé des versions, à partir des sessions.",
         "performance": "Transactions et spans.",
         "logs": "Logs structurés du SDK.",
+        "metrics": "Compteurs, jauges et distributions envoyés par le SDK.",
         "crons": "Check-ins des tâches planifiées.",
         "agents": "Traces d’agents IA : les spans gen_ai des données de performance."
       }
@@ -3113,6 +3442,7 @@
       "issues": "Problèmes et événements",
       "performance": "Performance et agents",
       "logs": "Journaux",
+      "metrics": "Métriques",
       "sessions": "Santé des versions",
       "releases": "Versions",
       "source-maps": "Source maps et fichiers de débogage",
@@ -3187,7 +3517,7 @@
     },
     "resourceHelp": {
       "projects": "Créer des projets. Nécessite au moins une permission de projet, étendue aux projets créés.",
-      "users": "Consulter les membres, gérer leur accès et les retirer. Seuls les propriétaires peuvent gérer d’autres propriétaires.",
+      "users": "Consulter les membres, créer des comptes avant leur première connexion SSO, gérer leur accès et les retirer. Seuls les propriétaires peuvent gérer d’autres propriétaires.",
       "invitations": "Envoyer des invitations par lien ou e-mail, consulter celles en attente et les révoquer. Elles ne peuvent inclure que vos propres permissions.",
       "roles": "Consulter, créer, modifier et supprimer des rôles. Ils ne peuvent inclure que vos propres permissions.",
       "api-tokens": "Consulter et révoquer les jetons d’API d’autres membres. Chaque membre gère les siens sans cette permission.",
@@ -3199,6 +3529,7 @@
       "issues": "Erreurs et leurs événements : voir, résoudre, ignorer, assigner, fusionner et supprimer.",
       "performance": "Transactions, spans, endpoints et traces d’agents IA.",
       "logs": "Flux de journaux du projet.",
+      "metrics": "Métriques applicatives : compteurs, jauges et distributions.",
       "sessions": "Santé des releases : sessions et utilisateurs sans crash.",
       "releases": "Releases, leurs commits et déploiements.",
       "source-maps": "Source maps et fichiers de débogage pour des stack traces lisibles.",
@@ -3516,7 +3847,10 @@
       "save": "Enregistrer",
       "created": "Moniteur créé",
       "saved": "Moniteur enregistré",
-      "saveFailed": "Impossible d'enregistrer le moniteur"
+      "saveFailed": "Impossible d'enregistrer le moniteur",
+      "assertion": "Assertion",
+      "assertionHint": "Ce que la réponse doit vérifier, en JSON au format de Sentry. Vide, une réponse 2xx suffit.",
+      "format": "Formater"
     },
     "validation": {
       "nameRequired": "Saisissez un nom.",
@@ -3524,7 +3858,8 @@
       "numberRange": "Saisissez un nombre entier de {min} à {max}.",
       "urlInvalid": "Saisissez une URL http ou https.",
       "headerName": "Chaque en-tête doit avoir un nom.",
-      "environmentRequired": "Saisissez un environnement."
+      "environmentRequired": "Saisissez un environnement.",
+      "assertionJson": "Saisissez un objet JSON."
     }
   }
 }

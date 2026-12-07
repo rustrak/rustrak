@@ -8,7 +8,7 @@ use rmcp::schemars::{self, JsonSchema};
 use rmcp::{tool, tool_router};
 use serde::Deserialize;
 
-use super::{done, reply, InProject, NoArgs, ProjectArgs, RustrakMcp};
+use super::{InProject, NoArgs, ProjectArgs, RustrakMcp, done, reply};
 use crate::models::CreateInvitation;
 use crate::routes::{invitations, members, team};
 
@@ -77,6 +77,23 @@ impl RustrakMcp {
             team::delete_user(self.pool(), self.actor(), web::Path::from(a.user_id)),
             format!("User {} removed.", a.user_id),
         )
+        .await
+    }
+
+    #[tool(
+        description = "Create the account of someone who will sign in through SSO, before their first sign-in, so roles can be given to the returned id now. It has no password. Their first SSO sign-in with this verified email links it; sso_subject (the provider's sub) links that identity now instead. Fails when SSO is not configured. Only an admin creates an admin. Requires users:create.",
+        annotations(destructive_hint = false)
+    )]
+    async fn create_team_member(
+        &self,
+        Parameters(a): Parameters<team::CreateTeamUser>,
+    ) -> CallToolResult {
+        reply(team::create_user(
+            self.pool(),
+            self.oidc(),
+            self.actor(),
+            web::Json(a),
+        ))
         .await
     }
 

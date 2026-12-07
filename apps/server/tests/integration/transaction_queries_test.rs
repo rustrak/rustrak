@@ -7,8 +7,8 @@ use rustrak::db::DbPool;
 use rustrak::digest::processors::{ProcessorCtx, TransactionProcessor};
 use rustrak::models::CreateProject;
 use rustrak::pagination::SortOrder;
-use rustrak::services::queries::{QueriesFilter, QueryService, QuerySort};
 use rustrak::services::ProjectService;
+use rustrak::services::queries::{QueriesFilter, QueryService, QuerySort};
 use serde_json::json;
 use uuid::Uuid;
 

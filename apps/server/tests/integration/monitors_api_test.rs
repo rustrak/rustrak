@@ -6,7 +6,7 @@ use chrono::Utc;
 use rustrak::models::monitor::{CheckIn, CheckInStatus};
 use rustrak::services::monitor::MonitorService;
 use rustrak::services::{AuthTokenService, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 macro_rules! setup {

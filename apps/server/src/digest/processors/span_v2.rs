@@ -1,12 +1,12 @@
-use super::span::{encode_span_rows, insert_span_rows, SpanRow};
 use super::ProcessorCtx;
+use super::span::{SpanRow, encode_span_rows, insert_span_rows};
 use crate::db::payload::{Column, Encoder, NO_DATA};
 use crate::error::AppResult;
-use crate::models::span_v2::{parse_span_v2_container, SpanV2Entry};
+use crate::models::span_v2::{SpanV2Entry, parse_span_v2_container};
 use crate::protocol::{clamp, clamp_opt};
 use crate::services::gen_ai::extract_gen_ai_columns;
 use crate::services::transaction::segment_root_id;
-use crate::services::web_vitals::{reports_vitals, span_browser, PageVitals, Targets, Vital};
+use crate::services::web_vitals::{PageVitals, Targets, Vital, reports_vitals, span_browser};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;

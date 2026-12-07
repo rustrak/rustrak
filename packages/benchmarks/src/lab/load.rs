@@ -4,8 +4,8 @@
 
 use hdrhistogram::Histogram;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 const ID_MARK: &str = "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"; // 32, an event id
@@ -431,10 +431,12 @@ mod tests {
         assert_eq!(id.len(), 32);
         assert!(id.chars().all(|c| c.is_ascii_hexdigit()));
         assert_eq!(event["event_id"], header["event_id"]);
-        assert!(event["exception"]["values"][0]["value"]
-            .as_str()
-            .unwrap()
-            .contains("bad item in g"));
+        assert!(
+            event["exception"]["values"][0]["value"]
+                .as_str()
+                .unwrap()
+                .contains("bad item in g")
+        );
         assert_eq!(
             event["exception"]["values"][0]["stacktrace"]["frames"]
                 .as_array()

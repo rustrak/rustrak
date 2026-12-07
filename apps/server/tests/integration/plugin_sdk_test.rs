@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use rustrak::plugins::runtime::{Loaded, Request, Runtime};
 use rustrak::plugins::store::PluginDb;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::common::plugins::hello_wasm;
 

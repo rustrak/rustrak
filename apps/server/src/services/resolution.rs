@@ -9,8 +9,8 @@ use uuid::Uuid;
 
 use crate::error::AppResult;
 use crate::models::resolution::{
-    status_details, ProjectReleases, ReleaseRef, ResolutionPlan, ResolutionRef, ResolutionType,
-    ACTIVITY_RESOLVED_IN_RELEASE, STATUS_PENDING, STATUS_RESOLVED,
+    ACTIVITY_RESOLVED_IN_RELEASE, ProjectReleases, ReleaseRef, ResolutionPlan, ResolutionRef,
+    ResolutionType, STATUS_PENDING, STATUS_RESOLVED, status_details,
 };
 use crate::services::IssueSocialService;
 

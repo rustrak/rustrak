@@ -128,7 +128,7 @@ impl InvitationService {
         Ok(sent_at)
     }
 
-    async fn pending_for_email(pool: &DbPool, email: &str) -> AppResult<Option<Invitation>> {
+    pub async fn pending_for_email(pool: &DbPool, email: &str) -> AppResult<Option<Invitation>> {
         let invitation = sqlx::query_as::<_, Invitation>(
             r#"
             SELECT id, token, email, role, status, expires_at, invited_by, created_at, accepted_at, email_sent_at, role_id, project_id

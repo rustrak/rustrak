@@ -20,6 +20,13 @@ import type { ColumnFiltersState } from '@tanstack/react-table';
 import { type ReactNode, useDeferredValue } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
+import {
+  ACTIVITY_PERIODS,
+  type ActivityPeriod,
+  PROJECT_STATUSES,
+  PROJECT_TYPES,
+  projectListFilters,
+} from '@/features/project/lib/list-filters';
 import { ProjectsGrid } from '@/features/project/ui/components/projects-grid';
 import { savedViewQueries } from '@/features/saved-view/api/queries';
 import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
@@ -27,10 +34,12 @@ import { useEntryView } from '@/features/saved-view/ui/hooks/use-entry-view';
 import {
   searchOneOf,
   searchPage,
+  searchSomeOf,
   searchString,
 } from '@/shared/lib/search-params';
 import { Link } from '@/shared/ui/components/link';
 import { PageLoading } from '@/shared/ui/components/page-loading';
+import { PeriodSegment } from '@/shared/ui/components/period-filter';
 import { ScopeBar, ScopeSegment } from '@/shared/ui/components/scope-bar';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 
@@ -62,6 +71,11 @@ interface ProjectsSearch {
   query?: string;
   /** Absent is cards; a saved view keeps the layout because it is here. */
   layout?: 'list';
+  /** Comma list of project types. */
+  type?: string;
+  status?: (typeof PROJECT_STATUSES)[number];
+  /** The window activity is read over; absent is any time. */
+  period?: ActivityPeriod;
 }
 
 /** The address as typed search; a saved view's text goes through it too. */
@@ -74,6 +88,9 @@ function validateProjectsSearch(
     sort: sort === 'newest' ? undefined : sort,
     query: searchString(search.query),
     layout: searchOneOf(search.layout, LAYOUTS),
+    type: searchSomeOf(search.type, PROJECT_TYPES),
+    status: searchOneOf(search.status, PROJECT_STATUSES),
+    period: searchOneOf(search.period, ACTIVITY_PERIODS),
   };
 }
 
@@ -100,6 +117,7 @@ function projectsPage(search: ProjectsSearch) {
     stats_period: STATS_PERIOD,
     ...SORTS[search.sort ?? 'newest'],
     query: search.query,
+    ...projectListFilters(search),
   });
 }
 
@@ -157,7 +175,12 @@ function ProjectsPage() {
           page={projects}
           currentPage={page}
           loading={search !== live}
-          searching={search.query !== undefined}
+          searching={
+            search.query !== undefined ||
+            search.type !== undefined ||
+            search.status !== undefined ||
+            search.period !== undefined
+          }
           layout={live.layout ?? 'cards'}
           onPageChange={(next) =>
             navigate({ search: (previous) => ({ ...previous, page: next }) })
@@ -180,13 +203,39 @@ function ProjectsViews({ search }: { search: ProjectsSearch }) {
   );
 }
 
-const NO_FIELDS: QueryField[] = [];
-const NO_FILTERS: ColumnFiltersState = [];
-
-/** Search by name or slug, and the order the cards come in. */
+/**
+ * Search by name or slug, filter by type, status and the window activity is
+ * read over, and the order the cards come in.
+ */
 function ProjectsToolbar({ search }: { search: ProjectsSearch }) {
   const t = useTranslations('projectPages');
+  const tPlatforms = useTranslations('platforms');
   const navigate = Route.useNavigate();
+  const fields: QueryField[] = [
+    {
+      key: 'type',
+      label: t('projectsList.filters.type'),
+      variant: 'options',
+      options: PROJECT_TYPES.map((value) => ({
+        value,
+        label: tPlatforms(`categories.${value}`),
+      })),
+    },
+    {
+      key: 'status',
+      label: t('projectsList.filters.status'),
+      variant: 'options',
+      multiple: false,
+      options: PROJECT_STATUSES.map((value) => ({
+        value,
+        label: t(`projectsList.filters.${value}`),
+      })),
+    },
+  ];
+  const filters: ColumnFiltersState = [
+    ...(search.type ? [{ id: 'type', value: search.type.split(',') }] : []),
+    ...(search.status ? [{ id: 'status', value: [search.status] }] : []),
+  ];
   const sortLabels: Record<ProjectsSort, string> = {
     newest: t('projectsList.sort.newest'),
     recent: t('projectsList.sort.recent'),
@@ -198,21 +247,43 @@ function ProjectsToolbar({ search }: { search: ProjectsSearch }) {
     <div className="flex flex-wrap items-center gap-2">
       <QueryBar
         className="min-w-0 max-sm:basis-full"
-        fields={NO_FIELDS}
-        filters={NO_FILTERS}
+        fields={fields}
+        filters={filters}
         search={search.query ?? ''}
         placeholder={t('projectsList.search')}
-        onChange={(next) =>
+        onChange={(next) => {
+          const picked = (id: string) => {
+            const value = next.filters.find((f) => f.id === id)?.value;
+            return Array.isArray(value) ? value.join(',') : undefined;
+          };
           navigate({
             search: (previous) => ({
               ...previous,
               query: next.search || undefined,
+              type: searchSomeOf(picked('type'), PROJECT_TYPES),
+              status: searchOneOf(picked('status'), PROJECT_STATUSES),
               page: undefined,
             }),
-          })
-        }
+          });
+        }}
       />
       <ScopeBar>
+        <PeriodSegment
+          // A status is read over the last day unless a window is picked.
+          period={search.period ?? (search.status ? '24h' : 'all')}
+          choices={
+            search.status ? [...ACTIVITY_PERIODS] : [...ACTIVITY_PERIODS, 'all']
+          }
+          onChange={(next) =>
+            navigate({
+              search: (previous) => ({
+                ...previous,
+                period: next === 'all' ? undefined : next,
+                page: undefined,
+              }),
+            })
+          }
+        />
         <ScopeSegment
           icon={SelectorIcon}
           label={sortLabels[search.sort ?? 'newest']}

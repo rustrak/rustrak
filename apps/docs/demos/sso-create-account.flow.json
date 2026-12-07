@@ -1,0 +1,60 @@
+{
+  "title": "Create an SSO account",
+  "url": "http://localhost:8090/settings/team",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "steps": [
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Create SSO account"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Create SSO account"
+      },
+      "tooltip": "With SSO set up, add someone who will sign in through Linden ID"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "role": "textbox",
+        "name": "Email"
+      },
+      "value": "noor@linden.example"
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Create account"
+      },
+      "tooltip": "No invitation link and no password: their first sign-in links the account"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "link",
+        "name": "noor@linden.example"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "name": "noor@linden.example"
+      },
+      "tooltip": "Noor is on the list already. Give her roles before her first sign-in"
+    },
+    {
+      "action": "wait",
+      "ms": 600
+    }
+  ]
+}

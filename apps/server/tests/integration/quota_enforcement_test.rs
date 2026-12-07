@@ -1,10 +1,10 @@
 //! The digest stores exactly the quota, the way Relay's consistent rate
 //! limiter does: check and count in one step, never past the limit.
 
-use crate::common::{null_sourcemap_provider, process_error_event, TestDb};
+use crate::common::{TestDb, null_sourcemap_provider, process_error_event};
 use chrono::Utc;
 use rustrak::config::RateLimitConfig;
-use rustrak::ingest::{store_event_with_metadata, EventMetadata};
+use rustrak::ingest::{EventMetadata, store_event_with_metadata};
 use rustrak::models::{CreateProject, Project};
 use rustrak::services::{ProjectService, RateLimitService};
 use std::path::Path;
@@ -620,10 +620,10 @@ fn transaction_envelope() -> String {
 async fn send<S>(app: &S, project: &Project, envelope: String) -> actix_web::dev::ServiceResponse
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let req = actix_web::test::TestRequest::post()
         .uri(&format!("/api/{}/envelope/", project.id))
@@ -721,13 +721,14 @@ async fn pending_events_of_every_project_count_against_the_installation() {
     assert_eq!(send(&app, &second, error_envelope()).await.status(), 200);
     let resp = send(&app, &second, error_envelope()).await;
     assert_eq!(resp.status(), 429);
-    assert!(resp
-        .headers()
-        .get("x-sentry-rate-limits")
-        .unwrap()
-        .to_str()
-        .unwrap()
-        .ends_with("::organization"));
+    assert!(
+        resp.headers()
+            .get("x-sentry-rate-limits")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .ends_with("::organization")
+    );
 }
 
 /// Transactions are stored inline and never count against this quota, so

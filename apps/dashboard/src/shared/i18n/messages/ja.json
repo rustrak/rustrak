@@ -49,7 +49,10 @@
     "expandSidebar": "サイドバーを展開",
     "account": "アカウント: {name}",
     "openNavigation": "ナビゲーションを開く",
-    "closeNavigation": "ナビゲーションを閉じる"
+    "closeNavigation": "ナビゲーションを閉じる",
+    "attributes": "属性",
+    "ownAttributes": "カスタム",
+    "filterByValue": "この値で絞り込む"
   },
   "theme": {
     "light": "ライト",
@@ -153,6 +156,7 @@
     "webVitalsDescription": "実際のユーザーに対する各ページの読み込みと応答の速さ。",
     "agentsDescription": "AI エージェントのトレースとその中のスパン。",
     "logsDescription": "到着する生のログストリーム。",
+    "metricsDescription": "アプリが送信するカウンター、ゲージ、分布。",
     "generalDescription": "名前、スラッグ、プラットフォーム、危険な操作。",
     "alertsDescription": "問題が発生したときに発火するルール。",
     "membersDescription": "このプロジェクトにアクセスできるユーザーとその権限。",
@@ -256,7 +260,6 @@
     "emptyValue": "(空)",
     "volumeFailed": "ボリュームチャートを読み込めませんでした",
     "lineFailed": "この行を開けませんでした。削除された可能性があります。",
-    "attributes": "属性",
     "empty": {
       "title": "この期間内に検索に一致するログはありません"
     },
@@ -291,7 +294,172 @@
     "sameEnvironment": "この環境のログ",
     "copyJson": "JSON をコピー",
     "message": "メッセージ",
-    "ownAttributes": "カスタム"
+    "attributes": "属性"
+  },
+  "metrics": {
+    "count": "{count, plural, other {# 件のメトリクス}}",
+    "groupBy": "グループ化",
+    "noGroup": "グループ化なし",
+    "noValue": "（値なし）",
+    "search": "集計、グループ、属性で絞り込む",
+    "chartFailed": "グラフを読み込めませんでした",
+    "chartOf": "{name} の {aggregate}",
+    "emptyWindow": "この期間にサンプルはありません",
+    "traceLogs": "このトレースのログ",
+    "types": {
+      "counter": "カウンター",
+      "gauge": "ゲージ",
+      "distribution": "分布"
+    },
+    "columns": {
+      "time": "時刻",
+      "value": "値",
+      "trace": "トレース",
+      "attributes": "属性",
+      "metric": "メトリクス",
+      "unit": "単位",
+      "samples": "サンプル",
+      "lastSeen": "最終確認",
+      "type": "種類",
+      "activity": "アクティビティ"
+    },
+    "aggregates": {
+      "sum": "合計",
+      "per_second": "毎秒",
+      "per_minute": "毎分",
+      "min": "最小",
+      "max": "最大",
+      "avg": "平均",
+      "count": "件数",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "メトリクス",
+      "aggregate": "集計"
+    },
+    "monitors": {
+      "create": "モニターを作成",
+      "emptyTitle": "メトリクスモニターはまだありません",
+      "emptyDescription": "<link>メトリクス</link>ページでメトリクスを開き、表示中の内容のモニターを作成してください。",
+      "loadFailed": "メトリクスモニターを読み込めませんでした",
+      "status": {
+        "ok": "正常",
+        "triggered": "しきい値超過"
+      },
+      "comparison": {
+        "above": "より上",
+        "below": "より下"
+      },
+      "rule": "{window}で{threshold}{comparison}",
+      "table": {
+        "monitor": "モニター",
+        "reads": "読み取り",
+        "rule": "ルール",
+        "filters": "フィルター",
+        "lastValue": "最新値",
+        "lastRun": "最終読み取り",
+        "noFilters": "すべてのサンプル",
+        "notYet": "まだ"
+      },
+      "form": {
+        "title": "メトリクスモニターを作成",
+        "editTitle": "メトリクスモニターを編集",
+        "description": "ウィンドウごとに読み取り、短いほど頻繁に読み取ります。しきい値を超えると課題が作成され、正常に戻ると解決されます。",
+        "name": "名前",
+        "namePlaceholder": "遅いチェックアウト",
+        "when": "条件",
+        "threshold": "しきい値",
+        "window": "直近",
+        "issueHint": "この issue も他と同じくアラートルールを通ります。初回は新しい issue、回復後の再発はリグレッションです。",
+        "saveFailed": "モニターを保存できませんでした",
+        "saved": "モニターを保存しました",
+        "created": "モニターを作成しました",
+        "delete": "削除",
+        "deleted": "モニターを削除しました",
+        "deleteFailed": "モニターを削除できませんでした",
+        "cancel": "キャンセル",
+        "save": "保存",
+        "create": "モニターを作成",
+        "metric": "メトリクス",
+        "metricHint": "何を読み取り、サンプルをどう集計するか。",
+        "metricPlaceholder": "メトリクスを選択",
+        "aggregate": "集計",
+        "filters": "フィルター",
+        "filtersHint": "メトリクスページと同じく、属性が一致するサンプルのみ。",
+        "environment": "環境",
+        "allEnvironments": "すべての環境",
+        "condition": "条件",
+        "conditionHint": "終わったばかりのウィンドウを読み取ります。30 分未満は毎分、1 日なら 15 分ごとです。",
+        "over": "直近",
+        "summary": "概要",
+        "summaryEmpty": "メトリクスとしきい値を選んでください。"
+      },
+      "validation": {
+        "nameRequired": "モニターに名前を付けてください",
+        "nameTooLong": "{max} 文字以内",
+        "threshold": "数値を入力してください",
+        "window": "ウィンドウを選んでください",
+        "metric": "メトリクスを選んでください",
+        "aggregate": "このメトリクスで使える集計を選んでください",
+        "query": "フィルターは キー:値 の形式で"
+      },
+      "window": "{minutes, select, 60 {1 時間} 120 {2 時間} 180 {3 時間} 240 {4 時間} 360 {6 時間} 720 {12 時間} 1440 {1 日} other {{minutes} 分}}",
+      "sentence": "直近 {window} の {name} の{aggregate}が {threshold} {comparison}のとき issue を開きます。"
+    },
+    "chartKind": "グラフの種類",
+    "chartKinds": {
+      "area": "エリア",
+      "bars": "棒"
+    },
+    "samples": "サンプル",
+    "sortBy": "{column}で並べ替え",
+    "pageOf": "{page} / {total} ページ",
+    "previousPage": "前のページ",
+    "nextPage": "次のページ",
+    "aggregatesFailed": "集計を読み込めませんでした",
+    "detail": {
+      "time": "時刻",
+      "environment": "環境",
+      "trace": "トレース",
+      "span": "スパン",
+      "sameEnvironment": "この環境のみ表示",
+      "inTrace": "このトレース内",
+      "errors": "{count} 件のエラー",
+      "logs": "{count} 件のログ",
+      "spans": "{count} 件のスパン",
+      "metrics": "{count} 件のメトリクス",
+      "summaryFailed": "トレースの概要を読み込めませんでした",
+      "allEnvironments": "すべての環境",
+      "noKeys": "サンプルに属性がありません",
+      "groupByKey": "{key} でグラフを分割",
+      "grouped": "分割中",
+      "figures": "数値",
+      "splitBy": "{group} で分割（サンプルの多い値）",
+      "byGroup": "{group} 別",
+      "byGroupHint": "期間全体、サンプルの多い値から",
+      "samplesHint": "SDK が送った各値。行をクリックで開く",
+      "details": "詳細",
+      "noSamples": "この期間のサンプルはありません"
+    },
+    "searchList": "名前、種類、環境でメトリクスを検索",
+    "overview": {
+      "title": "概要",
+      "metrics": "メトリクス",
+      "samplesPerMinute": "1 分あたりのサンプル",
+      "samples": "サンプル",
+      "lastSample": "最新のサンプル",
+      "vsPrevious": "前の期間比 {change}",
+      "noPrevious": "まだ比較対象がありません",
+      "samplesChart": "サンプル",
+      "samplesHint": "受信したサンプル（メトリクスの種類別）",
+      "topMetrics": "最もアクティブなメトリクス",
+      "topMetricsHint": "サンプルを最も多く送ったメトリクスと全体に占める割合",
+      "all": "すべてのメトリクス"
+    }
   },
   "issues": {
     "columns": {
@@ -510,6 +678,15 @@
       "whereLabel": "範囲",
       "allProjects": "すべてのプロジェクト"
     },
+    "createAccount": {
+      "open": "SSO アカウントを作成",
+      "title": "SSO アカウントを作成",
+      "description": "{provider} でサインインするユーザー向けです。アカウントにパスワードはなく、初回のサインインで紐付けられます。すぐに一覧に表示されます。",
+      "subjectLabel": "Subject（任意）",
+      "subjectHint": "{provider} でのユーザー ID です。指定すると、アカウントはその ID に紐付けられ、メールアドレスでは検索されません。",
+      "fieldSubject": "この SSO ID",
+      "submit": "アカウントを作成"
+    },
     "toast": {
       "createFailed": "招待の作成に失敗しました",
       "created": "招待を作成しました",
@@ -533,7 +710,12 @@
       "emailFailedHint": "配信に失敗しました — 招待リンクをコピーしてご自身で共有してください。",
       "resendSent": "招待メールを再送信しました",
       "resendSentHint": "新しい招待メールを {email} に送信中です。",
-      "resendFailed": "招待メールの再送信に失敗しました"
+      "resendFailed": "招待メールの再送信に失敗しました",
+      "twoFactorReset": "2要素認証をリセットしました",
+      "twoFactorResetFailed": "2要素認証をリセットできませんでした",
+      "accountCreated": "アカウントを作成しました",
+      "accountCreatedHint": "{provider} での最初のサインインで {email} のアカウントがリンクされます。",
+      "accountFailed": "アカウントを作成できませんでした"
     },
     "member": {
       "updatedDescription": "{email} は {role} になりました。"
@@ -595,7 +777,8 @@
       "neverLoggedIn": "ログイン履歴なし",
       "lastLogin": "最終ログイン",
       "never": "なし",
-      "changeRole": "ロールを変更"
+      "changeRole": "ロールを変更",
+      "twoFactor": "2要素認証オン"
     },
     "membersList": {
       "empty": "チームメンバーはまだいません",
@@ -609,6 +792,11 @@
     "roles": {
       "admin": "オーナー",
       "member": "メンバー"
+    },
+    "resetTwoFactor": {
+      "title": "{email} の2要素認証をリセットしますか？",
+      "description": "パスワードだけでサインインするようになり、再度オンにできます。セッションは終了します。",
+      "confirm": "2要素認証をリセット"
     }
   },
   "projects": {
@@ -705,6 +893,7 @@
       "webVitals": "Web Vitals",
       "agents": "エージェント",
       "logs": "ログ",
+      "metrics": "メトリクス",
       "settings": "設定",
       "crons": "Crons",
       "uptime": "稼働監視",
@@ -800,6 +989,19 @@
       "days": "{count} 日",
       "saved": "自動解決を保存しました",
       "saveFailed": "自動解決を保存できませんでした"
+    },
+    "forward": {
+      "title": "Sentry への転送",
+      "label": "Sentry DSN",
+      "description": "イベントを受け取る Sentry プロジェクトの DSN。空にすると削除されます。",
+      "saved": "イベントは Sentry にも送信されます",
+      "savedPaused": "DSN を保存しました。オンにするまで転送はオフのままです。",
+      "removed": "イベントは Sentry に送信されなくなりました",
+      "saveFailed": "Sentry DSN を保存できませんでした",
+      "switch": "イベントを転送",
+      "enabled": "Sentry への転送を有効にしました",
+      "disabled": "Sentry への転送を無効にしました。DSN は保持されます。",
+      "switchDescription": "このプロジェクトが受け取るイベントを可能な限り Sentry にも送信し、Sentry を使い続けたまま Rustrak を試せます。オフにしても DSN は保持されます。"
     }
   },
   "alerts": {
@@ -1105,10 +1307,14 @@
       "new_feedback": {
         "name": "新しいフィードバック",
         "description": "ユーザーがアプリからフィードバックを送信します。"
+      },
+      "metric_monitor": {
+        "name": "メトリクスしきい値",
+        "description": "メトリクスがウィンドウ内でしきい値を超えると issue を開きます。"
       }
     },
     "sentence": {
-      "layout": "<when></when><env></env><level></level><events></events><notify></notify><frequency></frequency>",
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "<strong>新しいイシュー</strong>が発生したとき",
         "regression": "<strong>解決済みのイシューが再発</strong>したとき",
@@ -1124,7 +1330,13 @@
         "hour": "（最大 <strong>{count} 時間</strong>に 1 回まで）。",
         "day": "（最大 <strong>{count} 日</strong>に 1 回まで）。"
       },
-      "everyTime": "（毎回通知します）。"
+      "everyTime": "（毎回通知します）。",
+      "ofType": "、<strong>{type}</strong>のみ",
+      "notOfType": "、<strong>{type}</strong>を除く",
+      "issueTypes": {
+        "error": "エラー",
+        "uptime_domain_failure": "稼働障害"
+      }
     },
     "editor": {
       "when": "条件",
@@ -1156,7 +1368,51 @@
       "environmentsHint": "発生する必要がある場所です。",
       "summary": "概要",
       "newEnvironment": "新しい環境",
-      "addEnvironment": "追加"
+      "addEnvironment": "追加",
+      "steps": {
+        "when": {
+          "title": "いつ",
+          "hint": "アラートを発火させる出来事。"
+        },
+        "if": {
+          "title": "条件",
+          "hint": "すべてのフィルターを満たすイベントだけがアラートを発火します。"
+        },
+        "then": {
+          "title": "通知先",
+          "hint": "チャンネルはすべてのプロジェクトで共有されます。"
+        }
+      },
+      "filters": {
+        "none": "フィルターなし：すべてのイベントが対象です。",
+        "add": "フィルターを追加",
+        "remove": "{filter} フィルターを削除",
+        "operator": "{filter} の比較",
+        "fields": {
+          "environment": "環境",
+          "level": "レベル",
+          "issueType": "課題の種類",
+          "events": "イベント数"
+        },
+        "hints": {
+          "environment": "これらの環境のみ",
+          "level": "このレベル以上のみ",
+          "issueType": "エラーまたは稼働障害",
+          "events": "課題が繰り返されるまで待つ"
+        },
+        "ops": {
+          "oneOf": "次のいずれか",
+          "atLeast": "次以上",
+          "reaches": "次に達する",
+          "is": "等しい",
+          "isNot": "等しくない"
+        },
+        "eventsUnit": "件",
+        "issueTypes": {
+          "error": "エラー",
+          "uptime_domain_failure": "稼働障害"
+        }
+      }
     },
     "list": {
       "paused": "一時停止中",
@@ -1192,7 +1448,8 @@
       "noRules": "アラートルールはまだありません。",
       "failedCount": "{count} 件の配信に失敗",
       "tabRules": "アラート",
-      "tabDeliveries": "配信"
+      "tabDeliveries": "配信",
+      "tabMonitors": "メトリクスモニター"
     },
     "history": {
       "title": "配信",
@@ -1221,7 +1478,8 @@
     "starters": {
       "new_issue": "新しいイシューの通知を受け取る",
       "regression": "リグレッションの通知を受け取る",
-      "new_feedback": "ユーザーフィードバックの通知を受け取る"
+      "new_feedback": "ユーザーフィードバックの通知を受け取る",
+      "metric_monitor": "メトリクスがしきい値を超えたとき"
     },
     "table": {
       "alert": "アラート",
@@ -1648,6 +1906,7 @@
       "events": "エラー",
       "transactions": "トランザクション",
       "logs": "ログ",
+      "metrics": "メトリクス",
       "uptime": "稼働チェック",
       "crons": "Cron チェックイン",
       "sourceMaps": "ソースマップ"
@@ -1748,6 +2007,7 @@
       "transactions": "{count} 件のトランザクション",
       "spans": "{count} 件のスパン",
       "logs": "{count} 件のログ",
+      "metrics": "{count, plural, other {# 件のメトリクス}}",
       "uptimeChecks": "{count, plural, other {# 件の稼働チェック}}",
       "cronCheckIns": "{count, plural, other {# 件の cron チェックイン}}",
       "emptyIssues": "{count} 件の空のイシュー",
@@ -1759,6 +2019,7 @@
       "events": "エラーイベントと、イベントがなくなったイシュー",
       "transactions": "スパン付きのパフォーマンストレース",
       "logs": "構造化ログ行",
+      "metrics": "カウンター、ゲージ、分布",
       "uptime": "監視対象 URL へのリクエスト",
       "crons": "スケジュールジョブが報告した実行"
     },
@@ -1893,6 +2154,17 @@
     "panel": {
       "title": "セルフホスト型のエラー監視。",
       "subtitle": "Sentry SDK 互換。あなたのインフラ、あなたのデータ。"
+    },
+    "twoFactor": {
+      "title": "2要素認証",
+      "subtitle": "認証アプリに表示される6桁のコードを入力してください。",
+      "codeLabel": "認証コード",
+      "codeRequired": "アプリのコードを入力してください。",
+      "invalidCode": "コードが正しくありません。5分以上経過した場合は、戻ってもう一度サインインしてください。",
+      "recoveryHint": "デバイスを紛失した場合は、リカバリーコードを入力してください。",
+      "verify": "確認",
+      "verifying": "確認中…",
+      "back": "戻る"
     }
   },
   "invite": {
@@ -1945,6 +2217,12 @@
         "label": "表示",
         "cards": "カード",
         "list": "リスト"
+      },
+      "filters": {
+        "type": "種類",
+        "status": "ステータス",
+        "active": "アクティブ",
+        "inactive": "非アクティブ"
       }
     },
     "newProject": {
@@ -1996,6 +2274,8 @@
       "noEnvironments": "まだ環境はありません",
       "noReleases": "まだリリースはありません",
       "periods": {
+        "1h": "過去 1 時間",
+        "6h": "過去 6 時間",
         "24h": "過去 24 時間",
         "7d": "過去 7 日間",
         "14d": "過去 14 日間",
@@ -2018,6 +2298,14 @@
       "title": "ログ",
       "emptyTitle": "まだログはありません",
       "emptyDescription": "SDK から構造化ログ（例: <code>Sentry.logger.info(...)</code>）を送信すると、ここで収集を開始できます。"
+    },
+    "metrics": {
+      "meta": {
+        "title": "メトリクス | {project} | Rustrak"
+      },
+      "title": "メトリクス",
+      "emptyTitle": "まだメトリクスがありません",
+      "emptyDescription": "SDK からカウンター、ゲージ、分布を送信すると（例: <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>）、ここに表示されます。"
     },
     "performance": {
       "meta": {
@@ -2138,7 +2426,12 @@
       "openIssue": "イシューとして開く",
       "back": "一覧に戻る"
     },
-    "spanCount": "{count} 件のスパン"
+    "spanCount": "{count} 件のスパン",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | メトリクス | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2353,6 +2646,41 @@
         "dialogDescription": "現在のパスワードを入力し、新しいパスワードを 2 回入力してください。",
         "cancel": "キャンセル",
         "incorrect": "現在のパスワードが正しくありません。"
+      },
+      "ssoOnly": {
+        "title": "サインイン",
+        "description": "サインインは ID プロバイダーが管理します。2 段階目の認証を求めるかどうかもプロバイダー次第です。"
+      },
+      "twoFactor": {
+        "title": "2要素認証",
+        "description": "オフ。サインイン時に認証アプリのコードを要求します。",
+        "since": "{date} からオン · リカバリーコード残り {count} 個",
+        "enable": "2要素認証をオンにする",
+        "passwordDescription": "続行するにはパスワードを確認してください。",
+        "continue": "続行",
+        "scanTitle": "QRコードをスキャン",
+        "scanDescription": "認証アプリ（1Password、Google Authenticator、Authy など）でスキャンし、表示されたコードを入力してください。",
+        "qrLabel": "認証アプリ用のQRコード",
+        "manualEntry": "スキャンできない場合は、このキーを入力してください:",
+        "copySecret": "キーをコピー",
+        "copied": "コピーしました",
+        "codeLabel": "アプリのコード",
+        "codeInvalid": "アプリの6桁の数字を入力してください。",
+        "codeIncorrect": "コードが正しくありません。現在のコードを入力してください。",
+        "verify": "確認してオンにする",
+        "enabled": "2要素認証がオンになりました",
+        "recoveryCodesTitle": "リカバリーコードを保存",
+        "recoveryCodesDescription": "デバイスを紛失した場合、各コードで1回サインインできます。安全な場所に保管してください。再表示はされません。",
+        "copy": "コピー",
+        "download": "ダウンロード",
+        "done": "完了",
+        "regenerate": "リカバリーコード",
+        "regenerateDescription": "現在のリカバリーコードは使えなくなります。続行するにはパスワードを確認してください。",
+        "disable": "オフにする",
+        "disableDescription": "パスワードだけでサインインできるようになります。続行するにはパスワードを確認してください。",
+        "disabled": "2要素認証がオフになりました",
+        "loadFailed": "2要素認証の状態を読み込めませんでした。",
+        "disableTitle": "2要素認証をオフにしますか？"
       }
     },
     "appearance": {
@@ -2398,6 +2726,7 @@
         "releases": "セッションに基づくリリースヘルスです。",
         "performance": "トランザクションとスパンです。",
         "logs": "SDK からの構造化ログです。",
+        "metrics": "SDK から送られるカウンター、ゲージ、分布。",
         "crons": "スケジュール済みジョブからのチェックインです。",
         "agents": "AI エージェントのトレース：パフォーマンスデータ内の gen_ai スパンです。"
       }
@@ -3113,6 +3442,7 @@
       "issues": "イシューとイベント",
       "performance": "パフォーマンスとエージェント",
       "logs": "ログ",
+      "metrics": "メトリクス",
       "sessions": "リリースヘルス",
       "releases": "リリース",
       "source-maps": "ソースマップとデバッグファイル",
@@ -3187,7 +3517,7 @@
     },
     "resourceHelp": {
       "projects": "新しいプロジェクトを作成します。少なくとも1つのプロジェクト権限が必要で、その権限は作成したプロジェクトにも適用されます。",
-      "users": "メンバーを表示し、権限を管理し、削除します。他のオーナーを管理できるのはオーナーのみです。",
+      "users": "メンバーを表示し、初回の SSO サインイン前にアカウントを作成し、権限を管理し、削除します。他のオーナーを管理できるのはオーナーのみです。",
       "invitations": "リンクまたはメールで招待を送信し、保留中の招待を表示・取り消しします。招待には、自分が持つ権限のみを含められます。",
       "roles": "ロールを表示、作成、編集、削除します。ロールには、自分が持つ権限のみを含められます。",
       "api-tokens": "他のメンバーに属する API トークンを表示し、取り消します。メンバーはこの権限なしで自分のトークンを管理できます。",
@@ -3199,6 +3529,7 @@
       "issues": "エラーとそのイベント：表示、解決、無視、割り当て、統合、削除。",
       "performance": "トランザクション、スパン、エンドポイント、AI エージェントのトレース。",
       "logs": "プロジェクトのログストリーム。",
+      "metrics": "アプリケーションメトリクス：カウンター、ゲージ、分布。",
       "sessions": "リリースヘルス：クラッシュフリーセッションとユーザー。",
       "releases": "リリース、そのコミットとデプロイ。",
       "source-maps": "読みやすいスタックトレースを表示するために使用されるソースマップとデバッグファイル。",
@@ -3516,7 +3847,10 @@
       "save": "保存",
       "created": "モニターを作成しました",
       "saved": "モニターを保存しました",
-      "saveFailed": "モニターを保存できませんでした"
+      "saveFailed": "モニターを保存できませんでした",
+      "assertion": "アサーション",
+      "assertionHint": "レスポンスが満たすべき条件（Sentry 形式の JSON）。空の場合は 2xx の応答を確認します。",
+      "format": "整形"
     },
     "validation": {
       "nameRequired": "名前を入力してください。",
@@ -3524,7 +3858,8 @@
       "numberRange": "{min} から {max} の整数を入力してください。",
       "urlInvalid": "http または https の URL を入力してください。",
       "headerName": "各ヘッダーには名前が必要です。",
-      "environmentRequired": "環境を入力してください。"
+      "environmentRequired": "環境を入力してください。",
+      "assertionJson": "JSON オブジェクトを入力してください。"
     }
   }
 }

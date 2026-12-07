@@ -1,4 +1,4 @@
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use uuid::Uuid;
 
 use crate::auth::ApiActor;
@@ -7,7 +7,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::rbac::{Action, Resource};
 #[cfg(feature = "openapi")]
 use crate::models::{EventDetailResponse, EventResponse};
-use crate::pagination::{EventCursor, PaginatedResponse, SortOrder, PAGE_SIZE};
+use crate::pagination::{EventCursor, PAGE_SIZE, PaginatedResponse, SortOrder};
 use crate::services::attachment::image_type;
 use crate::services::{AttachmentService, EventService, IssueService};
 

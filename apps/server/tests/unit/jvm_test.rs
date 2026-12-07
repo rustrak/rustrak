@@ -5,8 +5,8 @@
 //! `sentry/lang/java/processing.py` (2458718b2c), which together decide what
 //! a deobfuscated JVM event looks like.
 
-use rustrak::services::jvm::{build_proguard_cache, is_jvm_event, symbolicate_event, JvmFiles};
-use serde_json::{json, Value};
+use rustrak::services::jvm::{JvmFiles, build_proguard_cache, is_jvm_event, symbolicate_event};
+use serde_json::{Value, json};
 
 const MAPPING_UUID: &str = "11111111-2222-3333-4444-555555555555";
 const BUNDLE_ID: &str = "66666666-7777-8888-9999-000000000000";

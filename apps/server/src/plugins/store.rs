@@ -210,13 +210,13 @@ impl PluginDb {
                 .map_err(|e| MigrationError(e.to_string()))?
         };
         for m in migrations {
-            if let Some((_, checksum)) = applied.iter().find(|(v, _)| *v == m.version) {
-                if *checksum != m.checksum {
-                    return Err(MigrationError(format!(
-                        "migration {:04}_{} was changed after it was applied",
-                        m.version, m.name
-                    )));
-                }
+            if let Some((_, checksum)) = applied.iter().find(|(v, _)| *v == m.version)
+                && *checksum != m.checksum
+            {
+                return Err(MigrationError(format!(
+                    "migration {:04}_{} was changed after it was applied",
+                    m.version, m.name
+                )));
             }
         }
         let pending: Vec<&Migration> = migrations
@@ -473,9 +473,10 @@ mod tests {
         assert_eq!(left.rows, [[Value::Integer(0)]]);
         // The fence is back: plugin SQL runs, and still cannot write the ledger.
         db.execute("CREATE TABLE b (x)", &[], FAR).unwrap();
-        assert!(db
-            .execute(&format!("DELETE FROM {LEDGER}"), &[], FAR)
-            .is_err());
+        assert!(
+            db.execute(&format!("DELETE FROM {LEDGER}"), &[], FAR)
+                .is_err()
+        );
     }
 
     #[test]

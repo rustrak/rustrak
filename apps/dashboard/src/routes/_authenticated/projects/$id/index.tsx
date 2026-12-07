@@ -11,9 +11,10 @@ import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
 import { useEntryView } from '@/features/saved-view/ui/hooks/use-entry-view';
 import {
   apiPeriod,
-  DEFAULT_PERIOD,
+  lastPeriod,
   PERIOD_CHOICES,
   type PeriodChoice,
+  periodChoice,
 } from '@/shared/lib/period';
 import { searchOneOf, searchString } from '@/shared/lib/search-params';
 import { PageLoading } from '@/shared/ui/components/page-loading';
@@ -40,7 +41,7 @@ interface OverviewSearch {
 
 /** The URL's filters, as the panels read them. */
 function overviewFilters(projectId: number, search: OverviewSearch) {
-  const choice = search.period ?? DEFAULT_PERIOD;
+  const choice = search.period ?? lastPeriod.read(periodChoice);
   const period = apiPeriod(choice);
   const filters: Filters = {
     projectId,

@@ -5,10 +5,10 @@
 
 use crate::common::TestDb;
 use actix_web::test;
-use rustrak::models::user::OidcIdentity;
 use rustrak::models::User;
+use rustrak::models::user::OidcIdentity;
 use rustrak::services::{OidcLinkPolicy, OidcOutcome, UsersService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// Helper to create test user directly in DB
 async fn create_test_user(
@@ -312,6 +312,7 @@ async fn test_get_current_user_authenticated() {
 
     let body: Value = test::read_body_json(me_resp).await;
     assert_eq!(body["email"], "currentuser@example.com");
+    assert_eq!(body["has_password"], true);
 }
 
 #[actix_web::test]
@@ -1597,10 +1598,10 @@ async fn test_oidc_group_names_match_whole_names_only() {
 async fn me_status<S>(app: &S, cookie: &actix_web::cookie::Cookie<'static>) -> u16
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let req = test::TestRequest::get()
         .uri("/auth/me")

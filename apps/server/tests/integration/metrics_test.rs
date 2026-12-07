@@ -10,7 +10,8 @@ use rustrak::telemetry::Counters;
 async fn metrics_app(
     pool: &DbPool,
     metrics: MetricsEndpoint,
-) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> {
+) -> impl Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error> + use<>
+{
     let mut state = crate::common::state(pool, crate::common::config()).await;
     state.metrics = web::Data::new(metrics);
     crate::common::app_with(&state).await

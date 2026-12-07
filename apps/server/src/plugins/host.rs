@@ -12,6 +12,7 @@
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError, RwLock};
 use std::time::{Duration, Instant};
@@ -30,7 +31,7 @@ use super::settings;
 use super::store::PluginDb;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult, FieldError, FieldErrorCode};
-use crate::models::rbac::{plugin_key, Action, Scope};
+use crate::models::rbac::{Action, Scope, plugin_key};
 use crate::telemetry::{Counters, PluginOutcome};
 
 /// A plugin's own logo, in its package and among its assets.
@@ -1009,7 +1010,11 @@ impl PluginHost {
                 if !lock(&self.running_tasks).insert(key.clone()) {
                     continue;
                 }
-                let running = RunningTask(self.running_tasks.clone(), key.clone());
+                // Takes the task out of the running set however its run ends.
+                let set = self.running_tasks.clone();
+                let running = DropGuard::new(key.clone(), move |key| {
+                    lock(&set).remove(&key);
+                });
                 let (runtime, plugin, name) = (runtime.clone(), plugin.clone(), task.name.clone());
                 let run = tokio::spawn(async move {
                     let _running = running;
@@ -1221,15 +1226,6 @@ async fn run_task(
     .ok_or_else(|| AppError::Internal("the plugin was uninstalled or replaced".into()))
 }
 
-/// Takes a task out of the running set however its run ends.
-struct RunningTask(Arc<Mutex<HashSet<String>>>, String);
-
-impl Drop for RunningTask {
-    fn drop(&mut self) {
-        lock(&self.0).remove(&self.1);
-    }
-}
-
 /// The set is plain data; a panic while it was held leaves nothing torn.
 fn lock(set: &Mutex<HashSet<String>>) -> std::sync::MutexGuard<'_, HashSet<String>> {
     set.lock().unwrap_or_else(PoisonError::into_inner)
@@ -1403,10 +1399,10 @@ fn prepare(
         Ok(loaded) => loaded,
         Err(e) => {
             let created = if new_root { &root } else { &version_dir };
-            if new_root || new_version {
-                if let Err(rm) = std::fs::remove_dir_all(created) {
-                    log::error!("{}: {rm}", created.display());
-                }
+            if (new_root || new_version)
+                && let Err(rm) = std::fs::remove_dir_all(created)
+            {
+                log::error!("{}: {rm}", created.display());
             }
             return Err(e);
         }

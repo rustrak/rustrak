@@ -65,9 +65,12 @@ mod tests {
     use super::LogContainer;
     use crate::models::MAX_CONTAINER_ITEMS;
 
+    /// Relay has no cap on a container's entries; one here bounds what a
+    /// single item can allocate. Past it the rest are dropped, not the
+    /// whole container with the ones already read.
     #[test]
-    fn rejects_log_container_with_too_many_items() {
-        let item = r#"{"body":"x"}"#;
+    fn keeps_the_first_entries_of_a_container_over_its_cap() {
+        let item = r#"{"timestamp":1781085600,"trace_id":"0123456789abcdef0123456789abcdef","level":"info","body":"x"}"#;
         let body = format!(
             r#"{{"items":[{}]}}"#,
             std::iter::repeat_n(item, MAX_CONTAINER_ITEMS + 1)
@@ -75,7 +78,8 @@ mod tests {
                 .join(",")
         );
 
-        assert!(LogContainer::parse(body.as_bytes()).is_err());
+        let logs = LogContainer::parse(body.as_bytes()).unwrap();
+        assert_eq!(logs.len(), MAX_CONTAINER_ITEMS);
     }
 
     /// Relay checks a container by its average entry, then each entry once

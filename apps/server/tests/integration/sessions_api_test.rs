@@ -9,9 +9,9 @@
 //!   - filters by project_id
 //!   - orders by total DESC
 
+use crate::common::TestDb;
 use crate::common::create_test_project;
 use crate::common::create_test_token;
-use crate::common::TestDb;
 use chrono::Utc;
 use rustrak::db::DbPool;
 use rustrak::services::scope::Scope;
@@ -538,12 +538,14 @@ async fn test_release_health_for_release_filters_server_side() {
         "only the requested release's rows, across environments"
     );
     assert!(rows.iter().all(|r| r.release == "1.0.0"));
-    assert!(rows
-        .iter()
-        .any(|r| r.environment == "prod" && r.total == 100));
-    assert!(rows
-        .iter()
-        .any(|r| r.environment == "staging" && r.total == 40));
+    assert!(
+        rows.iter()
+            .any(|r| r.environment == "prod" && r.total == 100)
+    );
+    assert!(
+        rows.iter()
+            .any(|r| r.environment == "staging" && r.total == 40)
+    );
 }
 
 // ── project_summary tests ───────────────────────────────────────────────────

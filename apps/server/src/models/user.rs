@@ -122,11 +122,22 @@ impl User {
         Ok(hash.to_string())
     }
 
-    /// Verify a password against the stored hash
+    /// Verify a password against the stored hash. An account created ahead
+    /// of its first SSO sign-in stores an empty hash and matches nothing.
     pub fn verify_password(&self, password: &str) -> Result<bool, AppError> {
+        if !self.has_password() {
+            Self::verify_dummy_password(password);
+            return Ok(false);
+        }
         let parsed_hash = PasswordHash::new(&self.password_hash)
             .map_err(|e| AppError::Internal(format!("Invalid password hash: {}", e)))?;
         Ok(argon2(|a| a.verify_password(password.as_bytes(), &parsed_hash)).is_ok())
+    }
+
+    /// False for an account created ahead for SSO (`POST /api/team`), which
+    /// stores an empty hash: nobody can ever set its password.
+    pub fn has_password(&self) -> bool {
+        !self.password_hash.is_empty()
     }
 
     /// Spends the same Argon2 verification as [`User::verify_password`] on a
@@ -233,9 +244,10 @@ mod tests {
         // Produced with argon2 0.5.3 for "correct horse battery staple".
         let legacy = "$argon2id$v=19$m=19456,t=2,p=1$a3PYmB2M+IrrehO7MdwvLA$ctbNYOFfMLfV8AS53fAY+IiSE6FSVQ8f6f20o5C5pH4";
         let user = user_with_hash(legacy);
-        assert!(user
-            .verify_password("correct horse battery staple")
-            .unwrap());
+        assert!(
+            user.verify_password("correct horse battery staple")
+                .unwrap()
+        );
         assert!(!user.verify_password("wrong").unwrap());
     }
 
@@ -246,5 +258,12 @@ mod tests {
             user.verify_password("anything"),
             Err(AppError::Internal(_))
         ));
+    }
+
+    #[test]
+    fn an_account_without_a_password_matches_none() {
+        let user = user_with_hash("");
+        assert!(!user.verify_password("").unwrap());
+        assert!(!user.verify_password("anything").unwrap());
     }
 }

@@ -11,12 +11,12 @@ use std::sync::Arc;
 use actix_web::test;
 use rustrak::models::CreateProject;
 use rustrak::services::{LocalSourceMapStore, ProjectService, SourceMapProvider};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::sourcemaps_api_test::sha1_hex;
-use crate::common::create_test_token;
 use crate::common::TestDb;
+use crate::common::create_test_token;
 
 const MAPPING_UUID: &str = "11111111-2222-3333-4444-555555555555";
 const BUNDLE_ID: &str = "66666666-7777-8888-9999-000000000000";

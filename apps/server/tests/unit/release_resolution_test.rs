@@ -5,8 +5,8 @@
 
 use chrono::{DateTime, Duration, Utc};
 use rustrak::models::resolution::{
-    compare_versions, has_resolution, is_semver_version, ProjectReleases, ReleaseRef,
-    ResolutionRef, ResolutionType,
+    ProjectReleases, ReleaseRef, ResolutionRef, ResolutionType, compare_versions, has_resolution,
+    is_semver_version,
 };
 use std::cmp::Ordering;
 
@@ -632,8 +632,8 @@ fn release_to_resolve_by_is_the_greatest_semver_in_a_semver_project() {
 // ---------------------------------------------------------------------------
 
 use rustrak::models::resolution::{
-    decide, status_details, target_release, ResolveTarget, NO_RELEASE_DATA, NO_SUCH_RELEASE,
-    STATUS_PENDING, STATUS_RESOLVED,
+    NO_RELEASE_DATA, NO_SUCH_RELEASE, ResolveTarget, STATUS_PENDING, STATUS_RESOLVED, decide,
+    status_details, target_release,
 };
 use serde_json::json;
 

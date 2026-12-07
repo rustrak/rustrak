@@ -8,12 +8,12 @@ use futures_util::StreamExt;
 use sqlx::types::Json;
 use uuid::Uuid;
 
-use crate::db::{begin_write, Db, DbPool};
+use crate::db::{Db, DbPool, begin_write};
 use crate::error::{AppError, AppResult, FieldErrorCode};
-use crate::models::monitor::{validate_monitor_name, MAX_ENVIRONMENT_LENGTH};
+use crate::models::monitor::{MAX_ENVIRONMENT_LENGTH, validate_monitor_name};
 use crate::models::uptime::{
-    CreateUptimeMonitor, UpdateUptimeMonitor, UptimeCheckResponse, UptimeConfig, UptimeFailure,
-    UptimeMonitorResponse, UptimeMonitorStatus, UptimeStatus,
+    Assertion, CreateUptimeMonitor, UpdateUptimeMonitor, UptimeCheckResponse, UptimeConfig,
+    UptimeFailure, UptimeMonitorResponse, UptimeMonitorStatus, UptimeStatus,
 };
 use crate::services::hash_grouping_key;
 
@@ -123,11 +123,51 @@ async fn perform(config: &UptimeConfig) -> CheckOutcome {
     match request.send().await {
         Ok(response) => {
             let code = response.status().as_u16();
-            let failure = (!response.status().is_success())
-                .then(|| ("failure", format!("Got non 2xx status: {code}")));
+            let failure = match &config.assertion {
+                None => (!response.status().is_success())
+                    .then(|| ("failure", format!("Got non 2xx status: {code}"))),
+                Some(assertion) => assert(assertion, response).await,
+            };
             outcome(failure, Some(code as i32))
         }
         Err(e) => outcome(Some(classify(&e)), None),
+    }
+}
+
+/// The uptime-checker's `MAX_BODY_BYTES`: the most of a body an assertion
+/// reads. A larger one is cut, so a JSON one no longer parses.
+const MAX_BODY_BYTES: usize = 10_000;
+
+/// Sentry's checker on a response with an assertion: the reason it fails,
+/// if it does. The body is read only for a `json_path`, within the
+/// request's timeout.
+async fn assert(
+    assertion: &Assertion,
+    mut response: reqwest::Response,
+) -> Option<(&'static str, String)> {
+    let mut body = Vec::new();
+    if assertion.requires_body() {
+        while body.len() <= MAX_BODY_BYTES {
+            match response.chunk().await {
+                Ok(Some(chunk)) => body.extend_from_slice(&chunk),
+                // A body that stops early is evaluated as far as it got.
+                Ok(None) | Err(_) => break,
+            }
+        }
+        // The checker keeps the chunk that crossed the limit; cutting there
+        // makes the limit the same whatever the chunks' sizes.
+        body.truncate(MAX_BODY_BYTES);
+    }
+    match assertion.eval(response.status().as_u16(), response.headers(), &body) {
+        Ok(Ok(())) => None,
+        Ok(Err(decided_by)) => Some((
+            "failure",
+            format!(
+                "Assertion failed: {}",
+                serde_json::to_string(&decided_by.root).unwrap_or_default()
+            ),
+        )),
+        Err(e) => Some(("assertion_evaluation_error", e)),
     }
 }
 

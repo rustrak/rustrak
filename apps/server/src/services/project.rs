@@ -1,13 +1,35 @@
 use slug::slugify;
 
-use crate::db::dialect::like_pattern;
 use crate::db::DbPool;
+use crate::db::dialect::like_pattern;
 use crate::error::{AppError, AppResult, FieldErrorCode};
 use crate::models::{
-    CreateProject, Product, Project, QuotaWindows, UpdateProject, MAX_RESOLVE_AGE_HOURS,
-    SELECTABLE_PLATFORMS, VALID_PLATFORMS,
+    CreateProject, MAX_RESOLVE_AGE_HOURS, Product, Project, QuotaWindows, SELECTABLE_PLATFORMS,
+    UpdateProject, VALID_PLATFORMS,
 };
 use crate::pagination::{ProjectSort, SortOrder};
+
+/// Whether a project had an issue seen inside a window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectActivity {
+    /// An issue was seen inside the window
+    Active,
+    /// No issue was seen inside the window, never-seen projects included
+    Inactive,
+}
+
+/// What narrows the projects list, beyond the caller's own access.
+#[derive(Debug, Default)]
+pub struct ProjectFilters<'a> {
+    /// Matches the name or slug, case-insensitively
+    pub query: Option<&'a str>,
+    /// Kept or dropped by whether an issue was seen since the instant
+    pub activity: Option<(ProjectActivity, chrono::DateTime<chrono::Utc>)>,
+    /// Keeps the projects on one of these platforms; empty keeps them all
+    pub platforms: Vec<&'a str>,
+}
 
 /// Whether [`ProjectService::update_inner`] runs the slug availability
 /// pre-check before the UPDATE.
@@ -40,7 +62,7 @@ impl ProjectService {
                    quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled
             FROM projects
             WHERE deleted_at IS NULL
             ORDER BY created_at DESC
@@ -71,7 +93,7 @@ impl ProjectService {
         ids: Option<&[i32]>,
         sort: ProjectSort,
         order: SortOrder,
-        query: Option<&str>,
+        filters: &ProjectFilters<'_>,
         page: i64,
         per_page: i64,
     ) -> AppResult<(Vec<Project>, i64)> {
@@ -80,9 +102,10 @@ impl ProjectService {
         }
         let offset = crate::pagination::offset(page, per_page);
         let ids = ids.unwrap_or_default();
-        let pattern = like_pattern(query);
+        let pattern = like_pattern(filters.query);
 
-        // Binds: the ids ($1..$n), then the pattern, then LIMIT and OFFSET.
+        // Binds: the ids ($1..$n), the pattern, the activity instant, the
+        // platforms, then LIMIT and OFFSET.
         let mut filter = String::from("deleted_at IS NULL");
         if !ids.is_empty() {
             let list: Vec<String> = (1..=ids.len()).map(|i| format!("${i}")).collect();
@@ -94,6 +117,25 @@ impl ProjectService {
             filter += &format!(
                 " AND (LOWER(name) LIKE ${n} ESCAPE '\\' OR LOWER(slug) LIKE ${n} ESCAPE '\\')"
             );
+        }
+        if let Some((activity, _)) = filters.activity {
+            n += 1;
+            let not = match activity {
+                ProjectActivity::Active => "",
+                ProjectActivity::Inactive => "NOT ",
+            };
+            filter += &format!(
+                " AND {not}EXISTS (SELECT 1 FROM issues i \
+                 WHERE i.project_id = projects.id AND i.last_seen >= ${n})"
+            );
+        }
+        let since = filters.activity.map(|(_, since)| since);
+        if !filters.platforms.is_empty() {
+            let list: Vec<String> = (n + 1..=n + filters.platforms.len())
+                .map(|i| format!("${i}"))
+                .collect();
+            n += filters.platforms.len();
+            filter += &format!(" AND platform IN ({})", list.join(", "));
         }
 
         let dir = order.as_str();
@@ -115,6 +157,12 @@ impl ProjectService {
         if let Some(pattern) = &pattern {
             count_q = count_q.bind(pattern);
         }
+        if let Some(since) = since {
+            count_q = count_q.bind(since);
+        }
+        for platform in &filters.platforms {
+            count_q = count_q.bind(platform);
+        }
         let total_count = count_q.fetch_one(pool).await?.0;
 
         let sql = format!(
@@ -124,7 +172,7 @@ impl ProjectService {
                    quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled
             FROM projects
             WHERE {filter}
             ORDER BY {order_clause}
@@ -140,6 +188,12 @@ impl ProjectService {
         if let Some(pattern) = &pattern {
             q = q.bind(pattern);
         }
+        if let Some(since) = since {
+            q = q.bind(since);
+        }
+        for platform in &filters.platforms {
+            q = q.bind(platform);
+        }
         let projects = q.bind(per_page).bind(offset).fetch_all(pool).await?;
 
         Ok((projects, total_count))
@@ -153,7 +207,7 @@ impl ProjectService {
                    quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled
             FROM projects
             WHERE id = $1 AND deleted_at IS NULL
             "#,
@@ -189,7 +243,7 @@ impl ProjectService {
                    p.quota_exceeded_until, p.quota_exceeded_reason, p.next_quota_check,
                    p.quota_minute_window, p.quota_minute_count, p.quota_hour_window, p.quota_hour_count,
                    p.rate_limited_event_count, p.rate_limit_per_minute, p.rate_limit_per_hour,
-                   p.disabled_products, p.product_order, p.resolve_age,
+                   p.disabled_products, p.product_order, p.resolve_age, p.forward_dsn, p.forward_enabled,
                    i.quota_minute_window AS installation_minute_window,
                    i.quota_minute_count AS installation_minute_count,
                    i.quota_hour_window AS installation_hour_window,
@@ -421,6 +475,17 @@ impl ProjectService {
             ))
             .with_field("resolve_age", FieldErrorCode::Invalid));
         }
+        let forward_dsn = input
+            .forward_dsn
+            .map(|dsn| dsn.map(|d| d.trim().to_string()).filter(|d| !d.is_empty()));
+        if matches!(&forward_dsn, Some(Some(dsn)) if crate::ingest::forward::parse_dsn(dsn).is_none())
+        {
+            return Err(AppError::Validation(
+                "forward_dsn must be a Sentry DSN, like https://<key>@sentry.io/<project_id>"
+                    .to_string(),
+            )
+            .with_field("forward_dsn", FieldErrorCode::Invalid));
+        }
 
         let slug = match input.slug {
             Some(ref slug) => {
@@ -465,6 +530,8 @@ impl ProjectService {
             && input.disabled_products.is_none()
             && input.product_order.is_none()
             && input.resolve_age.is_none()
+            && forward_dsn.is_none()
+            && input.forward_enabled.is_none()
         {
             // If no fields to update, return project unchanged
             return Self::get_by_id(pool, id).await;
@@ -483,6 +550,8 @@ impl ProjectService {
                 disabled_products = CASE WHEN $9 THEN $10 ELSE disabled_products END,
                 product_order = CASE WHEN $11 THEN $12 ELSE product_order END,
                 resolve_age = CASE WHEN $13 THEN $14 ELSE resolve_age END,
+                forward_dsn = CASE WHEN $15 THEN $16 ELSE forward_dsn END,
+                forward_enabled = COALESCE($17, forward_enabled),
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = $4
             RETURNING id, name, slug, sentry_key, stored_event_count,
@@ -490,7 +559,7 @@ impl ProjectService {
                       quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled
             "#,
         )
         .bind(name)
@@ -509,34 +578,37 @@ impl ProjectService {
         .bind(sqlx::types::Json(input.product_order.unwrap_or_default()))
         .bind(input.resolve_age.is_some())
         .bind(input.resolve_age.flatten())
+        .bind(forward_dsn.is_some())
+        .bind(forward_dsn.flatten())
+        .bind(input.forward_enabled)
         .fetch_one(pool)
         .await
         .map_err(|e| {
-            if let sqlx::Error::Database(ref db_err) = e {
-                if db_err.is_unique_violation() {
-                    // The availability check above is TOCTOU-racy: a concurrent
-                    // update can take the slug between the SELECT and this
-                    // UPDATE. Without this arm a slug-only update loses the
-                    // race as a 500 instead of a 409. Both dialects name the
-                    // column in the message (Postgres `projects_slug_key`,
-                    // SQLite `projects.slug`), which is what distinguishes it
-                    // from the name constraint.
-                    if db_err.message().contains("slug") {
-                        if let Some(ref slug) = slug {
-                            return AppError::Conflict(format!(
-                                "Project with slug '{}' already exists",
-                                slug
-                            ))
-                            .with_field("slug", FieldErrorCode::AlreadyExists);
-                        }
-                    }
-                    if let Some(name) = name {
-                        return AppError::Conflict(format!(
-                            "Project with name '{}' already exists",
-                            name
-                        ))
-                        .with_field("name", FieldErrorCode::AlreadyExists);
-                    }
+            if let sqlx::Error::Database(ref db_err) = e
+                && db_err.is_unique_violation()
+            {
+                // The availability check above is TOCTOU-racy: a concurrent
+                // update can take the slug between the SELECT and this
+                // UPDATE. Without this arm a slug-only update loses the
+                // race as a 500 instead of a 409. Both dialects name the
+                // column in the message (Postgres `projects_slug_key`,
+                // SQLite `projects.slug`), which is what distinguishes it
+                // from the name constraint.
+                if db_err.message().contains("slug")
+                    && let Some(ref slug) = slug
+                {
+                    return AppError::Conflict(format!(
+                        "Project with slug '{}' already exists",
+                        slug
+                    ))
+                    .with_field("slug", FieldErrorCode::AlreadyExists);
+                }
+                if let Some(name) = name {
+                    return AppError::Conflict(format!(
+                        "Project with name '{}' already exists",
+                        name
+                    ))
+                    .with_field("name", FieldErrorCode::AlreadyExists);
                 }
             }
             AppError::Database(e)
@@ -699,7 +771,7 @@ impl ProjectService {
                       quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled
         "#;
         // An id the caller chose goes in as `$5`; otherwise the database picks one.
         let insert_sql = match id {
@@ -762,14 +834,14 @@ impl ProjectService {
                     .with_field("name", FieldErrorCode::AlreadyExists));
                 }
                 insert(&new_slug).await.map_err(|e| {
-                    if let sqlx::Error::Database(ref db_err) = e {
-                        if db_err.is_unique_violation() {
-                            return AppError::Conflict(format!(
-                                "Project with name '{}' already exists",
-                                name
-                            ))
-                            .with_field("name", FieldErrorCode::AlreadyExists);
-                        }
+                    if let sqlx::Error::Database(ref db_err) = e
+                        && db_err.is_unique_violation()
+                    {
+                        return AppError::Conflict(format!(
+                            "Project with name '{}' already exists",
+                            name
+                        ))
+                        .with_field("name", FieldErrorCode::AlreadyExists);
                     }
                     AppError::Database(e)
                 })

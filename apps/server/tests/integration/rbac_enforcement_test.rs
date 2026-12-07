@@ -61,10 +61,10 @@ async fn project(pool: &DbPool, name: &str) -> i32 {
 async fn status<S>(app: &S, method: &str, uri: &str, token: &str) -> u16
 where
     S: actix_web::dev::Service<
-        actix_http::Request,
-        Response = actix_web::dev::ServiceResponse,
-        Error = actix_web::Error,
-    >,
+            actix_http::Request,
+            Response = actix_web::dev::ServiceResponse,
+            Error = actix_web::Error,
+        >,
 {
     let req = match method {
         "GET" => test::TestRequest::get(),
@@ -390,6 +390,61 @@ async fn a_settings_permission_opens_only_that_settings_area() {
         404,
         "a settings role sees no project"
     );
+}
+
+#[actix_web::test]
+async fn metric_monitors_need_the_monitors_and_metrics_permissions() {
+    let db = TestDb::new().await;
+    let p1 = project(&db.pool, "p1").await;
+    let reader = user_with(
+        &db.pool,
+        &[
+            (Resource::Monitors, Action::Read),
+            (Resource::Metrics, Action::Read),
+        ],
+        Some(p1),
+    )
+    .await;
+    let metrics_only = user_with(&db.pool, &[(Resource::Metrics, Action::Read)], Some(p1)).await;
+    // A monitor shows its metric's value: who cannot read metrics cannot
+    // read it there either.
+    let monitors_only = user_with(&db.pool, &[(Resource::Monitors, Action::Read)], Some(p1)).await;
+    let app = crate::common::app(&db.pool).await;
+    let uri = format!("/api/projects/{p1}/metric-monitors");
+
+    assert_eq!(status(&app, "GET", &uri, &reader).await, 200);
+    assert_eq!(status(&app, "GET", &uri, &metrics_only).await, 403);
+    assert_eq!(status(&app, "GET", &uri, &monitors_only).await, 403);
+    // Reading them is not making them.
+    let create = test::TestRequest::post()
+        .uri(&uri)
+        .insert_header(("Authorization", format!("Bearer {reader}")))
+        .set_json(serde_json::json!({
+            "name": "Jobs", "metric_name": "jobs", "metric_type": "counter",
+            "aggregate": "sum", "window_minutes": 5, "comparison": "above", "threshold": 1,
+        }))
+        .to_request();
+    assert_eq!(test::call_service(&app, create).await.status(), 403);
+}
+
+#[actix_web::test]
+async fn reading_metrics_needs_the_metrics_permission() {
+    let db = TestDb::new().await;
+    let p1 = project(&db.pool, "p1").await;
+    let logs_only = user_with(&db.pool, &[(Resource::Logs, Action::Read)], Some(p1)).await;
+    let metrics = user_with(&db.pool, &[(Resource::Metrics, Action::Read)], Some(p1)).await;
+    let app = crate::common::app(&db.pool).await;
+
+    for path in [
+        "",
+        "/timeseries?name=m&type=counter&aggregate=sum",
+        "/samples?name=m&type=counter",
+        "/attributes?name=m&type=counter",
+    ] {
+        let uri = format!("/api/projects/{p1}/metrics{path}");
+        assert_eq!(status(&app, "GET", &uri, &logs_only).await, 403, "{path}");
+        assert_eq!(status(&app, "GET", &uri, &metrics).await, 200, "{path}");
+    }
 }
 
 #[actix_web::test]

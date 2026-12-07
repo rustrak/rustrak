@@ -2,8 +2,8 @@
 //!
 //! Tests GET /api/projects/{id}/logs with a real database.
 
-use crate::common::create_test_token;
 use crate::common::TestDb;
+use crate::common::create_test_token;
 use actix_web::test;
 use chrono::Utc;
 use rustrak::digest::processors::{LogsProcessor, ProcessorCtx};
@@ -447,7 +447,9 @@ async fn test_log_volume_filters_by_attributes() {
 
     let body = get_json(
         &db.pool,
-        &format!("/api/projects/{project}/logs/volume?period=24h&query=tenant_id%3A12345%20level%3Aerror"),
+        &format!(
+            "/api/projects/{project}/logs/volume?period=24h&query=tenant_id%3A12345%20level%3Aerror"
+        ),
         &token,
     )
     .await;

@@ -130,7 +130,8 @@ provider.
 **Nobody has their email.** With `OIDC_AUTO_PROVISION=true` an account is
 created for them as a member who sees nothing until someone gives them a
 [role](/usage/roles). With provisioning off, which is the default, they are
-turned away and someone has to invite them first. With
+turned away: [create their account ahead](#accounts-created-ahead-of-the-first-sign-in)
+or invite them first. With
 `OIDC_ADMIN_GROUPS` set the provider decides the role instead; see
 [Roles from provider groups](#roles-from-provider-groups).
 
@@ -161,6 +162,62 @@ sign in first as a member of an admin group.
   they do not own. With a provider that lets people choose their address, it
   would let someone take over an existing account by claiming its email.
   An account SSO created from an unverified email is never linked this way.
+
+### Accounts created ahead of the first sign-in
+
+Create someone's account before they ever sign in, to give them roles on day
+one or to keep a list of who may sign in at all. The account has no password,
+so SSO is its only way in.
+
+In **Settings → Members**, click **Create SSO account**, enter the email, pick
+**Member** or **Owner** and click **Create account**. The button shows once
+SSO is configured, to anyone whose role has the **Users** permission with
+**Create** (owners always do), and only an owner can create an owner. The
+person is on the list at once, as "Never logged in", ready for their
+[roles](/usage/roles).
+
+<InteractiveDemo src="/demos/sso-create-account.openshowcase" />
+
+Their first SSO sign-in with that verified email goes straight into the
+account, whatever `OIDC_LINK_EXISTING_ACCOUNTS` says. Only that first identity
+is ever linked: someone else the provider vouches for with the same email
+later is not. To tie the account to one identity from the start, fill in
+**Subject** with the provider's `sub` for that person. The email claim is then
+never used to find it.
+
+<InteractiveDemo src="/demos/sso-first-sign-in.openshowcase" />
+
+With `OIDC_AUTO_PROVISION` off, these accounts work as an allowlist: nobody new
+gets an account by signing in, so only people who already have one can, such as
+those you created or invited. Removing someone from
+**Settings → Members** also removes their API tokens.
+
+From a script or Terraform, the same thing is `POST /api/team` with a token
+that holds `users:create`. An AI assistant connected over [MCP](/sdks/mcp)
+uses the `create_team_member` tool.
+
+```bash
+curl -X POST https://rustrak.example.com/api/team \
+  -H "Authorization: Bearer $RUSTRAK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "ada@example.com", "role": "member" }'
+```
+
+It answers `201` with the new account, whose `id` you give roles to, and
+`409` when the email already has an account or a pending invitation, or the
+`sso_subject` is linked to someone else. Add
+`"sso_subject": "<the provider's sub>"` to link it on the spot.
+
+### Accounts without a password
+
+Every account SSO creates, ahead of time or at its first sign-in with
+`OIDC_AUTO_PROVISION`, has no password. The password form refuses it, and
+**Settings → Profile** shows **Sign-in: SSO** where the password and
+two-factor settings would be, since both ask for the current password. Its
+second factor is whatever the provider asks for.
+
+Accounts provisioned by earlier versions of Rustrak got a random password
+nobody knows. They still show those two settings, and both fail.
 
 ## Roles from provider groups
 
@@ -264,6 +321,10 @@ Worth knowing:
 - **Assignment required** on the enterprise application keeps everyone outside
   the assigned groups from signing in at all.
 
+## Two-factor sign-in
+
+An account with [two-factor sign-in](/usage/two-factor) on is asked for its code after the provider too, and so is confirming a link to it. An account [without a password](#accounts-without-a-password) cannot turn it on: its second factor is the provider's. When the provider already asks for a second factor, `OIDC_TRUST_PROVIDER_MFA=true` lets an SSO login through without Rustrak's code, but only when the ID token's `amr` claim holds `mfa` (RFC 8176). A login the provider reports as password only still gets the code step.
+
 ## SSO-only login
 
 `OIDC_DISABLE_PASSWORD_LOGIN=true` hides the password form and makes
@@ -276,8 +337,8 @@ login page must not advertise which account that is, it offers one generic
 **Sign in with a password** link that reveals the form; every other account
 gets `403` from it.
 
-Invitations keep working, because without `OIDC_AUTO_PROVISION` they are the
-only way to create an account. Accepting one creates the account with the
+Invitations keep working next to
+[accounts created ahead](#accounts-created-ahead-of-the-first-sign-in). Accepting one creates the account with the
 invitation's role but does not sign the browser in: the invitee then signs in
 through the provider. The password they chose is what confirms the link
 between their SSO identity and that account, unless
@@ -355,6 +416,7 @@ client ID, and the log line for a rejected login names each one. For example:
 | `OIDC_GROUP_ROLES` | *(none)* | `;`-separated `<group>=<role>[@<project slug>]` entries; see [Project roles from provider groups](#project-roles-from-provider-groups) |
 | `OIDC_ADDITIONAL_TRUSTED_AUDIENCES` | *(none)* | Comma-separated audiences an ID token may carry besides the client ID. See [Audiences besides the client ID](#audiences-besides-the-client-id) |
 | `OIDC_DISABLE_PASSWORD_LOGIN` | `false` | Refuse password sign-in; the first account stays as break-glass |
+| `OIDC_TRUST_PROVIDER_MFA` | `false` | Skip Rustrak's two-factor code after an SSO login whose `amr` holds `mfa` |
 
 The booleans accept `true/false`, `1/0`, `yes/no` and `on/off`. An empty value
 means unset. Anything else stops Rustrak at startup instead of silently
@@ -373,7 +435,7 @@ line that starts with `SSO browser callback failed:`.
 | Log message | Cause | Fix |
 |---|---|---|
 | `SSO provider did not verify the email address` | The provider did not send `email_verified: true` | Verify the email at the provider. In Pocket ID: **Users → edit → Mark as verified** |
-| `No Rustrak account is linked to this SSO identity` | Nobody has this email and provisioning is off | Invite the person, or set `OIDC_AUTO_PROVISION=true` |
+| `No Rustrak account is linked to this SSO identity` | Nobody has this email and provisioning is off | [Create their account ahead](#accounts-created-ahead-of-the-first-sign-in), invite them, or set `OIDC_AUTO_PROVISION=true` |
 | `Rustrak has no owner yet` | The installation has no account and the person is in no `OIDC_ADMIN_GROUPS` group | Create the first owner with `CREATE_SUPERUSER` or the bootstrap file, or sign in first as a member of an admin group |
 | `Email domain is not allowed to use SSO` | The email is outside `OIDC_ALLOWED_DOMAINS` | Add the domain, or use an account at an allowed one |
 | `SSO provider did not supply an email address` | The provider returned no `email` claim | Make sure `OIDC_SCOPES` includes `email` and the provider releases it |

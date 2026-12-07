@@ -16,7 +16,7 @@
 use std::sync::Arc;
 
 use actix_web::http::StatusCode;
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -25,7 +25,7 @@ use crate::config::Config;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::services::oauth::{
-    pkce_matches, same_resource, verify_client, ClientMetadata, ClientMetadataSource, OAuthService,
+    ClientMetadata, ClientMetadataSource, OAuthService, pkce_matches, same_resource, verify_client,
 };
 
 /// The issuer, and the base of the resource tokens are bound to: the
@@ -306,10 +306,10 @@ async fn token(pool: web::Data<DbPool>, form: web::Form<TokenRequest>) -> AppRes
             if !pkce_matches(verifier, &issued.code_challenge) {
                 return invalid_grant("code_verifier does not match the code_challenge");
             }
-            if let Some(resource) = &form.resource {
-                if !same_resource(resource, &issued.resource) {
-                    return Ok(token_error("invalid_target", "Not the authorized resource"));
-                }
+            if let Some(resource) = &form.resource
+                && !same_resource(resource, &issued.resource)
+            {
+                return Ok(token_error("invalid_target", "Not the authorized resource"));
             }
             OAuthService::create_grant(pool.get_ref(), &issued).await?
         }
@@ -326,7 +326,7 @@ async fn token(pool: web::Data<DbPool>, form: web::Form<TokenRequest>) -> AppRes
             return Ok(token_error(
                 "unsupported_grant_type",
                 "Use authorization_code or refresh_token",
-            ))
+            ));
         }
     };
     Ok(HttpResponse::Ok()

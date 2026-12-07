@@ -2,7 +2,7 @@ import type { AlertType } from '@rustrak/client';
 import { Fragment, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { cooldownUnit } from '@/features/alert/model/rule-summary';
-import { levels } from '@/shared/lib/rule-conditions';
+import { type issueTypes, levels } from '@/shared/lib/rule-conditions';
 
 export interface RuleShape {
   type: AlertType;
@@ -10,6 +10,9 @@ export interface RuleShape {
   minLevel: (typeof levels)[number] | 'any';
   /** New issues only: the event count that fires instead of the first. */
   minEvents: number;
+  issueType: (typeof issueTypes)[number] | 'any';
+  /** Sentry's "equal to"; `false` is "not equal to". */
+  issueTypeInclude: boolean;
   cooldownMinutes: number;
   channels: string[];
 }
@@ -56,6 +59,16 @@ export function RuleSentence({ rule }: { rule: RuleShape }) {
             'level',
             rule.minLevel !== 'any'
               ? t.rich('atLevel', { level: rule.minLevel, strong })
+              : null,
+          ),
+        type: () =>
+          part(
+            'type',
+            rule.type !== 'new_feedback' && rule.issueType !== 'any'
+              ? t.rich(rule.issueTypeInclude ? 'ofType' : 'notOfType', {
+                  type: t(`issueTypes.${rule.issueType}`),
+                  strong,
+                })
               : null,
           ),
         events: () =>

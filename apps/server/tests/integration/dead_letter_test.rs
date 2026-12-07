@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::common::{create_test_project, TestDb};
+use crate::common::{TestDb, create_test_project};
 use chrono::Utc;
 use rustrak::digest::processors::Processors;
 use rustrak::error::AppResult;
 use rustrak::ingest::pipeline::recover_pending_events_once;
-use rustrak::ingest::{store_event_with_metadata, EventMetadata};
+use rustrak::ingest::{EventMetadata, store_event_with_metadata};
 use rustrak::services::sourcemap::{SourceMapEntry, SourceMapProvider};
 use rustrak::telemetry::Counters;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -628,10 +628,12 @@ async fn dead_letters_are_not_pending() {
             .installation,
         0
     );
-    assert!(rustrak::ingest::list_pending_event_metadata(spool.path())
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        rustrak::ingest::list_pending_event_metadata(spool.path())
+            .await
+            .unwrap()
+            .is_empty()
+    );
     assert!(file.exists());
 }
 
@@ -935,11 +937,13 @@ fn assert_dropped(spool: &Spool, project_id: i32, files: &[PathBuf]) {
         "rustrak_digest_total{{result=\"rate_limited\"}} {}",
         files.len()
     );
-    assert!(spool
-        .counters
-        .render(Default::default(), None)
-        .lines()
-        .any(|l| l == rate_limited));
+    assert!(
+        spool
+            .counters
+            .render(Default::default(), None)
+            .lines()
+            .any(|l| l == rate_limited)
+    );
 }
 
 /// Every commit permit, so prepared events wait for their commit.

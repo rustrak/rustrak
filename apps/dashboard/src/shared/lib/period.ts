@@ -33,14 +33,25 @@ export function performancePeriod(
   return PERFORMANCE_PERIODS.find((period) => period === value);
 }
 
+/**
+ * The windows of the metrics page: the performance ones, and the last hour
+ * and six, which the server reads in minutes, so a spike that just happened
+ * can be seen.
+ */
+export const METRICS_PERIODS = ['1h', '6h', ...PERFORMANCE_PERIODS] as const;
+export type MetricsPeriod = (typeof METRICS_PERIODS)[number];
+
+/** `?period=` as the metrics page reads it. */
+export function metricsPeriod(value: unknown): MetricsPeriod | undefined {
+  return (
+    METRICS_PERIODS.find((period) => period === value) ??
+    performancePeriod(value)
+  );
+}
+
 /** The `period` the API takes: all time is no period at all. */
 export function apiPeriod(choice: PeriodChoice): OverviewPeriod | undefined {
   return choice === 'all' ? undefined : choice;
-}
-
-/** `?period=` for a chosen window: the default is left out of the address. */
-export function periodParam<P extends string>(choice: P): P | undefined {
-  return choice === DEFAULT_PERIOD ? undefined : choice;
 }
 
 /** A window's length in hours: `24h` is 24, `7d` is 168. */
@@ -70,4 +81,64 @@ export function overviewInterval(period?: OverviewPeriod): number {
     default:
       return 24;
   }
+}
+
+type PeriodStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+const PERIOD_KEY = 'rustrak:period';
+
+/**
+ * The window last picked, so every other page opens on it rather than on the
+ * default (#726). One for the whole instance, as Sentry keeps one per
+ * organization (`global-selection:<org>` in localStorage). A page reads it
+ * only when its address names no window: the address, and a default saved
+ * view, still come first.
+ *
+ * An address keeps the window it was entered with (`enter`, on each new
+ * address): a pick writes its window into the new address, so the address as
+ * it was, still rendered while the new reads load, must keep reading the old
+ * one; and a pick in another tab must not change one half of a page. A new
+ * address without a window (another page, a saved view with none) takes the
+ * last pick up.
+ *
+ * `storage` is read on every call, since touching it throws where the browser
+ * refuses site data; the pages then open on the default, as before.
+ */
+export function createPeriodStore(storage: () => PeriodStorage) {
+  const stored = () => {
+    try {
+      return storage().getItem(PERIOD_KEY);
+    } catch {
+      // Refused: see above.
+      return null;
+    }
+  };
+  let current: string | null | undefined;
+  return {
+    remember(period: string) {
+      try {
+        storage().setItem(PERIOD_KEY, period);
+      } catch {
+        // Refused: the pages keep opening on the default.
+      }
+    },
+    /** The reader moves to an address with this search. */
+    enter(search: Record<string, unknown>) {
+      if (!('period' in search)) current = stored();
+    },
+    /** The window for a page, read through its own list (`read`). */
+    read<P extends string>(read: (value: unknown) => P | undefined): P {
+      if (current === undefined) current = stored();
+      // The default is in every page's list.
+      return read(current) ?? (DEFAULT_PERIOD as P);
+    },
+  };
+}
+
+/** The last picked window, in the browser's `localStorage`. */
+export const lastPeriod = createPeriodStore(() => localStorage);
+
+/** `?period=` as the project pages that offer all time read it. */
+export function periodChoice(value: unknown): PeriodChoice | undefined {
+  return PERIOD_CHOICES.find((period) => period === value);
 }

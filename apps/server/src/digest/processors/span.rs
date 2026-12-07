@@ -1,13 +1,13 @@
 use super::ProcessorCtx;
-use crate::db::payload::{Column, Encoder, NO_DATA};
 use crate::db::DbPool;
+use crate::db::payload::{Column, Encoder, NO_DATA};
 use crate::error::{AppError, AppResult};
 use crate::models::SpanColumns;
 use crate::protocol::{clamp_opt, extract_timestamp, infer_span_op, is_stale};
-use crate::services::gen_ai::{extract_gen_ai_columns, is_ai_span, GenAiColumns};
+use crate::services::gen_ai::{GenAiColumns, extract_gen_ai_columns, is_ai_span};
 use crate::services::query_shape::group_of;
 use crate::services::span_description::hex_id;
-use crate::services::web_vitals::{reports_vitals, span_browser, PageVitals, Targets, Vital};
+use crate::services::web_vitals::{PageVitals, Targets, Vital, reports_vitals, span_browser};
 use bytes::Bytes;
 use chrono::{DateTime, DurationRound, TimeDelta, Utc};
 use uuid::Uuid;
@@ -449,10 +449,12 @@ mod tests {
     #[test]
     fn parse_item_validates_shape() {
         assert!(SpanProcessor::parse_item(br#"{}"#).is_err());
-        assert!(SpanProcessor::parse_item(
-            br#"{"span_id":"s","trace_id":"t","start_timestamp":1.0,"timestamp":2.0}"#
-        )
-        .is_ok());
+        assert!(
+            SpanProcessor::parse_item(
+                br#"{"span_id":"s","trace_id":"t","start_timestamp":1.0,"timestamp":2.0}"#
+            )
+            .is_ok()
+        );
     }
 
     #[test]

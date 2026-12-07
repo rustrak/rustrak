@@ -4,7 +4,7 @@
 
 #![allow(dead_code, clippy::wrong_self_convention)]
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 /// Builds test event data with sensible defaults

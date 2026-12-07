@@ -15,7 +15,7 @@ use tempfile::TempDir;
 // ── Postgres ─────────────────────────────────────────────────────────────────
 
 #[cfg(feature = "postgres")]
-use testcontainers::{runners::AsyncRunner, ContainerAsync, ImageExt};
+use testcontainers::{ContainerAsync, ImageExt, runners::AsyncRunner};
 #[cfg(feature = "postgres")]
 use testcontainers_modules::postgres::Postgres;
 

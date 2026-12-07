@@ -47,10 +47,8 @@ test('a new-issue alert posts the issue to its webhook', async ({
   expect(created.ok()).toBe(true);
 
   await page.goto(`/projects/${project.id}/alerts/new?type=new_issue`);
-  await page
-    .getByRole('textbox', { name: 'e.g. New issues in production by email' })
-    .fill(alert);
-  await page.getByRole('button', { name: 'Every time' }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(alert);
+  await page.getByRole('radio', { name: 'Every time' }).click();
   await page.getByText(channel).click();
   await page.getByRole('button', { name: 'Create alert' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(alert);

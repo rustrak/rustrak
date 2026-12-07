@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use rustrak::error::AppResult;
 use rustrak::services::sourcemap::{
-    normalize_sentry_position, rewrite_frames, SourceMapEntry, SourceMapProvider,
+    SourceMapEntry, SourceMapProvider, normalize_sentry_position, rewrite_frames,
 };
 use serde_json::json;
 

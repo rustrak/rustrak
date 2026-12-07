@@ -4,12 +4,12 @@
 
 use crate::common::TestDb;
 use crate::common::{create_test_project, create_test_token};
-use actix_web::{test, web, App};
+use actix_web::{App, test, web};
 use chrono::Utc;
 use rustrak::routes;
 use rustrak::services::grouping::DenormalizedFields;
 use rustrak::services::{EventService, IssueService, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 fn create_denormalized_fields(
@@ -1043,10 +1043,12 @@ async fn test_bulk_delete_issues_by_filter_updates_project_counts() {
         );
         let body: Value = test::read_body_json(resp).await;
         assert_eq!(body["error"]["type"], "ValidationError");
-        assert!(body["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("ids or filter"));
+        assert!(
+            body["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("ids or filter")
+        );
     }
 
     let resp = test::call_service(&app, delete(json!({ "filter": "resolved" }))).await;
@@ -1054,13 +1056,17 @@ async fn test_bulk_delete_issues_by_filter_updates_project_counts() {
     let body: Value = test::read_body_json(resp).await;
     assert_eq!(body["deleted"], 1);
 
-    assert!(IssueService::get_by_id(&db.pool, resolved.id)
-        .await
-        .is_err());
+    assert!(
+        IssueService::get_by_id(&db.pool, resolved.id)
+            .await
+            .is_err()
+    );
     assert!(IssueService::get_by_id(&db.pool, open.id).await.is_ok());
-    assert!(IssueService::get_by_id(&db.pool, other_resolved.id)
-        .await
-        .is_ok());
+    assert!(
+        IssueService::get_by_id(&db.pool, other_resolved.id)
+            .await
+            .is_ok()
+    );
     let project_after = ProjectService::get_by_id(&db.pool, project.id)
         .await
         .unwrap();

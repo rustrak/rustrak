@@ -208,8 +208,9 @@ mod tests {
     use super::parse_span_v2_container;
     use crate::models::MAX_CONTAINER_ITEMS;
 
+    /// Past the cap the rest are dropped, not the spans already read.
     #[test]
-    fn rejects_span_container_with_too_many_items() {
+    fn keeps_the_first_spans_of_a_container_over_its_cap() {
         let item = r#"{"span_id":"s","trace_id":"t"}"#;
         let body = format!(
             r#"{{"items":[{}]}}"#,
@@ -218,7 +219,8 @@ mod tests {
                 .join(",")
         );
 
-        assert!(parse_span_v2_container(body.as_bytes()).is_err());
+        let spans = parse_span_v2_container(body.as_bytes()).unwrap();
+        assert_eq!(spans.len(), MAX_CONTAINER_ITEMS);
     }
 
     /// Relay checks each span against its own 10 MiB limit too.

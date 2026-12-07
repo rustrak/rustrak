@@ -2,7 +2,7 @@
 //! an admin writes, and what the plugin and the browser each get to read.
 
 use rustrak::plugins::settings::{self, Scope, SettingSpec};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 fn specs() -> Vec<SettingSpec> {
     serde_json::from_value(json!([

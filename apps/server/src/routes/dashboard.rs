@@ -37,10 +37,10 @@
 
 use actix_files::Files;
 use actix_web::body::BoxBody;
-use actix_web::dev::{fn_service, ServiceRequest, ServiceResponse};
-use actix_web::http::header::{CacheControl, CacheDirective, CONTENT_TYPE};
+use actix_web::dev::{ServiceRequest, ServiceResponse, fn_service};
+use actix_web::http::header::{CONTENT_TYPE, CacheControl, CacheDirective};
 use actix_web::middleware::DefaultHeaders;
-use actix_web::{web, Error, HttpResponse, ResponseError};
+use actix_web::{Error, HttpResponse, ResponseError, web};
 use bytes::Bytes;
 use std::path::{Path, PathBuf};
 

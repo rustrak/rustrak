@@ -57,7 +57,7 @@ The API calls an action `read`, `create`, `update` or `delete`; the dashboard sh
 | Dashboard name | Resource | Actions | Covers |
 |---|---|---|---|
 | Projects | `projects` | create | Creating projects |
-| Users | `users` | read, update, delete | Seeing members, changing their access, removing them |
+| Users | `users` | read, update, delete | Seeing members, changing their access or [resetting their two-factor sign-in](/usage/two-factor#reset-it-for-someone), removing them |
 | Invitations | `invitations` | read, create, delete | Pending invitations, inviting, revoking |
 | Roles | `roles` | read, create, update, delete | **Settings → Roles** |
 | Other users' API tokens | `api-tokens` | read, create, delete | `read` and `delete`: everyone's tokens. `create`: making your own tokens |
@@ -88,7 +88,7 @@ Everyone can see and revoke their own tokens without any of these.
 | Cron monitors | `monitors` | read, create, update, delete | Monitors and their check-ins |
 | Uptime monitors | `uptime` | read, create, update, delete | Uptime monitors and their checks. Creating one lets its URL be requested from the server |
 | Project settings | `project` | update, delete | Name, platform, data and products; deleting the project |
-| SDK keys (DSN) | `client-keys` | read | Seeing the DSN. Without it, `sentry_key` and `dsn` come back empty |
+| SDK keys (DSN) | `client-keys` | read | Seeing the DSN, and seeing or changing [Forward to Sentry](/getting-started/forward-to-sentry). Without it, `sentry_key`, `dsn` and `forward_dsn` come back empty |
 | Project members | `project-members` | read, update | The project's **Members** page |
 | Repository link | `project-github` | read, update | The project's **Repository** page |
 

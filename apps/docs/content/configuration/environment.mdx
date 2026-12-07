@@ -152,6 +152,7 @@ and troubleshooting.
 | `OIDC_GROUP_ROLES` | *(none)* | `;`-separated `<group>=<role>[@<project slug>]` entries that give roles from groups. See [Project roles from provider groups](/configuration/sso#project-roles-from-provider-groups) |
 | `OIDC_ADDITIONAL_TRUSTED_AUDIENCES` | *(none)* | Comma-separated audiences an ID token may carry besides the client ID |
 | `OIDC_DISABLE_PASSWORD_LOGIN` | `false` | Refuse password sign-in, leaving SSO as the only way in |
+| `OIDC_TRUST_PROVIDER_MFA` | `false` | Skip Rustrak's two-factor code after an SSO login the provider reports as multi-factor (`amr` holds `mfa`) |
 
 ## Database
 
@@ -376,6 +377,18 @@ If your chat server or automation tool runs on your own network, for example an 
 ```bash
 RUSTRAK_ALERTS_ALLOW_PRIVATE_NETWORKS=on
 ```
+
+## N+1 queries
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `RUSTRAK_N_PLUS_ONE_DETECTION` | `on` | `off` stores transactions without looking for N+1 queries in them |
+| `RUSTRAK_N_PLUS_ONE_MIN_REPEATS` | `5` | Times one query must run in a row (Sentry's `count_threshold`) |
+| `RUSTRAK_N_PLUS_ONE_MIN_CYCLE_REPEATS` | `3` | Times a loop of several queries must run (Sentry's `minimum_occurrences_of_pattern`) |
+| `RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS` | `50` | Time the repeated spans must take together, in milliseconds (Sentry's `duration_threshold`) |
+| `RUSTRAK_N_PLUS_ONE_MAX_EVENTS_PER_HOUR` | `60` | Occurrences stored per issue and hour. `0` removes the cap |
+
+The defaults are Sentry's. A small app with fast queries may want a lower `RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS`: a loop of twenty 1 ms queries is an N+1 that 50 ms never reports. The occurrences stored do not count against the [rate limits](#rate-limiting). See [N+1 queries](/usage/n-plus-one-queries).
 
 ## Plugins
 

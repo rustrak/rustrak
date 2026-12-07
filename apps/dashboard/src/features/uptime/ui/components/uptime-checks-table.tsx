@@ -173,6 +173,7 @@ export function UptimeFacts({ monitor }: { monitor: UptimeMonitorResponse }) {
     ],
     [t('form.headers'), String(config.headers.length)],
     [t('form.traceSampling'), t(config.trace_sampling ? 'yes' : 'no')],
+    [t('form.assertion'), t(config.assertion ? 'yes' : 'no')],
   ];
   return (
     <dl className="flex flex-col gap-2 text-meta">

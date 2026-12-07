@@ -1,0 +1,28 @@
+---
+version: v0.38.1
+title: Sentry Forwarding and Healthcheck
+description: Forward a project's events to Sentry, filter the projects list, and a Docker healthcheck
+date: 2026-12-06
+tags: [sentry, projects, docker]
+---
+
+## Forward to Sentry
+
+A project can send every event it receives on to a Sentry DSN, so you can try Rustrak without leaving Sentry. Set it in the project's **Settings → SDK**.
+
+- Sentry stores the same event the SDK would have sent: the items go unchanged, and the client's IP, browser and OS still describe the client
+- Events Rustrak drops for quotas, event limits or turned-off products still reach Sentry
+- Best effort: the SDK never waits for it, failures are only logged, and at most 32 MB is in flight to Sentry
+- A Sentry on `localhost` or a private network is refused unless `RUSTRAK_ALERTS_ALLOW_PRIVATE_NETWORKS=on`
+- The Sentry DSN is guarded like the project's own: reading or changing it needs `client-keys` read
+
+See [Forward to Sentry](/getting-started/forward-to-sentry/).
+
+## Docker Healthcheck
+
+The image now declares a `HEALTHCHECK`, so Docker and Compose report the container as healthy or unhealthy on their own. The image has no shell or curl, so the probe is the binary itself: `rustrak healthcheck` asks its own `/health` and exits 0 on a 200. See [Health checks](/configuration/production/#health-checks).
+
+## Improvements
+
+- The projects list filters by platform and by whether an issue was seen in a period (up to 90 days), in the dashboard and through `GET /api/projects`
+- Built with Rust 1.100 and edition 2024

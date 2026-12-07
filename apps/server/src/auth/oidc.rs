@@ -485,13 +485,15 @@ impl OidcService {
         })
     }
 
-    /// Exchange an authorization code and return identity claims after validation.
+    /// Exchange an authorization code and return identity claims after
+    /// validation, and whether the provider's own second factor counts as
+    /// Rustrak's (`OIDC_TRUST_PROVIDER_MFA` and an `amr` holding `mfa`).
     pub async fn exchange_code(
         &self,
         code: String,
         pkce_verifier: String,
         nonce: String,
-    ) -> AppResult<OidcIdentity> {
+    ) -> AppResult<(OidcIdentity, bool)> {
         // Keys are fetched per login, not kept from discovery: providers rotate
         // them, and a set cached at startup would reject every token signed
         // after the rotation until a restart.
@@ -589,7 +591,11 @@ impl OidcService {
             }
         }
 
-        Ok(OidcIdentity {
+        let trusted_mfa = self.config.trust_provider_mfa
+            && claims
+                .auth_method_refs()
+                .is_some_and(|amr| amr.iter().any(|method| method.as_str() == "mfa"));
+        let identity = OidcIdentity {
             issuer: claims.issuer().as_str().to_string(),
             subject: claims.subject().as_str().to_string(),
             email,
@@ -598,14 +604,15 @@ impl OidcService {
             // they must come from the same signed, audience-checked document
             // as the subject.
             groups: claims.additional_claims().groups(&self.config.groups_claim),
-        })
+        };
+        Ok((identity, trusted_mfa))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{require_https, HttpsClient, OidcHttpError, SsoClaims};
-    use openidconnect::{http, url::Url, AsyncHttpClient};
+    use super::{HttpsClient, OidcHttpError, SsoClaims, require_https};
+    use openidconnect::{AsyncHttpClient, http, url::Url};
 
     /// A group name that contains a comma is one group. Splitting entries would
     /// invent memberships the provider never asserted.

@@ -168,8 +168,11 @@ jobs:
             # Strip the key rather than splitting on ':', so titles that
             # themselves contain a colon survive intact.
             TITLE=$(awk '/^title: /{sub(/^title: */, ""); print; exit}' "$ENTRY")
-            # Drop the MDX frontmatter, keep the prose.
-            awk 'BEGIN{n=0} /^---[[:space:]]*$/ && n<2 {n++; next} n>=2' "$ENTRY" > "$NOTES_FILE"
+            # Drop the MDX frontmatter, keep the prose. Links in the entry are
+            # site-relative (`/usage/...`); on GitHub they would resolve
+            # against github.com, so point them at the docs site.
+            awk 'BEGIN{n=0} /^---[[:space:]]*$/ && n<2 {n++; next} n>=2' "$ENTRY" \
+              | sed 's#](/#](https://rustrak.dev/#g' > "$NOTES_FILE"
           else
             echo "No changelog entry for $VERSION, falling back to CHANGELOG.md"
             TITLE=""

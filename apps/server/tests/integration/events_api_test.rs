@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use rustrak::models::Grouping;
 use rustrak::services::grouping::DenormalizedFields;
 use rustrak::services::{EventService, IssueService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 fn create_denormalized_fields(

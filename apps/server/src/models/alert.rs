@@ -448,6 +448,10 @@ impl AlertRule {
 /// Levels from quietest to loudest, the order `min_level` compares in.
 const LEVELS: [&str; 5] = ["debug", "info", "warning", "error", "fatal"];
 
+/// The `issues.issue_type`s a rule can filter on. Feedback has its own
+/// trigger, `new_feedback`, so it is not one of them.
+const ISSUE_TYPES: [&str; 2] = ["error", super::uptime::UPTIME_ISSUE_TYPE];
+
 /// The filters a rule's `conditions` hold. Every one is optional; a rule with
 /// none fires the way rules always did.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -460,6 +464,16 @@ pub struct RuleConditions {
     /// A new issue fires on the event that brings it to this count instead of
     /// on its first one.
     pub min_events: Option<i32>,
+    /// The issue's type is (or, with `include: false`, is not) this one.
+    pub issue_type: Option<IssueTypeCondition>,
+}
+
+/// Sentry's `IssueTypeFilter`: `{ "include": true, "value": "<type>" }`.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct IssueTypeCondition {
+    #[serde(default = "default_true")]
+    pub include: bool,
+    pub value: String,
 }
 
 impl RuleConditions {
@@ -467,13 +481,18 @@ impl RuleConditions {
         let invalid = |e: String| crate::error::AppError::Validation(format!("conditions: {e}"));
         let conditions: Self =
             serde_json::from_value(value.clone()).map_err(|e| invalid(e.to_string()))?;
-        if let Some(level) = &conditions.min_level {
-            if !LEVELS.contains(&level.as_str()) {
-                return Err(invalid(format!("unknown level '{level}'")));
-            }
+        if let Some(level) = &conditions.min_level
+            && !LEVELS.contains(&level.as_str())
+        {
+            return Err(invalid(format!("unknown level '{level}'")));
         }
         if conditions.min_events.is_some_and(|n| n < 1) {
             return Err(invalid("min_events must be at least 1".into()));
+        }
+        if let Some(t) = &conditions.issue_type
+            && !ISSUE_TYPES.contains(&t.value.as_str())
+        {
+            return Err(invalid(format!("unknown issue type '{}'", t.value)));
         }
         Ok(conditions)
     }
@@ -489,10 +508,12 @@ impl RuleConditions {
     }
 
     /// Whether an event with this level and environment, being the issue's
-    /// `event_count`th, fires a rule of `alert_type`.
+    /// `event_count`th, fires a rule of `alert_type` for an issue of
+    /// `issue_type`.
     pub fn matches(
         &self,
         alert_type: AlertType,
+        issue_type: &str,
         level: Option<&str>,
         environment: Option<&str>,
         event_count: i32,
@@ -507,7 +528,11 @@ impl RuleConditions {
             || environment.is_some_and(|e| self.environments.iter().any(|x| x == e));
         let count_ok =
             alert_type != AlertType::NewIssue || event_count == self.min_events.unwrap_or(1).max(1);
-        level_ok && environment_ok && count_ok
+        let type_ok = self
+            .issue_type
+            .as_ref()
+            .is_none_or(|t| (t.value == issue_type) == t.include);
+        level_ok && environment_ok && count_ok && type_ok
     }
 }
 
@@ -639,11 +664,13 @@ mod tests {
             created_at: now,
             sent_at: None,
         };
-        assert!(!serde_json::to_value(history)
-            .unwrap()
-            .as_object()
-            .unwrap()
-            .contains_key("payload"));
+        assert!(
+            !serde_json::to_value(history)
+                .unwrap()
+                .as_object()
+                .unwrap()
+                .contains_key("payload")
+        );
     }
 
     fn conditions(value: serde_json::Value) -> RuleConditions {
@@ -653,36 +680,55 @@ mod tests {
     #[test]
     fn empty_conditions_fire_new_issues_on_their_first_event() {
         let c = conditions(json!({}));
-        assert!(c.matches(AlertType::NewIssue, Some("info"), None, 1));
-        assert!(!c.matches(AlertType::NewIssue, Some("info"), None, 2));
-        assert!(c.matches(AlertType::Regression, None, None, 40));
+        assert!(c.matches(AlertType::NewIssue, "error", Some("info"), None, 1));
+        assert!(!c.matches(AlertType::NewIssue, "error", Some("info"), None, 2));
+        assert!(c.matches(AlertType::Regression, "error", None, None, 40));
     }
 
     #[test]
     fn min_events_fires_a_new_issue_once_when_it_reaches_the_count() {
         let c = conditions(json!({ "min_events": 10 }));
-        assert!(!c.matches(AlertType::NewIssue, None, None, 1));
-        assert!(c.matches(AlertType::NewIssue, None, None, 10));
-        assert!(!c.matches(AlertType::NewIssue, None, None, 11));
+        assert!(!c.matches(AlertType::NewIssue, "error", None, None, 1));
+        assert!(c.matches(AlertType::NewIssue, "error", None, None, 10));
+        assert!(!c.matches(AlertType::NewIssue, "error", None, None, 11));
         // A regression is already an issue that matters: the count is not its gate.
-        assert!(c.matches(AlertType::Regression, None, None, 3));
+        assert!(c.matches(AlertType::Regression, "error", None, None, 3));
     }
 
     #[test]
     fn min_level_drops_quieter_events_and_unlevelled_ones_count_as_error() {
         let c = conditions(json!({ "min_level": "error" }));
-        assert!(c.matches(AlertType::NewIssue, Some("fatal"), None, 1));
-        assert!(c.matches(AlertType::NewIssue, Some("error"), None, 1));
-        assert!(c.matches(AlertType::NewIssue, None, None, 1));
-        assert!(!c.matches(AlertType::NewIssue, Some("warning"), None, 1));
+        assert!(c.matches(AlertType::NewIssue, "error", Some("fatal"), None, 1));
+        assert!(c.matches(AlertType::NewIssue, "error", Some("error"), None, 1));
+        assert!(c.matches(AlertType::NewIssue, "error", None, None, 1));
+        assert!(!c.matches(AlertType::NewIssue, "error", Some("warning"), None, 1));
     }
 
     #[test]
     fn environments_keep_only_the_listed_ones() {
         let c = conditions(json!({ "environments": ["production"] }));
-        assert!(c.matches(AlertType::NewIssue, None, Some("production"), 1));
-        assert!(!c.matches(AlertType::NewIssue, None, Some("staging"), 1));
-        assert!(!c.matches(AlertType::NewIssue, None, None, 1));
+        assert!(c.matches(AlertType::NewIssue, "error", None, Some("production"), 1));
+        assert!(!c.matches(AlertType::NewIssue, "error", None, Some("staging"), 1));
+        assert!(!c.matches(AlertType::NewIssue, "error", None, None, 1));
+    }
+
+    #[test]
+    fn issue_type_keeps_only_that_type_or_every_other_one() {
+        let only = conditions(json!({ "issue_type": { "value": "uptime_domain_failure" } }));
+        assert!(only.matches(AlertType::NewIssue, "uptime_domain_failure", None, None, 1));
+        assert!(!only.matches(AlertType::NewIssue, "error", None, None, 1));
+
+        let not = conditions(json!({
+            "issue_type": { "include": false, "value": "uptime_domain_failure" }
+        }));
+        assert!(!not.matches(
+            AlertType::Regression,
+            "uptime_domain_failure",
+            None,
+            None,
+            2
+        ));
+        assert!(not.matches(AlertType::Regression, "error", None, None, 2));
     }
 
     #[test]
@@ -690,5 +736,6 @@ mod tests {
         assert!(RuleConditions::parse(&json!({ "min_level": "loud" })).is_err());
         assert!(RuleConditions::parse(&json!({ "min_events": 0 })).is_err());
         assert!(RuleConditions::parse(&json!({ "environments": "production" })).is_err());
+        assert!(RuleConditions::parse(&json!({ "issue_type": { "value": "outage" } })).is_err());
     }
 }

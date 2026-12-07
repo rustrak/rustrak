@@ -5,7 +5,7 @@ use rmcp::schemars::{self, JsonSchema};
 use rmcp::{tool, tool_router};
 use serde::Deserialize;
 
-use super::{reply, NoArgs, ProjectArgs, RustrakMcp};
+use super::{NoArgs, ProjectArgs, RustrakMcp, reply};
 use crate::models::{CreateAlertIntegration, UpdateAlertIntegration};
 use crate::routes::alerts;
 

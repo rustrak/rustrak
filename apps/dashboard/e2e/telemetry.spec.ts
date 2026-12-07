@@ -4,6 +4,7 @@ import {
   sendError,
   sendFeedback,
   sendLogs,
+  sendMetrics,
   sendTransaction,
   test,
 } from './support';
@@ -382,4 +383,108 @@ test('resolved feedback leaves the inbox', async ({ page, request }) => {
   await expect(inbox).toHaveCount(0);
   await page.getByRole('tab', { name: 'Resolved' }).click();
   await expect(inbox).toContainText('the checkout button does nothing');
+});
+
+test('a metric is listed, opens on its page, splits by an attribute, filters by it, and its samples lead to their trace', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await sendMetrics(request, project.dsn, [
+    {
+      name: 'jobs.processed',
+      type: 'counter',
+      value: 1,
+      attributes: { queue: 'emails' },
+    },
+    {
+      name: 'jobs.processed',
+      type: 'counter',
+      value: 1,
+      attributes: { queue: 'emails' },
+    },
+    {
+      name: 'jobs.processed',
+      type: 'counter',
+      value: 5,
+      attributes: { queue: 'sms' },
+    },
+  ]);
+
+  await page.goto(`/projects/${project.id}/metrics`);
+  // The list counts the window's samples of each metric.
+  const listed = page.getByRole('row', { name: /jobs\.processed/ });
+  await expect(listed).toContainText('3');
+  await listed.click();
+  await expect(page).toHaveURL(
+    /\/metrics\/summary\?metric=counter%3Ajobs\.processed/,
+  );
+  await expect(
+    page.getByRole('figure', { name: /Sum of jobs\.processed/ }),
+  ).toBeVisible();
+
+  const samples = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Samples' }) });
+  // The header and the three samples.
+  await expect(samples.getByRole('row')).toHaveCount(4);
+
+  // An attribute in the rail splits the chart, and the panel under it sums
+  // each value over the window.
+  await page.getByRole('button', { name: 'queue', exact: true }).click();
+  await expect(page).toHaveURL(/group=queue/);
+  const byQueue = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'By queue' }) });
+  await expect(byQueue.getByRole('row', { name: /emails/ })).toContainText('2');
+  await expect(byQueue.getByRole('row', { name: /sms/ })).toContainText('5');
+
+  await page.getByRole('combobox', { name: /Filter by/ }).fill('queue:sms');
+  await page.keyboard.press('Enter');
+  await expect(samples.getByRole('row')).toHaveCount(2);
+  await expect(samples.getByRole('row').nth(1)).toContainText('5');
+
+  // Kept in the address, so a reload or a shared link keeps it.
+  await page.reload();
+  await expect(samples.getByRole('row')).toHaveCount(2);
+
+  // A sample opens in place, with what else its trace holds.
+  await samples.getByRole('button', { name: /^5/ }).click();
+  await expect(samples).toContainText('In this trace');
+  await samples.getByRole('link', { name: /logs?$/ }).click();
+  await expect(page).toHaveURL(/\/logs\?trace=[0-9a-f]{32}/);
+});
+
+test('a monitor made from the metric on screen opens the alerts form filled in, and is listed under alerts', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await sendMetrics(request, project.dsn, [
+    {
+      name: 'jobs.processed',
+      type: 'counter',
+      value: 3,
+      attributes: { queue: 'emails' },
+    },
+  ]);
+
+  await page.goto(
+    `/projects/${project.id}/metrics/summary?metric=counter:jobs.processed&q=queue:emails`,
+  );
+  await page.getByRole('link', { name: 'Create monitor' }).click();
+  // The alerts' form, on the query that was on screen.
+  await expect(page).toHaveURL(/\/alerts\/new\?type=metric_monitor/);
+  await expect(page.getByPlaceholder('queue:emails route:/pay')).toHaveValue(
+    'queue:emails',
+  );
+  await page.getByPlaceholder('Slow checkout').fill('Email backlog');
+  await page.getByLabel('Threshold').fill('100');
+  await page.getByRole('button', { name: 'Create monitor' }).click();
+
+  await expect(page).toHaveURL(/\/alerts\?view=monitors/);
+  const row = page.getByRole('link', { name: /Email backlog/ });
+  await expect(row).toContainText('jobs.processed');
+  await expect(row).toContainText('above 100 over 5 min');
+  await expect(row).toContainText('queue:emails');
 });

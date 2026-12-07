@@ -30,7 +30,7 @@ Open a project's settings from **Settings** at the bottom of its sidebar.
 |---|---|
 | **General** | Name, slug and platform, and **Remove Project** |
 | **Members** | Who can see the project, and with which role. See [Team & access](/usage/team) |
-| **SDK** | The DSN and the setup snippet |
+| **SDK** | The DSN, the setup snippet and [Forward to Sentry](/getting-started/forward-to-sentry) |
 | **Data** | Which products the project keeps, and its event limits |
 | **Repository** | The [GitHub](/configuration/github) repository linked to the project |
 | **Alerts** | The project's [alerts](/usage/alerts) |
@@ -39,7 +39,7 @@ The slug is in every issue's short ID (`STOREFRONT-1`), so renaming it renames t
 
 ## Turn products off
 
-**Settings → Data → Products** lists what the project keeps: User Feedback, Releases, Performance, Logs, Crons and Agents. Issues are always on. Turning a product off removes it from the sidebar and drops its data as it arrives: the SDK keeps sending, Rustrak stops storing. What is already stored stays and shows again when you turn it back on. Turning Performance off turns Agents off too, since AI spans travel inside performance data.
+**Settings → Data → Products** lists what the project keeps: User Feedback, Releases, Performance, Logs, Metrics, Crons and Agents. Issues are always on. Turning a product off removes it from the sidebar and drops its data as it arrives: the SDK keeps sending, Rustrak stops storing. What is already stored stays and shows again when you turn it back on. Turning Performance off turns Agents off too, since AI spans travel inside performance data.
 
 Drag the products, or use the arrows, to set the order the sidebar lists them in.
 
