@@ -18,10 +18,10 @@ import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
 import { useEntryView } from '@/features/saved-view/ui/hooks/use-entry-view';
 import {
   apiPeriod,
-  DEFAULT_PERIOD,
+  lastPeriod,
   PERIOD_CHOICES,
   type PeriodChoice,
-  periodParam,
+  periodChoice,
 } from '@/shared/lib/period';
 import { searchOneOf } from '@/shared/lib/search-params';
 import {
@@ -52,7 +52,7 @@ const table = tableSearch({
 /** The page of releases a URL shows, the same entry for loader and page. */
 function releasesList(projectId: number, search: ReleasesSearch) {
   const query = table.read(search);
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(periodChoice);
   return releaseQueries.list(projectId, {
     environment: filterList(query, 'environment'),
     query: query.search || undefined,
@@ -163,7 +163,7 @@ function ReleasesScreen({
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const query = table.read(search);
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(periodChoice);
 
   // What the bar can suggest; not the list, so the list does not wait for
   // it, and no suggestions while it loads or when it fails.
@@ -235,7 +235,7 @@ function ReleasesScreen({
                   navigate({
                     search: (prev) => ({
                       ...prev,
-                      period: periodParam(next),
+                      period: next,
                       page: undefined,
                     }),
                   })

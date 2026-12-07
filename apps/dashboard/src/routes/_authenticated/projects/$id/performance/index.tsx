@@ -49,11 +49,10 @@ import {
 import { QueriesTable } from '@/features/transaction/ui/components/queries-table';
 import { TopQueries } from '@/features/transaction/ui/components/top-queries';
 import {
-  DEFAULT_PERIOD,
+  lastPeriod,
   PERFORMANCE_PERIODS,
   type PerformancePeriod,
   performancePeriod,
-  periodParam,
 } from '@/shared/lib/period';
 import {
   filterList,
@@ -124,7 +123,7 @@ function statsParams(
   return {
     environment: filterList(query, 'environment'),
     query: query.search || undefined,
-    period: search.period ?? DEFAULT_PERIOD,
+    period: search.period ?? lastPeriod.read(performancePeriod),
     sort: SORTS.find((s) => s === query.sorting[0]?.id),
     order: sortOrder(query, SORTS),
     page: query.pagination.pageIndex + 1,
@@ -139,7 +138,7 @@ function overviewParams(
 ): NonNullable<TransactionsGetOverviewData['query']> {
   return {
     environment: filterList(table.read(search), 'environment'),
-    period: search.period ?? DEFAULT_PERIOD,
+    period: search.period ?? lastPeriod.read(performancePeriod),
     kind: search.kind,
   };
 }
@@ -152,7 +151,7 @@ function queriesParams(
   return {
     environment: filterList(query, 'environment'),
     query: query.search || undefined,
-    period: search.period ?? DEFAULT_PERIOD,
+    period: search.period ?? lastPeriod.read(performancePeriod),
     sort: QUERY_SORTS.find((s) => s === query.sorting[0]?.id),
     order: sortOrder(query, QUERY_SORTS),
     page: query.pagination.pageIndex + 1,
@@ -166,7 +165,7 @@ function topQueriesParams(
 ): NonNullable<TransactionsListQueriesData['query']> {
   return {
     environment: filterList(table.read(search), 'environment'),
-    period: search.period ?? DEFAULT_PERIOD,
+    period: search.period ?? lastPeriod.read(performancePeriod),
     per_page: TOP_QUERIES,
   };
 }
@@ -357,7 +356,7 @@ function PerformanceScreen({
   const { id: projectId } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(performancePeriod);
   const view = search.view ?? 'overview';
 
   return (
@@ -424,7 +423,7 @@ function PerformanceScreen({
                 navigate({
                   search: (prev) => ({
                     ...prev,
-                    period: periodParam(next),
+                    period: next,
                     page: undefined,
                   }),
                 })
@@ -479,7 +478,7 @@ function OverviewBody({
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const query = table.read(search);
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(performancePeriod);
   const shown = scope ?? search;
   const shownEnvironment = filterList(table.read(shown), 'environment');
   const overview = useQuery({

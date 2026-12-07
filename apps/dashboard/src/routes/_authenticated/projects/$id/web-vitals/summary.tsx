@@ -18,7 +18,6 @@ import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
 import { MetricCards } from './-components/metric-cards';
 import {
   apiScope,
-  scopeChange,
   validateScope,
   type WebVitalsScope,
 } from './-components/scope';
@@ -122,7 +121,7 @@ function WebVitalsPageDetail() {
             browsers={summary.data?.browsers ?? []}
             onChange={(next) =>
               navigate({
-                search: (prev) => ({ ...prev, ...scopeChange(next) }),
+                search: (prev) => ({ ...prev, ...next }),
                 replace: true,
               })
             }

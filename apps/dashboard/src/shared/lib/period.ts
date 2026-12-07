@@ -54,11 +54,6 @@ export function apiPeriod(choice: PeriodChoice): OverviewPeriod | undefined {
   return choice === 'all' ? undefined : choice;
 }
 
-/** `?period=` for a chosen window: the default is left out of the address. */
-export function periodParam<P extends string>(choice: P): P | undefined {
-  return choice === DEFAULT_PERIOD ? undefined : choice;
-}
-
 /** A window's length in hours: `24h` is 24, `7d` is 168. */
 export function periodHours(period: `${number}${'h' | 'd'}`): number {
   const value = Number.parseInt(period, 10);
@@ -86,4 +81,49 @@ export function overviewInterval(period?: OverviewPeriod): number {
     default:
       return 24;
   }
+}
+
+type PeriodStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+const PERIOD_KEY = 'rustrak:period';
+
+/**
+ * The window last picked, so every other page opens on it rather than on the
+ * default (#726). One for the whole instance, as Sentry keeps one per
+ * organization (`global-selection:<org>` in localStorage). A page reads it
+ * only when its address names no window: the address, and a default saved
+ * view, still come first.
+ *
+ * `storage` is read on every call, since touching it throws where the browser
+ * refuses site data; the pages then open on the default, as before.
+ */
+export function createPeriodStore(storage: () => PeriodStorage) {
+  return {
+    remember(period: string) {
+      try {
+        storage().setItem(PERIOD_KEY, period);
+      } catch {
+        // Refused: the pages keep opening on the default.
+      }
+    },
+    /** The window for a page, read through its own list (`read`). */
+    read<P extends string>(read: (value: unknown) => P | undefined): P {
+      let stored: string | null = null;
+      try {
+        stored = storage().getItem(PERIOD_KEY);
+      } catch {
+        // Refused: see above.
+      }
+      // The default is in every page's list.
+      return read(stored) ?? (DEFAULT_PERIOD as P);
+    },
+  };
+}
+
+/** The last picked window, in the browser's `localStorage`. */
+export const lastPeriod = createPeriodStore(() => localStorage);
+
+/** `?period=` as the project pages that offer all time read it. */
+export function periodChoice(value: unknown): PeriodChoice | undefined {
+  return PERIOD_CHOICES.find((period) => period === value);
 }
