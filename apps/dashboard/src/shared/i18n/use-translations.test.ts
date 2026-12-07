@@ -30,18 +30,34 @@ function text(node: ReactNode): string {
 
 describe('withParticles', () => {
   it('resolves the particle after the value', () => {
-    expect(t('remove', { name: 'Slack' })).toBe('Slack을 삭제할까요?');
-    expect(t('remove', { name: 'GitHub' })).toBe('GitHub를 삭제할까요?');
+    expect(t('remove', { name: '백업' })).toBe('백업을 삭제할까요?');
+    expect(t('remove', { name: 'Slack' })).toBe('Slack을(를) 삭제할까요?');
     expect(t('sent', { channel: '이메일' })).toBe('이메일로 보냈습니다');
     expect(t('sent', { channel: '#운영' })).toBe('#운영으로 보냈습니다');
   });
 
   it('resolves a particle that follows a rich-text tag', () => {
     const node = t.rich('rich', {
-      name: 'Discord',
+      name: '프로젝트',
       strong: (chunks) => createElement('strong', null, chunks),
     });
-    expect(text(node)).toBe('Discord를 삭제');
+    expect(text(node)).toBe('프로젝트를 삭제');
+  });
+
+  it('keeps the word however many quotes close it in rich text', () => {
+    const node = t.rich('rich', {
+      name: `알림${'”'.repeat(20)}`,
+      strong: (chunks) => createElement('strong', null, chunks),
+    });
+    expect(text(node)).toBe(`알림${'”'.repeat(20)}을 삭제`);
+  });
+
+  it('resolves a particle after a markup tag', () => {
+    const markup = t.markup('rich', {
+      name: 'API',
+      strong: (chunks) => `<b>${chunks}</b>`,
+    });
+    expect(markup).toBe('<b>API</b>를 삭제');
   });
 
   it('keeps raw and has', () => {

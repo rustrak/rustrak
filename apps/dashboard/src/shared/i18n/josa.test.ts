@@ -17,13 +17,26 @@ describe('resolveParticles', () => {
     expect(resolveParticles('운영(으)로')).toBe('운영으로');
   });
 
-  it('reads Latin words and acronyms the way they are said', () => {
-    expect(resolveParticles('Slack을(를) 삭제')).toBe('Slack을 삭제');
-    expect(resolveParticles('GitHub을(를) 삭제')).toBe('GitHub를 삭제');
-    expect(resolveParticles('email(으)로')).toBe('email로');
-    expect(resolveParticles('production(으)로')).toBe('production으로');
+  it('reads acronyms letter by letter, single letters included', () => {
     expect(resolveParticles('URL이(가)')).toBe('URL이');
     expect(resolveParticles('API이(가)')).toBe('API가');
+    expect(resolveParticles('DSN이(가)')).toBe('DSN이');
+    expect(resolveParticles('R이(가)')).toBe('R이');
+    expect(resolveParticles('K이(가)')).toBe('K가');
+  });
+
+  // Spelling does not say how a Korean reader says a Latin word (Google is
+  // 구글, iPhone 아이폰, app 앱), and a wrong particle reads worse than both.
+  it('keeps both forms after a Latin word', () => {
+    for (const word of ['Slack', 'Google', 'Apple', 'iPhone', 'app', 'web']) {
+      expect(resolveParticles(`${word}을(를) 삭제`)).toBe(`${word}을(를) 삭제`);
+    }
+    expect(resolveParticles('email(으)로')).toBe('email(으)로');
+  });
+
+  it('looks past markup tags', () => {
+    expect(resolveParticles('<b>알림</b>을(를)')).toBe('<b>알림</b>을');
+    expect(resolveParticles('<b>API</b>이(가)')).toBe('<b>API</b>가');
   });
 
   it('reads digits as numbers', () => {
@@ -34,7 +47,7 @@ describe('resolveParticles', () => {
 
   it('looks past closing quotes and brackets', () => {
     expect(resolveParticles('“백업”을(를) 삭제')).toBe('“백업”을 삭제');
-    expect(resolveParticles('"Discord"을(를)')).toBe('"Discord"를');
+    expect(resolveParticles('"백업"을(를)')).toBe('"백업"을');
   });
 
   it('keeps both forms when it cannot read the word', () => {
@@ -43,7 +56,7 @@ describe('resolveParticles', () => {
   });
 
   it('reads the text before a string that starts with a particle', () => {
-    expect(resolveParticles('을(를) 삭제', 'Slack')).toBe('을 삭제');
+    expect(resolveParticles('을(를) 삭제', '알림')).toBe('을 삭제');
   });
 
   it('leaves everything else alone', () => {

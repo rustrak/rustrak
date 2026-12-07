@@ -43,11 +43,11 @@ export function withParticles(t: Translator): Translator {
 function resolveNode(node: ReactNode, read: { before: string }): ReactNode {
   if (typeof node === 'string') {
     const resolved = resolveParticles(node, read.before);
-    read.before = (read.before + resolved).slice(-16);
+    read.before += resolved;
     return resolved;
   }
   if (typeof node === 'number') {
-    read.before = (read.before + node).slice(-16);
+    read.before += node;
     return node;
   }
   if (Array.isArray(node)) return node.map((child) => resolveNode(child, read));

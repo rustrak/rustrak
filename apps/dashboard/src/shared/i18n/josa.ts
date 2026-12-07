@@ -4,9 +4,10 @@
  * Korean picks 을 or 를, 이 or 가, 으로 or 로 by whether the previous
  * syllable ends in a consonant (받침). A message cannot know that when the
  * word is a value: "{name}을(를) 삭제할까요?" is written once and has to read
- * "Slack을 삭제할까요?" and "GitHub를 삭제할까요?". So the catalogue writes
+ * "알림을 삭제할까요?" and "프로젝트를 삭제할까요?". So the catalogue writes
  * both forms, the way Korean software always has, and this module picks the
- * right one once the value is in place.
+ * right one once the value is in place, when the word's reading is certain:
+ * Hangul, digits and acronyms. Anything else keeps both forms.
  *
  * Only markers written in the catalogue are touched: a particle with no
  * parentheses is already decided and stays as it is.
@@ -75,23 +76,22 @@ const LETTER_NAMES: Record<string, Ending> = {
 };
 
 /**
- * A word in Latin letters, as Korean reads it aloud: Slack is 슬랙, email is
- * 이메일, GitHub is 깃허브. A guess, but the one a Korean reader makes.
+ * A word in Latin letters. Only an acronym has one reading, letter by letter
+ * (URL is 유알엘, R is 알). Any other word is said the way it was borrowed,
+ * which its spelling does not tell (Google is 구글, iPhone 아이폰, app 앱),
+ * so it keeps both forms, as es-hangul and MediaWiki's Josa do.
  */
 function latinEnding(word: string): Ending {
-  if (word.length > 1 && word === word.toUpperCase()) {
-    return LETTER_NAMES[word.at(-1) as string] ?? 'vowel';
-  }
-  const last = word.at(-1)?.toLowerCase();
-  if (last === 'l') return 'rieul';
-  if (last === 'm' || last === 'n' || last === 'k') return 'consonant';
-  if (last === 'g' && word.toLowerCase().endsWith('ng')) return 'consonant';
-  return 'vowel';
+  if (word !== word.toUpperCase()) return undefined;
+  return LETTER_NAMES[word.at(-1) as string] ?? 'vowel';
 }
+
+/** A markup tag, `<b>` or `</b>`, which `t.markup` leaves in the string. */
+const TAG = /<\/?[A-Za-z][^<>]*>/g;
 
 /** How the text before a particle ends. */
 export function ending(before: string): Ending {
-  const text = before.replace(TRANSPARENT, '');
+  const text = before.replace(TAG, '').replace(TRANSPARENT, '');
   const last = text.at(-1);
   if (last === undefined) return undefined;
 

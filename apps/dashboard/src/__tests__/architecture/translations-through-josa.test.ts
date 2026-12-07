@@ -17,7 +17,7 @@ const isTheHook = (path: string) =>
   posix(path).endsWith('src/shared/i18n/use-translations.ts');
 
 const USE_INTL_TRANSLATIONS =
-  /import\s*(?:type\s*)?{[^}]*\buseTranslations\b[^}]*}\s*from\s*'use-intl'/;
+  /import\s*(?:type\s*)?{[^}]*\buseTranslations\b[^}]*}\s*from\s*['"]use-intl['"]/;
 
 describe('translators resolve Korean particles', () => {
   it('has no useTranslations from use-intl outside the hook', async () => {
