@@ -3,7 +3,7 @@
 use crate::common::TestDb;
 use actix_web::test;
 use rustrak::services::{AuthTokenService, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 macro_rules! setup {
     ($db:ident, $app:ident, $token:ident, $pid:ident) => {

@@ -3,8 +3,8 @@
 
 use actix_web::{http::header, test as actix_test};
 use bytes::Bytes;
-use flate2::write::GzEncoder;
 use flate2::Compression;
+use flate2::write::GzEncoder;
 use rustrak::ingest::decompression::{content_encoding, decode};
 use std::io::Write;
 

@@ -1,0 +1,145 @@
+---
+description: "Send counters, gauges and distributions from Sentry SDKs to Rustrak, chart them per project split by their attributes, and open an issue when one crosses a threshold."
+---
+
+# Metrics
+
+Metrics are the numbers your app counts as it runs: orders placed, queue depth, how long a checkout took. Rustrak keeps every sample the SDK sends, charts them per project under **Metrics**, and can open an issue when a number crosses a line you draw.
+
+## Send metrics
+
+Sentry SDKs send metrics as soon as you call them. There is nothing to turn on, but you need the JavaScript SDK 10.25.0 or later, the Python SDK 2.44.0 or later, or the Ruby SDK 6.3.0 or later.
+
+```javascript
+import * as Sentry from '@sentry/node';
+
+Sentry.metrics.count('orders.created', 1, { attributes: { channel: 'web' } });
+Sentry.metrics.gauge('queue.depth', 42, { attributes: { queue: 'renewals' } });
+Sentry.metrics.distribution('checkout.duration', 245.7, { unit: 'millisecond' });
+```
+
+```python
+import sentry_sdk
+
+sentry_sdk.metrics.count("orders.created", 1, attributes={"channel": "web"})
+sentry_sdk.metrics.gauge("queue.depth", 42, attributes={"queue": "renewals"})
+sentry_sdk.metrics.distribution("checkout.duration", 245.7, unit="millisecond")
+```
+
+| Type | For | Example |
+|---|---|---|
+| `counter` | How many times something happened | `orders.created`, `renewals.failed` |
+| `gauge` | A level that goes up and down | `queue.depth`, `pool.in_use` |
+| `distribution` | Values you want percentiles of | `checkout.duration`, `file.size` |
+
+The SDK sends metrics in batches, so they show up a few seconds later. In a script, call `Sentry.flush()` before it exits. Each call is stored as its own sample, with its value, timestamp, attributes and the trace it was recorded in, the way Sentry keeps them.
+
+Rustrak checks each metric the way Sentry does:
+
+- A name keeps letters, digits, `_` and `.`. Any other run of characters becomes one `_`, so `orders created` is stored as `orders_created`.
+- A unit Sentry knows (`millisecond`, `byte`, `percent` and the like) is kept. Any other unit is dropped and the value kept.
+- A metric without a name, a type or a numeric value is dropped on its own; the rest of the batch is kept.
+
+Name, type and unit together make one metric: `checkout.duration` sent once in `millisecond` and once in `second` is two metrics.
+
+The SDK adds `sentry.environment` and `sentry.release` to every metric. Rustrak reads the environment into a field of its own, so every page can be narrowed to one.
+
+A project that does not want metrics can turn them off in **Settings → Data → Products**. The SDK keeps sending and Rustrak stops storing.
+
+## See what a project sends
+
+**Metrics** opens on an overview of the window (14 days unless you pick another, 90 at most):
+
+- how many metrics, samples per minute and samples there were, each against the window before, and when the last sample arrived,
+- **Samples**, a chart of samples received by type of metric,
+- **Most active metrics**, the ones that sent the most samples and their share,
+- **All metrics**, every metric with its unit, a sparkline of its activity, its sample count and when it was last seen.
+
+Click a metric to open it.
+
+## Read a metric
+
+A metric's page shows a few figures over the window, a chart, and the samples below it. The figures depend on the type: a counter's sum and rate per minute, a gauge's average, minimum and maximum, a distribution's p50, p95 and p99.
+
+The search bar above them takes three kinds of filter:
+
+- `aggregate:` sets how each interval's samples fold into one point of the chart.
+- `group:` draws one line per value of an attribute.
+- `key:value` keeps only the samples whose attribute matches, such as `carrier:dhl`. Several filters must all match.
+
+| Type | Aggregates (default first) |
+|---|---|
+| `counter` | sum, per second, per minute |
+| `gauge` | average, min, max, sum, count, per second, per minute |
+| `distribution` | p95, p50, p75, p90, p99, average, sum, min, max, count, per second, per minute |
+
+A counter's rate is of its sum; a gauge's or a distribution's, of how many samples arrived. Percentiles interpolate between the two samples around them, like the ones under **Performance**. Up to five percentiles, or a gauge's average, minimum and maximum, can share the chart; any other aggregate shows alone.
+
+The **Attributes** list on the right names every attribute the metric's samples carry. Clicking one splits the chart by it, the same as `group:`. The chart keeps the five values with most samples (fewer when several aggregates share it), and samples without the attribute make a line of their own. A **By** table under the chart gives each value's aggregate over the whole window.
+
+**Environment** narrows the page to one environment, **Area** and **Bars** change how the chart draws, and the window button sets how far back to look. Everything you set is in the address, so a reload or a shared link shows the same chart, and **Views** saves it as a [saved view](/usage/saved-views).
+
+An interval with no samples reads as 0 for a sum, a count or a rate, and as a gap in the line for anything else.
+
+<InteractiveDemo src="/demos/metrics.openshowcase" />
+
+## Open a sample
+
+**Samples** lists each value the SDK sent, newest first, 25 to a page. Click **Value** or **Time** to sort by it.
+
+Click a row to open the sample: its time, environment, trace and span, its attributes, and what else its trace holds (errors, logs, spans and other metrics). The log count opens those logs. **Show only this environment**, next to the environment, narrows the whole page to it.
+
+## Alert on a metric
+
+A metric monitor reads a metric over a window and opens an issue when the value crosses a threshold: the p95 of `checkout.duration` above 1500 ms over the last 15 minutes, say.
+
+1. On a metric's page, set it up the way you want to watch it and click **Create monitor**. The form starts on that metric, aggregate, filters and environment. **Create monitor** on a project's **Alerts** page opens the same form with no metric picked.
+2. Give the monitor a name.
+3. Under **Condition**, pick **above** or **below**, the threshold, and the window, from 5 minutes to 1 day.
+4. Check the sentence under **Summary** and click **Create monitor**.
+
+Rustrak reads the window that just ended every minute for windows under 30 minutes, and less often for longer ones, up to every 15 minutes for a day. When the value crosses the threshold, Rustrak opens an issue called `Metric monitor: <name>` with what it read, for example `p95 of checkout.duration was 2240, above 1500 over the last 15 minutes`. When the value comes back, Rustrak resolves the issue; the next breach reopens it as a regression. A window with no samples reads 0 for a sum, a count or a rate; for anything else it has no value and leaves the monitor as it was.
+
+The issue goes through your [alerts](/usage/alerts) like any other, so a **New issue** alert notifies about the first breach and a **Regression** alert about the next ones. Resolving the issue by hand while the metric is still over the line does not stick: the next read reopens it.
+
+<InteractiveDemo src="/demos/metrics-monitor.openshowcase" />
+
+The **Metric monitors** tab on **Alerts** lists each monitor with its rule, its filters, the last value it read and when. Click one to edit it, with **Save** and **Delete**. Changing what it reads or its rule starts the monitor over and resolves its open issue; deleting it resolves the issue too.
+
+Creating a monitor takes the `monitors` permission and reading metrics.
+
+## API
+
+Read metrics with an [API token](/usage/tokens):
+
+```bash
+curl -H "Authorization: Bearer $RUSTRAK_TOKEN" \
+  "$RUSTRAK_URL/api/projects/2/metrics/timeseries?name=checkout.duration&type=distribution&aggregate=p95&group_by=carrier&period=7d"
+```
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/projects/{id}/metrics` | Each metric with its type, unit, sample count and latest sample |
+| `GET /api/projects/{id}/metrics/overview` | The overview's figures and charts, against the window before |
+| `GET /api/projects/{id}/metrics/timeseries` | One metric's aggregate per interval, one series per group |
+| `GET /api/projects/{id}/metrics/aggregates` | One metric's aggregate over the whole window, one row per group |
+| `GET /api/projects/{id}/metrics/samples` | One metric's samples, paginated |
+| `GET /api/projects/{id}/metrics/attributes` | The attribute keys of a metric's latest samples |
+| `GET /api/projects/{id}/traces/{trace_id}/summary` | How many errors, logs, spans and metrics a trace holds |
+| `GET`, `POST /api/projects/{id}/metric-monitors` | The project's metric monitors, or a new one |
+| `GET`, `PUT`, `DELETE /api/projects/{id}/metric-monitors/{monitor_id}` | One monitor |
+
+| Parameter | What it does |
+|---|---|
+| `name`, `type`, `unit` | The metric |
+| `aggregate` | How each interval folds, from the table above |
+| `group_by` | An attribute to split by |
+| `query` | `key:value` attribute filters, space separated |
+| `environment` | One environment, as the SDK sent it |
+| `period` | Window such as `24h`, `7d`. 90 days when absent |
+| `sort` | Samples by `timestamp` or `value`; `-` in front for newest or largest first |
+| `page`, `per_page` | Pagination of the samples. `per_page` is 20 by default, at most 100 |
+
+Reading metrics needs the `metrics` permission, which every role that could read logs was given. The [MCP server](/sdks/mcp) reads metrics too.
+
+Every sample takes a few hundred bytes. A counter called on every request adds up quickly, so give metrics a retention window of their own under [Storage](/usage/storage).

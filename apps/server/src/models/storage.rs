@@ -26,6 +26,10 @@ pub struct CleanupRequest {
     /// Whether to purge logs. Defaults to `true`.
     #[serde(default = "default_true")]
     pub include_logs: bool,
+    /// Whether to purge application metrics. Left out, it follows the other
+    /// flags as `include_uptime` does.
+    #[serde(default)]
+    pub include_metrics: Option<bool>,
     /// Whether to purge uptime checks. Left out, it follows the other flags:
     /// `true` only when none of them leaves a kind out, so a cleanup scoped
     /// by a client from before this kind never reaches it.
@@ -63,6 +67,7 @@ impl CleanupRequest {
             include_events: self.include_events,
             include_transactions: self.include_transactions,
             include_logs: self.include_logs,
+            include_metrics: self.include_metrics.unwrap_or(everything),
             include_uptime: self.include_uptime.unwrap_or(everything),
             include_crons: self.include_crons.unwrap_or(everything),
         }
@@ -93,6 +98,7 @@ pub struct CleanupFilter {
     pub include_events: bool,
     pub include_transactions: bool,
     pub include_logs: bool,
+    pub include_metrics: bool,
     pub include_uptime: bool,
     pub include_crons: bool,
 }
@@ -104,6 +110,7 @@ impl CleanupFilter {
             include_events: true,
             include_transactions: true,
             include_logs: true,
+            include_metrics: true,
             include_uptime: true,
             include_crons: true,
         }
@@ -124,6 +131,7 @@ pub struct StorageSummary {
     pub transactions_count: i64,
     pub spans_count: i64,
     pub logs_count: i64,
+    pub metrics_count: i64,
     pub uptime_checks_count: i64,
     pub cron_checkins_count: i64,
     /// Exact source-map weight + file count.
@@ -142,6 +150,10 @@ pub struct CleanupCounts {
     pub transactions: i64,
     pub spans: i64,
     pub logs: i64,
+    /// Missing in results saved before metrics existed.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub metrics: i64,
     pub issues_removed: i64,
     /// Unused source maps deleted; only a retention cleanup removes them.
     #[serde(default)]
@@ -168,6 +180,7 @@ impl std::ops::AddAssign for CleanupCounts {
         self.transactions += other.transactions;
         self.spans += other.spans;
         self.logs += other.logs;
+        self.metrics += other.metrics;
         self.issues_removed += other.issues_removed;
         self.source_maps += other.source_maps;
     }
@@ -303,8 +316,8 @@ pub struct SourceMapGcResult {
 /// Per-project storage breakdown, one row per project (including empty ones).
 ///
 /// Counts are exact. `estimated_bytes` estimates the JSON payload length this
-/// project holds across events, transactions, spans, logs, uptime checks and
-/// cron check-ins: a sample of its newest rows per table (spans, which have no
+/// project holds across events, transactions, spans, logs, metrics, uptime
+/// checks and cron check-ins: a sample of its newest rows per table (spans, which have no
 /// ingest time, are sampled in no particular order), scaled by the row count.
 /// It is exact for a project with no more rows than the sample.
 #[derive(Debug, Default, Serialize, PartialEq)]
@@ -316,16 +329,18 @@ pub struct ProjectStorage {
     pub transactions_count: i64,
     pub spans_count: i64,
     pub logs_count: i64,
+    pub metrics_count: i64,
     pub uptime_checks_count: i64,
     pub cron_checkins_count: i64,
     pub source_maps_count: i64,
-    /// `events_bytes + transactions_bytes + logs_bytes + uptime_bytes + crons_bytes`.
+    /// `events_bytes + transactions_bytes + logs_bytes + metrics_bytes + uptime_bytes + crons_bytes`.
     pub estimated_bytes: i64,
     /// Events with their attachments.
     pub events_bytes: i64,
     /// Transactions with their spans.
     pub transactions_bytes: i64,
     pub logs_bytes: i64,
+    pub metrics_bytes: i64,
     /// Uptime checks, estimated from their rows' columns.
     pub uptime_bytes: i64,
     /// Cron check-ins, estimated from their rows' columns.
@@ -355,6 +370,7 @@ pub struct ProjectAge {
     /// Transactions; their spans are as old.
     pub transactions: KindAge,
     pub logs: KindAge,
+    pub metrics: KindAge,
     pub uptime: KindAge,
     /// Cron check-ins.
     pub crons: KindAge,
@@ -405,6 +421,9 @@ pub struct RetentionWindows {
     #[schemars(description = "Logs")]
     pub logs_days: Option<i64>,
     #[cfg_attr(feature = "openapi", schema(required))]
+    #[schemars(description = "Application metrics")]
+    pub metrics_days: Option<i64>,
+    #[cfg_attr(feature = "openapi", schema(required))]
     #[schemars(description = "Uptime checks")]
     pub uptime_days: Option<i64>,
     #[cfg_attr(feature = "openapi", schema(required))]
@@ -418,6 +437,7 @@ impl RetentionWindows {
         self.events_days.is_some()
             || self.transactions_days.is_some()
             || self.logs_days.is_some()
+            || self.metrics_days.is_some()
             || self.uptime_days.is_some()
             || self.crons_days.is_some()
     }
@@ -429,6 +449,7 @@ impl RetentionWindows {
             include_events: false,
             include_transactions: false,
             include_logs: false,
+            include_metrics: false,
             include_uptime: false,
             include_crons: false,
         };
@@ -456,6 +477,15 @@ impl RetentionWindows {
                     d,
                     CleanupFilter {
                         include_logs: true,
+                        ..none
+                    },
+                )
+            }),
+            self.metrics_days.map(|d| {
+                (
+                    d,
+                    CleanupFilter {
+                        include_metrics: true,
                         ..none
                     },
                 )
@@ -489,6 +519,7 @@ impl RetentionWindows {
             ("events_days", self.events_days),
             ("transactions_days", self.transactions_days),
             ("logs_days", self.logs_days),
+            ("metrics_days", self.metrics_days),
             ("uptime_days", self.uptime_days),
             ("crons_days", self.crons_days),
         ] {
@@ -513,6 +544,10 @@ pub struct ProjectRetention {
     pub transactions_days: Option<i64>,
     #[cfg_attr(feature = "openapi", schema(required))]
     pub logs_days: Option<i64>,
+    /// Missing in settings saved before metrics existed: kept forever.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub metrics_days: Option<i64>,
     /// Left out by clients from before uptime monitors: kept forever.
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(required))]
@@ -529,6 +564,7 @@ impl ProjectRetention {
             events_days: self.events_days,
             transactions_days: self.transactions_days,
             logs_days: self.logs_days,
+            metrics_days: self.metrics_days,
             uptime_days: self.uptime_days,
             crons_days: self.crons_days,
         }

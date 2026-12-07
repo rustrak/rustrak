@@ -5,7 +5,7 @@ use rmcp::schemars::{self, JsonSchema};
 use rmcp::{tool, tool_router};
 use serde::Deserialize;
 
-use super::{done, reply, uuid, InProject, RustrakMcp};
+use super::{InProject, RustrakMcp, done, reply, uuid};
 use crate::error::AppResult;
 use crate::models::{BulkDeleteIssues, BulkUpdateIssues, UpdateIssueState};
 use crate::pagination::IssueFilter;

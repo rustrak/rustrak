@@ -6,6 +6,7 @@
 
 use std::collections::HashSet;
 use std::future::Future;
+use std::mem::DropGuard;
 use std::sync::{LazyLock, Mutex};
 
 use chrono::Utc;
@@ -14,7 +15,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::client::GitHubClient;
-use super::{event_text, issue_body, parse_issue_reference, GitHubService};
+use super::{GitHubService, event_text, issue_body, parse_issue_reference};
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::alert::RuleConditions;
@@ -361,27 +362,16 @@ pub async fn mirror_assignee(
 // ponytail: in memory, fine for one process per database (the only deployment).
 static OPENING: LazyLock<Mutex<HashSet<Uuid>>> = LazyLock::new(Default::default);
 
-/// Holds an issue in `OPENING` until the run that claimed it ends.
-struct Opening(Uuid);
-
-impl Opening {
-    fn claim(issue_id: Uuid) -> Option<Self> {
-        let claimed = OPENING
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(issue_id);
-        // Built only once the lock is released: a dropped `Opening` takes it.
-        claimed.then(|| Opening(issue_id))
-    }
-}
-
-impl Drop for Opening {
-    fn drop(&mut self) {
-        OPENING
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&self.0);
-    }
+/// Holds an issue in `OPENING` until the run that claimed it drops the guard.
+fn claim_opening(issue_id: Uuid) -> Option<DropGuard<Uuid, impl FnOnce(Uuid)>> {
+    let opening = || OPENING.lock().unwrap_or_else(|e| e.into_inner());
+    let claimed = opening().insert(issue_id);
+    // Built only once the lock is released: dropping the guard takes it.
+    claimed.then(|| {
+        DropGuard::new(issue_id, move |id| {
+            opening().remove(&id);
+        })
+    })
 }
 
 /// Opens a GitHub issue for a new Rustrak issue when the project asked for it
@@ -413,7 +403,7 @@ pub async fn auto_create(
     {
         return Ok(());
     }
-    let Some(_opening) = Opening::claim(issue.id) else {
+    let Some(_opening) = claim_opening(issue.id) else {
         return Ok(());
     };
     // The row whose settings passed above, not a second read that could name

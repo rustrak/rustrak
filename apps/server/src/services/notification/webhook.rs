@@ -16,7 +16,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use sha2::Sha256;
 
-use super::{deliver, http_result, NotificationDispatcher, NotificationResult};
+use super::{NotificationDispatcher, NotificationResult, deliver, http_result};
 use crate::error::{AppError, AppResult};
 use crate::models::{AlertIntegration, AlertPayload, WebhookConfig, WebhookRoutingOverride};
 
@@ -169,7 +169,7 @@ impl NotificationDispatcher for WebhookNotifier {
                     return NotificationResult::failure(
                         format!("Invalid webhook credentials: {}", e),
                         None,
-                    )
+                    );
                 }
             };
 
@@ -186,7 +186,7 @@ impl NotificationDispatcher for WebhookNotifier {
                 return NotificationResult::failure(
                     "Webhook URL not configured in credentials or routing_override".to_string(),
                     None,
-                )
+                );
             }
         };
 
@@ -196,7 +196,7 @@ impl NotificationDispatcher for WebhookNotifier {
                 return NotificationResult::failure(
                     format!("Failed to serialize payload: {}", e),
                     None,
-                )
+                );
             }
         };
 

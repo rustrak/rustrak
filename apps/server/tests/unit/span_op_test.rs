@@ -8,7 +8,7 @@ use chrono::Utc;
 use rustrak::digest::processors::{ProcessorCtx, TransactionProcessor};
 use rustrak::models::CreateProject;
 use rustrak::services::ProjectService;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 async fn project(db: &TestDb) -> ProcessorCtx {

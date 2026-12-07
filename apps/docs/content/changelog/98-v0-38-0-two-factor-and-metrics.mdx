@@ -1,0 +1,42 @@
+---
+version: v0.38.0
+title: Two-Factor and Metrics
+description: Two-factor sign-in, application metrics with monitors, N+1 query detection and uptime assertions
+date: 2026-12-04
+tags: [security, metrics, performance, uptime, alerts, mcp]
+---
+
+## Two-Factor Sign-In
+
+Turn on two-factor sign-in in **Settings → Profile** and Rustrak asks for the code from your authenticator app on every way in: a password login, single sign-on, and linking an SSO identity to your account ([@nasrulgunawan](https://github.com/nasrulgunawan)).
+
+- Ten recovery codes, which you can replace at any time
+- An admin with `users:update` can reset it for someone who lost their phone
+- With email set up, Rustrak writes to you when it is turned on or off, reset, given new recovery codes, or after too many wrong codes
+- `OIDC_TRUST_PROVIDER_MFA=true` skips Rustrak's code after an SSO login the provider reports as multi-factor
+
+See [Two-factor authentication](/usage/two-factor/).
+
+## Application Metrics
+
+Rustrak ingests the counters, gauges and distributions Sentry SDKs send as `trace_metric` items.
+
+- An overview per project, and a page per metric with aggregates over time, grouping by attribute, filters and the samples behind them
+- A sample opens what else its trace holds: errors, logs, spans and other metrics
+- Metric monitors open an issue when a metric crosses a threshold over a window, and resolve it when it comes back, so your **New issue** and **Regression** alerts cover them
+- Read them over the API, the MCP server or the dashboard, behind a new `metrics` permission that every role that could read logs now has
+
+See [Metrics](/usage/metrics/).
+
+## N+1 Queries
+
+Rustrak finds N+1 queries in a transaction's spans the way Sentry does and raises them as performance issues, which fire your alerts like any other issue ([@Florian95](https://github.com/Florian95)). Queries are compared by shape, so `WHERE id = 7` and `WHERE id = 8` are one query, and loops of several queries are caught too. The thresholds default to Sentry's and are set with `RUSTRAK_N_PLUS_ONE_*` variables. See [N+1 queries](/usage/n-plus-one-queries/).
+
+## Uptime Assertions
+
+An uptime monitor can say what a healthy answer looks like instead of any `2xx`: a status code, a header, a value in the JSON body, or several at once, written in Sentry's assertion format. See [Assert on the response](/usage/uptime/#assert-on-the-response).
+
+## Improvements
+
+- Alert rules can fire only for error issues or only for uptime issues, or leave one of them out
+- Artifact bundles are assembled on disk one chunk at a time, so large source map uploads no longer hold the whole bundle in memory ([@DanMeon](https://github.com/DanMeon))

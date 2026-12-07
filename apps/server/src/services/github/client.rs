@@ -7,12 +7,12 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Duration, Utc};
 use reqwest::Method;
 use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::signature::{SignatureEncoding, Signer};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::error::{AppError, AppResult};
 use crate::models::github::{GitHubApp, GitHubRepository};
@@ -148,12 +148,11 @@ impl<'a> GitHubClient<'a> {
 
     async fn installation_token(&self, installation_id: i64) -> AppResult<String> {
         let key = (self.app.api_url.clone(), installation_id);
-        if let Ok(cache) = token_cache().lock() {
-            if let Some((token, expires_at)) = cache.get(&key) {
-                if *expires_at - Duration::minutes(5) > Utc::now() {
-                    return Ok(token.clone());
-                }
-            }
+        if let Ok(cache) = token_cache().lock()
+            && let Some((token, expires_at)) = cache.get(&key)
+            && *expires_at - Duration::minutes(5) > Utc::now()
+        {
+            return Ok(token.clone());
         }
         let answer = self
             .as_app(

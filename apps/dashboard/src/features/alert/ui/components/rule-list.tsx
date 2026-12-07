@@ -3,7 +3,14 @@ import type {
   AlertRuleResponse,
   AlertType,
 } from '@rustrak/client';
-import { cn, focusRingInset, Skeleton, Switch, Text } from '@rustrak/ui';
+import {
+  cn,
+  focusRingInset,
+  MetricsIcon,
+  Skeleton,
+  Switch,
+  Text,
+} from '@rustrak/ui';
 import {
   alertHref,
   cooldownUnit,
@@ -195,8 +202,17 @@ function RuleRowsSkeleton() {
   ));
 }
 
-/** Ways to start, for a project with no alert yet: one per trigger. */
-export function AlertStarters({ projectId }: { projectId: number }) {
+/**
+ * Ways to start, for a project with no alert yet: one per trigger, and a
+ * metric threshold when the reader may make one.
+ */
+export function AlertStarters({
+  projectId,
+  metricMonitorHref,
+}: {
+  projectId: number;
+  metricMonitorHref?: string;
+}) {
   const t = useTranslations('alerts');
   const starters: AlertType[] = ['new_issue', 'regression', 'new_feedback'];
   return (
@@ -231,6 +247,25 @@ export function AlertStarters({ projectId }: { projectId: number }) {
             </span>
           </Link>
         ))}
+        {metricMonitorHref ? (
+          <Link
+            href={metricMonitorHref}
+            className={cn(
+              'flex items-start gap-3 rounded-lg border border-border bg-panel p-4 transition-colors hover:bg-surface-hover',
+              focusRingInset,
+            )}
+          >
+            <MetricsIcon className="mt-0.5 size-4 shrink-0 text-fg-secondary" />
+            <span className="flex flex-col gap-0.5">
+              <span className="font-medium text-body text-fg">
+                {t('starters.metric_monitor')}
+              </span>
+              <span className="text-fg-subtle text-meta">
+                {t('types.metric_monitor.description')}
+              </span>
+            </span>
+          </Link>
+        ) : null}
       </div>
     </div>
   );

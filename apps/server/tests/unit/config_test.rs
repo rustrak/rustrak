@@ -5,7 +5,9 @@
 
 use crate::common::EnvGuard;
 use actix_web::cookie::Key;
-use rustrak::config::{Config, DatabaseConfig, OidcConfig, RateLimitConfig, SecurityConfig};
+use rustrak::config::{
+    Config, DatabaseConfig, NPlusOneConfig, OidcConfig, RateLimitConfig, SecurityConfig,
+};
 
 #[test]
 fn test_rate_limit_config_defaults() {
@@ -140,6 +142,59 @@ fn an_unset_maximum_is_never_below_the_minimum() {
     let config = DatabaseConfig::from_env().unwrap();
 
     assert_eq!((config.min_connections, config.max_connections), (12, 12));
+}
+
+const N_PLUS_ONE_VARS: [&str; 5] = [
+    "RUSTRAK_N_PLUS_ONE_DETECTION",
+    "RUSTRAK_N_PLUS_ONE_MIN_REPEATS",
+    "RUSTRAK_N_PLUS_ONE_MIN_CYCLE_REPEATS",
+    "RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS",
+    "RUSTRAK_N_PLUS_ONE_MAX_EVENTS_PER_HOUR",
+];
+
+#[test]
+fn n_plus_one_detection_defaults_to_sentrys_thresholds() {
+    let mut env = EnvGuard::new();
+    for var in N_PLUS_ONE_VARS {
+        env.remove(var);
+    }
+
+    let config = NPlusOneConfig::from_env().unwrap();
+
+    assert_eq!(config, NPlusOneConfig::default());
+    assert!(config.enabled);
+    assert_eq!((config.min_repeats, config.min_cycle_repeats), (5, 3));
+    assert_eq!(config.min_duration_ms, 50.0);
+    assert_eq!(config.max_events_per_hour, 60);
+}
+
+/// Below two nothing repeats and a negative duration is no threshold. A cap
+/// of 0 is no cap, kept as it is.
+#[test]
+fn n_plus_one_thresholds_are_kept_where_they_mean_something() {
+    let mut env = EnvGuard::new();
+    env.set("RUSTRAK_N_PLUS_ONE_DETECTION", "false");
+    env.set("RUSTRAK_N_PLUS_ONE_MIN_REPEATS", "1");
+    env.set("RUSTRAK_N_PLUS_ONE_MIN_CYCLE_REPEATS", "0");
+    env.set("RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS", "-5");
+    env.set("RUSTRAK_N_PLUS_ONE_MAX_EVENTS_PER_HOUR", "0");
+
+    let config = NPlusOneConfig::from_env().unwrap();
+
+    assert!(!config.enabled);
+    assert_eq!((config.min_repeats, config.min_cycle_repeats), (2, 2));
+    assert_eq!(config.min_duration_ms, 0.0);
+    assert_eq!(config.max_events_per_hour, 0);
+}
+
+/// `NaN` would turn the duration threshold off and `inf` make it unreachable.
+#[test]
+fn an_n_plus_one_duration_that_is_not_finite_is_refused() {
+    let mut env = EnvGuard::new();
+    for value in ["NaN", "inf"] {
+        env.set("RUSTRAK_N_PLUS_ONE_MIN_DURATION_MS", value);
+        assert!(NPlusOneConfig::from_env().is_err(), "{value}");
+    }
 }
 
 #[test]

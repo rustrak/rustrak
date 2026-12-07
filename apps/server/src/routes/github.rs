@@ -2,10 +2,10 @@
 //! project at a repository, linking issues, and GitHub's webhooks.
 
 use actix_session::Session;
-use actix_web::{web, HttpRequest, HttpResponse};
+use actix_web::{HttpRequest, HttpResponse, web};
 use chrono::Utc;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::auth::ApiActor;
 use crate::config::Config;
@@ -18,7 +18,7 @@ use crate::models::github::{
 use crate::models::rbac::{Action, Resource};
 use crate::models::{Issue, Project};
 use crate::services::github::{
-    client, codeowners_for, repo_path, sync, GitHubClient, GitHubService, CODEOWNERS_PATHS,
+    CODEOWNERS_PATHS, GitHubClient, GitHubService, client, codeowners_for, repo_path, sync,
 };
 use crate::services::{IssueService, ProjectService};
 use uuid::Uuid;

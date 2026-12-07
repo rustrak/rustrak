@@ -13,6 +13,8 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { projectQueries } from '@/features/project/api/queries';
 import { userQueries } from '@/features/user/api/queries';
+import { offersAccountsAhead } from '@/features/user/model/sso';
+import { CreateAccountForm } from '@/features/user/ui/components/create-account-form';
 import { InviteForm } from '@/features/user/ui/components/invite-form';
 import { PendingInvitations } from '@/features/user/ui/components/pending-invitations';
 import { TeamMembersList } from '@/features/user/ui/components/team-members-list';
@@ -44,6 +46,11 @@ export const Route = createFileRoute('/_authenticated/settings/team/')({
         void queryClient.query(userQueries.emailStatus()).catch(noop);
       },
     );
+    startIfAllowed(
+      queryClient,
+      (p) => p.can('users', 'create'),
+      () => void queryClient.query(userQueries.ssoConfig()).catch(noop),
+    );
   },
   pendingComponent: TeamLoading,
   component: TeamPage,
@@ -56,7 +63,17 @@ function TeamPage() {
   const permissions = usePermissions();
 
   const [inviting, setInviting] = useState(false);
+  const [creating, setCreating] = useState(false);
   const canInvite = permissions.can('invitations', 'create');
+  const canCreate = permissions.can('users', 'create');
+  // Not suspended: without an answer the page simply does not offer it.
+  const { data: sso } = useQuery({
+    ...userQueries.ssoConfig(),
+    enabled: canCreate,
+  });
+  const providerName = offersAccountsAhead(sso, canCreate)
+    ? sso?.provider_name
+    : null;
   const canReadUsers = permissions.can('users', 'read');
   const canSeeInvitations = permissions.can('invitations', 'read');
 
@@ -67,17 +84,35 @@ function TeamPage() {
         title={t('team.title')}
         description={t('team.subtitle')}
         actions={
-          canInvite ? (
-            <Button
-              variant="primary"
-              icon={NewIcon}
-              onClick={() => setInviting(true)}
-            >
-              {tUser('invite.submit')}
-            </Button>
+          canInvite || providerName ? (
+            <div className="flex items-center gap-2">
+              {providerName ? (
+                <Button variant="secondary" onClick={() => setCreating(true)}>
+                  {tUser('createAccount.open')}
+                </Button>
+              ) : null}
+              {canInvite ? (
+                <Button
+                  variant="primary"
+                  icon={NewIcon}
+                  onClick={() => setInviting(true)}
+                >
+                  {tUser('invite.submit')}
+                </Button>
+              ) : null}
+            </div>
           ) : null
         }
       />
+      <Dialog open={creating} onOpenChange={setCreating} size="sm">
+        {providerName && creating ? (
+          <CreateAccountForm
+            isOwner={permissions.isOwner}
+            providerName={providerName}
+            onDone={() => setCreating(false)}
+          />
+        ) : null}
+      </Dialog>
     </>
   );
 
@@ -105,6 +140,7 @@ function TeamPage() {
         currentUserId={user.id}
         isOwner={permissions.isOwner}
         canDelete={permissions.can('users', 'delete')}
+        canUpdate={permissions.can('users', 'update')}
         canInvite={canInvite}
         inviting={inviting}
         onInvitingChange={setInviting}
@@ -121,6 +157,7 @@ function TeamAccess({
   currentUserId,
   isOwner,
   canDelete,
+  canUpdate,
   canInvite,
   canSeeInvitations,
   canReadRoles,
@@ -133,6 +170,7 @@ function TeamAccess({
   currentUserId: number;
   isOwner: boolean;
   canDelete: boolean;
+  canUpdate: boolean;
   canInvite: boolean;
   canSeeInvitations: boolean;
   canReadRoles: boolean;
@@ -170,6 +208,7 @@ function TeamAccess({
           currentUserId={currentUserId}
           isOwner={isOwner}
           canDelete={canDelete}
+          canUpdate={canUpdate}
         />
       ) : null}
       {canSeeInvitations ? (
@@ -184,10 +223,12 @@ function TeamRoster({
   currentUserId,
   isOwner,
   canDelete,
+  canUpdate,
 }: {
   currentUserId: number;
   isOwner: boolean;
   canDelete: boolean;
+  canUpdate: boolean;
 }) {
   const { data: members } = useSuspenseQuery(userQueries.team());
   return (
@@ -196,6 +237,7 @@ function TeamRoster({
       currentUserId={currentUserId}
       isOwner={isOwner}
       canDelete={canDelete}
+      canUpdate={canUpdate}
     />
   );
 }

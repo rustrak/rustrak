@@ -19,8 +19,13 @@ import { LoginOrbit } from './-components/login-orbit';
  * list for one page would give up the property for every other path under it.
  */
 export const Route = createFileRoute('/login')({
-  validateSearch: (search: Record<string, unknown>): { error?: string } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { error?: string; step?: 'two-factor' } => ({
     error: typeof search.error === 'string' ? search.error : undefined,
+    // Where an SSO login lands when the account has two-factor sign-in: the
+    // server holds the pending sign-in and waits for the code.
+    step: search.step === 'two-factor' ? 'two-factor' : undefined,
   }),
   loader: ({ context: { queryClient } }) => {
     void queryClient.query(userQueries.ssoConfig()).catch(noop);
@@ -90,7 +95,11 @@ function LoginPage() {
           {sso.isPending ? (
             <LoginFormLoading />
           ) : (
-            <LoginForm ssoConfig={sso.data ?? null} ssoFailed={ssoFailed} />
+            <LoginForm
+              ssoConfig={sso.data ?? null}
+              ssoFailed={ssoFailed}
+              codeStep={search.step === 'two-factor'}
+            />
           )}
         </div>
 

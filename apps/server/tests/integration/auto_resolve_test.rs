@@ -5,14 +5,14 @@
 //! (`src/sentry/tasks/auto_resolve_issues.py`).
 
 use super::digest_test::digest_in_order;
-use crate::common::{create_test_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token};
 use chrono::{DateTime, Duration, Utc};
 use rustrak::db::DbPool;
 use rustrak::models::{Issue, Project, UpdateProject};
 use rustrak::scheduler::engine::{JobContext, ScheduledJob};
 use rustrak::scheduler::jobs::AutoResolveJob;
 use rustrak::services::{IssueService, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -152,6 +152,24 @@ async fn user_feedback_is_not_auto_resolved() {
     env.run().await;
 
     assert_eq!(env.issue("feedback").await.status, "unresolved");
+}
+
+/// An N+1 issue resolves like an error once it stops occurring.
+#[actix_web::test]
+async fn a_performance_issue_is_auto_resolved() {
+    let env = Env::new(Some(24)).await;
+    let n_plus_one = env.event("n+1", 25).await;
+    sqlx::query(
+        "UPDATE issues SET issue_category = 'performance', issue_type = 'n_plus_one_db' WHERE id = $1",
+    )
+    .bind(n_plus_one.id)
+    .execute(env.pool())
+    .await
+    .unwrap();
+
+    env.run().await;
+
+    assert_eq!(env.issue("n+1").await.status, "resolved");
 }
 
 /// Reopening an issue by hand grants it another full age before it is

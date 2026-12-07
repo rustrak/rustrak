@@ -3,7 +3,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};
 
-use super::{reply, ProjectArgs, RustrakMcp};
+use super::{ProjectArgs, RustrakMcp, reply};
 use crate::models::CreateProject;
 use crate::routes::projects;
 

@@ -9,12 +9,12 @@
 use std::time::Duration;
 
 use actix_web::http::StatusCode;
-use actix_web::{web, FromRequest, HttpRequest, HttpResponse};
+use actix_web::{FromRequest, HttpRequest, HttpResponse, web};
 
 use crate::auth::ApiActor;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
-use crate::models::rbac::{plugin_key, Action, Resource, Scope};
+use crate::models::rbac::{Action, Resource, Scope, plugin_key};
 use crate::plugins::host::{Installed, PluginHost, Source};
 use crate::plugins::manifest::{Auth, Route};
 use crate::plugins::registry::{Registry, RegistryListing, RegistryPlugin};

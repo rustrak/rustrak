@@ -4,7 +4,7 @@ use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::rbac::{self, Action, Resource};
 use crate::models::token::generate_token;
-use crate::models::{grants_of, AuthToken, CreateAuthToken, Permission, PluginGrant};
+use crate::models::{AuthToken, CreateAuthToken, Permission, PluginGrant, grants_of};
 
 pub struct AuthTokenService;
 

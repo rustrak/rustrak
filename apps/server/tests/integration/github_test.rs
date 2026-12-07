@@ -2,15 +2,15 @@
 //! loopback inside the test and records every call Rustrak makes to it.
 
 use crate::common::TestDb;
-use actix_web::{test, web, App, HttpRequest, HttpResponse, HttpServer};
+use actix_web::{App, HttpRequest, HttpResponse, HttpServer, test, web};
 use chrono::Utc;
 use rustrak::config::{Config, DashboardConfig};
-use rustrak::models::github::{CodeMapping, GitHubApp};
 use rustrak::models::CreateProject;
+use rustrak::models::github::{CodeMapping, GitHubApp};
 use rustrak::services::github::GitHubService;
 use rustrak::services::grouping::DenormalizedFields;
 use rustrak::services::{AuthTokenService, IssueService, ProjectService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -549,10 +549,12 @@ async fn disconnecting_forgets_the_app_and_project_repositories() {
         .to_request();
     assert_eq!(test::call_service(&app, req).await.status(), 204);
     assert!(GitHubService::app(&db.pool).await.unwrap().is_none());
-    assert!(GitHubService::project_repository(&db.pool, project.id)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        GitHubService::project_repository(&db.pool, project.id)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[actix_web::test]
@@ -1018,10 +1020,12 @@ async fn an_issue_assigned_to_something_other_than_a_person_leaves_github_alone(
         .await
         .unwrap();
 
-    assert!(!github
-        .calls()
-        .iter()
-        .any(|c| c.method == "PATCH" && c.body.get("assignees").is_some()));
+    assert!(
+        !github
+            .calls()
+            .iter()
+            .any(|c| c.method == "PATCH" && c.body.get("assignees").is_some())
+    );
 }
 
 #[actix_web::test]
@@ -1318,14 +1322,18 @@ async fn a_pull_request_cannot_be_linked() {
         .set_json(json!({ "reference": "#14" }))
         .to_request();
     assert_eq!(test::call_service(&app, req).await.status(), 400);
-    assert!(GitHubService::links(&db.pool, issue.id)
-        .await
-        .unwrap()
-        .is_empty());
-    assert!(!github
-        .calls()
-        .iter()
-        .any(|c| c.method == "POST" && c.path == "/repos/acme/web/issues/14/comments"));
+    assert!(
+        GitHubService::links(&db.pool, issue.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        !github
+            .calls()
+            .iter()
+            .any(|c| c.method == "POST" && c.path == "/repos/acme/web/issues/14/comments")
+    );
 }
 
 #[actix_web::test]
@@ -1380,10 +1388,12 @@ async fn linking_an_existing_issue_comments_back_and_refuses_duplicates() {
         .insert_header(crate::common::bearer(&token))
         .to_request();
     assert_eq!(test::call_service(&app, req).await.status(), 204);
-    assert!(GitHubService::links(&db.pool, issue.id)
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        GitHubService::links(&db.pool, issue.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[actix_web::test]
@@ -1487,10 +1497,12 @@ async fn one_unreachable_link_does_not_stop_the_others() {
 
     let result = rustrak::services::github::sync::mirror_status(db.pool.clone(), issue.id).await;
     assert!(result.is_ok(), "{result:?}");
-    assert!(github
-        .calls()
-        .iter()
-        .any(|c| c.method == "PATCH" && c.path == "/repos/acme/web/issues/12"));
+    assert!(
+        github
+            .calls()
+            .iter()
+            .any(|c| c.method == "PATCH" && c.path == "/repos/acme/web/issues/12")
+    );
 }
 
 #[actix_web::test]
@@ -1523,10 +1535,12 @@ async fn resolving_commenting_and_assigning_mirror_onto_linked_issues() {
     let call = github
         .wait_for("POST", "/repos/acme/web/issues/12/comments")
         .await;
-    assert!(call.body["body"]
-        .as_str()
-        .unwrap()
-        .contains("Deployed the fix"));
+    assert!(
+        call.body["body"]
+            .as_str()
+            .unwrap()
+            .contains("Deployed the fix")
+    );
 
     let user = rustrak::services::UsersService::create_user_with_password_hash(
         &db.pool,
@@ -1672,10 +1686,12 @@ async fn bulk_resolving_closes_linked_issues_of_this_project_only() {
     let call = github.wait_for("PATCH", "/repos/acme/web/issues/12").await;
     assert_eq!(call.body["state"], "closed");
     actix_web::rt::time::sleep(Duration::from_millis(200)).await;
-    assert!(!github
-        .calls()
-        .iter()
-        .any(|c| c.path == "/repos/acme/api/issues/5"));
+    assert!(
+        !github
+            .calls()
+            .iter()
+            .any(|c| c.path == "/repos/acme/api/issues/5")
+    );
 }
 
 fn webhook(event: &str, payload: &Value, secret: &str) -> test::TestRequest {
@@ -1732,12 +1748,14 @@ async fn closing_and_reopening_on_github_follows_through() {
         GitHubService::links(&db.pool, issue.id).await.unwrap()[0].state,
         "closed"
     );
-    assert!(GitHubService::app(&db.pool)
-        .await
-        .unwrap()
-        .unwrap()
-        .last_webhook_at
-        .is_some());
+    assert!(
+        GitHubService::app(&db.pool)
+            .await
+            .unwrap()
+            .unwrap()
+            .last_webhook_at
+            .is_some()
+    );
 
     let req = webhook("issues", &github_issue_event("reopened", "ana"), "whs").to_request();
     test::call_service(&app, req).await;
@@ -1774,10 +1792,12 @@ async fn closing_one_linked_github_issue_closes_the_others() {
     let call = github.wait_for("PATCH", "/repos/acme/web/issues/13").await;
     assert_eq!(call.body["state"], "closed");
     // The one GitHub closed itself needs no telling.
-    assert!(!github
-        .calls()
-        .iter()
-        .any(|c| c.method == "PATCH" && c.path == "/repos/acme/web/issues/12"));
+    assert!(
+        !github
+            .calls()
+            .iter()
+            .any(|c| c.method == "PATCH" && c.path == "/repos/acme/web/issues/12")
+    );
 }
 
 #[actix_web::test]
@@ -1921,10 +1941,12 @@ async fn assigning_one_linked_github_issue_assigns_the_others() {
     let call = github.wait_for("PATCH", "/repos/acme/web/issues/13").await;
     assert_eq!(call.body["assignees"], json!(["octocat"]));
     // The one assigned on GitHub keeps all of its assignees.
-    assert!(!github
-        .calls()
-        .iter()
-        .any(|c| c.method == "PATCH" && c.path == "/repos/acme/web/issues/12"));
+    assert!(
+        !github
+            .calls()
+            .iter()
+            .any(|c| c.method == "PATCH" && c.path == "/repos/acme/web/issues/12")
+    );
 }
 
 #[actix_web::test]
@@ -1969,10 +1991,12 @@ async fn an_assignment_leaves_its_own_github_issue_alone_however_the_link_spells
     let stored = IssueService::get_by_id(&db.pool, issue.id).await.unwrap();
     assert_eq!(stored.assigned_to, Some(user.id));
     actix_web::rt::time::sleep(Duration::from_millis(300)).await;
-    assert!(!github
-        .calls()
-        .iter()
-        .any(|c| c.method == "PATCH" && c.path.ends_with("/issues/12")));
+    assert!(
+        !github
+            .calls()
+            .iter()
+            .any(|c| c.method == "PATCH" && c.path.ends_with("/issues/12"))
+    );
 }
 
 #[actix_web::test]
@@ -2148,10 +2172,12 @@ async fn a_push_with_fixes_resolves_the_issue_and_keeps_the_commit() {
         .await
         .unwrap();
     let req = webhook("push", &failing, "whs").to_request();
-    assert!(test::call_service(&app, req)
-        .await
-        .status()
-        .is_server_error());
+    assert!(
+        test::call_service(&app, req)
+            .await
+            .status()
+            .is_server_error()
+    );
     sqlx::query("ALTER TABLE issue_activity_gone RENAME TO issue_activity")
         .execute(&db.pool)
         .await
@@ -2178,10 +2204,12 @@ async fn uninstalling_the_app_on_github_removes_the_installation() {
 
     let payload = json!({ "action": "deleted", "installation": { "id": 99, "account": { "login": "acme" } } });
     test::call_service(&app, webhook("installation", &payload, "whs").to_request()).await;
-    assert!(GitHubService::installations(&db.pool)
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        GitHubService::installations(&db.pool)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// Digests one `TypeError` event, always the same group, in `environment`.

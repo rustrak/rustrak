@@ -6,7 +6,7 @@
 //! update the project; on the workspace, by an owner. The same holds for the
 //! shared default.
 
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use serde::Deserialize;
 
 use crate::auth::ApiActor;

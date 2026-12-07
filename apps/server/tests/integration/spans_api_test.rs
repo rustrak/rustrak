@@ -3,14 +3,14 @@
 //! Tests GET /api/projects/{id}/spans and GET /api/projects/{id}/spans/{id}
 //! with a real database.
 
-use crate::common::create_test_token;
 use crate::common::TestDb;
+use crate::common::create_test_token;
 use actix_web::test;
 use chrono::Utc;
 use rustrak::digest::processors::{ProcessorCtx, SpanProcessor, SpanV2Processor};
 use rustrak::models::CreateProject;
 use rustrak::services::ProjectService;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 async fn store_sample_spans(pool: &rustrak::db::DbPool, project_id: i32) {

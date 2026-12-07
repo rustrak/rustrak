@@ -6,7 +6,7 @@ use rustrak::db::DbPool;
 use rustrak::models::rbac::{Action, Resource};
 use rustrak::models::{CreateAuthToken, CreateProject, CreateUserRequest, Permission, UserRole};
 use rustrak::services::{AuthTokenService, ProjectService, RoleService, UsersService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 macro_rules! call {
     ($app:expr, $method:ident, $uri:expr, $token:expr) => {
@@ -182,11 +182,12 @@ async fn roles_are_managed_with_the_roles_permission_and_never_beyond_your_own()
 
     let (status, body) = call!(app, get, "/api/roles", editor_of_roles.token);
     assert_eq!(status, 200);
-    assert!(body
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|r| r["name"] == "Readers"));
+    assert!(
+        body.as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["name"] == "Readers")
+    );
 
     let (status, _) = call!(
         app,
@@ -1035,12 +1036,18 @@ async fn the_ingest_key_needs_client_keys_read() {
         Some(p),
     )
     .await;
+    // The key in a forward DSN lets anyone send to that Sentry.
+    sqlx::query("UPDATE projects SET forward_dsn = 'https://k@sentry.example.com/1' WHERE id = $1")
+        .bind(p)
+        .execute(&db.pool)
+        .await
+        .unwrap();
     let app = crate::common::app(&db.pool).await;
 
     let (status, body) = call!(app, get, format!("/api/projects/{p}"), logs.token);
     assert_eq!(status, 200, "{body}");
     assert!(
-        body["sentry_key"].is_null() && body["dsn"].is_null(),
+        body["sentry_key"].is_null() && body["dsn"].is_null() && body["forward_dsn"].is_null(),
         "{body}"
     );
     let (_, body) = call!(app, get, "/api/projects", logs.token);
@@ -1052,11 +1059,52 @@ async fn the_ingest_key_needs_client_keys_read() {
 
     let (_, body) = call!(app, get, format!("/api/projects/{p}"), keys.token);
     assert!(
-        body["sentry_key"].is_string() && body["dsn"].is_string(),
+        body["sentry_key"].is_string()
+            && body["dsn"].is_string()
+            && body["forward_dsn"].is_string(),
         "{body}"
     );
     let (_, body) = call!(app, get, "/api/projects", keys.token);
     assert!(body["items"][0]["dsn"].is_string(), "{body}");
+}
+
+/// Where a project's events are forwarded is set by whoever may see its keys:
+/// a DSN chosen without them would send every event somewhere unseen.
+#[actix_web::test]
+async fn forwarding_settings_need_client_keys_read() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    let editor = holder(
+        &db.pool,
+        "editor@x.com",
+        &[(Resource::Project, Action::Update)],
+        Some(p),
+    )
+    .await;
+    let keys = holder(
+        &db.pool,
+        "keys@x.com",
+        &[
+            (Resource::Project, Action::Update),
+            (Resource::ClientKeys, Action::Read),
+        ],
+        Some(p),
+    )
+    .await;
+    let app = crate::common::app(&db.pool).await;
+    let uri = format!("/api/projects/{p}");
+
+    for change in [
+        json!({ "forward_dsn": "https://k@sentry.example.com/1" }),
+        json!({ "forward_enabled": false }),
+    ] {
+        let (status, body) = call!(app, patch, uri, editor.token, change.clone());
+        assert_eq!(status, 403, "{change}: {body}");
+        let (status, body) = call!(app, patch, uri, keys.token, change.clone());
+        assert_eq!(status, 200, "{change}: {body}");
+    }
+    let (status, body) = call!(app, patch, uri, editor.token, json!({ "name": "Renamed" }));
+    assert_eq!(status, 200, "{body}");
 }
 
 #[actix_web::test]
@@ -1209,6 +1257,33 @@ async fn project_stats_need_issues_read() {
     assert!(body["items"][0].get("stats").is_none(), "{body}");
     let (_, body) = call!(app, get, uri, issues.token);
     assert!(body["items"][0]["stats"].is_object(), "{body}");
+}
+
+#[actix_web::test]
+async fn project_activity_filter_needs_issues_read() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    let members = holder(
+        &db.pool,
+        "m@x.com",
+        &[(Resource::ProjectMembers, Action::Read)],
+        Some(p),
+    )
+    .await;
+    let issues = holder(
+        &db.pool,
+        "i@x.com",
+        &[(Resource::Issues, Action::Read)],
+        Some(p),
+    )
+    .await;
+    let app = crate::common::app(&db.pool).await;
+    let uri = "/api/projects?activity=inactive";
+
+    let (_, body) = call!(app, get, uri, members.token);
+    assert_eq!(body["total_count"], 0, "{body}");
+    let (_, body) = call!(app, get, uri, issues.token);
+    assert_eq!(body["total_count"], 1, "{body}");
 }
 
 #[actix_web::test]
@@ -1580,11 +1655,13 @@ async fn a_role_with_an_unsupported_pair_is_refused_not_trimmed() {
     );
     assert_unsupported_pair(status, &body);
     let (_, roles) = call!(app, get, "/api/roles", owner.token);
-    assert!(!roles
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|r| r["name"] == "probe"));
+    assert!(
+        !roles
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["name"] == "probe")
+    );
 }
 
 #[actix_web::test]

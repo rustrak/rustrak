@@ -14,11 +14,10 @@ import {
 } from '@/features/transaction/ui/components/query-detail';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import {
-  DEFAULT_PERIOD,
+  lastPeriod,
   PERFORMANCE_PERIODS,
   type PerformancePeriod,
   performancePeriod,
-  periodParam,
 } from '@/shared/lib/period';
 import { searchString } from '@/shared/lib/search-params';
 import {
@@ -37,7 +36,7 @@ interface QuerySearch {
 
 function queryRead(projectId: number, group: string, search: QuerySearch) {
   return transactionQueries.query(projectId, group, {
-    period: search.period ?? DEFAULT_PERIOD,
+    period: search.period ?? lastPeriod.read(performancePeriod),
     environment: search.environment,
   });
 }
@@ -71,7 +70,7 @@ function QueryPage() {
   const { id: projectId, group } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(performancePeriod);
   usePageTrail([{ label: t('title') }]);
   const query = useQuery(queryRead(projectId, group, search));
 
@@ -87,7 +86,7 @@ function QueryPage() {
           period={period}
           onChange={(next) =>
             navigate({
-              search: (prev) => ({ ...prev, period: periodParam(next) }),
+              search: (prev) => ({ ...prev, period: next }),
               replace: true,
             })
           }

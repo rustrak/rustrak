@@ -1,10 +1,10 @@
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::ApiActor;
 use crate::error::{AppError, AppResult, FieldErrorCode};
-use crate::models::schedule::{parse_timezone, Schedule};
+use crate::models::schedule::{Schedule, parse_timezone};
 
 #[cfg(feature = "openapi")]
 use utoipa::OpenApi;

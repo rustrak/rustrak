@@ -5,8 +5,8 @@
 //! @sentry/node 10.65 + Vercel AI SDK `generateText()` + tool call (via a
 //! local echo server acting as the DSN target).
 
-use crate::common::create_ingest_project;
 use crate::common::TestDb;
+use crate::common::create_ingest_project;
 use actix_web::test;
 use rustrak::config::Config;
 use serde_json::json;

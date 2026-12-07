@@ -2,6 +2,8 @@ import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
 import { composite, parseColor } from '../src/styles/color.ts';
 import { dark, resolve } from '../src/styles/token-values.ts';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * A dark-theme colour token as the hex Storybook's manager takes. A
@@ -45,13 +47,13 @@ const tokensScript = `<script>window.RUSTRAK_TOKENS = ${JSON.stringify(managerTo
 const config: StorybookConfig = {
   stories: ['../src/**/*.mdx', '../src/**/*.stories.tsx'],
   addons: [
-    '@storybook/addon-docs',
-    '@storybook/addon-a11y',
-    '@storybook/addon-themes',
-    '@storybook/addon-vitest',
+    getAbsolutePath('@storybook/addon-docs'),
+    getAbsolutePath('@storybook/addon-a11y'),
+    getAbsolutePath('@storybook/addon-themes'),
+    getAbsolutePath('@storybook/addon-vitest'),
   ],
   framework: {
-    name: '@storybook/react-vite',
+    name: getAbsolutePath('@storybook/react-vite'),
     options: {},
   },
   // Where the manager's brand mark is served from. It is a file rather than a
@@ -95,6 +97,15 @@ const config: StorybookConfig = {
       exclude: ['**/*.stories.tsx', '.storybook/**'],
     },
   },
+  storySorts: [{ order: ['Overview', 'Foundations', ['Colour', 'Typography', 'Space', 'Motion', 'Icons', 'Accessibility'], 'Components', 'Charts', 'Shell'] }],
 };
 
 export default config;
+
+/**
+ * This function is used to resolve the absolute path of a package.
+ * It is needed in projects that are set up within a monorepo.
+ */
+function getAbsolutePath(value: string): any {
+  return dirname(fileURLToPath(import.meta.resolve(`${value}/package.json`)));
+}

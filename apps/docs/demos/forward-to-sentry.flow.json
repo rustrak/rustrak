@@ -1,0 +1,40 @@
+{
+  "title": "Forward to Sentry",
+  "url": "http://localhost:8090/projects/1/settings/client-keys",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "for": { "role": "textbox", "name": "Sentry DSN" } },
+    {
+      "action": "scroll",
+      "target": { "role": "heading", "name": "Forward to Sentry" }
+    },
+    {
+      "action": "click",
+      "target": { "role": "textbox", "name": "Sentry DSN" },
+      "tooltip": "Paste the DSN of the Sentry project that gets your events today"
+    },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "Sentry DSN" },
+      "value": "https://8d2c41f0@sentry.linden.example/2"
+    },
+    {
+      "action": "press",
+      "key": "Enter",
+      "target": { "role": "textbox", "name": "Sentry DSN" }
+    },
+    {
+      "action": "wait",
+      "for": { "text": "Events will also be sent to Sentry" }
+    },
+    {
+      "action": "click",
+      "target": { "role": "switch", "name": "Forward events" },
+      "tooltip": "Forwarding is on. This switch pauses it and keeps the DSN"
+    },
+    {
+      "action": "wait",
+      "for": { "text": "Forwarding to Sentry is off. The DSN is kept." }
+    }
+  ]
+}

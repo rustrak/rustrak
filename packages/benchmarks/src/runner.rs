@@ -9,8 +9,8 @@ use futures::stream::{self, StreamExt};
 use hdrhistogram::Histogram;
 use indicatif::{ProgressBar, ProgressStyle};
 use reqwest::Client;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use thiserror::Error;
 use tokio::sync::Mutex;
@@ -315,8 +315,8 @@ impl BenchmarkRunner {
                     interval.tick().await;
 
                     let envelope = {
-                        let mut gen = generator.lock().await;
-                        gen.generate_compressed_payload(None)
+                        let mut r#gen = generator.lock().await;
+                        r#gen.generate_compressed_payload(None)
                     };
 
                     let req_start = Instant::now();
@@ -411,8 +411,8 @@ impl BenchmarkRunner {
                 .map(|_| {
                     let generator = generator.clone();
                     async move {
-                        let mut gen = generator.lock().await;
-                        gen.generate_compressed_payload(None)
+                        let mut r#gen = generator.lock().await;
+                        r#gen.generate_compressed_payload(None)
                     }
                 })
                 .collect();
@@ -490,8 +490,8 @@ impl BenchmarkRunner {
 
         while start.elapsed() < duration {
             let envelope = {
-                let mut gen = generator.lock().await;
-                gen.generate_compressed_payload(None)
+                let mut r#gen = generator.lock().await;
+                r#gen.generate_compressed_payload(None)
             };
 
             let result = self.send_request(envelope).await;
@@ -578,8 +578,8 @@ impl BenchmarkRunner {
                         interval.tick().await;
 
                         let envelope = {
-                            let mut gen = generator.lock().await;
-                            gen.generate_compressed_payload(None)
+                            let mut r#gen = generator.lock().await;
+                            r#gen.generate_compressed_payload(None)
                         };
 
                         let req_start = Instant::now();
@@ -698,8 +698,8 @@ impl BenchmarkRunner {
 
                 async move {
                     let (kind, envelope) = {
-                        let mut gen = generator.lock().await;
-                        gen.generate_compressed_payload_kinded(None)
+                        let mut r#gen = generator.lock().await;
+                        r#gen.generate_compressed_payload_kinded(None)
                     };
 
                     let req_start = Instant::now();
@@ -1305,8 +1305,8 @@ impl BenchmarkRunner {
         }
 
         {
-            let mut gen = generator.lock().await;
-            self.warmup(&mut gen).await;
+            let mut r#gen = generator.lock().await;
+            self.warmup(&mut r#gen).await;
         }
 
         let server_metrics = self

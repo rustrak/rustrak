@@ -3,16 +3,16 @@
 //! has one, and reads back exactly as a row in the old format does.
 
 use crate::common::{
-    create_test_project, create_test_token, make_legacy, stored_payload as stored, TestDb,
+    TestDb, create_test_project, create_test_token, make_legacy, stored_payload as stored,
 };
 use actix_web::test;
 use chrono::{DateTime, Utc};
-use rustrak::db::payload::{self, Column};
 use rustrak::db::DbPool;
+use rustrak::db::payload::{self, Column};
 use rustrak::services::event::{EventLink, EventRow};
 use rustrak::services::grouping::DenormalizedFields;
 use rustrak::services::{EventService, IssueService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 const BROWSERS: [&str; 3] = ["Chrome", "Firefox", "Safari"];

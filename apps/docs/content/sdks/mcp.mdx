@@ -1,10 +1,10 @@
 ---
-description: "Rustrak's built-in MCP server lets Claude, Cursor, VS Code and other AI assistants read and triage your errors with 79 tools. Nothing to install."
+description: "Rustrak's built-in MCP server lets Claude, Cursor, VS Code and other AI assistants read and triage your errors with 94 tools. Nothing to install."
 ---
 
 # MCP server
 
-Rustrak has a built-in [Model Context Protocol](https://modelcontextprotocol.io) server. Turn it on and Claude, Cursor, VS Code or any other MCP client can read and triage your errors with 79 tools. There is nothing to install: the client connects to your Rustrak instance at `/mcp`.
+Rustrak has a built-in [Model Context Protocol](https://modelcontextprotocol.io) server. Turn it on and Claude, Cursor, VS Code or any other MCP client can read and triage your errors with 94 tools. There is nothing to install: the client connects to your Rustrak instance at `/mcp`.
 
 ```
 ┌─────────────────────┐   Streamable HTTP    ┌─────────────────────┐
@@ -142,7 +142,7 @@ claude mcp add --transport http rustrak https://your-rustrak.example.com/mcp \
 | `get_event` | One event with its full Sentry payload and stack trace |
 | `get_attachment` | A file sent with an event, such as a feedback's screenshot: images come back as images |
 
-### Performance, logs and AI agents
+### Performance, logs, metrics and AI agents
 
 | Tool | Description |
 |---|---|
@@ -151,6 +151,10 @@ claude mcp add --transport http rustrak https://your-rustrak.example.com/mcp \
 | `get_transaction_spans` | Spans of a transaction in waterfall order |
 | `list_spans` | Spans of a project, filterable by op, status, trace or AI operation |
 | `list_logs` | Logs, filterable by level or trace |
+| `list_metrics` / `get_metrics_overview` | Application metrics a project sends, and their samples over time against the window before |
+| `get_metric_timeseries` / `get_metric_aggregates` | One metric's aggregates over time, or over the whole window, split by an attribute |
+| `list_metric_samples` | One metric's samples, sorted by time or value, each with its trace |
+| `get_trace_summary` | How many errors, logs, spans and metrics a trace holds |
 | `get_agent_runs` / `get_agent_duration` | AI agent run counts and durations over time |
 | `get_agent_models_by_calls` / `get_agent_models_by_tokens` / `get_agent_tools` | Top models and tools |
 | `list_agent_traces` | AI agent traces with duration, tokens and tool calls |
@@ -190,6 +194,7 @@ Each tool needs the permission that its description names, such as `storage:read
 | `list_team_members` / `update_member_role` | Users and their global role |
 | `remove_team_member` | ⚠️ Remove a user from the instance |
 | `create_invitation` / `list_invitations` | Invite by email |
+| `create_team_member` | Create the account of someone who signs in through [SSO](/configuration/sso#accounts-created-ahead-of-the-first-sign-in), before their first sign-in |
 | `revoke_invitation` | ⚠️ Revoke a pending invitation |
 | `list_project_members` / `set_project_member` | A project's members and their roles |
 | `remove_project_member` | ⚠️ Remove a user from a project |

@@ -4,7 +4,7 @@
 use super::load::{self, Target, Template};
 use super::procfs::{self, Sample};
 use super::{LabArgs, Variant};
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use hdrhistogram::Histogram;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};

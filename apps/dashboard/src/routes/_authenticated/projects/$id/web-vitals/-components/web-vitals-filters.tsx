@@ -2,7 +2,11 @@ import { NavigationIcon, SegmentedControl, SegmentedItem } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
 import { projectQueries } from '@/features/project/api/queries';
 import { useTranslations } from '@/shared/i18n/use-translations';
-import { DEFAULT_PERIOD, PERFORMANCE_PERIODS } from '@/shared/lib/period';
+import {
+  lastPeriod,
+  PERFORMANCE_PERIODS,
+  performancePeriod,
+} from '@/shared/lib/period';
 import { scopeActions } from '@/shared/lib/scope-actions';
 import {
   EnvironmentSegment,
@@ -91,7 +95,7 @@ export function WebVitalsFilters({
       />
       <PeriodSegment
         choices={PERFORMANCE_PERIODS}
-        period={scope.period ?? DEFAULT_PERIOD}
+        period={scope.period ?? lastPeriod.read(performancePeriod)}
         onChange={(value) => onChange({ period: value })}
       />
     </ScopeBar>

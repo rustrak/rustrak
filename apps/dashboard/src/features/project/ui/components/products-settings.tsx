@@ -12,6 +12,7 @@ import {
   IssuesIcon,
   interactiveTransition,
   LogsIcon,
+  MetricsIcon,
   PerformanceIcon,
   ReleasesIcon,
   SettingSection,
@@ -36,6 +37,7 @@ const ICONS: Record<Product, IconComponent> = {
   releases: ReleasesIcon,
   performance: PerformanceIcon,
   logs: LogsIcon,
+  metrics: MetricsIcon,
   crons: CronsIcon,
   agents: AgentsIcon,
 };

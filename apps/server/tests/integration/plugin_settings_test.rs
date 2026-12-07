@@ -8,7 +8,7 @@ use rustrak::models::UserRole;
 use rustrak::plugins::host::Source;
 use serde_json::json;
 
-use crate::common::{self, plugins::hello_rtp, TestDb};
+use crate::common::{self, TestDb, plugins::hello_rtp};
 
 #[actix_web::test]
 async fn an_owner_configures_a_plugin_and_the_plugin_reads_it() {
@@ -194,14 +194,16 @@ async fn a_plugin_missing_a_required_setting_answers_503_until_it_is_set() {
         .install(&db.pool, rtp, Source::Upload)
         .await
         .unwrap();
-    assert!(state
-        .plugins
-        .get("hello")
-        .unwrap()
-        .manifest
-        .settings
-        .iter()
-        .any(|s| s.required));
+    assert!(
+        state
+            .plugins
+            .get("hello")
+            .unwrap()
+            .manifest
+            .settings
+            .iter()
+            .any(|s| s.required)
+    );
     let app = common::app_with(&state).await;
     let owner = common::create_test_token(&db.pool).await;
     let (web, _) = common::create_ingest_project(&db.pool, "web").await;

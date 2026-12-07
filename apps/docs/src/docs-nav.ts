@@ -37,6 +37,7 @@ export const TABS: NavTab[] = [
           item('getting-started/overview', 'Overview'),
           item('getting-started/installation', 'Installation'),
           item('getting-started/quickstart', 'Quickstart'),
+          item('getting-started/forward-to-sentry', 'Forward to Sentry'),
         ],
       },
       {
@@ -53,8 +54,10 @@ export const TABS: NavTab[] = [
         title: 'Monitor',
         items: [
           item('usage/performance', 'Performance'),
+          item('usage/n-plus-one-queries', 'N+1 queries'),
           item('usage/web-vitals', 'Web Vitals'),
           item('usage/logs', 'Logs'),
+          item('usage/metrics', 'Metrics'),
           item('usage/crons', 'Crons'),
           item('usage/uptime', 'Uptime'),
           item('usage/agents', 'AI agents'),
@@ -73,6 +76,7 @@ export const TABS: NavTab[] = [
         title: 'Organization',
         items: [
           item('usage/team', 'Team & access'),
+          item('usage/two-factor', 'Two-factor authentication'),
           item('usage/roles', 'Roles & permissions'),
           item('usage/tokens', 'API tokens'),
           item('usage/storage', 'Storage'),

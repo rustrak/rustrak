@@ -1,4 +1,4 @@
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 
 use crate::auth::ApiActor;
 use crate::config::Config;
@@ -9,7 +9,9 @@ use crate::models::{CreateProject, ProjectResponse, UpdateProject};
 use crate::pagination::{OffsetPaginatedResponse, ProjectSort, SortOrder};
 use crate::routes::period::parse_period_hours;
 use crate::services::stats::StatsService;
-use crate::services::{CleanupJob, ProjectDeletions, ProjectService, RoleService};
+use crate::services::{
+    CleanupJob, ProjectActivity, ProjectDeletions, ProjectFilters, ProjectService, RoleService,
+};
 
 #[cfg(feature = "openapi")]
 use utoipa::OpenApi;
@@ -22,6 +24,7 @@ fn keys_if_held(actor: &ApiActor, mut response: ProjectResponse) -> ProjectRespo
     {
         response.sentry_key = None;
         response.dsn = None;
+        response.forward_dsn = None;
     }
     response
 }
@@ -61,6 +64,17 @@ pub struct ListProjectsQuery {
     /// way.
     #[serde(default)]
     pub stats_period: Option<String>,
+
+    /// Keeps the projects with (`active`) or without (`inactive`) an issue
+    /// seen inside `activity_period`
+    pub activity: Option<ProjectActivity>,
+
+    /// Window for `activity` (e.g. `24h`, `7d`, up to `90d`; default `24h`)
+    pub activity_period: Option<String>,
+
+    /// Keeps the projects on these platforms, comma-separated (e.g.
+    /// `python,javascript`)
+    pub platform: Option<String>,
 }
 
 #[cfg_attr(feature = "openapi", utoipa::path(
@@ -85,7 +99,13 @@ pub async fn list_projects(
     actor: ApiActor,
 ) -> AppResult<HttpResponse> {
     let per_page = crate::pagination::per_page(query.per_page)?;
-    let ids = match actor.visible_projects() {
+    // Activity is read from issues, so filtering on it needs issues:read.
+    let scope = if query.activity.is_some() {
+        actor.projects_where(Resource::Issues, Action::Read)
+    } else {
+        actor.visible_projects()
+    };
+    let ids = match scope {
         ProjectScope::All => None,
         ProjectScope::Only(ids) => Some(ids),
     };
@@ -94,7 +114,21 @@ pub async fn list_projects(
         ids.as_deref(),
         query.sort,
         query.order,
-        query.query.as_deref(),
+        &ProjectFilters {
+            query: query.query.as_deref(),
+            activity: query.activity.map(|activity| {
+                let hours = parse_period_hours(query.activity_period.as_deref()).unwrap_or(24);
+                (
+                    activity,
+                    chrono::Utc::now() - chrono::Duration::hours(hours),
+                )
+            }),
+            platforms: query
+                .platform
+                .as_deref()
+                .map(|list| list.split(',').filter(|p| !p.is_empty()).collect())
+                .unwrap_or_default(),
+        },
         query.page,
         per_page,
     )
@@ -225,6 +259,7 @@ pub async fn create_project(
         (status = 200, description = "Project updated", body = ProjectResponse),
         (status = 400, description = "Invalid value, such as a limit above the server's", body = crate::error::ErrorResponse),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forwarding settings without client-keys read", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
         (status = 409, description = "Conflict", body = crate::error::ErrorResponse),
     ),
@@ -240,6 +275,11 @@ pub async fn update_project(
 ) -> AppResult<HttpResponse> {
     let id = path.into_inner();
     actor.require(Resource::Project, Action::Update, Some(id))?;
+    // Where events are forwarded is set by whoever may see the keys: a DSN
+    // chosen without them would send every event somewhere unseen.
+    if body.forward_dsn.is_some() || body.forward_enabled.is_some() {
+        actor.require(Resource::ClientKeys, Action::Read, Some(id))?;
+    }
     // A project's limit can only tighten the operator's: one above it would
     // be stored and silently never apply.
     let limits = &config.rate_limit;

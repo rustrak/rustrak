@@ -2,7 +2,7 @@
 //! counters, the report shape and the PostHog adapter.
 
 use rustrak::config::TelemetryConfig;
-use rustrak::telemetry::{decide, Disabled};
+use rustrak::telemetry::{Disabled, decide};
 
 fn config(enabled: bool, do_not_track: bool) -> TelemetryConfig {
     TelemetryConfig {
@@ -52,9 +52,11 @@ fn a_binary_without_a_compiled_in_key_stays_quiet() {
 
 #[test]
 fn each_reason_names_itself_for_the_startup_log() {
-    assert!(Disabled::SwitchedOff
-        .to_string()
-        .contains("RUSTRAK_TELEMETRY"));
+    assert!(
+        Disabled::SwitchedOff
+            .to_string()
+            .contains("RUSTRAK_TELEMETRY")
+    );
     assert!(Disabled::DoNotTrack.to_string().contains("DO_NOT_TRACK"));
     assert!(Disabled::NoKeyCompiledIn.to_string().contains("key"));
 }
@@ -237,7 +239,7 @@ mod counters {
 }
 
 mod panics {
-    use rustrak::telemetry::{install_panic_hook, own_location, Counters};
+    use rustrak::telemetry::{Counters, install_panic_hook, own_location};
 
     /// The hook records where our code panicked and nothing about why: the
     /// message may carry a path, a query or a DSN.
@@ -272,7 +274,7 @@ mod panics {
 }
 
 mod resources {
-    use rustrak::telemetry::{probe, Sampler};
+    use rustrak::telemetry::{Sampler, probe};
 
     #[test]
     fn nothing_sampled_reads_as_absent() {

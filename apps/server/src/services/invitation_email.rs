@@ -7,22 +7,18 @@
 //! same single-use, expiring token the manual-share path hands back.
 
 use chrono::{DateTime, Utc};
-use lettre::message::{header::ContentType, MultiPart, SinglePart};
-use lettre::{AsyncTransport, Message};
+use lettre::Message;
+use lettre::message::{MultiPart, SinglePart, header::ContentType};
 use serde::Serialize;
 
 use crate::config::Config;
-use crate::config::{SmtpSettings, DEFAULT_FROM};
+use crate::config::{DEFAULT_FROM, SmtpSettings};
 use crate::db::DbPool;
 use crate::error::AppResult;
-use crate::models::{EmailConfig, Invitation, UserRole};
+use crate::models::{Invitation, UserRole};
 use crate::services::mail;
 
 const SUBJECT: &str = "You have been invited to Rustrak";
-
-/// How long a send may take. lettre's own timeout is per SMTP command, and
-/// the admin's request waits on this one.
-const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// GET /api/invitations/email-status answer.
 #[derive(Debug, Serialize)]
@@ -47,15 +43,12 @@ impl InvitationMailer {
     /// The mailer for this instance, or `None` when invitation emails cannot
     /// be sent.
     pub async fn resolve(pool: &DbPool, config: &Config) -> AppResult<Option<Self>> {
-        let mut smtp = config.smtp.clone();
-        if let Some(credentials) = first_enabled_email_integration(pool).await? {
-            smtp = smtp.overridden_by(&credentials);
-        }
-        // The operator's own destination is host and port together: an
-        // integration that only changes the port picks a new destination.
-        let from_integration = (&smtp.host, smtp.port) != (&config.smtp.host, config.smtp.port);
+        let Some(smtp) = mail::Smtp::resolve(pool, &config.smtp).await? else {
+            return Ok(None);
+        };
+        let from_integration = smtp.from_integration;
         Ok(
-            Self::new(smtp, config.public_dashboard_url()).map(|mailer| Self {
+            Self::new(smtp.settings, config.public_dashboard_url()).map(|mailer| Self {
                 from_integration,
                 ..mailer
             }),
@@ -105,42 +98,14 @@ impl InvitationMailer {
     /// Hands the invitation email to SMTP.
     pub async fn send(&self, invitation: &Invitation, inviter_email: &str) -> Result<(), String> {
         let message = self.message(invitation, inviter_email)?;
-        // Resolving an integration's host is part of the send, so one bound
-        // covers both.
-        let send = async {
-            let transport = mail::build_transport(
-                &self.host,
-                self.smtp.port,
-                self.smtp.tls,
-                self.smtp.username.as_ref(),
-                self.smtp.password.as_ref(),
-                self.from_integration,
-            )
-            .await?;
-            transport.send(message).await.map_err(|e| e.to_string())
-        };
-        tokio::time::timeout(SEND_TIMEOUT, send)
-            .await
-            .map_err(|_| "Timed out sending the invitation email".to_string())??;
-        Ok(())
+        mail::Smtp {
+            settings: self.smtp.clone(),
+            host: self.host.clone(),
+            from_integration: self.from_integration,
+        }
+        .send(message)
+        .await
     }
-}
-
-/// The credentials of the lowest-id enabled email integration. One whose
-/// credentials do not parse is skipped, as if it were not there.
-async fn first_enabled_email_integration(pool: &DbPool) -> AppResult<Option<EmailConfig>> {
-    let credentials: Option<serde_json::Value> = sqlx::query_scalar(
-        "SELECT credentials FROM alert_integrations
-         WHERE provider_type = 'email' AND is_enabled = TRUE
-         ORDER BY id LIMIT 1",
-    )
-    .fetch_optional(pool)
-    .await?;
-    Ok(credentials.and_then(|value| {
-        serde_json::from_value(value)
-            .inspect_err(|e| log::warn!("Ignoring an email integration for invitations: {e}"))
-            .ok()
-    }))
 }
 
 /// The role shown to the reader, with its article; anything unexpected
@@ -276,10 +241,12 @@ mod tests {
             Some("https://rustrak.example.com"),
         )
         .unwrap();
-        assert!(mailer
-            .send(&invitation(), "admin@example.com")
-            .await
-            .is_err());
+        assert!(
+            mailer
+                .send(&invitation(), "admin@example.com")
+                .await
+                .is_err()
+        );
     }
 
     #[test]

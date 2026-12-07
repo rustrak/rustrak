@@ -12,21 +12,21 @@ use std::future::Future;
 use std::sync::{Arc, LazyLock};
 
 use actix_web::body::MessageBody;
-use actix_web::{web, HttpRequest, HttpResponse, ResponseError};
+use actix_web::{HttpRequest, HttpResponse, ResponseError, web};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
 use rmcp::schemars::{self, JsonSchema};
-use rmcp::{tool_handler, ServerHandler};
+use rmcp::{ServerHandler, tool_handler};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::auth::ApiActor;
+use crate::auth::{ApiActor, OidcState};
 use crate::config::Config;
 use crate::db::DbPool;
 use crate::digest::processors::Processors;
 use crate::error::{AppError, AppResult, INTERNAL_ERROR_MESSAGE};
-use crate::services::sourcemap_store::SourceMapStore;
 use crate::services::CleanupJob;
+use crate::services::sourcemap_store::SourceMapStore;
 
 mod agents;
 mod alerts;
@@ -34,6 +34,7 @@ mod events;
 mod health;
 mod issues;
 mod logs;
+mod metrics;
 mod monitors;
 mod projects;
 mod schedules;
@@ -43,6 +44,7 @@ mod stats;
 mod storage;
 mod team;
 mod tokens;
+mod traces;
 mod transactions;
 mod uptime;
 
@@ -61,6 +63,7 @@ static TOOLS: LazyLock<ToolRouter<RustrakMcp>> = LazyLock::new(|| {
         + RustrakMcp::health_tools()
         + RustrakMcp::issue_tools()
         + RustrakMcp::log_tools()
+        + RustrakMcp::metric_tools()
         + RustrakMcp::monitor_tools()
         + RustrakMcp::project_tools()
         + RustrakMcp::schedule_tools()
@@ -70,6 +73,7 @@ static TOOLS: LazyLock<ToolRouter<RustrakMcp>> = LazyLock::new(|| {
         + RustrakMcp::storage_tools()
         + RustrakMcp::team_tools()
         + RustrakMcp::token_tools()
+        + RustrakMcp::trace_tools()
         + RustrakMcp::transaction_tools()
         + RustrakMcp::uptime_tools()
 });
@@ -84,6 +88,7 @@ pub struct RustrakMcp {
     sourcemap_store: web::Data<Arc<dyn SourceMapStore>>,
     plugins: web::Data<crate::plugins::host::PluginHost>,
     processors: web::Data<Processors>,
+    oidc: web::Data<OidcState>,
 }
 
 #[tool_handler(router = TOOLS.clone())]
@@ -140,7 +145,15 @@ impl RustrakMcp {
                 .app_data::<web::Data<Processors>>()
                 .cloned()
                 .ok_or_else(|| missing("Processors"))?,
+            oidc: req
+                .app_data::<web::Data<OidcState>>()
+                .cloned()
+                .ok_or_else(|| missing("SSO state"))?,
         })
+    }
+
+    fn oidc(&self) -> web::Data<OidcState> {
+        self.oidc.clone()
     }
 
     fn processors(&self) -> web::Data<Processors> {

@@ -3,12 +3,12 @@
 //! are, and the platform, release and environment of the transaction it
 //! came in.
 
-use crate::common::{create_test_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token};
 use actix_web::test;
 use chrono::Utc;
 use rustrak::db::DbPool;
 use rustrak::digest::processors::{ProcessorCtx, SpanProcessor, TransactionProcessor};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 const TRACE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";

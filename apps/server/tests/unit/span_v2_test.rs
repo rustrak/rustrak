@@ -818,8 +818,7 @@ mod level2 {
             .await
             .unwrap();
 
-        const QUERY: &str =
-            "SELECT exclusive_time_ms, platform, release, environment FROM spans WHERE project_id = $1";
+        const QUERY: &str = "SELECT exclusive_time_ms, platform, release, environment FROM spans WHERE project_id = $1";
         let row = sqlx::query(QUERY)
             .bind(project.id)
             .fetch_one(&db.pool)

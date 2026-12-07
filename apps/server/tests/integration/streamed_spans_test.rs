@@ -2,12 +2,12 @@
 //! a segment is what Performance shows as a transaction, and the segment's
 //! other spans are its waterfall, in whatever order the two arrive.
 
-use crate::common::{create_test_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token};
 use actix_web::test;
 use chrono::Utc;
 use rustrak::db::DbPool;
 use rustrak::digest::processors::{ProcessorCtx, SpanV2Processor};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 const TRACE: &str = "da245123602b428cb8f92a34062b63c3";

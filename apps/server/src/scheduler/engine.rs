@@ -7,6 +7,7 @@
 //! in-memory set is enough to keep a job from overlapping itself.
 
 use std::collections::HashSet;
+use std::mem::DropGuard;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
@@ -18,7 +19,7 @@ use tokio::task::JoinHandle;
 
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
-use crate::models::schedule::{truncate_to_minute, Schedule};
+use crate::models::schedule::{Schedule, truncate_to_minute};
 
 /// What to do when the server was down at a job's run time (Quartz's
 /// misfire instruction).
@@ -190,7 +191,12 @@ impl Scheduler {
         scheduled_for: DateTime<Utc>,
         now: DateTime<Utc>,
     ) -> JoinHandle<()> {
-        let running = Running(Arc::clone(&self.running), job.key());
+        // Takes the job out of the running set however its task ends: done,
+        // panicked or aborted.
+        let set = Arc::clone(&self.running);
+        let running = DropGuard::new(job.key(), move |key| {
+            lock(&set).remove(key);
+        });
         tokio::spawn(async move {
             let _running = running;
             let key = job.key();
@@ -349,16 +355,6 @@ async fn set_next_run(
         .execute(pool)
         .await?;
     Ok(())
-}
-
-/// Takes a job out of the running set however its task ends: done, panicked
-/// or aborted.
-struct Running(Arc<Mutex<HashSet<&'static str>>>, &'static str);
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        lock(&self.0).remove(self.1);
-    }
 }
 
 /// The set is plain data; a panic while it was held leaves nothing torn.

@@ -14,9 +14,9 @@
 //! (2458718b2c) and Symbolicator's `symbolicator-native` (799f5d9696).
 
 use rustrak::services::native::{
-    build_symcaches, is_native_event, native_image_ids, symbolicate_event, NativeFiles,
+    NativeFiles, build_symcaches, is_native_event, native_image_ids, symbolicate_event,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const DWARF: &[u8] = include_bytes!("../fixtures/crash_arm64.dwarf");
 const SOURCE_BUNDLE: &[u8] = include_bytes!("../fixtures/crash_arm64.src.zip");

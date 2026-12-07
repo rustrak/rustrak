@@ -1,10 +1,10 @@
 //! The tokens API: listing, minting from a session, deleting.
 
-use crate::common::{create_test_token, login, seed_user, TestDb};
+use crate::common::{TestDb, create_test_token, login, seed_user};
 use actix_web::test;
 use rustrak::models::{CreateAuthToken, UserRole};
 use rustrak::services::AuthTokenService;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[actix_web::test]
 async fn test_list_tokens_masks_token_values() {
@@ -62,9 +62,11 @@ async fn test_create_token_from_a_session() {
 
         let token = created["token"].as_str().unwrap().to_string();
         assert_eq!(token.len(), 40);
-        assert!(token
-            .chars()
-            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)));
+        assert!(
+            token
+                .chars()
+                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+        );
         assert!(created["id"].is_number());
         assert_eq!(created["description"], body["description"]);
         tokens.insert(token);

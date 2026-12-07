@@ -33,10 +33,10 @@ import type { ApiError } from '@/shared/api/query';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   apiPeriod,
-  DEFAULT_PERIOD,
+  lastPeriod,
   PERIOD_CHOICES,
   type PeriodChoice,
-  periodParam,
+  periodChoice,
 } from '@/shared/lib/period';
 import {
   searchOneOf,
@@ -67,7 +67,7 @@ interface LogsReadSearch {
  * name the same cache entries.
  */
 function logReads(projectId: number, search: LogsReadSearch) {
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(periodChoice);
   const filters = {
     query: search.q,
     level: search.level,
@@ -168,7 +168,7 @@ function LogsPage() {
   const navigate = Route.useNavigate();
   const isPending = search !== liveDeps;
   const { id: projectId } = Route.useParams();
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(periodChoice);
   const page = search.page ?? 1;
   const reads = logReads(projectId, search);
   const { data: project } = useSuspenseQuery(projectQueries.detail(projectId));
@@ -393,8 +393,8 @@ function LogsFilters({
           onChange={(environment) => narrow({ environment })}
         />
         <PeriodSegment
-          period={search.period ?? DEFAULT_PERIOD}
-          onChange={(next) => narrow({ period: periodParam(next) })}
+          period={search.period ?? lastPeriod.read(periodChoice)}
+          onChange={(next) => narrow({ period: next })}
         />
       </ScopeBar>
     </div>

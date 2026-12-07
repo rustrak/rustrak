@@ -63,9 +63,13 @@ const VALID_TEMPLATE: &str = r#"{"msgtype":"text","text":{"content":"{{ issue.ti
 fn test_custom_webhook_factory_returns_dispatcher() {
     // create_dispatcher must know the variant or this panics on None behavior
     let dispatcher = create_dispatcher(ProviderType::CustomWebhook, &Default::default());
-    assert!(dispatcher
-        .validate_config(&json!({"url": "https://example.com/hook", "template": VALID_TEMPLATE}))
-        .is_ok());
+    assert!(
+        dispatcher
+            .validate_config(
+                &json!({"url": "https://example.com/hook", "template": VALID_TEMPLATE})
+            )
+            .is_ok()
+    );
 }
 
 #[test]
@@ -199,7 +203,7 @@ fn test_email_validate_config_recipients_are_routing_concern() {
 /// An HTTP server on loopback that answers every request with a 500 carrying
 /// `internal-secret`, standing in for an internal service. Returns its address
 /// and a flag that turns true when anything connects to it.
-async fn internal_service() -> (
+pub(super) async fn internal_service() -> (
     std::net::SocketAddr,
     std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) {

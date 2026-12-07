@@ -8,7 +8,7 @@ use rustrak::models::UserRole;
 use rustrak::plugins::host::Source;
 use serde_json::json;
 
-use crate::common::{self, plugins::hello_rtp, TestDb};
+use crate::common::{self, TestDb, plugins::hello_rtp};
 
 #[actix_web::test]
 async fn a_role_grants_a_plugins_permission_like_rustraks_own() {

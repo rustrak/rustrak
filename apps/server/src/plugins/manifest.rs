@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use semver::{Version, VersionReq};
 use serde::{Deserialize, Serialize};
 
-pub use crate::models::rbac::{is_slug, Action, Scope};
+pub use crate::models::rbac::{Action, Scope, is_slug};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -103,7 +103,7 @@ fn is_host_pattern(pattern: &str) -> bool {
     if pattern == "*" {
         return true;
     }
-    let host = pattern.strip_prefix("*.").unwrap_or(pattern);
+    let host = pattern.trim_prefix("*.");
     !host.is_empty()
         && host.split('.').all(|label| {
             !label.is_empty() && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')

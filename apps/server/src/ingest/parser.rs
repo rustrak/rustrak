@@ -62,7 +62,7 @@ impl SizeLimit {
             "check_in" | "client_report" => single(100 * KIB),
             "log" if is_container(headers) => (CONTAINER, crate::protocol::MAX_LOG_SIZE),
             "log" => single(crate::protocol::MAX_LOG_SIZE),
-            "trace_metric" => (CONTAINER, MIB),
+            "trace_metric" => (CONTAINER, crate::protocol::MAX_TRACE_METRIC_SIZE),
             "span" if is_container(headers) => (CONTAINER, crate::protocol::MAX_SPAN_SIZE),
             "span" => single(crate::protocol::MAX_SPAN_SIZE),
             // Relay forwards a type it does not know without a size check.
@@ -529,6 +529,7 @@ mod tests {
                 EnvelopeItemKind::Event(p)
                 | EnvelopeItemKind::Transaction(p)
                 | EnvelopeItemKind::Log(p)
+                | EnvelopeItemKind::TraceMetric(p)
                 | EnvelopeItemKind::CheckIn(p)
                 | EnvelopeItemKind::Feedback(p)
                 | EnvelopeItemKind::UserReport(p)

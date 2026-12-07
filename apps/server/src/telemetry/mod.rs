@@ -16,9 +16,9 @@ pub mod volume;
 
 pub use counters::{Counters, Health, PluginHealth, PluginOutcome, Rejection, Shed};
 pub use identity::instance_id;
-pub use report::{ConfigFacts, Plugins, Report, Sink, SinkError, Volume, SCHEMA};
+pub use report::{ConfigFacts, Plugins, Report, SCHEMA, Sink, SinkError, Volume};
 pub use reporter::{Context, Reporter, Schedule};
-pub use resources::{probe, Rss, Sampler};
+pub use resources::{Rss, Sampler, probe};
 pub use volume::{alert_providers, github_connected};
 
 use crate::config::TelemetryConfig;
@@ -107,7 +107,7 @@ pub fn install_panic_hook(counters: &'static Counters) {
 /// other engine and for an in-memory database.
 pub fn sqlite_path_from_url(url: &str) -> Option<std::path::PathBuf> {
     let rest = url.strip_prefix("sqlite:")?;
-    let rest = rest.strip_prefix("//").unwrap_or(rest);
+    let rest = rest.trim_prefix("//");
     let path = rest.split('?').next().unwrap_or("");
     (!path.is_empty() && path != ":memory:").then(|| std::path::PathBuf::from(path))
 }

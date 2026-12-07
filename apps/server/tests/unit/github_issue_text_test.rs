@@ -67,7 +67,7 @@ fn the_body_fences_the_event_longer_than_any_backticks_in_it() {
 
 #[test]
 fn the_body_cuts_the_event_to_fit_github() {
-    use rustrak::services::github::{issue_body, MAX_BODY_CHARS};
+    use rustrak::services::github::{MAX_BODY_CHARS, issue_body};
     let footer = "f".repeat(10_000);
     let body = issue_body("Head", &"e".repeat(100_000), &footer);
     assert_eq!(body.chars().count(), MAX_BODY_CHARS);

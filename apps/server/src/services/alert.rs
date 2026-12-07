@@ -152,14 +152,11 @@ impl AlertService {
         .fetch_one(pool)
         .await
         .map_err(|e| {
-            if let sqlx::Error::Database(ref db_err) = e {
-                if db_err.is_unique_violation() {
-                    return AppError::Conflict(format!(
-                        "Integration '{}' already exists",
-                        input.name
-                    ))
+            if let sqlx::Error::Database(ref db_err) = e
+                && db_err.is_unique_violation()
+            {
+                return AppError::Conflict(format!("Integration '{}' already exists", input.name))
                     .with_field("name", FieldErrorCode::AlreadyExists);
-                }
             }
             AppError::Database(e)
         })?;
@@ -215,11 +212,11 @@ impl AlertService {
         .fetch_one(&mut *tx)
         .await
         .map_err(|e| {
-            if let sqlx::Error::Database(ref db_err) = e {
-                if db_err.is_unique_violation() {
-                    return AppError::Conflict("Integration name already exists".to_string())
-                        .with_field("name", FieldErrorCode::AlreadyExists);
-                }
+            if let sqlx::Error::Database(ref db_err) = e
+                && db_err.is_unique_violation()
+            {
+                return AppError::Conflict("Integration name already exists".to_string())
+                    .with_field("name", FieldErrorCode::AlreadyExists);
             }
             AppError::Database(e)
         })?;
@@ -373,13 +370,13 @@ impl AlertService {
             .execute(&mut *tx)
             .await
             .map_err(|e| {
-                if let sqlx::Error::Database(ref db_err) = e {
-                    if db_err.is_foreign_key_violation() {
-                        return AppError::NotFound(format!(
-                            "Integration {} not found",
-                            ch.integration_id
-                        ));
-                    }
+                if let sqlx::Error::Database(ref db_err) = e
+                    && db_err.is_foreign_key_violation()
+                {
+                    return AppError::NotFound(format!(
+                        "Integration {} not found",
+                        ch.integration_id
+                    ));
                 }
                 AppError::Database(e)
             })?;
@@ -454,14 +451,13 @@ impl AlertService {
                 .execute(&mut *tx)
                 .await
                 .map_err(|e| {
-                    if let sqlx::Error::Database(ref db_err) = e {
-                        if db_err.is_foreign_key_violation() {
+                    if let sqlx::Error::Database(ref db_err) = e
+                        && db_err.is_foreign_key_violation() {
                             return AppError::NotFound(format!(
                                 "Integration {} not found",
                                 ch.integration_id
                             ));
                         }
-                    }
                     AppError::Database(e)
                 })?;
             }
@@ -782,10 +778,8 @@ impl AlertService {
             .fetch_optional(&mut *tx)
             .await?;
 
-            if !cooldown_suppressed {
-                if let Some(history_id) = history_id {
-                    history_ids.push((history_id.0, rule_channel.clone()));
-                }
+            if !cooldown_suppressed && let Some(history_id) = history_id {
+                history_ids.push((history_id.0, rule_channel.clone()));
             }
         }
         tx.commit().await?;

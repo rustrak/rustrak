@@ -1,10 +1,10 @@
-use crate::db::dialect::{bucket, bucket_time, since_day, since_stored};
 use crate::db::DbPool;
+use crate::db::dialect::{bucket, bucket_time, since_day, since_stored};
 use crate::error::AppResult;
 use crate::models::session::{
-    crash_free_rate, ReleaseHealthRow, SessionSummary, SessionTimeseriesPoint,
+    ReleaseHealthRow, SessionSummary, SessionTimeseriesPoint, crash_free_rate,
 };
-use crate::services::scope::{scope_clause, Scope};
+use crate::services::scope::{Scope, scope_clause};
 
 /// `(release, environment, total, errored, crashed, abnormal, users, crashed_users)`.
 type HealthRow = (String, String, i64, i64, i64, i64, i64, i64);

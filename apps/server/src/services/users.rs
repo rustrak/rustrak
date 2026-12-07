@@ -214,24 +214,6 @@ impl UsersService {
         let raw_email = email.trim();
         let normalized_email = User::normalize_email(email);
 
-        // A provisioned account is OIDC-only: this password exists because the
-        // column is NOT NULL, and nothing ever learns it. Hash it here, off the
-        // Actix worker, instead of inside `create_user` below — Argon2 takes
-        // ~100ms and must not run once the transaction holds the `users` lock,
-        // where it would stall every other writer to that table (including
-        // last-login updates from users who are already provisioned).
-        let password_hash = if policy.auto_provision {
-            Some(
-                tokio::task::spawn_blocking(|| {
-                    User::hash_password(&uuid::Uuid::new_v4().to_string())
-                })
-                .await
-                .map_err(|e| AppError::Internal(format!("Password hashing task failed: {e}")))??,
-            )
-        } else {
-            None
-        };
-
         let mut tx = crate::db::begin_write(pool).await?;
 
         // SQLite's BEGIN IMMEDIATE already serializes this read-then-write
@@ -279,16 +261,42 @@ impl UsersService {
                     .bind(existing.id)
                     .fetch_one(&mut *tx)
                     .await?;
-            if !policy.link_existing_accounts || !email_verified || !owner_verified {
+            // An account created ahead for SSO has no password to protect,
+            // so a verified email links it whatever the operator says, but
+            // only once: its first identity is the one it was made for. This
+            // same identity, linked by a sign-in that raced this one, still
+            // gets in (the insert below finds it).
+            let created_ahead = email_verified
+                && !existing.has_password()
+                && !sqlx::query_scalar::<_, bool>(
+                    "SELECT EXISTS (SELECT 1 FROM oidc_identities \
+                     WHERE user_id = $1 AND NOT (issuer = $2 AND subject = $3))",
+                )
+                .bind(existing.id)
+                .bind(issuer)
+                .bind(subject)
+                .fetch_one(&mut *tx)
+                .await?;
+            // A linked account without a password belongs to that identity:
+            // another one claiming its email is never let in, and there is no
+            // password to confirm with.
+            if !created_ahead && !existing.has_password() {
+                return Err(AppError::Forbidden(
+                    "This account is linked to another SSO identity".to_string(),
+                ));
+            }
+            if !created_ahead
+                && (!policy.link_existing_accounts || !email_verified || !owner_verified)
+            {
                 return Ok(OidcOutcome::ConfirmWithPassword(existing));
             }
             existing
         } else {
-            let Some(password_hash) = password_hash else {
+            if !policy.auto_provision {
                 return Err(AppError::Forbidden(
                     "No Rustrak account is linked to this SSO identity".to_string(),
                 ));
-            };
+            }
             let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users")
                 .fetch_one(&mut *tx)
                 .await?;
@@ -305,13 +313,9 @@ impl UsersService {
                 ));
             }
             let role = mapped_role.unwrap_or(UserRole::Member);
-            let user = Self::create_user_with_password_hash(
-                &mut *tx,
-                &normalized_email,
-                &password_hash,
-                role,
-            )
-            .await?;
+            // SSO only: an empty hash matches no password (`User::has_password`).
+            let user =
+                Self::create_user_with_password_hash(&mut *tx, &normalized_email, "", role).await?;
             if !email_verified {
                 sqlx::query("UPDATE users SET email_verified = FALSE WHERE id = $1")
                     .bind(user.id)
@@ -424,6 +428,67 @@ impl UsersService {
             }
         }
 
+        Ok(user)
+    }
+
+    /// Create an account ahead of its first SSO sign-in: no password, so
+    /// SSO is its only way in. With `identity` (`(issuer, subject)`) it is
+    /// linked now and the provider's email claim is never consulted for it;
+    /// without, the first sign-in with its verified email links it.
+    pub async fn create_ahead(
+        pool: &DbPool,
+        email: &str,
+        role: UserRole,
+        identity: Option<(&str, &str)>,
+    ) -> AppResult<User> {
+        let email = User::normalize_email(email);
+        if !crate::protocol::is_valid_email(&email) {
+            return Err(AppError::Validation("Invalid email format".to_string())
+                .with_field("email", FieldErrorCode::Invalid));
+        }
+        let taken = || {
+            AppError::Conflict("A user with that email already exists".to_string())
+                .with_field("email", FieldErrorCode::AlreadyExists)
+        };
+        if Self::get_by_email(pool, &email).await?.is_some() {
+            return Err(taken());
+        }
+        if crate::services::InvitationService::pending_for_email(pool, &email)
+            .await?
+            .is_some()
+        {
+            return Err(AppError::Conflict(
+                "A pending invitation for that email already exists".to_string(),
+            )
+            .with_field("email", FieldErrorCode::AlreadyExists));
+        }
+
+        let mut tx = crate::db::begin_write(pool).await?;
+        let user = Self::create_user_with_password_hash(&mut *tx, &email, "", role)
+            .await
+            .map_err(|e| match e {
+                AppError::Validation(_) => taken(),
+                e => e,
+            })?;
+        if let Some((issuer, subject)) = identity {
+            sqlx::query(
+                "INSERT INTO oidc_identities (user_id, issuer, subject, email_at_link) VALUES ($1, $2, $3, $4)",
+            )
+            .bind(user.id)
+            .bind(issuer)
+            .bind(subject)
+            .bind(&email)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| match e {
+                sqlx::Error::Database(db) if db.is_unique_violation() => AppError::Conflict(
+                    "This SSO identity is already linked to another account".to_string(),
+                )
+                .with_field("sso_subject", FieldErrorCode::AlreadyExists),
+                e => e.into(),
+            })?;
+        }
+        tx.commit().await?;
         Ok(user)
     }
 

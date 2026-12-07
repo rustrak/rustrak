@@ -9,8 +9,8 @@ use chrono::Utc;
 use sha2::{Digest as _, Sha256};
 
 use crate::db::DbPool;
-use crate::digest::processors::event::PreparedEvent;
 use crate::digest::processors::ATTACHMENTS_KEY;
+use crate::digest::processors::event::PreparedEvent;
 use crate::digest::processors::{
     CommitMode, Digested, Prepared, ProcessorCtx, Processors, SpoolRef,
 };
@@ -18,8 +18,8 @@ use crate::error::{AppError, AppResult};
 use crate::ingest::envelope::Attachment;
 use crate::ingest::storage::list_pending_names;
 use crate::ingest::{
-    detach_payload_if_needed, store_event_with_metadata, EnvelopeItemKind, EnvelopeParser,
-    EventMetadata, MAX_ATTACHMENT_SIZE,
+    EnvelopeItemKind, EnvelopeParser, EventMetadata, MAX_ATTACHMENT_SIZE, detach_payload_if_needed,
+    store_event_with_metadata,
 };
 use crate::models::monitor::{CheckIn, MonitorFailure};
 use crate::models::{Product, Project};
@@ -33,6 +33,31 @@ fn validate_event_json(payload: &[u8]) -> AppResult<()> {
     serde_json::from_slice::<serde::de::IgnoredAny>(payload)
         .map_err(|e| AppError::Validation(format!("Invalid event JSON: {}", e)))?;
     Ok(())
+}
+
+/// The valid event `payload`, without the `occurrence` an SDK put in it:
+/// only the server's own N+1 detection writes one
+/// ([`crate::digest::performance`]), so an event sent to the DSN never
+/// becomes a performance issue. An event without one is read once.
+fn checked_event(payload: Bytes) -> AppResult<Bytes> {
+    #[derive(serde::Deserialize)]
+    struct Probe {
+        occurrence: Option<serde::de::IgnoredAny>,
+    }
+    // A probe that fails (a duplicated key, say) is not proof there is none.
+    if let Ok(Probe { occurrence: None }) = serde_json::from_slice(&payload) {
+        return Ok(payload);
+    }
+    validate_event_json(&payload)?;
+    Ok(
+        match serde_json::from_slice::<serde_json::Value>(&payload) {
+            Ok(serde_json::Value::Object(mut event)) => {
+                event.remove("occurrence");
+                serde_json::to_vec(&event).map_or(payload, Bytes::from)
+            }
+            _ => payload,
+        },
+    )
 }
 
 /// Relay parity for item payloads: a malformed item is dropped and its
@@ -93,8 +118,14 @@ pub async fn process_envelope(
     let mut span_v2_items: Vec<Bytes> = Vec::new();
     let mut requires_event_id = false;
     let mut check_in_seen = false;
+    let mut trace_metric_items: Vec<Bytes> = Vec::new();
     let envelope_len = parser.data().len();
     let delivery_id = stable_delivery_id(envelope.headers.event_id.as_deref(), parser.data());
+    let sent_at = envelope
+        .headers
+        .sent_at
+        .as_deref()
+        .and_then(crate::protocol::parse_timestamp);
     let session_clock = crate::digest::session_aggregator::SessionClock::new(
         ingested_at,
         envelope.headers.sent_at.as_deref(),
@@ -105,14 +136,14 @@ pub async fn process_envelope(
         }
         // A product the project turned off is dropped like filtered data: a
         // 200 for the envelope, nothing stored, siblings kept.
-        if let Some(product) = product_of(&item_kind) {
-            if !project.keeps(product) {
-                log::debug!(
-                    "dropping {product:?} item: turned off for project {}",
-                    project.id
-                );
-                continue;
-            }
+        if let Some(product) = product_of(&item_kind)
+            && !project.keeps(product)
+        {
+            log::debug!(
+                "dropping {product:?} item: turned off for project {}",
+                project.id
+            );
+            continue;
         }
         // Its table is being compacted: Relay's rate limit, siblings kept.
         if category_of(&item_kind).is_some_and(|c| shed.contains(&c)) {
@@ -162,6 +193,8 @@ pub async fn process_envelope(
                 let _turn = processors.errors.write_turn().await;
                 drop_malformed_item(processors.logs.process(payload, &ctx).await, "log")?;
             }
+            // Stored after the loop: only once it is known to be the only one.
+            EnvelopeItemKind::TraceMetric(payload) => trace_metric_items.push(payload),
             EnvelopeItemKind::Span(payload) => {
                 // Unlike Event/Transaction, an envelope may carry many standalone
                 // span items (Relay: one flat span object per item, no per-envelope
@@ -208,6 +241,24 @@ pub async fn process_envelope(
             }
         }
     }
+    // Relay's `validate::invalid`: a second container is `DuplicateItem`, and
+    // the whole set is dropped with it.
+    match <[Bytes; 1]>::try_from(trace_metric_items) {
+        Ok([payload]) => {
+            let ctx = item_ctx(pool, project, delivery_id, ingested_at, &remote_addr);
+            #[cfg(feature = "sqlite")]
+            let _turn = processors.errors.write_turn().await;
+            drop_malformed_item(
+                processors
+                    .trace_metrics
+                    .process_sent(payload, &ctx, sent_at)
+                    .await,
+                "trace_metric",
+            )?;
+        }
+        Err(items) if items.is_empty() => {}
+        Err(items) => log::debug!("dropping {} duplicate trace_metric items", items.len()),
+    }
     drop(parser);
 
     // Relay builds the event from the item type, whatever the payload's own
@@ -246,12 +297,23 @@ pub async fn process_envelope(
     if let Some(txn_payload) = transaction_item {
         let event_id = event_uuid.unwrap_or(delivery_id);
         let ctx = item_ctx(pool, project, event_id, ingested_at, &remote_addr);
-        #[cfg(feature = "sqlite")]
-        let _turn = processors.errors.write_turn().await;
-        drop_malformed_item(
-            processors.transactions.process(txn_payload, &ctx).await,
-            "transaction",
-        )?;
+        let detect = processors.performance.enabled();
+        let stored = {
+            #[cfg(feature = "sqlite")]
+            let _turn = processors.errors.write_turn().await;
+            processors
+                .transactions
+                .process_and_collect(txn_payload, &ctx, detect)
+                .await
+        };
+        let detection = match stored {
+            Ok(detection) => detection,
+            Err(e) => drop_malformed_item(Err(e), "transaction").map(|()| None)?,
+        };
+        // Looked at for N+1 queries later, never while the SDK waits.
+        if let Some(detection) = detection {
+            crate::digest::performance::PerformanceIssues::submit(processors, pool, detection);
+        }
     }
 
     // Persist standalone spans inline; they have no grouping or issue path.
@@ -311,7 +373,7 @@ pub async fn process_envelope(
         unreachable!("an event item requires an event id");
     };
 
-    validate_event_json(&event_item)?;
+    let event_item = checked_event(event_item)?;
 
     // Store metadata beside the raw event so a failed digest can be recovered.
     let metadata = EventMetadata {
@@ -333,6 +395,33 @@ pub async fn enqueue_digest(
     metadata: EventMetadata,
     payload: Bytes,
 ) -> AppResult<()> {
+    enqueue(processors, pool, event_uuid, metadata, payload, true).await
+}
+
+/// [`enqueue_digest`] for an event the server wrote itself and the quota
+/// leaves out: an N+1 occurrence ([`crate::digest::performance`]). Out of
+/// the pending count, it is also out of what `ingest_max_pending_events`
+/// sheds on: the hourly cap of its issue is what bounds it. One left in the
+/// spool by a restart is recovered like any event, and counts as pending
+/// until its digest, which does not count it.
+pub(crate) async fn enqueue_uncounted(
+    processors: &Arc<Processors>,
+    pool: &DbPool,
+    event_uuid: uuid::Uuid,
+    metadata: EventMetadata,
+    payload: Bytes,
+) -> AppResult<()> {
+    enqueue(processors, pool, event_uuid, metadata, payload, false).await
+}
+
+async fn enqueue(
+    processors: &Arc<Processors>,
+    pool: &DbPool,
+    event_uuid: uuid::Uuid,
+    metadata: EventMetadata,
+    payload: Bytes,
+    counted: bool,
+) -> AppResult<()> {
     // Claimed before the file exists so the recovery worker never sees a
     // pending file that no task owns. Released when its digest is over, or
     // here if the store fails and there is nothing to recover.
@@ -351,10 +440,12 @@ pub async fn enqueue_digest(
     crate::failpoint!("ingest.after_link_before_ack");
     // Counted against the quota from here until its digest is over, so the
     // ingest check sees it before the digest counts it in the database.
-    processors
-        .errors
-        .pending()
-        .insert(metadata.project_id, event_uuid);
+    if counted {
+        processors
+            .errors
+            .pending()
+            .insert(metadata.project_id, event_uuid);
+    }
     DigestPipeline::push(
         processors,
         pool,
@@ -1104,7 +1195,7 @@ pub async fn process_check_in(
                         return Err(AppError::NotFound(format!(
                             "Monitor {} does not exist; send a monitor_config to create it",
                             check_in.monitor_slug
-                        )))
+                        )));
                     }
                 }
             }
@@ -1169,6 +1260,31 @@ async fn report_monitor_failures(
     .await;
 }
 
+/// Evaluates every metric monitor at `now`; the ones that just crossed their
+/// threshold open (or reopen) their issue through the digest.
+pub async fn run_metric_monitors(
+    processors: &Processors,
+    pool: &DbPool,
+    now: chrono::DateTime<Utc>,
+) -> AppResult<usize> {
+    let breaches =
+        crate::services::metric_monitor::MetricMonitorService::evaluate(pool, now).await?;
+    let reported = breaches.len();
+    report_failure_events(
+        processors,
+        pool,
+        breaches.into_iter().map(|breach| {
+            (
+                breach.project_id,
+                breach.monitor_id.to_string(),
+                move |id| breach.to_event(id),
+            )
+        }),
+    )
+    .await;
+    Ok(reported)
+}
+
 /// Digests each `(project, monitor, event)`; `event` builds the payload for
 /// the event id it is given.
 async fn report_failure_events<F>(
@@ -1212,6 +1328,7 @@ fn product_of(item: &EnvelopeItemKind) -> Option<Product> {
         | EnvelopeItemKind::SpanV2Batch(_) => Some(Product::Performance),
         EnvelopeItemKind::Session(_) | EnvelopeItemKind::Sessions(_) => Some(Product::Releases),
         EnvelopeItemKind::Log(_) => Some(Product::Logs),
+        EnvelopeItemKind::TraceMetric(_) => Some(Product::Metrics),
         EnvelopeItemKind::CheckIn(_) => Some(Product::Crons),
         EnvelopeItemKind::Feedback(_) | EnvelopeItemKind::UserReport(_) => Some(Product::Feedback),
         EnvelopeItemKind::Event(_)
@@ -1226,6 +1343,7 @@ fn category_of(item: &EnvelopeItemKind) -> Option<&'static str> {
         EnvelopeItemKind::Transaction(_) => Some("transaction"),
         EnvelopeItemKind::Span(_) | EnvelopeItemKind::SpanV2Batch(_) => Some("span"),
         EnvelopeItemKind::Log(_) => Some("log_item"),
+        EnvelopeItemKind::TraceMetric(_) => Some("trace_metric"),
         _ => None,
     }
 }
@@ -1238,13 +1356,17 @@ pub fn shed_by(table: &str) -> &'static [&'static str] {
     match table {
         "transactions" | "spans" => &["transaction", "span"],
         "logs" => &["log_item"],
+        "trace_metrics" => &["trace_metric"],
         _ => &[],
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{next_recovery_delay, resolve_event_id, stable_delivery_id, validate_event_json};
+    use super::{
+        checked_event, next_recovery_delay, resolve_event_id, stable_delivery_id,
+        validate_event_json,
+    };
     use std::time::Duration;
 
     /// A streamed span batch writes its segment roots into `transactions`
@@ -1256,6 +1378,7 @@ mod tests {
             assert!(super::shed_by(table).contains(&"transaction"), "{table}");
         }
         assert_eq!(super::shed_by("logs"), ["log_item"]);
+        assert_eq!(super::shed_by("trace_metrics"), ["trace_metric"]);
     }
 
     /// Admission stops at `INGEST_MAX_PENDING_EVENTS`, so a queue that holds
@@ -1359,6 +1482,22 @@ mod tests {
     fn valid_event_json_passes() {
         let payload = br#"{"event_id":"abc","exception":{"values":[{"type":"Error"}]}}"#;
         assert!(validate_event_json(payload).is_ok());
+    }
+
+    #[test]
+    fn an_sdk_event_loses_its_occurrence_however_it_is_written() {
+        let checked = |payload: &'static [u8]| checked_event(bytes::Bytes::from_static(payload));
+        let parsed = |payload| -> serde_json::Value {
+            serde_json::from_slice(&checked(payload).unwrap()).unwrap()
+        };
+        let event = parsed(br#"{"message":"m","occurrence":{"type":"n_plus_one_db"}}"#);
+        assert_eq!(event, serde_json::json!({ "message": "m" }));
+        // The last of two keys is the one a parser keeps.
+        let event = parsed(br#"{"occurrence":null,"occurrence":{"type":"n_plus_one_db"}}"#);
+        assert_eq!(event, serde_json::json!({}));
+        let untouched = br#"{"message":"m"}"#;
+        assert_eq!(checked(untouched).unwrap(), &untouched[..]);
+        assert!(checked(b"{not json").is_err());
     }
 
     #[test]

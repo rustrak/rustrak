@@ -1,7 +1,8 @@
-use serde::de::{Deserializer, Error as _, SeqAccess, Visitor};
+use serde::de::{Deserializer, SeqAccess, Visitor};
 use std::{fmt, marker::PhantomData};
 
-/// Bound allocations from nested log/span containers inside one envelope item.
+/// Bound allocations from nested log/span/metric containers inside one
+/// envelope item: the entries past it are dropped.
 pub(crate) const MAX_CONTAINER_ITEMS: usize = 1024;
 
 pub(crate) fn deserialize_bounded_items<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
@@ -27,13 +28,14 @@ where
         {
             let mut items = Vec::new();
             while let Some(item) = sequence.next_element()? {
-                if items.len() >= MAX_CONTAINER_ITEMS {
-                    return Err(A::Error::custom(format!(
-                        "container contains more than {} items",
-                        MAX_CONTAINER_ITEMS
-                    )));
-                }
                 items.push(item);
+                if items.len() == MAX_CONTAINER_ITEMS {
+                    // Relay keeps every entry; past the cap the rest are
+                    // read without allocating and dropped, not the whole
+                    // container with the ones already kept.
+                    while sequence.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+                    break;
+                }
             }
             Ok(items)
         }
@@ -108,6 +110,7 @@ pub mod installation;
 pub mod invitation;
 pub mod issue;
 pub mod log;
+pub mod metric_monitor;
 pub mod monitor;
 pub mod project;
 pub mod rbac;
@@ -123,6 +126,7 @@ pub mod span_v2;
 pub mod stats;
 pub mod storage;
 pub mod token;
+pub mod trace_metric;
 pub mod transaction;
 pub mod uptime;
 pub mod uptime_assertion;
@@ -149,34 +153,34 @@ pub use invitation::{
     AcceptInvitation, CreateInvitation, Invitation, InvitationResponse, InvitationStatus,
 };
 pub use issue::{
-    status_change, substatus_valid_for_status, BulkDeleteIssues, BulkUpdateIssues,
-    FeedbackResponse, Issue, IssueResponse, StatusChange, StatusDetailsUpdate, UpdateIssueState,
-    STATUS_IGNORED, STATUS_RESOLVED, STATUS_UNRESOLVED,
+    BulkDeleteIssues, BulkUpdateIssues, FeedbackResponse, Issue, IssueResponse, STATUS_IGNORED,
+    STATUS_RESOLVED, STATUS_UNRESOLVED, StatusChange, StatusDetailsUpdate, UpdateIssueState,
+    status_change, substatus_valid_for_status,
 };
 pub use log::{LogAttribute, LogAttributeType, LogResponse, LogVolumePoint};
 pub use project::{
-    CreateProject, Product, Project, ProjectResponse, UpdateProject, MAX_RESOLVE_AGE_HOURS,
-    SELECTABLE_PLATFORMS, VALID_PLATFORMS,
+    CreateProject, MAX_RESOLVE_AGE_HOURS, Product, Project, ProjectResponse, SELECTABLE_PLATFORMS,
+    UpdateProject, VALID_PLATFORMS,
 };
 pub use release::{
-    is_valid_environment, is_valid_version, CommitAuthor, CommitInput, CommitResponse,
-    CreateDeploy, CreateOrgRelease, CreateRelease, DeployResponse, Detail, FieldErrors,
-    OrgReleaseResponse, ProjectRef, RefInput, Release, ReleaseProject, ReleaseResponse,
-    ReleaseSummary, UpdateOrgRelease, UpdateRelease,
+    CommitAuthor, CommitInput, CommitResponse, CreateDeploy, CreateOrgRelease, CreateRelease,
+    DeployResponse, Detail, FieldErrors, OrgReleaseResponse, ProjectRef, RefInput, Release,
+    ReleaseProject, ReleaseResponse, ReleaseSummary, UpdateOrgRelease, UpdateRelease,
+    is_valid_environment, is_valid_version,
 };
-pub use role::{grants_of, Permission, PersonalAccess, PluginGrant, Role, RoleAssignment};
-pub use span_v2::{parse_span_v2_container, SpanV2Entry};
+pub use role::{Permission, PersonalAccess, PluginGrant, Role, RoleAssignment, grants_of};
+pub use span_v2::{SpanV2Entry, parse_span_v2_container};
 pub use stats::{EventTimeseriesPoint, MetricDelta, ProjectStatsSummary};
 pub use storage::{
-    CleanupCounts, CleanupFilter, CleanupFrequency, CleanupKind, CleanupRequest, CleanupState,
-    CleanupStatus, CompactedTable, Compaction, KindAge, ProjectAge, ProjectRetention,
+    AGE_BUCKET_DAYS, CleanupCounts, CleanupFilter, CleanupFrequency, CleanupKind, CleanupRequest,
+    CleanupState, CleanupStatus, CompactedTable, Compaction, KindAge, ProjectAge, ProjectRetention,
     ProjectStorage, RetentionResponse, RetentionRun, RetentionSettings, RetentionWindows,
-    SourceMapGcResult, SourceMapStorage, StorageAge, StorageSummary, TableSize, AGE_BUCKET_DAYS,
+    SourceMapGcResult, SourceMapStorage, StorageAge, StorageSummary, TableSize,
 };
 pub use transaction::{
-    span_attributes, OverviewFigures, QueryCall, QueryDetailResponse, QueryStatsResponse,
-    QueryTransaction, SpanColumns, SpanDetailResponse, SpanResponse, TimeBreakdownResponse,
-    TransactionDetailResponse, TransactionOverviewResponse, TransactionResponse,
-    TransactionStatsResponse, TransactionTimeseriesPoint,
+    OverviewFigures, QueryCall, QueryDetailResponse, QueryStatsResponse, QueryTransaction,
+    SpanColumns, SpanDetailResponse, SpanResponse, TimeBreakdownResponse,
+    TransactionDetailResponse, TransactionOverviewResponse, TransactionPerformanceIssue,
+    TransactionResponse, TransactionStatsResponse, TransactionTimeseriesPoint, span_attributes,
 };
 pub use user::{ChangePasswordRequest, CreateUserRequest, LoginRequest, User, UserRole};

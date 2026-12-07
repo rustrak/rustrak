@@ -344,14 +344,18 @@ async fn a_token_removed_from_the_file_is_revoked_and_others_are_not() {
 
     apply(&db, &token("deploy", NEW_TOKEN, "Deploy")).await;
 
-    assert!(AuthTokenService::get_by_token(&db.pool, TOKEN)
-        .await
-        .unwrap()
-        .is_none());
-    assert!(AuthTokenService::get_by_token(&db.pool, NEW_TOKEN)
-        .await
-        .unwrap()
-        .is_some());
+    assert!(
+        AuthTokenService::get_by_token(&db.pool, TOKEN)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        AuthTokenService::get_by_token(&db.pool, NEW_TOKEN)
+            .await
+            .unwrap()
+            .is_some()
+    );
     assert!(
         AuthTokenService::get_by_token(&db.pool, &from_dashboard.token)
             .await
@@ -361,10 +365,12 @@ async fn a_token_removed_from_the_file_is_revoked_and_others_are_not() {
     );
 
     apply(&db, "").await;
-    assert!(AuthTokenService::get_by_token(&db.pool, NEW_TOKEN)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        AuthTokenService::get_by_token(&db.pool, NEW_TOKEN)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -424,10 +430,12 @@ async fn the_declared_superuser_is_not_created_once_anyone_exists() {
 
     apply(&db, SUPERUSER).await;
 
-    assert!(UsersService::get_by_email(&db.pool, "admin@example.com")
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        UsersService::get_by_email(&db.pool, "admin@example.com")
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -455,10 +463,12 @@ async fn renaming_a_token_keeps_its_value_working() {
     apply(&db, &token("deploy", TOKEN, "CI")).await;
     apply(&db, &token("deploy", TOKEN, "CI")).await;
 
-    assert!(AuthTokenService::get_by_token(&db.pool, TOKEN)
-        .await
-        .unwrap()
-        .is_some());
+    assert!(
+        AuthTokenService::get_by_token(&db.pool, TOKEN)
+            .await
+            .unwrap()
+            .is_some()
+    );
     assert_eq!(AuthTokenService::list(&db.pool).await.unwrap().len(), 1);
 }
 
@@ -540,14 +550,18 @@ async fn a_refused_token_change_leaves_every_declared_token_as_it_was() {
     .await;
 
     assert!(err.contains("\"deploy\""), "{err}");
-    assert!(AuthTokenService::get_by_token(&db.pool, TOKEN)
-        .await
-        .unwrap()
-        .is_some());
-    assert!(AuthTokenService::get_by_token(&db.pool, NEW_TOKEN)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        AuthTokenService::get_by_token(&db.pool, TOKEN)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        AuthTokenService::get_by_token(&db.pool, NEW_TOKEN)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]

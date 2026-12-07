@@ -4,9 +4,9 @@
 //! `release_deploys.py`). Rustrak has no organization: its slug is accepted
 //! and ignored, and a release is one row per project.
 
-use crate::common::{create_test_project, create_test_token, TestDb};
+use crate::common::{TestDb, create_test_project, create_test_token};
 use actix_web::test;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 struct Setup {
     db: TestDb,

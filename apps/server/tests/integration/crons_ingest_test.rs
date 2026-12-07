@@ -8,8 +8,8 @@ use base64::Engine as _;
 use rustrak::config::Config;
 use rustrak::db::DbPool;
 use rustrak::models::monitor::CheckInStatus;
-use rustrak::services::monitor::MonitorService;
 use rustrak::services::ProjectService;
+use rustrak::services::monitor::MonitorService;
 use uuid::Uuid;
 
 fn config(ingest_dir: &std::path::Path) -> Config {
@@ -103,10 +103,12 @@ async fn malformed_check_in_is_dropped_without_failing_the_envelope() {
     )
     .await;
     assert_eq!(resp.status(), 200);
-    assert!(MonitorService::list(&s.db.pool, s.project_id)
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        MonitorService::list(&s.db.pool, s.project_id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[actix_web::test]

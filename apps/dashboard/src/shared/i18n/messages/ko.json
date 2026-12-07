@@ -49,7 +49,10 @@
     "expandSidebar": "사이드바 펼치기",
     "account": "계정: {name}",
     "openNavigation": "내비게이션 열기",
-    "closeNavigation": "내비게이션 닫기"
+    "closeNavigation": "내비게이션 닫기",
+    "attributes": "속성",
+    "ownAttributes": "사용자 정의",
+    "filterByValue": "이 값으로 필터"
   },
   "theme": {
     "light": "라이트",
@@ -153,6 +156,7 @@
     "webVitalsDescription": "실제 사용자에게 각 페이지가 얼마나 빨리 로드되고 반응하는지.",
     "agentsDescription": "AI 에이전트 트레이스와 그 안의 스팬.",
     "logsDescription": "들어오는 그대로의 원시 로그 스트림.",
+    "metricsDescription": "앱이 보내는 카운터, 게이지, 분포.",
     "generalDescription": "이름, 슬러그, 플랫폼, 위험 구역.",
     "alertsDescription": "문제가 생기면 발동하는 규칙.",
     "membersDescription": "이 프로젝트에 누가 어떤 역할로 접근할 수 있는지.",
@@ -256,7 +260,6 @@
     "emptyValue": "(비어 있음)",
     "volumeFailed": "발생량 차트를 불러오지 못했습니다",
     "lineFailed": "이 로그 줄을 열 수 없습니다. 삭제되었을 수 있습니다.",
-    "attributes": "속성",
     "empty": {
       "title": "이 기간에 검색과 일치하는 로그가 없습니다"
     },
@@ -291,7 +294,172 @@
     "sameEnvironment": "이 환경의 로그",
     "copyJson": "JSON 복사",
     "message": "메시지",
-    "ownAttributes": "사용자 정의"
+    "attributes": "속성"
+  },
+  "metrics": {
+    "count": "메트릭 {count, number}개",
+    "groupBy": "그룹 기준",
+    "noGroup": "그룹 없음",
+    "noValue": "(값 없음)",
+    "search": "집계, 그룹 또는 속성으로 필터",
+    "chartFailed": "차트를 불러오지 못했습니다",
+    "chartOf": "{name}의 {aggregate}",
+    "emptyWindow": "이 기간에 샘플이 없습니다",
+    "traceLogs": "이 트레이스의 로그",
+    "types": {
+      "counter": "카운터",
+      "gauge": "게이지",
+      "distribution": "분포"
+    },
+    "columns": {
+      "time": "시간",
+      "value": "값",
+      "trace": "트레이스",
+      "attributes": "속성",
+      "metric": "메트릭",
+      "unit": "단위",
+      "samples": "샘플",
+      "lastSeen": "마지막 수신",
+      "type": "유형",
+      "activity": "활동"
+    },
+    "aggregates": {
+      "sum": "합계",
+      "per_second": "초당",
+      "per_minute": "분당",
+      "min": "최소",
+      "max": "최대",
+      "avg": "평균",
+      "count": "개수",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "메트릭",
+      "aggregate": "집계"
+    },
+    "monitors": {
+      "create": "모니터 만들기",
+      "emptyTitle": "아직 메트릭 모니터가 없습니다",
+      "emptyDescription": "<link>메트릭</link> 페이지에서 메트릭을 열고, 보고 있는 내용으로 모니터를 만드세요.",
+      "loadFailed": "메트릭 모니터를 불러오지 못했습니다",
+      "status": {
+        "ok": "정상",
+        "triggered": "기준 초과"
+      },
+      "comparison": {
+        "above": "초과",
+        "below": "미만"
+      },
+      "rule": "{window} 동안 {threshold} {comparison}",
+      "table": {
+        "monitor": "모니터",
+        "reads": "읽는 값",
+        "rule": "규칙",
+        "filters": "필터",
+        "lastValue": "마지막 값",
+        "lastRun": "마지막 확인",
+        "noFilters": "모든 샘플",
+        "notYet": "아직 없음"
+      },
+      "form": {
+        "title": "메트릭 모니터 만들기",
+        "editTitle": "메트릭 모니터 편집",
+        "description": "기간 단위로 읽으며, 기간이 짧을수록 더 자주 읽습니다. 기준을 넘으면 이슈가 열리고, 돌아오면 해결됩니다.",
+        "name": "이름",
+        "namePlaceholder": "느린 결제",
+        "when": "조건",
+        "threshold": "기준값",
+        "window": "최근 기간",
+        "issueHint": "이 이슈도 다른 이슈처럼 알림 규칙을 거칩니다. 처음에는 새 이슈, 회복한 뒤 다시 넘으면 회귀입니다.",
+        "saveFailed": "모니터를 저장하지 못했습니다",
+        "saved": "모니터를 저장했습니다",
+        "created": "모니터를 만들었습니다",
+        "delete": "삭제",
+        "deleted": "모니터를 삭제했습니다",
+        "deleteFailed": "모니터를 삭제하지 못했습니다",
+        "cancel": "취소",
+        "save": "저장",
+        "create": "모니터 만들기",
+        "metric": "메트릭",
+        "metricHint": "무엇을 읽고, 샘플을 어떻게 집계할지 정합니다.",
+        "metricPlaceholder": "메트릭 선택",
+        "aggregate": "집계",
+        "filters": "필터",
+        "filtersHint": "메트릭 페이지에서처럼 속성이 일치하는 샘플만 읽습니다.",
+        "environment": "환경",
+        "allEnvironments": "모든 환경",
+        "condition": "조건",
+        "conditionHint": "방금 끝난 기간을 읽습니다. 30분 미만이면 매분, 하루면 15분마다 읽습니다.",
+        "over": "최근",
+        "summary": "요약",
+        "summaryEmpty": "메트릭과 기준값을 선택하세요."
+      },
+      "validation": {
+        "nameRequired": "모니터 이름을 입력하세요",
+        "nameTooLong": "최대 {max}자",
+        "threshold": "숫자를 입력하세요",
+        "window": "기간을 선택하세요",
+        "metric": "메트릭을 선택하세요",
+        "aggregate": "이 메트릭에서 쓸 수 있는 집계를 선택하세요",
+        "query": "필터는 key:value 형식으로 입력하세요"
+      },
+      "window": "{minutes, select, 60 {1시간} 120 {2시간} 180 {3시간} 240 {4시간} 360 {6시간} 720 {12시간} 1440 {1일} other {{minutes}분}}",
+      "sentence": "최근 {window} 동안 {name}의 {aggregate}이(가) {threshold} {comparison}이면 이슈를 엽니다."
+    },
+    "chartKind": "차트 유형",
+    "chartKinds": {
+      "area": "영역",
+      "bars": "막대"
+    },
+    "samples": "샘플",
+    "sortBy": "{column} 기준 정렬",
+    "pageOf": "{total}페이지 중 {page}페이지",
+    "previousPage": "이전 페이지",
+    "nextPage": "다음 페이지",
+    "aggregatesFailed": "집계를 불러오지 못했습니다",
+    "detail": {
+      "time": "시간",
+      "environment": "환경",
+      "trace": "트레이스",
+      "span": "스팬",
+      "sameEnvironment": "이 환경만 보기",
+      "inTrace": "이 트레이스 안",
+      "errors": "오류 {count, number}개",
+      "logs": "로그 {count, number}개",
+      "spans": "스팬 {count, number}개",
+      "metrics": "메트릭 {count, number}개",
+      "summaryFailed": "트레이스 요약을 불러오지 못했습니다",
+      "allEnvironments": "모든 환경",
+      "noKeys": "샘플에 속성이 없습니다",
+      "groupByKey": "{key} 기준으로 차트 나누기",
+      "grouped": "나눔",
+      "figures": "수치",
+      "splitBy": "{group} 기준으로 나눔, 샘플이 가장 많은 값",
+      "byGroup": "{group}별",
+      "byGroupHint": "전체 기간 기준, 샘플이 많은 값부터",
+      "samplesHint": "SDK가 보낸 각 값입니다. 행을 누르면 열립니다",
+      "details": "상세",
+      "noSamples": "이 기간에 샘플이 없습니다"
+    },
+    "searchList": "이름, 유형 또는 환경으로 메트릭 검색",
+    "overview": {
+      "title": "개요",
+      "metrics": "메트릭",
+      "samplesPerMinute": "분당 샘플",
+      "samples": "샘플",
+      "lastSample": "마지막 샘플",
+      "vsPrevious": "이전 기간 대비 {change}",
+      "noPrevious": "아직 비교할 데이터가 없습니다",
+      "samplesChart": "샘플",
+      "samplesHint": "메트릭 유형별로 받은 샘플",
+      "topMetrics": "가장 활발한 메트릭",
+      "topMetricsHint": "샘플을 가장 많이 보낸 메트릭과 전체에서 차지하는 비율",
+      "all": "모든 메트릭"
+    }
   },
   "issues": {
     "columns": {
@@ -510,6 +678,15 @@
       "whereLabel": "범위",
       "allProjects": "모든 프로젝트"
     },
+    "createAccount": {
+      "open": "SSO 계정 만들기",
+      "title": "SSO 계정 만들기",
+      "description": "{provider}(으)로 로그인할 사람을 위한 계정입니다. 비밀번호는 없으며, 첫 로그인 때 연결되고 목록에는 바로 표시됩니다.",
+      "subjectLabel": "Subject (선택)",
+      "subjectHint": "{provider}에서의 사용자 ID입니다. 입력하면 계정이 그 ID에 연결되고, 이메일 클레임으로 찾지 않습니다.",
+      "fieldSubject": "이 SSO ID",
+      "submit": "계정 만들기"
+    },
     "toast": {
       "createFailed": "초대를 만들지 못했습니다",
       "created": "초대를 만들었습니다",
@@ -533,7 +710,12 @@
       "emailFailedHint": "발송에 실패했습니다. 초대 링크를 복사해 직접 공유하세요.",
       "resendSent": "초대 메일을 다시 보냈습니다",
       "resendSentHint": "새 초대 메일을 {email}(으)로 보내는 중입니다.",
-      "resendFailed": "초대 메일을 다시 보내지 못했습니다"
+      "resendFailed": "초대 메일을 다시 보내지 못했습니다",
+      "twoFactorReset": "2단계 인증을 초기화했습니다",
+      "twoFactorResetFailed": "2단계 인증을 초기화하지 못했습니다",
+      "accountCreated": "계정을 만들었습니다",
+      "accountCreatedHint": "{provider}(으)로 처음 로그인하면 계정이 {email}에 연결됩니다.",
+      "accountFailed": "계정을 만들지 못했습니다"
     },
     "member": {
       "updatedDescription": "{email}의 역할이 이제 {role}입니다."
@@ -595,7 +777,8 @@
       "neverLoggedIn": "로그인한 적 없음",
       "lastLogin": "마지막 로그인",
       "never": "없음",
-      "changeRole": "역할 변경"
+      "changeRole": "역할 변경",
+      "twoFactor": "2단계 인증 켜짐"
     },
     "membersList": {
       "empty": "아직 팀 멤버가 없습니다",
@@ -609,6 +792,11 @@
     "roles": {
       "admin": "소유자",
       "member": "멤버"
+    },
+    "resetTwoFactor": {
+      "title": "{email}의 2단계 인증을 초기화할까요?",
+      "description": "비밀번호만으로 로그인하게 되며, 다시 켤 수 있습니다. 현재 세션은 종료됩니다.",
+      "confirm": "2단계 인증 초기화"
     }
   },
   "projects": {
@@ -705,6 +893,7 @@
       "webVitals": "Web Vitals",
       "agents": "에이전트",
       "logs": "로그",
+      "metrics": "메트릭",
       "settings": "설정",
       "crons": "크론",
       "uptime": "업타임",
@@ -800,6 +989,19 @@
       "days": "{count, number}일",
       "saved": "자동 해결을 저장했습니다",
       "saveFailed": "자동 해결을 저장하지 못했습니다"
+    },
+    "forward": {
+      "title": "Sentry로 전달",
+      "label": "Sentry DSN",
+      "description": "이벤트를 받을 Sentry 프로젝트의 DSN입니다. 비워 두면 제거됩니다.",
+      "saved": "이벤트를 Sentry에도 보냅니다",
+      "savedPaused": "DSN을 저장했습니다. 켜기 전까지 전달은 꺼져 있습니다.",
+      "removed": "더 이상 이벤트를 Sentry로 보내지 않습니다",
+      "saveFailed": "Sentry DSN을 저장하지 못했습니다",
+      "switch": "이벤트 전달",
+      "enabled": "Sentry로 전달이 켜졌습니다",
+      "disabled": "Sentry로 전달이 꺼졌습니다. DSN은 유지됩니다.",
+      "switchDescription": "이 프로젝트가 받는 이벤트를 처리할 수 있는 만큼 Sentry에도 보내므로, Sentry를 떠나지 않고 Rustrak을 써 볼 수 있습니다. 꺼도 DSN은 유지됩니다."
     }
   },
   "alerts": {
@@ -1105,6 +1307,10 @@
       "new_feedback": {
         "name": "새 피드백",
         "description": "사용자가 앱에서 피드백을 보냈을 때."
+      },
+      "metric_monitor": {
+        "name": "메트릭 기준값",
+        "description": "메트릭이 일정 기간 동안 기준값을 넘습니다. 이슈를 엽니다."
       }
     },
     "sentence": {
@@ -1242,7 +1448,8 @@
       "noRules": "아직 알림 규칙이 없습니다.",
       "failedCount": "전송 실패 {count, number}건",
       "tabRules": "알림",
-      "tabDeliveries": "전송 기록"
+      "tabDeliveries": "전송 기록",
+      "tabMonitors": "메트릭 모니터"
     },
     "history": {
       "title": "전송 기록",
@@ -1271,7 +1478,8 @@
     "starters": {
       "new_issue": "새 이슈 알림 받기",
       "regression": "회귀 알림 받기",
-      "new_feedback": "사용자 피드백 알림 받기"
+      "new_feedback": "사용자 피드백 알림 받기",
+      "metric_monitor": "메트릭이 기준값을 넘을 때"
     },
     "table": {
       "alert": "알림",
@@ -1698,6 +1906,7 @@
       "events": "오류",
       "transactions": "트랜잭션",
       "logs": "로그",
+      "metrics": "메트릭",
       "uptime": "업타임 검사",
       "crons": "크론 체크인",
       "sourceMaps": "소스맵"
@@ -1798,6 +2007,7 @@
       "transactions": "트랜잭션 {count, number}개",
       "spans": "스팬 {count, number}개",
       "logs": "로그 {count, number}개",
+      "metrics": "메트릭 {count, number}개",
       "uptimeChecks": "업타임 검사 {count, number}건",
       "cronCheckIns": "크론 체크인 {count, number}건",
       "emptyIssues": "빈 이슈 {count, number}개",
@@ -1809,6 +2019,7 @@
       "events": "오류 이벤트와 이벤트가 하나도 남지 않은 이슈",
       "transactions": "성능 트레이스와 그 스팬",
       "logs": "구조화된 로그 줄",
+      "metrics": "카운터, 게이지, 분포",
       "uptime": "모니터링하는 URL로 보낸 요청",
       "crons": "예약 작업이 보고한 실행"
     },
@@ -1943,6 +2154,17 @@
     "panel": {
       "title": "자체 호스팅 오류 모니터링.",
       "subtitle": "Sentry SDK와 호환됩니다. 내 인프라, 내 데이터."
+    },
+    "twoFactor": {
+      "title": "2단계 인증",
+      "subtitle": "인증 앱에 표시된 6자리 코드를 입력하세요.",
+      "codeLabel": "인증 코드",
+      "codeRequired": "앱의 코드를 입력하세요.",
+      "invalidCode": "코드가 맞지 않습니다. 5분 이상 지났다면 돌아가서 다시 로그인하세요.",
+      "recoveryHint": "기기를 잃어버렸나요? 대신 복구 코드 중 하나를 입력하세요.",
+      "verify": "확인",
+      "verifying": "확인 중…",
+      "back": "뒤로"
     }
   },
   "invite": {
@@ -1995,6 +2217,12 @@
         "label": "레이아웃",
         "cards": "카드",
         "list": "목록"
+      },
+      "filters": {
+        "type": "유형",
+        "status": "상태",
+        "active": "활성",
+        "inactive": "비활성"
       }
     },
     "newProject": {
@@ -2046,6 +2274,8 @@
       "noEnvironments": "아직 환경이 없습니다",
       "noReleases": "아직 릴리스가 없습니다",
       "periods": {
+        "1h": "최근 1시간",
+        "6h": "최근 6시간",
         "24h": "최근 24시간",
         "7d": "최근 7일",
         "14d": "최근 14일",
@@ -2068,6 +2298,14 @@
       "title": "로그",
       "emptyTitle": "아직 로그가 없습니다",
       "emptyDescription": "SDK에서 구조화된 로그(예: <code>Sentry.logger.info(...)</code>)를 보내면 여기에 모입니다."
+    },
+    "metrics": {
+      "meta": {
+        "title": "메트릭 | {project} | Rustrak"
+      },
+      "title": "메트릭",
+      "emptyTitle": "아직 메트릭이 없습니다",
+      "emptyDescription": "SDK에서 카운터, 게이지, 분포를 보내면(예: <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>) 여기에 표시됩니다."
     },
     "performance": {
       "meta": {
@@ -2188,7 +2426,12 @@
       "openIssue": "이슈로 열기",
       "back": "목록으로 돌아가기"
     },
-    "spanCount": "스팬 {count, number}개"
+    "spanCount": "스팬 {count, number}개",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | 메트릭 | Rustrak"
+      }
+    }
   },
   "settings": {
     "nav": {
@@ -2403,6 +2646,41 @@
         "dialogDescription": "현재 비밀번호를 입력한 뒤 새 비밀번호를 두 번 입력하세요.",
         "cancel": "취소",
         "incorrect": "현재 비밀번호가 올바르지 않습니다."
+      },
+      "ssoOnly": {
+        "title": "로그인",
+        "description": "로그인은 ID 공급자가 처리하며, 2단계 인증을 요구할지도 공급자가 정합니다."
+      },
+      "twoFactor": {
+        "title": "2단계 인증",
+        "description": "꺼짐. 켜면 로그인할 때 인증 앱의 코드를 요구합니다.",
+        "since": "{date}부터 켜짐 · 복구 코드 {count, number}개 남음",
+        "enable": "2단계 인증 켜기",
+        "passwordDescription": "계속하려면 비밀번호를 확인하세요.",
+        "continue": "계속",
+        "scanTitle": "QR 코드 스캔",
+        "scanDescription": "인증 앱(1Password, Google Authenticator, Authy 등)으로 스캔한 뒤, 앱에 표시된 코드를 입력하세요.",
+        "qrLabel": "인증 앱용 QR 코드",
+        "manualEntry": "스캔할 수 없나요? 대신 이 키를 입력하세요:",
+        "copySecret": "키 복사",
+        "copied": "복사됨",
+        "codeLabel": "앱의 코드",
+        "codeInvalid": "앱에 표시된 6자리 숫자를 입력하세요.",
+        "codeIncorrect": "코드가 맞지 않습니다. 현재 코드를 입력하세요.",
+        "verify": "확인하고 켜기",
+        "enabled": "2단계 인증이 켜졌습니다",
+        "recoveryCodesTitle": "복구 코드를 저장하세요",
+        "recoveryCodesDescription": "기기를 잃어버렸을 때 각 코드로 한 번씩 로그인할 수 있습니다. 다시 표시되지 않으니 안전한 곳에 보관하세요.",
+        "copy": "복사",
+        "download": "다운로드",
+        "done": "완료",
+        "regenerate": "복구 코드",
+        "regenerateDescription": "현재 복구 코드는 더 이상 쓸 수 없게 됩니다. 계속하려면 비밀번호를 확인하세요.",
+        "disable": "끄기",
+        "disableDescription": "다시 비밀번호만으로 로그인하게 됩니다. 계속하려면 비밀번호를 확인하세요.",
+        "disabled": "2단계 인증이 꺼졌습니다",
+        "loadFailed": "2단계 인증 상태를 불러오지 못했습니다.",
+        "disableTitle": "2단계 인증을 끌까요?"
       }
     },
     "appearance": {
@@ -2448,6 +2726,7 @@
         "releases": "세션 기반의 릴리스 상태.",
         "performance": "트랜잭션과 스팬.",
         "logs": "SDK에서 보낸 구조화된 로그.",
+        "metrics": "SDK에서 보내는 카운터, 게이지, 분포.",
         "crons": "예약 작업의 체크인.",
         "agents": "AI 에이전트 트레이스: 성능 데이터 안의 gen_ai 스팬."
       }
@@ -3163,6 +3442,7 @@
       "issues": "이슈 및 이벤트",
       "performance": "성능 및 에이전트",
       "logs": "로그",
+      "metrics": "메트릭",
       "sessions": "릴리스 상태",
       "releases": "릴리스",
       "source-maps": "소스맵 및 디버그 파일",
@@ -3237,7 +3517,7 @@
     },
     "resourceHelp": {
       "projects": "새 프로젝트를 만듭니다. 프로젝트 권한이 하나 이상 필요하며, 그 권한이 만든 프로젝트에도 적용됩니다.",
-      "users": "멤버를 보고, 접근 권한을 관리하고, 제거합니다. 다른 소유자는 소유자만 관리할 수 있습니다.",
+      "users": "멤버를 보고, 첫 SSO 로그인 전에 계정을 미리 만들고, 접근 권한을 관리하고, 제거합니다. 다른 소유자는 소유자만 관리할 수 있습니다.",
       "invitations": "링크나 이메일로 초대를 보내고, 대기 중인 초대를 보고 취소합니다. 초대에는 내가 가진 권한만 포함할 수 있습니다.",
       "roles": "역할을 보고, 만들고, 편집하고, 삭제합니다. 역할에는 내가 가진 권한만 포함할 수 있습니다.",
       "api-tokens": "다른 멤버의 API 토큰을 보고 취소합니다. 멤버는 이 권한 없이도 자신의 토큰을 관리합니다.",
@@ -3249,6 +3529,7 @@
       "issues": "오류와 그 이벤트: 보기, 해결, 무시, 담당자 지정, 병합, 삭제.",
       "performance": "트랜잭션, 스팬, 엔드포인트, AI 에이전트 트레이스.",
       "logs": "프로젝트 로그 스트림.",
+      "metrics": "애플리케이션 메트릭: 카운터, 게이지, 분포.",
       "sessions": "릴리스 상태: 크래시 없는 세션과 사용자.",
       "releases": "릴리스와 그 커밋 및 배포.",
       "source-maps": "읽기 쉬운 스택 트레이스를 보여 주는 데 쓰는 소스맵과 디버그 파일.",

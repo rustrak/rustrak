@@ -154,19 +154,23 @@
    * --- Chart series ------------------------------------------------------
    * Categorical slots in a fixed order: assign by entity, never cycle, never
    * reorder when a filter changes the series count. Two ramps, not one flipped
-   * automatically: the same five hues re-stepped for each surface.
+   * automatically: the same hues re-stepped for each surface. The sixth, violet,
+   * was added for storage's six kinds; at least ΔE 10 (OKLab) from the other five
+   * under protan, deutan and tritan simulation, in both themes.
    */
   --rk-chart-1-dark: oklch(0.622 0.161 255.1); /* blue    */
   --rk-chart-2-dark: oklch(0.622 0.173 40.1); /* orange  */
   --rk-chart-3-dark: oklch(0.621 0.128 163.1); /* aqua    */
   --rk-chart-4-dark: oklch(0.67 0.143 73.2); /* yellow  */
   --rk-chart-5-dark: oklch(0.622 0.171 0.8); /* magenta */
+  --rk-chart-6-dark: oklch(0.74 0.1 285); /* violet  */
 
   --rk-chart-1-light: oklch(0.575 0.163 255.5);
   --rk-chart-2-light: oklch(0.671 0.175 40.6);
   --rk-chart-3-light: oklch(0.669 0.141 162.1);
   --rk-chart-4-light: oklch(0.764 0.161 75.1);
   --rk-chart-5-light: oklch(0.716 0.141 357.4);
+  --rk-chart-6-light: oklch(0.75 0.13 285);
 }
 
 /* ========================================================================== */
@@ -276,6 +280,7 @@
   --chart-3: var(--rk-chart-3-dark);
   --chart-4: var(--rk-chart-4-dark);
   --chart-5: var(--rk-chart-5-dark);
+  --chart-6: var(--rk-chart-6-dark);
   /* A series that is there for scale and not for reading. */
   --chart-muted: var(--rk-ink-350);
 
@@ -393,6 +398,7 @@
   --chart-3: var(--rk-chart-3-light);
   --chart-4: var(--rk-chart-4-light);
   --chart-5: var(--rk-chart-5-light);
+  --chart-6: var(--rk-chart-6-light);
   --chart-muted: var(--rk-day-300);
 
   --ring: oklch(0.65 0.18 127 / 0.45);
@@ -516,6 +522,7 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
   --color-chart-muted: var(--chart-muted);
 
   /* Focus and overlay */

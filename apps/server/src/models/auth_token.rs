@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
 use crate::models::rbac::{Grants, TokenScope};
-use crate::models::{grants_of, Permission, PluginGrant};
+use crate::models::{Permission, PluginGrant, grants_of};
 
 /// An API token. `token` holds the SHA-256 hash, except on a token just
 /// created, where it holds the raw value that is shown once.

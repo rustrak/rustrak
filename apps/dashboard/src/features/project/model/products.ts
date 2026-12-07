@@ -16,6 +16,7 @@ export const PRODUCTS: readonly { key: Product; group: ProductGroup }[] = [
   { key: 'releases', group: 'triage' },
   { key: 'performance', group: 'monitor' },
   { key: 'logs', group: 'monitor' },
+  { key: 'metrics', group: 'monitor' },
   { key: 'crons', group: 'monitor' },
   { key: 'agents', group: 'monitor' },
 ];

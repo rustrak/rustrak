@@ -138,12 +138,11 @@ impl AssertionOp {
                 let key_glob = compile(key_operand.pattern())?;
                 let value_glob = compile(value_operand.pattern())?;
                 for (name, value) in r.headers {
-                    if key_operand.eval(*key_op, name.as_str(), key_glob.as_ref())? {
-                        if let Ok(value) = value.to_str() {
-                            if value_operand.eval(*value_op, value, value_glob.as_ref())? {
-                                return leaf(true);
-                            }
-                        }
+                    if key_operand.eval(*key_op, name.as_str(), key_glob.as_ref())?
+                        && let Ok(value) = value.to_str()
+                        && value_operand.eval(*value_op, value, value_glob.as_ref())?
+                    {
+                        return leaf(true);
                     }
                 }
                 leaf(false)

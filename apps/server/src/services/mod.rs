@@ -19,7 +19,9 @@ pub mod log;
 pub mod login_limiter;
 pub mod mail;
 pub mod message_normalization;
+pub mod metric_monitor;
 pub mod monitor;
+pub mod n_plus_one;
 pub mod native;
 pub mod notification;
 pub mod oauth;
@@ -33,6 +35,7 @@ pub mod resolution;
 pub mod role;
 pub mod saved_view;
 pub mod scope;
+pub mod security_email;
 pub mod session;
 pub mod sidebar;
 pub mod source_bundle;
@@ -42,7 +45,9 @@ pub mod span;
 pub mod span_description;
 pub mod stats;
 pub mod storage;
+pub mod trace_metric;
 pub mod transaction;
+pub mod two_factor;
 pub mod uptime;
 pub mod users;
 pub mod web_vitals;
@@ -54,30 +59,31 @@ pub use auth_token::{AuthTokenService, DeclaredToken};
 pub use event::EventService;
 pub use event_trim::trim_oversized_event;
 pub use gen_ai::{
-    extract_gen_ai_columns, infer_operation_type, is_ai_span, normalize_gen_ai_attributes,
-    GenAiColumns,
+    GenAiColumns, extract_gen_ai_columns, infer_operation_type, is_ai_span,
+    normalize_gen_ai_attributes,
 };
 pub use grouping::{
-    calculate_grouping_key, get_denormalized_fields, hash_grouping_key, DenormalizedFields,
+    DenormalizedFields, calculate_grouping_key, get_denormalized_fields, hash_grouping_key,
 };
 pub use invitation::InvitationService;
 pub use issue::IssueService;
 pub use issue_social::IssueSocialService;
 pub use log::{LogFilters, LogService};
-pub use login_limiter::LoginLimiter;
-pub use notification::{create_dispatcher, NotificationDispatcher, NotificationResult};
-pub use project::ProjectService;
+pub use login_limiter::{Lockout, LoginLimiter, TwoFactorLimiter};
+pub use notification::{NotificationDispatcher, NotificationResult, create_dispatcher};
+pub use project::{ProjectActivity, ProjectFilters, ProjectService};
 pub use project_deletion::ProjectDeletions;
 pub use rate_limit::{Pending, PendingQuota, QuotaScope, RateLimitService};
 pub use release::ReleaseService;
 pub use resolution::ResolutionService;
 pub use role::RoleService;
-pub use sourcemap::{rewrite_frames, DbSourceMapProvider, SourceMapEntry, SourceMapProvider};
+pub use sourcemap::{DbSourceMapProvider, SourceMapEntry, SourceMapProvider, rewrite_frames};
 pub use sourcemap_store::{LocalSourceMapStore, SourceMapStore, StoreError};
 pub use span::{SpanFilters, SpanService};
 pub use stats::StatsService;
 pub use storage::{CleanupJob, StorageService};
 pub use transaction::{TransactionFilters, TransactionService};
+pub use two_factor::TwoFactorService;
 pub use users::{OidcLinkPolicy, OidcOutcome, UsersService};
 
 pub use grouping_v1::calculate_grouping_key_v1;

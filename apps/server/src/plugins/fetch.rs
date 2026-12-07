@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::manifest::{host_allowed, parse_hosts};
-use super::runtime::{fetch, FetchSource};
+use super::runtime::{FetchSource, fetch};
 
 /// What a plugin may read back: well inside its 32 MB of memory.
 pub const MAX_RESPONSE: usize = 5 << 20;

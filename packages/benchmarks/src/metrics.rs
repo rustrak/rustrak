@@ -1,11 +1,11 @@
 //! Metrics collection from Docker containers.
 
-use bollard::query_parameters::StatsOptions;
 use bollard::Docker;
+use bollard::query_parameters::StatsOptions;
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use thiserror::Error;
 use tokio::sync::Mutex;
 use tokio::time::Duration;
@@ -133,25 +133,25 @@ impl MetricsAccumulator {
             self.memory_peak = self.memory_peak.max(memory_mb);
             self.memory_samples += 1;
 
-            if self.memory_limit.is_none() {
-                if let Some(limit) = memory_stats.limit {
-                    if limit > 0 && limit < u64::MAX / 2 {
-                        self.memory_limit = Some(limit as f64 / (1024.0 * 1024.0));
-                    }
-                }
+            if self.memory_limit.is_none()
+                && let Some(limit) = memory_stats.limit
+                && limit > 0
+                && limit < u64::MAX / 2
+            {
+                self.memory_limit = Some(limit as f64 / (1024.0 * 1024.0));
             }
         }
 
         // I/O metrics
-        if let Some(blkio_stats) = &stats.blkio_stats {
-            if let Some(ref io_stats) = blkio_stats.io_service_bytes_recursive {
-                for stat in io_stats {
-                    let value = stat.value.unwrap_or(0);
-                    match stat.op.as_deref().unwrap_or("") {
-                        "read" | "Read" => self.io_read = value,
-                        "write" | "Write" => self.io_write = value,
-                        _ => {}
-                    }
+        if let Some(blkio_stats) = &stats.blkio_stats
+            && let Some(ref io_stats) = blkio_stats.io_service_bytes_recursive
+        {
+            for stat in io_stats {
+                let value = stat.value.unwrap_or(0);
+                match stat.op.as_deref().unwrap_or("") {
+                    "read" | "Read" => self.io_read = value,
+                    "write" | "Write" => self.io_write = value,
+                    _ => {}
                 }
             }
         }

@@ -37,6 +37,7 @@ pub mod config;
 pub mod db;
 pub mod digest;
 pub mod error;
+pub mod healthcheck;
 pub mod ingest;
 pub mod logging;
 pub mod mcp;

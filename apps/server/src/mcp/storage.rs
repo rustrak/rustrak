@@ -5,7 +5,7 @@ use rmcp::schemars::{self, JsonSchema};
 use rmcp::{tool, tool_router};
 use serde::Deserialize;
 
-use super::{refuse, reply, NoArgs, RustrakMcp};
+use super::{NoArgs, RustrakMcp, refuse, reply};
 use crate::models::storage::{CleanupRequest, RetentionSettings};
 use crate::routes::storage;
 
@@ -34,7 +34,7 @@ pub struct UpdateRetentionArgs {
 #[tool_router(router = storage_tools, vis = "pub(super)")]
 impl RustrakMcp {
     #[tool(
-        description = "Get the instance-wide Rustrak storage summary (needs storage:read): total database size, row counts for events, transactions, spans, logs, uptime checks and cron check-ins, and the exact source-map weight. Use this to see what is consuming storage before cleaning up.",
+        description = "Get the instance-wide Rustrak storage summary (needs storage:read): total database size, row counts for events, transactions, spans, logs, metrics, uptime checks and cron check-ins, and the exact source-map weight. Use this to see what is consuming storage before cleaning up.",
         annotations(read_only_hint = true)
     )]
     async fn get_storage_summary(&self, Parameters(_): Parameters<NoArgs>) -> CallToolResult {
@@ -52,7 +52,7 @@ impl RustrakMcp {
     }
 
     #[tool(
-        description = "Dry-run a Rustrak retention cleanup (needs storage:read): report how many events, transactions, spans, logs, uptime checks, cron check-ins and issues would be removed if data older than `older_than_days` were deleted, optionally scoped to one project and to specific data categories. Mutates nothing — always run this before execute_storage_cleanup.",
+        description = "Dry-run a Rustrak retention cleanup (needs storage:read): report how many events, transactions, spans, logs, metrics, uptime checks, cron check-ins and issues would be removed if data older than `older_than_days` were deleted, optionally scoped to one project and to specific data categories. Mutates nothing — always run this before execute_storage_cleanup.",
         annotations(read_only_hint = true)
     )]
     async fn preview_storage_cleanup(
@@ -77,7 +77,9 @@ impl RustrakMcp {
         Parameters(a): Parameters<ExecuteCleanupArgs>,
     ) -> CallToolResult {
         if a.confirm != Some(true) {
-            return refuse("execute_storage_cleanup is destructive and was not confirmed. Run preview_storage_cleanup first, then call again with confirm=true to proceed.");
+            return refuse(
+                "execute_storage_cleanup is destructive and was not confirmed. Run preview_storage_cleanup first, then call again with confirm=true to proceed.",
+            );
         }
         reply(async {
             storage::execute_cleanup(
@@ -122,7 +124,9 @@ impl RustrakMcp {
         Parameters(a): Parameters<ConfirmArgs>,
     ) -> CallToolResult {
         if a.confirm != Some(true) {
-            return refuse("gc_storage_source_maps is destructive and was not confirmed. Run preview_storage_source_maps_gc first, then call again with confirm=true to proceed.");
+            return refuse(
+                "gc_storage_source_maps is destructive and was not confirmed. Run preview_storage_source_maps_gc first, then call again with confirm=true to proceed.",
+            );
         }
         reply(async {
             storage::gc_source_maps(
@@ -137,7 +141,7 @@ impl RustrakMcp {
     }
 
     #[tool(
-        description = "Get the storage retention (needs storage:read): how many days each kind of data (error events, transactions with their spans, logs, uptime checks, cron check-ins) is kept by default and per project (null keeps it forever), when the cleanup that enforces it runs (daily or weekly at an hour, UTC), when it runs next and how its last run went.",
+        description = "Get the storage retention (needs storage:read): how many days each kind of data (error events, transactions with their spans, logs, metrics, uptime checks, cron check-ins) is kept by default and per project (null keeps it forever), when the cleanup that enforces it runs (daily or weekly at an hour, UTC), when it runs next and how its last run went.",
         annotations(read_only_hint = true)
     )]
     async fn get_retention(&self, Parameters(_): Parameters<NoArgs>) -> CallToolResult {
@@ -168,7 +172,9 @@ impl RustrakMcp {
     )]
     async fn run_retention(&self, Parameters(a): Parameters<ConfirmArgs>) -> CallToolResult {
         if a.confirm != Some(true) {
-            return refuse("run_retention is destructive and was not confirmed. Run preview_retention, show the user what goes, then call again with confirm=true to proceed.");
+            return refuse(
+                "run_retention is destructive and was not confirmed. Run preview_retention, show the user what goes, then call again with confirm=true to proceed.",
+            );
         }
         reply(async {
             storage::run_retention(
@@ -192,7 +198,9 @@ impl RustrakMcp {
     ) -> CallToolResult {
         let deletes = a.settings.deletes_anything();
         if deletes && a.confirm != Some(true) {
-            return refuse("update_retention with a retention window schedules permanent deletion and was not confirmed. Run preview_retention, show the user what goes, then call again with confirm=true to proceed.");
+            return refuse(
+                "update_retention with a retention window schedules permanent deletion and was not confirmed. Run preview_retention, show the user what goes, then call again with confirm=true to proceed.",
+            );
         }
         reply(async {
             storage::update_retention(

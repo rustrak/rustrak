@@ -9,11 +9,11 @@ import { releaseQueries } from '@/features/release/api/queries';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   apiPeriod,
-  DEFAULT_PERIOD,
+  lastPeriod,
   overviewInterval,
   PERIOD_CHOICES,
   type PeriodChoice,
-  periodParam,
+  periodChoice,
 } from '@/shared/lib/period';
 import { searchOneOf, searchString } from '@/shared/lib/search-params';
 import {
@@ -50,7 +50,7 @@ function releaseReads(
   version: string,
   search: ReleaseSearch,
 ) {
-  const choice = search.period ?? DEFAULT_PERIOD;
+  const choice = search.period ?? lastPeriod.read(periodChoice);
   const period = apiPeriod(choice);
   const { environment } = search;
   const interval = overviewInterval(period);
@@ -187,7 +187,7 @@ function ReleaseScreen({
             held={!release}
             scope={{
               environment: live.environment,
-              period: live.period ?? DEFAULT_PERIOD,
+              period: live.period ?? lastPeriod.read(periodChoice),
             }}
             onChange={(change) =>
               navigate({
@@ -196,9 +196,7 @@ function ReleaseScreen({
                   ...('environment' in change
                     ? { environment: change.environment }
                     : {}),
-                  ...(change.period
-                    ? { period: periodParam(change.period) }
-                    : {}),
+                  ...(change.period ? { period: change.period } : {}),
                 }),
                 replace: true,
               })

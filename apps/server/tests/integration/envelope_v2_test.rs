@@ -2,11 +2,11 @@
 //!
 //! Full HTTP → dispatch → DB path. Tests the transaction spawn path in routes/ingest.rs.
 
-use crate::common::create_ingest_project;
 use crate::common::TestDb;
+use crate::common::create_ingest_project;
 use actix_web::test;
 use rustrak::config::Config;
-use rustrak::ingest::{store_event_with_metadata, EventMetadata};
+use rustrak::ingest::{EventMetadata, store_event_with_metadata};
 use serde_json::json;
 use tempfile::TempDir;
 use uuid::Uuid;

@@ -9,7 +9,7 @@ use rustrak::plugins::host::Source;
 use rustrak::plugins::package::Package;
 use rustrak::plugins::runtime::Runtime;
 
-use crate::common::{self, plugins::hello_rtp, TestDb};
+use crate::common::{self, TestDb, plugins::hello_rtp};
 
 fn at(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> DateTime<Utc> {
     Utc.with_ymd_and_hms(y, mo, d, h, mi, 0).unwrap()
@@ -127,10 +127,12 @@ async fn an_uninstalled_plugin_runs_no_tasks() {
         .uninstall(&db.pool, "hello", false)
         .await
         .unwrap();
-    assert!(state
-        .plugins
-        .run_due_tasks(at(2026, 6, 15, 10, 30))
-        .is_empty());
+    assert!(
+        state
+            .plugins
+            .run_due_tasks(at(2026, 6, 15, 10, 30))
+            .is_empty()
+    );
 }
 
 #[actix_web::test]

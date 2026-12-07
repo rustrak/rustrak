@@ -1,4 +1,4 @@
-use base64::{engine::general_purpose::STANDARD, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::io::{self, Write as _};
@@ -478,7 +478,7 @@ async fn cleanup_orphaned_temporary_files_with_grace(
                 return Err(AppError::Internal(format!(
                     "Failed to read ingest directory: {}",
                     e
-                )))
+                )));
             }
         };
         for entry in entries {
@@ -566,7 +566,7 @@ pub(crate) async fn list_pending_event_metadata_except(
             return Err(AppError::Internal(format!(
                 "Failed to read ingest directory: {}",
                 e
-            )))
+            )));
         }
     };
     let mut pending = Vec::new();
@@ -633,7 +633,7 @@ pub(crate) async fn list_pending_names(
                 return Err(AppError::Internal(format!(
                     "Failed to read ingest directory: {}",
                     e
-                )))
+                )));
             }
         };
         let mut names = Vec::new();
@@ -698,9 +698,10 @@ mod tests {
     fn test_pending_event_path_valid_uuid() {
         let base = Path::new("/tmp/test");
         let path = pending_event_path(base, 7, "9ec79c33-ec99-42ab-8353-589fcb2e04dc").unwrap();
-        assert!(path
-            .to_string_lossy()
-            .ends_with("project-7-9ec79c33ec9942ab8353589fcb2e04dc.pending.json"));
+        assert!(
+            path.to_string_lossy()
+                .ends_with("project-7-9ec79c33ec9942ab8353589fcb2e04dc.pending.json")
+        );
     }
 
     #[test]
@@ -843,10 +844,12 @@ mod tests {
             .await
             .unwrap();
 
-        assert!(list_pending_event_metadata(dir.path())
-            .await
-            .unwrap()
-            .is_empty());
+        assert!(
+            list_pending_event_metadata(dir.path())
+                .await
+                .unwrap()
+                .is_empty()
+        );
         assert!(read_event(dir.path(), 7, event_id).await.is_err());
     }
 
@@ -1123,11 +1126,13 @@ mod tests {
             br#"{"replacement":true}"#
         );
         assert_eq!(fs::read(&outside_path).await.unwrap(), old_bytes);
-        assert!(!fs::symlink_metadata(&pending_path)
-            .await
-            .unwrap()
-            .file_type()
-            .is_symlink());
+        assert!(
+            !fs::symlink_metadata(&pending_path)
+                .await
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
     }
 
     #[tokio::test]

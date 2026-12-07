@@ -1296,7 +1296,12 @@ mod level2 {
             .await
             .unwrap();
 
-        const QUERY: &str = concat!("SELECT span_id, trace_id, op, description, status, is_segment, ", rustrak::span_hex_id!("segment_id"), ", transaction_id, start_timestamp, timestamp, gen_ai_operation_type, gen_ai_agent_name, gen_ai_usage_total_tokens", " FROM spans WHERE project_id = $1");
+        const QUERY: &str = concat!(
+            "SELECT span_id, trace_id, op, description, status, is_segment, ",
+            rustrak::span_hex_id!("segment_id"),
+            ", transaction_id, start_timestamp, timestamp, gen_ai_operation_type, gen_ai_agent_name, gen_ai_usage_total_tokens",
+            " FROM spans WHERE project_id = $1"
+        );
 
         let row = sqlx::query(QUERY)
             .bind(project.id)

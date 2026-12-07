@@ -2,7 +2,7 @@
 //! that GitLab's error tracking consumes. Shapes follow Sentry's serializers;
 //! see `routes/sentry_api.rs` for the source references.
 
-use crate::common::{null_sourcemap_provider, process_error_event, TestDb};
+use crate::common::{TestDb, null_sourcemap_provider, process_error_event};
 use actix_web::test;
 use chrono::{DateTime, Utc};
 use rustrak::config::RateLimitConfig;
@@ -12,7 +12,7 @@ use rustrak::models::{CreateAuthToken, CreateProject, CreateUserRequest, UserRol
 use rustrak::services::{
     AuthTokenService, EventService, IssueService, ProjectService, UsersService,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 /// The dashboard is at `https://rustrak.example.com`.

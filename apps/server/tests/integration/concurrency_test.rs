@@ -3,14 +3,14 @@
 //! Tests that verify the advisory lock mechanism properly handles concurrent
 //! event processing without race conditions.
 
+use crate::common::TestDb;
 use crate::common::create_test_project;
 use crate::common::process_error_event;
-use crate::common::TestDb;
 use chrono::Utc;
 use rustrak::config::RateLimitConfig;
+use rustrak::ingest::EventMetadata;
 #[cfg(feature = "sqlite")]
 use rustrak::ingest::read_event;
-use rustrak::ingest::EventMetadata;
 use rustrak::pagination::{IssueSort, SortOrder};
 use rustrak::services::IssueService;
 use serde_json::json;
@@ -1513,15 +1513,17 @@ async fn test_quota_counter_failure_rolls_back_digest_and_counters() {
         remote_addr: None,
     };
 
-    assert!(process_error_event(
-        &pool,
-        &metadata,
-        &ingest_dir,
-        &create_rate_limit_config(),
-        crate::common::null_sourcemap_provider(),
-    )
-    .await
-    .is_err());
+    assert!(
+        process_error_event(
+            &pool,
+            &metadata,
+            &ingest_dir,
+            &create_rate_limit_config(),
+            crate::common::null_sourcemap_provider(),
+        )
+        .await
+        .is_err()
+    );
 
     let updated_project = rustrak::services::ProjectService::get_by_id(&pool, project.id)
         .await
@@ -1740,7 +1742,9 @@ async fn an_api_resolve_committed_while_the_digest_waits_is_seen() {
     let activities = rustrak::services::IssueSocialService::list_activity(&db.pool, issue_id)
         .await
         .unwrap();
-    assert!(activities
-        .iter()
-        .any(|a| a.activity_type == "set_regression"));
+    assert!(
+        activities
+            .iter()
+            .any(|a| a.activity_type == "set_regression")
+    );
 }

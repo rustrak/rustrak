@@ -1,5 +1,21 @@
 # docs
 
+## 0.19.8
+
+### Patch Changes
+
+- [`1e7aa0b`](https://github.com/rustrak/rustrak/commit/1e7aa0beb2dcb4fd9b14897847a391a487b50a9b) Thanks [@AbianS](https://github.com/AbianS)! - New Forward to Sentry page with an interactive demo, and the projects, roles and production checklist pages updated to match.
+- Updated dependencies []:
+  - @rustrak/ui@0.38.1
+
+## 0.19.7
+
+### Patch Changes
+
+- [`d617bd4`](https://github.com/rustrak/rustrak/commit/d617bd43e85795ec23d951ecf01fae6ea6b96946) Thanks [@AbianS](https://github.com/AbianS)! - Pages for two-factor sign-in, application metrics and N+1 queries, uptime assertions, alerting on a metric, and interactive demos for them.
+- Updated dependencies []:
+  - @rustrak/ui@0.38.0
+
 ## 0.19.6
 
 ### Patch Changes

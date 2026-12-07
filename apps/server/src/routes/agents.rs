@@ -9,7 +9,7 @@
 //! self-hosted, single-maintainer project can promise. Token counts (exact,
 //! straight from the SDK) are shown instead.
 
-use actix_web::{web, HttpResponse};
+use actix_web::{HttpResponse, web};
 
 use crate::auth::ApiActor;
 use crate::db::DbPool;

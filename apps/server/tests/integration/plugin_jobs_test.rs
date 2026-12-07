@@ -9,7 +9,7 @@ use rustrak::app::AppState;
 use rustrak::plugins::host::Source;
 use serde_json::json;
 
-use crate::common::{self, plugins::hello_rtp, TestDb};
+use crate::common::{self, TestDb, plugins::hello_rtp};
 
 struct Fixture {
     db: TestDb,

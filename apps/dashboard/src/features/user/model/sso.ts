@@ -1,4 +1,4 @@
-import type { SsoConfigResponse } from '@rustrak/client';
+import type { CreateTeamUser, SsoConfigResponse } from '@rustrak/client';
 
 /**
  * How often the login page asks again for `/auth/sso/config`.
@@ -15,4 +15,33 @@ export function ssoConfigPollInterval(
   return config?.enabled === false && config.provider_name != null
     ? 5000
     : false;
+}
+
+/**
+ * Whether the team page offers creating an account ahead of its first SSO
+ * sign-in.
+ *
+ * Configured is enough, discovered is not needed: the server only reads the
+ * settings to create one. Without SSO the account could never sign in, so the
+ * server refuses it and the page does not offer it.
+ */
+export function offersAccountsAhead(
+  config: SsoConfigResponse | undefined,
+  canCreateUsers: boolean,
+): boolean {
+  return canCreateUsers && config?.provider_name != null;
+}
+
+/** Body of `team.createUser`. A blank subject lets the email claim link it. */
+export function createAheadBody(input: {
+  email: string;
+  admin: boolean;
+  subject: string;
+}): CreateTeamUser {
+  const subject = input.subject.trim();
+  return {
+    email: input.email,
+    role: input.admin ? 'admin' : 'member',
+    ...(subject ? { sso_subject: subject } : {}),
+  };
 }

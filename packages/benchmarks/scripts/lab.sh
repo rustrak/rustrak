@@ -78,11 +78,13 @@ in_box() {
 
 # ── Sources: main via git archive (only when main moved), the working tree
 #    copied as it is now, so a run measures one fixed snapshot ──────────────
-MAIN_SHA=$(git -C "$REPO" rev-parse main)
+# The baseline: `main`, or any ref (BASE=origin/main in a worktree without one).
+BASE=${BASE:-main}
+MAIN_SHA=$(git -C "$REPO" rev-parse "$BASE")
 if [ "$BASELINE" = 1 ]; then
     if [ "$(in_box 'cat /src/main/.sha 2>/dev/null || true')" != "$MAIN_SHA" ]; then
-        echo "baseline: main @ ${MAIN_SHA:0:9}"
-        git -C "$REPO" archive main apps/server |
+        echo "baseline: $BASE @ ${MAIN_SHA:0:9}"
+        git -C "$REPO" archive "$BASE" apps/server |
             in_box "rm -rf /src/main && mkdir -p /src/main && tar -x -C /src/main && echo $MAIN_SHA > /src/main/.sha"
     fi
 fi
@@ -94,7 +96,7 @@ copy_tree() { # <repo-relative dir> <dest under /src>
 }
 copy_tree apps/server wt
 copy_tree packages/benchmarks tools
-WT_DIFF=$(git -C "$REPO" diff main --stat -- apps/server | tail -1 | sed 's/^ *//')
+WT_DIFF=$(git -C "$REPO" diff "$BASE" --stat -- apps/server | tail -1 | sed 's/^ *//')
 
 # ── Builds (incremental: the target dirs live in volumes) ──────────────────
 if [ "$PROFILE" = lab ]; then
@@ -110,10 +112,19 @@ FEATURES=""
 TREES="wt"
 [ "$BASELINE" = 1 ] && TREES="main wt"
 build_cmd=""
+# main compiles with its own Rust, so a toolchain bump is measured too.
+MAIN_RUST=$RUST
+[ "$BASELINE" = 1 ] &&
+    MAIN_RUST=$(git -C "$REPO" show "$BASE":rust-toolchain.toml | sed -n 's/^channel *= *"\(.*\)"/\1/p')
 for tree in $TREES; do
+    cargo="cargo"
+    if [ "$tree" = main ] && [ "$MAIN_RUST" != "$RUST" ]; then
+        build_cmd+="rustup -q toolchain install $MAIN_RUST --profile minimal; "
+        cargo="cargo +$MAIN_RUST"
+    fi
     # `;` not `&&` before cp: a failed build must end the list so `-e` stops
     # here instead of leaving last run's binary in /bins to be measured.
-    build_cmd+="cd /src/$tree/apps/server && CARGO_TARGET_DIR=/target/$tree cargo build --locked -q $PROFILE_ARGS $FEATURES --bin rustrak; \
+    build_cmd+="cd /src/$tree/apps/server && CARGO_TARGET_DIR=/target/$tree $cargo build --locked -q $PROFILE_ARGS $FEATURES --bin rustrak; \
         cp /target/$tree/$PROFILE/rustrak /bins/$tree-$BACKEND-$PROFILE; "
 done
 build_cmd+="cd /src/tools/packages/benchmarks && CARGO_TARGET_DIR=/target/tools cargo build --locked -q \

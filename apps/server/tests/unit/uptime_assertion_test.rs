@@ -202,9 +202,10 @@ fn a_body_that_is_not_json_is_an_evaluation_error() {
 #[test]
 fn comparing_an_object_with_a_literal_is_an_evaluation_error() {
     let a = assertion(json_path("$.data", "equals", literal("x")));
-    assert!(a
-        .eval(200, &HeaderMap::new(), br#"{"data":{"a":1}}"#)
-        .is_err());
+    assert!(
+        a.eval(200, &HeaderMap::new(), br#"{"data":{"a":1}}"#)
+            .is_err()
+    );
 }
 
 #[test]

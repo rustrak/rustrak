@@ -27,6 +27,8 @@ interface TeamMembersListProps {
   isOwner: boolean;
   /** `users:delete`. */
   canDelete: boolean;
+  /** `users:update`: resets someone's two-factor sign-in. */
+  canUpdate: boolean;
 }
 
 const USER_ROLES: UserRole[] = ['admin', 'member'];
@@ -37,22 +39,26 @@ const userRoleLabel = (role: UserRole) =>
 /**
  * The instance's people, one row each.
  *
- * "Locked" is the member the reader is, and the primary account. Neither can
- * have their role changed or be removed, so their row has no menu at all
- * rather than a menu of actions that silently fail.
+ * "Locked" is the member the reader is: nobody changes their own access
+ * here. The primary account keeps its role and cannot be removed, so its menu
+ * offers only what is left, a two-factor reset; a row with nothing to offer
+ * has no menu at all rather than one of actions that silently fail.
  */
 export function TeamMembersList({
   members,
   currentUserId,
   isOwner,
   canDelete,
+  canUpdate,
 }: TeamMembersListProps) {
   const t = useTranslations('user');
   const toastFailure = useToastFailure();
   const format = useFormatter();
   const updateRole = useMutation(userMutations.updateUserRole());
   const remove = useMutation(userMutations.removeFromTeam());
-  const isPending = updateRole.isPending || remove.isPending;
+  const resetTwoFactor = useMutation(userMutations.resetTwoFactor());
+  const isPending =
+    updateRole.isPending || remove.isPending || resetTwoFactor.isPending;
 
   const handleRoleChange = (member: TeamMemberResponse, role: UserRole) => {
     updateRole.mutate(
@@ -91,9 +97,27 @@ export function TeamMembersList({
     });
   };
 
+  const handleResetTwoFactor = async (member: TeamMemberResponse) => {
+    const ok = await confirm({
+      title: t('resetTwoFactor.title', { email: member.email }),
+      description: t('resetTwoFactor.description'),
+      tone: 'danger',
+      confirmLabel: t('resetTwoFactor.confirm'),
+      cancelLabel: t('cancel'),
+    });
+    if (!ok) return;
+    resetTwoFactor.mutate(member.id, {
+      onSuccess: () =>
+        toast.success(t('toast.twoFactorReset'), {
+          description: member.email,
+        }),
+      onError: (error) => toastFailure(t('toast.twoFactorResetFailed'), error),
+    });
+  };
+
   const actionsFor = (member: TeamMemberResponse) => {
     return [
-      ...(isOwner
+      ...(isOwner && !member.is_primary
         ? [
             {
               id: 'role',
@@ -112,7 +136,21 @@ export function TeamMembersList({
             },
           ]
         : []),
-      ...(canDelete && (isOwner || member.role !== 'admin')
+      ...(canUpdate &&
+      member.two_factor_enabled &&
+      (isOwner || member.role !== 'admin')
+        ? [
+            {
+              id: 'reset-two-factor',
+              label: t('resetTwoFactor.confirm'),
+              disabled: isPending,
+              onSelect: () => handleResetTwoFactor(member),
+            },
+          ]
+        : []),
+      ...(canDelete &&
+      !member.is_primary &&
+      (isOwner || member.role !== 'admin')
         ? [
             {
               id: 'remove',
@@ -142,8 +180,9 @@ export function TeamMembersList({
         members.map((member) => {
           const isSelf = member.id === currentUserId;
           const actions = actionsFor(member);
-          const locked =
-            isSelf || member.is_primary === true || actions.length === 0;
+          // The primary account keeps its role and cannot be removed, but
+          // another owner can still reset its two-factor sign-in.
+          const locked = isSelf || actions.length === 0;
           return (
             <SettingsListItem
               key={member.id}
@@ -173,6 +212,7 @@ export function TeamMembersList({
               description={
                 <>
                   {member.is_active ? t('table.active') : t('table.inactive')}
+                  {member.two_factor_enabled && ` · ${t('table.twoFactor')}`}
                   {' · '}
                   {member.last_login
                     ? t('table.lastLoginAt', {

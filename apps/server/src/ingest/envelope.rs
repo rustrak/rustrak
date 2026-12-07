@@ -77,6 +77,10 @@ pub enum EnvelopeItemKind {
     /// body (`{"items":[OurLog, ...]}`) — expanded into individual logs in the
     /// processor, mirroring Relay's `LogsProcessor`.
     Log(Bytes),
+    /// Application metrics (Sentry "trace_metric" item type): the raw item
+    /// container body (`{"items":[TraceMetric, ...]}`), expanded in the
+    /// processor like [`Self::Log`].
+    TraceMetric(Bytes),
     /// Standalone spans (Sentry "span" item type, OTel-style — not attached to
     /// a parent transaction). Unlike `Log`, this is NOT a container: each
     /// envelope item holds exactly one flat span JSON object, mirroring
@@ -128,6 +132,7 @@ impl From<(ItemHeaders, Bytes)> for EnvelopeItemKind {
             "event" => Self::Event(payload),
             "transaction" => Self::Transaction(payload),
             "log" => Self::Log(payload),
+            "trace_metric" => Self::TraceMetric(payload),
             "check_in" => Self::CheckIn(payload),
             "feedback" => Self::Feedback(payload),
             "user_report" => Self::UserReport(payload),

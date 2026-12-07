@@ -33,10 +33,12 @@ async fn ingest_event_cleanup_removes_the_payload() {
     let got = read_event(dir.path(), 99999, &event_id).await.unwrap();
     assert_eq!(got.as_deref(), Some(&payload[..]));
     delete_event(dir.path(), 99999, &event_id).await.unwrap();
-    assert!(read_event(dir.path(), 99999, &event_id)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        read_event(dir.path(), 99999, &event_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 /// Inserts a chunk row directly (CAS table: checksum PK, size, data BYTEA).
@@ -503,6 +505,7 @@ async fn test_retention_purges_standalone_spans_past_the_transactions_window() {
             events_days: None,
             transactions_days: None,
             logs_days: None,
+            metrics_days: None,
             uptime_days: None,
             crons_days: None,
         }],
@@ -891,6 +894,7 @@ async fn test_execute_cleanup_with_only_events_selected_spares_transactions_and_
             include_events: true,
             include_transactions: false,
             include_logs: false,
+            include_metrics: false,
             include_uptime: false,
             include_crons: false,
         },
@@ -940,6 +944,7 @@ async fn test_preview_cleanup_respects_filter_without_mutating() {
             include_events: false,
             include_transactions: true,
             include_logs: false,
+            include_metrics: false,
             include_uptime: false,
             include_crons: false,
         },
@@ -994,6 +999,7 @@ async fn test_execute_cleanup_with_only_logs_selected_spares_events_and_transact
             include_events: false,
             include_transactions: false,
             include_logs: true,
+            include_metrics: false,
             include_uptime: false,
             include_crons: false,
         },
@@ -1516,6 +1522,7 @@ async fn test_execute_cleanup_in_small_batches_removes_everything_and_keeps_coun
             transactions: 3,
             spans: 3,
             logs: 3,
+            metrics: 0,
             issues_removed: 2,
             source_maps: 0,
             plugin_rows: 0,
@@ -2110,7 +2117,7 @@ async fn test_cleanup_keeps_cron_check_ins_still_in_progress() {
 }
 
 /// A cleanup scoped to some kinds never reaches a kind newer than its client:
-/// an omitted uptime or cron flag follows the others, all of them only when
+/// an omitted metrics, uptime or cron flag follows the others, all of them only when
 /// nothing was left out.
 #[test]
 fn test_an_omitted_new_flag_follows_the_selection() {
@@ -2120,16 +2127,29 @@ fn test_an_omitted_new_flag_follows_the_selection() {
             .filter()
     };
     let all = filter(serde_json::json!({"older_than_days": 30}));
-    assert!(all.include_uptime && all.include_crons);
+    assert!(all.include_metrics && all.include_uptime && all.include_crons);
 
     let events_only = filter(serde_json::json!({
         "older_than_days": 30, "include_events": true,
         "include_transactions": false, "include_logs": false
     }));
-    assert!(!events_only.include_uptime && !events_only.include_crons);
+    assert!(
+        !events_only.include_metrics && !events_only.include_uptime && !events_only.include_crons
+    );
 
     let explicit = filter(serde_json::json!({
         "older_than_days": 30, "include_events": false, "include_uptime": true
     }));
     assert!(explicit.include_uptime && !explicit.include_crons);
+}
+
+/// A cleanup saved before metrics existed still reads: its counts are not
+/// lost to a field it never had.
+#[test]
+fn test_a_saved_result_from_before_metrics_still_reads() {
+    let counts: CleanupCounts = serde_json::from_value(serde_json::json!({
+        "events": 3, "transactions": 0, "spans": 0, "logs": 2, "issues_removed": 1
+    }))
+    .unwrap();
+    assert_eq!((counts.events, counts.logs, counts.metrics), (3, 2, 0));
 }

@@ -66,10 +66,12 @@ fn empty_slug_is_rejected() {
 #[test]
 fn environment_over_64_characters_is_rejected() {
     let env = "e".repeat(65);
-    assert!(parse(&format!(
-        r#"{{"monitor_slug":"m","status":"ok","environment":"{env}"}}"#
-    ))
-    .is_err());
+    assert!(
+        parse(&format!(
+            r#"{{"monitor_slug":"m","status":"ok","environment":"{env}"}}"#
+        ))
+        .is_err()
+    );
 }
 
 #[test]

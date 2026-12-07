@@ -4,8 +4,8 @@
 //! framework preserves across requests, unlike session cookies). Each bearer
 //! token is attributed to a user, so the API inherits that user's scope.
 
-use crate::common::seed_user;
 use crate::common::TestDb;
+use crate::common::seed_user;
 use crate::common::{create_test_token, token_for};
 use actix_web::test;
 use chrono::Utc;
@@ -14,7 +14,7 @@ use rustrak::db::DbPool;
 use rustrak::models::{CreateProject, Issue, UserRole};
 use rustrak::services::grouping::DenormalizedFields;
 use rustrak::services::{IssueService, ProjectService, UsersService};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -367,10 +367,12 @@ async fn register_is_invite_only() {
     assert_eq!(resp.status(), 404, "there is no registration endpoint");
 
     // No user should have been created.
-    assert!(UsersService::get_by_email(&db.pool, "new@x.com")
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        UsersService::get_by_email(&db.pool, "new@x.com")
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -504,10 +506,12 @@ async fn admin_can_delete_a_member() {
         .to_request();
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), 204, "admin should delete a member");
-    assert!(UsersService::get_by_id(&db.pool, victim.id)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        UsersService::get_by_id(&db.pool, victim.id)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 /// The primary (first-registered) user cannot be deleted or demoted.
@@ -907,9 +911,11 @@ async fn resend_of_an_expired_invitation_is_400() {
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), 400);
     let body: Value = test::read_body_json(resp).await;
-    assert!(body["error"]["message"]
-        .as_str()
-        .is_some_and(|m| m.contains("expired or already used")));
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("expired or already used"))
+    );
 }
 
 /// An email integration configured from the UI is enough: no SMTP_* needed.

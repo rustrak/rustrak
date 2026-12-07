@@ -72,6 +72,7 @@ export function RuleEditor({
   projectId,
   rule,
   initialType,
+  metricMonitorHref,
   integrations,
   environments,
   onSaved,
@@ -81,6 +82,8 @@ export function RuleEditor({
   rule: AlertRuleResponse | null;
   /** The trigger a new alert starts on. */
   initialType: AlertType;
+  /** A new alert can be a metric monitor instead: where its form is. */
+  metricMonitorHref?: string;
   integrations: AlertIntegration[];
   /** The project's environments, offered as choices. */
   environments: string[];
@@ -231,7 +234,10 @@ export function RuleEditor({
               title={t('editor.steps.when.title')}
               hint={t('editor.steps.when.hint')}
             >
-              <TriggerChoice form={form} />
+              <TriggerChoice
+                form={form}
+                metricMonitorHref={rule ? undefined : metricMonitorHref}
+              />
             </Step>
 
             <Step
@@ -420,7 +426,14 @@ function Step({
 }
 
 /** What the alert fires on: one option per trigger, side by side. */
-function TriggerChoice({ form }: { form: RuleForm }) {
+function TriggerChoice({
+  form,
+  metricMonitorHref,
+}: {
+  form: RuleForm;
+  /** A new alert only: a metric threshold, which is its own form. */
+  metricMonitorHref?: string;
+}) {
   const t = useTranslations('alerts');
   const current = useSelector(form.store, (state) => state.values.alert_type);
   return (
@@ -472,6 +485,19 @@ function TriggerChoice({ form }: { form: RuleForm }) {
           </button>
         );
       })}
+      {metricMonitorHref ? (
+        <Link
+          href={metricMonitorHref}
+          className="flex flex-col gap-0.5 rounded-lg border border-border-subtle px-3 py-2.5 text-left transition-colors hover:bg-surface-hover"
+        >
+          <span className="font-medium text-body text-fg">
+            {t('types.metric_monitor.name')}
+          </span>
+          <span className="text-fg-subtle text-hint">
+            {t('types.metric_monitor.description')}
+          </span>
+        </Link>
+      ) : null}
     </div>
   );
 }

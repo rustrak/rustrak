@@ -163,10 +163,10 @@ impl BootstrapFile {
             if !names.insert(name) {
                 return Err(at(format!("name {name:?} is declared twice")));
             }
-            if let Some(platform) = p.platform.as_deref() {
-                if !SELECTABLE_PLATFORMS.contains(&platform) {
-                    return Err(at(format!("platform {platform:?} is not a known platform")));
-                }
+            if let Some(platform) = p.platform.as_deref()
+                && !SELECTABLE_PLATFORMS.contains(&platform)
+            {
+                return Err(at(format!("platform {platform:?} is not a known platform")));
             }
             if p.disabled_products
                 .iter()
@@ -178,10 +178,10 @@ impl BootstrapFile {
                         .into(),
                 ));
             }
-            if let Some(key) = p.sentry_key {
-                if !keys.insert(key) {
-                    return Err(at(format!("sentry_key {} is declared twice", key.simple())));
-                }
+            if let Some(key) = p.sentry_key
+                && !keys.insert(key)
+            {
+                return Err(at(format!("sentry_key {} is declared twice", key.simple())));
             }
             // Compared as stored: "App" and "app" are one slug.
             if let Some(slug) = p.slug.as_deref().map(slugify) {

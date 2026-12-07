@@ -69,11 +69,20 @@ minimumReleaseAgeExclude:
   - "@storybook/react-dom-shim@10.6.8"
   - "@storybook/react-vite@10.6.8"
   - "@storybook/react@10.6.8"
-  - "@tanstack/query-core@5.108.1"
-  - "@tanstack/query-devtools@5.108.1"
-  - "@tanstack/react-query-devtools@5.108.1"
-  - "@tanstack/react-query@5.108.1"
+  - "@tanstack/query-core@5.108.1 || 5.108.6"
+  - "@tanstack/query-devtools@5.108.1 || 5.108.6"
+  - "@tanstack/react-query-devtools@5.108.1 || 5.108.6"
+  - "@tanstack/react-query@5.108.1 || 5.108.6"
   - storybook@10.6.8
   - tailwind-merge@3.7.1
   - "@scalar/use-toasts@0.10.12"
   - marked@18.4.0
+  - "@fontsource-variable/geist-mono@5.3.1"
+  - "@fontsource-variable/inter@5.3.1"
+  - "@turbo/darwin-64@2.11.14"
+  - "@turbo/darwin-arm64@2.11.14"
+  - "@turbo/linux-64@2.11.14"
+  - "@turbo/linux-arm64@2.11.14"
+  - "@turbo/windows-64@2.11.14"
+  - "@turbo/windows-arm64@2.11.14"
+  - turbo@2.11.14

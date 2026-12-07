@@ -344,6 +344,7 @@ export const zCleanupCounts = z.object({
     events: z.int(),
     issues_removed: z.int(),
     logs: z.int(),
+    metrics: z.int(),
     plugin_rows: z.int(),
     source_maps: z.int(),
     spans: z.int(),
@@ -373,6 +374,7 @@ export const zCleanupRequest = z.object({
     include_crons: z.nullish(z.boolean()),
     include_events: z.optional(z.boolean()),
     include_logs: z.optional(z.boolean()),
+    include_metrics: z.nullish(z.boolean()),
     include_transactions: z.optional(z.boolean()),
     include_uptime: z.nullish(z.boolean()),
     older_than_days: z.int().check(z.gte(1)),
@@ -489,7 +491,12 @@ export const zConfigurePlugin = z.object({
     projects: z.optional(z.array(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))))
 });
 
+export const zConfirmPasswordRequest = z.object({
+    password: z.string()
+});
+
 export const zConfirmSsoLinkRequest = z.object({
+    code: z.nullish(z.string()),
     password: z.string()
 });
 
@@ -840,7 +847,11 @@ export const zIntervalUnit = z.enum([
  * Which kind of issue a list shows. Feedback is kept out of the default
  * list, as Sentry's `FeedbackGroup` is (`in_default_search=False`).
  */
-export const zIssueCategory = z.enum(['error', 'feedback']);
+export const zIssueCategory = z.enum([
+    'error',
+    'feedback',
+    'performance'
+]);
 
 /**
  * Filter for issues listing
@@ -1146,6 +1157,40 @@ export const zMemberRole = z.object({
 });
 
 /**
+ * How a metric's samples are folded into one value per bucket: Sentry's
+ * Explore → Metrics aggregations.
+ */
+export const zMetricAggregate = z.enum([
+    'sum',
+    'per_second',
+    'per_minute',
+    'min',
+    'max',
+    'avg',
+    'count',
+    'p50',
+    'p75',
+    'p90',
+    'p95',
+    'p99'
+]);
+
+/**
+ * One group's aggregates.
+ */
+export const zMetricAggregateRow = z.object({
+    group: z.nullable(z.string()),
+    values: z.array(z.nullable(z.number()))
+});
+
+/**
+ * Each of a metric's aggregates over the whole window, one row per group.
+ */
+export const zMetricAggregates = z.object({
+    rows: z.array(zMetricAggregateRow)
+});
+
+/**
  * A counter measured over the requested window alongside the same counter
  * over the window immediately before it.
  *
@@ -1156,6 +1201,124 @@ export const zMemberRole = z.object({
 export const zMetricDelta = z.object({
     current: z.int(),
     previous: z.nullable(z.int())
+});
+
+/**
+ * Where a monitor stood at its last evaluation.
+ */
+export const zMetricMonitorStatus = z.enum(['ok', 'triggered']);
+
+/**
+ * One bucket of a metric series.
+ */
+export const zMetricPoint = z.object({
+    bucket: z.iso.datetime({ offset: true }),
+    value: z.nullable(z.number())
+});
+
+/**
+ * The order of a metric's samples.
+ */
+export const zMetricSampleSort = z.enum([
+    '-timestamp',
+    'timestamp',
+    '-value',
+    'value'
+]);
+
+/**
+ * One line of the chart: all the samples, or those of one group.
+ */
+export const zMetricSeries = z.object({
+    aggregate: zMetricAggregate,
+    group: z.nullable(z.string()),
+    points: z.array(zMetricPoint)
+});
+
+/**
+ * A metric's aggregate over time.
+ */
+export const zMetricTimeseries = z.object({
+    interval_seconds: z.int(),
+    series: z.array(zMetricSeries)
+});
+
+/**
+ * Relay's `MetricType`. An unknown type is `InvalidTraceMetric`.
+ */
+export const zMetricType = z.enum([
+    'counter',
+    'gauge',
+    'distribution'
+]);
+
+/**
+ * One sample as the SDK sent it.
+ */
+export const zMetricSample = z.object({
+    attributes: z.record(z.string(), z.unknown()),
+    environment: z.nullable(z.string()),
+    id: z.uuid(),
+    metric_type: zMetricType,
+    name: z.string(),
+    span_id: z.nullable(z.string()),
+    timestamp: z.iso.datetime({ offset: true }),
+    trace_id: z.string(),
+    unit: z.nullable(z.string()),
+    value: z.number()
+});
+
+/**
+ * One metric a project sends, as the metric picker lists it. A name sent
+ * as two types is two metrics, as in Sentry.
+ */
+export const zMetricSummary = z.object({
+    count: z.int(),
+    last_seen: z.iso.datetime({ offset: true }),
+    metric_type: zMetricType,
+    name: z.string(),
+    unit: z.nullable(z.string())
+});
+
+/**
+ * One metric's samples per bucket.
+ */
+export const zMetricTrend = z.object({
+    counts: z.array(z.int()),
+    metric_type: zMetricType,
+    name: z.string(),
+    unit: z.nullable(z.string())
+});
+
+/**
+ * One bucket's samples by metric type.
+ */
+export const zMetricsVolumePoint = z.object({
+    bucket: z.iso.datetime({ offset: true }),
+    counter: z.int(),
+    distribution: z.int(),
+    gauge: z.int()
+});
+
+/**
+ * What a window received.
+ */
+export const zMetricsWindow = z.object({
+    last_seen: z.nullable(z.iso.datetime({ offset: true })),
+    metrics: z.int(),
+    samples: z.int()
+});
+
+/**
+ * A project's metrics at a glance: the window against the one before it,
+ * the samples per bucket by type, and each metric's samples per bucket.
+ */
+export const zMetricsOverview = z.object({
+    current: zMetricsWindow,
+    interval_seconds: z.int(),
+    previous: zMetricsWindow,
+    series: z.array(zMetricsVolumePoint),
+    trends: z.array(zMetricTrend)
 });
 
 /**
@@ -1204,6 +1367,22 @@ export const zMonitorEnvironmentStats = z.object({
     environment: z.string(),
     monitor_environment_id: z.uuid(),
     monitor_slug: z.string()
+});
+
+/**
+ * One N+1 found in a transaction. A query repeated in several places of
+ * the same transaction is one problem: its spans and times add up.
+ */
+export const zNPlusOneQuery = z.object({
+    cause_span_ids: z.array(z.string()),
+    duration_ms: z.number(),
+    offender_span_ids: z.array(z.string()),
+    op: z.string(),
+    parent_span: z.string(),
+    parent_span_id: z.string(),
+    pattern: z.array(z.string()),
+    query: z.string(),
+    repeats: z.int().check(z.gte(0))
 });
 
 /**
@@ -1312,13 +1491,20 @@ export const zProduct = z.enum([
     'performance',
     'agents',
     'logs',
+    'metrics',
     'crons'
 ]);
+
+/**
+ * Whether a project had an issue seen inside a window.
+ */
+export const zProjectActivity = z.enum(['active', 'inactive']);
 
 export const zProjectAge = z.object({
     crons: zKindAge,
     events: zKindAge,
     logs: zKindAge,
+    metrics: zKindAge,
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     transactions: zKindAge,
     uptime: zKindAge
@@ -1419,6 +1605,8 @@ export const zProjectResponse = z.object({
     digested_event_count: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     disabled_products: z.array(zProduct),
     dsn: z.nullable(z.string()),
+    forward_dsn: z.nullable(z.string()),
+    forward_enabled: z.boolean(),
     id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     name: z.string(),
     platform: z.nullable(z.string()),
@@ -1442,6 +1630,7 @@ export const zProjectRetention = z.object({
     crons_days: z.nullable(z.int()),
     events_days: z.nullable(z.int()),
     logs_days: z.nullable(z.int()),
+    metrics_days: z.nullable(z.int()),
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     transactions_days: z.nullable(z.int()),
     uptime_days: z.nullable(z.int())
@@ -1471,8 +1660,8 @@ export const zProjectStatsSummary = z.object({
  * Per-project storage breakdown, one row per project (including empty ones).
  *
  * Counts are exact. `estimated_bytes` estimates the JSON payload length this
- * project holds across events, transactions, spans, logs, uptime checks and
- * cron check-ins: a sample of its newest rows per table (spans, which have no
+ * project holds across events, transactions, spans, logs, metrics, uptime
+ * checks and cron check-ins: a sample of its newest rows per table (spans, which have no
  * ingest time, are sampled in no particular order), scaled by the row count.
  * It is exact for a project with no more rows than the sample.
  */
@@ -1484,6 +1673,8 @@ export const zProjectStorage = z.object({
     events_count: z.int(),
     logs_bytes: z.int(),
     logs_count: z.int(),
+    metrics_bytes: z.int(),
+    metrics_count: z.int(),
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     project_name: z.string(),
     source_maps_count: z.int(),
@@ -1593,6 +1784,10 @@ export const zReadinessChecks = z.object({
 export const zReadinessResponse = z.object({
     checks: zReadinessChecks,
     status: z.string()
+});
+
+export const zRecoveryCodesResponse = z.object({
+    recovery_codes: z.array(z.string())
 });
 
 /**
@@ -1741,6 +1936,7 @@ export const zResource = z.enum([
     'issues',
     'performance',
     'logs',
+    'metrics',
     'sessions',
     'releases',
     'source-maps',
@@ -1846,6 +2042,7 @@ export const zRetentionWindows = z.object({
     crons_days: z._default(z.nullable(z.int()), null),
     events_days: z._default(z.nullable(z.int()), null),
     logs_days: z._default(z.nullable(z.int()), null),
+    metrics_days: z._default(z.nullable(z.int()), null),
     transactions_days: z._default(z.nullable(z.int()), null),
     uptime_days: z._default(z.nullable(z.int()), null)
 });
@@ -1861,6 +2058,7 @@ export const zRetentionSettings = z.object({
         crons_days: null,
         events_days: null,
         logs_days: null,
+        metrics_days: null,
         transactions_days: null,
         uptime_days: null
     }),
@@ -2477,6 +2675,7 @@ export const zStorageSummary = z.object({
     cron_checkins_count: z.int(),
     events_count: z.int(),
     logs_count: z.int(),
+    metrics_count: z.int(),
     source_maps: zSourceMapStorage,
     spans_count: z.int(),
     total_db_size_bytes: z.int(),
@@ -2569,6 +2768,52 @@ export const zTestIntegrationBody = z.object({
 });
 
 /**
+ * Which side of the threshold is the problem.
+ */
+export const zThresholdComparison = z.enum(['above', 'below']);
+
+/**
+ * A monitor as the API reads and writes it: the query, the rule, and (read
+ * only) where it stands.
+ */
+export const zMetricMonitor = z.object({
+    aggregate: zMetricAggregate,
+    comparison: zThresholdComparison,
+    created_at: z.iso.datetime({ offset: true }),
+    environment: z.nullable(z.string()),
+    id: z.uuid(),
+    last_evaluated_at: z.nullable(z.iso.datetime({ offset: true })),
+    last_value: z.nullable(z.number()),
+    metric_name: z.string(),
+    metric_type: zMetricType,
+    metric_unit: z.nullable(z.string()),
+    name: z.string(),
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    query: z.nullable(z.string()),
+    status: zMetricMonitorStatus,
+    threshold: z.number(),
+    updated_at: z.iso.datetime({ offset: true }),
+    window_minutes: z.int()
+});
+
+/**
+ * What a monitor is: the body of a create, and of an update, which
+ * replaces it whole.
+ */
+export const zMetricMonitorInput = z.object({
+    aggregate: zMetricAggregate,
+    comparison: zThresholdComparison,
+    environment: z.nullish(z.string()),
+    metric_name: z.string(),
+    metric_type: zMetricType,
+    metric_unit: z.nullish(z.string()),
+    name: z.string(),
+    query: z.nullish(z.string()),
+    threshold: z.number(),
+    window_minutes: z.int()
+});
+
+/**
  * Where one endpoint's time goes, averaged per call over its latest calls
  * in a window: each category is the time its spans cover, overlaps counted
  * once, and the app's own code is the rest of the call.
@@ -2588,6 +2833,17 @@ export const zTimeBreakdownResponse = z.object({
  */
 export const zToggleRequest = z.object({
     enabled: z.nullish(z.boolean())
+});
+
+/**
+ * What a project stored for one trace, each count `null` when the caller
+ * cannot read that data.
+ */
+export const zTraceSummary = z.object({
+    errors: z.nullable(z.int()),
+    logs: z.nullable(z.int()),
+    metrics: z.nullable(z.int()),
+    spans: z.nullable(z.int())
 });
 
 /**
@@ -2611,6 +2867,13 @@ export const zTransactionDetailResponse = z.object({
     timestamp: z.iso.datetime({ offset: true }),
     transaction_name: z.string()
 });
+
+/**
+ * An N+1 query found in a transaction.
+ */
+export const zTransactionPerformanceIssue = z.intersection(zNPlusOneQuery, z.object({
+    issue_id: z.nullable(z.uuid())
+}));
 
 /**
  * Response model for a single transaction in the list view
@@ -2685,6 +2948,32 @@ export const zTransactionOverviewResponse = z.object({
     current: zOverviewFigures,
     previous: zOverviewFigures,
     series: z.array(zTransactionTimeseriesPoint)
+});
+
+/**
+ * The answer to a correct password for an account with two-factor sign-in.
+ */
+export const zTwoFactorChallengeResponse = z.object({
+    two_factor_required: z.boolean()
+});
+
+export const zTwoFactorCodeRequest = z.object({
+    code: z.string()
+});
+
+export const zTwoFactorEnableRequest = z.object({
+    code: z.string()
+});
+
+export const zTwoFactorSetupResponse = z.object({
+    otpauth_uri: z.string(),
+    secret: z.string()
+});
+
+export const zTwoFactorStatusResponse = z.object({
+    enabled: z.boolean(),
+    enabled_at: z.nullable(z.iso.datetime({ offset: true })),
+    recovery_codes_remaining: z.int()
 });
 
 export const zUiPage = z.object({
@@ -2808,6 +3097,8 @@ export const zUpdatePreferencesRequest = z.object({
  */
 export const zUpdateProject = z.object({
     disabled_products: z.nullish(z.array(zProduct)),
+    forward_dsn: z.nullish(z.string()),
+    forward_enabled: z.nullish(z.boolean()),
     name: z.nullish(z.string()),
     platform: z.nullish(z.string()),
     product_order: z.nullish(z.array(zProduct)),
@@ -3012,6 +3303,15 @@ export const zCreateInvitation = z.object({
 });
 
 /**
+ * Request body for creating an account ahead of its first SSO sign-in.
+ */
+export const zCreateTeamUser = z.object({
+    email: z.string(),
+    role: zUserRole,
+    sso_subject: z.nullish(z.string())
+});
+
+/**
  * Public-facing invitation info for the accept page.
  */
 export const zInvitationInfoResponse = z.object({
@@ -3047,7 +3347,8 @@ export const zTeamMemberResponse = z.object({
     is_active: z.boolean(),
     is_primary: z.boolean(),
     last_login: z.nullable(z.iso.datetime({ offset: true })),
-    role: zUserRole
+    role: zUserRole,
+    two_factor_enabled: z.boolean()
 });
 
 /**
@@ -3060,6 +3361,7 @@ export const zUpdateUserRole = z.object({
 export const zUserResponse = z.object({
     clock_24h: z.nullable(z.boolean()),
     email: z.string(),
+    has_password: z.boolean(),
     id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     is_admin: z.boolean(),
     language: z.nullable(z.string()),
@@ -3821,7 +4123,10 @@ export const zProjectsListQuery = z.object({
     sort: z.optional(zProjectSort),
     order: z.optional(zSortOrder),
     query: z.nullish(z.string()),
-    stats_period: z.nullish(z.string())
+    stats_period: z.nullish(z.string()),
+    activity: z.nullish(zProjectActivity),
+    activity_period: z.nullish(z.string()),
+    platform: z.nullish(z.string())
 });
 
 /**
@@ -3833,6 +4138,8 @@ export const zProjectsListResponse = z.object({
         digested_event_count: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
         disabled_products: z.array(zProduct),
         dsn: z.nullable(z.string()),
+        forward_dsn: z.nullable(z.string()),
+        forward_enabled: z.boolean(),
         id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
         name: z.string(),
         platform: z.nullable(z.string()),
@@ -4785,6 +5092,182 @@ export const zMembersRemovePath = z.object({
  */
 export const zMembersRemoveResponse = z.void();
 
+export const zMetricMonitorsListPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * The project's metric monitors, by name
+ */
+export const zMetricMonitorsListResponse = z.array(zMetricMonitor);
+
+export const zMetricMonitorsCreateBody = zMetricMonitorInput;
+
+export const zMetricMonitorsCreatePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * The monitor, evaluated from the next minute
+ */
+export const zMetricMonitorsCreateResponse = zMetricMonitor;
+
+export const zMetricMonitorsDeletePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+/**
+ * Deleted; its issue stays
+ */
+export const zMetricMonitorsDeleteResponse = z.void();
+
+export const zMetricMonitorsGetPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+/**
+ * The metric monitor
+ */
+export const zMetricMonitorsGetResponse = zMetricMonitor;
+
+export const zMetricMonitorsUpdateBody = zMetricMonitorInput;
+
+export const zMetricMonitorsUpdatePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    monitor_id: z.uuid()
+});
+
+/**
+ * The monitor as it now is
+ */
+export const zMetricMonitorsUpdateResponse = zMetricMonitor;
+
+export const zMetricsListPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zMetricsListQuery = z.object({
+    period: z.nullish(z.string()),
+    environment: z.nullish(z.string())
+});
+
+/**
+ * The metrics, by name then type
+ */
+export const zMetricsListResponse = z.array(zMetricSummary);
+
+export const zMetricsAggregatesPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zMetricsAggregatesQuery = z.object({
+    name: z.string(),
+    type: zMetricType,
+    unit: z.nullish(z.string()),
+    aggregate: z.string(),
+    group_by: z.nullish(z.string()),
+    query: z.nullish(z.string()),
+    period: z.nullish(z.string()),
+    environment: z.nullish(z.string())
+});
+
+/**
+ * The aggregates over the window, per group
+ */
+export const zMetricsAggregatesResponse = zMetricAggregates;
+
+export const zMetricsAttributesPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zMetricsAttributesQuery = z.object({
+    name: z.string(),
+    type: zMetricType,
+    unit: z.nullish(z.string()),
+    query: z.nullish(z.string()),
+    period: z.nullish(z.string()),
+    environment: z.nullish(z.string())
+});
+
+/**
+ * Attribute keys, sorted
+ */
+export const zMetricsAttributesResponse = z.array(z.string());
+
+export const zMetricsOverviewPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zMetricsOverviewQuery = z.object({
+    period: z.nullish(z.string()),
+    environment: z.nullish(z.string())
+});
+
+/**
+ * The window against the one before, samples per bucket by type and per metric
+ */
+export const zMetricsOverviewResponse = zMetricsOverview;
+
+export const zMetricsSamplesPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zMetricsSamplesQuery = z.object({
+    name: z.string(),
+    type: zMetricType,
+    unit: z.nullish(z.string()),
+    query: z.nullish(z.string()),
+    period: z.nullish(z.string()),
+    environment: z.nullish(z.string()),
+    page: z.optional(z.int().check(z.gte(1))),
+    per_page: z.optional(z.int().check(z.gte(1), z.lte(100))),
+    sort: z.optional(zMetricSampleSort)
+});
+
+/**
+ * Offset-based paginated response wrapper
+ */
+export const zMetricsSamplesResponse = z.object({
+    items: z.array(z.object({
+        attributes: z.record(z.string(), z.unknown()),
+        environment: z.nullable(z.string()),
+        id: z.uuid(),
+        metric_type: zMetricType,
+        name: z.string(),
+        span_id: z.nullable(z.string()),
+        timestamp: z.iso.datetime({ offset: true }),
+        trace_id: z.string(),
+        unit: z.nullable(z.string()),
+        value: z.number()
+    })),
+    page: z.int(),
+    per_page: z.int(),
+    total_count: z.int(),
+    total_pages: z.int()
+});
+
+export const zMetricsTimeseriesPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zMetricsTimeseriesQuery = z.object({
+    name: z.string(),
+    type: zMetricType,
+    unit: z.nullish(z.string()),
+    aggregate: z.string(),
+    group_by: z.nullish(z.string()),
+    query: z.nullish(z.string()),
+    period: z.nullish(z.string()),
+    environment: z.nullish(z.string())
+});
+
+/**
+ * The aggregate bucket by bucket
+ */
+export const zMetricsTimeseriesResponse = zMetricTimeseries;
+
 export const zMonitorsStatsPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
@@ -5114,6 +5597,16 @@ export const zStatsGetSummaryQuery = z.object({
  */
 export const zStatsGetSummaryResponse = zProjectStatsSummary;
 
+export const zTracesSummaryPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    trace_id: z.string()
+});
+
+/**
+ * The trace's counts
+ */
+export const zTracesSummaryResponse = zTraceSummary;
+
 export const zTransactionsListPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
@@ -5334,6 +5827,18 @@ export const zTransactionsGetPath = z.object({
  * Full transaction detail
  */
 export const zTransactionsGetResponse = zTransactionDetailResponse;
+
+export const zTransactionsGetPerformanceIssuesPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    transaction_id: z.uuid()
+});
+
+/**
+ * An N+1 query found in a transaction.
+ */
+export const zTransactionsGetPerformanceIssuesResponse = z.array(z.intersection(zNPlusOneQuery, z.object({
+    issue_id: z.nullable(z.uuid())
+})));
 
 export const zTransactionsGetSpansPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
@@ -5829,6 +6334,8 @@ export const zStorageGetProjectsResponse = z.array(z.object({
     events_count: z.int(),
     logs_bytes: z.int(),
     logs_count: z.int(),
+    metrics_bytes: z.int(),
+    metrics_count: z.int(),
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     project_name: z.string(),
     source_maps_count: z.int(),
@@ -5883,6 +6390,13 @@ export const zStorageGetSummaryResponse = zStorageSummary;
  */
 export const zTeamListResponse = z.array(zTeamMemberResponse);
 
+export const zTeamCreateUserBody = zCreateTeamUser;
+
+/**
+ * Account created
+ */
+export const zTeamCreateUserResponse = zTeamMemberResponse;
+
 export const zTeamDeleteUserPath = z.object({
     user_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
@@ -5902,6 +6416,15 @@ export const zTeamUpdateRolePath = z.object({
  * Role updated
  */
 export const zTeamUpdateRoleResponse = z.void();
+
+export const zTeamResetTwoFactorPath = z.object({
+    user_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Two-factor sign-in is off for the user
+ */
+export const zTeamResetTwoFactorResponse = z.void();
 
 /**
  * What the next heartbeat would carry
@@ -6019,10 +6542,17 @@ export const zAuthGetInvitationResponse = zInvitationInfoResponse;
 
 export const zAuthLoginBody = zLoginRequest;
 
+export const zAuthLoginResponse = z.union([
+    zAuthResponse,
+    zTwoFactorChallengeResponse
+]);
+
+export const zAuthCompleteTwoFactorLoginBody = zTwoFactorCodeRequest;
+
 /**
  * Logged in
  */
-export const zAuthLoginResponse = zAuthResponse;
+export const zAuthCompleteTwoFactorLoginResponse = zAuthResponse;
 
 /**
  * Logged out
@@ -6048,16 +6578,49 @@ export const zAuthChangePasswordBody = zChangePasswordRequest;
  */
 export const zAuthChangePasswordResponse = z.void();
 
+/**
+ * Two-factor state of the current user
+ */
+export const zAuthGetTwoFactorResponse = zTwoFactorStatusResponse;
+
+export const zAuthDisableTwoFactorBody = zConfirmPasswordRequest;
+
+/**
+ * Two-factor sign-in is off
+ */
+export const zAuthDisableTwoFactorResponse = z.void();
+
+export const zAuthEnableTwoFactorBody = zTwoFactorEnableRequest;
+
+/**
+ * Two-factor sign-in is on and every other session ended; the recovery codes are shown this once
+ */
+export const zAuthEnableTwoFactorResponse = zRecoveryCodesResponse;
+
+export const zAuthRegenerateRecoveryCodesBody = zConfirmPasswordRequest;
+
+/**
+ * New recovery codes; the old ones stop working
+ */
+export const zAuthRegenerateRecoveryCodesResponse = zRecoveryCodesResponse;
+
+export const zAuthSetupTwoFactorBody = zConfirmPasswordRequest;
+
+/**
+ * A new secret, not active until a code confirms it
+ */
+export const zAuthSetupTwoFactorResponse = zTwoFactorSetupResponse;
+
 export const zAuthSsoCallbackQuery = z.object({
     code: z.nullish(z.string()),
     state: z.nullish(z.string()),
     error: z.nullish(z.string())
 });
 
-/**
- * SSO login completed
- */
-export const zAuthSsoCallbackResponse = zAuthResponse;
+export const zAuthSsoCallbackResponse = z.union([
+    zAuthResponse,
+    zTwoFactorChallengeResponse
+]);
 
 /**
  * Public SSO configuration
@@ -6071,10 +6634,10 @@ export const zAuthSsoLinkResponse = zSsoLinkResponse;
 
 export const zAuthConfirmSsoLinkBody = zConfirmSsoLinkRequest;
 
-/**
- * Identity linked and signed in
- */
-export const zAuthConfirmSsoLinkResponse = zAuthResponse;
+export const zAuthConfirmSsoLinkResponse = z.union([
+    zAuthResponse,
+    zTwoFactorChallengeResponse
+]);
 
 /**
  * OIDC authorization URL
