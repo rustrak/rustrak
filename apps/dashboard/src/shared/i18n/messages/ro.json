@@ -713,7 +713,7 @@
       "twoFactorReset": "Autentificarea în doi pași a fost resetată",
       "twoFactorResetFailed": "Nu s-a putut reseta autentificarea în doi pași",
       "accountCreated": "Cont creat",
-      "accountCreatedHint": "{email} se poate autentifica acum prin {provider}.",
+      "accountCreatedHint": "Prima autentificare prin {provider} leagă contul lui {email}.",
       "accountFailed": "Contul nu a putut fi creat"
     },
     "member": {
@@ -2647,7 +2647,7 @@
       },
       "ssoOnly": {
         "title": "Autentificare",
-        "description": "Furnizorul tău de identitate îți gestionează parola și al doilea factor."
+        "description": "Furnizorul tău de identitate îți gestionează autentificarea, inclusiv un al doilea factor, dacă îl cere."
       },
       "twoFactor": {
         "title": "Autentificare în doi pași",

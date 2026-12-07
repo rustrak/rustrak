@@ -219,7 +219,8 @@ export const userMutations = {
     mutationOptions({
       mutationFn: (body: CreateTeamUser) =>
         orThrow(api().team.createUser({ body })),
-      meta: { invalidates: [userQueries.team().queryKey] },
+      // Every project's member candidates now include them.
+      meta: { invalidates: [userQueries.team().queryKey, allProjects()] },
     }),
   /**
    * Remove a user from the instance; the server refuses yourself, the primary

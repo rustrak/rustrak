@@ -187,8 +187,9 @@ never used to find it.
 
 <InteractiveDemo src="/demos/sso-first-sign-in.openshowcase" />
 
-With `OIDC_AUTO_PROVISION` off, these accounts work as an allowlist: only the
-people you created or invited can sign in. Removing someone from
+With `OIDC_AUTO_PROVISION` off, these accounts work as an allowlist: nobody new
+gets an account by signing in, so only people who already have one can, such as
+those you created or invited. Removing someone from
 **Settings → Members** also removes their API tokens.
 
 From a script or Terraform, the same thing is `POST /api/team` with a token

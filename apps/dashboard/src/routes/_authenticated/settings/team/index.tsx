@@ -104,6 +104,15 @@ function TeamPage() {
           ) : null
         }
       />
+      <Dialog open={creating} onOpenChange={setCreating} size="sm">
+        {providerName && creating ? (
+          <CreateAccountForm
+            isOwner={permissions.isOwner}
+            providerName={providerName}
+            onDone={() => setCreating(false)}
+          />
+        ) : null}
+      </Dialog>
     </>
   );
 
@@ -126,15 +135,6 @@ function TeamPage() {
   return (
     <>
       {heading}
-      <Dialog open={creating} onOpenChange={setCreating} size="sm">
-        {providerName && creating ? (
-          <CreateAccountForm
-            isOwner={permissions.isOwner}
-            providerName={providerName}
-            onDone={() => setCreating(false)}
-          />
-        ) : null}
-      </Dialog>
       <TeamAccess
         canReadUsers={canReadUsers}
         currentUserId={user.id}

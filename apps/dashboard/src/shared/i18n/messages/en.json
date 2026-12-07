@@ -713,7 +713,7 @@
       "twoFactorReset": "Two-factor reset",
       "twoFactorResetFailed": "Could not reset two-factor",
       "accountCreated": "Account created",
-      "accountCreatedHint": "{email} can now sign in through {provider}.",
+      "accountCreatedHint": "Their first sign-in through {provider} links the account to {email}.",
       "accountFailed": "Failed to create the account"
     },
     "member": {
@@ -2647,7 +2647,7 @@
       },
       "ssoOnly": {
         "title": "Sign-in",
-        "description": "Your identity provider manages your password and second factor."
+        "description": "Your identity provider handles your sign-in, including any second factor it asks for."
       },
       "twoFactor": {
         "title": "Two-factor authentication",

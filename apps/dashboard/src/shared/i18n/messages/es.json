@@ -713,7 +713,7 @@
       "twoFactorReset": "Autenticación en dos pasos restablecida",
       "twoFactorResetFailed": "No se pudo restablecer la autenticación en dos pasos",
       "accountCreated": "Cuenta creada",
-      "accountCreatedHint": "{email} ya puede entrar con {provider}.",
+      "accountCreatedHint": "Su primer inicio de sesión con {provider} enlaza la cuenta de {email}.",
       "accountFailed": "No se pudo crear la cuenta"
     },
     "member": {
@@ -2647,7 +2647,7 @@
       },
       "ssoOnly": {
         "title": "Inicio de sesión",
-        "description": "Tu proveedor de identidad gestiona tu contraseña y tu segundo factor."
+        "description": "Tu proveedor de identidad gestiona el inicio de sesión, incluido el segundo factor si lo pide."
       },
       "twoFactor": {
         "title": "Autenticación en dos pasos",

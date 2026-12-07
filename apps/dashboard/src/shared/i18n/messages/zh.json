@@ -713,7 +713,7 @@
       "twoFactorReset": "已重置双重验证",
       "twoFactorResetFailed": "无法重置双重验证",
       "accountCreated": "账户已创建",
-      "accountCreatedHint": "{email} 现在可以通过 {provider} 登录。",
+      "accountCreatedHint": "{email} 首次通过 {provider} 登录时，将关联此账户。",
       "accountFailed": "无法创建账户"
     },
     "member": {
@@ -2647,7 +2647,7 @@
       },
       "ssoOnly": {
         "title": "登录",
-        "description": "你的密码和第二重验证由身份提供商管理。"
+        "description": "登录由你的身份提供商处理，包括它要求的第二重验证。"
       },
       "twoFactor": {
         "title": "双重验证",

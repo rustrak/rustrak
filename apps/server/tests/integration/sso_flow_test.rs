@@ -1685,7 +1685,8 @@ async fn test_sso_does_not_auto_link_into_an_account_provisioned_unverified() {
     provider.set_user(person_in_groups("vic", "v@example.com", &["admins"]));
     let login = start_login(&app).await;
     let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
-    assert_eq!(location(&resp), "/link-account");
+    // The account SSO provisioned has no password to confirm a link with.
+    assert!(location(&resp).starts_with("/login"), "{}", location(&resp));
 
     let me = current_user(&app, attacker)
         .await
@@ -2034,4 +2035,62 @@ async fn test_an_mcp_client_creates_an_account_ahead() {
         .await
         .expect("the account the MCP client created signs in");
     assert_eq!(me["id"], created["id"]);
+}
+
+#[actix_web::test]
+async fn test_a_linked_account_without_a_password_is_never_linked_by_email() {
+    for subject in [None, Some("sub-1")] {
+        let db = db_with_owner().await;
+        let provider = FakeProvider::start(person("sub-1", "new@example.com")).await;
+        let mut config = allowlist_config(&provider);
+        config.link_existing_accounts = true;
+        let app = rustrak_app(&db.pool, Some(OidcService::discover(config).await.unwrap())).await;
+        let token = owner_token(&db.pool).await;
+        let mut body = serde_json::json!({ "email": "new@example.com", "role": "member" });
+        if let Some(subject) = subject {
+            body["sso_subject"] = subject.into();
+        }
+        assert_eq!(create_ahead(&app, &token, body).await.status(), 201);
+        let login = start_login(&app).await;
+        let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+        assert_eq!(location(&resp), "/", "{subject:?}");
+
+        // Another identity claiming the same verified email, with linking on.
+        provider.set_user(person("sub-2", "new@example.com"));
+        let login = start_login(&app).await;
+        let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+        assert_ne!(location(&resp), "/", "{subject:?}");
+        assert!(
+            current_user(&app, session_cookie(&resp).unwrap())
+                .await
+                .is_none(),
+            "{subject:?}"
+        );
+    }
+}
+
+#[actix_web::test]
+async fn test_a_blank_subject_is_no_subject() {
+    let db = db_with_owner().await;
+    let provider = FakeProvider::start(person("sub-1", "new@example.com")).await;
+    let service = OidcService::discover(allowlist_config(&provider))
+        .await
+        .unwrap();
+    let app = rustrak_app(&db.pool, Some(service)).await;
+    let token = owner_token(&db.pool).await;
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "new@example.com", "role": "member", "sso_subject": "  " }),
+    )
+    .await;
+    assert_eq!(resp.status(), 201);
+
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(
+        location(&resp),
+        "/",
+        "the email links it, as with no subject"
+    );
 }

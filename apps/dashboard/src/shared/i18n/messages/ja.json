@@ -713,7 +713,7 @@
       "twoFactorReset": "2要素認証をリセットしました",
       "twoFactorResetFailed": "2要素認証をリセットできませんでした",
       "accountCreated": "アカウントを作成しました",
-      "accountCreatedHint": "{email} は {provider} でサインインできるようになりました。",
+      "accountCreatedHint": "{provider} での最初のサインインで {email} のアカウントがリンクされます。",
       "accountFailed": "アカウントを作成できませんでした"
     },
     "member": {
@@ -2647,7 +2647,7 @@
       },
       "ssoOnly": {
         "title": "サインイン",
-        "description": "パスワードと 2 段階目の認証は ID プロバイダーが管理します。"
+        "description": "サインインは ID プロバイダーが管理します。2 段階目の認証を求めるかどうかもプロバイダー次第です。"
       },
       "twoFactor": {
         "title": "2要素認証",

@@ -272,6 +272,14 @@ impl UsersService {
                 .bind(existing.id)
                 .fetch_one(&mut *tx)
                 .await?;
+            // A linked account without a password belongs to that identity:
+            // another one claiming its email is never let in, and there is no
+            // password to confirm with.
+            if !created_ahead && !existing.has_password() {
+                return Err(AppError::Forbidden(
+                    "This account is linked to another SSO identity".to_string(),
+                ));
+            }
             if !created_ahead
                 && (!policy.link_existing_accounts || !email_verified || !owner_verified)
             {

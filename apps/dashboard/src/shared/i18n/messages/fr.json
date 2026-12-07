@@ -713,7 +713,7 @@
       "twoFactorReset": "Double authentification réinitialisée",
       "twoFactorResetFailed": "Impossible de réinitialiser la double authentification",
       "accountCreated": "Compte créé",
-      "accountCreatedHint": "{email} peut désormais se connecter via {provider}.",
+      "accountCreatedHint": "Sa première connexion via {provider} associe le compte de {email}.",
       "accountFailed": "Impossible de créer le compte"
     },
     "member": {
@@ -2647,7 +2647,7 @@
       },
       "ssoOnly": {
         "title": "Connexion",
-        "description": "Votre fournisseur d’identité gère votre mot de passe et votre second facteur."
+        "description": "Votre fournisseur d’identité gère votre connexion, y compris un second facteur s’il en demande un."
       },
       "twoFactor": {
         "title": "Authentification à deux facteurs",
