@@ -49,7 +49,7 @@ type Ending = 'vowel' | 'rieul' | 'consonant' | undefined;
  * What stands between a word and its particle: closing quotes, brackets,
  * spaces, and the markup tags `t.markup` leaves in its string (`<b>`, `</b>`).
  */
-const TRANSPARENT = /(?:<\/?[A-Za-z][^<>]*>|[\s"'’”)\]}>»」』])+$/;
+const TRANSPARENT = /(?:<\/?[A-Za-z][^<>]*>|[\s"'’”)\]}>»」』】）］〉》])+$/;
 
 const HANGUL_FIRST = 0xac00;
 const HANGUL_LAST = 0xd7a3;

@@ -48,6 +48,9 @@ describe('resolveParticles', () => {
   it('looks past closing quotes and brackets', () => {
     expect(resolveParticles('“백업”을(를) 삭제')).toBe('“백업”을 삭제');
     expect(resolveParticles('"백업"을(를)')).toBe('"백업"을');
+    expect(resolveParticles('【백업】을(를)')).toBe('【백업】을');
+    expect(resolveParticles('（백업）을(를)')).toBe('（백업）을');
+    expect(resolveParticles('《알림》이(가)')).toBe('《알림》이');
   });
 
   it('keeps both forms when it cannot read the word', () => {

@@ -21,16 +21,38 @@ export const useTranslations = ((
 
 type Translator = ReturnType<typeof useIntlTranslations>;
 
+/**
+ * A value is shown as it was given: a project named `집을(를)` keeps its
+ * parentheses. Every `(` in a string value is followed by an invisible word
+ * joiner, which no marker matches, and the joiner is taken out once the
+ * catalogue's own markers are resolved.
+ */
+const GUARD = '\u2060';
+
+function guarded<A extends unknown[]>(args: A): A {
+  const [key, values, ...rest] = args;
+  if (!values || typeof values !== 'object') return args;
+  const safe = Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [
+      name,
+      typeof value === 'string' ? value.replaceAll('(', `(${GUARD}`) : value,
+    ]),
+  );
+  return [key, safe, ...rest] as unknown as A;
+}
+
+const unguarded = (text: string) => text.replaceAll(GUARD, '');
+
 /** The translator with every message run through `resolveParticles`. */
 export function withParticles(t: Translator): Translator {
   const translate = (...args: Parameters<Translator>) =>
-    resolveParticles(t(...args));
+    unguarded(resolveParticles(t(...guarded(args))));
 
   return Object.assign(translate, {
     rich: (...args: Parameters<Translator['rich']>) =>
-      resolveNode(t.rich(...args), { before: '' }),
+      resolveNode(t.rich(...guarded(args)), { before: '' }),
     markup: (...args: Parameters<Translator['markup']>) =>
-      resolveParticles(t.markup(...args)),
+      unguarded(resolveParticles(t.markup(...guarded(args)))),
     raw: t.raw,
     has: t.has,
   }) as unknown as Translator;
@@ -42,7 +64,7 @@ export function withParticles(t: Translator): Translator {
  */
 function resolveNode(node: ReactNode, read: { before: string }): ReactNode {
   if (typeof node === 'string') {
-    const resolved = resolveParticles(node, read.before);
+    const resolved = unguarded(resolveParticles(node, read.before));
     read.before += resolved;
     return resolved;
   }

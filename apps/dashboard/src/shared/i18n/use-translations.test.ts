@@ -44,6 +44,20 @@ describe('withParticles', () => {
     expect(text(node)).toBe('프로젝트를 삭제');
   });
 
+  it('leaves a marker inside a value as the value has it', () => {
+    expect(t('remove', { name: '집을(를) API' })).toBe(
+      '집을(를) API를 삭제할까요?',
+    );
+    expect(t('remove', { name: '백업 (으)로' })).toBe(
+      '백업 (으)로를 삭제할까요?',
+    );
+    const node = t.rich('rich', {
+      name: '집을(를)',
+      strong: (chunks) => createElement('strong', null, chunks),
+    });
+    expect(text(node)).toBe('집을(를)을 삭제');
+  });
+
   it('keeps the word however many quotes close it in rich text', () => {
     const node = t.rich('rich', {
       name: `알림${'”'.repeat(20)}`,
