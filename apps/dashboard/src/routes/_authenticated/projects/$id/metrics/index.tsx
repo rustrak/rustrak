@@ -27,12 +27,11 @@ import {
 import { MetricsTable } from '@/features/metric/ui/components/metrics-table';
 import { projectQueries } from '@/features/project/api/queries';
 import {
-  DEFAULT_PERIOD,
+  lastPeriod,
   METRICS_PERIODS,
   type MetricsPeriod,
   metricsPeriod,
   periodHours,
-  periodParam,
 } from '@/shared/lib/period';
 import { searchString } from '@/shared/lib/search-params';
 import {
@@ -97,7 +96,7 @@ function validateMetricsSearch(search: Record<string, unknown>): MetricsSearch {
 /** The window and environment the page reads: the table's and the overview's. */
 function scopeOf(search: MetricsSearch) {
   return {
-    period: search.period ?? DEFAULT_PERIOD,
+    period: search.period ?? lastPeriod.read(metricsPeriod),
     environment: filterValue(table.read(search), 'environment'),
   };
 }
@@ -176,7 +175,7 @@ function MetricsScreen({
   const navigate = Route.useNavigate();
   const router = useRouter();
   const query = table.read(search);
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(metricsPeriod);
   const page = metrics ? metricsPage(metrics, query) : undefined;
   // Live, not the table's deferred search: the panels land on their own.
   const overview = useQuery({
@@ -229,7 +228,7 @@ function MetricsScreen({
               navigate({
                 search: (prev) => ({
                   ...prev,
-                  period: periodParam(next),
+                  period: next,
                   page: undefined,
                 }),
               })

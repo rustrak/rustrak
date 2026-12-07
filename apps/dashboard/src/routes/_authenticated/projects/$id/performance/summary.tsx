@@ -13,11 +13,10 @@ import {
   TimeBreakdown,
 } from '@/features/transaction/ui/components/endpoint-detail';
 import {
-  DEFAULT_PERIOD,
+  lastPeriod,
   PERFORMANCE_PERIODS,
   type PerformancePeriod,
   performancePeriod,
-  periodParam,
 } from '@/shared/lib/period';
 import { searchString } from '@/shared/lib/search-params';
 import {
@@ -42,7 +41,7 @@ interface EndpointSearch {
  * components so both name the same cache entries.
  */
 function endpointReads(projectId: number, search: EndpointSearch) {
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(performancePeriod);
   const group = {
     name: search.name ?? '',
     op: search.op,
@@ -100,7 +99,7 @@ function EndpointPage() {
   const { id: projectId } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(performancePeriod);
   const name = search.name ?? '';
   const op = search.op ?? null;
   usePageTrail([{ label: name, mono: true }]);
@@ -132,7 +131,7 @@ function EndpointPage() {
             navigate({
               search: (prev) => ({
                 ...prev,
-                period: periodParam(next),
+                period: next,
               }),
               replace: true,
             })

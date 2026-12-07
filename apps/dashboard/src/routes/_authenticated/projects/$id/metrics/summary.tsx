@@ -44,11 +44,10 @@ import { MetricSearch } from '@/features/metric/ui/components/metric-search';
 import { projectQueries } from '@/features/project/api/queries';
 import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
 import {
-  DEFAULT_PERIOD,
+  lastPeriod,
   METRICS_PERIODS,
   type MetricsPeriod,
   metricsPeriod,
-  periodParam,
 } from '@/shared/lib/period';
 import {
   searchOneOf,
@@ -129,7 +128,7 @@ function metricReads(
   metric: MetricRef,
 ) {
   const scope = {
-    period: search.period ?? DEFAULT_PERIOD,
+    period: search.period ?? lastPeriod.read(metricsPeriod),
     environment: search.environment,
   };
   const one = {
@@ -212,7 +211,7 @@ function MetricScreen({ metric }: { metric: MetricRef }) {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   usePageTrail([{ label: metric.name, mono: true }]);
-  const period = search.period ?? DEFAULT_PERIOD;
+  const period = search.period ?? lastPeriod.read(metricsPeriod);
   const aggregates = aggregatesFor(metric.metric_type, search.agg);
   const kind = search.chart ?? 'area';
   const shown = metricId(metric);
@@ -271,7 +270,7 @@ function MetricScreen({ metric }: { metric: MetricRef }) {
           <PeriodFilter
             choices={METRICS_PERIODS}
             period={period}
-            onChange={(next) => narrow({ period: periodParam(next) })}
+            onChange={(next) => narrow({ period: next })}
           />
         </div>
       </DetailHeader>

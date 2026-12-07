@@ -32,7 +32,6 @@ import { useRouter } from '@/shared/ui/hooks/use-router';
 import { MetricCards } from './-components/metric-cards';
 import {
   apiScope,
-  scopeChange,
   validateScope,
   type WebVitalsScope,
 } from './-components/scope';
@@ -170,7 +169,7 @@ function WebVitalsScreen({
               navigate({
                 search: (prev) => ({
                   ...prev,
-                  ...scopeChange(next),
+                  ...next,
                   page: undefined,
                 }),
               })

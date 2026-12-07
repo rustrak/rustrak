@@ -4,10 +4,9 @@
  * both.
  */
 import {
-  DEFAULT_PERIOD,
+  lastPeriod,
   type PerformancePeriod,
   performancePeriod,
-  periodParam,
 } from '@/shared/lib/period';
 import { searchOneOf, searchString } from '@/shared/lib/search-params';
 
@@ -35,16 +34,9 @@ export function validateScope(search: Record<string, unknown>): WebVitalsScope {
 /** The scope as the API reads it. */
 export function apiScope(scope: WebVitalsScope) {
   return {
-    period: scope.period ?? DEFAULT_PERIOD,
+    period: scope.period ?? lastPeriod.read(performancePeriod),
     environment: scope.environment,
     browser: scope.browser,
     device: scope.device,
   };
-}
-
-/** A change of scope as the address writes it: the defaults left out. */
-export function scopeChange(change: WebVitalsScope): WebVitalsScope {
-  return 'period' in change
-    ? { ...change, period: periodParam(change.period ?? DEFAULT_PERIOD) }
-    : change;
 }
