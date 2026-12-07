@@ -3,7 +3,8 @@
 //! Detection follows Sentry's `detect_dif_from_path`
 //! (`src/sentry/models/debugfile.py`, 2458718b2c): a ProGuard mapping is
 //! known by its name, which carries its UUID; anything else must parse as a
-//! known format: JVM source bundles and Apple Mach-O debug files for now.
+//! known format: source bundles, Apple Mach-O, and Linux/Android ELF debug
+//! files.
 
 use std::sync::LazyLock;
 
@@ -15,7 +16,7 @@ use crate::error::{AppError, AppResult};
 use crate::services::jvm::{
     PROGUARD_CACHE_FILE_TYPE, PROGUARD_FILE_TYPE, SOURCE_BUNDLE_FILE_TYPE, build_proguard_cache,
 };
-use crate::services::native::{MACHO_FILE_TYPE, SYMCACHE_FILE_TYPE};
+use crate::services::native::{SYMCACHE_FILE_TYPE, native_file_type, parse_debug_id_uuid};
 use crate::services::source_bundle::bundle_manifest;
 use crate::services::sourcemap::{finish_job, join_chunks, store_file};
 use crate::services::sourcemap_store::SourceMapStore;
@@ -60,14 +61,10 @@ pub async fn assemble_dif_for_job(
         ]
     } else if data.starts_with(b"SYSB") {
         let uuid = source_bundle_debug_id(&data)?
-            .or_else(|| {
-                job.debug_id
-                    .as_deref()
-                    .and_then(|id| Uuid::parse_str(id).ok())
-            })
+            .or_else(|| job.debug_id.as_deref().and_then(parse_debug_id_uuid))
             .ok_or_else(|| AppError::Validation("source bundle has no debug ID".into()))?;
         vec![(uuid, SOURCE_BUNDLE_FILE_TYPE, data.into())]
-    } else if crate::services::native::is_macho(&data) {
+    } else if let Some(file_type) = native_file_type(&data) {
         // The raw file is kept too, as with ProGuard, so a cache can be rebuilt.
         let (data, caches) = tokio::task::spawn_blocking(move || {
             let caches = crate::services::native::build_symcaches(&data);
@@ -82,11 +79,12 @@ pub async fn assemble_dif_for_job(
         for (uuid, has_debug_info, cache) in caches {
             // Sentry keeps every DIF of a debug ID and Symbolicator prefers the
             // one with debug info (`object_quality`). One SymCache per UUID is
-            // kept here, so an executable must not replace its dSYM's.
+            // kept here, so a symtab-only executable must not replace its
+            // debug file's (dSYM or split `.debug`).
             if !has_debug_info && has_symcache(pool, job.project_id, uuid).await? {
                 continue;
             }
-            files.push((uuid, MACHO_FILE_TYPE, data.clone()));
+            files.push((uuid, file_type, data.clone()));
             files.push((uuid, SYMCACHE_FILE_TYPE, cache.into()));
         }
         files
@@ -141,9 +139,7 @@ fn source_bundle_debug_id(data: &[u8]) -> AppResult<Option<Uuid>> {
         .ok()
         .and_then(|mut archive| bundle_manifest(&mut archive))
         .ok_or_else(|| AppError::Validation("invalid source bundle manifest".into()))?;
-    Ok(manifest["debug_id"]
-        .as_str()
-        .and_then(|id| Uuid::parse_str(id).ok()))
+    Ok(manifest["debug_id"].as_str().and_then(parse_debug_id_uuid))
 }
 
 /// A debug ID that still holds the file whose SHA-1 is `checksum`, as a

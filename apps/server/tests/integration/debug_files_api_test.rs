@@ -646,6 +646,157 @@ async fn digest_symbolicates_an_ios_crash() {
     assert_eq!(data["debug_meta"]["images"][0]["debug_status"], "found");
 }
 
+const ELF_ID: &str = "4b8b2022-ba00-3db3-67ff-d46395eae43c";
+
+#[actix_web::test]
+async fn elf_debug_file_is_stored_with_its_symcache_and_symtab_exe_does_not_replace_it() {
+    let db = TestDb::new().await;
+    let token = create_test_token(&db.pool).await;
+    let project_id = project(&db, "difs-elf").await;
+    let symcache_file = || async {
+        let (id,): (uuid::Uuid,) = sqlx::query_as(
+            "SELECT file_id FROM source_file_metadata
+             WHERE project_id = $1 AND file_type = 'symcache'",
+        )
+        .bind(project_id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+        id
+    };
+    let mut files = Vec::new();
+    for (name, data) in [
+        (
+            "crash_x86_64.debug",
+            include_bytes!("../fixtures/crash_x86_64.debug").as_slice(),
+        ),
+        (
+            "crash_x86_64.elf",
+            include_bytes!("../fixtures/crash_x86_64.elf").as_slice(),
+        ),
+    ] {
+        let chunk = store_chunk(&db, data).await;
+        let body = json!({chunk.clone(): {
+            "name": name,
+            "debug_id": format!("{ELF_ID}-0"),
+            "chunks": [chunk.clone()]
+        }});
+        assemble(&db, &token, "difs-elf", body.clone()).await;
+        run_worker(&db).await;
+        let (_, done) = assemble(&db, &token, "difs-elf", body).await;
+        assert_eq!(done[&chunk]["state"], "ok", "{done}");
+        files.push(symcache_file().await);
+    }
+
+    assert_eq!(
+        file_types(&db, project_id).await,
+        [
+            (ELF_ID.to_string(), "elf".to_string()),
+            (ELF_ID.to_string(), "symcache".to_string()),
+        ]
+    );
+    // Symtab-only executable must not replace the DWARF SymCache.
+    assert_eq!(files[0], files[1]);
+}
+
+#[actix_web::test]
+async fn digest_symbolicates_a_linux_elf_crash() {
+    use rustrak::ingest::EventMetadata;
+
+    let db = TestDb::new().await;
+    let token = create_test_token(&db.pool).await;
+    let project_id = project(&db, "difs-linux").await;
+    for (name, data) in [
+        (
+            "crash_x86_64.debug",
+            include_bytes!("../fixtures/crash_x86_64.debug").as_slice(),
+        ),
+        (
+            "crash_x86_64.src.zip",
+            include_bytes!("../fixtures/crash_x86_64.src.zip").as_slice(),
+        ),
+    ] {
+        let chunk = store_chunk(&db, data).await;
+        let body = json!({chunk.clone(): {
+            "name": name,
+            "debug_id": format!("{ELF_ID}-0"),
+            "chunks": [chunk]
+        }});
+        assemble(&db, &token, "difs-linux", body).await;
+    }
+    let dir = tempfile::TempDir::new().unwrap();
+    let store = Arc::new(LocalSourceMapStore::new(dir.path()));
+    let worker = rustrak::workers::sourcemap_assembly::AssemblyWorker::new(
+        db.pool.clone(),
+        store.clone(),
+        100 << 20,
+    );
+    worker.run_once().await.unwrap();
+    worker.run_once().await.unwrap();
+    let provider: Arc<dyn SourceMapProvider> = Arc::new(
+        rustrak::services::DbSourceMapProvider::new(db.pool.clone(), store),
+    );
+
+    let event_id = Uuid::new_v4().simple().to_string();
+    let event = json!({
+        "event_id": event_id,
+        "timestamp": chrono::Utc::now().timestamp() as f64,
+        "platform": "native",
+        "level": "fatal",
+        "contexts": {"os": {"type": "os", "name": "Linux"}},
+        "exception": {"values": [{
+            "type": "SIGABRT", "value": "aborted",
+            "mechanism": {"type": "signalhandler", "handled": false, "meta": {"signal": {"number": 6}}},
+            "stacktrace": {"frames": [
+                {"instruction_addr": "0x55555555516c", "in_app": true},
+                {"instruction_addr": "0x55555555515c", "in_app": true},
+                {"instruction_addr": "0x55555555514c", "in_app": true}
+            ]}
+        }]},
+        "debug_meta": {"images": [{
+            "type": "elf", "debug_id": format!("{ELF_ID}-0"), "arch": "x86_64",
+            "code_file": "/usr/local/bin/crash",
+            "image_addr": "0x555555554000", "image_size": 16384
+        }]}
+    });
+    let ingest = tempfile::TempDir::new().unwrap();
+    crate::common::store_event(
+        ingest.path(),
+        project_id,
+        &event_id,
+        &serde_json::to_vec(&event).unwrap(),
+    )
+    .await
+    .unwrap();
+    let metadata = EventMetadata {
+        event_id: event_id.clone(),
+        project_id,
+        ingested_at: chrono::Utc::now(),
+        remote_addr: None,
+    };
+    let rate_limit = crate::common::rate_limit();
+    crate::common::process_error_event(&db.pool, &metadata, ingest.path(), &rate_limit, provider)
+        .await
+        .expect("digest must succeed");
+
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM events WHERE project_id = $1")
+        .bind(project_id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    let data = crate::common::stored_json(&db.pool, "events", id).await;
+    let frames = &data["exception"]["values"][0]["stacktrace"]["frames"];
+    let names: Vec<&str> = frames
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["function"].as_str().unwrap_or("?"))
+        .collect();
+    assert_eq!(names, ["main", "compute", "divide", "compute", "divide"]);
+    assert_eq!(frames[4]["context_line"], "    return a / b;");
+    assert_eq!(data["debug_meta"]["images"][0]["debug_status"], "found");
+}
+
 /// Same mapping bytes under a second UUID: Sentry clones the stored DIF for
 /// the new debug ID (`_clone_proguard_debug_file_for_reupload`).
 #[actix_web::test]

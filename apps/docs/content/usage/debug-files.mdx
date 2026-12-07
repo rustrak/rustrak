@@ -1,25 +1,26 @@
 ---
-description: "Upload ProGuard mappings and debug files so Rustrak can symbolicate stack traces from Android, JVM and iOS apps."
+description: "Upload ProGuard mappings and debug files so Rustrak can symbolicate stack traces from Android, JVM, iOS, macOS, and Linux native apps."
 ---
 
 # Debug Files
 
 Debug files let Rustrak turn the stack traces of compiled and obfuscated apps
-back into your code. They are to Android, JVM and iOS apps what
-[source maps](/usage/source-maps) are to JavaScript.
+back into your code. They are to Android, JVM, Apple, and Linux native apps
+what [source maps](/usage/source-maps) are to JavaScript.
 
 | Platform | What you upload | What Rustrak does with it |
 | --- | --- | --- |
 | Android, JVM | ProGuard / R8 mapping | Restores class, method and line names |
 | Android, JVM, Kotlin | JVM source bundle | Adds the source lines around each frame |
 | iOS, macOS (Apple) | dSYM | Resolves addresses to functions, files and lines, inlined calls included |
-| iOS, macOS (Apple) | Native source bundle | Adds the source lines around each frame |
+| Linux, Android NDK | ELF binary or split `.debug` (DWARF / symtab) | Resolves addresses to demangled functions (Rust, C++, C), files and lines, inlined calls included |
+| Apple, Linux, Android NDK | Native source bundle | Adds the source lines around each frame |
 
 Every file is matched to events by its **debug ID**, which the SDK sends with
 each event (`debug_meta`). There is nothing to configure on the server.
 
-Rustrak only reads these formats. Android NDK libraries (ELF), Windows (PDB),
-Breakpad symbols and WebAssembly are not supported yet.
+Rustrak only reads these formats. Windows (PDB), Breakpad symbols and
+WebAssembly are not supported yet.
 
 ## Before and after
 
@@ -146,6 +147,25 @@ sentry-cli debug-files upload --include-sources "$DWARF_DSYM_FOLDER_PATH"
 Uploading the app's executable as well is harmless: when its dSYM is already
 there, Rustrak keeps the dSYM, which has line information.
 
+## Linux and Android NDK (ELF)
+
+Build your binary with a GNU Build ID (e.g. `-Wl,--build-id=sha1` or Rust's
+default linker build ID) and debug info, then upload the unstripped binary or
+split `.debug` file with `sentry-cli`:
+
+```bash
+export SENTRY_URL=https://rustrak.example.com/
+export SENTRY_ORG=anything
+export SENTRY_PROJECT=my-app
+# SENTRY_AUTH_TOKEN comes from the build environment, never from the project
+sentry-cli debug-files upload --include-sources path/to/my-app.debug
+```
+
+As with Mach-O, uploading a symtab-only executable alongside a split `.debug`
+file does not overwrite the DWARF SymCache. For Rust release builds, prefer
+`debug = "limited"` (`debug = 1`) or `debug = "full"` (`debug = true`) over
+`line-tables-only` so `noreturn` panic frames retain full file and line info.
+
 ## Kotlin Multiplatform
 
 A KMP app is the two cases above in one project: the Android target uploads
@@ -216,8 +236,8 @@ of the build, before the app is installed.
 - an `errors` entry with `proguard_missing_mapping` names the mapping UUID the
   app asked for and Rustrak does not have. Compare it with the `UPLOADED` line.
 - an image under `debug_meta.images` with `"debug_status": "missing"` is a
-  binary whose dSYM was never uploaded. Its `debug_id` is the dSYM's UUID
-  (`dwarfdump --uuid MyApp.app.dSYM`).
+  binary whose debug file was never uploaded. Check its `debug_id` with
+  `sentry-cli debug-files check <file>` (or `dwarfdump --uuid MyApp.app.dSYM`).
 
 **4. Frames are named but have no source lines?** The source bundle is missing
 or was built from the wrong folder: see `additionalSourceDirsForSourceContext`
