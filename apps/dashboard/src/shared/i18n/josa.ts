@@ -45,8 +45,11 @@ const MARKER = new RegExp(
  */
 type Ending = 'vowel' | 'rieul' | 'consonant' | undefined;
 
-/** Closing quotes, brackets and spaces stand between a word and its particle. */
-const TRANSPARENT = /[\s"'’”)\]}>»」』]+$/;
+/**
+ * What stands between a word and its particle: closing quotes, brackets,
+ * spaces, and the markup tags `t.markup` leaves in its string (`<b>`, `</b>`).
+ */
+const TRANSPARENT = /(?:<\/?[A-Za-z][^<>]*>|[\s"'’”)\]}>»」』])+$/;
 
 const HANGUL_FIRST = 0xac00;
 const HANGUL_LAST = 0xd7a3;
@@ -86,12 +89,11 @@ function latinEnding(word: string): Ending {
   return LETTER_NAMES[word.at(-1) as string] ?? 'vowel';
 }
 
-/** A markup tag, `<b>` or `</b>`, which `t.markup` leaves in the string. */
-const TAG = /<\/?[A-Za-z][^<>]*>/g;
-
 /** How the text before a particle ends. */
 export function ending(before: string): Ending {
-  const text = before.replace(TAG, '').replace(TRANSPARENT, '');
+  // Cut rather than replace: this only reads the word, nothing is rendered.
+  const trailing = TRANSPARENT.exec(before)?.[0].length ?? 0;
+  const text = before.slice(0, before.length - trailing);
   const last = text.at(-1);
   if (last === undefined) return undefined;
 
