@@ -71,9 +71,25 @@ describe('createPeriodStore', () => {
 
     expect(store.read(performancePeriod)).toBe('14d');
     store.remember('7d');
+    store.refresh();
     expect(store.read(performancePeriod)).toBe('7d');
     expect(store.read(metricsPeriod)).toBe('7d');
     expect(store.read(periodChoice)).toBe('7d');
+  });
+
+  it('keeps the page on its window until the reader moves to another page', () => {
+    const storage = memoryStorage();
+    const store = createPeriodStore(() => storage);
+    expect(store.read(periodChoice)).toBe('14d');
+
+    // The pick's own address carries it; a render of the page as it was, or
+    // a pick in another tab, leaves this page where it is.
+    store.remember('7d');
+    storage.setItem('rustrak:period', '30d');
+    expect(store.read(periodChoice)).toBe('14d');
+
+    store.refresh();
+    expect(store.read(periodChoice)).toBe('30d');
   });
 
   it('falls back to the default where the page does not offer the window', () => {
@@ -81,6 +97,7 @@ describe('createPeriodStore', () => {
     const store = createPeriodStore(() => storage);
 
     store.remember('1h');
+    store.refresh();
     expect(store.read(performancePeriod)).toBe('14d');
     expect(store.read(metricsPeriod)).toBe('1h');
   });

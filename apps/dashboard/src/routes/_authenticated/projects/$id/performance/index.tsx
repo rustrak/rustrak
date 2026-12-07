@@ -604,10 +604,10 @@ function OverviewBody({
               endpointHref(
                 projectId,
                 { name: row.transaction_name, op: row.op },
-                // The page's own period: the endpoint page reads a missing
-                // one as the default.
+                // The window the rows were read with, written out: the
+                // endpoint page would read a missing one as the last pick.
                 {
-                  period: shown.period,
+                  period: shown.period ?? lastPeriod.read(performancePeriod),
                   environment: shownEnvironment,
                 },
               ),
@@ -656,7 +656,8 @@ function QueriesBody({
         onOpen={(row) =>
           router.push(
             queryHref(projectId, row.group, {
-              period: (scope ?? search).period,
+              period:
+                (scope ?? search).period ?? lastPeriod.read(performancePeriod),
               environment: filterList(
                 table.read(scope ?? search),
                 'environment',

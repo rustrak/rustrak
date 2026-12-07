@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter } from '@tanstack/react-router';
 import { pageTransition } from '@/shared/lib/page-transition';
+import { lastPeriod } from '@/shared/lib/period';
 import { NotFoundScreen } from '@/shared/ui/components/not-found-screen';
 import { RouteError } from '@/shared/ui/components/route-error';
 import { routeTree } from './routeTree.gen';
@@ -18,7 +19,7 @@ const animatesPages = () =>
  * *and* `base` in `vite.config.ts` together.
  */
 export function createAppRouter(queryClient: QueryClient) {
-  return createRouter({
+  const router = createRouter({
     routeTree,
     context: { queryClient },
     // No pending timing here: loaders never wait, so a navigation commits at
@@ -45,6 +46,11 @@ export function createAppRouter(queryClient: QueryClient) {
         animatesPages() ? pageTransition(fromLocation, toLocation) : false,
     },
   });
+  // Before the new page's loaders read it: see `lastPeriod`.
+  router.subscribe('onBeforeNavigate', ({ pathChanged }) => {
+    if (pathChanged) lastPeriod.refresh();
+  });
+  return router;
 }
 
 declare module '@tanstack/react-router' {

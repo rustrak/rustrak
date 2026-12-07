@@ -94,10 +94,25 @@ const PERIOD_KEY = 'rustrak:period';
  * only when its address names no window: the address, and a default saved
  * view, still come first.
  *
+ * A page keeps the window it was entered with until the reader moves to
+ * another page (`refresh`, on each change of path): a pick writes its window
+ * into the address, so the page as it was, still rendered while the new reads
+ * load, must keep reading the old one; and a pick in another tab must not
+ * change one half of a page.
+ *
  * `storage` is read on every call, since touching it throws where the browser
  * refuses site data; the pages then open on the default, as before.
  */
 export function createPeriodStore(storage: () => PeriodStorage) {
+  const stored = () => {
+    try {
+      return storage().getItem(PERIOD_KEY);
+    } catch {
+      // Refused: see above.
+      return null;
+    }
+  };
+  let current: string | null | undefined;
   return {
     remember(period: string) {
       try {
@@ -106,16 +121,15 @@ export function createPeriodStore(storage: () => PeriodStorage) {
         // Refused: the pages keep opening on the default.
       }
     },
+    /** Takes the last pick up, for the page the reader is moving to. */
+    refresh() {
+      current = stored();
+    },
     /** The window for a page, read through its own list (`read`). */
     read<P extends string>(read: (value: unknown) => P | undefined): P {
-      let stored: string | null = null;
-      try {
-        stored = storage().getItem(PERIOD_KEY);
-      } catch {
-        // Refused: see above.
-      }
+      if (current === undefined) current = stored();
       // The default is in every page's list.
-      return read(stored) ?? (DEFAULT_PERIOD as P);
+      return read(current) ?? (DEFAULT_PERIOD as P);
     },
   };
 }
