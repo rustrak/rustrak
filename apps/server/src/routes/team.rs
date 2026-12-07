@@ -85,11 +85,13 @@ pub async fn list_team(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<Ht
 }
 
 /// Request body for creating an account ahead of its first SSO sign-in.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct CreateTeamUser {
+    #[schemars(description = "Email the provider will sign them in with")]
     pub email: String,
     #[cfg_attr(feature = "openapi", schema(value_type = crate::models::UserRole))]
+    #[schemars(description = "Global role: admin or member")]
     pub role: String,
     /// The provider's `sub` for this person. The account is then linked to
     /// it now, and the email claim is never used to find it.

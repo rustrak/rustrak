@@ -192,7 +192,8 @@ people you created or invited can sign in. Removing someone from
 **Settings → Members** also removes their API tokens.
 
 From a script or Terraform, the same thing is `POST /api/team` with a token
-that holds `users:create`:
+that holds `users:create`. An AI assistant connected over [MCP](/sdks/mcp)
+uses the `create_team_member` tool.
 
 ```bash
 curl -X POST https://rustrak.example.com/api/team \

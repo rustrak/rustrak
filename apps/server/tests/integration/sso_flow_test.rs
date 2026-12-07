@@ -2000,3 +2000,38 @@ async fn test_creating_an_account_ahead_needs_sso() {
     .await;
     assert_eq!(resp.status(), 400);
 }
+
+#[actix_web::test]
+async fn test_an_mcp_client_creates_an_account_ahead() {
+    let db = db_with_owner().await;
+    let provider = FakeProvider::start(person("sub-1", "new@example.com")).await;
+    let service = OidcService::discover(allowlist_config(&provider))
+        .await
+        .unwrap();
+    let app = rustrak_app(&db.pool, Some(service)).await;
+    let token = owner_token(&db.pool).await;
+    test::call_service(&app, crate::common::set_mcp(&token, true).to_request()).await;
+
+    let body: Value = test::call_and_read_body_json(
+        &app,
+        crate::common::call_tool(
+            Some(&token),
+            "create_team_member",
+            serde_json::json!({ "email": "New@Example.com", "role": "member" }),
+        )
+        .to_request(),
+    )
+    .await;
+    let text = body["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no tool output in {body}"));
+    let created: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(created["email"], "new@example.com");
+
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    let me = current_user(&app, session_cookie(&resp).unwrap())
+        .await
+        .expect("the account the MCP client created signs in");
+    assert_eq!(me["id"], created["id"]);
+}

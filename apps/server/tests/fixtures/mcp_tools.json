@@ -64,6 +64,13 @@
       "name"
     ]
   },
+  "create_team_member": {
+    "description": "Create the account of someone who will sign in through SSO, before their first sign-in, so roles can be given to the returned id now. It has no password. Their first SSO sign-in with this verified email links it; sso_subject (the provider's sub) links that identity now instead. Fails when SSO is not configured. Only an admin creates an admin. Requires users:create.",
+    "required": [
+      "email",
+      "role"
+    ]
+  },
   "create_uptime_monitor": {
     "description": "Create an uptime monitor: Rustrak requests the URL every interval_seconds (60, 300, 600, 1200, 1800 or 3600) and opens an issue after downtime_threshold consecutive failures (default 3), resolving it after recovery_threshold successes (default 1). url, interval_seconds and timeout_ms are required.",
     "required": [

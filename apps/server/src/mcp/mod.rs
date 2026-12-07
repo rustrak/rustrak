@@ -20,7 +20,7 @@ use rmcp::{ServerHandler, tool_handler};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::auth::ApiActor;
+use crate::auth::{ApiActor, OidcState};
 use crate::config::Config;
 use crate::db::DbPool;
 use crate::digest::processors::Processors;
@@ -88,6 +88,7 @@ pub struct RustrakMcp {
     sourcemap_store: web::Data<Arc<dyn SourceMapStore>>,
     plugins: web::Data<crate::plugins::host::PluginHost>,
     processors: web::Data<Processors>,
+    oidc: web::Data<OidcState>,
 }
 
 #[tool_handler(router = TOOLS.clone())]
@@ -144,7 +145,15 @@ impl RustrakMcp {
                 .app_data::<web::Data<Processors>>()
                 .cloned()
                 .ok_or_else(|| missing("Processors"))?,
+            oidc: req
+                .app_data::<web::Data<OidcState>>()
+                .cloned()
+                .ok_or_else(|| missing("SSO state"))?,
         })
+    }
+
+    fn oidc(&self) -> web::Data<OidcState> {
+        self.oidc.clone()
     }
 
     fn processors(&self) -> web::Data<Processors> {

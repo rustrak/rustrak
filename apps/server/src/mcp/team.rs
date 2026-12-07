@@ -81,6 +81,23 @@ impl RustrakMcp {
     }
 
     #[tool(
+        description = "Create the account of someone who will sign in through SSO, before their first sign-in, so roles can be given to the returned id now. It has no password. Their first SSO sign-in with this verified email links it; sso_subject (the provider's sub) links that identity now instead. Fails when SSO is not configured. Only an admin creates an admin. Requires users:create.",
+        annotations(destructive_hint = false)
+    )]
+    async fn create_team_member(
+        &self,
+        Parameters(a): Parameters<team::CreateTeamUser>,
+    ) -> CallToolResult {
+        reply(team::create_user(
+            self.pool(),
+            self.oidc(),
+            self.actor(),
+            web::Json(a),
+        ))
+        .await
+    }
+
+    #[tool(
         description = "Invite a person by email with a global role. By default returns a single-use, expiring invite token to share as the link `<app-url>/invite/<token>`. With send_email=true the link is also emailed to the recipient, which needs an enabled email integration or SMTP_HOST, and DASHBOARD_URL or PUBLIC_URL. Requires invitations:create.",
         annotations(destructive_hint = false)
     )]
