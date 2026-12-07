@@ -142,8 +142,7 @@ pub async fn create_user(
     let identity = body
         .sso_subject
         .as_deref()
-        .map(str::trim)
-        .filter(|subject| !subject.is_empty())
+        .filter(|subject| !subject.trim().is_empty())
         .map(|subject| (config.issuer_url.as_str(), subject));
 
     let user = UsersService::create_ahead(pool.get_ref(), &body.email, role, identity).await?;

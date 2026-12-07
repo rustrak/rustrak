@@ -263,13 +263,18 @@ impl UsersService {
                     .await?;
             // An account created ahead for SSO has no password to protect,
             // so a verified email links it whatever the operator says, but
-            // only once: its first identity is the one it was made for.
+            // only once: its first identity is the one it was made for. This
+            // same identity, linked by a sign-in that raced this one, still
+            // gets in (the insert below finds it).
             let created_ahead = email_verified
                 && !existing.has_password()
                 && !sqlx::query_scalar::<_, bool>(
-                    "SELECT EXISTS (SELECT 1 FROM oidc_identities WHERE user_id = $1)",
+                    "SELECT EXISTS (SELECT 1 FROM oidc_identities \
+                     WHERE user_id = $1 AND NOT (issuer = $2 AND subject = $3))",
                 )
                 .bind(existing.id)
+                .bind(issuer)
+                .bind(subject)
                 .fetch_one(&mut *tx)
                 .await?;
             // A linked account without a password belongs to that identity:

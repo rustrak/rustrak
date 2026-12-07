@@ -2094,3 +2094,25 @@ async fn test_a_blank_subject_is_no_subject() {
         "the email links it, as with no subject"
     );
 }
+
+#[actix_web::test]
+async fn test_a_subject_is_stored_exactly_as_given() {
+    let db = db_with_owner().await;
+    let provider = FakeProvider::start(person("sub-1", "new@example.com")).await;
+    let service = OidcService::discover(allowlist_config(&provider))
+        .await
+        .unwrap();
+    let app = rustrak_app(&db.pool, Some(service)).await;
+    let token = owner_token(&db.pool).await;
+    let resp = create_ahead(
+        &app,
+        &token,
+        serde_json::json!({ "email": "new@example.com", "role": "member", "sso_subject": " sub-1 " }),
+    )
+    .await;
+    assert_eq!(resp.status(), 201);
+
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_ne!(location(&resp), "/", "`sub-1` is not ` sub-1 `");
+}
