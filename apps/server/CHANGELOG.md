@@ -1,5 +1,11 @@
 # @rustrak/server
 
+## 0.39.0
+
+### Minor Changes
+
+- [#698](https://github.com/rustrak/rustrak/pull/698) [`82e3cf5`](https://github.com/rustrak/rustrak/commit/82e3cf59d51e0441a9a7cb3692ee17fc27c2b78b) Thanks [@everyt](https://github.com/everyt)! - Add Korean (ko) as a dashboard language: a full `ko` message catalogue, selectable in Settings → Preferences like the existing languages, with the other catalogues gaining its name.
+
 ## 0.38.1
 
 ### Patch Changes
