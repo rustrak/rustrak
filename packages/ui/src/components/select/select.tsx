@@ -124,7 +124,9 @@ export function Select<Value extends string>({
           alignItemWithTrigger={false}
         >
           <BaseSelect.Popup className={styles.popup()}>
-            <BaseSelect.List>{children}</BaseSelect.List>
+            <BaseSelect.List aria-label={aria['aria-label']}>
+              {children}
+            </BaseSelect.List>
           </BaseSelect.Popup>
         </BaseSelect.Positioner>
       </BaseSelect.Portal>

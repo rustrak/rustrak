@@ -49,6 +49,11 @@ export const PicksFromTheKeyboard: Story = {
     const option = await within(document.body).findByRole('option', {
       name: '30 days',
     });
+    // Named like its trigger: axe flags an unnamed listbox if it scans while
+    // the popup is still closing.
+    await expect(
+      within(document.body).getByRole('listbox', { name: 'Keep events for' }),
+    ).toBeInTheDocument();
     await userEvent.click(option);
     await waitFor(() => expect(args.onValueChange).toHaveBeenCalledWith('30'));
     await expect(trigger).toHaveTextContent('30 days');
