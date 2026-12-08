@@ -517,6 +517,14 @@ fn parses_plain_and_appendix_debug_ids() {
         parse_debug_id_uuid("00000000-0000-0000-0000-000000000000"),
         None
     );
+    assert_eq!(
+        parse_debug_id_uuid("00000000-0000-0000-0000-000000000000-0"),
+        None
+    );
+    assert_eq!(
+        parse_debug_id_uuid("00000000-0000-0000-0000-000000000000-1"),
+        None
+    );
     assert_eq!(parse_debug_id_uuid("not-a-debug-id"), None);
 }
 
@@ -527,4 +535,119 @@ fn rejects_malformed_elf() {
         Some(ELF_FILE_TYPE)
     );
     assert!(build_symcaches(b"\x7fELF not really an elf").is_err());
+}
+
+// ---------------------------------------------------------------------------
+// Android NDK ARM64 ELF fixtures: built from `fixtures/crash.c` with
+// `clang --target=aarch64-linux-android21 -fPIC -gdwarf-4 -O1
+// -fno-optimize-sibling-calls` + `ld.lld -shared --build-id=sha1` and split
+// with `llvm-objcopy --only-keep-debug`.
+//
+// Verified with `llvm-objdump -d` and `llvm-symbolizer -f -i`:
+// - 0x103c8 (`bl abort@plt`): divide (crash.c:4), inlined in compute (crash.c:10)
+//   (0x103cc is the start of `main`, so ARM64 -4 caller adjustment is required
+//   to resolve 0x103cc back to `divide`/`compute` instead of `main`)
+// - 0x103d8 (`bl compute@plt`), return address 0x103dc (-4 -> 0x103d8):
+//   main (crash.c:14)
+// ---------------------------------------------------------------------------
+
+const ANDROID_ELF_DEBUG: &[u8] = include_bytes!("../fixtures/crash_aarch64.debug");
+const ANDROID_ELF_SOURCE_BUNDLE: &[u8] = include_bytes!("../fixtures/crash_aarch64.src.zip");
+const ANDROID_ELF_DEBUG_ID: &str = "cb2fe877-32a8-3384-e1f6-82b810403048";
+const ANDROID_LIB: &str = "/data/app/com.example.app/lib/arm64/libcrash.so";
+
+#[test]
+fn android_ndk_arm64_symbolicates_native_frames_alongside_java_frames() {
+    assert_eq!(native_file_type(ANDROID_ELF_DEBUG), Some(ELF_FILE_TYPE));
+    let caches = build_symcaches(ANDROID_ELF_DEBUG).expect("valid ARM64 ELF debug file");
+    assert_eq!(caches.len(), 1);
+    assert_eq!(caches[0].0.to_string(), ANDROID_ELF_DEBUG_ID);
+    assert!(caches[0].1, "split ARM64 .debug must report DWARF info");
+    let cache = caches.into_iter().next().unwrap().2;
+
+    // Android events commonly carry event platform "java" with per-frame
+    // platform "native" for NDK frames (caller first, crashing frame last).
+    let mut event = json!({
+        "platform": "java",
+        "contexts": {"os": {"type": "os", "name": "Android"}},
+        "exception": {"values": [{
+            "type": "SIGABRT",
+            "mechanism": {"type": "signalhandler", "meta": {"signal": {"number": 6}}},
+            "stacktrace": {"frames": [
+                {
+                    "filename": "MainActivity.java",
+                    "function": "onCreate",
+                    "module": "com.example.app.MainActivity",
+                    "lineno": 42
+                },
+                {"platform": "native", "instruction_addr": "0x70000103dc"},
+                {"platform": "native", "instruction_addr": "0x70000103cc"},
+                {"platform": "native", "instruction_addr": "0x7000100100"}
+            ]}
+        }]},
+        "debug_meta": {"images": [
+            {
+                "type": "elf",
+                "debug_id": format!("{ANDROID_ELF_DEBUG_ID}-0"),
+                "code_file": ANDROID_LIB,
+                "image_addr": "0x7000000000",
+                "image_size": 131072,
+                "arch": "arm64"
+            },
+            {
+                "type": "elf",
+                "debug_id": "33333333-4444-5555-6666-777777777777",
+                "code_file": "/system/lib64/libc.so",
+                "image_addr": "0x7000100000",
+                "image_size": 65536,
+                "arch": "arm64"
+            }
+        ]}
+    });
+
+    assert!(
+        is_native_event(&event),
+        "Java event with native NDK frames must enter native symbolication"
+    );
+
+    let files = NativeFiles {
+        symcaches: vec![
+            (ANDROID_ELF_DEBUG_ID.to_string(), Some(cache.as_slice())),
+            ("33333333-4444-5555-6666-777777777777".to_string(), None),
+        ],
+        source_bundles: vec![(ANDROID_ELF_DEBUG_ID.to_string(), ANDROID_ELF_SOURCE_BUNDLE)],
+    };
+
+    symbolicate_event(&mut event, &files);
+
+    let out = frames(&event);
+    assert_eq!(out.len(), 5);
+
+    // Outer Java frame is preserved untouched.
+    assert_eq!(out[0]["function"], "onCreate");
+    assert_eq!(out[0]["filename"], "MainActivity.java");
+    assert_eq!(out[0]["lineno"], 42);
+    assert!(out[0]["data"]["symbolicator_status"].is_null());
+
+    // Native ARM64 frames: 4-byte caller-address adjustment + inline expansion + source context.
+    assert_eq!(
+        summary(&out[1..4]),
+        [
+            "\"main\" \"crash.c\":14",
+            "\"compute\" \"crash.c\":10",
+            "\"divide\" \"crash.c\":4",
+        ]
+    );
+    assert_eq!(out[1]["instruction_addr"], "0x70000103d8");
+    assert_eq!(out[1]["context_line"], "    return compute(argc + 6);");
+    assert_eq!(out[1]["package"], ANDROID_LIB);
+    assert_eq!(out[2]["instruction_addr"], "0x70000103c8");
+    assert_eq!(out[3]["instruction_addr"], "0x70000103c8");
+    assert_eq!(out[3]["context_line"], "    if (b == 0) abort();");
+
+    // Innermost Android system libc frame stays missing without an app error.
+    assert_eq!(out[4]["data"]["symbolicator_status"], "missing");
+    assert_eq!(event["debug_meta"]["images"][0]["debug_status"], "found");
+    assert_eq!(event["debug_meta"]["images"][1]["debug_status"], "missing");
+    assert_eq!(event.get("errors"), None);
 }

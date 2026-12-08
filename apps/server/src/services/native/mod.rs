@@ -71,8 +71,8 @@ pub fn native_file_type(data: &[u8]) -> Option<&'static str> {
 /// Parses a debug ID (a plain UUID or a `DebugId` with an age/appendix, such
 /// as `<uuid>-0` from ELF/PDB uploads) into its storage UUID, rejecting nil IDs.
 pub fn parse_debug_id_uuid(id: &str) -> Option<Uuid> {
-    let parsed = DebugId::from_str(id.trim()).ok()?;
-    (!parsed.is_nil()).then(|| parsed.uuid())
+    let uuid = DebugId::from_str(id.trim()).ok()?.uuid();
+    (!uuid.is_nil()).then_some(uuid)
 }
 
 /// One SymCache per object in a debug file (a fat Mach-O holds one per
@@ -87,8 +87,8 @@ pub fn build_symcaches(data: &[u8]) -> Result<Vec<(Uuid, bool, Vec<u8>)>, String
         if !object.has_debug_info() && !object.has_symbols() {
             continue;
         }
-        let debug_id = object.debug_id();
-        if debug_id.is_nil() {
+        let debug_uuid = object.debug_id().uuid();
+        if debug_uuid.is_nil() {
             continue;
         }
         let mut converter = SymCacheConverter::new();
@@ -99,7 +99,7 @@ pub fn build_symcaches(data: &[u8]) -> Result<Vec<(Uuid, bool, Vec<u8>)>, String
         converter
             .serialize(&mut std::io::Cursor::new(&mut cache))
             .map_err(|e| e.to_string())?;
-        out.push((debug_id.uuid(), object.has_debug_info(), cache));
+        out.push((debug_uuid, object.has_debug_info(), cache));
     }
     if out.is_empty() {
         return Err("no object with debug information or symbols".into());
