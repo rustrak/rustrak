@@ -18,7 +18,6 @@ import {
 } from '@rustrak/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { savedViewMutations } from '@/features/saved-view/api/mutations';
 import { savedViewQueries } from '@/features/saved-view/api/queries';
@@ -30,6 +29,7 @@ import {
   viewQuery,
 } from '@/features/saved-view/model/saved-view';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import { revalidateLogic, useAppForm } from '@/shared/ui/components/app-form';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';

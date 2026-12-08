@@ -1,7 +1,7 @@
 import type { CleanupStatus, RetentionResponse } from '@rustrak/client';
 import { cn, SpinnerIcon } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { storageQueries } from '@/features/storage/api/queries';
 import {
   deletesAnything,
@@ -10,6 +10,7 @@ import {
   type Summary,
 } from '@/features/storage/model/retention';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { formatBytes } from '@/shared/lib/utils';
 
 /** Fixed categorical slots, in order: the colour follows the kind. */

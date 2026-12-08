@@ -20,7 +20,7 @@ import {
 import { createFileRoute } from '@tanstack/react-router';
 import { type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { alertMutations } from '@/features/alert/api/mutations';
 import { alertQueries } from '@/features/alert/api/queries';
 import {
@@ -37,6 +37,7 @@ import { ProviderIcon } from '@/features/alert/ui/components/provider-icon';
 import { useFrequency } from '@/features/alert/ui/components/rule-list';
 import { RuleSentence } from '@/features/alert/ui/components/rule-sentence';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   DetailBody,
   DetailHeader,

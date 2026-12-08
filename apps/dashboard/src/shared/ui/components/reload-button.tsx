@@ -1,5 +1,5 @@
 import { Button, RefreshIcon } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * A full document reload, for a screen shown because the API could not be

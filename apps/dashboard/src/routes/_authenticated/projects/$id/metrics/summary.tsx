@@ -12,7 +12,6 @@ import {
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { metricQueries } from '@/features/metric/api/queries';
 import { newMonitorHref } from '@/features/metric/lib/href';
 import {
@@ -43,6 +42,7 @@ import {
 import { MetricSearch } from '@/features/metric/ui/components/metric-search';
 import { projectQueries } from '@/features/project/api/queries';
 import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   lastPeriod,
   METRICS_PERIODS,

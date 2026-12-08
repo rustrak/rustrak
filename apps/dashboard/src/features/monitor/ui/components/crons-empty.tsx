@@ -1,7 +1,7 @@
 import type { Schedule } from '@rustrak/client';
 import { Button, CronsIcon, Text } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import { CronSetupGuide } from '@/features/monitor/ui/components/cron-setup-guide';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 
 /** A sample slug and schedule for the snippets shown before any monitor exists. */

@@ -2,7 +2,6 @@ import { PageHeader, Skeleton } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type ReactNode, useDeferredValue } from 'react';
-import { useTranslations } from 'use-intl';
 import { issueQueries } from '@/features/issue/api/queries';
 import {
   MAILBOX_FILTER,
@@ -15,6 +14,7 @@ import {
   type OnSearch,
 } from '@/features/issue/ui/components/feedback-mailbox';
 import { projectQueries } from '@/features/project/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   searchOneOf,
   searchPage,

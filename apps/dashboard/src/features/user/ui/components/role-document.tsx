@@ -12,8 +12,8 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { userMutations } from '@/features/user/api/mutations';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   grantable,
   joinPermissions,

@@ -12,11 +12,12 @@ import {
 } from '@rustrak/ui';
 import { PlatformIcon } from 'platformicons';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import {
   type ProjectHealth,
   projectHealth,
 } from '@/features/project/lib/health';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { MetricDeltaText } from '@/shared/ui/components/metric-delta';
 

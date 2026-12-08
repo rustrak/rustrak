@@ -7,7 +7,7 @@ import {
   SelectItem,
 } from '@rustrak/ui';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { type FilterFields, levels } from '@/shared/lib/rule-conditions';
 
 /**

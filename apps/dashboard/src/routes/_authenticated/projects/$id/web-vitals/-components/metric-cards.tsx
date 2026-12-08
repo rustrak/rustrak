@@ -1,11 +1,11 @@
 import type { WebVitalsSummary } from '@rustrak/client';
-import { useTranslations } from 'use-intl';
 import {
   CORE_VITALS,
   metricHref,
   OTHER_VITALS,
 } from '@/features/web-vital/model/web-vitals';
 import { MetricCard } from '@/features/web-vital/ui/components/web-vitals';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import type { WebVitalsScope } from './scope';
 
 /**

@@ -16,7 +16,6 @@ import {
 } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
-import { useTranslations } from 'use-intl';
 import { logQueries } from '@/features/log/api/queries';
 import { LOG_LEVELS } from '@/features/log/model/log-view';
 import { LogDetail } from '@/features/log/ui/components/log-detail';
@@ -31,6 +30,7 @@ import { savedViewQueries } from '@/features/saved-view/api/queries';
 import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
 import { useEntryView } from '@/features/saved-view/ui/hooks/use-entry-view';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   apiPeriod,
   lastPeriod,

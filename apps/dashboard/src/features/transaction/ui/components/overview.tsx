@@ -7,7 +7,7 @@ import {
   SegmentedItem,
 } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import {
   FAILURE_TEXT,
   failureTone,
@@ -18,6 +18,7 @@ import {
   type FigureKind,
   type TransactionKind,
 } from '@/features/transaction/model/overview';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useDuration } from '@/shared/ui/hooks/use-duration';
 
 const KINDS: TransactionKind[] = ['all', 'web', 'jobs'];

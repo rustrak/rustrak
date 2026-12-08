@@ -6,8 +6,9 @@ import {
   SettingsListSkeleton,
 } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { storageQueries } from '@/features/storage/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { formatBytes } from '@/shared/lib/utils';
 import { QueryState } from '@/shared/ui/components/query-state';
 

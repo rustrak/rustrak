@@ -1,6 +1,5 @@
 import type { AttachmentInfo, EventDetailResponse } from '@rustrak/client';
 import { type UseQueryResult, useInfiniteQuery } from '@tanstack/react-query';
-import { useTranslations } from 'use-intl';
 import type { readEventPayload } from '@/features/event/lib/event-payload';
 import { readFeedback } from '@/features/event/lib/feedback';
 import { formatStackTraceAsText } from '@/features/event/lib/format-stack-trace';
@@ -18,6 +17,7 @@ import { ThreadsSection } from '@/features/event/ui/components/threads-section';
 import { issueQueries } from '@/features/issue/api/queries';
 import { UserFeedback } from '@/features/issue/ui/components/user-feedback';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { CopyAsDropdown } from '@/shared/ui/components/copy-as-dropdown';
 import { LoadFailure } from '@/shared/ui/components/load-failure';
 import { Section } from './collapsible-section';

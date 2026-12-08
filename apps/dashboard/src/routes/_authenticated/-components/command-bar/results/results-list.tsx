@@ -1,7 +1,7 @@
 import { Kbd } from '@rustrak/ui';
 import { PlatformIcon } from 'platformicons';
 import { type Ref, useMemo } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { filterCommand } from '../command-score';
 import {

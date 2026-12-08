@@ -11,8 +11,8 @@ import {
   useDataTable,
 } from '@rustrak/ui';
 import { type ReactNode, useMemo } from 'react';
-import { useTranslations } from 'use-intl';
 import { METRIC_TYPES, metricId } from '@/features/metric/model/metric-view';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { RelativeTime } from '@/shared/ui/components/relative-time';
 import { useStableFormatter } from '@/shared/ui/hooks/use-stable-formatter';
 

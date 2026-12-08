@@ -1,12 +1,13 @@
 import type { QueryDetailResponse } from '@rustrak/client';
 import { Figure, FigureStrip } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import {
   endpointHref,
   perMinute,
 } from '@/features/transaction/model/endpoints';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { useDuration } from '@/shared/ui/hooks/use-duration';
 

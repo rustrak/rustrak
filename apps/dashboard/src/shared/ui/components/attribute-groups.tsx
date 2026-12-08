@@ -9,7 +9,7 @@ import {
   Tooltip,
 } from '@rustrak/ui';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { attributeGroups } from '@/shared/lib/attributes';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 

@@ -11,7 +11,7 @@ import {
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { issueQueries } from '@/features/issue/api/queries';
 import {
   ISSUE_FILTER_VARIANTS,
@@ -28,6 +28,7 @@ import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
 import { useEntryView } from '@/features/saved-view/ui/hooks/use-entry-view';
 import { userQueries } from '@/features/user/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchOneOf } from '@/shared/lib/search-params';
 import {
   pageBeyondEnd,

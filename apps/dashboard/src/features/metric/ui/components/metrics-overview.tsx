@@ -1,9 +1,10 @@
 import type { MetricsOverview, MetricTrend } from '@rustrak/client';
 import { BarsChart, Figure, FigureStrip } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { change, topMetrics } from '@/features/metric/model/metric-view';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { useBucketLabel } from '@/shared/ui/hooks/use-bucket-label';
 import { useStableFormatter } from '@/shared/ui/hooks/use-stable-formatter';

@@ -1,7 +1,8 @@
 import type { LogsVolumeResponse } from '@rustrak/client';
 import { BarsChart } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { volumeBars } from '@/features/log/model/log-view';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { isDaily } from '@/shared/lib/chart-format';
 import { useBucketLabel } from '@/shared/ui/hooks/use-bucket-label';
 

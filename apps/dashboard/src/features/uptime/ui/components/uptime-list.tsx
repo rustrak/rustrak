@@ -1,7 +1,8 @@
 import type { UptimeMonitorResponse } from '@rustrak/client';
 import { cn, Skeleton } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { uptimeHref } from '@/features/uptime/lib/href';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { UptimeStatus } from './uptime-status';
 

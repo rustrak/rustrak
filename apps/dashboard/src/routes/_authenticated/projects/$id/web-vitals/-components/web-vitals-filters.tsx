@@ -1,7 +1,7 @@
 import { NavigationIcon, SegmentedControl, SegmentedItem } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   lastPeriod,
   PERFORMANCE_PERIODS,

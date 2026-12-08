@@ -50,7 +50,6 @@ import {
   PayloadIcon,
 } from '@rustrak/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { expressionAt } from '@/features/alert/lib/template-completion';
 import { locateTemplateError } from '@/features/alert/lib/template-diagnostic';
 import { findExpressions } from '@/features/alert/lib/template-pills';
@@ -62,6 +61,7 @@ import {
   type TemplateVariableGroup,
 } from '@/features/alert/model/message-template';
 import type { TemplatePreview } from '@/features/alert/ui/hooks/use-template-preview';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 import {
   jsonEditorTheme,

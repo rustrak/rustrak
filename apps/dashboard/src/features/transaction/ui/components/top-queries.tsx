@@ -1,5 +1,5 @@
 import type { QueryStatsResponse } from '@rustrak/client';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { useDuration } from '@/shared/ui/hooks/use-duration';
 import { useStableFormatter } from '@/shared/ui/hooks/use-stable-formatter';

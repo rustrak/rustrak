@@ -22,11 +22,11 @@ import {
 } from '@rustrak/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { githubMutations } from '@/features/github/api/mutations';
 import { githubQueries } from '@/features/github/api/queries';
 import { parseLabels } from '@/features/github/lib/labels';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { describeError } from '@/shared/lib/error-copy';
 import { cn } from '@/shared/lib/utils';
 import { GitHubMark } from '@/shared/ui/components/github-mark';

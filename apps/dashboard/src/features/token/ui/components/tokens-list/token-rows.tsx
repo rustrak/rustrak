@@ -1,8 +1,9 @@
 import type { AuthTokenResponse } from '@rustrak/client';
 import { SettingsListItem, TokensIcon } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { createdBy } from '@/features/token/model/lineage';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { TokenActions } from './token-actions';
 
 export interface TokenListProps {

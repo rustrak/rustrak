@@ -1,7 +1,8 @@
 import type { AlertType } from '@rustrak/client';
 import { Fragment, type ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { cooldownUnit } from '@/features/alert/model/rule-summary';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { type issueTypes, levels } from '@/shared/lib/rule-conditions';
 
 export interface RuleShape {

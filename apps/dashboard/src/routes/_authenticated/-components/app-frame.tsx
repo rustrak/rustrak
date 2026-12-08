@@ -31,7 +31,6 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocation, useMatch } from '@tanstack/react-router';
 import { PlatformIcon } from 'platformicons';
-import { useTranslations } from 'use-intl';
 import { pluginIcon } from '@/features/plugin/model/icon';
 import {
   activeEntry,
@@ -42,6 +41,7 @@ import { projectQueries } from '@/features/project/api/queries';
 import { sidebarProjects } from '@/features/project/model/sidebar';
 import { SidebarOptions } from '@/features/project/ui/components/sidebar-options';
 import { userMutations } from '@/features/user/api/mutations';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import type { Permissions } from '@/shared/lib/permissions';
 import { Link } from '@/shared/ui/components/link';
 import {

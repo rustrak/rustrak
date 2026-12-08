@@ -1,6 +1,7 @@
 import type { IssueStatsResponse } from '@rustrak/client';
 import { BarsChart, Text } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * The issue over the last thirty days, as the first thing under the header:

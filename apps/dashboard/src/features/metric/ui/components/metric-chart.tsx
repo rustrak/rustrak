@@ -1,12 +1,13 @@
 import type { MetricAggregate, MetricTimeseries } from '@rustrak/client';
 import { BarsChart, TimeSeriesChart } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import {
   type ChartKind,
   chartRows,
   keepsUnit,
   unitSuffix,
 } from '@/features/metric/model/metric-view';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useBucketLabel } from '@/shared/ui/hooks/use-bucket-label';
 
 /**

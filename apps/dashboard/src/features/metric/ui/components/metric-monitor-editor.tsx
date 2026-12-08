@@ -4,7 +4,7 @@ import { useSelector } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useMemo } from 'react';
 import { toast } from 'sonner';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { metricMutations } from '@/features/metric/api/mutations';
 import {
   COMPARISONS,
@@ -21,6 +21,7 @@ import {
   unitSuffix,
 } from '@/features/metric/model/metric-view';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import {
   fieldErrorText,

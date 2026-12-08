@@ -7,11 +7,11 @@ import {
 } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { mcpQueries } from '@/features/mcp/api/queries';
 import { ConnectedApps } from '@/features/mcp/ui/components/connected-apps';
 import { McpSettings } from '@/features/mcp/ui/components/mcp-settings';
 import { accessQueries } from '@/shared/api/permissions';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 

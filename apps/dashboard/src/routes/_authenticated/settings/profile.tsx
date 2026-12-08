@@ -1,10 +1,10 @@
 import { SettingRow, SettingSection, SettingsHeader } from '@rustrak/ui';
 import { noop } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { userQueries } from '@/features/user/api/queries';
 import { ChangePasswordDialog } from '@/features/user/ui/components/change-password-dialog';
 import { TwoFactorSettings } from '@/features/user/ui/components/two-factor-settings';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useSessionUser } from '@/shared/ui/hooks/use-session-user';
 
 export const Route = createFileRoute('/_authenticated/settings/profile')({

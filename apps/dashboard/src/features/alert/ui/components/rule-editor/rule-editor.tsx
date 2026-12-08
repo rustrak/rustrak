@@ -25,7 +25,6 @@ import { useSelector } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { alertMutations } from '@/features/alert/api/mutations';
 import { buildChannelsPayload } from '@/features/alert/lib/routing';
 import {
@@ -41,6 +40,7 @@ import {
 } from '@/features/alert/model/rule-summary';
 import { useChannelRouting } from '@/features/alert/ui/hooks/use-channel-routing';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   applyServerFieldErrors,
   setServerErrors,

@@ -24,9 +24,9 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { userMutations } from '@/features/user/api/mutations';
 import { ownRoles } from '@/features/user/model/project-members';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
 interface ProjectMembersListProps {

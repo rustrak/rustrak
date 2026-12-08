@@ -1,6 +1,6 @@
 import { Button, Checkbox, ChevronDownIcon, Popover } from '@rustrak/ui';
 import { PlatformIcon } from 'platformicons';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 export type ProjectOption = {
   id: number;

@@ -1,7 +1,6 @@
 import { Panel, PanelPlaceholder, RailBlock } from '@rustrak/ui';
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { transactionQueries } from '@/features/transaction/api/queries';
 import { windowHours } from '@/features/transaction/model/endpoints';
 import {
@@ -12,6 +11,7 @@ import {
   SlowestSamples,
   TimeBreakdown,
 } from '@/features/transaction/ui/components/endpoint-detail';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   lastPeriod,
   PERFORMANCE_PERIODS,

@@ -13,7 +13,6 @@ import {
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
-import { useTranslations } from 'use-intl';
 import { projectQueries } from '@/features/project/api/queries';
 import { webVitalQueries } from '@/features/web-vital/api/queries';
 import {
@@ -26,6 +25,7 @@ import {
   PagesTable,
   Verdict,
 } from '@/features/web-vital/ui/components/web-vitals';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { type TableSearch, tableSearch } from '@/shared/lib/table-search';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { useRouter } from '@/shared/ui/hooks/use-router';

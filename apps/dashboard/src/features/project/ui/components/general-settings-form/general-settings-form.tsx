@@ -4,13 +4,13 @@ import { useSelector } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { projectMutations } from '@/features/project/api/mutations';
 import {
   projectNameField,
   projectSlugField,
 } from '@/features/project/model/fields';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import type { Translate } from '@/shared/lib/error-copy';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import { useAppForm } from '@/shared/ui/components/app-form';

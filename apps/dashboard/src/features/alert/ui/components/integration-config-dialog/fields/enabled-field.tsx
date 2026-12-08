@@ -1,6 +1,6 @@
 import { SettingRow, Switch } from '@rustrak/ui';
 import { useId } from 'react';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useFieldContext } from '@/shared/ui/components/app-form';
 
 /**

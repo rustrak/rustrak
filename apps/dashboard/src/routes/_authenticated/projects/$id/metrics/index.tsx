@@ -11,7 +11,6 @@ import {
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { useDeferredValue, useMemo } from 'react';
-import { useTranslations } from 'use-intl';
 import { metricQueries } from '@/features/metric/api/queries';
 import { metricHref } from '@/features/metric/lib/href';
 import {
@@ -26,6 +25,7 @@ import {
 } from '@/features/metric/ui/components/metrics-overview';
 import { MetricsTable } from '@/features/metric/ui/components/metrics-table';
 import { projectQueries } from '@/features/project/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   lastPeriod,
   METRICS_PERIODS,

@@ -2,13 +2,13 @@ import type { CleanupCounts, CleanupStatus } from '@rustrak/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { storageQueries } from '@/features/storage/api/queries';
 import {
   compactedBytes,
   elapsed,
   removedParts,
 } from '@/features/storage/model/retention';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { formatBytes } from '@/shared/lib/utils';
 
 /** How often a running cleanup is asked for its progress. */

@@ -2,10 +2,10 @@ import type { CleanupStatus, RetentionSettings } from '@rustrak/client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { storageMutations } from '@/features/storage/api/mutations';
 import { storageQueries } from '@/features/storage/api/queries';
 import { impactOf } from '@/features/storage/model/retention';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * Retention being edited: the draft, what it would delete (counted as it

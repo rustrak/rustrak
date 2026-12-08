@@ -1,7 +1,8 @@
 import type { LogResponse } from '@rustrak/client';
 import { Button, CloseIcon, CopyIcon, SelectedIcon } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { AttributeGroups } from '@/shared/ui/components/attribute-groups';
 import { Fact, Narrow } from '@/shared/ui/components/fact';
 import { useCopy } from '@/shared/ui/hooks/use-copy';

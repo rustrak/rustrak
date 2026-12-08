@@ -1,11 +1,11 @@
 import type { AlertIntegration, AlertRuleResponse } from '@rustrak/client';
 import { useState } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   collectRoutingErrors,
   type RoutingMap,
   readRoutingOverride,
 } from '@/features/alert/lib/routing';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * The routing overrides an existing rule already carries, flattened into the

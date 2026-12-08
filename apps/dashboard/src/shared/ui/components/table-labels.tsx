@@ -1,6 +1,7 @@
 import { type DataTableLabels, DataTableLabelsProvider } from '@rustrak/ui';
 import { type ReactNode, useMemo } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useLocale } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * Every table and query bar in the app speaks the reader's language: the

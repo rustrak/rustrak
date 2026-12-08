@@ -18,10 +18,10 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { PlatformIcon } from 'platformicons';
 import { type PointerEvent, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { projectMutations } from '@/features/project/api/mutations';
 import { projectQueries } from '@/features/project/api/queries';
 import { makeRoom, moveTo } from '@/features/project/model/sidebar';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
 const SORTS: SidebarSort[] = ['manual', 'name', 'activity'];

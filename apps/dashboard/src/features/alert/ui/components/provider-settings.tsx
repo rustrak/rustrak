@@ -20,12 +20,12 @@ import {
 } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { alertMutations } from '@/features/alert/api/mutations';
 import { providerEditing } from '@/features/alert/lib/provider-view';
 import { slackDefaults } from '@/features/alert/model/integration-forms';
 import { ProviderForm } from '@/features/alert/ui/components/integration-config-dialog/provider-form';
 import { ProviderIcon } from '@/features/alert/ui/components/provider-icon';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useRouter } from '@/shared/ui/hooks/use-router';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 

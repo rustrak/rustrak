@@ -17,9 +17,9 @@ import {
 } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { issueMutations } from '@/features/issue/api/mutations';
 import { toggleSpam } from '@/features/issue/model/feedback-mailbox';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useRouter } from '@/shared/ui/hooks/use-router';

@@ -1,8 +1,8 @@
 import { Button, Text, Wordmark } from '@rustrak/ui';
 import { noop, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { userQueries } from '@/features/user/api/queries';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { OutageScreen } from '@/shared/ui/components/outage-screen';
 import { AuthScreenLoading } from './-components/auth-screen-loading';

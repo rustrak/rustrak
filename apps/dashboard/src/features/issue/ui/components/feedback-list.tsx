@@ -12,12 +12,12 @@ import {
   Text,
 } from '@rustrak/ui';
 import { useEffect, useRef } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   feedbackSender,
   shortUrl,
 } from '@/features/issue/model/feedback-mailbox';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * The inbox's left column: who wrote, when, and the start of what they said,

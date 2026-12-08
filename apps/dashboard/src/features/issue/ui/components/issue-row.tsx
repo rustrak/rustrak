@@ -1,8 +1,9 @@
 import type { IssueResponse } from '@rustrak/client';
 import { cn, Sparkline } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { levelMark } from '@/shared/config/levels';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 
 /** One issue in a panel's short list, linked to its page. */

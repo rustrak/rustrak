@@ -15,13 +15,14 @@ import {
   UnresolveIcon,
 } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import {
   feedbackSender,
   isWebUrl,
 } from '@/features/issue/model/feedback-mailbox';
 import { STATUS_TONE } from '@/features/issue/model/status';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { isInlineImage } from '@/shared/lib/utils';
 import { Link } from '@/shared/ui/components/link';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';

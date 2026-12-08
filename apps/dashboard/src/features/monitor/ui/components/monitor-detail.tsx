@@ -7,7 +7,7 @@ import {
   TimeSeriesChart,
 } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { checkInFill } from '@/features/monitor/lib/check-in-fill';
 import {
   lastCheckIn,
@@ -20,6 +20,7 @@ import { successRate, windowDuration } from '@/features/monitor/lib/timeline';
 import { ScheduleText } from '@/features/monitor/ui/components/schedule-text';
 import { useRunDuration } from '@/features/monitor/ui/hooks/use-run-duration';
 import { useNow, useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { isDaily } from '@/shared/lib/chart-format';
 import { useBucketLabel } from '@/shared/ui/hooks/use-bucket-label';
 import { CheckInStrip, StripAxis } from './check-in-strip';

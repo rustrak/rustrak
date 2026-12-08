@@ -1,5 +1,5 @@
 import { Button, CopyIcon, SelectedIcon } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 
 interface RawJsonProps {

@@ -10,13 +10,14 @@ import {
   Tooltip,
 } from '@rustrak/ui';
 import { useEffect, useRef, useState } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import type { EventNavigation } from '@/features/event/api/queries';
 import {
   type EventJumpTarget,
   sectionInView,
 } from '@/features/event/lib/event-jumps';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 import { useRouter } from '@/shared/ui/hooks/use-router';
 import { useShortcuts } from '@/shared/ui/hooks/use-shortcuts';

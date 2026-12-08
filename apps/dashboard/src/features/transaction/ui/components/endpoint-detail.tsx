@@ -14,7 +14,7 @@ import {
   TimeSeriesChart,
 } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import {
   type BreakdownPart,
   breakdownParts,
@@ -25,6 +25,7 @@ import {
   perMinute,
 } from '@/features/transaction/model/endpoints';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { isDaily } from '@/shared/lib/chart-format';
 import { Link } from '@/shared/ui/components/link';
 import { useBucketLabel } from '@/shared/ui/hooks/use-bucket-label';

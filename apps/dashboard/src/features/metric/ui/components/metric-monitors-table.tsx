@@ -1,7 +1,8 @@
 import type { MetricMonitor } from '@rustrak/client';
 import { cn, focusRingInset, Skeleton } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 
 const COLUMNS =

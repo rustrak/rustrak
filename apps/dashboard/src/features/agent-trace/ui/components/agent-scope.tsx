@@ -1,6 +1,6 @@
 import { EnvironmentIcon, TimeIcon } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import { AGENT_PERIODS } from '@/features/agent-trace/model/filters';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { scopeActions } from '@/shared/lib/scope-actions';
 import { ScopeBar, ScopeSegment } from '@/shared/ui/components/scope-bar';
 

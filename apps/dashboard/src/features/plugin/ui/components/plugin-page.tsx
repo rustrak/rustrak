@@ -6,7 +6,8 @@ import {
 } from '@rustrak/plugin/ui';
 import { EmptyState, Skeleton } from '@rustrak/ui';
 import { useCallback, useMemo, useState } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useLocale } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import type { PeriodChoice } from '@/shared/lib/period';
 import { LoadFailure } from '@/shared/ui/components/load-failure';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';

@@ -1,8 +1,8 @@
 import type { AlertIntegration } from '@rustrak/client';
 import { cn, Switch } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import { getSlackMethod } from '@/features/alert/lib/routing';
 import { ProviderIcon } from '@/features/alert/ui/components/provider-icon';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * One integration, on or off: a row of the step's list. The switch says

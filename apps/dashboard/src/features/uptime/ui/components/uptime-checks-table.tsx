@@ -9,7 +9,8 @@ import {
   cn,
   Text,
 } from '@rustrak/ui';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 const cell = 'px-5 py-2 whitespace-nowrap';
 

@@ -22,7 +22,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { userMutations } from '@/features/user/api/mutations';
 import {
   type AccessRow,
@@ -35,6 +35,7 @@ import {
   sameAccess,
   toSetAccess,
 } from '@/features/user/model/assignments';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { grantable, joinPermissions } from '@/shared/lib/permission-matrix';
 import { PermissionEditor } from '@/shared/ui/components/permission-editor';
 import { ProjectsPicker } from '@/shared/ui/components/projects-picker';

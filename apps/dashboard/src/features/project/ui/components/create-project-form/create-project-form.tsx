@@ -4,7 +4,6 @@ import { useMutation } from '@tanstack/react-query';
 import { PlatformIcon } from 'platformicons';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import { projectMutations } from '@/features/project/api/mutations';
 import {
   buildCreateProjectFormSchema,
@@ -12,6 +11,7 @@ import {
 } from '@/features/project/model/fields';
 import { useProjectSlug } from '@/features/project/ui/hooks/use-project-slug';
 import { platformLabel } from '@/shared/config/platforms';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import {
   fieldErrorText,

@@ -12,9 +12,9 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
 import { storageQueries } from '@/features/storage/api/queries';
 import { nextReadIn, summarize } from '@/features/storage/model/retention';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { LoadFailure } from '@/shared/ui/components/load-failure';
 import { useCleanupJob } from '../hooks/use-cleanup-job';
 import { AgeChart } from './age-chart';

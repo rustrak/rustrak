@@ -1,10 +1,10 @@
 import type { MonitorResponse } from '@rustrak/client';
 import { MuteIcon, Tag, type TagTone } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import {
   type MonitorHealth,
   monitorHealth,
 } from '@/features/monitor/lib/status';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 const TONE: Record<MonitorHealth, TagTone> = {
   failing: 'error',

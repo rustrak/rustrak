@@ -17,7 +17,7 @@ import {
 } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, type ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
 import { metricQueries } from '@/features/metric/api/queries';
 import {
   FIGURES,
@@ -28,6 +28,7 @@ import {
   unitSuffix,
 } from '@/features/metric/model/metric-view';
 import { useRelativeTime } from '@/shared/i18n/use-now';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { AttributeGroups } from '@/shared/ui/components/attribute-groups';
 import { Fact, Narrow } from '@/shared/ui/components/fact';
 import { Link } from '@/shared/ui/components/link';

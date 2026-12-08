@@ -1,13 +1,13 @@
 import { PageHeader, Skeleton } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 import { monitorQueries } from '@/features/monitor/api/queries';
 import { monitorHref } from '@/features/monitor/lib/href';
 import {
   MonitorForm,
   MonitorFormSkeleton,
 } from '@/features/monitor/ui/components/monitor-form';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';

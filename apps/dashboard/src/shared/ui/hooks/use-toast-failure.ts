@@ -1,6 +1,6 @@
 import { toast } from 'sonner';
-import { useTranslations } from 'use-intl';
 import type { ApiError } from '@/shared/api/query';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { describeError } from '@/shared/lib/error-copy';
 
 /**

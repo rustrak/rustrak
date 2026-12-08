@@ -1,8 +1,8 @@
 import type { ProjectResponse } from '@rustrak/client';
 import { Button, CopyIcon, SelectedIcon, SettingSection } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import { resolveSetupSnippet } from '@/features/project/lib/setup-snippet';
 import { platformLabel } from '@/shared/config/platforms';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { CodeBlock } from '@/shared/ui/components/code-block';
 import { useCopyFlags } from '@/shared/ui/hooks/use-copy-flags';
 import {

@@ -15,7 +15,8 @@ import {
   TimeSeriesChart,
 } from '@rustrak/ui';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter } from 'use-intl';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { isDaily } from '@/shared/lib/chart-format';
 import { useBucketLabel } from '@/shared/ui/hooks/use-bucket-label';
 import { useAxisDuration, useDuration } from '@/shared/ui/hooks/use-duration';

@@ -2,12 +2,12 @@ import { Combobox } from '@base-ui/react/combobox';
 import { ChevronDownIcon, SelectedIcon } from '@rustrak/ui';
 import { PlatformIcon } from 'platformicons';
 import { useMemo } from 'react';
-import { useTranslations } from 'use-intl';
 import {
   languageLabel,
   PLATFORMS,
   type Platform,
 } from '@/shared/config/platforms';
+import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 
 interface PlatformPickerProps {

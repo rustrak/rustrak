@@ -1,5 +1,4 @@
 import { FacetsIcon, HashIcon, QueryBar, type QueryField } from '@rustrak/ui';
-import { useTranslations } from 'use-intl';
 import {
   AGGREGATES,
   BAR_KEYS,
@@ -8,6 +7,7 @@ import {
   fromBar,
   type MetricRef,
 } from '@/features/metric/model/metric-view';
+import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
  * The metric's search bar, Sentry's metric query in one place: `aggregate:`
