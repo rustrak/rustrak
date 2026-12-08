@@ -6,6 +6,7 @@
     "es": "Español",
     "ro": "Română",
     "ja": "日本語",
+    "ko": "한국어",
     "label": "语言",
     "storedOnAccount": "已保存到您的账户。",
     "saveFailed": "无法保存您的语言设置。",
@@ -1313,6 +1314,7 @@
       }
     },
     "sentence": {
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "当出现<strong>新问题</strong>时",
         "regression": "当<strong>已解决的问题回归</strong>时",

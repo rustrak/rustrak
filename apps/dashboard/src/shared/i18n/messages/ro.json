@@ -6,6 +6,7 @@
     "es": "Español",
     "ro": "Română",
     "ja": "日本語",
+    "ko": "한국어",
     "label": "Limbă",
     "storedOnAccount": "Salvat în contul tău.",
     "saveFailed": "Nu s-a putut salva limba.",
@@ -1313,6 +1314,7 @@
       }
     },
     "sentence": {
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
       "when": {
         "new_issue": "Când apare <strong>o problemă nouă</strong>",
         "regression": "Când <strong>revine o problemă rezolvată</strong>",
