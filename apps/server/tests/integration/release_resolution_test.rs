@@ -1234,6 +1234,7 @@ async fn creating_a_release_waits_for_a_resolve_in_progress() {
     let create = tokio::spawn(async move {
         ReleaseService::create(
             &pool,
+            &Default::default(),
             project,
             rustrak::models::CreateRelease {
                 version: "r2".into(),

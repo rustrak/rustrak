@@ -437,3 +437,41 @@ fn hosts_are_read_from_commas_spaces_and_lines() {
             .contains("https://b.com")
     );
 }
+
+/// `VALID` reading code whose event handlers are `events` (JSON), as the
+/// SDK's `#[on_event]` writes them.
+fn with_events(events: &str) -> Result<Manifest, String> {
+    let mut m = parse(VALID);
+    let code = Code {
+        events: serde_json::from_str(events).unwrap(),
+        ..Code::default()
+    };
+    m.read_code(code).map(|()| m).map_err(|e| e.to_string())
+}
+
+#[test]
+fn keeps_the_events_a_plugin_takes() {
+    let m = with_events(
+        r#"[{"kind":"issue.created","version":1},{"kind":"monitor.failed","version":1}]"#,
+    )
+    .unwrap();
+    let kinds: Vec<_> = m.events.iter().map(|e| e.kind.as_str()).collect();
+    assert_eq!(kinds, ["issue.created", "monitor.failed"]);
+}
+
+#[test]
+fn refuses_two_handlers_for_one_event() {
+    let err = with_events(
+        r#"[{"kind":"issue.created","version":1},{"kind":"issue.created","version":1}]"#,
+    )
+    .unwrap_err();
+    assert!(err.contains("issue.created has two handlers"), "{err}");
+}
+
+#[test]
+fn refuses_an_event_or_a_version_this_rustrak_does_not_send() {
+    let err = with_events(r#"[{"kind":"issue.deleted","version":1}]"#).unwrap_err();
+    assert!(err.contains("issue.deleted version 1"), "{err}");
+    let err = with_events(r#"[{"kind":"issue.created","version":2}]"#).unwrap_err();
+    assert!(err.contains("issue.created version 2"), "{err}");
+}

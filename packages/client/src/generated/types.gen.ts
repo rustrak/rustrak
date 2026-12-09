@@ -2476,6 +2476,10 @@ export type PluginSummary = {
     database: boolean;
     description: string | null;
     /**
+     * The core events it receives (`issue.created`, ...), with their data.
+     */
+    events: Array<string>;
+    /**
      * A `@rustrak/ui` icon name.
      */
     icon: string | null;

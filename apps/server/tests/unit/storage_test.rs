@@ -1913,6 +1913,7 @@ async fn seed_cron_check_in_at(
     .unwrap();
     rustrak::services::monitor::MonitorService::process_check_in(
         pool,
+        &Default::default(),
         project_id,
         CheckIn::new(
             Uuid::new_v4(),
@@ -2090,6 +2091,7 @@ async fn test_cleanup_keeps_cron_check_ins_still_in_progress() {
     .unwrap();
     rustrak::services::monitor::MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         project,
         CheckIn::new(
             Uuid::new_v4(),

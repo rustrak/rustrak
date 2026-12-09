@@ -1,6 +1,6 @@
 /// The contract between Rustrak and its plugins. Frozen once released: a
 /// change is a new version, and the host keeps serving the old ones.
-package rustrak:plugin@0.1.1;
+package rustrak:plugin@0.1.2;
 
 interface types {
   record request {
@@ -103,6 +103,27 @@ interface fetch {
   send: func(request: outgoing-request) -> result<incoming-response, fetch-error>;
 }
 
+/// What happened in Rustrak, delivered to the plugins that subscribe to it
+/// (0.1.2).
+interface events {
+  record event {
+    /// The same for every delivery of one event: a plugin that must not act
+    /// twice keys on it.
+    id: string,
+    /// What happened: "issue.created", "issue.unresolved",
+    /// "release.created" or "monitor.failed".
+    kind: string,
+    /// The version of `data`'s shape for this kind.
+    version: u32,
+    /// The project it happened in.
+    project-id: option<u64>,
+    /// When it happened, unix seconds (UTC).
+    occurred-at: u64,
+    /// The event's data, JSON, documented per kind and version.
+    data: string,
+  }
+}
+
 interface log {
   enum level { debug, info, warn, error }
   write: func(level: level, message: string);
@@ -136,4 +157,19 @@ world plugin-with-background {
   /// Runs the job `name` with the `payload` it was queued with, in the
   /// project it was queued from. An error has it tried again later.
   export run-job: func(name: string, payload: string, project-id: option<u64>) -> result<_, string>;
+}
+
+/// What the SDK builds since 0.1.2: a plugin that can also receive
+/// Rustrak's events. The host delivers only the kinds in the component's
+/// `rustrak:events` custom section, so a 0.1.1 plugin loads and runs as
+/// before.
+world plugin-with-events {
+  include plugin-with-background;
+
+  use events.{event};
+
+  /// Takes `events`, in no guaranteed order, and answers one result
+  /// per event, in the same order. An error has that event delivered again
+  /// later; the others are done.
+  export on-events: func(events: list<event>) -> list<result<_, string>>;
 }

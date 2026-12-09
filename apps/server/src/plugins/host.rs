@@ -22,10 +22,11 @@ use sqlx::types::Json;
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 
+use super::events::PluginEvents;
 use super::manifest::{Manifest, PermissionSpec, UiPage, UiWidget};
 use super::package::Package;
 use super::runtime::{
-    CallError, JobSink, Loaded, NewJob, Request, Response, Runtime, SettingsSource,
+    CallError, JobSink, Loaded, NewJob, Request, Response, Runtime, SettingsSource, WitEvent,
 };
 use super::settings;
 use super::store::PluginDb;
@@ -83,6 +84,11 @@ const MAX_JOB_DELAY: u32 = 30 * 86_400;
 const MAX_JOB_ATTEMPTS: i32 = 3;
 /// Due jobs read at once.
 const JOB_BATCH: i64 = 100;
+/// Events handed to one plugin in one call, at most.
+const DELIVERY_BATCH: i64 = 50;
+/// How long a delivered event's row stays, in seconds: what keeps a replay
+/// from queueing it again.
+const DELIVERY_KEPT: i64 = 7 * 86_400;
 
 /// Runs `call` on the pool once one of `turns` frees up within `wait`, and
 /// holds it until `call` returns. The call runs inside the caller's runtime,
@@ -252,6 +258,8 @@ pub struct PluginSummary {
     pub network: Vec<String>,
     /// Its settings where the admin adds hosts it may call.
     pub network_settings: Vec<String>,
+    /// The core events it receives (`issue.created`, ...), with their data.
+    pub events: Vec<String>,
     /// Active in every project, those created later included.
     pub all_projects: bool,
     /// Projects it was turned on in one by one.
@@ -299,6 +307,8 @@ pub struct PluginHost {
     /// Woken when a job is queued, so the worker runs it without waiting
     /// for its next poll.
     jobs_queued: Arc<tokio::sync::Notify>,
+    /// Where Rustrak's events are published, and who takes them.
+    events: PluginEvents,
 }
 
 impl PluginHost {
@@ -312,7 +322,55 @@ impl PluginHost {
             writes: tokio::sync::Mutex::default(),
             running_tasks: Arc::default(),
             jobs_queued: Arc::default(),
+            events: PluginEvents::default(),
         }
+    }
+
+    /// Publishes to `events`, the one the digest and the services share.
+    pub fn with_events(mut self, events: PluginEvents) -> Self {
+        self.events = events;
+        self
+    }
+
+    /// Where Rustrak's events are published.
+    pub fn events(&self) -> &PluginEvents {
+        &self.events
+    }
+
+    /// Rebuilds who takes which event where, from the plugins loaded and
+    /// the projects each one is active in.
+    async fn index_events(&self, pool: &DbPool) -> AppResult<()> {
+        let active: Vec<(String, bool)> =
+            sqlx::query_as("SELECT id, all_projects FROM plugins WHERE state = 'enabled'")
+                .fetch_all(pool)
+                .await?;
+        let picked: Vec<(String, i32)> =
+            sqlx::query_as("SELECT plugin_id, project_id FROM plugin_projects")
+                .fetch_all(pool)
+                .await?;
+        let mut index = super::events::Index::new();
+        for (id, all_projects) in active {
+            let Some(plugin) = self.get(&id) else {
+                continue;
+            };
+            let plugin_id: Arc<str> = id.as_str().into();
+            for event in &plugin.manifest.events {
+                index
+                    .entry(event.kind.clone())
+                    .or_default()
+                    .push(super::events::Subscriber {
+                        plugin: plugin_id.clone(),
+                        all_projects,
+                        projects: picked
+                            .iter()
+                            .filter(|(p, _)| *p == id)
+                            .map(|(_, project)| *project)
+                            .collect(),
+                    });
+            }
+        }
+        self.events.replace(index);
+        Ok(())
     }
 
     fn runtime(&self) -> AppResult<Arc<Runtime>> {
@@ -379,6 +437,7 @@ impl PluginHost {
         .await?;
         recorded?;
         let installed = self.activate(pool, installed).await?;
+        self.index_events(pool).await?;
         // Only once the new version answers: the one it replaced, if any,
         // goes. Its data stays.
         let root = self.dir.join(&id);
@@ -457,7 +516,7 @@ impl PluginHost {
                 }
             }
         }
-        Ok(())
+        self.index_events(pool).await
     }
 
     /// Every installed plugin, as the dashboard sees it.
@@ -511,6 +570,12 @@ impl PluginHost {
                     permissions: manifest.permissions.clone(),
                     network: manifest.capabilities.allowed_hosts.clone(),
                     network_settings: manifest.capabilities.host_settings.clone(),
+                    events: {
+                        let mut kinds: Vec<_> =
+                            manifest.events.iter().map(|e| e.kind.clone()).collect();
+                        kinds.sort();
+                        kinds
+                    },
                     all_projects,
                     projects: picked
                         .iter()
@@ -570,7 +635,7 @@ impl PluginHost {
             }
         }
         tx.commit().await?;
-        Ok(())
+        self.index_events(pool).await
     }
 
     /// Removes a plugin: it stops answering at once. Its database stays for a
@@ -604,6 +669,10 @@ impl PluginHost {
             .bind(id)
             .execute(&mut *tx)
             .await?;
+        sqlx::query("DELETE FROM plugin_deliveries WHERE plugin_id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
         if purge {
             // The roles granting its permissions forget them too.
             sqlx::query("DELETE FROM role_permissions WHERE resource LIKE $1")
@@ -616,6 +685,7 @@ impl PluginHost {
         if let Some(old) = removed {
             old.retire();
         }
+        self.index_events(pool).await?;
         blocking(move || {
             remove_entries(&root, |name| !purge && name.starts_with(DB_FILE))?;
             if purge && root.exists() {
@@ -1123,6 +1193,167 @@ impl PluginHost {
     pub async fn wait_for_jobs(&self, max: Duration) {
         let _ = tokio::time::timeout(max, self.jobs_queued.notified()).await;
     }
+
+    /// Delivers the events due at `now`: up to a batch per plugin, oldest
+    /// first, one call per plugin and project, so a slow or broken plugin
+    /// only holds back its own. An event the plugin took is done; one it
+    /// failed is tried again later, and dropped after its last attempt.
+    /// Rows done a week ago go. Returns the events handed over.
+    pub async fn deliver_events(
+        &self,
+        pool: &DbPool,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<usize> {
+        sqlx::query("DELETE FROM plugin_deliveries WHERE done_at < $1")
+            .bind(now.timestamp() - DELIVERY_KEPT)
+            .execute(pool)
+            .await?;
+        type Due = (
+            i64,
+            String,
+            String,
+            String,
+            i32,
+            Option<i32>,
+            i64,
+            String,
+            i32,
+        );
+        let due: Vec<Due> = sqlx::query_as(
+            "SELECT id, plugin_id, event_id, kind, version, project_id, occurred_at, data, attempts \
+             FROM (SELECT d.*, ROW_NUMBER() OVER \
+                   (PARTITION BY plugin_id ORDER BY run_at, id) AS n \
+                   FROM plugin_deliveries d WHERE done_at IS NULL AND run_at <= $1) AS due \
+             WHERE n <= $2 ORDER BY plugin_id, project_id, run_at, id",
+        )
+        .bind(now.timestamp())
+        .bind(DELIVERY_BATCH)
+        .fetch_all(pool)
+        .await?;
+        let started = std::time::Instant::now();
+        let at = || now + chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
+        let mut handed = 0;
+        // Each plugin's first project, then each one's second...: a plugin
+        // with events in many projects waits its turn like the others.
+        let mut batches: Vec<(usize, &[Due])> = Vec::new();
+        for batch in due.chunk_by(|a, b| a.1 == b.1 && a.5 == b.5) {
+            let turn = match batches.last() {
+                Some((turn, last)) if last[0].1 == batch[0].1 => turn + 1,
+                _ => 0,
+            };
+            batches.push((turn, batch));
+        }
+        batches.sort_by_key(|(turn, _)| *turn);
+        'batches: for (_, batch) in batches {
+            let plugin_id = &batch[0].1;
+            let ids: Vec<i64> = batch.iter().map(|d| d.0).collect();
+            let Some(plugin) = self.get(plugin_id) else {
+                // Not loaded (it failed to at boot): later.
+                for id in &ids {
+                    sqlx::query("UPDATE plugin_deliveries SET run_at = $2 WHERE id = $1")
+                        .bind(id)
+                        .bind(at().timestamp() + 60)
+                        .execute(pool)
+                        .await?;
+                }
+                continue;
+            };
+            let events: Vec<WitEvent> = batch
+                .iter()
+                .map(|d| WitEvent {
+                    id: d.2.clone(),
+                    kind: d.3.clone(),
+                    version: d.4 as u32,
+                    project_id: d.5.and_then(|p| u64::try_from(p).ok()),
+                    occurred_at: u64::try_from(d.6).unwrap_or(0),
+                    data: d.7.clone(),
+                })
+                .collect();
+            handed += events.len();
+            let runtime = self.runtime()?;
+            let call = |events: Vec<WitEvent>, budget: Duration| {
+                let (runtime, call) = (runtime.clone(), plugin.clone());
+                let settings = settings_source(plugin.clone());
+                background(plugin.clone(), move || {
+                    runtime.on_events(&call.loaded, events, budget, settings)
+                })
+            };
+            let outcome = call(events.clone(), BACKGROUND_BUDGET).await;
+            let results: Vec<Result<(), String>> = match outcome {
+                // A trap ends the whole call, so the events after the one
+                // that trapped never ran: give each its own call to find
+                // which. Within one call's budget, so a plugin that keeps
+                // trapping holds the others back no longer than a call; the
+                // events it leaves wait for the next round, not charged.
+                Ok(Some(Err(CallError::Trap(_)))) if batch.len() > 1 => {
+                    let split = std::time::Instant::now();
+                    let mut results = Vec::with_capacity(events.len());
+                    for event in events {
+                        let left = BACKGROUND_BUDGET.saturating_sub(split.elapsed());
+                        if left.is_zero() {
+                            break;
+                        }
+                        results.push(match call(vec![event], left).await {
+                            Ok(Some(Ok(mut one))) if one.len() == 1 => one.remove(0),
+                            // Out of what was left, not of its own budget.
+                            Ok(Some(Err(CallError::Timeout))) => break,
+                            Ok(Some(Ok(_))) => Err("no result for the event".into()),
+                            Ok(Some(Err(e))) => Err(e.to_string()),
+                            // Its plugin went while it waited: not an attempt.
+                            Ok(None) => continue 'batches,
+                            Err(e) => Err(e.to_string()),
+                        });
+                    }
+                    results
+                }
+                // Its plugin went while it waited: not an attempt.
+                Ok(None) => continue,
+                Ok(Some(Ok(results))) if results.len() == batch.len() => results,
+                Ok(Some(Ok(results))) => {
+                    let why = format!("{} results for {} events", results.len(), batch.len());
+                    vec![Err(why); batch.len()]
+                }
+                Ok(Some(Err(e))) => vec![Err(e.to_string()); batch.len()],
+                Err(e) => vec![Err(e.to_string()); batch.len()],
+            };
+            // Shorter only when the calls one by one ran out of time: the
+            // rest are untouched.
+            for (d, result) in batch.iter().zip(results) {
+                let attempts = d.8 + 1;
+                let (run_at, done_at) = match result {
+                    Ok(()) => (None, Some(at().timestamp())),
+                    Err(why) if attempts < MAX_JOB_ATTEMPTS => {
+                        log::warn!(target: "rustrak::plugin", "[{plugin_id}] event {} failed, attempt {attempts} of {MAX_JOB_ATTEMPTS}: {why}", d.2);
+                        // One minute, then four, like a job.
+                        (
+                            Some(at().timestamp() + 60 * 4_i64.pow(attempts as u32 - 1)),
+                            None,
+                        )
+                    }
+                    Err(why) => {
+                        log::error!(target: "rustrak::plugin", "[{plugin_id}] event {} dropped after {attempts} attempts: {why}", d.2);
+                        (None, Some(at().timestamp()))
+                    }
+                };
+                sqlx::query(
+                    "UPDATE plugin_deliveries SET attempts = $2, \
+                     run_at = COALESCE($3, run_at), done_at = $4 WHERE id = $1",
+                )
+                .bind(d.0)
+                .bind(attempts)
+                .bind(run_at)
+                .bind(done_at)
+                .execute(pool)
+                .await?;
+            }
+        }
+        Ok(handed)
+    }
+
+    /// Returns once an event is queued, or after `max`: the worker's wait.
+    pub async fn wait_for_events(&self, max: Duration) {
+        self.events.wait(max).await;
+    }
 }
 
 /// Where a plugin's `jobs.enqueue` goes: checked here, then stored in
@@ -1381,6 +1612,11 @@ fn prepare(
         let loaded = runtime
             .load(&id, &package.wasm, &version_dir, db.clone())
             .map_err(|e| AppError::Validation(format!("plugin {id} does not load: {e:#}")))?;
+        if !manifest.events.is_empty() && !loaded.takes_events {
+            return Err(AppError::Validation(format!(
+                "plugin {id} handles events but does not export on-events"
+            )));
+        }
 
         if let Some(db) = &db {
             db.migrate(&package.migrations)

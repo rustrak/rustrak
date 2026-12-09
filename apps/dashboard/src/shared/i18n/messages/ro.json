@@ -2790,6 +2790,7 @@
         "permissions": "Permisiuni adăugate",
         "network": "Apelează",
         "networkSetting": "gazdele din {setting}",
+        "events": "Primește evenimentele",
         "none": "Niciuna",
         "yes": "Da",
         "about": "Despre",

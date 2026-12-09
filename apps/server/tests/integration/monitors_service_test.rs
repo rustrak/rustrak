@@ -50,6 +50,7 @@ fn check_in(id: Uuid, status: CheckInStatus, config: Option<MonitorConfigInput>)
 async fn upsert(pool: &DbPool, project_id: i32, threshold: u64, when: DateTime<Utc>) {
     MonitorService::process_check_in(
         pool,
+        &Default::default(),
         project_id,
         check_in(Uuid::new_v4(), CheckInStatus::Ok, Some(hourly(threshold))),
         when,
@@ -87,6 +88,7 @@ async fn check_in_for_unknown_monitor_without_config_is_dropped() {
 
     let result = MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(Uuid::new_v4(), CheckInStatus::Ok, None),
         Utc::now(),
@@ -165,9 +167,14 @@ async fn a_check_in_cannot_create_a_monitor_past_the_cap() {
     upsert(&db.pool, pid, 1, Utc::now()).await;
     fill_monitors(&db.pool, pid, MAX_MONITORS_PER_PROJECT).await;
 
-    let refused =
-        MonitorService::process_check_in(&db.pool, pid, check_in_to("one-more", None), Utc::now())
-            .await;
+    let refused = MonitorService::process_check_in(
+        &db.pool,
+        &Default::default(),
+        pid,
+        check_in_to("one-more", None),
+        Utc::now(),
+    )
+    .await;
     assert!(
         matches!(refused, Err(rustrak::error::AppError::Validation(_))),
         "{refused:?}"
@@ -176,9 +183,15 @@ async fn a_check_in_cannot_create_a_monitor_past_the_cap() {
         MonitorService::list(&db.pool, pid).await.unwrap().len(),
         MAX_MONITORS_PER_PROJECT
     );
-    MonitorService::process_check_in(&db.pool, pid, check_in_to("backup", None), Utc::now())
-        .await
-        .unwrap();
+    MonitorService::process_check_in(
+        &db.pool,
+        &Default::default(),
+        pid,
+        check_in_to("backup", None),
+        Utc::now(),
+    )
+    .await
+    .unwrap();
 }
 
 /// Sentry's `MAX_ENVIRONMENTS_PER_MONITOR`, the same way.
@@ -192,6 +205,7 @@ async fn a_check_in_cannot_add_an_environment_past_the_cap() {
 
     let refused = MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in_to("backup", Some("one-more")),
         Utc::now(),
@@ -207,6 +221,7 @@ async fn a_check_in_cannot_add_an_environment_past_the_cap() {
     assert_eq!(monitor.environments.len(), MAX_ENVIRONMENTS_PER_MONITOR);
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in_to("backup", Some("production")),
         Utc::now(),
@@ -224,6 +239,7 @@ async fn in_progress_then_ok_with_the_same_id_is_one_check_in() {
 
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(id, CheckInStatus::InProgress, Some(hourly(1))),
         start,
@@ -232,6 +248,7 @@ async fn in_progress_then_ok_with_the_same_id_is_one_check_in() {
     .unwrap();
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(id, CheckInStatus::Ok, None),
         start + Duration::seconds(90),
@@ -259,6 +276,7 @@ async fn nil_id_closes_the_latest_in_progress_check_in() {
 
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(id, CheckInStatus::InProgress, Some(hourly(1))),
         start,
@@ -267,9 +285,15 @@ async fn nil_id_closes_the_latest_in_progress_check_in() {
     .unwrap();
     let mut done = check_in(Uuid::nil(), CheckInStatus::Error, None);
     done.duration = Some(12.5);
-    MonitorService::process_check_in(&db.pool, pid, done, start + Duration::minutes(1))
-        .await
-        .unwrap();
+    MonitorService::process_check_in(
+        &db.pool,
+        &Default::default(),
+        pid,
+        done,
+        start + Duration::minutes(1),
+    )
+    .await
+    .unwrap();
 
     let (rows, total) = MonitorService::list_checkins(&db.pool, pid, "backup", None, 1, 50)
         .await
@@ -289,6 +313,7 @@ async fn a_finished_check_in_cannot_change_status() {
 
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(id, CheckInStatus::Ok, Some(hourly(1))),
         start,
@@ -297,6 +322,7 @@ async fn a_finished_check_in_cannot_change_status() {
     .unwrap();
     let again = MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(id, CheckInStatus::Error, None),
         start + Duration::minutes(1),
@@ -318,6 +344,7 @@ async fn error_check_in_reports_a_failure_at_threshold_one() {
 
     let failures = MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(Uuid::new_v4(), CheckInStatus::Error, None),
         at("2026-01-01T06:00:05Z"),
@@ -345,6 +372,7 @@ async fn failures_below_the_threshold_open_no_incident() {
 
     let first = MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(Uuid::new_v4(), CheckInStatus::Error, None),
         at("2026-01-01T06:00:00Z"),
@@ -355,6 +383,7 @@ async fn failures_below_the_threshold_open_no_incident() {
 
     let second = MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(Uuid::new_v4(), CheckInStatus::Error, None),
         at("2026-01-01T07:00:00Z"),
@@ -373,6 +402,7 @@ async fn every_failure_during_an_incident_is_reported() {
     for hour in 6..8 {
         let failures = MonitorService::process_check_in(
             &db.pool,
+            &Default::default(),
             pid,
             check_in(Uuid::new_v4(), CheckInStatus::Error, None),
             at(&format!("2026-01-01T0{hour}:00:00Z")),
@@ -390,6 +420,7 @@ async fn ok_after_an_incident_recovers_the_environment() {
     upsert(&db.pool, pid, 1, at("2026-01-01T05:00:00Z")).await;
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(Uuid::new_v4(), CheckInStatus::Error, None),
         at("2026-01-01T06:00:00Z"),
@@ -399,6 +430,7 @@ async fn ok_after_an_incident_recovers_the_environment() {
 
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(Uuid::new_v4(), CheckInStatus::Ok, None),
         at("2026-01-01T07:00:00Z"),
@@ -423,6 +455,7 @@ async fn muted_monitor_records_the_incident_but_reports_nothing() {
 
     let failures = MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(Uuid::new_v4(), CheckInStatus::Error, None),
         at("2026-01-01T06:00:00Z"),
@@ -448,13 +481,13 @@ async fn sweep_marks_a_missed_check_in_and_moves_the_schedule_forward() {
 
     // Due 06:00, latest 06:01. Nothing yet at 06:00:30.
     assert!(
-        MonitorService::sweep(&db.pool, at("2026-01-01T06:00:30Z"))
+        MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T06:00:30Z"))
             .await
             .unwrap()
             .is_empty()
     );
 
-    let failures = MonitorService::sweep(&db.pool, at("2026-01-01T06:01:00Z"))
+    let failures = MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T06:01:00Z"))
         .await
         .unwrap();
     assert_eq!(failures.len(), 1);
@@ -481,7 +514,7 @@ async fn sweep_marks_a_missed_check_in_and_moves_the_schedule_forward() {
 
     // Running again at the same instant must not miss the same slot twice.
     assert!(
-        MonitorService::sweep(&db.pool, at("2026-01-01T06:01:00Z"))
+        MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T06:01:00Z"))
             .await
             .unwrap()
             .is_empty()
@@ -494,7 +527,7 @@ async fn sweep_after_downtime_records_one_miss_and_resumes_from_now() {
     let pid = project(&db.pool).await;
     upsert(&db.pool, pid, 1, at("2026-01-01T05:00:00Z")).await;
 
-    let failures = MonitorService::sweep(&db.pool, at("2026-01-01T10:30:00Z"))
+    let failures = MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T10:30:00Z"))
         .await
         .unwrap();
     assert_eq!(failures.len(), 1);
@@ -523,7 +556,7 @@ async fn sweep_with_crons_off_raises_nothing_and_keeps_the_schedule_current() {
 
     // Check-ins are dropped at ingest, so a due slot is no failure.
     assert!(
-        MonitorService::sweep(&db.pool, at("2026-01-01T10:30:00Z"))
+        MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T10:30:00Z"))
             .await
             .unwrap()
             .is_empty()
@@ -534,7 +567,7 @@ async fn sweep_with_crons_off_raises_nothing_and_keeps_the_schedule_current() {
         .await
         .unwrap();
     assert!(
-        MonitorService::sweep(&db.pool, at("2026-01-01T10:31:00Z"))
+        MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T10:31:00Z"))
             .await
             .unwrap()
             .is_empty()
@@ -556,6 +589,7 @@ async fn sweep_times_out_a_check_in_open_past_max_runtime() {
     config.max_runtime = Some(10);
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(id, CheckInStatus::InProgress, Some(config)),
         at("2026-01-01T05:00:20Z"),
@@ -564,12 +598,12 @@ async fn sweep_times_out_a_check_in_open_past_max_runtime() {
     .unwrap();
 
     assert!(
-        MonitorService::sweep(&db.pool, at("2026-01-01T05:09:00Z"))
+        MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T05:09:00Z"))
             .await
             .unwrap()
             .is_empty()
     );
-    let failures = MonitorService::sweep(&db.pool, at("2026-01-01T05:10:00Z"))
+    let failures = MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T05:10:00Z"))
         .await
         .unwrap();
     assert_eq!(failures.len(), 1);
@@ -583,6 +617,7 @@ async fn sweep_times_out_a_check_in_open_past_max_runtime() {
     // The late ok only records the duration; the run still timed out.
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(id, CheckInStatus::Ok, None),
         at("2026-01-01T05:20:20Z"),
@@ -612,9 +647,15 @@ async fn environments_are_tracked_separately() {
         None,
     )
     .unwrap();
-    MonitorService::process_check_in(&db.pool, pid, staging, at("2026-01-01T05:30:00Z"))
-        .await
-        .unwrap();
+    MonitorService::process_check_in(
+        &db.pool,
+        &Default::default(),
+        pid,
+        staging,
+        at("2026-01-01T05:30:00Z"),
+    )
+    .await
+    .unwrap();
 
     let monitor = MonitorService::get_by_slug(&db.pool, pid, "backup")
         .await
@@ -640,7 +681,7 @@ async fn sweep_keeps_old_check_ins_for_the_storage_retention() {
     let pid = project(&db.pool).await;
     upsert(&db.pool, pid, 1, at("2026-01-01T05:00:00Z")).await;
 
-    MonitorService::sweep(&db.pool, at("2026-04-05T05:00:00Z"))
+    MonitorService::sweep(&db.pool, &Default::default(), at("2026-04-05T05:00:00Z"))
         .await
         .unwrap();
 
@@ -664,9 +705,15 @@ async fn an_older_run_finishing_ok_does_not_hide_a_newer_failure() {
         (Uuid::new_v4(), CheckInStatus::Error, "2026-01-01T06:30:00Z"),
         (slow, CheckInStatus::Ok, "2026-01-01T06:40:00Z"),
     ] {
-        MonitorService::process_check_in(&db.pool, pid, check_in(id, status, None), at(when))
-            .await
-            .unwrap();
+        MonitorService::process_check_in(
+            &db.pool,
+            &Default::default(),
+            pid,
+            check_in(id, status, None),
+            at(when),
+        )
+        .await
+        .unwrap();
     }
 
     let monitor = MonitorService::get_by_slug(&db.pool, pid, "backup")
@@ -693,6 +740,7 @@ async fn concurrent_start_and_result_of_a_run_are_one_check_in() {
             runs.spawn(async move {
                 MonitorService::process_check_in(
                     &pool,
+                    &Default::default(),
                     pid,
                     check_in(id, status, None),
                     at("2026-01-01T05:30:00Z"),
@@ -720,6 +768,7 @@ async fn a_run_that_reports_just_before_its_slot_is_not_missed() {
     // The 06:00 run, from a clock 0.35s ahead of the server's.
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(Uuid::new_v4(), CheckInStatus::Ok, None),
         at("2026-01-01T05:59:59.650Z"),
@@ -727,7 +776,7 @@ async fn a_run_that_reports_just_before_its_slot_is_not_missed() {
     .await
     .unwrap();
 
-    let failures = MonitorService::sweep(&db.pool, at("2026-01-01T06:01:00Z"))
+    let failures = MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T06:01:00Z"))
         .await
         .unwrap();
     let monitor = MonitorService::get_by_slug(&db.pool, pid, "backup")
@@ -751,12 +800,18 @@ async fn a_run_that_starts_just_before_its_slot_is_not_missed() {
         (CheckInStatus::InProgress, "2026-01-01T05:59:59.600Z"),
         (CheckInStatus::Ok, "2026-01-01T05:59:59.800Z"),
     ] {
-        MonitorService::process_check_in(&db.pool, pid, check_in(id, status, None), at(when))
-            .await
-            .unwrap();
+        MonitorService::process_check_in(
+            &db.pool,
+            &Default::default(),
+            pid,
+            check_in(id, status, None),
+            at(when),
+        )
+        .await
+        .unwrap();
     }
 
-    let failures = MonitorService::sweep(&db.pool, at("2026-01-01T06:01:00Z"))
+    let failures = MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T06:01:00Z"))
         .await
         .unwrap();
     assert!(failures.is_empty());
@@ -779,6 +834,7 @@ async fn a_run_that_fails_just_before_its_slot_is_not_also_missed() {
 
     let failures = MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         check_in(Uuid::new_v4(), CheckInStatus::Error, None),
         at("2026-01-01T05:59:59.650Z"),
@@ -787,7 +843,7 @@ async fn a_run_that_fails_just_before_its_slot_is_not_also_missed() {
     .unwrap();
     assert_eq!(failures.len(), 1);
 
-    let failures = MonitorService::sweep(&db.pool, at("2026-01-01T06:01:00Z"))
+    let failures = MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T06:01:00Z"))
         .await
         .unwrap();
     let monitor = MonitorService::get_by_slug(&db.pool, pid, "backup")
@@ -807,7 +863,7 @@ async fn a_new_monitor_whose_first_run_reports_just_before_its_slot_is_not_misse
     // The first 06:00 run creates the monitor, with no expected slot yet.
     upsert(&db.pool, pid, 1, at("2026-01-01T05:59:59.650Z")).await;
 
-    let failures = MonitorService::sweep(&db.pool, at("2026-01-01T06:01:00Z"))
+    let failures = MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T06:01:00Z"))
         .await
         .unwrap();
     let monitor = MonitorService::get_by_slug(&db.pool, pid, "backup")
@@ -837,7 +893,7 @@ async fn upsert_minutely(pool: &DbPool, project_id: i32, when: DateTime<Utc>) {
         None,
     )
     .unwrap();
-    MonitorService::process_check_in(pool, project_id, check_in, when)
+    MonitorService::process_check_in(pool, &Default::default(), project_id, check_in, when)
         .await
         .unwrap();
 }
@@ -861,9 +917,15 @@ async fn a_run_that_ends_late_in_its_minute_does_not_hide_the_next_miss() {
             .chain([(result, "2026-01-01T06:00:50Z")]);
         for (status, when) in reports {
             let check_in = CheckIn::new(id, "tick", status, None, None, None, None).unwrap();
-            MonitorService::process_check_in(&db.pool, pid, check_in, at(when))
-                .await
-                .unwrap();
+            MonitorService::process_check_in(
+                &db.pool,
+                &Default::default(),
+                pid,
+                check_in,
+                at(when),
+            )
+            .await
+            .unwrap();
         }
 
         let monitor = MonitorService::get_by_slug(&db.pool, pid, "tick")
@@ -874,9 +936,10 @@ async fn a_run_that_ends_late_in_its_minute_does_not_hide_the_next_miss() {
             Some(at("2026-01-01T06:01:00Z")),
             "start: {start:?}, result: {result:?}"
         );
-        let failures = MonitorService::sweep(&db.pool, at("2026-01-01T06:02:00Z"))
-            .await
-            .unwrap();
+        let failures =
+            MonitorService::sweep(&db.pool, &Default::default(), at("2026-01-01T06:02:00Z"))
+                .await
+                .unwrap();
         assert_eq!(failures.len(), 1, "start: {start:?}, result: {result:?}");
         assert_eq!(failures[0].reason, FailureReason::Missed);
     }

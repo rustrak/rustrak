@@ -63,6 +63,8 @@ pub struct Loaded {
     db: Option<Arc<PluginDb>>,
     jobs: Option<JobSink>,
     fetch: Option<FetchSource>,
+    /// Whether it exports `on-events`, the 0.1.2 world's.
+    pub takes_events: bool,
 }
 
 impl Loaded {
@@ -221,8 +223,10 @@ impl Runtime {
                 unsafe { Component::deserialize(&self.engine, &code) }?
             }
         };
+        let takes_events = component.get_export_index(None, "on-events").is_some();
         let pre = PluginPre::new(self.linker.instantiate_pre(&component)?)?;
         Ok(Loaded {
+            takes_events,
             pre,
             id: id.into(),
             db,
@@ -302,6 +306,46 @@ impl Runtime {
             "run-job",
             (job.name.as_str(), job.payload.as_str(), job.project),
         )
+    }
+}
+
+/// One event, as `on-events` takes it (`events.event` in the WIT).
+#[derive(Debug, Clone, wasmtime::component::ComponentType, wasmtime::component::Lower)]
+#[component(record)]
+pub struct WitEvent {
+    pub id: String,
+    pub kind: String,
+    pub version: u32,
+    #[component(name = "project-id")]
+    pub project_id: Option<u64>,
+    #[component(name = "occurred-at")]
+    pub occurred_at: u64,
+    pub data: String,
+}
+
+impl Runtime {
+    /// Hands `events`, all of one project, to the plugin on a fresh
+    /// instance: one result per event. Looked up like `run-task`: only a
+    /// 0.1.2 plugin exports it.
+    pub fn on_events(
+        &self,
+        plugin: &Loaded,
+        events: Vec<WitEvent>,
+        budget: Duration,
+        settings: SettingsSource,
+    ) -> Result<Vec<Result<(), String>>, CallError> {
+        let project = events.first().and_then(|e| e.project_id);
+        let mut store = self.store(plugin, budget, Some(settings), project);
+        let instance = plugin
+            .pre
+            .instance_pre()
+            .instantiate(&mut store)
+            .map_err(trap)?;
+        let run = instance
+            .get_typed_func::<(Vec<WitEvent>,), (Vec<Result<(), String>>,)>(&mut store, "on-events")
+            .map_err(|e| CallError::Trap(format!("{e:#}")))?;
+        let (outcome,) = run.call(&mut store, (events,)).map_err(trap)?;
+        Ok(outcome)
     }
 }
 

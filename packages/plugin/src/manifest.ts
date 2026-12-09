@@ -9,7 +9,7 @@ import { settingsManifest } from './settings.ts';
 import type { UiManifest } from './ui-build.ts';
 
 /** The `rustrak:plugin` world this compiler and its SDK implement. */
-export const WORLD = '0.1.1';
+export const WORLD = '0.1.2';
 
 export interface PackageJson {
   name: string;

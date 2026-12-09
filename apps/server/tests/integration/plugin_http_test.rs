@@ -299,3 +299,31 @@ async fn calls_are_counted_by_registry_id_or_as_upload() {
         assert!(calls(key) > before, "{key} was not counted");
     }
 }
+
+/// A component that declares an event but cannot take one (no `on-events`
+/// export) would install, then fail every delivery: refused instead.
+#[actix_web::test]
+async fn a_package_declaring_events_without_taking_them_is_refused() {
+    let db = TestDb::new().await;
+    let state = common::state(&db.pool, common::config()).await;
+    // hello with its export renamed: it still declares its events.
+    let mut wasm = common::plugins::hello_wasm().to_vec();
+    let mut at = 0;
+    while let Some(i) = wasm[at..].windows(9).position(|w| w == b"on-events") {
+        wasm[at + i + 8] = b'z';
+        at += i + 9;
+    }
+    assert!(at > 0);
+    let files: Vec<_> = common::plugins::files_of(&common::plugins::hello_rtp())
+        .into_iter()
+        .map(|(path, bytes)| match path.as_str() {
+            "server.wasm" => (path, wasm.clone()),
+            _ => (path, bytes),
+        })
+        .collect();
+    let rtp = common::plugins::zip_with_manifest(&files);
+    let Err(err) = state.plugins.install(&db.pool, rtp, Source::Upload).await else {
+        panic!("should be refused");
+    };
+    assert!(err.to_string().contains("on-events"), "{err}");
+}

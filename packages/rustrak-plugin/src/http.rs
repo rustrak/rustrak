@@ -187,6 +187,7 @@ pub(crate) fn dispatch(req: Request) -> bindings::Response {
         Some(route) => (route.handler)(&Ctx {
             request: req,
             scheduled_at: None,
+            event_id: None,
         }),
         None => Error::NotFound.into_response(),
     };

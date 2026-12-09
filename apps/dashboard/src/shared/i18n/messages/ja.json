@@ -2790,6 +2790,7 @@
         "permissions": "追加される権限",
         "network": "通信先",
         "networkSetting": "{setting} のホスト",
+        "events": "受け取るイベント",
         "none": "なし",
         "yes": "はい",
         "about": "概要",

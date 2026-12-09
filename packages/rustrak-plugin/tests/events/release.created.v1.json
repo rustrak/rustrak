@@ -1,0 +1,11 @@
+{
+  "project": { "id": 1, "slug": "web", "name": "Web" },
+  "release": {
+    "id": 7,
+    "version": "1.4.0",
+    "ref": "a1b2c3d",
+    "url": null,
+    "date_created": "2026-12-07T10:00:00Z",
+    "date_released": null
+  }
+}

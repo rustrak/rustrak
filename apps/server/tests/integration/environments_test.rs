@@ -326,6 +326,7 @@ async fn a_releases_new_issues_in_an_environment_outlive_its_events() {
     // Created by CI, so 1.0 keeps its row once its events are gone.
     rustrak::services::ReleaseService::create(
         &db.pool,
+        &Default::default(),
         project_id,
         rustrak::models::CreateRelease {
             version: "1.0".to_string(),

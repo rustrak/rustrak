@@ -21,6 +21,7 @@ use crate::models::monitor::{
     MonitorFailure, MonitorResponse, MonitorStatsBucket, UpdateMonitor, slugify_monitor_slug,
     validate_monitor_name,
 };
+use crate::plugins::events::{MONITOR_FAILED, PluginEvents};
 use crate::protocol::clamp;
 use crate::services::hash_grouping_key;
 
@@ -84,6 +85,7 @@ impl MonitorService {
     /// issue events (empty unless an incident opened or is ongoing).
     pub async fn process_check_in(
         pool: &DbPool,
+        events: &PluginEvents,
         project_id: i32,
         check_in: CheckIn,
         received: DateTime<Utc>,
@@ -204,6 +206,7 @@ impl MonitorService {
             Vec::new()
         };
 
+        publish_failures(&mut tx, events, &failures).await?;
         tx.commit().await?;
         Ok(failures)
     }
@@ -211,7 +214,11 @@ impl MonitorService {
     /// Marks missed and timed-out check-ins as of `now`. Returns the
     /// failures to report. Idempotent: a second run at the same instant
     /// finds nothing.
-    pub async fn sweep(pool: &DbPool, now: DateTime<Utc>) -> AppResult<Vec<MonitorFailure>> {
+    pub async fn sweep(
+        pool: &DbPool,
+        events: &PluginEvents,
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<MonitorFailure>> {
         let now = now.duration_trunc(Duration::minutes(1)).unwrap_or(now);
         let mut failures = Vec::new();
 
@@ -230,7 +237,7 @@ impl MonitorService {
         // mid-sweep) is logged and skipped instead of dropping the reports of
         // those already committed.
         for (env_id, monitor_id, project_id) in due {
-            match sweep_missed(pool, project_id, env_id, monitor_id, now).await {
+            match sweep_missed(pool, events, project_id, env_id, monitor_id, now).await {
                 Ok(found) => failures.extend(found),
                 Err(e) => log::error!("Monitor sweep skipped environment {env_id}: {e}"),
             }
@@ -247,7 +254,11 @@ impl MonitorService {
         .fetch_all(pool)
         .await?;
         for (checkin_id, monitor_id, env_id, project_id) in open {
-            match sweep_timeout(pool, project_id, checkin_id, monitor_id, env_id, now).await {
+            match sweep_timeout(
+                pool, events, project_id, checkin_id, monitor_id, env_id, now,
+            )
+            .await
+            {
                 Ok(found) => failures.extend(found),
                 Err(e) => log::error!("Monitor sweep skipped check-in {checkin_id}: {e}"),
             }
@@ -494,6 +505,7 @@ async fn lock_project(tx: &mut Tx<'_>, project_id: i32) -> AppResult<()> {
 /// Records the missed check-in of one due environment.
 async fn sweep_missed(
     pool: &DbPool,
+    events: &PluginEvents,
     project_id: i32,
     env_id: Uuid,
     monitor_id: Uuid,
@@ -544,6 +556,7 @@ async fn sweep_missed(
     update_environment(&mut tx, &env, config, env.last_checkin, most_recent, None).await?;
     let env = reload_environment(&mut tx, env.id).await?;
     let failures = mark_failed(&mut tx, &monitor, &env, &missed, FailureReason::Missed).await?;
+    publish_failures(&mut tx, events, &failures).await?;
     tx.commit().await?;
     Ok(failures)
 }
@@ -551,6 +564,7 @@ async fn sweep_missed(
 /// Times out one check-in left open past its max runtime.
 async fn sweep_timeout(
     pool: &DbPool,
+    events: &PluginEvents,
     project_id: i32,
     checkin_id: Uuid,
     monitor_id: Uuid,
@@ -584,6 +598,7 @@ async fn sweep_timeout(
         let env = reload_environment(&mut tx, env_id).await?;
         failures = mark_failed(&mut tx, &monitor, &env, &timed_out, FailureReason::Timeout).await?;
     }
+    publish_failures(&mut tx, events, &failures).await?;
     tx.commit().await?;
     Ok(failures)
 }
@@ -947,6 +962,23 @@ async fn try_resolution(
     .execute(&mut **tx)
     .await?;
     Ok(true)
+}
+
+/// Queues `failures` for the plugins that take `monitor.failed`, in the
+/// transaction that records them.
+async fn publish_failures(
+    tx: &mut Tx<'_>,
+    events: &PluginEvents,
+    failures: &[MonitorFailure],
+) -> AppResult<()> {
+    for failure in failures {
+        events
+            .publish(tx, MONITOR_FAILED, failure.project_id, || {
+                events.monitor_failed(failure)
+            })
+            .await?;
+    }
+    Ok(())
 }
 
 /// Sentry's `try_incident_threshold`: opens an incident once

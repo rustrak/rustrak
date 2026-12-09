@@ -34,6 +34,9 @@ pub struct Manifest {
     /// Not in the TOML: read from the code, like its routes.
     #[serde(skip)]
     pub jobs: Vec<JobSpec>,
+    /// Not in the TOML: the events its `#[on_event]` handlers take.
+    #[serde(skip)]
+    pub events: Vec<EventSpec>,
     #[serde(default)]
     pub permissions: Vec<PermissionSpec>,
     /// What the admin can change; Rustrak draws the form.
@@ -224,6 +227,14 @@ pub struct JobSpec {
     pub name: String,
 }
 
+/// A core event the plugin handles, in the version of its data it reads.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EventSpec {
+    pub kind: String,
+    pub version: u32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -364,9 +375,22 @@ impl Manifest {
                 return fail(format!("job {} is declared twice", job.name));
             }
         }
+        let mut events = HashSet::new();
+        for event in &code.events {
+            if !events.insert(event.kind.as_str()) {
+                return fail(format!("event {} has two handlers", event.kind));
+            }
+            if !super::events::supports(&event.kind, event.version) {
+                return fail(format!(
+                    "event {} version {} is not one this Rustrak sends",
+                    event.kind, event.version
+                ));
+            }
+        }
         self.routes = code.routes;
         self.tasks = code.tasks;
         self.jobs = code.jobs;
+        self.events = code.events;
         self.capabilities.sql = code.sql;
         Ok(())
     }

@@ -26,6 +26,7 @@ const plugin = (over: Partial<PluginSummary>): PluginSummary => ({
   permissions: [],
   network: [],
   networkSettings: [],
+  events: [],
   allProjects: false,
   projects: [],
   ui: null,

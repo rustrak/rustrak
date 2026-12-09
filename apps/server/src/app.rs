@@ -113,11 +113,15 @@ impl AppState {
             config.session_flush_interval_secs,
             config.session_cardinality_cap,
         );
+        let plugin_events = crate::plugins::events::PluginEvents::new(
+            config.public_dashboard_url().map(str::to_string),
+        );
         let processors = Processors::new(
             &config,
             Arc::clone(&sourcemap_provider),
             session_aggregator.clone(),
-        );
+        )
+        .with_plugin_events(plugin_events.clone());
         // A backlog a previous process left in the spool is pending from the
         // first request on; the recovery worker digests it later. Only file
         // names are read: the filter sees each event's identity before its
@@ -171,10 +175,10 @@ impl AppState {
             Counters::global(),
         );
 
-        let plugins = web::Data::new(PluginHost::new(
-            config.plugins_dir.clone(),
-            config.base_url(),
-        ));
+        let plugins = web::Data::new(
+            PluginHost::new(config.plugins_dir.clone(), config.base_url())
+                .with_events(plugin_events),
+        );
         let cleanup_job = web::Data::new(CleanupJob::new(plugins.clone().into_inner()));
         let registry = crate::plugins::registry::Registry::new(
             config.plugin_registry.clone(),
@@ -325,6 +329,26 @@ impl AppState {
                             Err(e) => log::error!("Plugin jobs failed: {e:?}"),
                         }
                         plugins.wait_for_jobs(Duration::from_secs(5)).await;
+                    }
+                }
+            }
+        });
+
+        // Rustrak's events, on their way to the plugins that take them.
+        supervise("plugin events", {
+            let pool = pool.clone();
+            let plugins = self.plugins.clone().into_inner();
+            move || {
+                let pool = pool.clone();
+                let plugins = Arc::clone(&plugins);
+                async move {
+                    loop {
+                        match plugins.deliver_events(&pool, chrono::Utc::now()).await {
+                            Ok(n) if n > 0 => continue,
+                            Ok(_) => {}
+                            Err(e) => log::error!("Plugin events failed: {e:?}"),
+                        }
+                        plugins.wait_for_events(Duration::from_secs(5)).await;
                     }
                 }
             }

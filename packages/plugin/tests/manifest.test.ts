@@ -41,7 +41,7 @@ describe('buildManifest', () => {
     expect(toml).toContain('rustrak = ">=0.33.0"');
     expect(toml).toContain('author = "Ana"');
     expect(toml).toContain('repository = "https://github.com/acme/hello"');
-    expect(toml).toContain('world = "0.1.1"');
+    expect(toml).toContain('world = "0.1.2"');
     expect(toml).toContain('icon = "star"');
   });
 

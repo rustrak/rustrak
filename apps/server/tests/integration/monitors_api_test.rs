@@ -143,6 +143,7 @@ async fn checkins_are_paginated_newest_first() {
         let config = (i == 0).then(|| serde_json::from_value(hourly()).unwrap());
         MonitorService::process_check_in(
             &db.pool,
+            &Default::default(),
             pid,
             CheckIn::new(Uuid::new_v4(), "job", status, None, None, config, None).unwrap(),
             Utc::now() + chrono::Duration::seconds(i as i64),
@@ -204,6 +205,7 @@ async fn stats_bucket_each_environment_on_one_axis() {
         let config = (i == 0).then(|| serde_json::from_value(hourly()).unwrap());
         MonitorService::process_check_in(
             &db.pool,
+            &Default::default(),
             pid,
             CheckIn::new(
                 Uuid::new_v4(),
@@ -279,6 +281,7 @@ async fn stats_keep_a_run_from_the_start_of_the_window() {
     setup!(db, app, token, pid);
     MonitorService::process_check_in(
         &db.pool,
+        &Default::default(),
         pid,
         CheckIn::new(
             Uuid::new_v4(),
