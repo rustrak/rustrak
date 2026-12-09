@@ -69,6 +69,44 @@ describe('ansiSpans', () => {
     expect(texts('\u001b]8;;https://x\u001b\\link')).toEqual(['link']);
   });
 
+  it.each(['P', 'X', '^', '_'])(
+    'removes the full ESC %s control string',
+    (introducer) => {
+      expect(
+        texts(`before\u001b${introducer}1;2|payload\u001b\\after`),
+      ).toEqual(['before', 'after']);
+      expect(texts(`before\u001b${introducer}truncated`)).toEqual(['before']);
+      // BEL ends OSC only; it is part of these strings until ST.
+      expect(
+        texts(`before\u001b${introducer}one\u0007two\u001b\\after`),
+      ).toEqual(['before', 'after']);
+    },
+  );
+
+  it.each(['(B', ')0', '*B', '+B', '%G', '#8', '$)B'])(
+    'consumes the intermediate and final bytes of ESC %s',
+    (sequence) => {
+      expect(texts(`before\u001b${sequence}after`)).toEqual([
+        'before',
+        'after',
+      ]);
+    },
+  );
+
+  it.each(['(', '$)'])(
+    'drops a truncated escape with intermediate bytes: ESC %s',
+    (sequence) => {
+      expect(texts(`before\u001b${sequence}`)).toEqual(['before']);
+    },
+  );
+
+  it.each(['', '\u001b[0m', '\u001b[2K', '\u001bPpayload\u001b\\'])(
+    'has no visible runs for a control-only message %j',
+    (message) => {
+      expect(ansiSpans(message)).toEqual([]);
+    },
+  );
+
   it('treats a message cut inside an escape as truncated, not as text', () => {
     expect(texts('half an escape \u001b[38;5')).toEqual(['half an escape ']);
   });

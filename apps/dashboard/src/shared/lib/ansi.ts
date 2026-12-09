@@ -148,16 +148,28 @@ interface Escape {
 /**
  * Read the escape sequence at `at`, whatever kind it is.
  *
- * CSI runs from `ESC [` to the first byte in `@`-`~`; OSC runs from `ESC ]` to
- * either BEL or `ESC \`. Everything else is two bytes. An unterminated
+ * CSI runs from `ESC [` to the first byte in `@`-`~`; control strings run to
+ * `ESC \` (OSC also accepts BEL). Other escapes include any intermediate
+ * bytes before their final byte. An unterminated
  * sequence swallows the rest: a message cut mid-escape is a truncated message,
  * not text with a stray bracket in it.
  */
 function readEscape(text: string, at: number): Escape {
   const next = text[at + 1];
   if (next === '[') return readCsi(text, at);
-  if (next === ']') return readOsc(text, at);
-  return { end: Math.min(at + 2, text.length), params: null };
+  if (next === ']') return readControlString(text, at, true);
+  if (next === 'P' || next === 'X' || next === '^' || next === '_') {
+    return readControlString(text, at, false);
+  }
+  let end = at + 1;
+  while (
+    end < text.length &&
+    text.charCodeAt(end) >= 0x20 &&
+    text.charCodeAt(end) <= 0x2f
+  ) {
+    end += 1;
+  }
+  return { end: Math.min(end + 1, text.length), params: null };
 }
 
 /** `ESC [` … `<final byte>`: SGR when the final byte is `m`, dropped otherwise. */
@@ -175,10 +187,10 @@ function readCsi(text: string, at: number): Escape {
   return { end: text.length, params: null };
 }
 
-/** `ESC ]` … BEL, or … `ESC \`: the title and hyperlink forms, always dropped. */
-function readOsc(text: string, at: number): Escape {
+/** OSC, DCS, SOS, PM and APC payloads are not message text. */
+function readControlString(text: string, at: number, osc: boolean): Escape {
   for (let i = at + 2; i < text.length; i++) {
-    if (text[i] === BEL) return { end: i + 1, params: null };
+    if (osc && text[i] === BEL) return { end: i + 1, params: null };
     if (text[i] === ESC && text[i + 1] === '\\') {
       return { end: i + 2, params: null };
     }

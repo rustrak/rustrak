@@ -161,6 +161,7 @@ function LogLine({
 }) {
   const t = useTranslations('logs');
   const ref = useRef<HTMLButtonElement>(null);
+  const parts = messageParts(log.body ?? '', search);
   // j and k move the selection; the line they land on is kept in view.
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest' });
@@ -188,8 +189,8 @@ function LogLine({
             levelTone(log.level) ? 'text-fg' : 'text-fg-muted',
           )}
         >
-          {log.body ? (
-            messageParts(log.body, search).map((part) => {
+          {parts.length > 0 ? (
+            parts.map((part) => {
               // A colour inside a marked run would fight the mark's own
               // background, so the match is what a reader sees there.
               const style = part.match ? undefined : ansiCss(part.style);

@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { ansiCss, ansiSpans } from '@/shared/lib/ansi';
 
 /**
@@ -14,8 +14,16 @@ import { ansiCss, ansiSpans } from '@/shared/lib/ansi';
  * objects this file builds. `dangerouslySetInnerHTML` would hand the emitter the
  * page.
  */
-export function AnsiText({ text }: { text: string }) {
+export function AnsiText({
+  text,
+  fallback,
+}: {
+  text: string;
+  fallback?: ReactNode;
+}) {
   const spans = ansiSpans(text);
+
+  if (spans.length === 0) return <>{fallback}</>;
 
   if (spans.length === 1 && Object.keys(spans[0].style).length === 0) {
     return <>{spans[0].text}</>;

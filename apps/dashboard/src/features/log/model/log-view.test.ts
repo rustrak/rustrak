@@ -146,6 +146,14 @@ describe('attributeQuery', () => {
 });
 
 describe('messageParts', () => {
+  it.each(['', '\u001b[0m', '\u001b[2K', '\u001bPpayload\u001b\\'])(
+    'leaves no parts for the list to draw for %j',
+    (message) => {
+      expect(messageParts(message, '')).toEqual([]);
+      expect(messageParts(message, 'payload')).toEqual([]);
+    },
+  );
+
   it('draws a message without escapes as the match parts it already was', () => {
     expect(messageParts('payment failed', 'FAILED')).toEqual([
       { text: 'payment ', match: false, style: {}, offset: 0 },

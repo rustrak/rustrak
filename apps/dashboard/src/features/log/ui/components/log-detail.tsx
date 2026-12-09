@@ -41,7 +41,7 @@ export function LogDetail({
         <div className="flex flex-col gap-3 border-border-divider border-t bg-surface px-4 py-3">
           <div className="flex items-start gap-3">
             <pre className="max-h-40 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words font-mono text-fg text-mono-sm">
-              {log.body ? <AnsiText text={log.body} /> : t('emptyValue')}
+              <AnsiText text={log.body ?? ''} fallback={t('emptyValue')} />
             </pre>
             <Button
               size="sm"
