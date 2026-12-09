@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { ansiSpans } from './ansi';
+
+/** The tokens a run was coloured with, or undefined when it was left alone. */
+const colors = (input: string) => ansiSpans(input).map((s) => s.style.color);
+const texts = (input: string) => ansiSpans(input).map((s) => s.text);
+
+describe('ansiSpans', () => {
+  it('leaves a message without escapes as one unstyled run', () => {
+    expect(ansiSpans('connection refused')).toEqual([
+      { text: 'connection refused', style: {} },
+    ]);
+  });
+
+  it('splits on the colours a logger writes and keeps the text', () => {
+    expect(ansiSpans('\u001b[31merror\u001b[0m: boom')).toEqual([
+      { text: 'error', style: { color: 'var(--sev-error-fg)' } },
+      { text: ': boom', style: {} },
+    ]);
+  });
+
+  it('carries a style across the runs that do not change it', () => {
+    expect(
+      ansiSpans('\u001b[1;32mok\u001b[0m and \u001b[32mfine\u001b[0m'),
+    ).toEqual([
+      { text: 'ok', style: { bold: true, color: 'var(--success-fg)' } },
+      { text: ' and ', style: {} },
+      { text: 'fine', style: { color: 'var(--success-fg)' } },
+    ]);
+  });
+
+  it('turns off one attribute without resetting the others', () => {
+    expect(ansiSpans('\u001b[1;4mboth\u001b[24mthen')).toEqual([
+      { text: 'both', style: { bold: true, underline: true } },
+      { text: 'then', style: { bold: true } },
+    ]);
+  });
+
+  it('drops the background a program set, keeping its foreground', () => {
+    expect(ansiSpans('\u001b[48;5;196;31mred\u001b[0m')).toEqual([
+      { text: 'red', style: { color: 'var(--sev-error-fg)' } },
+    ]);
+  });
+
+  it('passes a 256-colour index through as the colour it names', () => {
+    // 196 is the cube's pure red; 232 its first grey.
+    expect(colors('\u001b[38;5;196mx')).toEqual(['rgb(255, 0, 0)']);
+    expect(colors('\u001b[38;5;232mx')).toEqual(['rgb(8, 8, 8)']);
+  });
+
+  it('passes a 24-bit colour through unchanged', () => {
+    expect(colors('\u001b[38;2;18;52;86mx')).toEqual(['rgb(18, 52, 86)']);
+  });
+
+  it('uses the theme’s own tokens for the 16 named colours', () => {
+    expect(colors('\u001b[30mx')[0]).toBe('var(--fg-ghost)');
+    expect(colors('\u001b[37mx')[0]).toBe('var(--fg)');
+    expect(colors('\u001b[91mx')[0]).toBe('var(--sev-error)');
+    expect(colors('\u001b[97mx')[0]).toBe('var(--fg)');
+  });
+
+  it('removes the sequences a terminal would act on, not print', () => {
+    // A progress bar erases its line and moves the cursor; neither is text.
+    expect(texts('\u001b[2K\u001b[1Gdownload 50%')).toEqual(['download 50%']);
+  });
+
+  it('removes an OSC title, which ends either way it can', () => {
+    expect(texts('\u001b]0;build\u0007done')).toEqual(['done']);
+    expect(texts('\u001b]8;;https://x\u001b\\link')).toEqual(['link']);
+  });
+
+  it('treats a message cut inside an escape as truncated, not as text', () => {
+    expect(texts('half an escape \u001b[38;5')).toEqual(['half an escape ']);
+  });
+
+  it('reads a bare reset as the reset it is', () => {
+    expect(ansiSpans('\u001b[1mbold\u001b[mplain')).toEqual([
+      { text: 'bold', style: { bold: true } },
+      { text: 'plain', style: {} },
+    ]);
+  });
+
+  it('ignores a colour index it cannot name instead of guessing', () => {
+    expect(colors('\u001b[38;5;300mx')).toEqual([undefined]);
+  });
+
+  it('keeps a malformed 24-bit value out of the style', () => {
+    expect(colors('\u001b[38;2;300;0;0mx')).toEqual([undefined]);
+  });
+});

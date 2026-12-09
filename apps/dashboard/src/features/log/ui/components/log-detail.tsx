@@ -3,6 +3,7 @@ import { Button, CloseIcon, CopyIcon, SelectedIcon } from '@rustrak/ui';
 import { useFormatter } from 'use-intl';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { AnsiText } from '@/shared/ui/components/ansi-text';
 import { AttributeGroups } from '@/shared/ui/components/attribute-groups';
 import { Fact, Narrow } from '@/shared/ui/components/fact';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
@@ -40,7 +41,7 @@ export function LogDetail({
         <div className="flex flex-col gap-3 border-border-divider border-t bg-surface px-4 py-3">
           <div className="flex items-start gap-3">
             <pre className="max-h-40 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words font-mono text-fg text-mono-sm">
-              {log.body || t('emptyValue')}
+              {log.body ? <AnsiText text={log.body} /> : t('emptyValue')}
             </pre>
             <Button
               size="sm"

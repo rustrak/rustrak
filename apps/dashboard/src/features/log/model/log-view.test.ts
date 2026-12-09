@@ -3,6 +3,7 @@ import {
   attributeQuery,
   attributeVariants,
   matchParts,
+  messageParts,
   volumeBars,
 } from './log-view';
 
@@ -141,5 +142,45 @@ describe('attributeQuery', () => {
 
   it('is empty with nothing asked', () => {
     expect(attributeQuery([], '', variants)).toBeUndefined();
+  });
+});
+
+describe('messageParts', () => {
+  it('draws a message without escapes as the match parts it already was', () => {
+    expect(messageParts('payment failed', 'FAILED')).toEqual([
+      { text: 'payment ', match: false, style: {}, offset: 0 },
+      { text: 'failed', match: true, style: {}, offset: 8 },
+    ]);
+  });
+
+  it('keeps the colour of each run on the parts it covers', () => {
+    expect(messageParts('\u001b[31merror\u001b[0m: boom', '')).toEqual([
+      {
+        text: 'error',
+        match: false,
+        style: { color: 'var(--sev-error-fg)' },
+        offset: 0,
+      },
+      { text: ': boom', match: false, style: {}, offset: 5 },
+    ]);
+  });
+
+  it('finds a match the colours split in two', () => {
+    // `error:` is one word to the reader though the colour changes after it.
+    expect(messageParts('\u001b[31merror\u001b[0m: paid', 'error:')).toEqual([
+      {
+        text: 'error',
+        match: true,
+        style: { color: 'var(--sev-error-fg)' },
+        offset: 0,
+      },
+      { text: ':', match: true, style: {}, offset: 5 },
+      { text: ' paid', match: false, style: {}, offset: 6 },
+    ]);
+  });
+
+  it('gives every part an offset that tells it apart', () => {
+    const parts = messageParts('\u001b[32mok\u001b[0m ok', 'ok');
+    expect(parts.map((part) => part.offset)).toEqual([0, 2, 3]);
   });
 });
