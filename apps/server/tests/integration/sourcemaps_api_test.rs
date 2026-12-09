@@ -1971,6 +1971,66 @@ async fn test_assemble_bundle_reupload_same_debug_id_replaces_map() {
     );
 }
 
+/// Uploading a map again counts as a use: retention keeps what CI keeps
+/// sending, whether or not an event has needed it yet.
+#[actix_web::test]
+async fn uploading_a_map_again_renews_it() {
+    let db = TestDb::new().await;
+    let project = ProjectService::create(
+        &db.pool,
+        CreateProject {
+            name: "renew-test".to_string(),
+            slug: Some("renew-test".to_string()),
+            platform: None,
+        },
+    )
+    .await
+    .expect("project creation must succeed");
+    let config = crate::common::config();
+    let store: std::sync::Arc<dyn rustrak::services::SourceMapStore> = std::sync::Arc::new(
+        rustrak::services::LocalSourceMapStore::new(&config.sourcemap_storage_path),
+    );
+    let map = br#"{"version":3,"sources":["src/a.ts"],"sourcesContent":["a"],"mappings":"AAAA","names":[]}"#;
+    let bundle = build_bundle("21112222-3333-4444-5555-666677778888", map);
+    let bundle_checksum = sha1_hex(&bundle);
+    let last_used = || async {
+        sqlx::query_scalar::<_, chrono::DateTime<chrono::Utc>>(
+            "SELECT last_used_at FROM source_file_metadata WHERE project_id = $1",
+        )
+        .bind(project.id)
+        .fetch_one(&db.pool)
+        .await
+        .expect("an upload records when it was last used")
+    };
+
+    for _ in 0..2 {
+        sqlx::query("UPDATE source_file_metadata SET last_used_at = $1")
+            .bind(chrono::Utc::now() - chrono::Duration::days(40))
+            .execute(&db.pool)
+            .await
+            .unwrap();
+        rustrak::services::sourcemap::store_chunks(
+            &db.pool,
+            vec![(bundle_checksum.clone(), bundle.clone())],
+            20 * 1024 * 1024,
+        )
+        .await
+        .expect("store_chunks must succeed");
+        rustrak::services::sourcemap::assemble_bundle(
+            &db.pool,
+            store.as_ref(),
+            project.id,
+            &bundle_checksum,
+            std::slice::from_ref(&bundle_checksum),
+            100 * 1024 * 1024,
+        )
+        .await
+        .expect("assembly must succeed");
+
+        assert!(last_used().await > chrono::Utc::now() - chrono::Duration::days(1));
+    }
+}
+
 #[actix_web::test]
 async fn test_worker_terminal_failure_releases_exclusive_chunks_only() {
     let db = TestDb::new().await;

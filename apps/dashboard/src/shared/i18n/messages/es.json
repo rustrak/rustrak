@@ -1909,7 +1909,8 @@
       "metrics": "Métricas",
       "uptime": "Checks de uptime",
       "crons": "Check-ins de cron",
-      "sourceMaps": "Source maps"
+      "sourceMaps": "Source maps",
+      "debugFiles": "Source maps y archivos de depuración"
     },
     "overview": {
       "title": "Espacio usado",
@@ -2012,7 +2013,8 @@
       "cronCheckIns": "{count, plural, =1 {# check-in de cron} other {# check-ins de cron}}",
       "emptyIssues": "{count, plural, =1 {# issue vacía} other {# issues vacías}}",
       "sourceMaps": "{count, plural, =1 {# source map sin usar} other {# source maps sin usar}}",
-      "pluginRows": "{count, plural, =1 {# fila de plugins} other {# filas de plugins}}"
+      "pluginRows": "{count, plural, =1 {# fila de plugins} other {# filas de plugins}}",
+      "debugFiles": "{count, plural, =1 {# archivo de depuración sin usar} other {# archivos de depuración sin usar}}"
     },
     "deleteAction": "Borrar datos ahora",
     "kindHint": {
@@ -2021,7 +2023,8 @@
       "logs": "Líneas de log estructuradas",
       "metrics": "Contadores, gauges y distribuciones",
       "uptime": "Peticiones a las URL monitorizadas",
-      "crons": "Ejecuciones que han reportado tus tareas programadas"
+      "crons": "Ejecuciones que han reportado tus tareas programadas",
+      "debugFiles": "Desde su última subida o uso: uno que aún simboliza errores se conserva"
     },
     "delete": {
       "title": "Borrar datos ahora",

@@ -1909,7 +1909,8 @@
       "metrics": "Métriques",
       "uptime": "Vérifications de disponibilité",
       "crons": "Check-ins cron",
-      "sourceMaps": "Source maps"
+      "sourceMaps": "Source maps",
+      "debugFiles": "Source maps et fichiers de débogage"
     },
     "overview": {
       "title": "Espace utilisé",
@@ -2012,7 +2013,8 @@
       "cronCheckIns": "{count, plural, =1 {# check-in cron} other {# check-ins cron}}",
       "emptyIssues": "{count, plural, =1 {# issue vide} other {# issues vides}}",
       "sourceMaps": "{count, plural, =1 {# source map inutilisée} other {# source maps inutilisées}}",
-      "pluginRows": "{count, plural, =1 {# ligne de plugin} other {# lignes de plugins}}"
+      "pluginRows": "{count, plural, =1 {# ligne de plugin} other {# lignes de plugins}}",
+      "debugFiles": "{count, plural, =1 {# fichier de débogage inutilisé} other {# fichiers de débogage inutilisés}}"
     },
     "deleteAction": "Supprimer des données",
     "kindHint": {
@@ -2021,7 +2023,8 @@
       "logs": "Lignes de log structurées",
       "metrics": "Compteurs, jauges et distributions",
       "uptime": "Requêtes vers vos URL surveillées",
-      "crons": "Exécutions signalées par vos tâches planifiées"
+      "crons": "Exécutions signalées par vos tâches planifiées",
+      "debugFiles": "Depuis leur dernier envoi ou usage : un fichier qui symbolise encore des erreurs est conservé"
     },
     "delete": {
       "title": "Supprimer des données maintenant",

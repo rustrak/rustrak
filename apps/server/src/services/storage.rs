@@ -234,6 +234,8 @@ enum CleanupPlan {
         older_than_days: i64,
         project_id: Option<i32>,
         filter: CleanupFilter,
+        /// Collects the files the debug files it deletes leave unused.
+        store: Arc<dyn SourceMapStore>,
         /// Plugins whose history goes too, by id, with the window in days.
         plugins: Option<(Arc<crate::plugins::host::PluginHost>, BTreeMap<String, u32>)>,
     },
@@ -405,6 +407,7 @@ impl CleanupJob {
         project_id: Option<i32>,
         filter: CleanupFilter,
         plugins: &[String],
+        store: Arc<dyn SourceMapStore>,
     ) -> AppResult<CleanupStatus> {
         validate_retention(older_than_days)?;
         let windows = crate::models::storage::plugin_windows(older_than_days, project_id, plugins);
@@ -421,6 +424,7 @@ impl CleanupJob {
                 older_than_days,
                 project_id,
                 filter,
+                store,
                 plugins,
             },
         ));
@@ -546,6 +550,7 @@ impl CleanupJob {
                     older_than_days,
                     project_id,
                     filter,
+                    store,
                     plugins,
                 } => {
                     let mut counts = StorageService::execute_cleanup_in_batches(
@@ -557,6 +562,12 @@ impl CleanupJob {
                         on_batch,
                     )
                     .await?;
+                    if filter.include_debug_files {
+                        counts.source_maps = StorageService::gc_source_maps(&pool, store.as_ref())
+                            .await?
+                            .files_removed;
+                        lock(&progress).removed = counts.clone();
+                    }
                     if let Some((host, windows)) = plugins {
                         counts.plugin_rows = host.forget_expired(&windows).await?;
                         lock(&progress).removed = counts.clone();
@@ -1118,6 +1129,30 @@ impl StorageService {
                 }
             }
 
+            // Their files stay until the source-map GC that follows finds
+            // nothing else using them: one stored file can serve several.
+            if filter.include_debug_files {
+                loop {
+                    let removed = sqlx::query(
+                        "DELETE FROM source_file_metadata WHERE id IN ( \
+                             SELECT id FROM source_file_metadata \
+                             WHERE project_id = $1 AND last_used_at < $2 LIMIT $3)",
+                    )
+                    .bind(project_id)
+                    .bind(cutoff)
+                    .bind(batch_size)
+                    .execute(pool)
+                    .await?
+                    .rows_affected() as i64;
+                    if removed == 0 {
+                        break;
+                    }
+                    counts.debug_files += removed;
+                    on_batch(counts);
+                    crate::db::maintenance::yield_to_writers().await;
+                }
+            }
+
             // Events (and the issue bookkeeping they drive) only when in scope:
             // a transaction- or log-only purge leaves error history, its issues
             // and the denormalized counters untouched.
@@ -1394,6 +1429,19 @@ impl StorageService {
             spans += standalone;
         }
 
+        let mut debug_files = 0;
+        if filter.include_debug_files {
+            debug_files = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM source_file_metadata WHERE last_used_at < $1 \
+                 AND project_id IN (SELECT id FROM projects WHERE $2 IS NULL OR id = $3)",
+            )
+            .bind(cutoff)
+            .bind(project_id)
+            .bind(project_id)
+            .fetch_one(pool)
+            .await?;
+        }
+
         // Mask out categories the filter excludes. An issue can only be emptied
         // when its events are in scope, so it tracks that flag.
         Ok(CleanupCounts {
@@ -1419,6 +1467,7 @@ impl StorageService {
             } else {
                 0
             },
+            debug_files,
         })
     }
 

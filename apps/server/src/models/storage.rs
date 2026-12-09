@@ -39,6 +39,11 @@ pub struct CleanupRequest {
     /// as `include_uptime` does.
     #[serde(default)]
     pub include_crons: Option<bool>,
+    /// Whether to delete source maps and debug files not uploaded or used
+    /// within the window, as the scheduled cleanup does. Left out, they
+    /// stay: only a caller that names them deletes them.
+    #[serde(default)]
+    pub include_debug_files: bool,
     /// Plugins whose history (their tables with `created_at`) goes too, older
     /// than the same window. Only for every project: their history has no
     /// project Rustrak knows.
@@ -70,6 +75,7 @@ impl CleanupRequest {
             include_metrics: self.include_metrics.unwrap_or(everything),
             include_uptime: self.include_uptime.unwrap_or(everything),
             include_crons: self.include_crons.unwrap_or(everything),
+            include_debug_files: self.include_debug_files,
         }
     }
 }
@@ -101,6 +107,9 @@ pub struct CleanupFilter {
     pub include_metrics: bool,
     pub include_uptime: bool,
     pub include_crons: bool,
+    /// Source maps, native debug files and ProGuard mappings not used
+    /// within the window.
+    pub include_debug_files: bool,
 }
 
 impl CleanupFilter {
@@ -113,6 +122,7 @@ impl CleanupFilter {
             include_metrics: true,
             include_uptime: true,
             include_crons: true,
+            include_debug_files: true,
         }
     }
 }
@@ -169,11 +179,17 @@ pub struct CleanupCounts {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(required))]
     pub cron_checkins: i64,
+    /// Debug files (source maps, dSYMs, ProGuard mappings) unused past their
+    /// window; only a retention cleanup removes them.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub debug_files: i64,
 }
 
 impl std::ops::AddAssign for CleanupCounts {
     fn add_assign(&mut self, other: Self) {
         self.cron_checkins += other.cron_checkins;
+        self.debug_files += other.debug_files;
         self.uptime_checks += other.uptime_checks;
         self.plugin_rows += other.plugin_rows;
         self.events += other.events;
@@ -429,6 +445,10 @@ pub struct RetentionWindows {
     #[cfg_attr(feature = "openapi", schema(required))]
     #[schemars(description = "Cron check-ins")]
     pub crons_days: Option<i64>,
+    /// Source maps, native debug files and ProGuard mappings, counted from
+    /// their last upload or use: one still symbolicating events never goes.
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub debug_files_days: Option<i64>,
 }
 
 impl RetentionWindows {
@@ -440,6 +460,7 @@ impl RetentionWindows {
             || self.metrics_days.is_some()
             || self.uptime_days.is_some()
             || self.crons_days.is_some()
+            || self.debug_files_days.is_some()
     }
 
     /// One `(days, filter)` per kind with a window: each kind has its own
@@ -452,6 +473,7 @@ impl RetentionWindows {
             include_metrics: false,
             include_uptime: false,
             include_crons: false,
+            include_debug_files: false,
         };
         [
             self.events_days.map(|d| {
@@ -508,6 +530,15 @@ impl RetentionWindows {
                     },
                 )
             }),
+            self.debug_files_days.map(|d| {
+                (
+                    d,
+                    CleanupFilter {
+                        include_debug_files: true,
+                        ..none
+                    },
+                )
+            }),
         ]
         .into_iter()
         .flatten()
@@ -522,6 +553,7 @@ impl RetentionWindows {
             ("metrics_days", self.metrics_days),
             ("uptime_days", self.uptime_days),
             ("crons_days", self.crons_days),
+            ("debug_files_days", self.debug_files_days),
         ] {
             if let Some(days) = days {
                 validate_retention(days)
@@ -556,6 +588,10 @@ pub struct ProjectRetention {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(required))]
     pub crons_days: Option<i64>,
+    /// Left out by clients from before debug file retention: kept forever.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub debug_files_days: Option<i64>,
 }
 
 impl ProjectRetention {
@@ -567,6 +603,7 @@ impl ProjectRetention {
             metrics_days: self.metrics_days,
             uptime_days: self.uptime_days,
             crons_days: self.crons_days,
+            debug_files_days: self.debug_files_days,
         }
     }
 }

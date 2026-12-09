@@ -123,6 +123,7 @@ pub async fn preview_cleanup(
 pub async fn execute_cleanup(
     pool: web::Data<DbPool>,
     job: web::Data<CleanupJob>,
+    store: web::Data<Arc<dyn SourceMapStore>>,
     actor: ApiActor,
     body: web::Json<CleanupRequest>,
 ) -> AppResult<HttpResponse> {
@@ -133,6 +134,7 @@ pub async fn execute_cleanup(
         body.project_id,
         body.filter(),
         &body.plugins,
+        Arc::clone(store.get_ref()),
     )?;
     Ok(HttpResponse::Accepted().json(status))
 }

@@ -23569,12 +23569,18 @@
           "source_maps",
           "plugin_rows",
           "uptime_checks",
-          "cron_checkins"
+          "cron_checkins",
+          "debug_files"
         ],
         "properties": {
           "cron_checkins": {
             "type": "integer",
             "format": "int64"
+          },
+          "debug_files": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Debug files (source maps, dSYMs, ProGuard mappings) unused past their\nwindow; only a retention cleanup removes them."
           },
           "events": {
             "type": "integer",
@@ -23646,6 +23652,10 @@
               "null"
             ],
             "description": "Whether to purge cron check-ins. Left out, it follows the other flags\nas `include_uptime` does."
+          },
+          "include_debug_files": {
+            "type": "boolean",
+            "description": "Whether to delete source maps and debug files not uploaded or used\nwithin the window, as the scheduled cleanup does. Left out, they\nstay: only a caller that names them deletes them."
           },
           "include_events": {
             "type": "boolean",
@@ -28315,7 +28325,8 @@
           "logs_days",
           "metrics_days",
           "uptime_days",
-          "crons_days"
+          "crons_days",
+          "debug_files_days"
         ],
         "properties": {
           "crons_days": {
@@ -28325,6 +28336,14 @@
             ],
             "format": "int64",
             "description": "Left out by clients from before cron retention: kept forever."
+          },
+          "debug_files_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Left out by clients from before debug file retention: kept forever."
           },
           "events_days": {
             "type": [
@@ -29284,6 +29303,7 @@
             "$ref": "#/components/schemas/RetentionWindows",
             "default": {
               "crons_days": null,
+              "debug_files_days": null,
               "events_days": null,
               "logs_days": null,
               "metrics_days": null,
@@ -29342,7 +29362,8 @@
           "logs_days",
           "metrics_days",
           "uptime_days",
-          "crons_days"
+          "crons_days",
+          "debug_files_days"
         ],
         "properties": {
           "crons_days": {
@@ -29351,6 +29372,15 @@
               "null"
             ],
             "format": "int64",
+            "default": null
+          },
+          "debug_files_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Source maps, native debug files and ProGuard mappings, counted from\ntheir last upload or use: one still symbolicating events never goes.",
             "default": null
           },
           "events_days": {

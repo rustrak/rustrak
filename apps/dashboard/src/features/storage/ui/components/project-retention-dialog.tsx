@@ -135,6 +135,7 @@ function Editor({
                           metrics_days: own.metrics_days,
                           uptime_days: own.uptime_days,
                           crons_days: own.crons_days,
+                          debug_files_days: own.debug_files_days,
                           [WINDOW_FIELD[kind]]: days,
                         })
                       }

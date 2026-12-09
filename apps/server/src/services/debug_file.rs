@@ -179,10 +179,11 @@ pub async fn alias_proguard_mapping(
     for file_type in [PROGUARD_FILE_TYPE, PROGUARD_CACHE_FILE_TYPE] {
         sqlx::query(
             r#"
-            INSERT INTO source_file_metadata(id, project_id, debug_id, file_type, file_id)
-            SELECT $1, project_id, $2, file_type, file_id FROM source_file_metadata
+            INSERT INTO source_file_metadata(id, project_id, debug_id, file_type, file_id, last_used_at)
+            SELECT $1, project_id, $2, file_type, file_id, $6 FROM source_file_metadata
             WHERE project_id = $3 AND debug_id = $4 AND file_type = $5
-            ON CONFLICT(project_id, debug_id, file_type) DO UPDATE SET file_id = EXCLUDED.file_id
+            ON CONFLICT(project_id, debug_id, file_type)
+            DO UPDATE SET file_id = EXCLUDED.file_id, last_used_at = EXCLUDED.last_used_at
             "#,
         )
         .bind(Uuid::new_v4())
@@ -190,6 +191,7 @@ pub async fn alias_proguard_mapping(
         .bind(project_id)
         .bind(from)
         .bind(file_type)
+        .bind(chrono::Utc::now())
         .execute(&mut *tx)
         .await?;
     }

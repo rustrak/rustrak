@@ -575,6 +575,11 @@ export type ChunkUploadOptions = {
  */
 export type CleanupCounts = {
     cron_checkins: number;
+    /**
+     * Debug files (source maps, dSYMs, ProGuard mappings) unused past their
+     * window; only a retention cleanup removes them.
+     */
+    debug_files: number;
     events: number;
     issues_removed: number;
     logs: number;
@@ -619,6 +624,12 @@ export type CleanupRequest = {
      * as `include_uptime` does.
      */
     include_crons?: boolean | null;
+    /**
+     * Whether to delete source maps and debug files not uploaded or used
+     * within the window, as the scheduled cleanup does. Left out, they
+     * stay: only a caller that names them deletes them.
+     */
+    include_debug_files?: boolean;
     /**
      * Whether to purge error events (and the issues they empty). Defaults to
      * `true` so an older client that omits it keeps the "delete everything"
@@ -2767,6 +2778,10 @@ export type ProjectRetention = {
      * Left out by clients from before cron retention: kept forever.
      */
     crons_days: number | null;
+    /**
+     * Left out by clients from before debug file retention: kept forever.
+     */
+    debug_files_days: number | null;
     events_days: number | null;
     logs_days: number | null;
     /**
@@ -3172,6 +3187,11 @@ export type RetentionSettings = {
  */
 export type RetentionWindows = {
     crons_days: number | null;
+    /**
+     * Source maps, native debug files and ProGuard mappings, counted from
+     * their last upload or use: one still symbolicating events never goes.
+     */
+    debug_files_days: number | null;
     /**
      * Error events, and the issues they leave empty.
      */

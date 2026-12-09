@@ -1909,7 +1909,8 @@
       "metrics": "Metrici",
       "uptime": "Verificări de disponibilitate",
       "crons": "Check-in-uri cron",
-      "sourceMaps": "Source maps"
+      "sourceMaps": "Source maps",
+      "debugFiles": "Source maps și fișiere de depanare"
     },
     "overview": {
       "title": "Spațiu folosit",
@@ -2012,7 +2013,8 @@
       "cronCheckIns": "{count, plural, =1 {# check-in cron} other {# check-in-uri cron}}",
       "emptyIssues": "{count, plural, =1 {# issue gol} other {# issues goale}}",
       "sourceMaps": "{count, plural, =1 {# source map nefolosit} other {# source maps nefolosite}}",
-      "pluginRows": "{count, plural, =1 {# rând de plugin} few {# rânduri de pluginuri} other {# de rânduri de pluginuri}}"
+      "pluginRows": "{count, plural, =1 {# rând de plugin} few {# rânduri de pluginuri} other {# de rânduri de pluginuri}}",
+      "debugFiles": "{count, plural, =1 {# fișier de depanare nefolosit} other {# fișiere de depanare nefolosite}}"
     },
     "deleteAction": "Șterge date acum",
     "kindHint": {
@@ -2021,7 +2023,8 @@
       "logs": "Linii de log structurate",
       "metrics": "Contoare, gauge-uri și distribuții",
       "uptime": "Cereri către URL-urile monitorizate",
-      "crons": "Rulări raportate de joburile programate"
+      "crons": "Rulări raportate de joburile programate",
+      "debugFiles": "De la ultima încărcare sau utilizare: unul care încă simbolizează erori este păstrat"
     },
     "delete": {
       "title": "Șterge date acum",

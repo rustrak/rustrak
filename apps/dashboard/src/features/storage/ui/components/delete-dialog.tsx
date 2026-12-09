@@ -165,6 +165,8 @@ function Editor({
   const t = useTranslations('storage');
   const [kinds, setKinds] = useState<Kind[]>([...KINDS]);
   const [sourceMaps, setSourceMaps] = useState(true);
+  // Off until chosen: these are what symbolicates the next errors.
+  const [debugFiles, setDebugFiles] = useState(false);
   const [days, setDays] = useState(90);
   const [project, setProject] = useState(ALL);
   const { withHistory, unchecked, setUnchecked, plugins, failed } =
@@ -179,14 +181,18 @@ function Editor({
     include_metrics: kinds.includes('metrics'),
     include_uptime: kinds.includes('uptime'),
     include_crons: kinds.includes('crons'),
+    include_debug_files: debugFiles,
     plugins,
   };
 
   const nothingChosen =
-    kinds.length === 0 && plugins.length === 0 && !sourceMaps;
+    kinds.length === 0 && plugins.length === 0 && !sourceMaps && !debugFiles;
   const { state, maps, rows, parts, size, retry } = useDeletion(
     options,
-    { rows: kinds.length > 0 || plugins.length > 0, sourceMaps },
+    {
+      rows: kinds.length > 0 || plugins.length > 0 || debugFiles,
+      sourceMaps,
+    },
     projects,
   );
 
@@ -228,6 +234,13 @@ function Editor({
               disabled={isPending}
             />
           ))}
+          <Choice
+            checked={debugFiles}
+            onChange={setDebugFiles}
+            title={t('kind.debugFiles')}
+            hint={t('kindHint.debugFiles')}
+            disabled={isPending}
+          />
           <Choice
             checked={sourceMaps}
             onChange={setSourceMaps}
@@ -434,7 +447,8 @@ function whatGoes(
   const maps = unused?.files_removed ?? 0;
   const rows = known
     ? KINDS.reduce((sum, k) => sum + known[REMOVED_FIELD[k]], 0) +
-      known.plugin_rows
+      known.plugin_rows +
+      known.debug_files
     : 0;
   const parts = known ? removedParts({ ...known, source_maps: maps }, t) : [];
   const freed = unused?.bytes_freed ?? 0;
