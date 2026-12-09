@@ -1278,24 +1278,31 @@ impl PluginHost {
                     runtime.on_events(&call.loaded, events, BACKGROUND_BUDGET, settings)
                 })
             };
-            let mut outcome = call(events.clone()).await;
-            // A trap ends the whole call, so the events after the one that
-            // trapped never ran: give each its own call to find which.
-            if batch.len() > 1 && matches!(outcome, Ok(Some(Err(CallError::Trap(_))))) {
-                let mut results = Vec::with_capacity(events.len());
-                for event in events {
-                    results.push(match call(vec![event]).await {
-                        Ok(Some(Ok(mut one))) if one.len() == 1 => one.remove(0),
-                        Ok(Some(Ok(_))) => Err("no result for the event".into()),
-                        Ok(Some(Err(e))) => Err(e.to_string()),
-                        // Its plugin went while it waited: not an attempt.
-                        Ok(None) => continue 'batches,
-                        Err(e) => Err(e.to_string()),
-                    });
-                }
-                outcome = Ok(Some(Ok(results)));
-            }
+            let outcome = call(events.clone()).await;
             let results: Vec<Result<(), String>> = match outcome {
+                // A trap ends the whole call, so the events after the one
+                // that trapped never ran: give each its own call to find
+                // which. Within one call's budget, so a plugin that keeps
+                // trapping holds the others back no longer than a call; the
+                // events it leaves wait for the next round, not charged.
+                Ok(Some(Err(CallError::Trap(_)))) if batch.len() > 1 => {
+                    let split = std::time::Instant::now();
+                    let mut results = Vec::with_capacity(events.len());
+                    for event in events {
+                        if split.elapsed() >= BACKGROUND_BUDGET {
+                            break;
+                        }
+                        results.push(match call(vec![event]).await {
+                            Ok(Some(Ok(mut one))) if one.len() == 1 => one.remove(0),
+                            Ok(Some(Ok(_))) => Err("no result for the event".into()),
+                            Ok(Some(Err(e))) => Err(e.to_string()),
+                            // Its plugin went while it waited: not an attempt.
+                            Ok(None) => continue 'batches,
+                            Err(e) => Err(e.to_string()),
+                        });
+                    }
+                    results
+                }
                 // Its plugin went while it waited: not an attempt.
                 Ok(None) => continue,
                 Ok(Some(Ok(results))) if results.len() == batch.len() => results,
@@ -1306,6 +1313,8 @@ impl PluginHost {
                 Ok(Some(Err(e))) => vec![Err(e.to_string()); batch.len()],
                 Err(e) => vec![Err(e.to_string()); batch.len()],
             };
+            // Shorter only when the calls one by one ran out of time: the
+            // rest are untouched.
             for (d, result) in batch.iter().zip(results) {
                 let attempts = d.8 + 1;
                 let (run_at, done_at) = match result {

@@ -62,7 +62,7 @@ no event "issue.deleted": one of issue.created, issue.unresolved, release.create
 | `release.created` | A release appears, created through the API or by the first event that names it | `ReleaseEvent` |
 | `monitor.failed` | A cron check-in reports an error, runs past its time or never arrives, once the monitor counts as failing. `reason` is `error`, `timeout` or `missed` | `MonitorEvent` |
 
-A monitor counts as failing after as many failures in a row as its failure threshold, 1 unless you set another, and stays failing until a check-in succeeds. Every failure from then on is a `monitor.failed`; the ones before the threshold are not. A muted monitor sends none.
+A monitor counts as failing after as many failures in a row as its failure threshold, 1 unless you set another, and stays failing until as many check-ins in a row succeed as its recovery threshold, also 1 unless you set another. Every failure from then on is a `monitor.failed`; the ones before the threshold are not. A muted monitor sends none.
 
 Each of those failures is also an event in the monitor's issue. The first one opens the issue, an `issue.created`. One after the issue was resolved reopens it, an `issue.unresolved`. The rest only add to it, so a plugin that takes `monitor.failed` and `issue.created` gets both only for the failure that opened the issue.
 
@@ -200,7 +200,7 @@ A handler that returns an `Error`, panics or runs out of time gets the event aga
 [chat] event issue.created:1:9a1b2c3d4e5f60718293a4b5c6d7e8f9 dropped after 3 attempts: the chat answered 503
 ```
 
-A failed event does not hold the others back. The other events of the same call are delivered as usual. A panic ends the whole call, so Rustrak then calls each of its events on its own, and only the one that panicked loses an attempt.
+A failed event does not hold the others back. The other events of the same call are delivered as usual. A panic ends the whole call, so Rustrak then calls each of its events on its own, and only the one that panicked loses an attempt. Those calls share one call's 30 seconds; the events they do not reach wait for the next round without losing an attempt.
 
 Events arrive in no guaranteed order: a retried one comes after newer ones. Do not rely on the order.
 
