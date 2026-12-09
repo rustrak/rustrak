@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.9
+
+### Patch Changes
+
+- [`8bba74f`](https://github.com/rustrak/rustrak/commit/8bba74ff3aef848b188ecedb6d8a05a2be0e5714) Thanks [@AbianS](https://github.com/AbianS)! - Updates to SSO, team, MCP, client, debug files (ELF) and language docs, plus a new plugin events page.
+- Updated dependencies []:
+  - @rustrak/ui@0.38.2
+
 ## 0.19.8
 
 ### Patch Changes
