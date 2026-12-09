@@ -1271,14 +1271,14 @@ impl PluginHost {
                 .collect();
             handed += events.len();
             let runtime = self.runtime()?;
-            let call = |events: Vec<WitEvent>| {
+            let call = |events: Vec<WitEvent>, budget: Duration| {
                 let (runtime, call) = (runtime.clone(), plugin.clone());
                 let settings = settings_source(plugin.clone());
                 background(plugin.clone(), move || {
-                    runtime.on_events(&call.loaded, events, BACKGROUND_BUDGET, settings)
+                    runtime.on_events(&call.loaded, events, budget, settings)
                 })
             };
-            let outcome = call(events.clone()).await;
+            let outcome = call(events.clone(), BACKGROUND_BUDGET).await;
             let results: Vec<Result<(), String>> = match outcome {
                 // A trap ends the whole call, so the events after the one
                 // that trapped never ran: give each its own call to find
@@ -1289,11 +1289,14 @@ impl PluginHost {
                     let split = std::time::Instant::now();
                     let mut results = Vec::with_capacity(events.len());
                     for event in events {
-                        if split.elapsed() >= BACKGROUND_BUDGET {
+                        let left = BACKGROUND_BUDGET.saturating_sub(split.elapsed());
+                        if left.is_zero() {
                             break;
                         }
-                        results.push(match call(vec![event]).await {
+                        results.push(match call(vec![event], left).await {
                             Ok(Some(Ok(mut one))) if one.len() == 1 => one.remove(0),
+                            // Out of what was left, not of its own budget.
+                            Ok(Some(Err(CallError::Timeout))) => break,
                             Ok(Some(Ok(_))) => Err("no result for the event".into()),
                             Ok(Some(Err(e))) => Err(e.to_string()),
                             // Its plugin went while it waited: not an attempt.
