@@ -149,9 +149,10 @@ there, Rustrak keeps the dSYM, which has line information.
 
 ## Linux and Android NDK (ELF)
 
-Build your binary with a GNU Build ID (e.g. `-Wl,--build-id=sha1` or Rust's
-default linker build ID) and debug info, then upload the unstripped binary or
-split `.debug` file with `sentry-cli`:
+Build your binary with debug info and a GNU Build ID. Most Linux toolchains add
+the Build ID by default; otherwise link with `-Wl,--build-id=sha1`
+(`readelf -n my-app` shows it). Then upload the unstripped binary or its split
+`.debug` file with `sentry-cli`:
 
 ```bash
 export SENTRY_URL=https://rustrak.example.com/
@@ -162,9 +163,8 @@ sentry-cli debug-files upload --include-sources path/to/my-app.debug
 ```
 
 As with Mach-O, uploading a symtab-only executable alongside a split `.debug`
-file does not overwrite the DWARF SymCache. For Rust release builds, prefer
-`debug = "limited"` (`debug = 1`) or `debug = "full"` (`debug = true`) over
-`line-tables-only` so `noreturn` panic frames retain full file and line info.
+file does not overwrite the DWARF SymCache. For Rust release builds, set
+`debug = 1` (or `true`) under `[profile.release]` in `Cargo.toml`.
 
 ## Kotlin Multiplatform
 
