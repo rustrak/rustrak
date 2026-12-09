@@ -112,6 +112,20 @@ async fn a_host_that_is_not_this_server_is_not_trusted() {
         .insert_header(("Sec-Fetch-Site", "same-origin"))
         .to_request();
     assert_eq!(test::call_service(&app, req).await.status(), 401);
+
+    // A same-origin fetch sets any header with no preflight, so a forwarded
+    // host must not stand in for the one the browser sent.
+    for (name, value) in [
+        ("X-Forwarded-Host", "localhost:8080"),
+        ("Forwarded", "host=localhost:8080"),
+    ] {
+        let req = me(LOOPBACK)
+            .insert_header(("Host", "evil.example:8080"))
+            .insert_header((name, value))
+            .insert_header(("Sec-Fetch-Site", "same-origin"))
+            .to_request();
+        assert_eq!(test::call_service(&app, req).await.status(), 401, "{name}");
+    }
 }
 
 #[actix_web::test]
@@ -133,4 +147,27 @@ fn a_malformed_network_is_rejected() {
         );
     }
     assert!("::1".parse::<rustrak::auth::TrustedNetwork>().is_ok());
+}
+
+/// A configured IPv4-mapped address is the IPv4 address, prefix and all.
+#[::core::prelude::v1::test]
+fn a_mapped_network_trusts_only_its_ipv4_addresses() {
+    let net = |s: &str| s.parse::<rustrak::auth::TrustedNetwork>().unwrap();
+    let ip = |s: &str| s.parse::<std::net::IpAddr>().unwrap();
+
+    let one = net("::ffff:127.0.0.1");
+    assert!(one.contains(ip("127.0.0.1")));
+    assert!(one.contains(ip("::ffff:127.0.0.1")));
+    assert!(!one.contains(ip("203.0.113.25")));
+    assert!(!one.contains(ip("127.0.0.2")));
+
+    let range = net("::ffff:10.0.0.0/104");
+    assert!(range.contains(ip("10.9.9.9")));
+    assert!(!range.contains(ip("11.0.0.1")));
+
+    assert!(
+        "::ffff:0.0.0.0/95"
+            .parse::<rustrak::auth::TrustedNetwork>()
+            .is_err()
+    );
 }

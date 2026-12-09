@@ -36,12 +36,19 @@ impl FromStr for TrustedNetwork {
             Some((addr, prefix)) => (addr, Some(prefix.parse::<u8>().map_err(|_| bad())?)),
             None => (s.trim(), None),
         };
-        let addr: IpAddr = addr.parse().map_err(|_| bad())?;
-        let max = if addr.is_ipv4() { 32 } else { 128 };
+        let parsed: IpAddr = addr.parse().map_err(|_| bad())?;
+        let max = if parsed.is_ipv4() { 32 } else { 128 };
         let prefix = prefix.unwrap_or(max);
         if prefix > max {
             return Err(bad());
         }
+        // `::ffff:a.b.c.d/n` is the IPv4 network `a.b.c.d/(n - 96)`, the
+        // form `contains` compares in.
+        let addr = parsed.to_canonical();
+        let prefix = match (parsed, addr) {
+            (IpAddr::V6(_), IpAddr::V4(_)) => prefix.checked_sub(96).ok_or_else(bad)?,
+            _ => prefix,
+        };
         Ok(Self { addr, prefix })
     }
 }
@@ -99,7 +106,15 @@ fn own_host(req: &HttpRequest, config: &Config) -> bool {
         };
         url::Url::parse(&url).ok()?.host().map(|h| h.to_owned())
     };
-    match host_of(req.connection_info().host()) {
+    // The `Host` the client sent (the URI's authority under HTTP/2), never
+    // `connection_info().host()`, which prefers `Forwarded` and
+    // `X-Forwarded-Host`: a rebound page sets those on a same-origin fetch.
+    let raw = req
+        .headers()
+        .get(actix_web::http::header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .or_else(|| req.uri().authority().map(|a| a.as_str()));
+    match raw.and_then(host_of) {
         Some(url::Host::Ipv4(_) | url::Host::Ipv6(_)) => true,
         Some(url::Host::Domain(name)) => {
             name.eq_ignore_ascii_case("localhost")
