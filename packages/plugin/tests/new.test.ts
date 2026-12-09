@@ -18,7 +18,7 @@ describe('scaffold', () => {
   });
 
   it('runs on the first Rustrak with scheduled tasks and jobs', () => {
-    expect(read('rustrak.config.ts')).toContain(`rustrak: '>=0.37.0'`);
+    expect(read('rustrak.config.ts')).toContain(`rustrak: '>=0.38.2'`);
   });
 });
 

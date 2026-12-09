@@ -1233,7 +1233,18 @@ impl PluginHost {
         let started = std::time::Instant::now();
         let at = || now + chrono::Duration::from_std(started.elapsed()).unwrap_or_default();
         let mut handed = 0;
+        // Each plugin's first project, then each one's second...: a plugin
+        // with events in many projects waits its turn like the others.
+        let mut batches: Vec<(usize, &[Due])> = Vec::new();
         for batch in due.chunk_by(|a, b| a.1 == b.1 && a.5 == b.5) {
+            let turn = match batches.last() {
+                Some((turn, last)) if last[0].1 == batch[0].1 => turn + 1,
+                _ => 0,
+            };
+            batches.push((turn, batch));
+        }
+        batches.sort_by_key(|(turn, _)| *turn);
+        'batches: for (_, batch) in batches {
             let plugin_id = &batch[0].1;
             let ids: Vec<i64> = batch.iter().map(|d| d.0).collect();
             let Some(plugin) = self.get(plugin_id) else {
@@ -1260,12 +1271,30 @@ impl PluginHost {
                 .collect();
             handed += events.len();
             let runtime = self.runtime()?;
-            let call = plugin.clone();
-            let settings = settings_source(plugin.clone());
-            let outcome = background(plugin.clone(), move || {
-                runtime.on_events(&call.loaded, events, BACKGROUND_BUDGET, settings)
-            })
-            .await;
+            let call = |events: Vec<WitEvent>| {
+                let (runtime, call) = (runtime.clone(), plugin.clone());
+                let settings = settings_source(plugin.clone());
+                background(plugin.clone(), move || {
+                    runtime.on_events(&call.loaded, events, BACKGROUND_BUDGET, settings)
+                })
+            };
+            let mut outcome = call(events.clone()).await;
+            // A trap ends the whole call, so the events after the one that
+            // trapped never ran: give each its own call to find which.
+            if batch.len() > 1 && matches!(outcome, Ok(Some(Err(CallError::Trap(_))))) {
+                let mut results = Vec::with_capacity(events.len());
+                for event in events {
+                    results.push(match call(vec![event]).await {
+                        Ok(Some(Ok(mut one))) if one.len() == 1 => one.remove(0),
+                        Ok(Some(Ok(_))) => Err("no result for the event".into()),
+                        Ok(Some(Err(e))) => Err(e.to_string()),
+                        // Its plugin went while it waited: not an attempt.
+                        Ok(None) => continue 'batches,
+                        Err(e) => Err(e.to_string()),
+                    });
+                }
+                outcome = Ok(Some(Ok(results)));
+            }
             let results: Vec<Result<(), String>> = match outcome {
                 // Its plugin went while it waited: not an attempt.
                 Ok(None) => continue,
@@ -1571,6 +1600,11 @@ fn prepare(
         let loaded = runtime
             .load(&id, &package.wasm, &version_dir, db.clone())
             .map_err(|e| AppError::Validation(format!("plugin {id} does not load: {e:#}")))?;
+        if !manifest.events.is_empty() && !loaded.takes_events {
+            return Err(AppError::Validation(format!(
+                "plugin {id} handles events but does not export on-events"
+            )));
+        }
 
         if let Some(db) = &db {
             db.migrate(&package.migrations)

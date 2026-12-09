@@ -162,6 +162,7 @@ impl PluginEvents {
                  SELECT $1, $2, $3, $4, $5, $6, $7, $8 \
                  WHERE (SELECT count(*) FROM plugin_deliveries \
                         WHERE plugin_id = $1 AND done_at IS NULL) < $9 \
+                 AND EXISTS (SELECT 1 FROM plugins WHERE id = $1 AND state = 'enabled') \
                  ON CONFLICT (plugin_id, event_id) DO NOTHING",
             )
             .bind(&*plugin)
@@ -176,9 +177,11 @@ impl PluginEvents {
             .execute(&mut *conn)
             .await?;
             if queued.rows_affected() == 0 {
+                // Queued before, or uninstalled since the index was read.
                 let known: bool = sqlx::query_scalar(
                     "SELECT EXISTS (SELECT 1 FROM plugin_deliveries \
-                     WHERE plugin_id = $1 AND event_id = $2)",
+                     WHERE plugin_id = $1 AND event_id = $2) \
+                     OR NOT EXISTS (SELECT 1 FROM plugins WHERE id = $1 AND state = 'enabled')",
                 )
                 .bind(&*plugin)
                 .bind(&id)
@@ -208,7 +211,8 @@ impl PluginEvents {
         });
         let event_id = event.id.simple().to_string();
         Event {
-            id: format!("{kind}:{event_id}"),
+            // An event id is unique within its project only.
+            id: format!("{kind}:{}:{event_id}", issue.project_id),
             occurred_at: issue.last_seen,
             data: serde_json::to_value(IssueData {
                 issue: IssueFields {
@@ -270,7 +274,11 @@ impl PluginEvents {
             FailureReason::Error => "error",
         };
         Event {
-            id: format!("{MONITOR_FAILED}:{}:{reason}", failure.check_in_id),
+            // A check-in id is unique within its monitor only.
+            id: format!(
+                "{MONITOR_FAILED}:{}:{}:{reason}",
+                failure.monitor_environment_id, failure.check_in_id
+            ),
             occurred_at: failure.occurred_at,
             data: serde_json::json!({
                 "monitor": { "slug": failure.monitor_slug, "name": failure.monitor_name },

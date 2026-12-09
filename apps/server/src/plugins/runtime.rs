@@ -63,6 +63,8 @@ pub struct Loaded {
     db: Option<Arc<PluginDb>>,
     jobs: Option<JobSink>,
     fetch: Option<FetchSource>,
+    /// Whether it exports `on-events`, the 0.1.2 world's.
+    pub takes_events: bool,
 }
 
 impl Loaded {
@@ -221,8 +223,10 @@ impl Runtime {
                 unsafe { Component::deserialize(&self.engine, &code) }?
             }
         };
+        let takes_events = component.get_export_index(None, "on-events").is_some();
         let pre = PluginPre::new(self.linker.instantiate_pre(&component)?)?;
         Ok(Loaded {
+            takes_events,
             pre,
             id: id.into(),
             db,

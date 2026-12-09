@@ -143,7 +143,7 @@ async fn a_new_issue_reaches_a_subscribed_plugin_once() {
     let received = f.of_kind("issue.created").await;
     assert_eq!(received.len(), 1, "{received:?}");
     let got = &received[0];
-    assert_eq!(got["id"], format!("issue.created:{event_id}"));
+    assert_eq!(got["id"], format!("issue.created:{}:{event_id}", f.project));
     assert_eq!(got["kind"], "issue.created");
     assert_eq!(got["project_id"], f.project);
     assert_eq!(got["deliveries"], 1);
@@ -287,7 +287,10 @@ async fn an_event_whose_digest_stopped_after_its_commit_is_queued_by_the_replay(
     assert_eq!(f.deliver().await, 1);
     let received = f.received().await;
     assert_eq!(received.len(), 1);
-    assert_eq!(received[0]["id"], format!("issue.created:{event_id}"));
+    assert_eq!(
+        received[0]["id"],
+        format!("issue.created:{}:{event_id}", f.project)
+    );
 }
 
 #[actix_web::test]
@@ -337,7 +340,10 @@ async fn a_regression_is_issue_unresolved() {
 
     let unresolved = f.of_kind("issue.unresolved").await;
     assert_eq!(unresolved.len(), 1, "{:?}", f.received().await);
-    assert_eq!(unresolved[0]["id"], format!("issue.unresolved:{again}"));
+    assert_eq!(
+        unresolved[0]["id"],
+        format!("issue.unresolved:{}:{again}", f.project)
+    );
     let data = data(&unresolved[0]);
     assert_eq!(data["issue"]["status"], "unresolved");
     assert_eq!(data["issue"]["substatus"], "regressed");
@@ -369,13 +375,10 @@ async fn a_failed_check_in_is_monitor_failed() {
     let data = data(&failures[0]);
     assert_eq!(data["reason"], "error");
     assert_eq!(data["monitor"]["slug"], "nightly");
-    assert_eq!(
-        failures[0]["id"],
-        format!(
-            "monitor.failed:{}:error",
-            data["check_in_id"].as_str().unwrap()
-        )
-    );
+    let id = failures[0]["id"].as_str().unwrap();
+    let check_in = data["check_in_id"].as_str().unwrap();
+    assert!(id.starts_with("monitor.failed:"), "{id}");
+    assert!(id.ends_with(&format!(":{check_in}:error")), "{id}");
 }
 
 #[actix_web::test]
@@ -414,6 +417,23 @@ async fn a_failing_event_does_not_hold_back_the_others_of_its_batch() {
     assert_eq!(releases.len(), 1);
     assert_eq!(data(&releases[0])["release"]["version"], "1.0.0");
     assert_eq!(f.pending().await, 1);
+}
+
+/// A handler that traps ends its whole call: the events after it in the
+/// batch never ran, so they are not charged for it.
+#[actix_web::test]
+async fn a_trapping_event_does_not_use_up_the_others_of_its_batch() {
+    let f = fixture().await;
+    f.create_release("trap-1").await;
+    f.create_release("1.0.0").await;
+    let mut now = Utc::now();
+    for _ in 0..3 {
+        f.deliver_at(now).await;
+        now += chrono::Duration::hours(1);
+    }
+    let releases = f.of_kind("release.created").await;
+    assert_eq!(releases.len(), 1, "{:?}", f.received().await);
+    assert_eq!(data(&releases[0])["release"]["version"], "1.0.0");
 }
 
 #[actix_web::test]
@@ -595,4 +615,62 @@ async fn a_release_first_named_by_an_event_is_release_created_once() {
     let releases = f.of_kind("release.created").await;
     assert_eq!(releases.len(), 1);
     assert_eq!(data(&releases[0])["release"]["version"], "2.0.0");
+}
+
+/// An event id is unique within a project only: the same one sent to two
+/// projects (a forward DSN does that) is two events.
+#[actix_web::test]
+async fn the_same_event_id_in_two_projects_is_two_events() {
+    let f = fixture().await;
+    let (other, _) = common::create_ingest_project(&f.db.pool, "api").await;
+    f.state
+        .plugins
+        .set_projects(&f.db.pool, "hello", false, Some(&[f.project, other]))
+        .await
+        .unwrap();
+    let event_id = new_id();
+    f.digest(f.project, &event_id, "cannot read cart").await;
+    f.digest(other, &event_id, "cannot read cart").await;
+    assert_eq!(f.rows().await, 2);
+}
+
+/// A check-in id is unique within a monitor only.
+#[test]
+fn failures_of_two_monitors_with_one_check_in_id_are_two_events() {
+    use rustrak::models::monitor::{FailureReason, MonitorFailure};
+    let failure = |env: uuid::Uuid| MonitorFailure {
+        project_id: 1,
+        monitor_slug: "nightly".into(),
+        monitor_name: "Nightly".into(),
+        environment: "production".into(),
+        monitor_environment_id: env,
+        check_in_id: uuid::Uuid::nil(),
+        reason: FailureReason::Error,
+        occurred_at: Utc::now(),
+    };
+    let events = rustrak::plugins::events::PluginEvents::default();
+    let a = events.monitor_failed(&failure(uuid::Uuid::new_v4())).id;
+    let b = events.monitor_failed(&failure(uuid::Uuid::new_v4())).id;
+    assert_ne!(a, b);
+}
+
+/// An uninstall that lands between the index lookup and the insert: the
+/// event is not queued for the plugin that went, and the change behind it
+/// still commits.
+#[actix_web::test]
+async fn an_event_published_as_its_plugin_is_uninstalled_queues_nothing_for_it() {
+    let f = fixture().await;
+    sqlx::query("UPDATE plugins SET state = 'uninstalled' WHERE id = 'hello'")
+        .execute(&f.db.pool)
+        .await
+        .unwrap();
+    f.digest(f.project, &new_id(), "after uninstall").await;
+    assert_eq!(f.rows().await, 0);
+
+    sqlx::query("DELETE FROM plugins WHERE id = 'hello'")
+        .execute(&f.db.pool)
+        .await
+        .unwrap();
+    f.digest(f.project, &new_id(), "after purge").await;
+    assert_eq!(f.rows().await, 0);
 }

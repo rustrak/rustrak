@@ -13,7 +13,7 @@ import type { PluginConfig } from './config.ts';
 import { generate } from './generate.ts';
 
 /** The first Rustrak release with this world (scheduled tasks and jobs). */
-const MIN_RUSTRAK = '>=0.37.0';
+const MIN_RUSTRAK = '>=0.38.2';
 /** `@rustrak/plugin`, `@rustrak/ui` and the `rustrak-plugin` crate share the Rustrak release's number. */
 export const RELEASE: string = createRequire(import.meta.url)(
   '../package.json',

@@ -168,7 +168,7 @@ world plugin-with-events {
 
   use events.{event};
 
-  /// Takes `events`, in the order they happened, and answers one result
+  /// Takes `events`, in no guaranteed order, and answers one result
   /// per event, in the same order. An error has that event delivered again
   /// later; the others are done.
   export on-events: func(events: list<event>) -> list<result<_, string>>;

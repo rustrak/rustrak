@@ -314,7 +314,11 @@ pub async fn assert_plugin_events_survive(failpoint: &str) {
         )
         .unwrap();
     assert_eq!(received, issues, "the plugin received each new issue");
-    assert_eq!(deliveries, issues, "the plugin received one twice");
+    // At least once: a delivery the crash cut short runs again.
+    assert!(
+        deliveries >= issues,
+        "{deliveries} deliveries for {issues} issues"
+    );
 }
 
 /// `hello`, installed and active in every project, as the server finds it
@@ -428,6 +432,9 @@ async fn crash_cycle(
     wait_healthy(&mut server, &client, dir).await;
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
+        // The spool first: an event is queued for its plugins before its
+        // file goes, so a count read after it sees that delivery.
+        let drained = pending_files(dir) == 0;
         let stored: HashSet<_> = stored_event_ids(dir).await.into_iter().collect();
         let delivering = plugin
             && count(
@@ -436,7 +443,7 @@ async fn crash_cycle(
             )
             .await
                 > 0;
-        if acked.is_subset(&stored) && pending_files(dir) == 0 && !delivering {
+        if drained && acked.is_subset(&stored) && !delivering {
             break;
         }
         assert!(
