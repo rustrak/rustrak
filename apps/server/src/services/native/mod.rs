@@ -1,5 +1,5 @@
-//! Native (Apple) symbolication: what Sentry hands to Symbolicator for a
-//! `cocoa`/`native` event, done in process.
+//! Native (Mach-O and ELF) symbolication: what Sentry hands to Symbolicator
+//! for a `cocoa`/`native` event, done in process.
 //!
 //! The event-level glue (which frames go in, how results merge back,
 //! `raw_stacktrace`, image statuses and errors) follows Sentry's
@@ -11,10 +11,11 @@
 mod function_name;
 
 use std::collections::{HashMap, HashSet};
+use std::str::FromStr;
 use std::sync::LazyLock;
 
 use serde_json::{Map, Value, json};
-use symbolic_common::{InstructionInfo, Language, Name};
+use symbolic_common::{DebugId, InstructionInfo, Language, Name};
 use symbolic_debuginfo::{Archive, FileFormat};
 use symbolic_demangle::{Demangle, DemangleOptions};
 use symbolic_symcache::{SymCache, SymCacheConverter};
@@ -40,6 +41,8 @@ const NATIVE_IMAGE_TYPES: &[&str] = &[
 
 /// `source_file_metadata.file_type` of an uploaded Mach-O debug file, as uploaded.
 pub const MACHO_FILE_TYPE: &str = "macho";
+/// `source_file_metadata.file_type` of an uploaded ELF debug file, as uploaded.
+pub const ELF_FILE_TYPE: &str = "elf";
 /// `source_file_metadata.file_type` of the SymCache built from it at upload,
 /// which is what events are symbolicated with.
 pub const SYMCACHE_FILE_TYPE: &str = "symcache";
@@ -55,21 +58,37 @@ pub struct NativeFiles<'a> {
     pub source_bundles: Vec<(String, &'a [u8])>,
 }
 
-/// Whether `data` is a Mach-O file (thin or fat) this module symbolicates with.
-pub fn is_macho(data: &[u8]) -> bool {
-    Archive::peek(data) == FileFormat::MachO
+/// The `source_file_metadata.file_type` for `data` when it is a native debug
+/// file format this module symbolicates with (Mach-O thin/fat or ELF).
+pub fn native_file_type(data: &[u8]) -> Option<&'static str> {
+    match Archive::peek(data) {
+        FileFormat::MachO => Some(MACHO_FILE_TYPE),
+        FileFormat::Elf => Some(ELF_FILE_TYPE),
+        _ => None,
+    }
+}
+
+/// Parses a debug ID (a plain UUID or a `DebugId` with an age/appendix, such
+/// as `<uuid>-0` from ELF/PDB uploads) into its storage UUID, rejecting nil IDs.
+pub fn parse_debug_id_uuid(id: &str) -> Option<Uuid> {
+    let uuid = DebugId::from_str(id.trim()).ok()?.uuid();
+    (!uuid.is_nil()).then_some(uuid)
 }
 
 /// One SymCache per object in a debug file (a fat Mach-O holds one per
-/// architecture), keyed by the object's debug ID, with whether the object has
-/// debug info (DWARF) and not only a symbol table. Refuses a file with no
-/// object that has symbols.
+/// architecture; an ELF holds one), keyed by the object's debug ID, with
+/// whether the object has debug info (DWARF) and not only a symbol table.
+/// Refuses a file with no object that has symbols and a non-nil debug ID.
 pub fn build_symcaches(data: &[u8]) -> Result<Vec<(Uuid, bool, Vec<u8>)>, String> {
     let archive = Archive::parse(data).map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     for object in archive.objects() {
         let object = object.map_err(|e| e.to_string())?;
         if !object.has_debug_info() && !object.has_symbols() {
+            continue;
+        }
+        let debug_uuid = object.debug_id().uuid();
+        if debug_uuid.is_nil() {
             continue;
         }
         let mut converter = SymCacheConverter::new();
@@ -80,7 +99,7 @@ pub fn build_symcaches(data: &[u8]) -> Result<Vec<(Uuid, bool, Vec<u8>)>, String
         converter
             .serialize(&mut std::io::Cursor::new(&mut cache))
             .map_err(|e| e.to_string())?;
-        out.push((object.debug_id().uuid(), object.has_debug_info(), cache));
+        out.push((debug_uuid, object.has_debug_info(), cache));
     }
     if out.is_empty() {
         return Err("no object with debug information or symbols".into());
