@@ -3,6 +3,7 @@ import {
   orderFramesForDisplay,
 } from '@/features/event/lib/format-stack-trace';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { AnsiText } from '@/shared/ui/components/ansi-text';
 import { type FrameSourceUrl, StackFrameItem } from './stack-frame-item';
 
 interface StackTraceProps {
@@ -45,7 +46,7 @@ export function StackTrace({
                 {exc.type}
               </h3>
               <p className="font-mono text-mono text-fg-secondary">
-                {exc.value}
+                {exc.value ? <AnsiText text={exc.value} /> : null}
               </p>
             </div>
 

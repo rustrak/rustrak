@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ansiSpans } from './ansi';
+import { ansiCss, ansiSpans, stripAnsi } from './ansi';
 
 /** The tokens a run was coloured with, or undefined when it was left alone. */
 const colors = (input: string) => ansiSpans(input).map((s) => s.style.color);
@@ -135,5 +135,29 @@ describe('ansiSpans', () => {
 
   it('keeps a malformed 24-bit value out of the style', () => {
     expect(colors('\u001b[38;2;300;0;0mx')).toEqual([undefined]);
+  });
+});
+
+describe('ansiCss', () => {
+  it('blends a literal colour into the text colour so it reads in both themes', () => {
+    expect(ansiCss({ color: 'rgb(255, 255, 255)' })?.color).toBe(
+      'color-mix(in srgb, rgb(255, 255, 255) 50%, currentColor)',
+    );
+  });
+
+  it('keeps a theme token as it is', () => {
+    expect(ansiCss({ color: 'var(--sev-error-fg)' })?.color).toBe(
+      'var(--sev-error-fg)',
+    );
+  });
+});
+
+describe('stripAnsi', () => {
+  it('leaves only what the reader sees', () => {
+    expect(stripAnsi('\u001b[31mTypeError\u001b[0m: boom')).toBe(
+      'TypeError: boom',
+    );
+    expect(stripAnsi('\u001b[0m')).toBe('');
+    expect(stripAnsi('plain')).toBe('plain');
   });
 });

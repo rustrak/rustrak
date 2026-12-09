@@ -3,6 +3,8 @@ import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { issueQueries } from '@/features/issue/api/queries';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { stripAnsi } from '@/shared/lib/ansi';
+import { AnsiText } from '@/shared/ui/components/ansi-text';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
 
@@ -26,8 +28,10 @@ function EmptyEventsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <title>{t('event.meta.noEvents', { issue: issue.title })}</title>
-      <PageHeader title={issue.title} />
+      <title>
+        {t('event.meta.noEvents', { issue: stripAnsi(issue.title) })}
+      </title>
+      <PageHeader title={<AnsiText text={issue.title} />} />
       <EmptyState
         title={t('event.noEventsYet')}
         description={t('event.noEventsDescription')}

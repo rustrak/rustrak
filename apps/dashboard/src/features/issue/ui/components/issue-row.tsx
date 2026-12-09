@@ -4,6 +4,7 @@ import { useFormatter } from 'use-intl';
 import { levelMark } from '@/shared/config/levels';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { AnsiText } from '@/shared/ui/components/ansi-text';
 import { Link } from '@/shared/ui/components/link';
 
 /** One issue in a panel's short list, linked to its page. */
@@ -32,7 +33,7 @@ export function IssueRow({
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-value font-medium text-fg">
-            {issue.title}
+            <AnsiText text={issue.title} />
           </span>
           <span className="truncate text-hint text-fg-subtle">
             <span className="font-mono">{issue.short_id}</span>

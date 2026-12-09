@@ -20,6 +20,7 @@ import { STATUS_TONE } from '@/features/issue/model/status';
 import { levelMark, levelTone } from '@/shared/config/levels';
 import { useNow } from '@/shared/i18n/use-now';
 import type { useTranslations } from '@/shared/i18n/use-translations';
+import { AnsiText } from '@/shared/ui/components/ansi-text';
 import { Link } from '@/shared/ui/components/link';
 import { ProjectLogo } from '@/shared/ui/components/projects-picker';
 import { RelativeTime } from '@/shared/ui/components/relative-time';
@@ -346,7 +347,7 @@ function IssueCell({
               issue.has_seen === false ? 'text-fg' : 'text-fg-secondary',
             )}
           >
-            {issue.title}
+            <AnsiText text={issue.title} />
           </Link>
           {badge ? (
             <Tag

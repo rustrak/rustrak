@@ -75,7 +75,12 @@ export function ansiCss(style: AnsiStyle): AnsiCss | undefined {
   }
 
   return {
-    color: style.color,
+    // A token already reads in both themes. A literal colour was picked for a
+    // dark terminal, so it is blended halfway into the text colour, as Sentry
+    // does: white stays legible on the light theme.
+    color: style.color?.startsWith('rgb(')
+      ? `color-mix(in srgb, ${style.color} 50%, currentColor)`
+      : style.color,
     fontWeight: style.bold ? 600 : undefined,
     opacity: style.dim ? 0.7 : undefined,
     fontStyle: style.italic ? 'italic' : undefined,
@@ -352,4 +357,13 @@ export function ansiSpans(input: string): AnsiSpan[] {
   flush();
 
   return spans;
+}
+
+/** `input` as the reader sees it: every escape gone. For text, titles, copies. */
+export function stripAnsi(input: string): string {
+  return input.includes(ESC)
+    ? ansiSpans(input)
+        .map((span) => span.text)
+        .join('')
+    : input;
 }

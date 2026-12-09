@@ -1,3 +1,4 @@
+import { stripAnsi } from '@/shared/lib/ansi';
 export interface StackFrame {
   filename?: string;
   function?: string;
@@ -198,7 +199,9 @@ export function formatStackTraceAsText(
   const exceptions = exception?.values ?? [];
   return exceptions
     .map((exc) => {
-      const header = [exc.type, exc.value].filter(Boolean).join(': ');
+      const header = stripAnsi(
+        [exc.type, exc.value].filter(Boolean).join(': '),
+      );
       const frames = orderFramesForDisplay(
         exc.stacktrace?.frames ?? [],
         platform,

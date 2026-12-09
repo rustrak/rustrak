@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type ExceptionValue,
+  formatStackTraceAsText,
   matchExceptionForThread,
 } from './format-stack-trace';
 
@@ -63,5 +64,14 @@ describe('matchExceptionForThread', () => {
     expect(
       matchExceptionForThread(exception, { id: 3, stacktrace: threadFrames }),
     ).toBeUndefined();
+  });
+});
+
+describe('formatStackTraceAsText', () => {
+  it('copies the message as it reads, without its ANSI colours', () => {
+    const text = formatStackTraceAsText({
+      values: [{ type: 'Error', value: '\u001b[31mboom\u001b[0m' }],
+    });
+    expect(text.split('\n')[0]).toBe('Error: boom');
   });
 });
