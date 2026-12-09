@@ -13,6 +13,7 @@ import type { GroupedBreadcrumb } from '@/features/event/lib/breadcrumbs';
 import { levelText } from '@/shared/config/levels';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
+import { AnsiText } from '@/shared/ui/components/ansi-text';
 
 /** Pick a timeline icon from the crumb category/type. */
 function crumbIcon(crumb: {
@@ -66,7 +67,7 @@ export function BreadcrumbTimeline({
                 the whole point of the crumb, and a row without data has no
                 expanded state to show the rest in. */}
             <span className="min-w-0 flex-1 break-words text-value text-fg-secondary">
-              {crumb.message ?? ''}
+              {crumb.message ? <AnsiText text={crumb.message} /> : ''}
             </span>
             {crumb.timestamp ? (
               <time className="shrink-0 font-mono text-mono-sm text-fg-ghost tabular-nums">

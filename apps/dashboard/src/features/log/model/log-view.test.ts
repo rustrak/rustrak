@@ -3,6 +3,7 @@ import {
   attributeQuery,
   attributeVariants,
   matchParts,
+  messageParts,
   volumeBars,
 } from './log-view';
 
@@ -141,5 +142,80 @@ describe('attributeQuery', () => {
 
   it('is empty with nothing asked', () => {
     expect(attributeQuery([], '', variants)).toBeUndefined();
+  });
+});
+
+describe('messageParts', () => {
+  it.each(['', '\u001b[0m', '\u001b[2K', '\u001bPpayload\u001b\\'])(
+    'leaves no parts for the list to draw for %j',
+    (message) => {
+      expect(messageParts(message, '')).toEqual([]);
+      expect(messageParts(message, 'payload')).toEqual([]);
+    },
+  );
+
+  it('draws a message without escapes as the match parts it already was', () => {
+    expect(messageParts('payment failed', 'FAILED')).toEqual([
+      { text: 'payment ', match: false, style: {}, offset: 0 },
+      { text: 'failed', match: true, style: {}, offset: 8 },
+    ]);
+  });
+
+  it('keeps the colour of each run on the parts it covers', () => {
+    expect(messageParts('\u001b[31merror\u001b[0m: boom', '')).toEqual([
+      {
+        text: 'error',
+        match: false,
+        style: { color: 'var(--sev-error-fg)' },
+        offset: 0,
+      },
+      { text: ': boom', match: false, style: {}, offset: 5 },
+    ]);
+  });
+
+  it('finds a match the colours split in two', () => {
+    // `error:` is one word to the reader though the colour changes after it.
+    expect(messageParts('\u001b[31merror\u001b[0m: paid', 'error:')).toEqual([
+      {
+        text: 'error',
+        match: true,
+        style: { color: 'var(--sev-error-fg)' },
+        offset: 0,
+      },
+      { text: ':', match: true, style: {}, offset: 5 },
+      { text: ' paid', match: false, style: {}, offset: 6 },
+    ]);
+  });
+
+  it('strips the escapes when the whole message shares one colour', () => {
+    // One span is also the fully-coloured case, and its text is what the
+    // reader sees: the escapes must not come back through the fast path.
+    expect(messageParts('\u001b[31merror\u001b[0m', '')).toEqual([
+      {
+        text: 'error',
+        match: false,
+        style: { color: 'var(--sev-error-fg)' },
+        offset: 0,
+      },
+    ]);
+  });
+
+  it('marks a match in a fully coloured message without its escapes', () => {
+    // Two runs here: the red word, then the default-coloured rest.
+    expect(messageParts('\u001b[31merror\u001b[0m: boom', 'boom')).toEqual([
+      {
+        text: 'error',
+        match: false,
+        style: { color: 'var(--sev-error-fg)' },
+        offset: 0,
+      },
+      { text: ': ', match: false, style: {}, offset: 5 },
+      { text: 'boom', match: true, style: {}, offset: 7 },
+    ]);
+  });
+
+  it('gives every part an offset that tells it apart', () => {
+    const parts = messageParts('\u001b[32mok\u001b[0m ok', 'ok');
+    expect(parts.map((part) => part.offset)).toEqual([0, 2, 3]);
   });
 });

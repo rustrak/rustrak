@@ -13,12 +13,13 @@ import {
   Text,
   WarningIcon,
 } from '@rustrak/ui';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef } from 'react';
 import { useFormatter } from 'use-intl';
-import { matchParts } from '@/features/log/model/log-view';
+import { messageParts } from '@/features/log/model/log-view';
 import { levelTone } from '@/shared/config/levels';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { ansiCss } from '@/shared/lib/ansi';
 
 /** The columns the header and every row share. */
 const COLUMNS =
@@ -160,6 +161,7 @@ function LogLine({
 }) {
   const t = useTranslations('logs');
   const ref = useRef<HTMLButtonElement>(null);
+  const parts = messageParts(log.body ?? '', search);
   // j and k move the selection; the line they land on is kept in view.
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest' });
@@ -187,20 +189,29 @@ function LogLine({
             levelTone(log.level) ? 'text-fg' : 'text-fg-muted',
           )}
         >
-          {log.body ? (
-            matchParts(log.body, search).map((part, index) =>
-              part.match ? (
-                // Parts are positional by nature: index is their identity.
-                <mark
-                  key={index}
-                  className="rounded-xs bg-sev-warning-surface text-fg"
-                >
-                  {part.text}
-                </mark>
+          {parts.length > 0 ? (
+            parts.map((part) => {
+              // A colour inside a marked run would fight the mark's own
+              // background, so the match is what a reader sees there.
+              const style = part.match ? undefined : ansiCss(part.style);
+              const content = style ? (
+                <span style={style}>{part.text}</span>
               ) : (
                 part.text
-              ),
-            )
+              );
+              return part.match ? (
+                // A run is identified by where it starts: two runs can hold
+                // the same text and differ only in the colour between them.
+                <mark
+                  key={part.offset}
+                  className="rounded-xs bg-sev-warning-surface text-fg"
+                >
+                  {content}
+                </mark>
+              ) : (
+                <Fragment key={part.offset}>{content}</Fragment>
+              );
+            })
           ) : (
             <span className="text-fg-ghost">{t('emptyValue')}</span>
           )}

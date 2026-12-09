@@ -7,6 +7,7 @@ import { IssueActionBar } from '@/features/issue/ui/components/issue-actions';
 import { levelMark } from '@/shared/config/levels';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { AnsiText } from '@/shared/ui/components/ansi-text';
 import { DetailHeader } from '@/shared/ui/components/detail-layout';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 import { ResolveInReleaseDialog } from './resolve-in-release-dialog';
@@ -81,10 +82,12 @@ export function IssueHeader({
             ) : null}
           </div>
 
-          <h1 className="truncate text-page-title text-fg">{titleType}</h1>
+          <h1 className="truncate text-page-title text-fg">
+            <AnsiText text={titleType} />
+          </h1>
           {message ? (
             <p className="truncate font-mono text-mono text-fg-secondary">
-              {message}
+              <AnsiText text={message} />
             </p>
           ) : null}
 

@@ -1,6 +1,7 @@
 import type { LogAttribute, LogsVolumeResponse } from '@rustrak/client';
 import { type FilterVariants, formatFilterQuery } from '@rustrak/ui';
 import type { ColumnFiltersState } from '@tanstack/react-table';
+import { type AnsiStyle, ansiSpans } from '@/shared/lib/ansi';
 
 /** The six levels, least severe first. */
 export const LOG_LEVELS = [
@@ -64,6 +65,69 @@ export function matchParts(
     from = at + found[0].length;
   }
   if (from < text.length) parts.push({ text: text.slice(from), match: false });
+  return parts;
+}
+
+export interface MessagePart {
+  text: string;
+  match: boolean;
+  /** The ANSI style in force where the run came from. */
+  style: AnsiStyle;
+  /** Where the run starts in the plain text: its identity in the message. */
+  offset: number;
+}
+
+/**
+ * A log body as the list draws it: its ANSI colours, cut again where the
+ * search matched.
+ *
+ * The match is found in the **plain** text and then mapped back onto the runs,
+ * because that is the text the reader sees and the text the server searched.
+ * Matching each run on its own would miss a term that a colour change splits
+ * in two, which is exactly what a highlighted `error:` in a log line looks
+ * like.
+ */
+export function messageParts(text: string, query: string): MessagePart[] {
+  const spans = ansiSpans(text);
+  // One span is the common case -- a message with no escapes, or one coloured
+  // all the way through -- but its text is the *parsed* text, not `text`: the
+  // escapes are gone and an erased progress bar's line is not there either.
+  if (spans.length === 1) {
+    let offset = 0;
+    return matchParts(spans[0].text, query).map((part) => {
+      const at = offset;
+      offset += part.text.length;
+      return { ...part, style: spans[0].style, offset: at };
+    });
+  }
+
+  // Each character of the plain text, and which run it came from.
+  let plain = '';
+  const run: number[] = [];
+  for (const [index, span] of spans.entries()) {
+    plain += span.text;
+    for (let i = 0; i < span.text.length; i++) run.push(index);
+  }
+
+  const parts: MessagePart[] = [];
+  let from = 0;
+  for (const part of matchParts(plain, query)) {
+    const end = from + part.text.length;
+    let at = from;
+    while (at < end) {
+      const index = run[at];
+      let next = at;
+      while (next < end && run[next] === index) next += 1;
+      parts.push({
+        text: plain.slice(at, next),
+        match: part.match,
+        style: spans[index].style,
+        offset: at,
+      });
+      at = next;
+    }
+    from = end;
+  }
   return parts;
 }
 
