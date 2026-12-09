@@ -201,6 +201,7 @@ function readCsi(text: string, at: number): Escape {
 function sgrGroup(group: string): number[] {
   if (!group.includes(':')) return [Number(group)];
   const parts = group.split(':');
+  if (parts[0] === '4' && parts[1] === '0') return [24];
   if (parts[0] !== '38' && parts[0] !== '48') return [Number(parts[0])];
   if (parts[1] === '2' && parts.length === 6) parts.splice(2, 1);
   return parts.map(Number);

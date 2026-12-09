@@ -36,6 +36,16 @@ describe('ansiSpans', () => {
     ]);
   });
 
+  it('turns underline off with the colon form without clearing colour or bold', () => {
+    expect(ansiSpans('\u001b[1;31;4munder\u001b[4:0mplain')).toEqual([
+      {
+        text: 'under',
+        style: { bold: true, color: 'var(--sev-error-fg)', underline: true },
+      },
+      { text: 'plain', style: { bold: true, color: 'var(--sev-error-fg)' } },
+    ]);
+  });
+
   it('drops the background a program set, keeping its foreground', () => {
     expect(ansiSpans('\u001b[48;5;196;31mred\u001b[0m')).toEqual([
       { text: 'red', style: { color: 'var(--sev-error-fg)' } },
