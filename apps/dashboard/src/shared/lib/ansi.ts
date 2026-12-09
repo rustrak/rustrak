@@ -272,18 +272,18 @@ function applyColorParam(
  * one-liners: as a flat chain it is one deeply nested branch after another,
  * and the interesting case -- a colour with its own parameters -- is easiest to
  * read when it stands alone.
- *
- * Returns `null` for a full reset, which the caller has to handle rather than
- * merge.
  */
 function applySgrParam(
   style: AnsiStyle,
   params: number[],
   at: number,
-): { style: AnsiStyle; read: number } | null {
+): { style: AnsiStyle; read: number } {
   const p = params[at];
 
-  if (p === 0) return null;
+  // A zero resets what came before it in the list, not what comes after:
+  // `ESC[0;31m` is "clear, then red", which is how several loggers open a
+  // coloured run. Handling it in `applySgr` keeps the ordering right.
+  if (p === 0) return { style: {}, read: 1 };
 
   const attribute = ATTRIBUTES[p];
   if (attribute) {
@@ -302,9 +302,6 @@ function applySgr(style: AnsiStyle, params: number[]): AnsiStyle {
 
   for (let i = 0; i < params.length; ) {
     const step = applySgrParam(next, params, i);
-    // A zero resets everything, including the attributes set earlier in the
-    // same list -- `ESC[1;0m` is plain, not bold.
-    if (step === null) return {};
     next = step.style;
     i += step.read;
   }

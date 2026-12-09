@@ -73,6 +73,17 @@ describe('ansiSpans', () => {
     expect(texts('half an escape \u001b[38;5')).toEqual(['half an escape ']);
   });
 
+  it('clears what came before a zero and keeps what follows it', () => {
+    // Several loggers open a coloured run with `ESC[0;31m`: reset, then red.
+    expect(ansiSpans('\u001b[1;0;31mred')).toEqual([
+      { text: 'red', style: { color: 'var(--sev-error-fg)' } },
+    ]);
+    // And `ESC[1;0m` is plain: the zero clears the bold set before it.
+    expect(ansiSpans('\u001b[1;0mplain')).toEqual([
+      { text: 'plain', style: {} },
+    ]);
+  });
+
   it('reads a bare reset as the reset it is', () => {
     expect(ansiSpans('\u001b[1mbold\u001b[mplain')).toEqual([
       { text: 'bold', style: { bold: true } },
