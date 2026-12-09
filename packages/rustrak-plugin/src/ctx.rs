@@ -8,6 +8,8 @@ use crate::http::Error;
 pub struct Ctx {
     pub(crate) request: Request,
     pub(crate) scheduled_at: Option<i64>,
+    /// In an `#[on_event]` handler, the event's id.
+    pub(crate) event_id: Option<String>,
 }
 
 impl Ctx {
@@ -27,6 +29,13 @@ impl Ctx {
     /// same for every attempt at that slot, so a task can stay idempotent.
     pub fn scheduled_at(&self) -> Option<i64> {
         self.scheduled_at
+    }
+
+    /// In an `#[on_event]` handler, the event's id: the same for every
+    /// delivery of one event, so a handler that must not act twice keys on
+    /// it.
+    pub fn event_id(&self) -> Option<&str> {
+        self.event_id.as_deref()
     }
 
     /// Queues the job `name`, a `#[job]` function, with `payload`, to run

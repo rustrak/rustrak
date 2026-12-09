@@ -1,0 +1,7 @@
+{
+  "project": { "id": 1, "slug": "web", "name": "Web" },
+  "monitor": { "slug": "nightly-backup", "name": "Nightly backup" },
+  "check_in_id": "5c2e8f0a-1d3b-4c7e-9f21-6a8b0c4d2e1f",
+  "environment": "production",
+  "reason": "missed"
+}

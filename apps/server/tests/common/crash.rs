@@ -84,6 +84,7 @@ fn spawn(dir: &Path, failpoint: Option<&str>) -> Server {
         .current_dir(dir)
         .env("DATABASE_URL", database_url(dir))
         .env("INGEST_DIR", dir.join("ingest"))
+        .env("RUSTRAK_PLUGINS_DIR", dir.join("plugins"))
         .env("HOST", "127.0.0.1")
         .env("PORT", port.to_string())
         .env("RUSTRAK_TELEMETRY", "false")
@@ -271,14 +272,14 @@ async fn count(dir: &Path, sql: &'static str) -> i64 {
 /// event that got a 200 is in `events` exactly once after the restart, the
 /// spool drained, and nothing was dead-lettered.
 pub async fn assert_acked_events_survive(failpoint: &str) {
-    crash_cycle(failpoint, false).await;
+    crash_cycle(failpoint, false, false).await;
 }
 
 /// [`assert_acked_events_survive`] with a new-issue alert rule posting to a
 /// webhook: after the restart each issue has its one alert row, and no
 /// alert was delivered twice.
 pub async fn assert_alerts_survive(failpoint: &str) {
-    let (temp, bodies) = crash_cycle(failpoint, true).await;
+    let (temp, bodies) = crash_cycle(failpoint, true, false).await;
     let issues = count(temp.path(), "SELECT COUNT(*) FROM issues").await;
     let rows = count(temp.path(), "SELECT COUNT(*) FROM alert_history").await;
     assert!(issues > 0);
@@ -289,9 +290,58 @@ pub async fn assert_alerts_survive(failpoint: &str) {
     assert!(bodies.len() as i64 <= rows);
 }
 
+/// [`assert_acked_events_survive`] with `hello` subscribed to new issues:
+/// after the restart each issue was queued for it once and it received each
+/// once.
+pub async fn assert_plugin_events_survive(failpoint: &str) {
+    let (temp, _) = crash_cycle(failpoint, false, true).await;
+    let dir = temp.path();
+    let issues = count(dir, "SELECT COUNT(*) FROM issues").await;
+    assert!(issues > 0);
+    let queued = count(
+        dir,
+        "SELECT COUNT(*) FROM plugin_deliveries WHERE kind = 'issue.created'",
+    )
+    .await;
+    assert_eq!(queued, issues, "one issue.created per issue");
+    let plugin = rusqlite::Connection::open(dir.join("plugins/hello/data.sqlite")).unwrap();
+    let (received, deliveries): (i64, i64) = plugin
+        .query_row(
+            "SELECT COUNT(*), COALESCE(SUM(deliveries), 0) FROM received \
+             WHERE kind = 'issue.created'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(received, issues, "the plugin received each new issue");
+    assert_eq!(deliveries, issues, "the plugin received one twice");
+}
+
+/// `hello`, installed and active in every project, as the server finds it
+/// at start.
+async fn install_hello(dir: &Path) {
+    let pool = open_pool(dir).await;
+    let host = rustrak::plugins::host::PluginHost::new(
+        dir.join("plugins"),
+        "http://127.0.0.1".to_string(),
+    );
+    host.install(
+        &pool,
+        super::plugins::hello_rtp(),
+        rustrak::plugins::host::Source::Upload,
+    )
+    .await
+    .expect("install hello");
+    host.set_projects(&pool, "hello", true, None)
+        .await
+        .expect("hello everywhere");
+    pool.close().await;
+}
+
 async fn crash_cycle(
     failpoint: &str,
     alerts: bool,
+    plugin: bool,
 ) -> (TempDir, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
     let temp = TempDir::new().expect("temp dir");
     let dir = temp.path();
@@ -299,6 +349,9 @@ async fn crash_cycle(
     let (hook, bodies) = webhook_listener();
     if alerts {
         add_new_issue_rule(dir, project_id, &hook).await;
+    }
+    if plugin {
+        install_hello(dir).await;
     }
     let client = reqwest::Client::new();
 
@@ -376,7 +429,14 @@ async fn crash_cycle(
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         let stored: HashSet<_> = stored_event_ids(dir).await.into_iter().collect();
-        if acked.is_subset(&stored) && pending_files(dir) == 0 {
+        let delivering = plugin
+            && count(
+                dir,
+                "SELECT COUNT(*) FROM plugin_deliveries WHERE done_at IS NULL",
+            )
+            .await
+                > 0;
+        if acked.is_subset(&stored) && pending_files(dir) == 0 && !delivering {
             break;
         }
         assert!(

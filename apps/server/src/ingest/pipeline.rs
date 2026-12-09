@@ -1187,7 +1187,15 @@ pub async fn process_check_in(
     // run's outcome.
     let mut retries = [100, 250, 500].into_iter();
     let failures = loop {
-        match MonitorService::process_check_in(pool, project_id, check_in.clone(), received).await {
+        match MonitorService::process_check_in(
+            pool,
+            processors.errors.plugin_events(),
+            project_id,
+            check_in.clone(),
+            received,
+        )
+        .await
+        {
             Err(AppError::NotFound(_)) if check_in.monitor_config.is_none() => {
                 match retries.next() {
                     Some(ms) => tokio::time::sleep(std::time::Duration::from_millis(ms)).await,
@@ -1213,7 +1221,7 @@ pub async fn run_monitor_sweep(
     pool: &DbPool,
     now: chrono::DateTime<Utc>,
 ) -> AppResult<usize> {
-    let failures = MonitorService::sweep(pool, now).await?;
+    let failures = MonitorService::sweep(pool, processors.errors.plugin_events(), now).await?;
     let reported = failures.len();
     report_monitor_failures(processors, pool, failures).await;
     Ok(reported)

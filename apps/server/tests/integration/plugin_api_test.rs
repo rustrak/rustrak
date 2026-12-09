@@ -59,6 +59,16 @@ async fn an_owner_installs_a_package_and_everyone_sees_it_listed() {
     );
     assert_eq!(hello["database"], true);
     assert!(hello["permissions"][0]["resource"].is_string());
+    // The core events it receives, for the admin to see before turning it on.
+    assert_eq!(
+        hello["events"],
+        serde_json::json!([
+            "issue.created",
+            "issue.unresolved",
+            "monitor.failed",
+            "release.created"
+        ])
+    );
     let ui = &hello["ui"];
     let entry = ui["entry"].as_str().unwrap();
     assert!(entry.starts_with("/api/plugin-assets/hello/") && entry.ends_with("/index.js"));

@@ -1,11 +1,12 @@
 //! What a plugin's code declares, read from the component without running
 //! it: its routes from the `rustrak:routes` custom section the SDK's route
 //! macros write, its tasks and jobs from `rustrak:tasks` and `rustrak:jobs`,
-//! its database from whether it imports `sql`.
+//! the events it handles from `rustrak:events`, its database from whether
+//! it imports `sql`.
 
 use wasmparser::{Parser, Payload};
 
-use super::manifest::{JobSpec, Route, Task};
+use super::manifest::{EventSpec, JobSpec, Route, Task};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -17,6 +18,7 @@ pub struct Code {
     pub routes: Vec<Route>,
     pub tasks: Vec<Task>,
     pub jobs: Vec<JobSpec>,
+    pub events: Vec<EventSpec>,
     /// It imports its database.
     pub sql: bool,
 }
@@ -36,6 +38,9 @@ pub fn inspect(wasm: &[u8]) -> Result<Code, InspectError> {
             }
             Payload::CustomSection(section) if section.name() == "rustrak:jobs" => {
                 code.jobs.extend(lines(section.name(), section.data())?);
+            }
+            Payload::CustomSection(section) if section.name() == "rustrak:events" => {
+                code.events.extend(lines(section.name(), section.data())?);
             }
             Payload::ComponentImportSection(imports) => {
                 for import in imports {

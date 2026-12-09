@@ -169,6 +169,8 @@ pub struct ErrorProcessor {
     smtp: SmtpSettings,
     /// Which projects have alert rules, so most digests skip that query.
     alert_rules: Arc<AlertRuleCache>,
+    /// Where an issue's lifecycle is published for plugins.
+    pub(crate) plugin_events: crate::plugins::events::PluginEvents,
     /// SQLite has one writer at a time. Digests queue for it here, in process,
     /// rather than in SQLite's busy handler: that handler polls with sleeps
     /// that grow to 100ms, so with several digests waiting the lock sat idle
@@ -259,6 +261,7 @@ impl ErrorProcessor {
             dashboard_url: config.dashboard_url(),
             smtp: config.smtp.clone(),
             alert_rules: Arc::default(),
+            plugin_events: Default::default(),
             #[cfg(feature = "sqlite")]
             write_slot,
             batch_max_events: config.digest_batch_max_events,
@@ -558,6 +561,11 @@ impl ErrorProcessor {
     }
 
     /// What the alert-rule handlers invalidate when they write a rule.
+    /// Where an issue's lifecycle, and a monitor's failures, are published.
+    pub fn plugin_events(&self) -> &crate::plugins::events::PluginEvents {
+        &self.plugin_events
+    }
+
     pub fn alert_rules(&self) -> &AlertRuleCache {
         &self.alert_rules
     }
@@ -1276,7 +1284,7 @@ impl ErrorProcessor {
             }
             #[cfg(feature = "sqlite")]
             let _turn = self.write_slot.lock().await;
-            commit_batch_once(conn, batch, &self.rate_limit_config).await
+            commit_batch_once(conn, batch, &self.rate_limit_config, &self.plugin_events).await
         }
         .await;
         if let Err(e) = &result {
@@ -1610,7 +1618,8 @@ impl ErrorProcessor {
                 )
                 .await?;
             }
-            Ok(())
+            self.publish_lifecycle(pool, e, &issue, lifecycle, ctx)
+                .await
         }
         .await;
         after_commit(alerted, &raw_event_id)?;
@@ -1637,6 +1646,50 @@ impl ErrorProcessor {
             }
         );
         Ok(())
+    }
+
+    /// Queues an issue's lifecycle (`lifecycle`) for the plugins that take
+    /// it, before the event's file goes: a crash replays it, and a replay
+    /// queues nothing twice.
+    async fn publish_lifecycle(
+        &self,
+        pool: &DbPool,
+        e: &PreparedEvent,
+        issue: &Issue,
+        lifecycle: Option<AlertType>,
+        ctx: &mut FinishCtx,
+    ) -> AppResult<()> {
+        use crate::plugins::events::{ISSUE_CREATED, ISSUE_UNRESOLVED, IssueEventFacts};
+        let kind = match lifecycle {
+            Some(AlertType::NewIssue | AlertType::NewFeedback) => ISSUE_CREATED,
+            Some(AlertType::Regression) => ISSUE_UNRESOLVED,
+            _ => return Ok(()),
+        };
+        if !self.plugin_events.has_subscribers(kind, e.project.id) {
+            return Ok(());
+        }
+        // A pool commit, made durable with the alerts' before the file goes.
+        ctx.alerted = true;
+        #[cfg(feature = "sqlite")]
+        let _turn = self.write_turn().await;
+        let facts = e.facts();
+        let mut conn = pool.acquire().await?;
+        let events = &self.plugin_events;
+        events
+            .publish(&mut conn, kind, e.project.id, || {
+                events.issue(
+                    issue,
+                    &e.project.slug,
+                    kind,
+                    IssueEventFacts {
+                        id: e.r.event_id,
+                        level: facts.level,
+                        environment: facts.environment,
+                        release: Some(e.row.release.as_str()),
+                    },
+                )
+            })
+            .await
     }
 
     /// The alerts of an event that was already stored, run again: each rule
@@ -1688,6 +1741,9 @@ impl ErrorProcessor {
             )
             .await?;
         }
+        // Queues nothing the first run already queued.
+        self.publish_lifecycle(pool, e, &issue, alert_type, ctx)
+            .await?;
         // Opens nothing when the first run already linked one.
         if types.contains(&AlertType::NewIssue) {
             self.spawn_auto_create(pool, &e.project, &issue, facts);

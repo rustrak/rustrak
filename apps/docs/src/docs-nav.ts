@@ -148,6 +148,7 @@ export const TABS: NavTab[] = [
           item('plugins/database', 'Database'),
           item('plugins/tasks', 'Scheduled tasks'),
           item('plugins/jobs', 'Background jobs'),
+          item('plugins/events', 'Events'),
           item('plugins/network', 'Outbound HTTP'),
           item('plugins/ui', 'Pages and widgets'),
           item('plugins/publish', 'Build and publish'),

@@ -2790,6 +2790,7 @@
         "permissions": "추가하는 권한",
         "network": "외부 호출",
         "networkSetting": "{setting}에 지정된 호스트",
+        "events": "받는 이벤트",
         "none": "없음",
         "yes": "예",
         "about": "정보",

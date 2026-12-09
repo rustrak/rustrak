@@ -1,0 +1,240 @@
+---
+description: "React to what happens in Rustrak with #[on_event]: new issues and user feedback, regressions, new releases and failed cron check-ins, with their data, delivered at least once."
+---
+
+# Events
+
+A plugin can act when something happens in Rustrak: an issue is created, a resolved one comes back, a release appears, a cron job fails. Post to a chat, open a ticket, keep a count of regressions per release. Each event reaches the plugin a few seconds after it happens, with the data it needs, so the plugin does not have to fetch anything else.
+
+This handler posts every new issue to a chat webhook:
+
+```typescript
+// rustrak.config.ts
+export default defineConfig({
+  name: 'Chat',
+  rustrak: '>=0.38.2',
+  network: { allowedHosts: ['chat.example.com'] },
+});
+```
+
+```rust
+// src/server/events/issues.rs
+use rustrak_plugin::events::IssueEvent;
+use rustrak_plugin::prelude::*;
+use serde::Serialize;
+
+#[derive(Serialize)]
+struct Message {
+    text: String,
+    link: Option<String>,
+}
+
+#[on_event("issue.created")]
+fn post_new_issue(ctx: &Ctx, event: Json<IssueEvent>) -> Result<()> {
+    let (project, issue) = (event.0.project, event.0.issue);
+    let message = Message {
+        text: format!("{} {}: {}", project.name, issue.short_id, issue.title),
+        link: issue.url,
+    };
+    let response = ctx
+        .fetch("POST", "https://chat.example.com/hooks/errors")
+        .json(&message)
+        .send()?;
+    if response.status >= 400 {
+        return Err(Error::Internal(format!("the chat answered {}", response.status)));
+    }
+    Ok(())
+}
+```
+
+Event handlers go in `src/server/events/`, one attribute each. Put `#[on_event]` anywhere else and the build stops with `an event handler goes in src/server/events/`. A plugin has at most one handler per event, and the build refuses an event Rustrak does not send:
+
+```text
+no event "issue.deleted": one of issue.created, issue.unresolved, release.created, monitor.failed
+```
+
+## The events
+
+| Event | When | Data |
+|---|---|---|
+| `issue.created` | An event starts a new issue. A user feedback is one too, with `issue_category` set to `feedback` | `IssueEvent` |
+| `issue.unresolved` | A resolved issue gets a new event, a regression. `substatus` is `regressed` | `IssueEvent` |
+| `release.created` | A release appears, created through the API or by the first event that names it | `ReleaseEvent` |
+| `monitor.failed` | A cron check-in reports an error, runs past its time or never arrives. `reason` is `error`, `timeout` or `missed` | `MonitorEvent` |
+
+A failed check-in also opens an issue, so a plugin that takes both `monitor.failed` and `issue.created` gets both for it.
+
+An event reaches a plugin only if the plugin is turned on in the event's project when it happens. Turn a plugin off in a project and it gets no new events from it; the ones already waiting are still delivered. Rustrak does not replay what happened before the plugin was installed.
+
+## Reading the data
+
+The data is JSON. Take it with the type of its event from `rustrak_plugin::events`, as `Json<IssueEvent>`, `Json<ReleaseEvent>` or `Json<MonitorEvent>`, or as `Body` to read it yourself. Every event carries `project`, with its `id`, `slug` and `name`.
+
+This is `issue.created`:
+
+```json
+{
+  "project": { "id": 1, "slug": "web", "name": "Web" },
+  "issue": {
+    "id": "0f9d7c1e-4b3a-4e2f-9a51-2c8d6e7f1a0b",
+    "short_id": "WEB-12",
+    "title": "TypeError: cannot read properties of undefined",
+    "value": "cannot read properties of undefined",
+    "culprit": "app/cart.ts in pay",
+    "level": "error",
+    "platform": "javascript",
+    "status": "unresolved",
+    "substatus": "new",
+    "priority": "high",
+    "issue_type": "error",
+    "issue_category": "error",
+    "first_seen": "2026-12-07T10:00:00Z",
+    "last_seen": "2026-12-07T10:00:00Z",
+    "event_count": 1,
+    "first_release": "1.4.0",
+    "last_release": "1.4.0",
+    "assigned_to": null,
+    "assignee_type": null,
+    "url": "https://rustrak.example.com/projects/1/issues/0f9d7c1e-4b3a-4e2f-9a51-2c8d6e7f1a0b"
+  },
+  "event": {
+    "id": "9a1b2c3d4e5f60718293a4b5c6d7e8f9",
+    "level": "error",
+    "environment": "production",
+    "release": "1.4.0"
+  }
+}
+```
+
+`issue` is the issue as it is after the event, its fields named as in the issues API. `event` is the one event that caused it:
+
+| Field | What it holds |
+|---|---|
+| `issue.url` | The issue in the dashboard. `null` when Rustrak has neither `DASHBOARD_URL` nor `PUBLIC_URL` |
+| `issue.first_release`, `issue.last_release` | The release versions, an empty string when the events named none |
+| `issue.assigned_to`, `issue.assignee_type` | Who it is assigned to, as the issues API gives it. `null` when nobody |
+| `event.id` | The Sentry event id, 32 hex digits, without dashes |
+| `event.release` | The release the event named, `null` when it named none |
+
+`issue.unresolved` has the same shape. For a regression, `substatus` is `regressed` and `event.release` is the release the issue came back in.
+
+`release.created`:
+
+```json
+{
+  "project": { "id": 1, "slug": "web", "name": "Web" },
+  "release": {
+    "id": 7,
+    "version": "1.4.0",
+    "ref": "a1b2c3d",
+    "url": null,
+    "date_created": "2026-12-07T10:00:00Z",
+    "date_released": null
+  }
+}
+```
+
+A release created by an event has no `ref` and no `url`. In Rust the `ref` field is `reference`, since `ref` is a keyword.
+
+`monitor.failed`:
+
+```json
+{
+  "project": { "id": 1, "slug": "web", "name": "Web" },
+  "monitor": { "slug": "nightly-backup", "name": "Nightly backup" },
+  "check_in_id": "5c2e8f0a-1d3b-4c7e-9f21-6a8b0c4d2e1f",
+  "environment": "production",
+  "reason": "missed"
+}
+```
+
+Dates are RFC 3339 strings, in UTC.
+
+The data of each event has a version, 1 for all four today. Within a version Rustrak may add a field, but never removes or changes one. The SDK's types ignore fields they do not know, so a plugin built today keeps reading the data when Rustrak adds to it. Do the same if you read `Body` with your own types: do not use `#[serde(deny_unknown_fields)]`. A value Rustrak adds to a set, a new `reason` for one, arrives as a string your code has not seen, so match the ones you know and let the rest through.
+
+## The context
+
+An event handler takes `&Ctx`, the data, both or nothing, and returns `Result<()>`.
+
+| `Ctx` | In an event handler |
+|---|---|
+| `ctx.event_id()` | `Some(id)`: the event's own id, the same on every delivery of it, such as `issue.created:9a1b2c3d4e5f60718293a4b5c6d7e8f9` |
+| `ctx.project_id()` | `Some(id)`: the event's project |
+| `ctx.db()` | The plugin's database, as in a route |
+| `Settings::get(ctx)` | The settings, with the event's project values |
+| `ctx.fetch(...)` | A request to a host the plugin allows. See [Outbound HTTP](/plugins/network) |
+| `ctx.enqueue(...)` | Queues a [background job](/plugins/jobs), which runs in the event's project |
+
+## Delivery
+
+Rustrak writes each event down in its own database together with the change that caused it: in the same transaction for a release or a check-in, and before it lets go of the incoming event for an issue. Then it delivers it, apart from ingestion. An event Rustrak accepted is never lost, even if the server stops right after, and a handler that is slow or broken never slows ingestion down.
+
+Every event is delivered at least once. It can arrive twice if Rustrak stops after a handler ran but before it recorded that it ran. Key on `ctx.event_id()` to act once:
+
+```rust
+// src/server/events/regressions.rs
+use rustrak_plugin::events::IssueEvent;
+use rustrak_plugin::prelude::*;
+
+#[on_event("issue.unresolved")]
+fn count_regression(ctx: &Ctx, event: Json<IssueEvent>) -> Result<()> {
+    let release = event.0.event.release.unwrap_or_default();
+    ctx.db().execute(
+        "INSERT OR IGNORE INTO regressions (event_id, issue, release) VALUES (?1, ?2, ?3)",
+        params![ctx.event_id(), event.0.issue.short_id, release],
+    )?;
+    Ok(())
+}
+```
+
+`regressions` has `event_id` as its primary key, so a second delivery of the same event inserts nothing.
+
+A handler that returns an `Error`, panics or runs out of time gets the event again 1 minute later, then 4 minutes after that. After the third failure Rustrak drops the event. Both go to Rustrak's log under the `rustrak::plugin` target:
+
+```text
+[chat] event issue.created:9a1b2c3d4e5f60718293a4b5c6d7e8f9 failed, attempt 1 of 3: the chat answered 503
+[chat] event issue.created:9a1b2c3d4e5f60718293a4b5c6d7e8f9 dropped after 3 attempts: the chat answered 503
+```
+
+A failed event does not hold the others back. The other events of the same call are delivered as usual.
+
+Events arrive roughly in the order they happened, but a retried one comes after newer ones. Do not rely on the order.
+
+Uninstalling a plugin drops the events it has waiting.
+
+## Slow work
+
+Rustrak delivers up to 50 events in one call to the plugin, and the 30 seconds a call has are for all of them. A handler that calls a slow service for every event can run out of time, and then every event of the call counts a failed attempt. Hand the slow part to a [job](/plugins/jobs): it runs on its own, with its own 30 seconds and its own retries.
+
+```rust
+// src/server/events/tickets.rs
+use rustrak_plugin::events::IssueEvent;
+use rustrak_plugin::prelude::*;
+
+use crate::jobs::ticket::Ticket;
+
+#[on_event("issue.created")]
+fn open_ticket(ctx: &Ctx, event: Json<IssueEvent>) -> Result<()> {
+    let issue = event.0.issue;
+    ctx.enqueue("open_ticket", &Ticket { title: issue.title, url: issue.url })
+}
+```
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Events per call | 50 |
+| Time per call, all its events, queries and requests included | 30 seconds |
+| Tasks, jobs and event deliveries running at once | One, across every plugin. The others wait their turn |
+| Events waiting, per plugin | 10,000. Past it, new ones are dropped and logged |
+| Attempts | 3 |
+| Delivered events Rustrak remembers, so it delivers none twice | 7 days |
+
+## What the admin sees
+
+A plugin's page in **Settings → Plugins** lists the events it receives under **Receives events**, beside its database, the permissions it adds and the hosts it calls. The admin sees it before turning the plugin on anywhere.
+
+## Which Rustrak runs them
+
+Events need Rustrak 0.38.2 or later. A plugin built with this version of the SDK declares the plugin world `0.1.2`, which an older Rustrak refuses to install. Plugins built before keep working unchanged.

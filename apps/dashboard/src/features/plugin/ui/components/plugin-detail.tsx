@@ -184,6 +184,7 @@ function AboutRail({
                 ),
               ].join(' · ') || none,
             ],
+            [t('plugins.detail.events'), plugin.events.join(' · ') || none],
           ]}
         />
       </Panel>

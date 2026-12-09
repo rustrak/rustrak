@@ -1,3 +1,4 @@
+use crate::plugins::events::{PluginEvents, RELEASE_CREATED};
 use std::collections::{BTreeSet, HashMap};
 
 use chrono::{DateTime, Utc};
@@ -50,6 +51,7 @@ impl ReleaseService {
     /// receiver running `clear_expired_resolutions`, only on creation).
     pub async fn create(
         pool: &DbPool,
+        events: &PluginEvents,
         project_id: i32,
         input: CreateRelease,
     ) -> AppResult<(Release, bool)> {
@@ -99,6 +101,11 @@ impl ReleaseService {
             return Ok((existing, false));
         };
         ResolutionService::clear_expired(&mut tx, project_id, &release.release_ref()).await?;
+        events
+            .publish(&mut tx, RELEASE_CREATED, project_id, || {
+                events.release(&release)
+            })
+            .await?;
         tx.commit().await?;
         Ok((release, true))
     }

@@ -418,6 +418,73 @@ fn job_impl(args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
     })
 }
 
+/// The core events a plugin can subscribe to, and the version of their
+/// data this SDK reads.
+const EVENT_KINDS: &[&str] = &[
+    "issue.created",
+    "issue.unresolved",
+    "release.created",
+    "monitor.failed",
+];
+const EVENT_VERSION: u32 = 1;
+
+/// `#[on_event("issue.created")]`: a function Rustrak calls when that
+/// happens in a project the plugin is active in. It takes `&Ctx` and
+/// `Json<T>` (the event's data, `rustrak_plugin::events`) or `Body`, in any
+/// order, and returns `Result<()>`; an error has the event delivered again.
+#[proc_macro_attribute]
+pub fn on_event(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let args = syn::parse_macro_input!(attr as Args);
+    let func = syn::parse_macro_input!(item as ItemFn);
+    expand(on_event_impl(&args, &func).map(|t| quote! { #func #t }))
+}
+
+fn on_event_impl(args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
+    placed("event handler", "events")?;
+    args.only(&[], &[])?;
+    let kind = args.path.as_ref().ok_or_else(|| {
+        syn::Error::new(
+            Span::call_site(),
+            "the event comes first: #[on_event(\"issue.created\")]",
+        )
+    })?;
+    let k = kind.value();
+    if !EVENT_KINDS.contains(&k.as_str()) {
+        return Err(syn::Error::new(
+            kind.span(),
+            format!("no event {k:?}: one of {}", EVENT_KINDS.join(", ")),
+        ));
+    }
+    let name = &func.sig.ident;
+    let runner = format_ident!("__rustrak_event_{}", name);
+    let (extract, call) = arguments(func, "an event handler", |e| {
+        quote! { ::core::result::Result::Err(#e) }
+    })?;
+    let line = format!("{{\"kind\":\"{k}\",\"version\":{EVENT_VERSION}}}\n");
+    let len = line.len();
+    Ok(quote! {
+        #[doc(hidden)]
+        fn #runner(ctx: &::rustrak_plugin::Ctx) -> ::rustrak_plugin::Result<()> {
+            let _ = ctx;
+            #(#extract)*
+            #name(#(#call),*)
+        }
+        ::rustrak_plugin::__private::inventory::submit! {
+            ::rustrak_plugin::__private::EventDef {
+                kind: #kind,
+                run: #runner,
+            }
+        }
+        const _: () = {
+            // The section is the component's: a native build has none.
+            #[cfg(target_arch = "wasm32")]
+            #[unsafe(link_section = "rustrak:events")]
+            #[used]
+            static EVENT: [u8; #len] = ::rustrak_plugin::__private::joined::<#len>(&[#line]);
+        };
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::under_server;

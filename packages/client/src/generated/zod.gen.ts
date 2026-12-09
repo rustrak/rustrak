@@ -3002,6 +3002,7 @@ export const zPluginSummary = z.object({
     author: z.nullable(z.string()),
     database: z.boolean(),
     description: z.nullable(z.string()),
+    events: z.array(z.string()),
     icon: z.nullable(z.string()),
     id: z.string(),
     logo: z.nullable(z.string()),

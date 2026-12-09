@@ -131,6 +131,7 @@ async fn seed(pool: &DbPool) -> i32 {
     user(pool, p, "1.0.0", "b", true).await;
     ReleaseService::create(
         pool,
+        &Default::default(),
         p,
         CreateRelease {
             version: "2.0.0".to_string(),

@@ -6,8 +6,10 @@ use super::feedback;
 use crate::config::RateLimitConfig;
 use crate::digest::performance;
 use crate::error::{AppError, AppResult};
+use crate::models::Release;
 use crate::models::resolution::{ProjectReleases, ReleaseRef};
 use crate::models::{AlertType, Grouping, Issue, STATUS_IGNORED, STATUS_RESOLVED};
+use crate::plugins::events::{PluginEvents, RELEASE_CREATED};
 use crate::protocol::clamp;
 use crate::services::event::{EventLink, EventRow};
 use crate::services::rate_limit::{QuotaScope, admit_batch, lock_quota_rows, write_quota_rows};
@@ -213,13 +215,14 @@ pub(crate) async fn commit_batch_once(
     conn: &mut DbConn,
     batch: &[PreparedEvent],
     cfg: &RateLimitConfig,
+    events: &PluginEvents,
 ) -> AppResult<BatchOutcome> {
     #[cfg(feature = "sqlite")]
     let mut tx = sqlx::Connection::begin_with(&mut *conn, "BEGIN IMMEDIATE").await?;
     #[cfg(feature = "postgres")]
     let mut tx = sqlx::Connection::begin(&mut *conn).await?;
 
-    let result = write_batch(&mut tx, batch, cfg).await;
+    let result = write_batch(&mut tx, batch, cfg, events).await;
     crate::failpoint!("digest.mid_transaction");
 
     // sqlx keeps a connection's write buffer at the largest statement it
@@ -255,7 +258,8 @@ pub(crate) async fn try_batch(
     let mut tx = sqlx::Connection::begin_with(&mut *conn, "BEGIN IMMEDIATE").await?;
     #[cfg(feature = "postgres")]
     let mut tx = sqlx::Connection::begin(&mut *conn).await?;
-    let result = write_batch(&mut tx, batch, cfg).await;
+    // Rolled back: no plugin is told of what it would create.
+    let result = write_batch(&mut tx, batch, cfg, &PluginEvents::default()).await;
     tx.rollback().await?;
     result
 }
@@ -273,6 +277,7 @@ async fn write_batch(
     conn: &mut DbConn,
     batch: &[PreparedEvent],
     cfg: &RateLimitConfig,
+    events: &PluginEvents,
 ) -> AppResult<BatchOutcome> {
     let mut outcomes: Vec<Option<EventOutcome>> = batch.iter().map(|_| None).collect();
 
@@ -609,6 +614,19 @@ async fn write_batch(
     ResolutionService::delete(conn, &reopened).await?;
     for (p, release) in &new_releases {
         ResolutionService::clear_expired(conn, *p, release).await?;
+        events
+            .publish(conn, RELEASE_CREATED, *p, || {
+                events.release(&Release {
+                    id: release.id,
+                    project_id: *p,
+                    version: release.version.clone(),
+                    reference: None,
+                    url: None,
+                    date_created: release.date_created,
+                    date_released: release.date_released,
+                })
+            })
+            .await?;
     }
 
     // Each touched issue once, in id order. One created by its only event

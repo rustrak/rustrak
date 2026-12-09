@@ -1,0 +1,31 @@
+{
+  "project": { "id": 1, "slug": "web", "name": "Web" },
+  "issue": {
+    "id": "0f9d7c1e-4b3a-4e2f-9a51-2c8d6e7f1a0b",
+    "short_id": "WEB-12",
+    "title": "TypeError: cannot read properties of undefined",
+    "value": "cannot read properties of undefined",
+    "culprit": "app/cart.ts in pay",
+    "level": "error",
+    "platform": "javascript",
+    "status": "unresolved",
+    "substatus": "regressed",
+    "priority": "high",
+    "issue_type": "error",
+    "issue_category": "error",
+    "first_seen": "2026-12-07T10:00:00Z",
+    "last_seen": "2026-12-07T10:00:00Z",
+    "event_count": 8,
+    "first_release": "1.4.0",
+    "last_release": "1.4.0",
+    "assigned_to": null,
+    "assignee_type": null,
+    "url": "https://rustrak.example.com/projects/1/issues/0f9d7c1e-4b3a-4e2f-9a51-2c8d6e7f1a0b"
+  },
+  "event": {
+    "id": "9a1b2c3d4e5f60718293a4b5c6d7e8f9",
+    "level": "error",
+    "environment": "production",
+    "release": "1.4.0"
+  }
+}

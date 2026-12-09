@@ -2790,6 +2790,7 @@
         "permissions": "Permisos que añade",
         "network": "Llama a",
         "networkSetting": "los hosts de {setting}",
+        "events": "Recibe eventos",
         "none": "Ninguno",
         "yes": "Sí",
         "about": "Acerca de",

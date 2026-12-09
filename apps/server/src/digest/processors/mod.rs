@@ -137,6 +137,12 @@ impl Processors {
         }
     }
 
+    /// Publishes issue events to `events`, the plugin host's.
+    pub fn with_plugin_events(mut self, events: crate::plugins::events::PluginEvents) -> Self {
+        self.errors.plugin_events = events;
+        self
+    }
+
     pub fn with_counters(mut self, counters: &'static crate::telemetry::Counters) -> Self {
         self.counters = counters;
         self.errors.counters = counters;

@@ -2,7 +2,9 @@
 //! lost or stored twice. These pin today's guarantee so the ingest/digest
 //! redesign cannot regress it.
 
-use crate::common::crash::{assert_acked_events_survive, assert_alerts_survive};
+use crate::common::crash::{
+    assert_acked_events_survive, assert_alerts_survive, assert_plugin_events_survive,
+};
 
 #[tokio::test]
 async fn crash_after_spool_fsync_before_link() {
@@ -34,4 +36,18 @@ async fn crash_after_alerts_before_delete() {
 #[tokio::test]
 async fn crash_after_alerts_before_delete_with_an_alert_rule() {
     assert_alerts_survive("digest.after_alerts_before_delete").await;
+}
+
+/// Events queued for a plugin with a batch's alerts, then the process died
+/// before its files went: the replay queues none twice.
+#[tokio::test]
+async fn crash_after_alerts_before_delete_with_a_subscribed_plugin() {
+    assert_plugin_events_survive("digest.after_alerts_before_delete").await;
+}
+
+/// The batch committed and the process died before its events were queued:
+/// the replay queues them.
+#[tokio::test]
+async fn crash_after_digest_commit_before_release_with_a_subscribed_plugin() {
+    assert_plugin_events_survive("digest.after_commit_before_release").await;
 }

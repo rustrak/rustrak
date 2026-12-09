@@ -19,6 +19,7 @@ If you want to use plugins, read [Install and manage plugins](/plugins/install).
 - **Add permissions.** They show up in roles, beside Rustrak's own, and its routes and pages can require them.
 - **Serve public files.** A script a website loads, under `/public/<plugin>/`.
 - **Run on a schedule and in the background.** [Scheduled tasks](/plugins/tasks) run on a crontab, and [background jobs](/plugins/jobs) take work a route hands off.
+- **Act on what happens in Rustrak.** [Events](/plugins/events) tell it about new issues and user feedback, regressions, new releases and failed cron check-ins, with their data.
 - **Call other services.** Over HTTP, and only to the hosts it declares or the admin adds. See [Outbound HTTP](/plugins/network).
 
 The official Web Traffic plugin, for one, adds a traffic report to each project it runs in:
@@ -29,7 +30,7 @@ The official Web Traffic plugin, for one, adds a traffic report to each project 
 
 - **Read Rustrak's database.** The server code sees only its own SQLite file. It cannot read your issues, events or projects. Its pages can, through `useRustrakApi`, as the person looking at them.
 - **Open sockets or touch the disk.** Rustrak links WASI only because Rust's standard library imports it, and hands the component an empty context: no sockets, no preopened directories, no environment variables. Its one way out is `ctx.fetch`, to the hosts it is allowed.
-- **Hook into ingestion.** A plugin's code runs while it answers a request or in a [scheduled task](/plugins/tasks) or a [background job](/plugins/jobs), never on an ingested event.
+- **Hook into ingestion.** A plugin's code never runs while Rustrak ingests an event, and cannot change or drop one. It hears about one only through [events](/plugins/events), after the event is stored.
 - **See credentials.** Rustrak strips `Cookie`, `Authorization` and `X-Rustrak-Key` before a request reaches the plugin, and drops any `Set-Cookie` the plugin answers with.
 
 ## How Rustrak runs it

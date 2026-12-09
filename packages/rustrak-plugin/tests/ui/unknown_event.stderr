@@ -1,0 +1,5 @@
+error: no event "issue.deleted": one of issue.created, issue.unresolved, release.created, monitor.failed
+ --> tests/ui/unknown_event.rs:3:12
+  |
+3 | #[on_event("issue.deleted")]
+  |            ^^^^^^^^^^^^^^^

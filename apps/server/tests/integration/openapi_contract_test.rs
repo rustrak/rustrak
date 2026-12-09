@@ -166,6 +166,7 @@ async fn seed(db: &TestDb) -> (Seed, String) {
 
     ReleaseService::create(
         &db.pool,
+        &Default::default(),
         project.id,
         CreateRelease {
             version: CONTRACT_RELEASE.into(),

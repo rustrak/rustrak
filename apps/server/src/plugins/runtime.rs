@@ -305,6 +305,46 @@ impl Runtime {
     }
 }
 
+/// One event, as `on-events` takes it (`events.event` in the WIT).
+#[derive(Debug, Clone, wasmtime::component::ComponentType, wasmtime::component::Lower)]
+#[component(record)]
+pub struct WitEvent {
+    pub id: String,
+    pub kind: String,
+    pub version: u32,
+    #[component(name = "project-id")]
+    pub project_id: Option<u64>,
+    #[component(name = "occurred-at")]
+    pub occurred_at: u64,
+    pub data: String,
+}
+
+impl Runtime {
+    /// Hands `events`, all of one project, to the plugin on a fresh
+    /// instance: one result per event. Looked up like `run-task`: only a
+    /// 0.1.2 plugin exports it.
+    pub fn on_events(
+        &self,
+        plugin: &Loaded,
+        events: Vec<WitEvent>,
+        budget: Duration,
+        settings: SettingsSource,
+    ) -> Result<Vec<Result<(), String>>, CallError> {
+        let project = events.first().and_then(|e| e.project_id);
+        let mut store = self.store(plugin, budget, Some(settings), project);
+        let instance = plugin
+            .pre
+            .instance_pre()
+            .instantiate(&mut store)
+            .map_err(trap)?;
+        let run = instance
+            .get_typed_func::<(Vec<WitEvent>,), (Vec<Result<(), String>>,)>(&mut store, "on-events")
+            .map_err(|e| CallError::Trap(format!("{e:#}")))?;
+        let (outcome,) = run.call(&mut store, (events,)).map_err(trap)?;
+        Ok(outcome)
+    }
+}
+
 /// Calls `name`, an export of the 0.1.1 world that answers
 /// `result<_, string>`, on a fresh instance in `store`.
 fn call_export<P>(

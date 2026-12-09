@@ -27706,6 +27706,7 @@
           "permissions",
           "network",
           "networkSettings",
+          "events",
           "allProjects",
           "projects",
           "ui",
@@ -27733,6 +27734,13 @@
               "string",
               "null"
             ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The core events it receives (`issue.created`, ...), with their data."
           },
           "icon": {
             "type": [
