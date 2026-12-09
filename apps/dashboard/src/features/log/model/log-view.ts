@@ -89,9 +89,12 @@ export interface MessagePart {
  */
 export function messageParts(text: string, query: string): MessagePart[] {
   const spans = ansiSpans(text);
+  // One span is the common case -- a message with no escapes, or one coloured
+  // all the way through -- but its text is the *parsed* text, not `text`: the
+  // escapes are gone and an erased progress bar's line is not there either.
   if (spans.length === 1) {
     let offset = 0;
-    return matchParts(text, query).map((part) => {
+    return matchParts(spans[0].text, query).map((part) => {
       const at = offset;
       offset += part.text.length;
       return { ...part, style: spans[0].style, offset: at };
