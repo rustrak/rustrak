@@ -1,0 +1,33 @@
+---
+version: v0.38.2
+title: SSO Accounts and ELF Symbolication
+description: SSO accounts created ahead of the first sign-in, Linux and Android NDK symbolication, ANSI colours and a Korean locale
+date: 2026-12-09
+tags: [sso, native, dashboard, i18n]
+---
+
+## SSO Accounts Ahead of the First Sign-in
+
+Create the account of someone who will sign in through SSO before they do, and give them roles right away. Use **Create SSO account** on **Settings → Members**, `POST /api/team` or the MCP `create_team_member` tool.
+
+- The account has no password; its first SSO sign-in with that verified email links it
+- Set `sso_subject` to link one exact identity up front
+- With `OIDC_AUTO_PROVISION` off, these accounts work as an allowlist
+- Once linked, a passwordless account belongs to its identity: no other one gets in by email
+
+See [Single Sign-On](/configuration/sso/).
+
+## Linux and Android NDK Symbolication
+
+Native crashes from Linux and Android NDK apps resolve to functions, files and lines with ELF debug files: upload the unstripped binary or its split `.debug`. See [Debug files](/usage/debug-files/#linux-and-android-ndk-elf). ([@5aaee9](https://github.com/5aaee9))
+
+## ANSI Colours
+
+Logs, breadcrumbs, issue titles and exception values that carry terminal colour codes now show the colours instead of raw escapes, in the theme's palette. Cursor moves, progress bars and other control sequences are removed. ([@Goldloli](https://github.com/Goldloli))
+
+## Improvements
+
+- Korean dashboard locale ([@everyt](https://github.com/everyt))
+- The time window you pick is kept across pages
+- Plugins can subscribe to issue, release and monitor events. See [Plugin events](/plugins/events/)
+- serde_json 1.0.157 for RUSTSEC-2026-0649
