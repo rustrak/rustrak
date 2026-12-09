@@ -186,10 +186,24 @@ function readCsi(text: string, at: number): Escape {
     const body = text.slice(at + 2, i);
     return {
       end: i + 1,
-      params: body === '' ? [0] : body.split(';').map(Number),
+      params: body === '' ? [0] : body.split(';').flatMap(sgrGroup),
     };
   }
   return { end: text.length, params: null };
+}
+
+/**
+ * One `;`-separated SGR parameter, with its `:` sub-parameters. `38:5:n` and
+ * `38:2::r:g:b` (the empty field is the colour space) read like their `;`
+ * forms; any other sub-parameter, such as the curly style in `4:3`, is
+ * dropped so it is not mistaken for a parameter of its own.
+ */
+function sgrGroup(group: string): number[] {
+  if (!group.includes(':')) return [Number(group)];
+  const parts = group.split(':');
+  if (parts[0] !== '38' && parts[0] !== '48') return [Number(parts[0])];
+  if (parts[1] === '2' && parts.length === 6) parts.splice(2, 1);
+  return parts.map(Number);
 }
 
 /** OSC, DCS, SOS, PM and APC payloads are not message text. */

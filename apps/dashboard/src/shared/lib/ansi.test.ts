@@ -133,6 +133,19 @@ describe('ansiSpans', () => {
     expect(colors('\u001b[38;5;300mx')).toEqual([undefined]);
   });
 
+  it('reads the colon form of an extended colour like the semicolon one', () => {
+    expect(colors('\u001b[38:5:196mx')).toEqual(['rgb(255, 0, 0)']);
+    expect(colors('\u001b[38:2::18:52:86mx')).toEqual(['rgb(18, 52, 86)']);
+    expect(colors('\u001b[38:2:18:52:86mx')).toEqual(['rgb(18, 52, 86)']);
+    expect(ansiSpans('\u001b[1;38:5:196mx')).toEqual([
+      { text: 'x', style: { bold: true, color: 'rgb(255, 0, 0)' } },
+    ]);
+    // The curly style in `4:3` is not a parameter of its own: no italic.
+    expect(ansiSpans('\u001b[4:3mx')).toEqual([
+      { text: 'x', style: { underline: true } },
+    ]);
+  });
+
   it('keeps a malformed 24-bit value out of the style', () => {
     expect(colors('\u001b[38;2;300;0;0mx')).toEqual([undefined]);
   });
