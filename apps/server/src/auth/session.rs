@@ -38,8 +38,12 @@ impl FromRequest for AuthenticatedUser {
             let session = Session::extract(&req)
                 .await
                 .map_err(|_| AppError::Unauthorized("Session error".to_string()))?;
-            let user_id = get_user_id_from_session(&session)
-                .ok_or_else(|| AppError::Unauthorized("Not authenticated".to_string()))?;
+            let Some(user_id) = get_user_id_from_session(&session) else {
+                return match crate::auth::trusted::trusted_owner(&req).await? {
+                    Some(owner) => Ok(AuthenticatedUser(owner)),
+                    None => Err(AppError::Unauthorized("Not authenticated".to_string()).into()),
+                };
+            };
             let pool = crate::auth::extractors::pool(&req)?;
             let user = UsersService::get_by_id(pool.get_ref(), user_id)
                 .await?

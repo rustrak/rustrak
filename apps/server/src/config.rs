@@ -69,6 +69,10 @@ pub struct Config {
     pub oidc: Option<OidcConfig>,
     /// `RUSTRAK_BOOTSTRAP_TOKEN`: the first API token of an empty install.
     pub bootstrap_token: Option<Secret>,
+    /// `RUSTRAK_AUTH_TRUSTED_NETWORKS`: comma-separated addresses or CIDR
+    /// networks whose requests act as the owner with no sign-in (#732).
+    /// Empty, the default, trusts nothing. See `auth::trusted`.
+    pub auth_trusted_networks: Vec<crate::auth::TrustedNetwork>,
     /// `CREATE_SUPERUSER`, `email:password`.
     pub create_superuser: Option<Secret>,
     /// `RUSTRAK_CONFIG`: the path of `rustrak.toml`, the declarative bootstrap
@@ -386,6 +390,7 @@ impl Default for Config {
             n_plus_one: NPlusOneConfig::default(),
             oidc: None,
             bootstrap_token: None,
+            auth_trusted_networks: Vec::new(),
             create_superuser: None,
             config_file: None,
             github_api_url: "https://api.github.com".to_string(),
@@ -473,6 +478,12 @@ impl Config {
             n_plus_one: NPlusOneConfig::from_env()?,
             oidc: OidcConfig::from_env()?,
             bootstrap_token: env::var("RUSTRAK_BOOTSTRAP_TOKEN").ok().map(Secret),
+            auth_trusted_networks: non_empty("RUSTRAK_AUTH_TRUSTED_NETWORKS")
+                .unwrap_or_default()
+                .split(',')
+                .filter(|n| !n.trim().is_empty())
+                .map(|n| n.parse().map_err(ConfigError::InvalidTrustedNetwork))
+                .collect::<Result<_, _>>()?,
             create_superuser: env::var("CREATE_SUPERUSER").ok().map(Secret),
             config_file: non_empty("RUSTRAK_CONFIG").map(std::path::PathBuf::from),
             github_api_url: non_empty("GITHUB_API_URL").unwrap_or(defaults.github_api_url),
@@ -766,6 +777,7 @@ pub enum ConfigError {
     InvalidNumber { name: String, value: String },
     PasswordLoginDisabledWithoutSso,
     InvalidGroupRole(String),
+    InvalidTrustedNetwork(String),
 }
 
 impl std::fmt::Display for ConfigError {
@@ -802,6 +814,9 @@ impl std::fmt::Display for ConfigError {
             ),
             ConfigError::InvalidNumber { name, value } => {
                 write!(f, "{name} must be a number, got \"{value}\"")
+            }
+            ConfigError::InvalidTrustedNetwork(reason) => {
+                write!(f, "RUSTRAK_AUTH_TRUSTED_NETWORKS: {reason}")
             }
             ConfigError::PasswordLoginDisabledWithoutSso => write!(
                 f,
