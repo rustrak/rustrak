@@ -151,6 +151,26 @@ The value is a comma-separated list of IP addresses and CIDR networks. A bare ad
 - Two-factor sign-in is not asked for, and everything done this way is recorded as the owner.
 - If you sign in as someone else, that session wins. **Sign out** works, but the next page load puts you back in as the owner.
 
+#### In Docker
+
+Through a published port, Rustrak sees the gateway of the container's network as the client, never `127.0.0.1`, so `127.0.0.1` alone does not let in the browser on your host. Either of these works:
+
+- **Publish the port on the host's loopback only, and trust the gateway.** Nothing but the host itself, including an SSH tunnel to it, can reach the port.
+
+  ```bash
+  docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}'
+  # 172.17.0.1
+
+  docker run -p 127.0.0.1:8080:8080 \
+    -e RUSTRAK_AUTH_TRUSTED_NETWORKS=172.17.0.1 ...
+  ```
+
+  With Compose, inspect the network Compose created for the project instead of `bridge`.
+
+- **On Linux, run with `network_mode: host`.** There is no gateway in between, Rustrak sees `127.0.0.1`, and `127.0.0.1,::1` is enough.
+
+Do not trust the gateway while the port is published on every interface (`-p 8080:8080`): you would have to be sure that requests from other machines never arrive with the gateway's address.
+
 ## OpenID Connect SSO
 
 Optional sign-in through Pocket ID, Authentik, Keycloak, Google or any other
