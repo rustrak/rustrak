@@ -2514,3 +2514,67 @@ async fn an_artifact_bundle_that_inflates_past_the_limit_fails() {
     assert_eq!(done["state"], "error", "{done}");
     assert!(list_files(&db.pool, project_id).await.unwrap().is_empty());
 }
+
+/// Sentry forgets an assembly's state after 10 minutes and keeps the chunks,
+/// so the same bundle uploaded later is assembled again, which re-dates it
+/// (`tasks/assemble.py`). Rustrak deletes the chunks: past those 10 minutes
+/// it asks for them again, so a later upload renews the files, or restores
+/// them once retention has deleted them.
+#[actix_web::test]
+async fn an_upload_after_ten_minutes_assembles_the_bundle_again() {
+    let db = TestDb::new().await;
+    let token = create_test_token(&db.pool).await;
+    let project = ProjectService::create(
+        &db.pool,
+        CreateProject {
+            name: "assemble-again".to_string(),
+            slug: Some("assemble-again".to_string()),
+            platform: None,
+        },
+    )
+    .await
+    .expect("project creation must succeed");
+    let config = crate::common::config();
+    let app = crate::common::app_with_config(&db.pool, config.clone()).await;
+    let bundle = build_test_artifact_bundle();
+    let checksum = sha1_hex(&bundle);
+    rustrak::services::sourcemap::store_chunks(
+        &db.pool,
+        vec![(checksum.clone(), bundle)],
+        config.max_chunk_size_bytes,
+    )
+    .await
+    .unwrap();
+    let body =
+        serde_json::json!({"checksum": checksum, "chunks": [checksum], "projects": [project.slug]});
+    let assemble = || {
+        test::TestRequest::post()
+            .uri("/api/0/organizations/my-org/artifactbundle/assemble/")
+            .insert_header(("Authorization", format!("Bearer {token}")))
+            .set_json(&body)
+            .to_request()
+    };
+    let created: Value = test::call_and_read_body_json(&app, assemble()).await;
+    assert_eq!(created["state"], "created");
+    set_assembly_job_state(&db.pool, &checksum, project.id, "ok").await;
+    sqlx::query("DELETE FROM assembly_job_chunks")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM chunk")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+
+    let polled: Value = test::call_and_read_body_json(&app, assemble()).await;
+    assert_eq!(polled["state"], "ok", "a poll right after still hears ok");
+
+    sqlx::query("UPDATE assembly_jobs SET updated_at = $1")
+        .bind(chrono::Utc::now() - chrono::Duration::minutes(11))
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let later: Value = test::call_and_read_body_json(&app, assemble()).await;
+    assert_eq!(later["state"], "not_found");
+    assert_eq!(later["missingChunks"], serde_json::json!([checksum]));
+}

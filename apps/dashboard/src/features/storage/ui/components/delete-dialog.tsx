@@ -147,6 +147,28 @@ function PluginChoices({
   ));
 }
 
+/** The request a choice in the dialog makes. */
+function cleanupOptions(
+  kinds: readonly Kind[],
+  days: number,
+  project: string,
+  debugFiles: boolean,
+  plugins: string[],
+): CleanupRequest {
+  return {
+    older_than_days: days,
+    project_id: project === ALL ? undefined : Number(project),
+    include_events: kinds.includes('events'),
+    include_transactions: kinds.includes('transactions'),
+    include_logs: kinds.includes('logs'),
+    include_metrics: kinds.includes('metrics'),
+    include_uptime: kinds.includes('uptime'),
+    include_crons: kinds.includes('crons'),
+    include_debug_files: debugFiles,
+    plugins,
+  };
+}
+
 function Editor({
   projects,
   isPending,
@@ -172,27 +194,12 @@ function Editor({
   const { withHistory, unchecked, setUnchecked, plugins, failed } =
     usePluginChoice(project);
 
-  const options = {
-    older_than_days: days,
-    project_id: project === ALL ? undefined : Number(project),
-    include_events: kinds.includes('events'),
-    include_transactions: kinds.includes('transactions'),
-    include_logs: kinds.includes('logs'),
-    include_metrics: kinds.includes('metrics'),
-    include_uptime: kinds.includes('uptime'),
-    include_crons: kinds.includes('crons'),
-    include_debug_files: debugFiles,
-    plugins,
-  };
-
-  const nothingChosen =
-    kinds.length === 0 && plugins.length === 0 && !sourceMaps && !debugFiles;
+  const options = cleanupOptions(kinds, days, project, debugFiles, plugins);
+  const anyRows = kinds.length > 0 || plugins.length > 0 || debugFiles;
+  const nothingChosen = !anyRows && !sourceMaps;
   const { state, maps, rows, parts, size, retry } = useDeletion(
     options,
-    {
-      rows: kinds.length > 0 || plugins.length > 0 || debugFiles,
-      sourceMaps,
-    },
+    { rows: anyRows, sourceMaps },
     projects,
   );
 
@@ -453,7 +460,11 @@ function whatGoes(
   const parts = known ? removedParts({ ...known, source_maps: maps }, t) : [];
   const freed = unused?.bytes_freed ?? 0;
   const size = known
-    ? estimateSize(known, projects, freed + known.plugin_rows * pluginRow)
+    ? estimateSize(
+        known,
+        projects,
+        freed + known.plugin_rows * pluginRow + known.debug_files_bytes,
+      )
     : formatBytes(freed);
   return { maps, rows, parts, size };
 }

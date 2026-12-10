@@ -1151,6 +1151,21 @@ pub async fn enqueue_assembly(
                 None => None,
             }
         }
+        // Sentry forgets an assembly's state after 10 minutes
+        // (`set_assemble_status`, `ex=600`), so the same bundle uploaded later
+        // is assembled again and re-dated. Its chunks are gone here, so a
+        // later upload is asked for them: it renews the files, or restores
+        // them once retention has deleted them.
+        Some(job)
+            if job.state == "ok"
+                && chrono::Utc::now() - job.updated_at >= chrono::Duration::minutes(10) =>
+        {
+            sqlx::query("DELETE FROM assembly_jobs WHERE id = $1")
+                .bind(job.id)
+                .execute(pool)
+                .await?;
+            None
+        }
         Some(job) if job.state != "error" => {
             return Ok(job_response(job.state.as_str(), job.detail));
         }

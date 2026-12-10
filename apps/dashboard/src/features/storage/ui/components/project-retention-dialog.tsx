@@ -57,6 +57,12 @@ export function ProjectRetentionDialog({
   );
 }
 
+/** Every window a project can set: the kinds, then its debug files. */
+const WINDOWS: readonly (readonly [string, keyof RetentionWindows])[] = [
+  ...KINDS.map((k) => [k, WINDOW_FIELD[k]] as const),
+  ['debugFiles', 'debug_files_days'],
+];
+
 function Editor({
   project,
   retention,
@@ -79,8 +85,8 @@ function Editor({
   const own = draft.overrides?.find((o) => o.project_id === project.id);
   const keep = (days: number | null) =>
     days === null ? t('keep.forever') : t('keep.days', { count: days });
-  const general = KINDS.map(
-    (k) => `${t(`kind.${k}`)} ${keep(draft.defaults[WINDOW_FIELD[k]])}`,
+  const general = WINDOWS.map(
+    ([k, field]) => `${t(`kind.${k}`)} ${keep(draft.defaults[field])}`,
   ).join(' · ');
 
   const setOwn = (windows: RetentionWindows | null) =>
@@ -120,25 +126,14 @@ function Editor({
           >
             {own && (
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {KINDS.map((kind) => (
+                {WINDOWS.map(([kind, field]) => (
                   <div key={kind} className="space-y-1">
                     <span className="text-hint text-fg-subtle">
                       {t(`kind.${kind}`)}
                     </span>
                     <KeepForSelect
-                      value={own[WINDOW_FIELD[kind]]}
-                      onChange={(days) =>
-                        setOwn({
-                          events_days: own.events_days,
-                          transactions_days: own.transactions_days,
-                          logs_days: own.logs_days,
-                          metrics_days: own.metrics_days,
-                          uptime_days: own.uptime_days,
-                          crons_days: own.crons_days,
-                          debug_files_days: own.debug_files_days,
-                          [WINDOW_FIELD[kind]]: days,
-                        })
-                      }
+                      value={own[field]}
+                      onChange={(days) => setOwn({ ...own, [field]: days })}
                       label={t(`kind.${kind}`)}
                       disabled={isPending}
                     />

@@ -1533,6 +1533,7 @@ async fn test_execute_cleanup_in_small_batches_removes_everything_and_keeps_coun
             uptime_checks: 0,
             cron_checkins: 0,
             debug_files: 0,
+            debug_files_bytes: 0,
         }
     );
     assert!(progress.len() > 3, "progress is reported batch by batch");

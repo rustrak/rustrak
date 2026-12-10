@@ -184,6 +184,7 @@ describe('debug files', () => {
       uptime_checks: 0,
       cron_checkins: 0,
       debug_files: 2,
+      debug_files_bytes: 0,
     };
     expect(removedParts(counts, (key) => key)).toEqual(['unit.debugFiles']);
   });
@@ -278,6 +279,7 @@ describe('estimateSize', () => {
     uptime_checks: 0,
     cron_checkins: 0,
     debug_files: 0,
+    debug_files_bytes: 0,
   };
 
   it('is not guessed before the figures to price it are in', () => {
@@ -308,6 +310,7 @@ describe('estimateBytes', () => {
           uptime_checks: 0,
           cron_checkins: 0,
           debug_files: 0,
+          debug_files_bytes: 0,
         },
         projects,
       ),
@@ -329,6 +332,7 @@ describe('removedParts', () => {
       uptime_checks: 0,
       cron_checkins: 0,
       debug_files: 0,
+      debug_files_bytes: 0,
     };
     expect(removedParts(counts, (key) => key)).toEqual([
       'unit.errors',
@@ -519,6 +523,7 @@ describe('uptime checks', () => {
       uptime_checks: 2,
       cron_checkins: 0,
       debug_files: 0,
+      debug_files_bytes: 0,
     };
     expect(estimateBytes(counts, withUptime)).toBe(200);
     expect(removedParts(counts, (key) => key)).toEqual(['unit.uptimeChecks']);
@@ -570,6 +575,7 @@ describe('cron check-ins', () => {
       uptime_checks: 0,
       cron_checkins: 1,
       debug_files: 0,
+      debug_files_bytes: 0,
     };
     expect(estimateBytes(counts, crons)).toBe(150);
     expect(removedParts(counts, (key) => key)).toEqual(['unit.cronCheckIns']);

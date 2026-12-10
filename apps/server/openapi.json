@@ -23570,7 +23570,8 @@
           "plugin_rows",
           "uptime_checks",
           "cron_checkins",
-          "debug_files"
+          "debug_files",
+          "debug_files_bytes"
         ],
         "properties": {
           "cron_checkins": {
@@ -23581,6 +23582,11 @@
             "type": "integer",
             "format": "int64",
             "description": "Debug files (source maps, dSYMs, ProGuard mappings) unused past their\nwindow; only a retention cleanup removes them."
+          },
+          "debug_files_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What the files those debug files leave unused weigh; previews only."
           },
           "events": {
             "type": "integer",

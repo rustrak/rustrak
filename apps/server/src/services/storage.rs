@@ -1136,7 +1136,8 @@ impl StorageService {
                     let removed = sqlx::query(
                         "DELETE FROM source_file_metadata WHERE id IN ( \
                              SELECT id FROM source_file_metadata \
-                             WHERE project_id = $1 AND last_used_at < $2 LIMIT $3)",
+                             WHERE project_id = $1 AND last_used_at < $2 LIMIT $3) \
+                         AND last_used_at < $2",
                     )
                     .bind(project_id)
                     .bind(cutoff)
@@ -1429,8 +1430,21 @@ impl StorageService {
             spans += standalone;
         }
 
-        let mut debug_files = 0;
+        let (mut debug_files, mut debug_files_bytes) = (0, 0);
         if filter.include_debug_files {
+            // Files only expiring rows hold: what the source-map GC frees.
+            debug_files_bytes = sqlx::query_scalar(
+                "SELECT CAST(COALESCE(SUM(f.size), 0) AS BIGINT) FROM source_file f \
+                 WHERE EXISTS (SELECT 1 FROM source_file_metadata m WHERE m.file_id = f.id \
+                     AND m.last_used_at < $1 AND ($2 IS NULL OR m.project_id = $3)) \
+                 AND NOT EXISTS (SELECT 1 FROM source_file_metadata m WHERE m.file_id = f.id \
+                     AND NOT (m.last_used_at < $1 AND ($2 IS NULL OR m.project_id = $3)))",
+            )
+            .bind(cutoff)
+            .bind(project_id)
+            .bind(project_id)
+            .fetch_one(pool)
+            .await?;
             debug_files = sqlx::query_scalar(
                 "SELECT COUNT(*) FROM source_file_metadata WHERE last_used_at < $1 \
                  AND project_id IN (SELECT id FROM projects WHERE $2 IS NULL OR id = $3)",
@@ -1468,6 +1482,7 @@ impl StorageService {
                 0
             },
             debug_files,
+            debug_files_bytes,
         })
     }
 

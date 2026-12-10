@@ -2097,6 +2097,7 @@ async fn debug_files_unused_past_their_window_go_with_their_files() {
         preview["debug_files"], 1,
         "the preview counts what would go"
     );
+    assert_eq!(preview["debug_files_bytes"], 1_024);
     assert_eq!(
         debug_file_count(&db.pool, default_project).await,
         2,
@@ -2189,6 +2190,11 @@ async fn a_cleanup_now_deletes_unused_debug_files_only_when_asked() {
             .to_request();
         let preview: Value = test::call_and_read_body_json(&app, req).await;
         assert_eq!(preview["debug_files"], 2 - left);
+        assert_eq!(
+            preview["debug_files_bytes"],
+            1_024 * (2 - left),
+            "what its file weighs"
+        );
 
         let req = test::TestRequest::post()
             .uri("/api/storage/cleanup")

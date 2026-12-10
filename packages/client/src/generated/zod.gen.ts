@@ -342,6 +342,7 @@ export const zChunkUploadOptions = z.object({
 export const zCleanupCounts = z.object({
     cron_checkins: z.int(),
     debug_files: z.int(),
+    debug_files_bytes: z.int(),
     events: z.int(),
     issues_removed: z.int(),
     logs: z.int(),

@@ -580,6 +580,10 @@ export type CleanupCounts = {
      * window; only a retention cleanup removes them.
      */
     debug_files: number;
+    /**
+     * What the files those debug files leave unused weigh; previews only.
+     */
+    debug_files_bytes: number;
     events: number;
     issues_removed: number;
     logs: number;

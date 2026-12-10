@@ -184,12 +184,17 @@ pub struct CleanupCounts {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(required))]
     pub debug_files: i64,
+    /// What the files those debug files leave unused weigh; previews only.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub debug_files_bytes: i64,
 }
 
 impl std::ops::AddAssign for CleanupCounts {
     fn add_assign(&mut self, other: Self) {
         self.cron_checkins += other.cron_checkins;
         self.debug_files += other.debug_files;
+        self.debug_files_bytes += other.debug_files_bytes;
         self.uptime_checks += other.uptime_checks;
         self.plugin_rows += other.plugin_rows;
         self.events += other.events;
