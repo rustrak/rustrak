@@ -245,6 +245,13 @@ impl DbSourceMapProvider {
 
     async fn read(&self, storage_path: &str) -> Option<Bytes> {
         match self.store.get(storage_path).await {
+            Ok(d) if d.starts_with(&ZSTD_MAGIC) => match decompress(&d, MAX_DECODED_SIZE) {
+                Ok(d) => Some(Bytes::from(d)),
+                Err(e) => {
+                    log::warn!("failed to decompress {storage_path}: {e}");
+                    None
+                }
+            },
             Ok(d) => Some(d),
             Err(crate::services::sourcemap_store::StoreError::NotFound(_)) => {
                 log::warn!(
@@ -691,6 +698,63 @@ pub async fn write_chunks<W: tokio::io::AsyncWrite + Unpin>(
     Ok(written)
 }
 
+/// Files read whole for every event that needs them. They stay as they
+/// came: decompressing a 17 MB native symcache took an event from 0.6 ms to
+/// 8 ms in measurement. The rest is read once (to build a cache at upload)
+/// or parsed once into the map cache, so they are stored compressed.
+const READ_ON_EVERY_EVENT: [&str; 3] = [
+    crate::services::native::SYMCACHE_FILE_TYPE,
+    crate::services::jvm::PROGUARD_CACHE_FILE_TYPE,
+    crate::services::jvm::SOURCE_BUNDLE_FILE_TYPE,
+];
+
+/// The frame every zstd file starts with; nothing else stored does (JSON,
+/// ProGuard text, ELF and Mach-O have their own).
+const ZSTD_MAGIC: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
+
+/// `data` with zstd at its default level, or as it is when that is not
+/// smaller. Level 3 kept source maps at 23% of their size, against 20% at
+/// level 9 for four times the CPU.
+async fn compress(data: Bytes) -> AppResult<Bytes> {
+    tokio::task::spawn_blocking(move || match zstd::bulk::compress(&data, 3) {
+        Ok(z) if z.len() < data.len() => Ok(Bytes::from(z)),
+        Ok(_) => Ok(data),
+        Err(e) => Err(AppError::Internal(format!(
+            "failed to compress source file: {e}"
+        ))),
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+/// The most a stored file decodes to: the 1 GiB Sentry allows a file in a
+/// bundle, larger than any debug file the assembly accepts. Nothing stored
+/// compressed is larger, but an uploader can store a zstd frame of their own
+/// as a cache, which is kept as it came and decoded when read.
+const MAX_DECODED_SIZE: usize = 1 << 30;
+
+/// `data` decompressed, refused past `max` bytes: into one buffer of the size
+/// its frame records, which [`compress`] always writes, checked before it is
+/// allocated; or, for a frame that records none, streamed and cut off there.
+fn decompress(data: &[u8], max: usize) -> std::io::Result<Vec<u8>> {
+    let too_large = || std::io::Error::other(format!("decodes past {max} bytes"));
+    match zstd::bulk::Decompressor::upper_bound(data) {
+        Some(size) if size > max => Err(too_large()),
+        Some(size) => zstd::bulk::decompress(data, size),
+        None => {
+            use std::io::Read;
+            let mut out = Vec::new();
+            zstd::stream::read::Decoder::new(data)?
+                .take(max as u64 + 1)
+                .read_to_end(&mut out)?;
+            if out.len() > max {
+                return Err(too_large());
+            }
+            Ok(out)
+        }
+    }
+}
+
 /// Stores `file_bytes` in the CAS and records it as `project_id`'s
 /// `file_type` for `debug_uuid`. A re-upload for the same debug ID wins, as
 /// in Sentry, which resolves to the newest file.
@@ -705,15 +769,22 @@ pub(crate) async fn store_file(
     let mut fhasher = sha1::Sha1::new();
     fhasher.update(&file_bytes);
     let storage_key = hex::encode(fhasher.finalize());
-    let file_size = file_bytes.len() as i32;
+    let file_bytes = if READ_ON_EVERY_EVENT.contains(&file_type) {
+        file_bytes
+    } else {
+        compress(file_bytes).await?
+    };
 
     // Store file in CAS (outside transaction — idempotent).
     // Propagate errors: a store failure must abort the job so chunks are NOT
-    // deleted and the assembly can be retried.
-    store
+    // deleted and the assembly can be retried. Its answer is what the disk
+    // holds, which is what the storage figures add up: a file an earlier
+    // version stored uncompressed is kept as it is.
+    let file_size = store
         .put(&storage_key, file_bytes)
         .await
-        .map_err(|e| AppError::Internal(format!("failed to store source file: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("failed to store source file: {}", e)))?
+        as i32;
 
     // Insert, then select: an upsert's RETURNING is empty on conflict.
     sqlx::query(
@@ -1374,6 +1445,24 @@ pub async fn list_files(pool: &DbPool, project_id: i32) -> AppResult<Vec<SourceM
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A frame that would decode past the cap is refused, whether it says
+    /// its size (checked before anything is allocated) or not (cut off
+    /// while streaming): an uploader chooses both.
+    #[test]
+    fn decompressing_stops_at_the_cap() {
+        let data = vec![0u8; 64 * 1024];
+        let sized = zstd::bulk::compress(&data, 3).unwrap();
+        let mut unsized_ = zstd::stream::Encoder::new(Vec::new(), 3).unwrap();
+        std::io::Write::write_all(&mut unsized_, &data).unwrap();
+        let unsized_ = unsized_.finish().unwrap();
+        assert!(zstd::bulk::Decompressor::upper_bound(&unsized_).is_none());
+
+        for frame in [&sized, &unsized_] {
+            assert_eq!(decompress(frame, data.len()).unwrap(), data);
+            assert!(decompress(frame, data.len() - 1).is_err());
+        }
+    }
 
     struct MockProvider {
         data: Bytes,

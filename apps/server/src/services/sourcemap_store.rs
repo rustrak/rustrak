@@ -12,7 +12,9 @@ pub enum StoreError {
 
 #[async_trait::async_trait]
 pub trait SourceMapStore: Send + Sync + 'static {
-    async fn put(&self, key: &str, data: Bytes) -> Result<(), StoreError>;
+    /// Stores `data` under `key` unless a file is already there, and answers
+    /// with the size of the file kept.
+    async fn put(&self, key: &str, data: Bytes) -> Result<u64, StoreError>;
     async fn get(&self, key: &str) -> Result<Bytes, StoreError>;
     async fn exists(&self, key: &str) -> Result<bool, StoreError>;
     async fn delete(&self, key: &str) -> Result<(), StoreError>;
@@ -58,14 +60,14 @@ impl LocalSourceMapStore {
 
 #[async_trait::async_trait]
 impl SourceMapStore for LocalSourceMapStore {
-    async fn put(&self, key: &str, data: Bytes) -> Result<(), StoreError> {
+    async fn put(&self, key: &str, data: Bytes) -> Result<u64, StoreError> {
         Self::validate_key(key)?;
         let dest_path = self.dest_path(key);
         let shard_dir = self.shard_dir(key);
-        tokio::task::spawn_blocking(move || -> Result<(), std::io::Error> {
+        tokio::task::spawn_blocking(move || -> Result<u64, std::io::Error> {
             // Idempotent: if the file already exists (same SHA1 → same content), skip.
-            if dest_path.exists() {
-                return Ok(());
+            if let Ok(kept) = std::fs::metadata(&dest_path) {
+                return Ok(kept.len());
             }
             std::fs::create_dir_all(&shard_dir)?;
             // Atomic write: write to temp file in the same directory, then rename.
@@ -86,11 +88,11 @@ impl SourceMapStore for LocalSourceMapStore {
                     }
                 }
             }
-            Ok(())
+            Ok(std::fs::metadata(&dest_path)?.len())
         })
         .await
-        .map_err(|e| StoreError::Io(std::io::Error::other(e)))??;
-        Ok(())
+        .map_err(|e| StoreError::Io(std::io::Error::other(e)))?
+        .map_err(StoreError::Io)
     }
 
     async fn get(&self, key: &str) -> Result<Bytes, StoreError> {

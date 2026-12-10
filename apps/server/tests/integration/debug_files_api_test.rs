@@ -1126,3 +1126,60 @@ async fn a_cross_site_session_upload_is_forbidden() {
         201
     );
 }
+
+const ZSTD_MAGIC: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
+
+/// The bytes on disk of `project_id`'s `file_type`, and the size recorded
+/// for it.
+async fn on_disk(
+    db: &TestDb,
+    dir: &std::path::Path,
+    project_id: i32,
+    file_type: &str,
+) -> (Vec<u8>, i64) {
+    let (key, size): (String, i32) = sqlx::query_as(
+        "SELECT sf.storage_path, sf.size FROM source_file sf \
+         JOIN source_file_metadata m ON m.file_id = sf.id \
+         WHERE m.project_id = $1 AND m.file_type = $2",
+    )
+    .bind(project_id)
+    .bind(file_type)
+    .fetch_one(&db.pool)
+    .await
+    .expect("stored file");
+    let key = key.trim();
+    let bytes = std::fs::read(dir.join(&key[..2]).join(format!("{}.map", &key[2..]))).unwrap();
+    (bytes, size.into())
+}
+
+/// A mapping is read once, to build its cache: compressed on disk. The
+/// cache is read whole on every event, so it stays as it is: decompressing
+/// it made a native event 13 times slower in measurement.
+#[actix_web::test]
+async fn files_read_once_are_compressed_and_per_event_caches_are_not() {
+    let db = TestDb::new().await;
+    let token = create_test_token(&db.pool).await;
+    let project_id = project(&db, "difs-zstd").await;
+    // Big enough to be worth compressing, as any real mapping is.
+    let mapping: String = (0..200)
+        .map(|i| format!("com.example.Class{i} -> a.a{i}:\n    void run() -> a\n"))
+        .collect();
+    let chunk = store_chunk(&db, mapping.as_bytes()).await;
+    let body = json!({chunk.clone(): {
+        "name": format!("/proguard/{MAPPING_UUID}.txt"),
+        "chunks": [chunk.clone()]
+    }});
+    assemble(&db, &token, "difs-zstd", body).await;
+    let dir = run_worker(&db).await;
+
+    let (mapping, size) = on_disk(&db, dir.path(), project_id, "proguard").await;
+    assert_eq!(mapping[..4], ZSTD_MAGIC);
+    assert_eq!(
+        size,
+        mapping.len() as i64,
+        "the size is what the disk holds"
+    );
+    let (cache, size) = on_disk(&db, dir.path(), project_id, "proguard_cache").await;
+    assert_ne!(cache[..4], ZSTD_MAGIC);
+    assert_eq!(size, cache.len() as i64);
+}

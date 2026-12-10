@@ -49,9 +49,10 @@ impl CountingStore {
 
 #[async_trait]
 impl SourceMapStore for CountingStore {
-    async fn put(&self, key: &str, data: Bytes) -> Result<(), StoreError> {
+    async fn put(&self, key: &str, data: Bytes) -> Result<u64, StoreError> {
+        let size = data.len() as u64;
         self.files.lock().unwrap().insert(key.to_string(), data);
-        Ok(())
+        Ok(size)
     }
 
     async fn get(&self, key: &str) -> Result<Bytes, StoreError> {
