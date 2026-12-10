@@ -566,6 +566,7 @@ async fn an_events_message_reaches_the_plugin_whichever_shape_the_sdk_sent() {
             json!({ "logentry": { "message": "cart is empty" } }),
             "cart is empty",
         ),
+        (json!({ "logentry": "cart is late" }), "cart is late"),
         (
             json!({ "message": { "message": "cart is full" } }),
             "cart is full",

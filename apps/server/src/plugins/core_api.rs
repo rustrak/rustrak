@@ -545,6 +545,7 @@ fn event_record(event: &crate::models::Event) -> wit::Event {
     let message = [
         "/logentry/formatted",
         "/logentry/message",
+        "/logentry",
         "/message",
         "/message/formatted",
         "/message/message",
