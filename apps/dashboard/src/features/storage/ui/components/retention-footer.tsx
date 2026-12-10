@@ -46,7 +46,11 @@ export function RetentionFooter({
   const parts = known ? removedParts(known, t) : [];
   const plugins = useQuery(storageQueries.plugins()).data;
   const size = known
-    ? estimateSize(known, projects, known.plugin_rows * pluginRowBytes(plugins))
+    ? estimateSize(
+        known,
+        projects,
+        known.plugin_rows * pluginRowBytes(plugins) + known.debug_files_bytes,
+      )
     : '';
 
   return (

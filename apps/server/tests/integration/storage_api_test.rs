@@ -12,7 +12,9 @@ use crate::common::token_for;
 use actix_web::{test, web};
 use chrono::Utc;
 use rustrak::db::DbPool;
-use rustrak::models::{CleanupFilter, CreateProject, UserRole};
+use rustrak::models::{
+    CleanupFilter, CreateProject, RetentionSettings, RetentionWindows, UserRole,
+};
 use rustrak::services::sourcemap_store::{LocalSourceMapStore, SourceMapStore};
 use rustrak::services::{CleanupJob, ProjectService};
 use serde_json::{Value, json};
@@ -199,8 +201,15 @@ async fn execute_cleanup_refuses_a_second_run_while_one_is_running() {
         .unwrap();
     let held = blocked.acquire().await.unwrap();
     let job = web::Data::new(CleanupJob::default());
-    job.start(blocked.clone(), 30, None, CleanupFilter::all(), &[])
-        .unwrap();
+    job.start(
+        blocked.clone(),
+        30,
+        None,
+        CleanupFilter::all(),
+        &[],
+        test_store(),
+    )
+    .unwrap();
     let app = storage_app(&db.pool, Some(job.clone())).await;
 
     let (k, v) = bearer(&admin_token);
@@ -500,7 +509,7 @@ async fn retention_keeps_everything_forever_by_default() {
     assert_eq!(
         body["settings"],
         json!({
-            "defaults": {"events_days": null, "transactions_days": null, "logs_days": null, "metrics_days": null, "uptime_days": null, "crons_days": null},
+            "defaults": {"events_days": null, "transactions_days": null, "logs_days": null, "metrics_days": null, "uptime_days": null, "crons_days": null, "debug_files_days": null},
             "overrides": [],
             "frequency": "daily",
             "hour": 3,
@@ -539,7 +548,7 @@ async fn retention_settings_are_saved() {
     let body: Value = test::call_and_read_body_json(&app, req).await;
     // A client from before uptime monitors leaves `uptime_days` out: forever.
     let mut saved = settings.clone();
-    for kind in ["uptime_days", "crons_days"] {
+    for kind in ["uptime_days", "crons_days", "debug_files_days"] {
         saved["defaults"][kind] = Value::Null;
         saved["overrides"][0][kind] = Value::Null;
     }
@@ -2015,4 +2024,253 @@ async fn a_compaction_needs_twice_the_live_data_free() {
         "VACUUM would fill the disk"
     );
     assert!(compaction(None).has_room(), "unmeasurable: SQLite decides");
+}
+
+/// A debug file (source map, dSYM, ProGuard...) of `project_id` last used
+/// `unused_days` ago, in its own stored file. Returns its metadata id.
+async fn seed_debug_file(pool: &DbPool, project_id: i32, unused_days: i64) -> Uuid {
+    let checksum = format!("{}00000000", Uuid::new_v4().simple());
+    let file_id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO source_file (id, checksum, size, storage_path) VALUES ($1, $2, $3, $4)",
+    )
+    .bind(file_id)
+    .bind(&checksum)
+    .bind(1_024)
+    .bind(&checksum)
+    .execute(pool)
+    .await
+    .unwrap();
+    let id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO source_file_metadata (id, project_id, debug_id, file_type, file_id, last_used_at) \
+         VALUES ($1, $2, $3, 'source_map', $4, $5)",
+    )
+    .bind(id)
+    .bind(project_id)
+    .bind(Uuid::new_v4())
+    .bind(file_id)
+    .bind(Utc::now() - chrono::Duration::days(unused_days))
+    .execute(pool)
+    .await
+    .unwrap();
+    id
+}
+
+async fn debug_file_count(pool: &DbPool, project_id: i32) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM source_file_metadata WHERE project_id = $1")
+        .bind(project_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// Sentry's `sentry cleanup` deletes debug files and artifact bundles not
+/// used within the window (`runner/commands/cleanup.py`); the files they
+/// leave unused go with the same run.
+#[actix_web::test]
+async fn debug_files_unused_past_their_window_go_with_their_files() {
+    let db = TestDb::new().await;
+    let admin = seed_user(&db.pool, "admin@x.com", UserRole::Admin).await;
+    let token = token_for(&db.pool, admin.id).await;
+    let default_project = create_test_project(&db.pool, "default").await.id;
+    let forever = create_test_project(&db.pool, "forever").await.id;
+    for project in [default_project, forever] {
+        seed_debug_file(&db.pool, project, 40).await;
+        seed_debug_file(&db.pool, project, 5).await;
+    }
+    let settings = json!({
+        "defaults": {"debug_files_days": 30},
+        "overrides": [
+            {"project_id": forever, "events_days": null, "transactions_days": null, "logs_days": null, "debug_files_days": null}
+        ],
+    });
+    let app = storage_app(&db.pool, None).await;
+
+    let req = test::TestRequest::post()
+        .uri("/api/storage/retention/preview")
+        .insert_header(bearer(&token))
+        .set_json(&settings)
+        .to_request();
+    let preview: Value = test::call_and_read_body_json(&app, req).await;
+    assert_eq!(
+        preview["debug_files"], 1,
+        "the preview counts what would go"
+    );
+    assert_eq!(preview["debug_files_bytes"], 1_024);
+    assert_eq!(
+        debug_file_count(&db.pool, default_project).await,
+        2,
+        "and deletes nothing"
+    );
+
+    rustrak::scheduler::engine::Scheduler::update_settings(
+        &db.pool,
+        rustrak::scheduler::jobs::StorageCleanupJob::KEY,
+        settings,
+    )
+    .await
+    .unwrap();
+    let cleanup = web::Data::new(CleanupJob::default());
+    run_retention_job(&db.pool, cleanup.clone()).await;
+
+    assert_eq!(debug_file_count(&db.pool, default_project).await, 1);
+    assert_eq!(debug_file_count(&db.pool, forever).await, 2);
+    assert_eq!(cleanup.status().removed.debug_files, 1);
+    assert_eq!(cleanup.status().removed.source_maps, 1, "its file goes too");
+}
+
+/// Sentry renews a debug file on every lookup (`maybe_renew_artifact_bundles`):
+/// one still symbolicating events never expires.
+#[actix_web::test]
+async fn a_lookup_keeps_a_debug_file_alive() {
+    use rustrak::services::sourcemap::{DbSourceMapProvider, SourceMapProvider};
+
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "used").await.id;
+    let id = seed_debug_file(&db.pool, project, 40).await;
+    let debug_id: Uuid =
+        sqlx::query_scalar("SELECT debug_id FROM source_file_metadata WHERE id = $1")
+            .bind(id)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+
+    DbSourceMapProvider::new(db.pool.clone(), test_store())
+        .fetch_sourcemap(project, &debug_id.to_string(), "source_map")
+        .await
+        .unwrap();
+
+    let settings = RetentionSettings {
+        defaults: RetentionWindows {
+            debug_files_days: Some(30),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let removed = rustrak::services::StorageService::apply_retention_in_batches(
+        &db.pool,
+        &settings,
+        100,
+        |_| {},
+    )
+    .await
+    .unwrap();
+    assert_eq!(removed.debug_files, 0);
+    assert_eq!(debug_file_count(&db.pool, project).await, 1);
+}
+
+/// Deleting now reaches debug files only when asked, with the rule the
+/// scheduled cleanup uses: unused within the window, counted from the last
+/// upload or use (`sentry cleanup --days N` run by hand).
+#[actix_web::test]
+async fn a_cleanup_now_deletes_unused_debug_files_only_when_asked() {
+    let db = TestDb::new().await;
+    let admin = seed_user(&db.pool, "admin@x.com", UserRole::Admin).await;
+    let token = token_for(&db.pool, admin.id).await;
+    let project = create_test_project(&db.pool, "maps-now").await.id;
+    seed_debug_file(&db.pool, project, 40).await;
+    seed_debug_file(&db.pool, project, 5).await;
+    let app = storage_app(&db.pool, None).await;
+
+    for (include_debug_files, left) in [(None, 2), (Some(true), 1)] {
+        let mut body = json!({
+            "older_than_days": 30,
+            "include_events": false,
+            "include_transactions": false,
+            "include_logs": false,
+        });
+        if let Some(include) = include_debug_files {
+            body["include_debug_files"] = json!(include);
+        }
+        let req = test::TestRequest::post()
+            .uri("/api/storage/cleanup/preview")
+            .insert_header(bearer(&token))
+            .set_json(&body)
+            .to_request();
+        let preview: Value = test::call_and_read_body_json(&app, req).await;
+        assert_eq!(preview["debug_files"], 2 - left);
+        assert_eq!(
+            preview["debug_files_bytes"],
+            1_024 * (2 - left),
+            "what its file weighs"
+        );
+
+        let req = test::TestRequest::post()
+            .uri("/api/storage/cleanup")
+            .insert_header(bearer(&token))
+            .set_json(&body)
+            .to_request();
+        assert_eq!(test::call_service(&app, req).await.status(), 202);
+        let status = wait_for_cleanup(&app, &token).await;
+        assert_eq!(status["state"], "completed");
+        assert_eq!(status["removed"]["debug_files"], 2 - left);
+        assert_eq!(
+            status["removed"]["source_maps"],
+            2 - left,
+            "its file goes too"
+        );
+        assert_eq!(debug_file_count(&db.pool, project).await, left);
+    }
+}
+
+/// A file two projects share goes once both stop using it; the retention
+/// preview prices it then.
+#[actix_web::test]
+async fn the_retention_preview_prices_a_file_projects_share() {
+    let db = TestDb::new().await;
+    let admin = seed_user(&db.pool, "admin@x.com", UserRole::Admin).await;
+    let token = token_for(&db.pool, admin.id).await;
+    let one = create_test_project(&db.pool, "one").await.id;
+    let two = create_test_project(&db.pool, "two").await.id;
+    let first = seed_debug_file(&db.pool, one, 40).await;
+    sqlx::query(
+        "INSERT INTO source_file_metadata (id, project_id, debug_id, file_type, file_id, last_used_at) \
+         SELECT $1, $2, debug_id, file_type, file_id, last_used_at FROM source_file_metadata WHERE id = $3",
+    )
+    .bind(Uuid::new_v4())
+    .bind(two)
+    .bind(first)
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    let app = storage_app(&db.pool, None).await;
+
+    let req = test::TestRequest::post()
+        .uri("/api/storage/retention/preview")
+        .insert_header(bearer(&token))
+        .set_json(json!({"defaults": {"debug_files_days": 30}, "overrides": []}))
+        .to_request();
+    let preview: Value = test::call_and_read_body_json(&app, req).await;
+
+    assert_eq!(preview["debug_files"], 2);
+    assert_eq!(preview["debug_files_bytes"], 1_024);
+}
+
+/// Each project's files are priced against its own window.
+#[actix_web::test]
+async fn the_retention_preview_prices_each_project_against_its_window() {
+    let db = TestDb::new().await;
+    let admin = seed_user(&db.pool, "admin@x.com", UserRole::Admin).await;
+    let token = token_for(&db.pool, admin.id).await;
+    let short = create_test_project(&db.pool, "short").await.id;
+    let long = create_test_project(&db.pool, "long").await.id;
+    seed_debug_file(&db.pool, short, 40).await;
+    seed_debug_file(&db.pool, long, 40).await;
+    seed_debug_file(&db.pool, long, 70).await;
+    let app = storage_app(&db.pool, None).await;
+
+    let req = test::TestRequest::post()
+        .uri("/api/storage/retention/preview")
+        .insert_header(bearer(&token))
+        .set_json(json!({
+            "defaults": {"debug_files_days": 30},
+            "overrides": [{"project_id": long, "events_days": null, "transactions_days": null,
+                "logs_days": null, "debug_files_days": 60}],
+        }))
+        .to_request();
+    let preview: Value = test::call_and_read_body_json(&app, req).await;
+
+    assert_eq!(preview["debug_files"], 2);
+    assert_eq!(preview["debug_files_bytes"], 2 * 1_024);
 }

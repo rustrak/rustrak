@@ -119,6 +119,29 @@ function Editor({
               </div>
             </div>
           ))}
+          <div className="flex items-center justify-between gap-4 px-3 py-2.5">
+            <label htmlFor="keep-debug-files" className="min-w-0">
+              <span className="block text-value font-medium text-fg">
+                {t('kind.debugFiles')}
+              </span>
+              <span className="block text-hint text-fg-subtle">
+                {t('kindHint.debugFiles')}
+              </span>
+            </label>
+            <div className="w-44 shrink-0">
+              <KeepForSelect
+                id="keep-debug-files"
+                value={draft.defaults.debug_files_days}
+                onChange={(days) =>
+                  setDraft((d) => ({
+                    ...d,
+                    defaults: { ...d.defaults, debug_files_days: days },
+                  }))
+                }
+                disabled={isPending}
+              />
+            </div>
+          </div>
         </div>
 
         <p className="-mt-2 text-hint text-fg-subtle">

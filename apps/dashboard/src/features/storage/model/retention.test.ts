@@ -30,6 +30,7 @@ const forever = {
   metrics_days: null,
   uptime_days: null,
   crons_days: null,
+  debug_files_days: null,
 };
 
 const settings: RetentionSettings = {
@@ -40,6 +41,7 @@ const settings: RetentionSettings = {
     metrics_days: null,
     uptime_days: null,
     crons_days: null,
+    debug_files_days: null,
   },
   overrides: [
     {
@@ -50,6 +52,7 @@ const settings: RetentionSettings = {
       metrics_days: null,
       uptime_days: null,
       crons_days: null,
+      debug_files_days: null,
     },
   ],
   frequency: 'daily',
@@ -142,6 +145,7 @@ describe('windowsFor', () => {
       metrics_days: null,
       uptime_days: null,
       crons_days: null,
+      debug_files_days: null,
     });
     expect(windowsFor(settings, 1)).toEqual(settings.defaults);
   });
@@ -155,6 +159,34 @@ describe('deletesAnything', () => {
 
   it("counts a plugin's history window, as the server's cleanup does", () => {
     expect(deletesAnything({ ...keepAll, plugins: { hello: 30 } })).toBe(true);
+  });
+  it('counts the debug files window, which is not a kind', () => {
+    expect(
+      deletesAnything({
+        ...keepAll,
+        defaults: { ...forever, debug_files_days: 90 },
+      }),
+    ).toBe(true);
+  });
+});
+
+describe('debug files', () => {
+  it('lists the ones a run removed', () => {
+    const counts: CleanupCounts = {
+      events: 0,
+      transactions: 0,
+      spans: 0,
+      logs: 0,
+      metrics: 0,
+      issues_removed: 0,
+      source_maps: 0,
+      plugin_rows: 0,
+      uptime_checks: 0,
+      cron_checkins: 0,
+      debug_files: 2,
+      debug_files_bytes: 0,
+    };
+    expect(removedParts(counts, (key) => key)).toEqual(['unit.debugFiles']);
   });
 });
 
@@ -246,6 +278,8 @@ describe('estimateSize', () => {
     plugin_rows: 0,
     uptime_checks: 0,
     cron_checkins: 0,
+    debug_files: 0,
+    debug_files_bytes: 0,
   };
 
   it('is not guessed before the figures to price it are in', () => {
@@ -275,6 +309,8 @@ describe('estimateBytes', () => {
           plugin_rows: 0,
           uptime_checks: 0,
           cron_checkins: 0,
+          debug_files: 0,
+          debug_files_bytes: 0,
         },
         projects,
       ),
@@ -295,6 +331,8 @@ describe('removedParts', () => {
       plugin_rows: 0,
       uptime_checks: 0,
       cron_checkins: 0,
+      debug_files: 0,
+      debug_files_bytes: 0,
     };
     expect(removedParts(counts, (key) => key)).toEqual([
       'unit.errors',
@@ -484,6 +522,8 @@ describe('uptime checks', () => {
       plugin_rows: 0,
       uptime_checks: 2,
       cron_checkins: 0,
+      debug_files: 0,
+      debug_files_bytes: 0,
     };
     expect(estimateBytes(counts, withUptime)).toBe(200);
     expect(removedParts(counts, (key) => key)).toEqual(['unit.uptimeChecks']);
@@ -534,6 +574,8 @@ describe('cron check-ins', () => {
       plugin_rows: 0,
       uptime_checks: 0,
       cron_checkins: 1,
+      debug_files: 0,
+      debug_files_bytes: 0,
     };
     expect(estimateBytes(counts, crons)).toBe(150);
     expect(removedParts(counts, (key) => key)).toEqual(['unit.cronCheckIns']);

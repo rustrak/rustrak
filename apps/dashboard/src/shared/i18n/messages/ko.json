@@ -1909,7 +1909,8 @@
       "metrics": "메트릭",
       "uptime": "업타임 검사",
       "crons": "크론 체크인",
-      "sourceMaps": "소스맵"
+      "sourceMaps": "소스맵",
+      "debugFiles": "소스 맵과 디버그 파일"
     },
     "overview": {
       "title": "사용 중인 저장 공간",
@@ -2012,7 +2013,8 @@
       "cronCheckIns": "크론 체크인 {count, number}건",
       "emptyIssues": "빈 이슈 {count, number}개",
       "sourceMaps": "사용하지 않는 소스맵 {count, number}개",
-      "pluginRows": "플러그인 행 {count, number}개"
+      "pluginRows": "플러그인 행 {count, number}개",
+      "debugFiles": "{count, plural, other {사용하지 않는 디버그 파일 #개}}"
     },
     "deleteAction": "지금 데이터 삭제",
     "kindHint": {
@@ -2021,7 +2023,8 @@
       "logs": "구조화된 로그 줄",
       "metrics": "카운터, 게이지, 분포",
       "uptime": "모니터링하는 URL로 보낸 요청",
-      "crons": "예약 작업이 보고한 실행"
+      "crons": "예약 작업이 보고한 실행",
+      "debugFiles": "마지막 업로드 또는 사용 시점부터 계산합니다. 아직 오류를 심볼화하는 파일은 유지됩니다"
     },
     "delete": {
       "title": "지금 데이터 삭제",

@@ -147,6 +147,28 @@ function PluginChoices({
   ));
 }
 
+/** The request a choice in the dialog makes. */
+function cleanupOptions(
+  kinds: readonly Kind[],
+  days: number,
+  project: string,
+  debugFiles: boolean,
+  plugins: string[],
+): CleanupRequest {
+  return {
+    older_than_days: days,
+    project_id: project === ALL ? undefined : Number(project),
+    include_events: kinds.includes('events'),
+    include_transactions: kinds.includes('transactions'),
+    include_logs: kinds.includes('logs'),
+    include_metrics: kinds.includes('metrics'),
+    include_uptime: kinds.includes('uptime'),
+    include_crons: kinds.includes('crons'),
+    include_debug_files: debugFiles,
+    plugins,
+  };
+}
+
 function Editor({
   projects,
   isPending,
@@ -165,28 +187,19 @@ function Editor({
   const t = useTranslations('storage');
   const [kinds, setKinds] = useState<Kind[]>([...KINDS]);
   const [sourceMaps, setSourceMaps] = useState(true);
+  // Off until chosen: these are what symbolicates the next errors.
+  const [debugFiles, setDebugFiles] = useState(false);
   const [days, setDays] = useState(90);
   const [project, setProject] = useState(ALL);
   const { withHistory, unchecked, setUnchecked, plugins, failed } =
     usePluginChoice(project);
 
-  const options = {
-    older_than_days: days,
-    project_id: project === ALL ? undefined : Number(project),
-    include_events: kinds.includes('events'),
-    include_transactions: kinds.includes('transactions'),
-    include_logs: kinds.includes('logs'),
-    include_metrics: kinds.includes('metrics'),
-    include_uptime: kinds.includes('uptime'),
-    include_crons: kinds.includes('crons'),
-    plugins,
-  };
-
-  const nothingChosen =
-    kinds.length === 0 && plugins.length === 0 && !sourceMaps;
+  const options = cleanupOptions(kinds, days, project, debugFiles, plugins);
+  const anyRows = kinds.length > 0 || plugins.length > 0 || debugFiles;
+  const nothingChosen = !anyRows && !sourceMaps;
   const { state, maps, rows, parts, size, retry } = useDeletion(
     options,
-    { rows: kinds.length > 0 || plugins.length > 0, sourceMaps },
+    { rows: anyRows, sourceMaps },
     projects,
   );
 
@@ -228,6 +241,13 @@ function Editor({
               disabled={isPending}
             />
           ))}
+          <Choice
+            checked={debugFiles}
+            onChange={setDebugFiles}
+            title={t('kind.debugFiles')}
+            hint={t('kindHint.debugFiles')}
+            disabled={isPending}
+          />
           <Choice
             checked={sourceMaps}
             onChange={setSourceMaps}
@@ -434,12 +454,17 @@ function whatGoes(
   const maps = unused?.files_removed ?? 0;
   const rows = known
     ? KINDS.reduce((sum, k) => sum + known[REMOVED_FIELD[k]], 0) +
-      known.plugin_rows
+      known.plugin_rows +
+      known.debug_files
     : 0;
   const parts = known ? removedParts({ ...known, source_maps: maps }, t) : [];
   const freed = unused?.bytes_freed ?? 0;
   const size = known
-    ? estimateSize(known, projects, freed + known.plugin_rows * pluginRow)
+    ? estimateSize(
+        known,
+        projects,
+        freed + known.plugin_rows * pluginRow + known.debug_files_bytes,
+      )
     : formatBytes(freed);
   return { maps, rows, parts, size };
 }

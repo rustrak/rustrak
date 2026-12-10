@@ -228,11 +228,14 @@ impl DbSourceMapProvider {
 
         // times_used is a best-effort counter: a failed bump never fails the
         // lookup.
-        if let Err(e) =
-            sqlx::query("UPDATE source_file_metadata SET times_used = times_used + 1 WHERE id = $1")
-                .bind(sfm_id)
-                .execute(&self.pool)
-                .await
+        if let Err(e) = sqlx::query(
+            "UPDATE source_file_metadata SET times_used = times_used + 1, last_used_at = $1 \
+                 WHERE id = $2",
+        )
+        .bind(chrono::Utc::now())
+        .bind(sfm_id)
+        .execute(&self.pool)
+        .await
         {
             log::debug!("Could not count a use of source map {sfm_id}: {e}");
         }
@@ -733,9 +736,10 @@ pub(crate) async fn store_file(
 
     sqlx::query(
         r#"
-        INSERT INTO source_file_metadata(id, project_id, debug_id, file_type, file_id)
-        VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT(project_id, debug_id, file_type) DO UPDATE SET file_id = EXCLUDED.file_id
+        INSERT INTO source_file_metadata(id, project_id, debug_id, file_type, file_id, last_used_at)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT(project_id, debug_id, file_type)
+        DO UPDATE SET file_id = EXCLUDED.file_id, last_used_at = EXCLUDED.last_used_at
         "#,
     )
     .bind(Uuid::new_v4())
@@ -743,6 +747,7 @@ pub(crate) async fn store_file(
     .bind(debug_uuid)
     .bind(file_type)
     .bind(file_id)
+    .bind(chrono::Utc::now())
     .execute(&mut **tx)
     .await?;
     Ok(())
@@ -1145,6 +1150,21 @@ pub async fn enqueue_assembly(
                 Some(response) => return Ok(response),
                 None => None,
             }
+        }
+        // Sentry forgets an assembly's state after 10 minutes
+        // (`set_assemble_status`, `ex=600`), so the same bundle uploaded later
+        // is assembled again and re-dated. Its chunks are gone here, so a
+        // later upload is asked for them: it renews the files, or restores
+        // them once retention has deleted them.
+        Some(job)
+            if job.state == "ok"
+                && chrono::Utc::now() - job.updated_at >= chrono::Duration::minutes(10) =>
+        {
+            sqlx::query("DELETE FROM assembly_jobs WHERE id = $1")
+                .bind(job.id)
+                .execute(pool)
+                .await?;
+            None
         }
         Some(job) if job.state != "error" => {
             return Ok(job_response(job.state.as_str(), job.detail));

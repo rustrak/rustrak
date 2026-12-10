@@ -1909,7 +1909,8 @@
       "metrics": "Metrics",
       "uptime": "Uptime checks",
       "crons": "Cron check-ins",
-      "sourceMaps": "Source maps"
+      "sourceMaps": "Source maps",
+      "debugFiles": "Source maps and debug files"
     },
     "overview": {
       "title": "Storage used",
@@ -2012,7 +2013,8 @@
       "cronCheckIns": "{count, plural, =1 {# cron check-in} other {# cron check-ins}}",
       "emptyIssues": "{count, plural, =1 {# empty issue} other {# empty issues}}",
       "sourceMaps": "{count, plural, =1 {# unused source map} other {# unused source maps}}",
-      "pluginRows": "{count, plural, =1 {# plugin row} other {# plugin rows}}"
+      "pluginRows": "{count, plural, =1 {# plugin row} other {# plugin rows}}",
+      "debugFiles": "{count, plural, =1 {# unused debug file} other {# unused debug files}}"
     },
     "deleteAction": "Delete data now",
     "kindHint": {
@@ -2021,7 +2023,8 @@
       "logs": "Structured log lines",
       "metrics": "Counters, gauges and distributions",
       "uptime": "Requests to your monitored URLs",
-      "crons": "Runs your scheduled jobs reported"
+      "crons": "Runs your scheduled jobs reported",
+      "debugFiles": "Counted from their last upload or use: one still symbolicating errors is kept"
     },
     "delete": {
       "title": "Delete data now",

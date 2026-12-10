@@ -3894,6 +3894,14 @@ async fn run_mixed_batch(ids: &[Uuid], run: MixedRun) -> Vec<String> {
     };
     use rustrak::services::AlertService;
 
+    // The snapshot holds the quota's minute and hour counts, which restart
+    // with each window: a run that crosses a minute counts differently from
+    // one that does not. Start every run at least 10 s before the next minute.
+    let second = chrono::Utc::now().timestamp().rem_euclid(60);
+    if second >= 50 {
+        tokio::time::sleep(std::time::Duration::from_secs((61 - second) as u64)).await;
+    }
+
     let db = TestDb::new().await;
     let project = create_test_project(&db.pool, "Ambiguous Commit").await;
     let channel = AlertService::create_channel(

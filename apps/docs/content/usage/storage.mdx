@@ -16,7 +16,7 @@ Sizes of errors, transactions, logs and metrics are the length of the payloads R
 
 ## Retention
 
-- **Configure retention**, at the top of the page, sets how long each kind is kept in every project (7, 14, 30, 90, 180 or 365 days, or **Forever**) and when the cleanup runs: every day or every week, at an hour, in UTC. Everything is kept forever until you choose otherwise, and the cleanup only runs while some kind has a limit.
+- **Configure retention**, at the top of the page, sets how long each kind is kept in every project (7, 14, 30, 90, 180 or 365 days, or **Forever**) and when the cleanup runs: every day or every week, at an hour, in UTC. Everything is kept forever until you choose otherwise, and the cleanup only runs while some kind has a limit. **Source maps and debug files** (source maps, dSYMs, ELF debug files, ProGuard mappings) have their own period, counted from when each was last uploaded or used to symbolicate an event, as in Sentry: one still in use is never deleted, however old.
 - **Change**, on a project's row, gives that project its own periods, or puts it back on the general ones.
 
 Both say what the next cleanup would delete with your changes before you save. **Save** applies them at the next cleanup; **Save and clean up now** asks once more, with the size, and deletes in the background straight away.
@@ -25,13 +25,14 @@ Both say what the next cleanup would delete with your changes before you save. *
 
 ### Deleting now
 
-**Delete data now**, beside **Configure retention**, deletes without waiting for the cleanup: pick the kinds (errors, transactions, logs, metrics, uptime checks, cron check-ins), how old (older than 1 to 365 days) and where (every project or one). The dialog counts what goes as you choose, and the button says how much. It runs in the background like the cleanup, and only one of them runs at a time. It can also delete the source maps no upload uses. If the server restarts while it runs, what it already deleted stays deleted, but nothing picks the rest up: run it again (the cleanup, by contrast, finishes the rest on its next run).
+**Delete data now**, beside **Configure retention**, deletes without waiting for the cleanup: pick the kinds (errors, transactions, logs, metrics, uptime checks, cron check-ins), how old (older than 1 to 365 days) and where (every project or one). The dialog counts what goes as you choose, and the button says how much. It runs in the background like the cleanup, and only one of them runs at a time. It can also delete the source maps no upload uses, and, when you tick them, the **source maps and debug files** not uploaded or used within the chosen age, by the same rule as the cleanup. If the server restarts while it runs, what it already deleted stays deleted, but nothing picks the rest up: run it again (the cleanup, by contrast, finishes the rest on its next run).
 
 What a cleanup does:
 
 - Deletes **events**, **transactions** (their **spans** go with them), **logs**, **metrics**, **uptime checks** and **cron check-ins** older than each project's period for that kind. Two kinds of cron check-in stay whatever their age: a run still in progress, and the newest 720 of each monitor environment, the most a failure threshold can count.
+- Deletes the **source maps and debug files** not uploaded or used within each project's period for them. Events already stored keep their symbolicated stack traces: Rustrak symbolicates when an event arrives, not when you read it.
 - Removes any **issue** left with zero events, and keeps the event counts on projects and issues in sync.
-- Deletes the **source maps no upload references** any more, for example the ones a deleted project left behind. Referenced files are never touched.
+- Deletes the **source maps no upload references** any more: the ones the step above left unused, and the ones a deleted project left behind. Referenced files are never touched.
 - Works in small batches, each committed on its own, so ingestion keeps working. If the server restarts mid-cleanup, what was already deleted stays deleted and the next run finishes the rest. If the server was down at run time, it runs once when it comes back.
 - On SQLite, gives the space it freed back to the disk once the deletes are done, a few megabytes at a time, so the database file shrinks. This needs a database Rustrak created with incremental auto-vacuum, which every new one is; an older file reuses the freed space for new data but keeps its size until it is compacted once, with the **Compact database** button on this page (see [Reclaiming disk space](/configuration/database#reclaiming-disk-space)). Compaction needs free disk of about twice the data it keeps and blocks writes while it runs: errors that arrive meanwhile are kept and processed afterwards, but logs, metrics, traces and sessions are lost. Run it at a quiet time.
 - On PostgreSQL, the freed space is reused for new data, so the tables stop growing, but the database does not shrink. **Compact tables** on this page gives the space back by rewriting each table, locking it while it does: errors keep being accepted, but transactions, spans, logs and metrics sent while their table is rewritten are turned away and lost; see [Reclaiming disk space](/configuration/database#reclaiming-disk-space-on-postgresql) for when it is worth it and what it costs.
@@ -82,13 +83,13 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
   http://localhost:8080/api/storage/retention
 curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"defaults": {"events_days": 90, "transactions_days": 30, "logs_days": 14, "metrics_days": 30, "uptime_days": 30, "crons_days": 90},
+  -d '{"defaults": {"events_days": 90, "transactions_days": 30, "logs_days": 14, "metrics_days": 30, "uptime_days": 30, "crons_days": 90, "debug_files_days": 90},
        "overrides": [{"project_id": 1, "events_days": 365, "transactions_days": null, "logs_days": 7, "metrics_days": null, "uptime_days": 30, "crons_days": 90}],
        "frequency": "daily", "hour": 3, "weekday": 0}' \
   http://localhost:8080/api/storage/retention/preview
 curl -X PUT -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"defaults": {"events_days": 90, "transactions_days": 30, "logs_days": 14, "metrics_days": 30, "uptime_days": 30, "crons_days": 90},
+  -d '{"defaults": {"events_days": 90, "transactions_days": 30, "logs_days": 14, "metrics_days": 30, "uptime_days": 30, "crons_days": 90, "debug_files_days": 90},
        "overrides": [], "frequency": "weekly", "hour": 4, "weekday": 0}' \
   http://localhost:8080/api/storage/retention
 

@@ -1909,7 +1909,8 @@
       "metrics": "メトリクス",
       "uptime": "稼働チェック",
       "crons": "Cron チェックイン",
-      "sourceMaps": "ソースマップ"
+      "sourceMaps": "ソースマップ",
+      "debugFiles": "ソースマップとデバッグファイル"
     },
     "overview": {
       "title": "使用中のストレージ",
@@ -2012,7 +2013,8 @@
       "cronCheckIns": "{count, plural, other {# 件の cron チェックイン}}",
       "emptyIssues": "{count} 件の空のイシュー",
       "sourceMaps": "{count} 件の未使用のソースマップ",
-      "pluginRows": "{count} 行のプラグインデータ"
+      "pluginRows": "{count} 行のプラグインデータ",
+      "debugFiles": "{count, plural, other {未使用のデバッグファイル #件}}"
     },
     "deleteAction": "今すぐデータを削除",
     "kindHint": {
@@ -2021,7 +2023,8 @@
       "logs": "構造化ログ行",
       "metrics": "カウンター、ゲージ、分布",
       "uptime": "監視対象 URL へのリクエスト",
-      "crons": "スケジュールジョブが報告した実行"
+      "crons": "スケジュールジョブが報告した実行",
+      "debugFiles": "最後のアップロードまたは使用から数えます。エラーのシンボル化に使われているものは保持されます"
     },
     "delete": {
       "title": "今すぐデータを削除",
