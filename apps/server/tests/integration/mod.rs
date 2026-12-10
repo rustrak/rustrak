@@ -45,6 +45,7 @@ mod payload_storage_test;
 #[cfg(feature = "postgres")]
 mod pg_schema_test;
 mod plugin_api_test;
+mod plugin_core_test;
 mod plugin_events_test;
 mod plugin_fetch_test;
 mod plugin_http_test;

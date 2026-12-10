@@ -17,7 +17,7 @@ Plugins live in **Settings → Plugins**. Only an owner can install, configure o
 
 Rustrak installs the newest version that supports this server, and checks the package against the registry's signed index first. A package whose hash does not match the index is refused with `the package downloaded for <id> is not the one the index signed`.
 
-When a newer version supports your server, the plugin's card shows **Update available** and its versions, `0.1.0 → 0.2.0`. **Update** installs it in place. Its database, settings and the projects it runs in stay.
+When a newer version supports your server, the plugin's card shows **Update available** and its versions, `0.1.0 → 0.2.0`. **Update** installs it in place. Its database, settings and the projects it runs in stay. A version that asks for more than the one installed, a new permission on Rustrak's data, a new host to call or a new event, shows what it asks for and installs only once you approve it.
 
 If the server cannot reach the registry, the page says `The plugin registry is not available` and installing from a file still works.
 

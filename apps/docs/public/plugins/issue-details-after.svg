@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="The issue page, with the issue.details.after zone under the events chart">
+<title>The issue page, with the issue.details.after zone under the events chart</title>
+<rect width="960" height="560" fill="#161616"/>
+<rect x="0" y="0" width="180" height="560" fill="#161616"/>
+<line x1="180" y1="0" x2="180" y2="560" stroke="#333333"/>
+<rect x="18" y="22" width="70" height="8" rx="4.0" fill="#8c8c8c"/>
+<text x="22" y="66" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#8c8c8c" text-anchor="start">Overview</text>
+<rect x="10" y="76" width="160" height="24" rx="5" fill="#262626" stroke="none"/>
+<text x="22" y="92" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#dbdbdb" text-anchor="start">Issues</text>
+<text x="22" y="118" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#8c8c8c" text-anchor="start">User Feedback</text>
+<text x="22" y="144" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#8c8c8c" text-anchor="start">Releases</text>
+<text x="22" y="184" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#8c8c8c" text-anchor="start">Performance</text>
+<text x="22" y="210" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#8c8c8c" text-anchor="start">Logs</text>
+<text x="22" y="236" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#8c8c8c" text-anchor="start">Crons</text>
+<text x="22" y="262" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#8c8c8c" text-anchor="start">Uptime</text>
+<text x="22" y="288" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#8c8c8c" text-anchor="start">Alerts</text>
+<text x="200" y="26" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#8c8c8c" text-anchor="start">web  /  Issues  /  WEB-2</text>
+<line x1="180" y1="44" x2="960" y2="44" stroke="#333333"/>
+<rect x="200" y="62" width="3" height="54" fill="#e5484d"/>
+<text x="214" y="76" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="400" fill="#8c8c8c" text-anchor="start">WEB-2  ·  error</text>
+<text x="214" y="98" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#dbdbdb" text-anchor="start">RangeError</text>
+<rect x="214" y="108" width="180" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="820" y="66" width="120" height="28" rx="6" fill="#262626" stroke="#333333"/>
+<text x="880" y="84" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#dbdbdb" text-anchor="middle">Resolve</text>
+<line x1="180" y1="132" x2="960" y2="132" stroke="#333333"/>
+<rect x="200" y="148" width="520" height="130" rx="6" fill="#1f1f1f" stroke="#333333"/>
+<text x="214" y="170" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#dbdbdb" text-anchor="start">Events, last 30 days</text>
+<rect x="215.0" y="260.0" width="14.571428571428573" height="6.0" rx="1.5" fill="#4d4d4d"/>
+<rect x="232.57142857142858" y="217.3913043478261" width="14.571428571428573" height="48.608695652173914" rx="1.5" fill="#4d4d4d"/>
+<rect x="250.14285714285714" y="244.7826086956522" width="14.571428571428573" height="21.217391304347828" rx="1.5" fill="#4d4d4d"/>
+<rect x="267.7142857142857" y="202.17391304347825" width="14.571428571428573" height="63.82608695652174" rx="1.5" fill="#4d4d4d"/>
+<rect x="285.2857142857143" y="229.56521739130434" width="14.571428571428573" height="36.434782608695656" rx="1.5" fill="#4d4d4d"/>
+<rect x="302.8571428571429" y="256.95652173913044" width="14.571428571428573" height="9.043478260869566" rx="1.5" fill="#4d4d4d"/>
+<rect x="320.42857142857144" y="214.34782608695653" width="14.571428571428573" height="51.65217391304348" rx="1.5" fill="#4d4d4d"/>
+<rect x="338.0" y="241.73913043478262" width="14.571428571428573" height="24.26086956521739" rx="1.5" fill="#4d4d4d"/>
+<rect x="355.57142857142856" y="199.1304347826087" width="14.571428571428573" height="66.86956521739131" rx="1.5" fill="#4d4d4d"/>
+<rect x="373.14285714285717" y="226.52173913043478" width="14.571428571428573" height="39.47826086956522" rx="1.5" fill="#4d4d4d"/>
+<rect x="390.7142857142857" y="253.91304347826087" width="14.571428571428573" height="12.08695652173913" rx="1.5" fill="#4d4d4d"/>
+<rect x="408.28571428571433" y="211.30434782608694" width="14.571428571428573" height="54.69565217391305" rx="1.5" fill="#4d4d4d"/>
+<rect x="425.8571428571429" y="238.69565217391303" width="14.571428571428573" height="27.304347826086957" rx="1.5" fill="#4d4d4d"/>
+<rect x="443.42857142857144" y="196.08695652173913" width="14.571428571428573" height="69.91304347826087" rx="1.5" fill="#4d4d4d"/>
+<rect x="461.0" y="223.47826086956522" width="14.571428571428573" height="42.52173913043478" rx="1.5" fill="#4d4d4d"/>
+<rect x="478.5714285714286" y="250.8695652173913" width="14.571428571428573" height="15.130434782608695" rx="1.5" fill="#4d4d4d"/>
+<rect x="496.14285714285717" y="208.26086956521738" width="14.571428571428573" height="57.73913043478261" rx="1.5" fill="#4d4d4d"/>
+<rect x="513.7142857142858" y="235.65217391304347" width="14.571428571428573" height="30.347826086956523" rx="1.5" fill="#4d4d4d"/>
+<rect x="531.2857142857143" y="193.04347826086956" width="14.571428571428573" height="72.95652173913044" rx="1.5" fill="#4d4d4d"/>
+<rect x="548.8571428571429" y="220.43478260869566" width="14.571428571428573" height="45.56521739130435" rx="1.5" fill="#4d4d4d"/>
+<rect x="566.4285714285714" y="247.82608695652175" width="14.571428571428573" height="18.17391304347826" rx="1.5" fill="#4d4d4d"/>
+<rect x="584.0" y="205.2173913043478" width="14.571428571428573" height="60.78260869565217" rx="1.5" fill="#4d4d4d"/>
+<rect x="601.5714285714287" y="232.6086956521739" width="14.571428571428573" height="33.391304347826086" rx="1.5" fill="#4d4d4d"/>
+<rect x="619.1428571428571" y="260.0" width="14.571428571428573" height="6.0" rx="1.5" fill="#4d4d4d"/>
+<rect x="636.7142857142858" y="217.3913043478261" width="14.571428571428573" height="48.608695652173914" rx="1.5" fill="#4d4d4d"/>
+<rect x="654.2857142857143" y="244.7826086956522" width="14.571428571428573" height="21.217391304347828" rx="1.5" fill="#4d4d4d"/>
+<rect x="671.8571428571429" y="202.17391304347825" width="14.571428571428573" height="63.82608695652174" rx="1.5" fill="#4d4d4d"/>
+<rect x="689.4285714285714" y="229.56521739130434" width="14.571428571428573" height="36.434782608695656" rx="1.5" fill="#4d4d4d"/>
+<rect x="200" y="292" width="520" height="64" rx="6" fill="#c1f768" fill-opacity="0.1" stroke="#c1f768" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="460.0" y="329.0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="500" fill="#c1f768" text-anchor="middle">issue.details.after</text>
+<rect x="200" y="370" width="520" height="34" rx="6" fill="#1f1f1f" stroke="#333333"/>
+<text x="214" y="391" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="400" fill="#dbdbdb" text-anchor="start">Event 1 of 1</text>
+<rect x="200" y="416" width="520" height="128" rx="6" fill="#1f1f1f" stroke="#333333"/>
+<text x="214" y="438" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#dbdbdb" text-anchor="start">Highlights</text>
+<rect x="214" y="456" width="300" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="214" y="470" width="240" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="214" y="484" width="280" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="214" y="498" width="200" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="214" y="512" width="260" height="6" rx="3.0" fill="#4d4d4d"/>
+<line x1="738" y1="132" x2="738" y2="560" stroke="#333333"/>
+<text x="754" y="158" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#dbdbdb" text-anchor="start">Details</text>
+<rect x="754" y="176" width="170" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="754" y="190" width="150" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="754" y="204" width="170" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="754" y="218" width="120" height="6" rx="3.0" fill="#4d4d4d"/>
+<text x="754" y="250" font-family="Inter, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#dbdbdb" text-anchor="start">Activity</text>
+<rect x="754" y="262" width="186" height="50" rx="6" fill="#1f1f1f" stroke="#333333"/>
+<rect x="754" y="330" width="150" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="754" y="344" width="110" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="754" y="358" width="160" height="6" rx="3.0" fill="#4d4d4d"/>
+<rect x="754" y="372" width="100" height="6" rx="3.0" fill="#4d4d4d"/>
+</svg>

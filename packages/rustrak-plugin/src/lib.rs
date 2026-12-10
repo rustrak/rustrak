@@ -24,7 +24,8 @@
 //!
 //! Routes live in `src/server/routes/`, scheduled tasks in `src/server/tasks/`,
 //! background jobs in `src/server/jobs/` and handlers of Rustrak's events in
-//! `src/server/events/`; all register themselves. The plugin's name,
+//! `src/server/events/`; all register themselves. `ctx.issues()` and
+//! `ctx.projects()` read and change Rustrak's own data. The plugin's name,
 //! version, settings and permissions live in its `package.json` and
 //! `rustrak.config.ts`; `@rustrak/plugin` builds and
 //! packs it, deriving the rest of the manifest from this code.
@@ -34,6 +35,8 @@ mod db;
 pub mod events;
 mod fetch;
 mod http;
+pub mod issues;
+pub mod projects;
 mod task;
 
 pub use ctx::Ctx;
@@ -82,7 +85,7 @@ pub mod __private {
             // A symlink to apps/server/wit, the one contract: `cargo package`
             // copies the file into the crate.
             path: "wit",
-            world: "plugin-with-events",
+            world: "plugin-with-core",
             pub_export_macro: true,
             export_macro_name: "export_plugin",
             default_bindings_module: "rustrak_plugin::__private::bindings",

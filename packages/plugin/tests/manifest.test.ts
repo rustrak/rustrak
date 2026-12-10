@@ -41,7 +41,7 @@ describe('buildManifest', () => {
     expect(toml).toContain('rustrak = ">=0.33.0"');
     expect(toml).toContain('author = "Ana"');
     expect(toml).toContain('repository = "https://github.com/acme/hello"');
-    expect(toml).toContain('world = "0.1.2"');
+    expect(toml).toContain('world = "0.1.3"');
     expect(toml).toContain('icon = "star"');
   });
 
@@ -50,6 +50,20 @@ describe('buildManifest', () => {
     expect(toml).not.toContain('sql');
     // No quota of its own: no [capabilities] at all, Rustrak's default.
     expect(toml).not.toContain('[capabilities]');
+  });
+
+  it("writes the core permissions it asks for as Rustrak's catalog names them", () => {
+    const withCore = buildManifest({
+      id: 'hello',
+      pkg,
+      config: {
+        name: 'Hello',
+        rustrak: '>=0.33.0',
+        core: { issues: ['read', 'update'] },
+      },
+    });
+    expect(withCore).toContain('[capabilities]');
+    expect(withCore).toContain('core = ["issues:read", "issues:update"]');
   });
 
   it('takes the permissions from the config, as Roles lists them', () => {

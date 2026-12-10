@@ -205,38 +205,14 @@ impl PluginEvents {
         kind: &str,
         event: IssueEventFacts<'_>,
     ) -> Event {
-        let r = issue.to_response(project_slug);
-        let url = self.0.dashboard_url.as_deref().map(|base| {
-            crate::services::AlertService::build_issue_url(base, issue.project_id, issue.id)
-        });
+        let url = self.issue_url(issue.project_id, issue.id);
         let event_id = event.id.simple().to_string();
         Event {
             // An event id is unique within its project only.
             id: format!("{kind}:{}:{event_id}", issue.project_id),
             occurred_at: issue.last_seen,
             data: serde_json::to_value(IssueData {
-                issue: IssueFields {
-                    id: r.id,
-                    short_id: r.short_id,
-                    title: r.title,
-                    value: r.value,
-                    culprit: r.culprit,
-                    level: r.level,
-                    platform: r.platform,
-                    status: r.status,
-                    substatus: r.substatus,
-                    priority: r.priority,
-                    issue_type: r.issue_type,
-                    issue_category: r.issue_category,
-                    first_seen: r.first_seen,
-                    last_seen: r.last_seen,
-                    event_count: r.event_count,
-                    first_release: r.first_release,
-                    last_release: r.last_release,
-                    assigned_to: r.assigned_to,
-                    assignee_type: r.assignee_type,
-                    url,
-                },
+                issue: issue_data(issue_response(issue, project_slug), url),
                 event: EventFields {
                     id: event_id,
                     level: event.level,
@@ -246,6 +222,14 @@ impl PluginEvents {
             })
             .expect("plain data serializes"),
         }
+    }
+
+    /// An issue in the dashboard, when Rustrak knows its address.
+    pub fn issue_url(&self, project_id: i32, issue_id: Uuid) -> Option<String> {
+        self.0
+            .dashboard_url
+            .as_deref()
+            .map(|base| crate::services::AlertService::build_issue_url(base, project_id, issue_id))
     }
 
     /// `release.created`.
@@ -300,32 +284,52 @@ pub struct IssueEventFacts<'a> {
 
 #[derive(Serialize)]
 struct IssueData<'a> {
-    issue: IssueFields,
+    issue: Value,
     event: EventFields<'a>,
 }
 
-#[derive(Serialize)]
-struct IssueFields {
-    id: Uuid,
-    short_id: String,
-    title: String,
-    value: String,
-    culprit: String,
-    level: Option<String>,
-    platform: Option<String>,
-    status: String,
-    substatus: Option<String>,
-    priority: Option<String>,
-    issue_type: String,
-    issue_category: String,
-    first_seen: DateTime<Utc>,
-    last_seen: DateTime<Utc>,
-    event_count: i32,
-    first_release: String,
-    last_release: String,
-    assigned_to: Option<i32>,
-    assignee_type: Option<String>,
-    url: Option<String>,
+/// The fields of an issue a plugin reads (`Issue` in the SDK), in an event
+/// or from `ctx.issues()`: named as in the issues API, with its link.
+const ISSUE_FIELDS: &[&str] = &[
+    "id",
+    "short_id",
+    "title",
+    "value",
+    "culprit",
+    "level",
+    "platform",
+    "status",
+    "substatus",
+    "priority",
+    "issue_type",
+    "issue_category",
+    "first_seen",
+    "last_seen",
+    "event_count",
+    "first_release",
+    "last_release",
+    "assigned_to",
+    "assignee_type",
+];
+
+/// An issue as the issues API answers it.
+pub(super) fn issue_response(issue: &Issue, project_slug: &str) -> Value {
+    serde_json::to_value(issue.to_response(project_slug)).expect("plain data serializes")
+}
+
+/// `response`, an issue as the issues API answers it, as a plugin reads it.
+pub(super) fn issue_data(response: Value, url: Option<String>) -> Value {
+    let mut fields: serde_json::Map<String, Value> = ISSUE_FIELDS
+        .iter()
+        .map(|k| {
+            (
+                k.to_string(),
+                response.get(*k).cloned().unwrap_or(Value::Null),
+            )
+        })
+        .collect();
+    fields.insert("url".into(), url.into());
+    Value::Object(fields)
 }
 
 #[derive(Serialize)]

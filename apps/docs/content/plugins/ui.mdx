@@ -79,11 +79,40 @@ export default function IssueVisits({ issue }: WidgetProps<'issue.details.after'
 }
 ```
 
-| Zone | Where it draws | Props |
-|---|---|---|
-| `issue.details.after` | Under an issue's charts, on every issue of a project | `projectId`, `issue` (`id`, `title`) |
-| `project.overview.after` | At the end of a project's overview | `projectId` |
-| `plugin.setup` | Under **Setup** in the plugin's page for one project, in **Settings → Plugins** | `projectId` |
+A zone is a fixed place on one of the dashboard's pages. There are three, and `Zone` in `@rustrak/plugin/ui` is their union: TypeScript flags a name that is not one of them, and Rustrak refuses the plugin at install. `WidgetProps<Zone>` is what the dashboard passes to the widget in that zone.
+
+### `issue.details.after`
+
+On every issue of a project, under the events chart and above the event.
+
+![The issue page. The issue.details.after zone sits under the events chart.](/plugins/issue-details-after.svg)
+
+```ts
+type Props = WidgetProps<'issue.details.after'>;
+// { projectId: number; issue: { id: string; title: string } }
+```
+
+### `project.overview.after`
+
+At the end of a project's overview, after the latency panel.
+
+![The project overview. The project.overview.after zone is the last block.](/plugins/project-overview-after.svg)
+
+```ts
+type Props = WidgetProps<'project.overview.after'>;
+// { projectId: number }
+```
+
+### `plugin.setup`
+
+In **Settings → Plugins**, on the plugin's page for one project, under **Setup**. The section shows only once the plugin runs in that project and has a widget here.
+
+![A plugin's page for one project. The plugin.setup zone fills the Setup section.](/plugins/plugin-setup.svg)
+
+```ts
+type Props = WidgetProps<'plugin.setup'>;
+// { projectId: number }
+```
 
 Widgets draw only in projects the plugin runs in. Use `plugin.setup` for what a project needs before the plugin works, such as a snippet with its DSN key.
 

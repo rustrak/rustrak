@@ -26,6 +26,7 @@ export const zActivityEntry = z.object({
     data: z.string(),
     id: z.uuid(),
     issue_id: z.uuid(),
+    plugin_id: z.nullable(z.string()),
     type: z.string(),
     user_id: z.nullable(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })))
 });
@@ -3006,6 +3007,7 @@ export const zPluginUi = z.object({
 export const zPluginSummary = z.object({
     allProjects: z.boolean(),
     author: z.nullable(z.string()),
+    core: z.array(z.string()),
     database: z.boolean(),
     description: z.nullable(z.string()),
     events: z.array(z.string()),
@@ -6207,6 +6209,11 @@ export const zSettingsUpdateMcpResponse = zMcpStatus;
  */
 export const zPluginsInstallBody = zPluginPackage;
 
+export const zPluginsInstallQuery = z.object({
+    approve: z.optional(z.boolean()),
+    version: z.optional(z.string())
+});
+
 /**
  * Installed
  */
@@ -6219,6 +6226,11 @@ export const zPluginsRegistryResponse = zRegistryListing;
 
 export const zPluginsInstallFromRegistryPath = z.object({
     plugin: z.string()
+});
+
+export const zPluginsInstallFromRegistryQuery = z.object({
+    approve: z.optional(z.boolean()),
+    version: z.optional(z.string())
 });
 
 /**

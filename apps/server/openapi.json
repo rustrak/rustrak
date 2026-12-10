@@ -18377,6 +18377,26 @@
         ],
         "summary": "Installs a plugin package, or replaces the installed version of it.",
         "operationId": "plugins.install",
+        "parameters": [
+          {
+            "name": "approve",
+            "in": "query",
+            "description": "Approves what it asks for beyond the installed version. Without it,\nsuch an update answers 409 with what it asks for.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "From the registry: the version approved, named by the 409. Approving\nholds only while the registry still serves that version.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "description": "The plugin package, a .rtp file",
           "content": {
@@ -18411,6 +18431,16 @@
           },
           "403": {
             "description": "Not an owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An update asking for more than the installed version, not approved",
             "content": {
               "application/json": {
                 "schema": {
@@ -18479,6 +18509,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "approve",
+            "in": "query",
+            "description": "Approves what it asks for beyond the installed version. Without it,\nsuch an update answers 409 with what it asks for.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "From the registry: the version approved, named by the 409. Approving\nholds only while the registry still serves that version.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -18504,6 +18552,16 @@
           },
           "403": {
             "description": "Not an owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An update asking for more than the installed version, not approved",
             "content": {
               "application/json": {
                 "schema": {
@@ -22067,6 +22125,7 @@
           "id",
           "issue_id",
           "user_id",
+          "plugin_id",
           "type",
           "data",
           "created_at"
@@ -22086,6 +22145,13 @@
           "issue_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "plugin_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The plugin the change was made through, beside `user_id` when\nsomeone asked for it there."
           },
           "type": {
             "type": "string"
@@ -27723,6 +27789,7 @@
           "network",
           "networkSettings",
           "events",
+          "core",
           "allProjects",
           "projects",
           "ui",
@@ -27740,6 +27807,13 @@
               "string",
               "null"
             ]
+          },
+          "core": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it may do on Rustrak's data (`issues:update`, ...), in the\nprojects it is active in."
           },
           "database": {
             "type": "boolean",

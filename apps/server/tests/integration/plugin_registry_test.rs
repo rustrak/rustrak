@@ -363,3 +363,51 @@ async fn a_local_registry_file_bigger_than_any_package_is_refused() {
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
     assert!(body.contains("bigger than any package"), "{body}");
 }
+
+#[actix_web::test]
+async fn an_approval_from_the_registry_holds_only_for_the_version_approved() {
+    let registry = Registry::new(None, true);
+    let db = TestDb::new().await;
+    let state = common::state(&db.pool, registry.config()).await;
+    let app = common::app_with(&state).await;
+    let owner = common::create_test_token(&db.pool).await;
+    // Installed only reading Rustrak's data.
+    state
+        .plugins
+        .install(
+            &db.pool,
+            common::plugins::hello_rtp_with(|m| {
+                m.replace(
+                    r#"core = ["issues:read", "issues:update"]"#,
+                    r#"core = ["issues:read"]"#,
+                )
+            }),
+            rustrak::plugins::host::Source::Upload,
+        )
+        .await
+        .unwrap();
+    let install = |query: &str| {
+        test::TestRequest::post()
+            .uri(&format!("/api/settings/plugins/registry/hello{query}"))
+            .insert_header(crate::common::bearer(&owner))
+            .to_request()
+    };
+
+    // What it asks for names the version it is about.
+    let resp = test::call_service(&app, install("")).await;
+    assert_eq!(resp.status(), StatusCode::CONFLICT);
+    let body: Value = test::read_body_json(resp).await;
+    let fields = body["error"]["fields"].as_array().unwrap();
+    assert!(
+        fields
+            .contains(&json!({ "field": "plugin.version", "code": "custom", "message": "0.1.0" })),
+        "{body}"
+    );
+
+    // Approved for another version than the one the registry serves now.
+    let resp = test::call_service(&app, install("?approve=true&version=0.0.9")).await;
+    assert_eq!(resp.status(), StatusCode::CONFLICT);
+
+    let resp = test::call_service(&app, install("?approve=true&version=0.1.0")).await;
+    assert_eq!(resp.status(), StatusCode::CREATED);
+}

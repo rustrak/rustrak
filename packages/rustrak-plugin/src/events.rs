@@ -1,8 +1,8 @@
 //! The data of Rustrak's events, version 1, as `#[on_event]` handlers read
 //! it with `Json<T>`. Fields are added in the same version, never removed or
-//! changed; a value Rustrak adds to a set (a `level`, a `reason`) arrives as
-//! a string this SDK does not know, so handle the ones you know and let the
-//! rest through.
+//! changed; a value Rustrak adds to a set arrives as a string this SDK does
+//! not know (a `level`, a `reason`) or as `Unknown` (a status, a priority),
+//! so handle the ones you know and let the rest through.
 //!
 //! ```ignore
 //! use rustrak_plugin::events::IssueEvent;
@@ -18,10 +18,10 @@
 //! }
 //! ```
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The project an event happened in.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Project {
     pub id: i64,
     pub slug: String,
@@ -31,7 +31,7 @@ pub struct Project {
 /// `issue.created` (a new issue, a user feedback included:
 /// `issue_category` is `"feedback"`) and `issue.unresolved` (a resolved
 /// issue seen again: `substatus` is `"regressed"`).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IssueEvent {
     pub project: Project,
     pub issue: Issue,
@@ -39,7 +39,7 @@ pub struct IssueEvent {
     pub event: IssueEventSource,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Issue {
     pub id: String,
     pub short_id: String,
@@ -48,9 +48,9 @@ pub struct Issue {
     pub culprit: String,
     pub level: Option<String>,
     pub platform: Option<String>,
-    pub status: String,
-    pub substatus: Option<String>,
-    pub priority: Option<String>,
+    pub status: IssueStatus,
+    pub substatus: Option<Substatus>,
+    pub priority: Option<Priority>,
     pub issue_type: String,
     pub issue_category: String,
     /// RFC 3339.
@@ -66,7 +66,45 @@ pub struct Issue {
     pub url: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IssueStatus {
+    Unresolved,
+    Resolved,
+    Ignored,
+    /// One this SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+/// Why an issue is in its status, as Sentry names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Substatus {
+    Ongoing,
+    Escalating,
+    Regressed,
+    New,
+    ArchivedUntilEscalating,
+    ArchivedUntilConditionMet,
+    ArchivedForever,
+    /// One this SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Priority {
+    Low,
+    Medium,
+    High,
+    /// One this SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IssueEventSource {
     /// The Sentry event id, 32 hex digits.
     pub id: String,
@@ -76,13 +114,13 @@ pub struct IssueEventSource {
 }
 
 /// `release.created`: a release Rustrak did not have.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReleaseEvent {
     pub project: Project,
     pub release: Release,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Release {
     pub id: i64,
     pub version: String,
@@ -96,7 +134,7 @@ pub struct Release {
 }
 
 /// `monitor.failed`: a cron monitor's check-in failed.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MonitorEvent {
     pub project: Project,
     pub monitor: Monitor,
@@ -106,7 +144,7 @@ pub struct MonitorEvent {
     pub reason: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Monitor {
     pub slug: String,
     pub name: String,

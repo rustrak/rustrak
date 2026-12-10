@@ -1397,6 +1397,35 @@ async fn linking_an_existing_issue_comments_back_and_refuses_duplicates() {
 }
 
 #[actix_web::test]
+async fn a_plugins_comment_says_on_github_which_plugin_wrote_it() {
+    let db = TestDb::new().await;
+    let github = FakeGitHub::start().await;
+    let project = project(&db).await;
+    connect(&db, &github, project.id).await;
+    let issue = issue(&db, project.id, "/app/lib/db.ts").await;
+    link_12(&db, issue.id).await;
+
+    rustrak::services::github::sync::mirror_comment(
+        db.pool.clone(),
+        issue.id,
+        None,
+        Some("automations".into()),
+        "Paged on-call".into(),
+    )
+    .await
+    .unwrap();
+
+    let call = github
+        .calls()
+        .into_iter()
+        .find(|c| c.path == "/repos/acme/web/issues/12/comments")
+        .expect("the comment on GitHub");
+    let body = call.body["body"].as_str().unwrap();
+    assert!(body.contains("via the automations plugin"), "{body}");
+    assert!(body.contains("Paged on-call"), "{body}");
+}
+
+#[actix_web::test]
 async fn comments_reach_github_without_the_authors_email() {
     let db = TestDb::new().await;
     let github = FakeGitHub::start().await;

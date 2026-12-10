@@ -6,20 +6,35 @@ import { api } from '@/shared/api/rustrak';
 import { pluginQueries } from './queries';
 
 export const pluginMutations = {
-  /** Installs a `.rtp` package, or replaces the installed version of it. */
+  /**
+   * Installs a `.rtp` package, or replaces the installed version of it. An
+   * update asking for more than the installed version is a conflict unless
+   * `approve`.
+   */
   install: () =>
     mutationOptions({
-      mutationFn: (file: Blob) =>
-        orThrow(api().plugins.install({ body: file })),
+      mutationFn: ({ file, approve }: { file: Blob; approve?: boolean }) =>
+        orThrow(api().plugins.install({ body: file, query: { approve } })),
       // Its permissions join the catalog Roles is drawn from.
       meta: { invalidates: [pluginQueries.all(), accessQueries.root()] },
     }),
   /** Installs a published plugin from the signed registry: verified. */
   installFromRegistry: () =>
     mutationOptions({
-      mutationFn: (pluginId: string) =>
+      mutationFn: ({
+        id,
+        approve,
+        version,
+      }: {
+        id: string;
+        approve?: boolean;
+        version?: string;
+      }) =>
         orThrow(
-          api().plugins.installFromRegistry({ path: { plugin: pluginId } }),
+          api().plugins.installFromRegistry({
+            path: { plugin: id },
+            query: { approve, version },
+          }),
         ),
       meta: { invalidates: [pluginQueries.all(), accessQueries.root()] },
     }),

@@ -25,6 +25,18 @@ impl Ctx {
         crate::Fetch::new(method, url)
     }
 
+    /// Rustrak's issues, in the projects the plugin is active in, with the
+    /// permissions `rustrak.config.ts` declares under `core`:
+    /// `ctx.issues().resolve(&id)?`.
+    pub fn issues(&self) -> crate::issues::Issues {
+        crate::issues::Issues
+    }
+
+    /// The projects the plugin is active in.
+    pub fn projects(&self) -> crate::projects::Projects {
+        crate::projects::Projects
+    }
+
     /// In a scheduled task, the slot it runs for (unix seconds, UTC): the
     /// same for every attempt at that slot, so a task can stay idempotent.
     pub fn scheduled_at(&self) -> Option<i64> {
@@ -59,13 +71,15 @@ impl Ctx {
         jobs::enqueue(name, &payload, delay).map_err(Error::Internal)
     }
 
-    /// The project the request is for, on project routes.
-    pub fn project_id(&self) -> Option<u64> {
-        self.request.project_id
+    /// The project the request is for, on project routes: the id
+    /// [`crate::events::Project`] and `ctx.projects()` carry.
+    pub fn project_id(&self) -> Option<i64> {
+        // Rustrak's project ids are i32: one always fits.
+        self.request.project_id.map(|id| id as i64)
     }
 
     /// The project the request is for; not found outside one.
-    pub fn project(&self) -> Result<u64, Error> {
+    pub fn project(&self) -> Result<i64, Error> {
         self.project_id().ok_or(Error::NotFound)
     }
 
@@ -88,7 +102,7 @@ impl Ctx {
     /// project's values, then the instance's, then the defaults.
     pub fn settings<T: serde::de::DeserializeOwned>(&self) -> Result<T, Error> {
         let json = match self.project_id() {
-            Some(id) => settings::project(id),
+            Some(id) => settings::project(id as u64),
             None => settings::instance(),
         };
         serde_json::from_str(&json)

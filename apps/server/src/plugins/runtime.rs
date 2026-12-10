@@ -15,9 +15,18 @@ use wasmtime_wasi::clocks::{WasiClocksCtxView, WasiClocksView};
 use wasmtime_wasi::p2::bindings::clocks::monotonic_clock;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
+use super::core_api::{CoreAnswer, CoreCall, CoreFailure, CoreSource};
 use super::store::{self, PluginDb};
 
 wasmtime::component::bindgen!({ path: "wit", world: "plugin" });
+
+/// The 0.1.3 world's imports, `issues` and `projects`. Its exports are read
+/// as `plugin`'s are, looked up by name, so older plugins still load.
+mod core_world {
+    wasmtime::component::bindgen!({ path: "wit", world: "plugin-with-core" });
+}
+
+pub(super) use self::core_world::rustrak::plugin::{core_types, issues, projects};
 
 pub use self::rustrak::plugin::fetch;
 use self::rustrak::plugin::{jobs, log as plugin_log, settings, sql};
@@ -63,6 +72,9 @@ pub struct Loaded {
     db: Option<Arc<PluginDb>>,
     jobs: Option<JobSink>,
     fetch: Option<FetchSource>,
+    /// Where its `issues` and `projects` calls go when nobody is calling
+    /// it: the plugin acting alone. Without one, every call is refused.
+    core: Option<CoreSource>,
     /// Whether it exports `on-events`, the 0.1.2 world's.
     pub takes_events: bool,
 }
@@ -71,6 +83,11 @@ impl Loaded {
     /// Where its `fetch.send` goes. Without one, every request is refused.
     pub fn set_fetch(&mut self, source: FetchSource) {
         self.fetch = Some(source);
+    }
+
+    /// Where its `issues` and `projects` calls go, acting alone.
+    pub fn set_core(&mut self, source: CoreSource) {
+        self.core = Some(source);
     }
 
     /// Where its `jobs.enqueue` goes. Without one, queueing fails.
@@ -97,6 +114,7 @@ pub struct Host {
     project: Option<u64>,
     jobs: Option<JobSink>,
     fetch: Option<FetchSource>,
+    core: Option<CoreSource>,
 }
 
 /// Sends a plugin's request within the timeout given (the plugin's own,
@@ -147,6 +165,8 @@ impl Runtime {
         // Rust's std imports these; the context behind them is empty.
         wasmtime_wasi::p2::add_to_linker_sync(&mut linker)?;
         Plugin::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
+        issues::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
+        projects::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
         linker.allow_shadowing(true);
         monotonic_clock::add_to_linker::<Host, BoundedClock>(&mut linker, |h| {
             let left = u64::try_from(h.remaining().as_nanos()).unwrap_or(u64::MAX);
@@ -232,6 +252,7 @@ impl Runtime {
             db,
             jobs: None,
             fetch: None,
+            core: None,
         })
     }
 
@@ -241,6 +262,7 @@ impl Runtime {
         budget: Duration,
         settings: Option<SettingsSource>,
         project: Option<u64>,
+        core: Option<CoreSource>,
     ) -> Store<Host> {
         let mut store = Store::new(
             &self.engine,
@@ -255,6 +277,7 @@ impl Runtime {
                 project,
                 jobs: plugin.jobs.clone(),
                 fetch: plugin.fetch.clone(),
+                core,
             },
         );
         store.limiter(|h| &mut h.limits);
@@ -270,7 +293,20 @@ impl Runtime {
         budget: Duration,
         settings: SettingsSource,
     ) -> Result<Response, CallError> {
-        let mut store = self.store(plugin, budget, Some(settings), req.project_id);
+        self.handle_http_as(plugin, req, budget, settings, plugin.core.clone())
+    }
+
+    /// [`Runtime::handle_http`], its `issues` and `projects` calls going to
+    /// `core`: as the person calling the route.
+    pub fn handle_http_as(
+        &self,
+        plugin: &Loaded,
+        req: Request,
+        budget: Duration,
+        settings: SettingsSource,
+        core: Option<CoreSource>,
+    ) -> Result<Response, CallError> {
+        let mut store = self.store(plugin, budget, Some(settings), req.project_id, core);
         let instance = plugin.pre.instantiate(&mut store).map_err(trap)?;
         instance.call_handle_http(&mut store, &req).map_err(trap)
     }
@@ -286,7 +322,7 @@ impl Runtime {
         budget: Duration,
         settings: SettingsSource,
     ) -> Result<Result<(), String>, CallError> {
-        let mut store = self.store(plugin, budget, Some(settings), None);
+        let mut store = self.store(plugin, budget, Some(settings), None, plugin.core.clone());
         call_export(plugin, &mut store, "run-task", (name, scheduled_at))
     }
 
@@ -299,7 +335,13 @@ impl Runtime {
         budget: Duration,
         settings: SettingsSource,
     ) -> Result<Result<(), String>, CallError> {
-        let mut store = self.store(plugin, budget, Some(settings), job.project);
+        let mut store = self.store(
+            plugin,
+            budget,
+            Some(settings),
+            job.project,
+            plugin.core.clone(),
+        );
         call_export(
             plugin,
             &mut store,
@@ -335,7 +377,7 @@ impl Runtime {
         settings: SettingsSource,
     ) -> Result<Vec<Result<(), String>>, CallError> {
         let project = events.first().and_then(|e| e.project_id);
-        let mut store = self.store(plugin, budget, Some(settings), project);
+        let mut store = self.store(plugin, budget, Some(settings), project, plugin.core.clone());
         let instance = plugin
             .pre
             .instance_pre()
@@ -546,6 +588,101 @@ impl fetch::Host for Host {
             .as_ref()
             .map_or_else(|| "{}".into(), |s| s(None));
         source(request, timeout, &settings)
+    }
+}
+
+impl Host {
+    /// Runs `call` with what is left of the plugin's call.
+    fn core(&self, call: CoreCall) -> Result<CoreAnswer, core_types::CoreError> {
+        let source = self.core.as_ref().ok_or_else(|| {
+            core_types::CoreError::Other("Rustrak's data is not available here".into())
+        })?;
+        let left = self.remaining();
+        if left.is_zero() {
+            return Err(core_types::CoreError::Other(
+                "the call ran out of time".into(),
+            ));
+        }
+        source(call, left).map_err(|e| match e {
+            CoreFailure::NotFound => core_types::CoreError::NotFound,
+            CoreFailure::Forbidden => core_types::CoreError::Forbidden,
+            CoreFailure::Invalid(m) => core_types::CoreError::Invalid(m),
+            CoreFailure::Other(m) => core_types::CoreError::Other(m),
+        })
+    }
+
+    /// [`Host::core`], for a call that answers an issue.
+    fn core_issue(&self, call: CoreCall) -> Result<core_types::Issue, core_types::CoreError> {
+        match self.core(call)? {
+            CoreAnswer::Issue(issue) => Ok(issue),
+            _ => Err(unexpected()),
+        }
+    }
+}
+
+fn unexpected() -> core_types::CoreError {
+    core_types::CoreError::Other("an answer of another kind".into())
+}
+
+impl core_types::Host for Host {}
+
+impl issues::Host for Host {
+    fn get(&mut self, id: String) -> Result<core_types::Issue, core_types::CoreError> {
+        self.core_issue(CoreCall::GetIssue(id))
+    }
+
+    fn latest_event(&mut self, id: String) -> Result<Option<issues::Event>, core_types::CoreError> {
+        match self.core(CoreCall::LatestEvent(id))? {
+            CoreAnswer::Event(event) => Ok(event),
+            _ => Err(unexpected()),
+        }
+    }
+
+    fn list(
+        &mut self,
+        project_id: i64,
+        query: issues::IssueQuery,
+    ) -> Result<issues::IssuePage, core_types::CoreError> {
+        match self.core(CoreCall::ListIssues(project_id, query))? {
+            CoreAnswer::Page(page) => Ok(page),
+            _ => Err(unexpected()),
+        }
+    }
+
+    fn update(
+        &mut self,
+        id: String,
+        changes: issues::Changes,
+    ) -> Result<core_types::Issue, core_types::CoreError> {
+        self.core_issue(CoreCall::UpdateIssue(id, changes))
+    }
+
+    fn assign(
+        &mut self,
+        id: String,
+        email: Option<String>,
+    ) -> Result<core_types::Issue, core_types::CoreError> {
+        self.core_issue(CoreCall::AssignIssue(id, email))
+    }
+
+    fn comment(&mut self, id: String, text: String) -> Result<(), core_types::CoreError> {
+        self.core(CoreCall::CommentIssue(id, text)).map(|_| ())
+    }
+}
+
+impl projects::Host for Host {
+    fn list(&mut self) -> Result<Vec<core_types::Project>, core_types::CoreError> {
+        match self.core(CoreCall::ListProjects)? {
+            CoreAnswer::Projects(projects) => Ok(projects),
+            _ => Err(unexpected()),
+        }
+    }
+
+    fn get(&mut self, id: i64) -> Result<core_types::Project, core_types::CoreError> {
+        match self.core(CoreCall::GetProject(id))? {
+            CoreAnswer::Project(project) => Ok(project),
+            _ => Err(unexpected()),
+        }
     }
 }
 

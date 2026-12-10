@@ -555,7 +555,8 @@
       "regressionInRelease": "detected a regression in {version}",
       "resolvedByAge": "resolved this issue due to inactivity",
       "resolvedByAgeHours": "resolved this issue after {count, plural, one {# hour} other {# hours}} of inactivity",
-      "resolvedByAgeDays": "resolved this issue after {count, plural, one {# day} other {# days}} of inactivity"
+      "resolvedByAgeDays": "resolved this issue after {count, plural, one {# day} other {# days}} of inactivity",
+      "viaPlugin": "via {plugin}"
     },
     "issueStatus": {
       "new": "New",
@@ -2794,6 +2795,7 @@
         "network": "Calls out to",
         "networkSetting": "the hosts in {setting}",
         "events": "Receives events",
+        "core": "Acts on Rustrak's data",
         "none": "None",
         "yes": "Yes",
         "about": "About",
@@ -2874,6 +2876,18 @@
         "title": "Install a plugin from a file?",
         "description": "A plugin installed from a file is not verified: Rustrak cannot check who made it or whether it was changed. Its server code runs sandboxed, but install only plugins you trust.",
         "confirm": "Choose file"
+      },
+      "approve": {
+        "title": "Approve what this version asks for?",
+        "description": "This version asks for more than the one installed:",
+        "confirm": "Approve and install",
+        "host": "Call {host}",
+        "hostSetting": "Call the hosts in its setting {setting}",
+        "event": "Receive the {event} event"
+      },
+      "core": {
+        "issuesRead": "Read issues",
+        "issuesUpdate": "Change issues"
       }
     }
   },

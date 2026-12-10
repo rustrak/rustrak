@@ -555,7 +555,8 @@
       "regressionInRelease": "{version} でリグレッションを検出しました",
       "resolvedByAge": "アクティビティがないためこのイシューを解決済みにしました",
       "resolvedByAgeHours": "{count} 時間アクティビティがなかったためこのイシューを解決済みにしました",
-      "resolvedByAgeDays": "{count} 日間アクティビティがなかったためこのイシューを解決済みにしました"
+      "resolvedByAgeDays": "{count} 日間アクティビティがなかったためこのイシューを解決済みにしました",
+      "viaPlugin": "{plugin} 経由"
     },
     "issueStatus": {
       "new": "新規",
@@ -2794,6 +2795,7 @@
         "network": "通信先",
         "networkSetting": "{setting} のホスト",
         "events": "受け取るイベント",
+        "core": "Rustrak のデータに対する操作",
         "none": "なし",
         "yes": "はい",
         "about": "概要",
@@ -2874,6 +2876,18 @@
         "title": "ファイルからプラグインをインストールしますか？",
         "description": "ファイルからインストールしたプラグインは未検証です：Rustrak では作成者や改変の有無を確認できません。サーバーコードはサンドボックスで実行されますが、信頼できるプラグインのみインストールしてください。",
         "confirm": "ファイルを選択"
+      },
+      "approve": {
+        "title": "このバージョンの要求を承認しますか?",
+        "description": "このバージョンはインストール済みのものより多くを要求しています:",
+        "confirm": "承認してインストール",
+        "host": "{host} を呼び出す",
+        "hostSetting": "設定 {setting} のホストを呼び出す",
+        "event": "{event} イベントを受け取る"
+      },
+      "core": {
+        "issuesRead": "イシューを読む",
+        "issuesUpdate": "イシューを変更する"
       }
     }
   },

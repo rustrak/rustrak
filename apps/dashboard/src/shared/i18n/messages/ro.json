@@ -555,7 +555,8 @@
       "regressionInRelease": "a detectat o regresie în {version}",
       "resolvedByAge": "a rezolvat această problemă din cauza inactivității",
       "resolvedByAgeHours": "a rezolvat această problemă după {count, plural, one {# oră} few {# ore} other {# de ore}} de inactivitate",
-      "resolvedByAgeDays": "a rezolvat această problemă după {count, plural, one {# zi} few {# zile} other {# de zile}} de inactivitate"
+      "resolvedByAgeDays": "a rezolvat această problemă după {count, plural, one {# zi} few {# zile} other {# de zile}} de inactivitate",
+      "viaPlugin": "prin {plugin}"
     },
     "issueStatus": {
       "new": "Nouă",
@@ -2794,6 +2795,7 @@
         "network": "Apelează",
         "networkSetting": "gazdele din {setting}",
         "events": "Primește evenimentele",
+        "core": "Acționează asupra datelor Rustrak",
         "none": "Niciuna",
         "yes": "Da",
         "about": "Despre",
@@ -2874,6 +2876,18 @@
         "title": "Instalezi un plugin dintr-un fișier?",
         "description": "Un plugin instalat dintr-un fișier nu este verificat: Rustrak nu poate verifica cine l-a creat sau dacă a fost modificat. Codul său de server rulează izolat, dar instalează doar pluginuri în care ai încredere.",
         "confirm": "Alege fișierul"
+      },
+      "approve": {
+        "title": "Aprobi ce cere această versiune?",
+        "description": "Această versiune cere mai mult decât cea instalată:",
+        "confirm": "Aprobă și instalează",
+        "host": "Să apeleze {host}",
+        "hostSetting": "Să apeleze gazdele din setarea {setting}",
+        "event": "Să primească evenimentul {event}"
+      },
+      "core": {
+        "issuesRead": "Să citească problemele",
+        "issuesUpdate": "Să modifice problemele"
       }
     }
   },

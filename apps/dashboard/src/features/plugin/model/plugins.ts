@@ -2,6 +2,7 @@ import type {
   Action,
   PluginSummary,
   RegistryPlugin,
+  RustrakError,
   Scope,
 } from '@rustrak/client';
 import { pluginHref, pluginPermissionKey } from '@rustrak/plugin/ui';
@@ -238,4 +239,36 @@ export function catalog(
       ),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** One thing an update asks for beyond its installed version. */
+export interface Ask {
+  kind: 'core' | 'host' | 'hostSetting' | 'event';
+  value: string;
+}
+
+const ASK_FIELDS: Record<string, Ask['kind']> = {
+  'capabilities.core': 'core',
+  'capabilities.allowed_hosts': 'host',
+  'capabilities.host_settings': 'hostSetting',
+  events: 'event',
+};
+
+/**
+ * What an update asks for beyond the installed version, read from the 409
+ * that refuses it until the owner approves; `null` for any other failure.
+ */
+export function asksOf(error: RustrakError): Ask[] | null {
+  if (error.kind !== 'conflict') return null;
+  const asks = (error.fields ?? []).flatMap((f) => {
+    const kind = ASK_FIELDS[f.field];
+    return kind && f.message ? [{ kind, value: f.message }] : [];
+  });
+  return asks.length ? asks : null;
+}
+
+/** The version an update's 409 asks to approve: the registry install sends it back. */
+export function askedVersion(error: RustrakError): string | undefined {
+  if (error.kind !== 'conflict') return undefined;
+  return error.fields?.find((f) => f.field === 'plugin.version')?.message;
 }
