@@ -2246,3 +2246,31 @@ async fn the_retention_preview_prices_a_file_projects_share() {
     assert_eq!(preview["debug_files"], 2);
     assert_eq!(preview["debug_files_bytes"], 1_024);
 }
+
+/// Each project's files are priced against its own window.
+#[actix_web::test]
+async fn the_retention_preview_prices_each_project_against_its_window() {
+    let db = TestDb::new().await;
+    let admin = seed_user(&db.pool, "admin@x.com", UserRole::Admin).await;
+    let token = token_for(&db.pool, admin.id).await;
+    let short = create_test_project(&db.pool, "short").await.id;
+    let long = create_test_project(&db.pool, "long").await.id;
+    seed_debug_file(&db.pool, short, 40).await;
+    seed_debug_file(&db.pool, long, 40).await;
+    seed_debug_file(&db.pool, long, 70).await;
+    let app = storage_app(&db.pool, None).await;
+
+    let req = test::TestRequest::post()
+        .uri("/api/storage/retention/preview")
+        .insert_header(bearer(&token))
+        .set_json(json!({
+            "defaults": {"debug_files_days": 30},
+            "overrides": [{"project_id": long, "events_days": null, "transactions_days": null,
+                "logs_days": null, "debug_files_days": 60}],
+        }))
+        .to_request();
+    let preview: Value = test::call_and_read_body_json(&app, req).await;
+
+    assert_eq!(preview["debug_files"], 2);
+    assert_eq!(preview["debug_files_bytes"], 2 * 1_024);
+}
