@@ -508,6 +508,7 @@ async fn test_retention_purges_standalone_spans_past_the_transactions_window() {
             metrics_days: None,
             uptime_days: None,
             crons_days: None,
+            debug_files_days: None,
         }],
         ..Default::default()
     };
@@ -897,6 +898,7 @@ async fn test_execute_cleanup_with_only_events_selected_spares_transactions_and_
             include_metrics: false,
             include_uptime: false,
             include_crons: false,
+            include_debug_files: false,
         },
     )
     .await
@@ -947,6 +949,7 @@ async fn test_preview_cleanup_respects_filter_without_mutating() {
             include_metrics: false,
             include_uptime: false,
             include_crons: false,
+            include_debug_files: false,
         },
     )
     .await
@@ -1002,6 +1005,7 @@ async fn test_execute_cleanup_with_only_logs_selected_spares_events_and_transact
             include_metrics: false,
             include_uptime: false,
             include_crons: false,
+            include_debug_files: false,
         },
     )
     .await
@@ -1528,6 +1532,8 @@ async fn test_execute_cleanup_in_small_batches_removes_everything_and_keeps_coun
             plugin_rows: 0,
             uptime_checks: 0,
             cron_checkins: 0,
+            debug_files: 0,
+            debug_files_bytes: 0,
         }
     );
     assert!(progress.len() > 3, "progress is reported batch by batch");
@@ -1617,12 +1623,26 @@ async fn test_cleanup_job_runs_in_the_background_and_refuses_a_second_run() {
     assert_eq!(job.status().state, CleanupState::Idle);
 
     let started = job
-        .start(db.pool.clone(), 30, None, CleanupFilter::all(), &[])
+        .start(
+            db.pool.clone(),
+            30,
+            None,
+            CleanupFilter::all(),
+            &[],
+            test_store(),
+        )
         .unwrap();
     assert_eq!(started.state, CleanupState::Running);
     assert!(started.started_at.is_some());
 
-    let second = job.start(db.pool.clone(), 30, None, CleanupFilter::all(), &[]);
+    let second = job.start(
+        db.pool.clone(),
+        30,
+        None,
+        CleanupFilter::all(),
+        &[],
+        test_store(),
+    );
     assert!(
         matches!(second, Err(AppError::Conflict(_))),
         "a second run is refused while the first is running"
@@ -1637,8 +1657,15 @@ async fn test_cleanup_job_runs_in_the_background_and_refuses_a_second_run() {
     assert!(done.error.is_none());
 
     // Finished: a new run may start.
-    job.start(db.pool.clone(), 30, None, CleanupFilter::all(), &[])
-        .unwrap();
+    job.start(
+        db.pool.clone(),
+        30,
+        None,
+        CleanupFilter::all(),
+        &[],
+        test_store(),
+    )
+    .unwrap();
     assert_eq!(wait_for_job(&job).await.state, CleanupState::Completed);
 }
 
@@ -1647,7 +1674,14 @@ async fn test_cleanup_job_rejects_a_bad_window_without_starting() {
     let db = TestDb::new().await;
     let job = CleanupJob::default();
 
-    let result = job.start(db.pool.clone(), 0, None, CleanupFilter::all(), &[]);
+    let result = job.start(
+        db.pool.clone(),
+        0,
+        None,
+        CleanupFilter::all(),
+        &[],
+        test_store(),
+    );
 
     assert!(matches!(result, Err(AppError::Validation(_))));
     assert_eq!(job.status().state, CleanupState::Idle, "nothing started");
@@ -2154,4 +2188,10 @@ fn test_a_saved_result_from_before_metrics_still_reads() {
     }))
     .unwrap();
     assert_eq!((counts.events, counts.logs, counts.metrics), (3, 2, 0));
+}
+
+fn test_store() -> std::sync::Arc<dyn SourceMapStore> {
+    std::sync::Arc::new(LocalSourceMapStore::new(
+        std::env::temp_dir().join("rustrak-storage-unit-test"),
+    ))
 }

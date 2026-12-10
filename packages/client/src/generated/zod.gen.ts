@@ -341,6 +341,8 @@ export const zChunkUploadOptions = z.object({
  */
 export const zCleanupCounts = z.object({
     cron_checkins: z.int(),
+    debug_files: z.int(),
+    debug_files_bytes: z.int(),
     events: z.int(),
     issues_removed: z.int(),
     logs: z.int(),
@@ -372,6 +374,7 @@ export const zCleanupKind = z.enum(['cleanup', 'compaction']);
  */
 export const zCleanupRequest = z.object({
     include_crons: z.nullish(z.boolean()),
+    include_debug_files: z.optional(z.boolean()),
     include_events: z.optional(z.boolean()),
     include_logs: z.optional(z.boolean()),
     include_metrics: z.nullish(z.boolean()),
@@ -1628,6 +1631,7 @@ export const zProjectResponse = z.object({
  */
 export const zProjectRetention = z.object({
     crons_days: z.nullable(z.int()),
+    debug_files_days: z.nullable(z.int()),
     events_days: z.nullable(z.int()),
     logs_days: z.nullable(z.int()),
     metrics_days: z.nullable(z.int()),
@@ -2040,6 +2044,7 @@ export const zRetentionRun = z.object({
  */
 export const zRetentionWindows = z.object({
     crons_days: z._default(z.nullable(z.int()), null),
+    debug_files_days: z._default(z.nullable(z.int()), null),
     events_days: z._default(z.nullable(z.int()), null),
     logs_days: z._default(z.nullable(z.int()), null),
     metrics_days: z._default(z.nullable(z.int()), null),
@@ -2056,6 +2061,7 @@ export const zRetentionWindows = z.object({
 export const zRetentionSettings = z.object({
     defaults: z._default(zRetentionWindows, {
         crons_days: null,
+        debug_files_days: null,
         events_days: null,
         logs_days: null,
         metrics_days: null,

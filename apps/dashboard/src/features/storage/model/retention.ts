@@ -97,8 +97,10 @@ export function windowsFor(
 export function deletesAnything(settings: RetentionSettings): boolean {
   return (
     Object.keys(settings.plugins).length > 0 ||
-    [settings.defaults, ...settings.overrides].some((w) =>
-      KINDS.some((kind) => w[WINDOW_FIELD[kind]] != null),
+    [settings.defaults, ...settings.overrides].some(
+      (w) =>
+        w.debug_files_days != null ||
+        KINDS.some((kind) => w[WINDOW_FIELD[kind]] != null),
     )
   );
 }
@@ -322,6 +324,7 @@ export function removedParts(removed: CleanupCounts, t: Translate): string[] {
     [removed.uptime_checks, 'unit.uptimeChecks'],
     [removed.cron_checkins, 'unit.cronCheckIns'],
     [removed.issues_removed, 'unit.emptyIssues'],
+    [removed.debug_files, 'unit.debugFiles'],
     [removed.source_maps, 'unit.sourceMaps'],
     [removed.plugin_rows, 'unit.pluginRows'],
   ];

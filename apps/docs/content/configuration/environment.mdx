@@ -103,6 +103,7 @@ The dashboard compares the running server's version against the release feed pub
 |----------|---------|-------------|
 | `SSL_PROXY` | `false` | Set to `true` when behind HTTPS proxy (nginx, Cloudflare) |
 | `SESSION_SECRET_KEY` | (random) | 64-character key for session encryption |
+| `RUSTRAK_AUTH_TRUSTED_NETWORKS` | (empty) | Addresses whose requests act as the owner with no sign-in |
 
 ### SSL_PROXY
 
@@ -127,6 +128,48 @@ openssl rand -hex 32
 - **Production with `SSL_PROXY=true`**: Required
 
 The key must be at least 64 characters, which is what `openssl rand -hex 32` produces: the cookie key is a 256-bit signing key followed by a 256-bit encryption key. Anything shorter is refused at startup with the length it received, so `openssl rand -base64 32` (44 characters) will not do. Changing the key invalidates every existing session.
+
+### RUSTRAK_AUTH_TRUSTED_NETWORKS
+
+For a Rustrak nobody can reach without already passing your own access control: bound to loopback on your laptop, or on a private network you only enter through an SSH tunnel or a VPN. Requests from these addresses open the dashboard and call the API as the owner, with no login page. Leave it unset anywhere else.
+
+```bash
+# Local development
+RUSTRAK_AUTH_TRUSTED_NETWORKS=127.0.0.1,::1
+
+# A private cluster network
+RUSTRAK_AUTH_TRUSTED_NETWORKS=10.0.0.0/8
+```
+
+The value is a comma-separated list of IP addresses and CIDR networks. A bare address means that address alone. Empty, the default, trusts nothing. A value that does not parse stops the server at startup, and while the setting is on every start logs a warning naming the networks.
+
+- The owner is the first account created, the one from `CREATE_SUPERUSER` or the [bootstrap file](/configuration/bootstrap-file). If that account is deactivated, everyone signs in as usual.
+- Rustrak checks the address of the connection itself. It ignores `X-Forwarded-For`, so a client cannot claim a trusted address.
+- Behind a reverse proxy, every request comes from the proxy's address. Trusting it trusts everyone the proxy lets through.
+- A browser request sent from another site still has to sign in, and so does one whose `Host` is not an IP address, `localhost`, or the host of `PUBLIC_URL` or `DASHBOARD_URL`. That stops a page you visit from using your trusted browser to read or change Rustrak.
+- Ingestion is unchanged: SDKs still need the DSN key.
+- Two-factor sign-in is not asked for, and everything done this way is recorded as the owner.
+- If you sign in as someone else, that session wins. **Sign out** works, but the next page load puts you back in as the owner.
+
+#### In Docker
+
+Through a published port, Rustrak sees the gateway of the container's network as the client, never `127.0.0.1`, so `127.0.0.1` alone does not let in the browser on your host. Either of these works:
+
+- **Publish the port on the host's loopback only, and trust the gateway.** Nothing but the host itself, including an SSH tunnel to it, can reach the port.
+
+  ```bash
+  docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}'
+  # 172.17.0.1
+
+  docker run -p 127.0.0.1:8080:8080 \
+    -e RUSTRAK_AUTH_TRUSTED_NETWORKS=172.17.0.1 ...
+  ```
+
+  With Compose, inspect the network Compose created for the project instead of `bridge`.
+
+- **On Linux, run with `network_mode: host`.** There is no gateway in between, Rustrak sees `127.0.0.1`, and `127.0.0.1,::1` is enough.
+
+Do not trust the gateway while the port is published on every interface (`-p 8080:8080`): you would have to be sure that requests from other machines never arrive with the gateway's address.
 
 ## OpenID Connect SSO
 

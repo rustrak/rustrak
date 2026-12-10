@@ -85,6 +85,7 @@ impl RustrakMcp {
             storage::execute_cleanup(
                 self.pool(),
                 self.cleanup_job(),
+                self.sourcemap_store(),
                 self.actor(),
                 web::Json(a.cleanup),
             )

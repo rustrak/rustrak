@@ -299,9 +299,12 @@ impl ApiActor {
 /// non-browser client, which is let through.
 /// ponytail: Origin is compared by host[:port] only, not scheme.
 fn cross_site(req: &HttpRequest) -> bool {
-    if req.method().is_safe() {
-        return false;
-    }
+    !req.method().is_safe() && foreign_origin(req)
+}
+
+/// A browser sent `req` from a page that is not this server's own, whatever
+/// the method. See [`cross_site`].
+pub(crate) fn foreign_origin(req: &HttpRequest) -> bool {
     let header = |name| req.headers().get(name).and_then(|v| v.to_str().ok());
     if let Some(site) = header("sec-fetch-site") {
         return !matches!(site, "same-origin" | "none");
