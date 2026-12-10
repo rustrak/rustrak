@@ -245,7 +245,7 @@ impl DbSourceMapProvider {
 
     async fn read(&self, storage_path: &str) -> Option<Bytes> {
         match self.store.get(storage_path).await {
-            Ok(d) if d.starts_with(&ZSTD_MAGIC) => match decompress(&d) {
+            Ok(d) if d.starts_with(&ZSTD_MAGIC) => match decompress(&d, MAX_DECODED_SIZE) {
                 Ok(d) => Some(Bytes::from(d)),
                 Err(e) => {
                     log::warn!("failed to decompress {storage_path}: {e}");
@@ -727,12 +727,31 @@ async fn compress(data: Bytes) -> AppResult<Bytes> {
     .map_err(|e| AppError::Internal(e.to_string()))?
 }
 
-/// `data` decompressed into one buffer of the size its frame records, which
-/// [`compress`] always writes.
-fn decompress(data: &[u8]) -> std::io::Result<Vec<u8>> {
+/// The most a stored file decodes to: the 1 GiB Sentry allows a file in a
+/// bundle, larger than any debug file the assembly accepts. Nothing stored
+/// compressed is larger, but an uploader can store a zstd frame of their own
+/// as a cache, which is kept as it came and decoded when read.
+const MAX_DECODED_SIZE: usize = 1 << 30;
+
+/// `data` decompressed, refused past `max` bytes: into one buffer of the size
+/// its frame records, which [`compress`] always writes, checked before it is
+/// allocated; or, for a frame that records none, streamed and cut off there.
+fn decompress(data: &[u8], max: usize) -> std::io::Result<Vec<u8>> {
+    let too_large = || std::io::Error::other(format!("decodes past {max} bytes"));
     match zstd::bulk::Decompressor::upper_bound(data) {
+        Some(size) if size > max => Err(too_large()),
         Some(size) => zstd::bulk::decompress(data, size),
-        None => zstd::decode_all(data),
+        None => {
+            use std::io::Read;
+            let mut out = Vec::new();
+            zstd::stream::read::Decoder::new(data)?
+                .take(max as u64 + 1)
+                .read_to_end(&mut out)?;
+            if out.len() > max {
+                return Err(too_large());
+            }
+            Ok(out)
+        }
     }
 }
 
@@ -755,16 +774,17 @@ pub(crate) async fn store_file(
     } else {
         compress(file_bytes).await?
     };
-    // What the disk holds, which is what the storage figures add up.
-    let file_size = file_bytes.len() as i32;
 
     // Store file in CAS (outside transaction — idempotent).
     // Propagate errors: a store failure must abort the job so chunks are NOT
-    // deleted and the assembly can be retried.
-    store
+    // deleted and the assembly can be retried. Its answer is what the disk
+    // holds, which is what the storage figures add up: a file an earlier
+    // version stored uncompressed is kept as it is.
+    let file_size = store
         .put(&storage_key, file_bytes)
         .await
-        .map_err(|e| AppError::Internal(format!("failed to store source file: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("failed to store source file: {}", e)))?
+        as i32;
 
     // Insert, then select: an upsert's RETURNING is empty on conflict.
     sqlx::query(
@@ -1425,6 +1445,24 @@ pub async fn list_files(pool: &DbPool, project_id: i32) -> AppResult<Vec<SourceM
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A frame that would decode past the cap is refused, whether it says
+    /// its size (checked before anything is allocated) or not (cut off
+    /// while streaming): an uploader chooses both.
+    #[test]
+    fn decompressing_stops_at_the_cap() {
+        let data = vec![0u8; 64 * 1024];
+        let sized = zstd::bulk::compress(&data, 3).unwrap();
+        let mut unsized_ = zstd::stream::Encoder::new(Vec::new(), 3).unwrap();
+        std::io::Write::write_all(&mut unsized_, &data).unwrap();
+        let unsized_ = unsized_.finish().unwrap();
+        assert!(zstd::bulk::Decompressor::upper_bound(&unsized_).is_none());
+
+        for frame in [&sized, &unsized_] {
+            assert_eq!(decompress(frame, data.len()).unwrap(), data);
+            assert!(decompress(frame, data.len() - 1).is_err());
+        }
+    }
 
     struct MockProvider {
         data: Bytes,

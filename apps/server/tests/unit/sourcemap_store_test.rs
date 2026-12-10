@@ -122,3 +122,23 @@ async fn test_store_path_traversal_in_key() {
         "store root must remain empty after rejected traversal"
     );
 }
+
+/// `put` answers with what the disk holds: a file already there is kept,
+/// and its size is the one to record.
+#[tokio::test]
+async fn test_store_put_returns_the_size_kept() {
+    let tmp = tempdir().unwrap();
+    let store = LocalSourceMapStore::new(tmp.path());
+    let key = "abcdef1234567890abcdef1234567890abcdef12";
+    assert_eq!(
+        store.put(key, Bytes::from_static(b"data")).await.unwrap(),
+        4
+    );
+    assert_eq!(
+        store
+            .put(key, Bytes::from_static(b"other data"))
+            .await
+            .unwrap(),
+        4
+    );
+}
