@@ -23,6 +23,7 @@ import { frameSourceUrl } from '@/features/github/lib/source-url';
 import { IssueGitHubButton } from '@/features/github/ui/components/issue-github-button';
 import { issueQueries } from '@/features/issue/api/queries';
 import { useAssignable } from '@/features/issue/ui/hooks/use-assignable';
+import { pluginQueries } from '@/features/plugin/api/queries';
 import { PluginWidgets } from '@/features/plugin/ui/components/plugin-widgets';
 import { projectQueries } from '@/features/project/api/queries';
 import { userQueries } from '@/features/user/api/queries';
@@ -66,6 +67,8 @@ export const Route = createFileRoute(
     void queryClient.query(reads.issue).catch(noop);
     void queryClient.query(reads.event).catch(noop);
     void queryClient.query(reads.navigation).catch(noop);
+    // Its activity names the plugins that acted through them.
+    void queryClient.query(pluginQueries.list()).catch(noop);
     startIfAllowed(
       queryClient,
       (p) => p.can('project-github', 'read', projectId),

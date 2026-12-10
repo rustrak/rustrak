@@ -13666,6 +13666,11 @@ export type PluginsInstallData = {
          * such an update answers 409 with what it asks for.
          */
         approve?: boolean;
+        /**
+         * From the registry: the version approved, named by the 409. Approving
+         * holds only while the registry still serves that version.
+         */
+        version?: string;
     };
     url: '/api/settings/plugins';
 };
@@ -13735,6 +13740,11 @@ export type PluginsInstallFromRegistryData = {
          * such an update answers 409 with what it asks for.
          */
         approve?: boolean;
+        /**
+         * From the registry: the version approved, named by the 409. Approving
+         * holds only while the registry still serves that version.
+         */
+        version?: string;
     };
     url: '/api/settings/plugins/registry/{plugin}';
 };

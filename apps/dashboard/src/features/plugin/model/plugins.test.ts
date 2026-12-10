@@ -2,6 +2,7 @@ import type { PluginSummary, RegistryPlugin } from '@rustrak/client';
 import { describe, expect, it } from 'vitest';
 import {
   activeIn,
+  askedVersion,
   asksOf,
   catalog,
   catalogSearch,
@@ -295,6 +296,7 @@ describe('asksOf', () => {
             message: 'apiHosts',
           },
           { field: 'events', code: 'custom', message: 'issue.created' },
+          { field: 'plugin.version', code: 'custom', message: '0.2.0' },
         ],
       }),
     ).toEqual([
@@ -312,5 +314,28 @@ describe('asksOf', () => {
     expect(
       asksOf({ kind: 'validation', status: 400, message: 'not a package' }),
     ).toBeNull();
+  });
+});
+
+describe('askedVersion', () => {
+  it('names the version an approval is for', () => {
+    expect(
+      askedVersion({
+        kind: 'conflict',
+        status: 409,
+        message: 'asks for more',
+        fields: [
+          {
+            field: 'capabilities.core',
+            code: 'custom',
+            message: 'issues:update',
+          },
+          { field: 'plugin.version', code: 'custom', message: '0.2.0' },
+        ],
+      }),
+    ).toBe('0.2.0');
+    expect(
+      askedVersion({ kind: 'conflict', status: 409, message: 'slug taken' }),
+    ).toBeUndefined();
   });
 });

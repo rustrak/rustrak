@@ -431,6 +431,7 @@ async fn an_update_that_asks_for_more_waits_for_the_admins_approval() {
         .as_array()
         .expect("the asks as fields")
         .iter()
+        .filter(|f| f["field"] != "plugin.version")
         .map(|f| {
             assert_eq!(f["code"], "custom");
             (
@@ -500,4 +501,151 @@ async fn an_events_tags_reach_the_plugin_as_text_whatever_the_sdk_sent() {
         .core(json!({ "op": "latest-event", "issue": issue }))
         .await;
     assert_eq!(event["tags"], json!({ "build": "7", "region": "us" }));
+}
+
+#[actix_web::test]
+async fn on_its_route_the_plugin_lists_only_the_projects_the_person_sees() {
+    let f = fixture().await;
+    let (hidden, _) = common::create_ingest_project(&f.db.pool, "api").await;
+    f.state
+        .plugins
+        .set_projects(&f.db.pool, "hello", false, Some(&[f.project, hidden]))
+        .await
+        .unwrap();
+    let viewer = common::seed_user(&f.db.pool, "viewer@example.com", UserRole::Member).await;
+    common::grant_project_role(&f.db.pool, f.project, viewer.id, "Viewer")
+        .await
+        .unwrap();
+    let token = common::token_for(&f.db.pool, viewer.id).await;
+
+    let (_, projects) = f
+        .core_as(&token, f.project, json!({ "op": "projects" }))
+        .await;
+    assert_eq!(
+        projects,
+        json!([{ "id": f.project, "slug": "web", "name": "web" }])
+    );
+    let (status, _) = f
+        .core_as(
+            &token,
+            f.project,
+            json!({ "op": "project", "project": hidden }),
+        )
+        .await;
+    assert_eq!(status, 404);
+
+    // The owner sees both.
+    let (_, projects) = f.core(json!({ "op": "projects" })).await;
+    assert_eq!(projects.as_array().unwrap().len(), 2, "{projects}");
+}
+
+#[actix_web::test]
+async fn a_list_without_a_sort_is_the_last_seen_first() {
+    let f = fixture().await;
+    let older = f.issue(f.project, "cannot read cart").await;
+    let newer = f.issue(f.project, "cannot pay").await;
+    // The older issue happens again.
+    f.issue(f.project, "cannot read cart").await;
+
+    let (status, page) = f.core(json!({ "op": "list", "filter": "all" })).await;
+    assert_eq!(status, 200, "{page}");
+    let ids: Vec<&str> = page["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, [older.as_str(), newer.as_str()]);
+}
+
+#[actix_web::test]
+async fn an_events_message_reaches_the_plugin_whichever_shape_the_sdk_sent() {
+    let f = fixture().await;
+    for (event, message) in [
+        (
+            json!({ "logentry": { "message": "cart is empty" } }),
+            "cart is empty",
+        ),
+        (
+            json!({ "message": { "message": "cart is full" } }),
+            "cart is full",
+        ),
+        (
+            json!({ "message": { "formatted": "cart is gone" } }),
+            "cart is gone",
+        ),
+    ] {
+        let issue = f
+            .issue_from(f.project, |e| {
+                let mut built = e.build();
+                built.as_object_mut().unwrap().remove("exception");
+                for (k, v) in event.as_object().unwrap() {
+                    built[k] = v.clone();
+                }
+                built
+            })
+            .await;
+        let (status, got) = f
+            .core(json!({ "op": "latest-event", "issue": issue }))
+            .await;
+        assert_eq!(status, 200, "{got}");
+        assert_eq!(got["message"], message, "{event}");
+    }
+}
+
+#[actix_web::test]
+async fn an_update_of_a_plugin_that_did_not_start_still_waits_for_approval() {
+    let f = fixture_with(common::plugins::hello_rtp_with(|m| {
+        m.replace(
+            r#"core = ["issues:read", "issues:update"]"#,
+            r#"core = ["issues:read"]"#,
+        )
+    }))
+    .await;
+    // After a restart it does not start: its package is gone.
+    let dir = f.state.config.plugins_dir.join("hello");
+    for entry in std::fs::read_dir(dir.join("0.1.0")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "rtp") {
+            std::fs::remove_file(path).unwrap();
+        }
+    }
+    let restarted = rustrak::plugins::host::PluginHost::new(
+        f.state.config.plugins_dir.clone(),
+        f.state.config.base_url(),
+    );
+    restarted.boot(&f.db.pool).await.unwrap();
+    assert!(restarted.get("hello").is_none());
+
+    let Err(err) = restarted
+        .install_approving(&f.db.pool, hello_rtp(), Source::Upload, false)
+        .await
+    else {
+        panic!("should wait for approval");
+    };
+    assert!(err.to_string().contains("issues:update"), "{err}");
+}
+
+#[actix_web::test]
+async fn an_update_whose_host_setting_now_defaults_to_more_hosts_waits_for_approval() {
+    let f = fixture().await;
+    let (status, body) = upload(
+        &f,
+        common::plugins::hello_rtp_with(|m| {
+            m.replace(
+                "key = \"apiHosts\"\ntype = \"text\"\nscope = \"instance\"\nrequired = false",
+                "key = \"apiHosts\"\ntype = \"text\"\nscope = \"instance\"\nrequired = false\ndefault = \"api.example.com\"",
+            )
+        }),
+        false,
+    )
+    .await;
+    assert_eq!(status, 409, "{body}");
+    assert!(
+        body["error"]["fields"]
+            .as_array()
+            .unwrap()
+            .contains(&json!({ "field": "capabilities.allowed_hosts", "code": "custom", "message": "api.example.com" })),
+        "{body}"
+    );
 }

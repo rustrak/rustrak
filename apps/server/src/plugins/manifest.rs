@@ -569,6 +569,15 @@ impl Manifest {
             .into_iter()
             .chain(each("capabilities.allowed_hosts", &c.allowed_hosts))
             .chain(each("capabilities.host_settings", &c.host_settings))
+            // A host setting left unset allows its default's hosts.
+            .chain(
+                self.settings
+                    .iter()
+                    .filter(|s| c.host_settings.contains(&s.key))
+                    .filter_map(|s| s.default.as_ref()?.as_str())
+                    .flat_map(|d| parse_hosts(d).unwrap_or_default())
+                    .map(|h| ("capabilities.allowed_hosts", h)),
+            )
             .chain(self.events.iter().map(|e| ("events", e.kind.clone())))
             .collect()
     }

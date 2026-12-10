@@ -21,11 +21,19 @@ export const pluginMutations = {
   /** Installs a published plugin from the signed registry: verified. */
   installFromRegistry: () =>
     mutationOptions({
-      mutationFn: ({ id, approve }: { id: string; approve?: boolean }) =>
+      mutationFn: ({
+        id,
+        approve,
+        version,
+      }: {
+        id: string;
+        approve?: boolean;
+        version?: string;
+      }) =>
         orThrow(
           api().plugins.installFromRegistry({
             path: { plugin: id },
-            query: { approve },
+            query: { approve, version },
           }),
         ),
       meta: { invalidates: [pluginQueries.all(), accessQueries.root()] },

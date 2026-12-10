@@ -6204,7 +6204,8 @@ export const zSettingsUpdateMcpResponse = zMcpStatus;
 export const zPluginsInstallBody = zPluginPackage;
 
 export const zPluginsInstallQuery = z.object({
-    approve: z.optional(z.boolean())
+    approve: z.optional(z.boolean()),
+    version: z.optional(z.string())
 });
 
 /**
@@ -6222,7 +6223,8 @@ export const zPluginsInstallFromRegistryPath = z.object({
 });
 
 export const zPluginsInstallFromRegistryQuery = z.object({
-    approve: z.optional(z.boolean())
+    approve: z.optional(z.boolean()),
+    version: z.optional(z.string())
 });
 
 /**

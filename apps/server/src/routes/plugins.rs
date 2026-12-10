@@ -131,6 +131,10 @@ pub struct InstallApproval {
     /// such an update answers 409 with what it asks for.
     #[serde(default)]
     pub approve: bool,
+    /// From the registry: the version approved, named by the 409. Approving
+    /// holds only while the registry still serves that version.
+    #[serde(default)]
+    pub version: Option<String>,
 }
 
 #[cfg_attr(feature = "openapi", utoipa::path(
@@ -327,8 +331,10 @@ pub async fn install_from_registry(
 ) -> AppResult<HttpResponse> {
     require_owner(&actor)?;
     let id = path.into_inner();
-    let (rtp, _) = published(&registry, &host, &id).await?;
-    host.install_approving(pool.get_ref(), rtp, Source::Registry, approval.approve)
+    let (rtp, package) = published(&registry, &host, &id).await?;
+    let served = package.manifest.plugin.version.to_string();
+    let approve = approval.approve && approval.version.as_ref().is_none_or(|v| *v == served);
+    host.install_approving(pool.get_ref(), rtp, Source::Registry, approve)
         .await?;
     Ok(HttpResponse::Created().json(host.summary(pool.get_ref(), &id).await?))
 }

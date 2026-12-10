@@ -419,10 +419,20 @@ impl PluginHost {
         let asked: HashMap<String, BTreeSet<(&'static str, String)>> = if approved {
             HashMap::new()
         } else {
+            // One installed but not running (it failed to start) has nothing
+            // approved to compare with: all it asks for is asked again.
+            let rows: Vec<(String,)> = sqlx::query_as("SELECT id FROM plugins")
+                .fetch_all(pool)
+                .await?;
             let installed = self.installed.read().expect("plugins lock");
-            installed
-                .iter()
-                .map(|(id, p)| (id.clone(), p.manifest.asks()))
+            rows.into_iter()
+                .map(|(id,)| {
+                    let asks = installed
+                        .get(&id)
+                        .map(|p| p.manifest.asks())
+                        .unwrap_or_default();
+                    (id, asks)
+                })
                 .collect()
         };
         let installed = {
@@ -1656,6 +1666,11 @@ fn prepare(
             .with_fields(
                 more.into_iter()
                     .map(|(field, value)| crate::error::FieldError::custom(field, value))
+                    // The version approving applies to.
+                    .chain([crate::error::FieldError::custom(
+                        "plugin.version",
+                        version.to_string(),
+                    )])
                     .collect(),
             ));
         }

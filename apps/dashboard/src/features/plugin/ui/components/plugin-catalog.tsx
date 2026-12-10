@@ -36,6 +36,7 @@ import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 import { pluginMutations } from '../../api/mutations';
 import { pluginQueries } from '../../api/queries';
 import {
+  askedVersion,
   asksOf,
   type CatalogEntry,
   type CatalogFilter,
@@ -61,7 +62,7 @@ async function approval(
   if (!asks) return null;
   return confirm({
     title: t('plugins.approve.title'),
-    description: <PluginAsks asks={asks} />,
+    details: <PluginAsks asks={asks} />,
     confirmLabel: t('plugins.approve.confirm'),
     cancelLabel: t('plugins.detail.cancel'),
   });
@@ -365,9 +366,9 @@ function PluginPreview({
 
   const onInstall = () => {
     if (!published) return;
-    const run = (approve?: boolean) =>
+    const run = (approve?: boolean, version?: string) =>
       install.mutate(
-        { id: published.id, approve },
+        { id: published.id, approve, version },
         {
           onSuccess: (installed) => {
             toast.success(
@@ -380,7 +381,9 @@ function PluginPreview({
           },
           onError: async (error) => {
             const approved = await approval(error, t);
-            if (approved) run(true);
+            // Approved for the version shown: if the registry serves another
+            // by now, the server asks again.
+            if (approved) run(true, askedVersion(error.error));
             else if (approved === null)
               toastFailure(t('plugins.installFailed'), error);
           },

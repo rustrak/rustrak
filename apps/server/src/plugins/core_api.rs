@@ -210,7 +210,7 @@ impl Caller {
             CoreCall::ListProjects => {
                 let mut projects = Vec::new();
                 for p in ProjectService::list(&self.pool).await.map_err(failure)? {
-                    if self.active(p.id).await? {
+                    if self.sees(p.id) && self.active(p.id).await? {
                         projects.push(project_record(p));
                     }
                 }
@@ -218,7 +218,7 @@ impl Caller {
             }
             CoreCall::GetProject(id) => {
                 let id = i32::try_from(id).map_err(|_| CoreFailure::NotFound)?;
-                if !self.active(id).await? {
+                if !self.sees(id) || !self.active(id).await? {
                     return Err(CoreFailure::NotFound);
                 }
                 let p = ProjectService::get_by_id(&self.pool, id)
@@ -262,6 +262,13 @@ impl Caller {
         PluginHost::active_in(&self.pool, &self.plugin, project)
             .await
             .map_err(failure)
+    }
+
+    /// Whether the person calling its route, if anyone is, sees `project`.
+    fn sees(&self, project: i32) -> bool {
+        self.person
+            .as_ref()
+            .is_none_or(|(_, access)| access.can(Resource::Project, Action::Read, Some(project)))
     }
 
     /// Fails unless the plugin is active in `project` and may do `action`
@@ -475,8 +482,7 @@ fn list_query(q: wit::IssueQuery) -> issues::ListIssuesQuery {
             .per_page
             .map_or_else(crate::pagination::default_per_page, i64::from),
         sort: match q.sort {
-            None => IssueSort::default(),
-            Some(wit::IssueSort::LastSeen) => IssueSort::LastSeen,
+            None | Some(wit::IssueSort::LastSeen) => IssueSort::LastSeen,
             Some(wit::IssueSort::FirstSeen) => IssueSort::FirstSeen,
             Some(wit::IssueSort::EventCount) => IssueSort::EventCount,
             Some(wit::IssueSort::Priority) => IssueSort::Priority,
@@ -535,11 +541,17 @@ fn event_record(event: &crate::models::Event) -> wit::Event {
             kind: field(e, "type"),
             value: field(e, "value"),
         });
-    let message = data
-        .pointer("/logentry/formatted")
-        .or_else(|| data.get("message"))
-        .and_then(Value::as_str)
-        .map(str::to_string);
+    // The formatted text first, in any of the shapes SDKs send it.
+    let message = [
+        "/logentry/formatted",
+        "/logentry/message",
+        "/message",
+        "/message/formatted",
+        "/message/message",
+    ]
+    .iter()
+    .find_map(|at| data.pointer(at).and_then(Value::as_str))
+    .map(str::to_string);
     // SDKs send tags as an object or as `[key, value]` pairs, their values
     // not always text: a plugin reads them as text.
     let tags = match data.get("tags") {

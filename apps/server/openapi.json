@@ -18386,6 +18386,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "From the registry: the version approved, named by the 409. Approving\nholds only while the registry still serves that version.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -18508,6 +18517,15 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "From the registry: the version approved, named by the 409. Approving\nholds only while the registry still serves that version.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],

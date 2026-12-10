@@ -266,3 +266,9 @@ export function asksOf(error: RustrakError): Ask[] | null {
   });
   return asks.length ? asks : null;
 }
+
+/** The version an update's 409 asks to approve: the registry install sends it back. */
+export function askedVersion(error: RustrakError): string | undefined {
+  if (error.kind !== 'conflict') return undefined;
+  return error.fields?.find((f) => f.field === 'plugin.version')?.message;
+}
