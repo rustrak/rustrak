@@ -1886,6 +1886,87 @@ async fn test_assemble_bundle_tilde_prefix_with_debug_id_stores_source_file() {
     );
 }
 
+/// Source maps are JSON, a quarter of their size compressed: they are
+/// stored with zstd and read back as uploaded. A map stored before, as it
+/// came, still resolves.
+#[actix_web::test]
+async fn source_maps_are_stored_compressed_and_read_back_whole() {
+    use rustrak::services::{DbSourceMapProvider, SourceMapProvider};
+
+    let db = TestDb::new().await;
+    let project = ProjectService::create(
+        &db.pool,
+        CreateProject {
+            name: "zstd-test".to_string(),
+            slug: Some("zstd-test".to_string()),
+            platform: None,
+        },
+    )
+    .await
+    .expect("project creation must succeed");
+    let dir = tempfile::TempDir::new().unwrap();
+    let store: std::sync::Arc<dyn rustrak::services::SourceMapStore> =
+        std::sync::Arc::new(rustrak::services::LocalSourceMapStore::new(dir.path()));
+    let debug_id = "31112222-3333-4444-5555-666677778888";
+    let names: Vec<String> = (0..300).map(|i| format!("\"name{i}\"")).collect();
+    let map = format!(
+        r#"{{"version":3,"sources":["src/a.ts"],"sourcesContent":["{}"],"mappings":"AAAA","names":[{}]}}"#,
+        "const a = 1;\\n".repeat(300),
+        names.join(",")
+    );
+    let bundle = build_bundle(debug_id, map.as_bytes());
+    let bundle_checksum = sha1_hex(&bundle);
+    rustrak::services::sourcemap::store_chunks(
+        &db.pool,
+        vec![(bundle_checksum.clone(), bundle)],
+        20 * 1024 * 1024,
+    )
+    .await
+    .unwrap();
+    rustrak::services::sourcemap::assemble_bundle(
+        &db.pool,
+        store.as_ref(),
+        project.id,
+        &bundle_checksum,
+        std::slice::from_ref(&bundle_checksum),
+        100 * 1024 * 1024,
+    )
+    .await
+    .unwrap();
+
+    let key = sha1_hex(map.as_bytes());
+    let path = dir
+        .path()
+        .join(&key[..2])
+        .join(format!("{}.map", &key[2..]));
+    let on_disk = std::fs::read(&path).unwrap();
+    assert_eq!(on_disk[..4], [0x28, 0xb5, 0x2f, 0xfd], "zstd on disk");
+    let size: i32 = sqlx::query_scalar("SELECT size FROM source_file")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        size as usize,
+        on_disk.len(),
+        "the size is what the disk holds"
+    );
+    assert!(on_disk.len() * 2 < map.len());
+
+    let provider = DbSourceMapProvider::new(db.pool.clone(), std::sync::Arc::clone(&store));
+    let read = || async {
+        provider
+            .fetch_sourcemap(project.id, debug_id, "source_map")
+            .await
+            .unwrap()
+            .expect("the map resolves")
+            .data
+    };
+    assert_eq!(read().await, map.as_bytes());
+
+    std::fs::write(&path, map.as_bytes()).unwrap();
+    assert_eq!(read().await, map.as_bytes(), "a map stored as it came");
+}
+
 fn build_bundle(debug_id: &str, source_map: &[u8]) -> Vec<u8> {
     use std::io::Write as _;
     use zip::write::SimpleFileOptions;

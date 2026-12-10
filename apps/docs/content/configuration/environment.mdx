@@ -302,7 +302,7 @@ event over the rate limit, counted in the project's `rate_limited_event_count`.
 
 ### SOURCEMAP_STORAGE_PATH
 
-Where Rustrak stores source map chunks uploaded by Sentry SDKs. The default is inside the `/data` volume, so with `-v rustrak_data:/data` they persist with no setting. Chunks are stored in a content-addressable layout: a SHA-1 hash like `abc123...` is written to `{SOURCEMAP_STORAGE_PATH}/ab/c123....map`.
+Where Rustrak stores source map chunks uploaded by Sentry SDKs. The default is inside the `/data` volume, so with `-v rustrak_data:/data` they persist with no setting. Chunks are stored in a content-addressable layout: a SHA-1 hash like `abc123...` is written to `{SOURCEMAP_STORAGE_PATH}/ab/c123....map`. Source maps, debug files and ProGuard mappings are compressed with zstd, about a quarter of their size; the caches read for every native or Android event (symcaches, ProGuard caches, source bundles) are stored as they are, so reading them costs nothing extra. Files stored by an earlier version stay uncompressed and keep working.
 
 ```bash
 SOURCEMAP_STORAGE_PATH=/var/lib/rustrak/sourcemaps

@@ -242,6 +242,13 @@ impl DbSourceMapProvider {
 
     async fn read(&self, storage_path: &str) -> Option<Bytes> {
         match self.store.get(storage_path).await {
+            Ok(d) if d.starts_with(&ZSTD_MAGIC) => match decompress(&d) {
+                Ok(d) => Some(Bytes::from(d)),
+                Err(e) => {
+                    log::warn!("failed to decompress {storage_path}: {e}");
+                    None
+                }
+            },
             Ok(d) => Some(d),
             Err(crate::services::sourcemap_store::StoreError::NotFound(_)) => {
                 log::warn!(
@@ -688,6 +695,44 @@ pub async fn write_chunks<W: tokio::io::AsyncWrite + Unpin>(
     Ok(written)
 }
 
+/// Files read whole for every event that needs them. They stay as they
+/// came: decompressing a 17 MB native symcache took an event from 0.6 ms to
+/// 8 ms in measurement. The rest is read once (to build a cache at upload)
+/// or parsed once into the map cache, so they are stored compressed.
+const READ_ON_EVERY_EVENT: [&str; 3] = [
+    crate::services::native::SYMCACHE_FILE_TYPE,
+    crate::services::jvm::PROGUARD_CACHE_FILE_TYPE,
+    crate::services::jvm::SOURCE_BUNDLE_FILE_TYPE,
+];
+
+/// The frame every zstd file starts with; nothing else stored does (JSON,
+/// ProGuard text, ELF and Mach-O have their own).
+const ZSTD_MAGIC: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
+
+/// `data` with zstd at its default level, or as it is when that is not
+/// smaller. Level 3 kept source maps at 23% of their size, against 20% at
+/// level 9 for four times the CPU.
+async fn compress(data: Bytes) -> AppResult<Bytes> {
+    tokio::task::spawn_blocking(move || match zstd::bulk::compress(&data, 3) {
+        Ok(z) if z.len() < data.len() => Ok(Bytes::from(z)),
+        Ok(_) => Ok(data),
+        Err(e) => Err(AppError::Internal(format!(
+            "failed to compress source file: {e}"
+        ))),
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+/// `data` decompressed into one buffer of the size its frame records, which
+/// [`compress`] always writes.
+fn decompress(data: &[u8]) -> std::io::Result<Vec<u8>> {
+    match zstd::bulk::Decompressor::upper_bound(data) {
+        Some(size) => zstd::bulk::decompress(data, size),
+        None => zstd::decode_all(data),
+    }
+}
+
 /// Stores `file_bytes` in the CAS and records it as `project_id`'s
 /// `file_type` for `debug_uuid`. A re-upload for the same debug ID wins, as
 /// in Sentry, which resolves to the newest file.
@@ -702,6 +747,12 @@ pub(crate) async fn store_file(
     let mut fhasher = sha1::Sha1::new();
     fhasher.update(&file_bytes);
     let storage_key = hex::encode(fhasher.finalize());
+    let file_bytes = if READ_ON_EVERY_EVENT.contains(&file_type) {
+        file_bytes
+    } else {
+        compress(file_bytes).await?
+    };
+    // What the disk holds, which is what the storage figures add up.
     let file_size = file_bytes.len() as i32;
 
     // Store file in CAS (outside transaction — idempotent).
