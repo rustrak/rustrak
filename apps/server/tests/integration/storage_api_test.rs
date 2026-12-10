@@ -2213,3 +2213,36 @@ async fn a_cleanup_now_deletes_unused_debug_files_only_when_asked() {
         assert_eq!(debug_file_count(&db.pool, project).await, left);
     }
 }
+
+/// A file two projects share goes once both stop using it; the retention
+/// preview prices it then.
+#[actix_web::test]
+async fn the_retention_preview_prices_a_file_projects_share() {
+    let db = TestDb::new().await;
+    let admin = seed_user(&db.pool, "admin@x.com", UserRole::Admin).await;
+    let token = token_for(&db.pool, admin.id).await;
+    let one = create_test_project(&db.pool, "one").await.id;
+    let two = create_test_project(&db.pool, "two").await.id;
+    let first = seed_debug_file(&db.pool, one, 40).await;
+    sqlx::query(
+        "INSERT INTO source_file_metadata (id, project_id, debug_id, file_type, file_id, last_used_at) \
+         SELECT $1, $2, debug_id, file_type, file_id, last_used_at FROM source_file_metadata WHERE id = $3",
+    )
+    .bind(Uuid::new_v4())
+    .bind(two)
+    .bind(first)
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    let app = storage_app(&db.pool, None).await;
+
+    let req = test::TestRequest::post()
+        .uri("/api/storage/retention/preview")
+        .insert_header(bearer(&token))
+        .set_json(json!({"defaults": {"debug_files_days": 30}, "overrides": []}))
+        .to_request();
+    let preview: Value = test::call_and_read_body_json(&app, req).await;
+
+    assert_eq!(preview["debug_files"], 2);
+    assert_eq!(preview["debug_files_bytes"], 1_024);
+}

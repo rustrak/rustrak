@@ -754,7 +754,43 @@ impl StorageService {
     ) -> AppResult<CleanupCounts> {
         validate_retention(older_than_days)?;
         let cutoff = Utc::now() - chrono::Duration::days(older_than_days);
-        Self::count_cleanup(pool, cutoff, project_id, filter).await
+        let mut counts = Self::count_cleanup(pool, cutoff, project_id, filter).await?;
+        if filter.include_debug_files {
+            let projects = match project_id {
+                Some(id) => vec![id],
+                None => Self::project_ids(pool).await?,
+            };
+            let cutoffs: Vec<_> = projects.into_iter().map(|id| (id, cutoff)).collect();
+            counts.debug_files_bytes = Self::debug_files_bytes(pool, &cutoffs).await?;
+        }
+        Ok(counts)
+    }
+
+    /// What the files only expiring debug files hold weigh: what the
+    /// source-map GC frees after they go. A row expires when its project is
+    /// in `cutoffs` and it was last used before that project's cutoff. One
+    /// pass over the metadata: checking each file's rows apart is quadratic
+    /// on SQLite, which has no index on `file_id` (32 s for 32,000 files).
+    async fn debug_files_bytes(
+        pool: &DbPool,
+        cutoffs: &[(i32, chrono::DateTime<Utc>)],
+    ) -> AppResult<i64> {
+        if cutoffs.is_empty() {
+            return Ok(0);
+        }
+        let mut q = sqlx::QueryBuilder::new(
+            "SELECT CAST(COALESCE(SUM(f.size), 0) AS BIGINT) FROM source_file f \
+             JOIN (SELECT m.file_id FROM source_file_metadata m LEFT JOIN (",
+        );
+        q.push_values(cutoffs, |mut row, (project, cutoff)| {
+            row.push_bind(*project).push_bind(*cutoff);
+        });
+        q.push(
+            ") AS c ON c.column1 = m.project_id GROUP BY m.file_id \
+             HAVING MIN(CASE WHEN m.last_used_at < c.column2 THEN 1 ELSE 0 END) = 1) e \
+             ON e.file_id = f.id",
+        );
+        Ok(q.build_query_scalar().fetch_one(pool).await?)
     }
 
     /// Executes a cleanup: deletes data older than `older_than_days` (optionally
@@ -829,12 +865,19 @@ impl StorageService {
         settings.validate()?;
         let now = Utc::now();
         let mut counts = CleanupCounts::default();
+        let mut debug_cutoffs = Vec::new();
         for project_id in Self::project_ids(pool).await? {
             for (days, filter) in settings.windows_for(project_id).steps() {
                 let cutoff = now - chrono::Duration::days(days);
                 counts += Self::count_cleanup(pool, cutoff, Some(project_id), filter).await?;
+                if filter.include_debug_files {
+                    debug_cutoffs.push((project_id, cutoff));
+                }
             }
         }
+        // Once over every project: a file two projects share goes when both
+        // stop using it.
+        counts.debug_files_bytes = Self::debug_files_bytes(pool, &debug_cutoffs).await?;
         // Every retention cleanup deletes the source maps no upload uses;
         // keeping everything forever runs no cleanup at all.
         if settings.deletes_anything() {
@@ -1430,21 +1473,8 @@ impl StorageService {
             spans += standalone;
         }
 
-        let (mut debug_files, mut debug_files_bytes) = (0, 0);
+        let mut debug_files = 0;
         if filter.include_debug_files {
-            // Files only expiring rows hold: what the source-map GC frees.
-            debug_files_bytes = sqlx::query_scalar(
-                "SELECT CAST(COALESCE(SUM(f.size), 0) AS BIGINT) FROM source_file f \
-                 WHERE EXISTS (SELECT 1 FROM source_file_metadata m WHERE m.file_id = f.id \
-                     AND m.last_used_at < $1 AND ($2 IS NULL OR m.project_id = $3)) \
-                 AND NOT EXISTS (SELECT 1 FROM source_file_metadata m WHERE m.file_id = f.id \
-                     AND NOT (m.last_used_at < $1 AND ($2 IS NULL OR m.project_id = $3)))",
-            )
-            .bind(cutoff)
-            .bind(project_id)
-            .bind(project_id)
-            .fetch_one(pool)
-            .await?;
             debug_files = sqlx::query_scalar(
                 "SELECT COUNT(*) FROM source_file_metadata WHERE last_used_at < $1 \
                  AND project_id IN (SELECT id FROM projects WHERE $2 IS NULL OR id = $3)",
@@ -1482,7 +1512,7 @@ impl StorageService {
                 0
             },
             debug_files,
-            debug_files_bytes,
+            debug_files_bytes: 0,
         })
     }
 
