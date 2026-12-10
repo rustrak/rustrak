@@ -43,6 +43,7 @@ pub mod sourcemap;
 pub mod sourcemap_store;
 pub mod span;
 pub mod span_description;
+pub(crate) mod stacktrace_grouping;
 pub mod stats;
 pub mod storage;
 pub mod trace_metric;
@@ -63,7 +64,8 @@ pub use gen_ai::{
     normalize_gen_ai_attributes,
 };
 pub use grouping::{
-    DenormalizedFields, calculate_grouping_key, get_denormalized_fields, hash_grouping_key,
+    DenormalizedFields, calculate_grouping_key, calculate_grouping_key_v2, get_denormalized_fields,
+    hash_grouping_key,
 };
 pub use invitation::InvitationService;
 pub use issue::IssueService;

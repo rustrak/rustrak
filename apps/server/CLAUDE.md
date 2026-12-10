@@ -32,10 +32,14 @@ src/
 2. **Digest**, asynchronous: compute the fingerprint, create or update the
    Issue, store the event.
 
-Events group by custom fingerprint if the SDK sent one, otherwise by exception
-type plus the first line of the message plus transaction, with a message-based
-and then a generic fallback. The algorithm is deterministic: same input, same
-group, always.
+Events group by custom fingerprint if the SDK sent one, otherwise as Sentry
+does: each exception by its type and its stack trace's contributing frames
+(in-app ones when there are any), or by type and message when it has no frames;
+an event without an exception by its thread or stack trace, then its message.
+The transaction never takes part. The algorithm is deterministic: same input,
+same group, always. A change to how keys are built keeps the previous key as a
+fallback (`calculate_grouping_key_v2`, `grouping_v1.rs`) so existing issues
+claim their next event.
 
 ## Three ways to authenticate
 

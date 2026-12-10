@@ -38,6 +38,7 @@ mod sourcemap_test;
 mod span_op_test;
 mod span_test;
 mod span_v2_test;
+mod stacktrace_grouping_test;
 mod storage_test;
 mod telemetry_test;
 mod trace_metric_test;

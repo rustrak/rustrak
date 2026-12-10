@@ -46,9 +46,10 @@ pub(crate) struct PreparedEvent {
     pub project: crate::models::Project,
     pub grouping_key: String,
     pub grouping_key_hash: String,
-    /// The key this event would have had before the grouping changes, so an
-    /// issue created by an older release still claims its own events.
-    pub legacy_grouping_key_hash: String,
+    /// The keys this event would have had under older releases, newest
+    /// first and none equal to the current one, so an issue an older release
+    /// created still claims its own events.
+    pub legacy_grouping_key_hashes: Vec<String>,
     pub denormalized: DenormalizedFields,
     pub level: Option<&'static str>,
     /// Cut to its column, for a new issue.
@@ -470,7 +471,7 @@ impl ErrorProcessor {
                 ..like.metadata.clone()
             },
             project: like.project.clone(),
-            legacy_grouping_key_hash: like.legacy_grouping_key_hash.clone(),
+            legacy_grouping_key_hashes: like.legacy_grouping_key_hashes.clone(),
             grouping_key_hash: like.grouping_key_hash.clone(),
             grouping_key: like.grouping_key.clone(),
             row: EventRow::new(
@@ -1055,12 +1056,18 @@ impl ErrorProcessor {
             (None, None) => calculate_grouping_key(&event_data),
         };
         let grouping_key_hash = hash_grouping_key(&grouping_key);
-        let legacy_grouping_key_hash = match (&feedback, &occurrence) {
-            (None, None) => {
-                hash_grouping_key(&crate::services::calculate_grouping_key_v1(&event_data))
+        let mut legacy_grouping_key_hashes = Vec::new();
+        if feedback.is_none() && occurrence.is_none() {
+            for key in [
+                crate::services::calculate_grouping_key_v2(&event_data),
+                crate::services::calculate_grouping_key_v1(&event_data),
+            ] {
+                let hash = hash_grouping_key(&key);
+                if hash != grouping_key_hash && !legacy_grouping_key_hashes.contains(&hash) {
+                    legacy_grouping_key_hashes.push(hash);
+                }
             }
-            _ => grouping_key_hash.clone(),
-        };
+        }
 
         let mut denormalized = get_denormalized_fields(&event_data);
         if let Some(feedback) = &feedback {
@@ -1095,7 +1102,7 @@ impl ErrorProcessor {
             project,
             grouping_key,
             grouping_key_hash,
-            legacy_grouping_key_hash,
+            legacy_grouping_key_hashes,
             level,
             // Cut to the VARCHAR(64) column, which Postgres enforces.
             platform: event_data

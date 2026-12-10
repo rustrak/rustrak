@@ -1359,6 +1359,17 @@ async fn digest_as_pre_upgrade(
     event: serde_json::Value,
 ) -> rustrak::models::Issue {
     let key = rustrak::services::calculate_grouping_key_v1(&event);
+    create_issue_under_key(pool, ingest_dir, project_id, event, key).await
+}
+
+/// An issue that exists under `key`, as an older release created it.
+async fn create_issue_under_key(
+    pool: &rustrak::db::DbPool,
+    ingest_dir: &std::path::Path,
+    project_id: i32,
+    event: serde_json::Value,
+    key: String,
+) -> rustrak::models::Issue {
     let hash = rustrak::services::hash_grouping_key(&key);
     let denormalized = rustrak::services::get_denormalized_fields(&event);
     let issue = IssueService::create(
@@ -3655,6 +3666,57 @@ async fn a_resolved_issue_regresses_once_per_batch() {
         ("unresolved", Some("regressed"))
     );
     assert_eq!(issue.digested_event_count, 4);
+}
+
+/// Issues opened before grouping read stack traces (GH #740) keep receiving
+/// their events: the first claims the issue under the new key, and an event
+/// that only shares its frames then finds it there.
+#[actix_web::test]
+async fn events_find_the_issue_grouped_before_stack_traces_counted() {
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Stack Trace Upgrade").await;
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let dir = temp_dir.path();
+    let frames = json!({ "frames": [{
+        "filename": "app/Listeners/SeoProErrorLogger.php",
+        "function": "handle", "in_app": true
+    }]});
+    let query_failed = |path: &str| {
+        json!({
+            "platform": "php",
+            "transaction": "/{slug}",
+            "exception": { "values": [
+                {
+                    "type": "PDOException",
+                    "value": "Data too long for column 'url'",
+                    "stacktrace": frames
+                },
+                {
+                    "type": "Illuminate\\Database\\QueryException",
+                    "value": format!("Data too long for column 'url' (SQL: insert values ({path}))"),
+                    "stacktrace": frames
+                }
+            ]}
+        })
+    };
+    let article = query_failed("/img/articles/article.jpg");
+    let key = rustrak::services::calculate_grouping_key_v2(&article);
+    let old = create_issue_under_key(&db.pool, dir, project.id, article.clone(), key).await;
+
+    let now = Utc::now();
+    digest(&db.pool, dir, project.id, now, article).await;
+    digest(
+        &db.pool,
+        dir,
+        project.id,
+        now,
+        query_failed("/img/products/product.jpg"),
+    )
+    .await;
+
+    let issue = only_issue(&db.pool, project.id).await;
+    assert_eq!(issue.id, old.id, "an event opened a second issue");
+    assert_eq!(issue.digested_event_count, 3);
 }
 
 /// Two events of one batch with different current keys but the same

@@ -3,8 +3,8 @@
 //! Tests event grouping logic, hash generation, and denormalized field extraction.
 
 use rustrak::services::grouping::{
-    calculate_grouping_key, get_denormalized_fields, get_title, get_type_and_value,
-    hash_grouping_key,
+    calculate_grouping_key, calculate_grouping_key_v2, get_denormalized_fields, get_title,
+    get_type_and_value, hash_grouping_key,
 };
 use serde_json::json;
 
@@ -22,7 +22,7 @@ fn test_grouping_key_with_exception() {
 
     let key = calculate_grouping_key(&event);
     assert!(key.contains("TypeError"));
-    assert!(key.contains("/api/users"));
+    assert!(!key.contains("/api/users"));
 }
 
 #[test]
@@ -671,17 +671,15 @@ fn test_a_chain_groups_by_every_exception_in_it() {
 }
 
 #[test]
-fn test_a_single_exception_keeps_its_grouping_key() {
-    // The common case must not move: one exception, one component.
+fn test_a_single_exception_groups_by_its_type_and_message() {
+    // One exception, one component, and no transaction: Sentry never groups
+    // by it.
     let event = json!({
         "exception": { "values": [{ "type": "TypeError", "value": "boom" }] },
         "transaction": "/api/users"
     });
 
-    assert_eq!(
-        calculate_grouping_key(&event),
-        "TypeError: boom ⋄ /api/users"
-    );
+    assert_eq!(calculate_grouping_key(&event), "TypeError: boom");
 }
 
 #[test]
@@ -740,7 +738,7 @@ fn test_genuinely_different_bugs_still_split() {
 }
 
 #[test]
-fn test_transaction_included_in_grouping() {
+fn test_the_same_error_in_two_transactions_is_one_issue() {
     let event1 = json!({
         "exception": { "values": [{ "type": "Error", "value": "same error" }] },
         "transaction": "/api/v1/users"
@@ -753,20 +751,7 @@ fn test_transaction_included_in_grouping() {
     let key1 = calculate_grouping_key(&event1);
     let key2 = calculate_grouping_key(&event2);
 
-    // Same error, different transaction = different groups
-    assert_ne!(key1, key2);
-    assert!(key1.contains("/api/v1/users"));
-    assert!(key2.contains("/api/v2/users"));
-}
-
-#[test]
-fn test_missing_transaction() {
-    let event = json!({
-        "exception": { "values": [{ "type": "Error", "value": "test" }] }
-    });
-
-    let key = calculate_grouping_key(&event);
-    assert!(key.contains("<no transaction>"));
+    assert_eq!(key1, key2);
 }
 
 #[test]
@@ -807,7 +792,7 @@ fn test_fingerprint_multiple_defaults() {
 
     let key = calculate_grouping_key(&event);
     // Default is expanded twice
-    let default_key = "Error: test ⋄ /api";
+    let default_key = "Error: test";
     assert!(key.contains(default_key));
 }
 
@@ -823,7 +808,7 @@ fn test_empty_fingerprint_array() {
     // Empty fingerprint = falls back to default. sentry-ruby always sends
     // `"fingerprint": []` and Sentry treats it as "no custom fingerprint"
     // (sentry/grouping/api.py: `event.data.get("fingerprint") or ["{{ default }}"]`).
-    assert_eq!(key, "Error: test ⋄ /api");
+    assert_eq!(key, "Error: test");
 }
 
 #[test]
@@ -857,7 +842,7 @@ fn test_fingerprint_of_only_dropped_elements_falls_back_to_default() {
         "fingerprint": [null, [1, 2], {"k": "v"}]
     });
 
-    assert_eq!(calculate_grouping_key(&event), "Error: test ⋄ /api");
+    assert_eq!(calculate_grouping_key(&event), "Error: test");
 }
 
 // =============================================================================
@@ -1038,8 +1023,7 @@ fn test_empty_event() {
     let event = json!({});
 
     let key = calculate_grouping_key(&event);
-    assert!(key.contains("Unknown"));
-    assert!(key.contains("<no transaction>"));
+    assert_eq!(key, "Unknown");
 }
 
 #[test]
@@ -1248,19 +1232,6 @@ fn test_release_truncation_matches_relay_limit() {
 
     let fields = get_denormalized_fields(&event);
     assert_eq!(fields.release.len(), 200);
-}
-
-#[test]
-fn test_transaction_truncation() {
-    let long_transaction = "/".to_string() + &"x".repeat(300);
-    let event = json!({
-        "exception": { "values": [{ "type": "Error", "value": "test" }] },
-        "transaction": long_transaction
-    });
-
-    let key = calculate_grouping_key(&event);
-    // Transaction is truncated to 200 chars
-    assert!(key.len() < long_transaction.len() + 200);
 }
 
 #[test]
@@ -1692,4 +1663,82 @@ fn test_kotlin_wrapper_walk_is_linear_in_the_chain() {
         "8x the wrappers took {:.1}x the time",
         large / small
     );
+}
+
+// =============================================================================
+// The key before stack traces counted (v2), pinned: issues opened under it are
+// found through it, so it must never move.
+// =============================================================================
+
+#[test]
+fn test_v2_key_is_every_message_then_the_transaction() {
+    let event = json!({
+        "platform": "php",
+        "transaction": "/{slug}",
+        "exception": { "values": [
+            { "type": "PDOException", "value": "row 1 too long",
+              "stacktrace": { "frames": [{ "filename": "a.php", "function": "f", "in_app": true }] } },
+            { "type": "QueryException", "value": "insert /img/a.jpg" }
+        ]}
+    });
+
+    assert_eq!(
+        calculate_grouping_key_v2(&event),
+        "PDOException: row <int> too long ⋄ QueryException: insert /img/a.jpg ⋄ /{slug}"
+    );
+}
+
+#[test]
+fn test_v2_key_of_a_message_with_a_stacktrace_ignores_the_frames() {
+    let event = json!({
+        "message": "cache miss",
+        "stacktrace": { "frames": [{ "module": "m", "function": "f", "in_app": true }] },
+        "fingerprint": ["{{ default }}", "pinned"]
+    });
+
+    assert_eq!(
+        calculate_grouping_key_v2(&event),
+        "Log Message: cache miss ⋄ <no transaction> ⋄ pinned"
+    );
+}
+
+/// An exception group of two `ValueError`s raised in `a` and `b`, with the
+/// messages and function names given.
+fn value_error_group(siblings: [(&str, &str); 2]) -> serde_json::Value {
+    let sibling = |id: u64, (value, function): (&str, &str)| {
+        json!({ "type": "ValueError", "value": value,
+                "stacktrace": { "frames": [
+                    { "module": "app", "function": function, "in_app": true } ] },
+                "mechanism": { "exception_id": id, "parent_id": 0 } })
+    };
+    json!({
+        "exception": { "values": [
+            sibling(1, siblings[0]),
+            sibling(2, siblings[1]),
+            { "type": "ExceptionGroup", "value": "2 sub-exceptions",
+              "mechanism": { "exception_id": 0, "is_exception_group": true } }
+        ]}
+    })
+}
+
+#[test]
+fn test_siblings_with_the_same_message_but_different_stacks_both_group() {
+    // Sentry de-duplicates siblings by their grouping components, not their
+    // message: two `ValueError: boom` raised in different places both count.
+    let base = calculate_grouping_key(&value_error_group([("boom", "a"), ("boom", "b")]));
+    let first_moved = calculate_grouping_key(&value_error_group([("boom", "c"), ("boom", "b")]));
+    let second_moved = calculate_grouping_key(&value_error_group([("boom", "a"), ("boom", "c")]));
+
+    assert_ne!(base, first_moved);
+    assert_ne!(base, second_moved);
+}
+
+#[test]
+fn test_sibling_messages_do_not_reorder_their_frames() {
+    // Sentry sorts siblings by type alone, so swapping their messages leaves
+    // the key alone when their stacks did not change.
+    let before = calculate_grouping_key(&value_error_group([("alpha", "a"), ("zulu", "b")]));
+    let after = calculate_grouping_key(&value_error_group([("zulu", "a"), ("alpha", "b")]));
+
+    assert_eq!(before, after);
 }
