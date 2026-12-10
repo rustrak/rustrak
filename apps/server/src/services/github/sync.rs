@@ -277,20 +277,26 @@ async fn github_login(pool: &DbPool, user_id: i32) -> AppResult<Option<String>> 
 
 /// Copies a Rustrak comment onto the linked GitHub issues. The author shows
 /// as their GitHub login, never their email: linked repositories can be public.
+/// A plugin's comment, for someone or on its own, names the plugin.
 pub async fn mirror_comment(
     pool: DbPool,
     issue_id: Uuid,
     user_id: Option<i32>,
+    plugin: Option<String>,
     text: String,
 ) -> AppResult<()> {
     let Some((app, installation_id, links)) = mirror_targets(&pool, issue_id).await? else {
         return Ok(());
     };
-    let author = match user_id {
+    let login = match user_id {
         Some(id) => github_login(&pool, id).await?.map(|l| format!("@{l}")),
         None => None,
-    }
-    .unwrap_or_else(|| "A Rustrak user".to_string());
+    };
+    let author = match (login, plugin) {
+        (login, None) => login.unwrap_or_else(|| "A Rustrak user".to_string()),
+        (Some(login), Some(plugin)) => format!("{login} via the {plugin} plugin"),
+        (None, Some(plugin)) => format!("Rustrak, via the {plugin} plugin"),
+    };
     let client = GitHubClient::new(&app);
     let body = format!("**{author}** commented in Rustrak:\n\n{text}");
     for link in &links {

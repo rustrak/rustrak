@@ -9,7 +9,7 @@ import { settingsManifest } from './settings.ts';
 import type { UiManifest } from './ui-build.ts';
 
 /** The `rustrak:plugin` world this compiler and its SDK implement. */
-export const WORLD = '0.1.2';
+export const WORLD = '0.1.3';
 
 export interface PackageJson {
   name: string;
@@ -60,6 +60,14 @@ const text = (
   field: 'name' | 'url',
 ) => (typeof v === 'string' ? v : v?.[field]);
 
+/** `core: { issues: ['read'] }` as Rustrak's catalog names it: `issues:read`. */
+function coreManifest(core: PluginConfig['core']): string[] | undefined {
+  const perms = Object.entries(core ?? {}).flatMap(([resource, actions]) =>
+    (actions ?? []).map((action) => `${resource}:${action}`),
+  );
+  return perms.length ? perms : undefined;
+}
+
 export function buildManifest({
   id,
   pkg,
@@ -94,6 +102,7 @@ export function buildManifest({
     storage_mb: config.storageMb,
     allowed_hosts: hosts.length ? hosts : undefined,
     host_settings: hostSettings.length ? hostSettings : undefined,
+    core: coreManifest(config.core),
   };
   if (Object.values(capabilities).some((v) => v !== undefined))
     sections.push(table('[capabilities]', capabilities));

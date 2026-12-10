@@ -164,6 +164,7 @@ version = "0.1.0"
 dependencies = [
  "rustrak-plugin",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

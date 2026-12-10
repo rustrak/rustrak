@@ -36,6 +36,7 @@ export default defineConfig({
 | `icon` | No | A `@rustrak/ui` icon name, shown when the package has no `logo.svg` |
 | `storageMb` | No | The quota of the plugin's database in MB. Defaults to 512 |
 | `network` | No | `{ allowedHosts: [...] }`: the hosts `ctx.fetch` may call. Without it the plugin has no network. See [Outbound HTTP](/plugins/network) |
+| `core` | No | `{ issues: ['read', 'update'] }`: what it may do on Rustrak's issues. See [Rustrak's data](/plugins/core) |
 | `settings` | No | What the admin can set. See [Settings](#settings) |
 | `permissions` | No | What people can be granted. See [Permissions](#permissions) |
 

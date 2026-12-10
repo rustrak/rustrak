@@ -11,7 +11,7 @@
 
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::mem::DropGuard;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError, RwLock};
@@ -260,6 +260,9 @@ pub struct PluginSummary {
     pub network_settings: Vec<String>,
     /// The core events it receives (`issue.created`, ...), with their data.
     pub events: Vec<String>,
+    /// What it may do on Rustrak's data (`issues:update`, ...), in the
+    /// projects it is active in.
+    pub core: Vec<String>,
     /// Active in every project, those created later included.
     pub all_projects: bool,
     /// Projects it was turned on in one by one.
@@ -392,19 +395,42 @@ impl PluginHost {
 
     /// Verifies, migrates, compiles and records a package. Nothing changes
     /// unless every step succeeds; installing an id again replaces it.
+    /// Whatever it asks for is approved: for a caller that holds the admin's
+    /// approval already.
     pub async fn install(
         &self,
         pool: &DbPool,
         rtp: Vec<u8>,
         source: Source,
     ) -> AppResult<Arc<Installed>> {
+        self.install_approving(pool, rtp, source, true).await
+    }
+
+    /// [`PluginHost::install`], refusing with a conflict, unless `approved`,
+    /// an update that asks for more than the version installed ([`Manifest::asks`]).
+    pub async fn install_approving(
+        &self,
+        pool: &DbPool,
+        rtp: Vec<u8>,
+        source: Source,
+        approved: bool,
+    ) -> AppResult<Arc<Installed>> {
         let _write = self.writes.lock().await;
+        let asked: HashMap<String, BTreeSet<(&'static str, String)>> = if approved {
+            HashMap::new()
+        } else {
+            let installed = self.installed.read().expect("plugins lock");
+            installed
+                .iter()
+                .map(|(id, p)| (id.clone(), p.manifest.asks()))
+                .collect()
+        };
         let installed = {
             let runtime = self.runtime()?;
             let dir = self.dir.clone();
             let host_version = self.host_version.clone();
             tokio::task::spawn_blocking(move || {
-                prepare(&runtime, &dir, &host_version, &rtp, source, true)
+                prepare(&runtime, &dir, &host_version, &rtp, source, Some(asked))
             })
             .await
             .map_err(|e| AppError::Internal(format!("plugin install: {e}")))??
@@ -469,6 +495,8 @@ impl PluginHost {
                 super::fetch::source(network.allowed_hosts.clone(), network.host_settings.clone());
             installed.loaded.set_fetch(source);
         }
+        let core = self.core_caller(pool, &installed, None);
+        installed.loaded.set_core(super::core_api::source(core));
         *installed.stored.write().expect("settings lock") = load_settings(pool, &id).await?;
         let installed = Arc::new(installed);
         let replaced = self
@@ -498,7 +526,7 @@ impl PluginHost {
             let loaded = tokio::task::spawn_blocking(move || {
                 let rtp = std::fs::read(&path)
                     .map_err(|e| AppError::Internal(format!("{}: {e}", path.display())))?;
-                prepare(&runtime, &dir, &host_version, &rtp, source, false)
+                prepare(&runtime, &dir, &host_version, &rtp, source, None)
             })
             .await
             .map_err(|e| AppError::Internal(e.to_string()))?;
@@ -570,6 +598,7 @@ impl PluginHost {
                     permissions: manifest.permissions.clone(),
                     network: manifest.capabilities.allowed_hosts.clone(),
                     network_settings: manifest.capabilities.host_settings.clone(),
+                    core: manifest.capabilities.core.clone(),
                     events: {
                         let mut kinds: Vec<_> =
                             manifest.events.iter().map(|e| e.kind.clone()).collect();
@@ -992,12 +1021,33 @@ impl PluginHost {
         Ok(plugin.view(project))
     }
 
-    /// One HTTP request to a plugin, off the async workers.
+    /// Who `plugin`'s calls on Rustrak's data act for: the plugin alone, or
+    /// `person` (who they are and what they may do) through it.
+    fn core_caller(
+        &self,
+        pool: &DbPool,
+        plugin: &Installed,
+        person: Option<(Option<crate::models::User>, crate::models::rbac::Access)>,
+    ) -> super::core_api::Caller {
+        super::core_api::Caller {
+            pool: pool.clone(),
+            plugin: plugin.manifest.plugin.id.as_str().into(),
+            grants: plugin.manifest.capabilities.core_grants(),
+            person,
+            events: self.events.clone(),
+        }
+    }
+
+    /// One HTTP request to a plugin, off the async workers. `person` is who
+    /// calls it, on a route that takes a user: its calls on Rustrak's data
+    /// are theirs, made through the plugin.
     pub async fn call_http(
         &self,
+        pool: &DbPool,
         plugin: Arc<Installed>,
         req: Request,
         budget: Duration,
+        person: Option<(Option<crate::models::User>, crate::models::rbac::Access)>,
     ) -> AppResult<Result<Response, CallError>> {
         let project = req.project_id.and_then(|p| i32::try_from(p).ok());
         let missing = settings::missing(&plugin.manifest.settings, &plugin.settings(project));
@@ -1012,9 +1062,12 @@ impl PluginHost {
         let runtime = self.runtime()?;
         let call = plugin.clone();
         let settings = settings_source(plugin.clone());
+        let core =
+            person.map(|p| super::core_api::source(self.core_caller(pool, &plugin, Some(p))));
         let started = Instant::now();
-        let result = run_call(&CALLS, QUEUE_WAIT, move || {
-            runtime.handle_http(&call.loaded, req, budget, settings)
+        let result = run_call(&CALLS, QUEUE_WAIT, move || match core {
+            Some(core) => runtime.handle_http_as(&call.loaded, req, budget, settings, Some(core)),
+            None => runtime.handle_http(&call.loaded, req, budget, settings),
         })
         .await;
         let counters = Counters::global();
@@ -1539,16 +1592,19 @@ fn package_path(dir: &Path, id: &str, version: &str) -> PathBuf {
 
 /// Everything installing and booting share, off the async workers: verify
 /// the package, check this host can run it, open and migrate its database,
-/// compile it. With `write`, the package is also written, as `plugin.tmp`,
-/// for `install` to put in place.
+/// compile it. Installing, the package is also written, as `plugin.tmp`,
+/// for `install` to put in place, and refused if it asks for more than
+/// `approved` holds for its id: what the installed versions ask for, those
+/// not approved again.
 fn prepare(
     runtime: &Runtime,
     dir: &Path,
     host_version: &Version,
     rtp: &[u8],
     source: Source,
-    write: bool,
+    approved: Option<HashMap<String, BTreeSet<(&'static str, String)>>>,
 ) -> AppResult<Installed> {
+    let write = approved.is_some();
     let package = Package::read(rtp).map_err(|e| AppError::Validation(e.to_string()))?;
     let mut manifest = package.manifest;
     manifest
@@ -1589,6 +1645,21 @@ fn prepare(
     manifest
         .read_code(code)
         .map_err(|e| AppError::Validation(format!("plugin {id}: {e}")))?;
+    if let Some(before) = approved.as_ref().and_then(|a| a.get(&id)) {
+        let more: Vec<_> = manifest.asks().difference(before).cloned().collect();
+        if !more.is_empty() {
+            let listed: Vec<&str> = more.iter().map(|(_, v)| v.as_str()).collect();
+            return Err(AppError::Conflict(format!(
+                "plugin {id} {version} asks for what was not approved: {}. Install it again approving it.",
+                listed.join(", ")
+            ))
+            .with_fields(
+                more.into_iter()
+                    .map(|(field, value)| crate::error::FieldError::custom(field, value))
+                    .collect(),
+            ));
+        }
+    }
 
     let root = dir.join(&id);
     let version_dir = root.join(&version);

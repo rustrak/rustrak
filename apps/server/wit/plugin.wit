@@ -1,6 +1,6 @@
 /// The contract between Rustrak and its plugins. Frozen once released: a
 /// change is a new version, and the host keeps serving the old ones.
-package rustrak:plugin@0.1.2;
+package rustrak:plugin@0.1.3;
 
 interface types {
   record request {
@@ -124,6 +124,207 @@ interface events {
   }
 }
 
+/// Why a call on Rustrak's own data was refused (0.1.3).
+interface core-types {
+  variant core-error {
+    /// No such thing, or it is in a project the plugin is not active in.
+    not-found,
+    /// A permission the plugin does not declare, or that the person
+    /// calling its route does not hold.
+    forbidden,
+    /// Refused the way the API refuses it, and why.
+    invalid(string),
+    other(string),
+  }
+
+  /// A project the plugin is active in.
+  record project {
+    id: s64,
+    slug: string,
+    name: string,
+  }
+
+  enum issue-status { unresolved, resolved, ignored }
+
+  /// Why an issue is in its status, as Sentry names it.
+  enum issue-substatus {
+    ongoing,
+    escalating,
+    regressed,
+    new,
+    archived-until-escalating,
+    archived-until-condition-met,
+    archived-forever,
+  }
+
+  enum priority { low, medium, high }
+
+  /// An issue, as the issue events carry it.
+  record issue {
+    /// A UUID.
+    id: string,
+    short-id: string,
+    title: string,
+    value: string,
+    culprit: string,
+    level: option<string>,
+    platform: option<string>,
+    status: issue-status,
+    substatus: option<issue-substatus>,
+    priority: option<priority>,
+    issue-type: string,
+    /// error, feedback or performance.
+    issue-category: string,
+    /// RFC 3339.
+    first-seen: string,
+    /// RFC 3339.
+    last-seen: string,
+    event-count: s64,
+    first-release: string,
+    last-release: string,
+    /// A user id, or a team's with `assignee-type` team.
+    assigned-to: option<s64>,
+    assignee-type: option<string>,
+    /// The issue in the dashboard; none without a public address.
+    url: option<string>,
+  }
+}
+
+/// Rustrak's issues, read and changed through the same code as its API
+/// (0.1.3): only in the projects the plugin is active in, with the
+/// permissions its manifest declares (`issues:read`, `issues:update`). On
+/// a route, also only what the person calling it may do.
+interface issues {
+  use core-types.{core-error, issue, issue-status, issue-substatus, priority};
+
+  /// What an ignored issue waits for before it opens again.
+  enum ignore-until {
+    /// Someone opens it.
+    forever,
+    /// It gets more events than it used to.
+    escalating,
+  }
+
+  variant status-change {
+    unresolved,
+    resolved,
+    /// Resolved in the release that ships next; plainly resolved while the
+    /// project has no release.
+    resolved-in-next-release,
+    ignored(ignore-until),
+  }
+
+  /// What `update` changes; a field left out stays as it is.
+  record changes {
+    status: option<status-change>,
+    priority: option<priority>,
+  }
+
+  enum issue-filter {
+    /// Neither resolved nor ignored.
+    open,
+    resolved,
+    /// Ignored.
+    muted,
+    all,
+  }
+
+  enum issue-sort { last-seen, first-seen, event-count, priority }
+
+  enum issue-category { error, feedback, performance }
+
+  /// Which issues `list` answers, as the issues API filters them: a field
+  /// left out is the API's default.
+  record issue-query {
+    /// Default open.
+    filter: option<issue-filter>,
+    /// Default last-seen, newest first.
+    sort: option<issue-sort>,
+    /// Sort oldest or smallest first.
+    ascending: bool,
+    /// Default error.
+    category: option<issue-category>,
+    /// Text in its type, value, transaction or culprit.
+    text: option<string>,
+    /// Seen in one of these environments; none is any.
+    environments: list<string>,
+    /// With an event in one of these releases; none is any.
+    releases: list<string>,
+    /// One of these levels (fatal, error...); none is any.
+    levels: list<string>,
+    /// One of these priorities; none is any.
+    priorities: list<priority>,
+    /// From 1; default 1.
+    page: option<u32>,
+    /// 1 to 100; default 20.
+    per-page: option<u32>,
+  }
+
+  record issue-page {
+    items: list<issue>,
+    total-count: s64,
+    page: s64,
+    per-page: s64,
+    total-pages: s64,
+  }
+
+  /// The outermost exception of an error event.
+  record exception {
+    /// Its type: TypeError, say.
+    kind: option<string>,
+    value: option<string>,
+  }
+
+  /// The user an SDK reported.
+  record event-user {
+    id: option<string>,
+    email: option<string>,
+    username: option<string>,
+    ip-address: option<string>,
+  }
+
+  /// An issue's event.
+  record event {
+    /// The Sentry event id, 32 hex digits.
+    id: string,
+    /// RFC 3339.
+    timestamp: string,
+    level: string,
+    platform: string,
+    environment: option<string>,
+    release: option<string>,
+    /// Its message, for a message event.
+    message: option<string>,
+    exception: option<exception>,
+    /// As text, whatever the SDK sent.
+    tags: list<tuple<string, string>>,
+    user: option<event-user>,
+  }
+
+  /// The issue `id`.
+  get: func(id: string) -> result<issue, core-error>;
+  /// Its most recent event; none when its events were all deleted.
+  latest-event: func(id: string) -> result<option<event>, core-error>;
+  /// One page of a project's issues.
+  %list: func(project-id: s64, query: issue-query) -> result<issue-page, core-error>;
+  /// Changes its status or priority: the issue as it is after.
+  update: func(id: string, changes: changes) -> result<issue, core-error>;
+  /// Assigns it to the user with `email`, someone who sees its project, or
+  /// to nobody: the issue as it is after.
+  assign: func(id: string, email: option<string>) -> result<issue, core-error>;
+  /// Adds a comment to its activity.
+  comment: func(id: string, text: string) -> result<_, core-error>;
+}
+
+/// The projects the plugin is active in (0.1.3). No permission needed:
+/// seeing them is what being active in them means.
+interface projects {
+  use core-types.{core-error, project};
+
+  %list: func() -> result<list<project>, core-error>;
+  get: func(id: s64) -> result<project, core-error>;
+}
+
 interface log {
   enum level { debug, info, warn, error }
   write: func(level: level, message: string);
@@ -172,4 +373,13 @@ world plugin-with-events {
   /// per event, in the same order. An error has that event delivered again
   /// later; the others are done.
   export on-events: func(events: list<event>) -> list<result<_, string>>;
+}
+
+/// What the SDK builds since 0.1.3: a plugin that can also read and change
+/// Rustrak's own data. Older plugins import none of it and run as before.
+world plugin-with-core {
+  include plugin-with-events;
+
+  import issues;
+  import projects;
 }

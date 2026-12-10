@@ -904,6 +904,7 @@ pub async fn create_issue_comment(
             pool.get_ref().clone(),
             issue_id,
             actor.user_id(),
+            crate::services::issue_social::acting_plugin(),
             body.text.clone(),
         ),
     );

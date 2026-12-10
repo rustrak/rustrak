@@ -36,6 +36,7 @@ import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 import { pluginMutations } from '../../api/mutations';
 import { pluginQueries } from '../../api/queries';
 import {
+  asksOf,
   type CatalogEntry,
   type CatalogFilter,
   catalog,
@@ -43,8 +44,28 @@ import {
   pluginSettingsHref,
   readmeIn,
 } from '../../model/plugins';
+import { PluginAsks } from './plugin-asks';
 import { PluginMark } from './plugin-icon';
 import { PluginReadme } from './plugin-readme';
+
+/**
+ * An update that asks for more than its installed version (Rustrak's data,
+ * hosts, events) answers 409 with what it asks for: the owner approves it,
+ * or nothing changes. `null` for any other failure.
+ */
+async function approval(
+  error: ApiError,
+  t: (key: string) => string,
+): Promise<boolean | null> {
+  const asks = asksOf(error.error);
+  if (!asks) return null;
+  return confirm({
+    title: t('plugins.approve.title'),
+    description: <PluginAsks asks={asks} />,
+    confirmLabel: t('plugins.approve.confirm'),
+    cancelLabel: t('plugins.detail.cancel'),
+  });
+}
 
 /**
  * Installing from a `.rtp` file: someone's own plugin, not verified. The
@@ -71,16 +92,26 @@ export function InstallPluginButton() {
     const picked = e.target.files?.[0];
     e.target.value = '';
     if (!picked) return;
-    install.mutate(picked, {
-      onSuccess: (plugin) =>
-        toast.success(
-          t('plugins.installed', {
-            name: plugin.name,
-            version: plugin.version,
-          }),
-        ),
-      onError: (error) => toastFailure(t('plugins.installFailed'), error),
-    });
+    const run = (approve?: boolean) =>
+      install.mutate(
+        { file: picked, approve },
+        {
+          onSuccess: (plugin) =>
+            toast.success(
+              t('plugins.installed', {
+                name: plugin.name,
+                version: plugin.version,
+              }),
+            ),
+          onError: async (error) => {
+            const approved = await approval(error, t);
+            if (approved) run(true);
+            else if (approved === null)
+              toastFailure(t('plugins.installFailed'), error);
+          },
+        },
+      );
+    run();
   };
 
   return (
@@ -334,18 +365,28 @@ function PluginPreview({
 
   const onInstall = () => {
     if (!published) return;
-    install.mutate(published.id, {
-      onSuccess: (installed) => {
-        toast.success(
-          t('plugins.installed', {
-            name: installed.name,
-            version: installed.version,
-          }),
-        );
-        onClose();
-      },
-      onError: (error) => toastFailure(t('plugins.installFailed'), error),
-    });
+    const run = (approve?: boolean) =>
+      install.mutate(
+        { id: published.id, approve },
+        {
+          onSuccess: (installed) => {
+            toast.success(
+              t('plugins.installed', {
+                name: installed.name,
+                version: installed.version,
+              }),
+            );
+            onClose();
+          },
+          onError: async (error) => {
+            const approved = await approval(error, t);
+            if (approved) run(true);
+            else if (approved === null)
+              toastFailure(t('plugins.installFailed'), error);
+          },
+        },
+      );
+    run();
   };
 
   return (

@@ -120,6 +120,8 @@ This is `issue.created`:
 
 `issue.unresolved` has the same shape. For a regression, `substatus` is `regressed` and `event.release` is the release the issue came back in.
 
+In the SDK, `status`, `substatus` and `priority` are the enums `IssueStatus`, `Substatus` and `Priority`. A value this SDK does not know yet reads as `Unknown`, so a newer Rustrak does not break the handler.
+
 `release.created`:
 
 ```json

@@ -5,6 +5,7 @@ export default defineConfig({
   rustrak: '>=0.33.0',
   icon: 'star',
   network: { allowedHosts: ['127.0.0.1', { setting: 'apiHosts' }] },
+  core: { issues: ['read', 'update'] },
   permissions: {
     stats: { scope: 'project', actions: ['read'] },
     hits: { scope: 'project', actions: ['read', 'delete'] },

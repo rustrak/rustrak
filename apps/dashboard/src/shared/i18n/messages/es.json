@@ -555,7 +555,8 @@
       "regressionInRelease": "detectó una regresión en {version}",
       "resolvedByAge": "resolvió este issue por inactividad",
       "resolvedByAgeHours": "resolvió este issue tras {count, plural, one {# hora} other {# horas}} de inactividad",
-      "resolvedByAgeDays": "resolvió este issue tras {count, plural, one {# día} other {# días}} de inactividad"
+      "resolvedByAgeDays": "resolvió este issue tras {count, plural, one {# día} other {# días}} de inactividad",
+      "viaPlugin": "vía {plugin}"
     },
     "issueStatus": {
       "new": "Nuevo",
@@ -2791,6 +2792,7 @@
         "network": "Llama a",
         "networkSetting": "los hosts de {setting}",
         "events": "Recibe eventos",
+        "core": "Actúa sobre los datos de Rustrak",
         "none": "Ninguno",
         "yes": "Sí",
         "about": "Acerca de",
@@ -2871,6 +2873,18 @@
         "title": "¿Instalar un plugin desde un archivo?",
         "description": "Un plugin instalado desde un archivo no está verificado: Rustrak no puede comprobar quién lo hizo ni si fue modificado. Su código de servidor se ejecuta aislado, pero instala solo plugins en los que confíes.",
         "confirm": "Elegir archivo"
+      },
+      "approve": {
+        "title": "¿Aprobar lo que pide esta versión?",
+        "description": "Esta versión pide más que la instalada:",
+        "confirm": "Aprobar e instalar",
+        "host": "Llamar a {host}",
+        "hostSetting": "Llamar a los hosts de su ajuste {setting}",
+        "event": "Recibir el evento {event}"
+      },
+      "core": {
+        "issuesRead": "Leer problemas",
+        "issuesUpdate": "Cambiar problemas"
       }
     }
   },

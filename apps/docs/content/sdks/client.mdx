@@ -704,8 +704,8 @@ Every method, grouped as it hangs off the client.
 | Method | Endpoint | Description |
 |---|---|---|
 | `plugins.configure({ path, body })` | `PUT /api/settings/plugins/{plugin}` | Chooses where an installed plugin runs. |
-| `plugins.install({ body })` | `POST /api/settings/plugins` | Installs a plugin package, or replaces the installed version of it. |
-| `plugins.installFromRegistry({ path })` | `POST /api/settings/plugins/registry/{plugin}` | Installs a published plugin, its newest version this Rustrak runs, verified against the signed index. |
+| `plugins.install({ query?, body })` | `POST /api/settings/plugins` | Installs a plugin package, or replaces the installed version of it. |
+| `plugins.installFromRegistry({ path, query? })` | `POST /api/settings/plugins/registry/{plugin}` | Installs a published plugin, its newest version this Rustrak runs, verified against the signed index. |
 | `plugins.list()` | `GET /api/plugins` | Lists the installed plugins and what each adds to the dashboard. |
 | `plugins.projectSettings({ path })` | `GET /api/projects/{project_id}/plugin-settings/{plugin}` | Reads a plugin's settings in one project, without its secrets. |
 | `plugins.registry()` | `GET /api/settings/plugins/registry` | Lists the plugins the signed registry publishes, with the version this Rustrak runs. |

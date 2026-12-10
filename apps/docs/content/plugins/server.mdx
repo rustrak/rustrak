@@ -71,7 +71,7 @@ fn list(ctx: &Ctx, page: Query<Page>) -> Result<Json<Vec<Hit>>> {
 | `Ctx` method | Returns |
 |---|---|
 | `ctx.db()` | The plugin's database. See [Database](/plugins/database) |
-| `ctx.project_id()` | `Option<u64>`: the project, on project routes |
+| `ctx.project_id()` | `Option<i64>`: the project, on project routes |
 | `ctx.project()` | The project id, or `Error::NotFound` outside one |
 | `ctx.header(name)` | A request header, matched case-insensitively |
 | `ctx.client_ip()` | The caller's address as Rustrak sees it, after its trusted proxies |

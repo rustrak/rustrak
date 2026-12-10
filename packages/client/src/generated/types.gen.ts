@@ -32,6 +32,11 @@ export type ActivityEntry = {
     data: string;
     id: string;
     issue_id: string;
+    /**
+     * The plugin the change was made through, beside `user_id` when
+     * someone asked for it there.
+     */
+    plugin_id: string | null;
     type: string;
     user_id: number | null;
 };
@@ -2470,6 +2475,11 @@ export type PluginSummary = {
      */
     allProjects: boolean;
     author: string | null;
+    /**
+     * What it may do on Rustrak's data (`issues:update`, ...), in the
+     * projects it is active in.
+     */
+    core: Array<string>;
     /**
      * Whether it keeps its own database.
      */
@@ -13650,7 +13660,13 @@ export type PluginsInstallData = {
      */
     body: PluginPackage;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Approves what it asks for beyond the installed version. Without it,
+         * such an update answers 409 with what it asks for.
+         */
+        approve?: boolean;
+    };
     url: '/api/settings/plugins';
 };
 
@@ -13663,6 +13679,10 @@ export type PluginsInstallErrors = {
      * Not an owner
      */
     403: ErrorResponse;
+    /**
+     * An update asking for more than the installed version, not approved
+     */
+    409: ErrorResponse;
 };
 
 export type PluginsInstallError = PluginsInstallErrors[keyof PluginsInstallErrors];
@@ -13709,7 +13729,13 @@ export type PluginsInstallFromRegistryData = {
          */
         plugin: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Approves what it asks for beyond the installed version. Without it,
+         * such an update answers 409 with what it asks for.
+         */
+        approve?: boolean;
+    };
     url: '/api/settings/plugins/registry/{plugin}';
 };
 
@@ -13722,6 +13748,10 @@ export type PluginsInstallFromRegistryErrors = {
      * Not an owner
      */
     403: ErrorResponse;
+    /**
+     * An update asking for more than the installed version, not approved
+     */
+    409: ErrorResponse;
     /**
      * The registry could not be read, or what it served does not verify
      */

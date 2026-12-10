@@ -31,6 +31,7 @@ fn routes_are_read_from_every_file_of_the_code() {
             "method:GET,path:/received,auth:user,scope:project,requires:stats:read",
             "method:GET,path:/sleep,auth:user,scope:instance,requires:null",
             "method:GET,path:/spin,auth:user,scope:instance,requires:null",
+            "method:POST,path:/core,auth:user,scope:project,requires:null",
             "method:POST,path:/echo,auth:user,scope:project,requires:null",
             "method:POST,path:/fetch,auth:user,scope:instance,requires:null",
             "method:POST,path:/hit,auth:public,scope:project,requires:null",

@@ -107,6 +107,16 @@ export interface PluginConfig<
     allowedHosts: readonly (string | { setting: keyof S & string })[];
   };
   /**
+   * What it may do on Rustrak's own data with `ctx.issues()`, through the
+   * same code as Rustrak's API, in the projects it is active in. Shown on
+   * the plugin's page; an update that asks for more needs the admin's
+   * approval again. Reading the projects it is active in
+   * (`ctx.projects()`) needs nothing.
+   */
+  core?: {
+    issues?: readonly ('read' | 'update')[];
+  };
+  /**
    * What the admin can change, drawn by Rustrak as the plugin's settings
    * form. Labelled by `settings.<key>.label` (and `.description`) in
    * src/messages/; read with `Settings::get(ctx)` in Rust and

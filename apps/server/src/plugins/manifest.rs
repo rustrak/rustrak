@@ -79,9 +79,31 @@ pub struct Capabilities {
     /// every request.
     #[serde(default)]
     pub host_settings: Vec<String>,
+    /// What it may do on Rustrak's own data, `resource:action` from the
+    /// permission catalog: one of [`CORE_PERMISSIONS`].
+    #[serde(default)]
+    pub core: Vec<String>,
 }
 
+/// The core permissions a plugin may declare: what `ctx.issues()` checks.
+/// Reading the projects it is active in needs none.
+pub const CORE_PERMISSIONS: &[&str] = &["issues:read", "issues:update"];
+
 impl Capabilities {
+    /// Its core permissions, as the catalog names them.
+    pub fn core_grants(&self) -> Vec<(crate::models::rbac::Resource, Action)> {
+        self.core
+            .iter()
+            .filter_map(|p| {
+                let (resource, action) = p.split_once(':')?;
+                Some((
+                    crate::models::rbac::Resource::parse(resource)?,
+                    Action::parse(action)?,
+                ))
+            })
+            .collect()
+    }
+
     /// Whether it may call any host at all, now or once the admin sets one.
     pub fn network(&self) -> bool {
         !self.allowed_hosts.is_empty() || !self.host_settings.is_empty()
@@ -95,6 +117,7 @@ impl Default for Capabilities {
             storage_mb: default_storage_mb(),
             allowed_hosts: Vec::new(),
             host_settings: Vec::new(),
+            core: Vec::new(),
         }
     }
 }
@@ -387,6 +410,11 @@ impl Manifest {
                 ));
             }
         }
+        if code.issues && self.capabilities.core.is_empty() {
+            return fail(
+                "the code calls ctx.issues() but capabilities.core declares no permission for it",
+            );
+        }
         self.routes = code.routes;
         self.tasks = code.tasks;
         self.jobs = code.jobs;
@@ -436,6 +464,15 @@ impl Manifest {
                 .map(parse_hosts)
             {
                 return fail(format!("capabilities.host_settings {key}: {why}"));
+            }
+        }
+        let mut core = HashSet::new();
+        for perm in &self.capabilities.core {
+            if !CORE_PERMISSIONS.contains(&perm.as_str()) || !core.insert(perm.as_str()) {
+                return fail(format!(
+                    "capabilities.core {perm:?} must be one of {}, once",
+                    CORE_PERMISSIONS.join(", ")
+                ));
             }
         }
         if !super::WORLDS.contains(&p.world.to_string().as_str()) {
@@ -515,6 +552,25 @@ impl Manifest {
             }
             _ => Err("needs a crontab or a setting, not both".into()),
         }
+    }
+
+    /// What the admin approves by installing it: what it may do on Rustrak's
+    /// data, the hosts it may call, the events it receives. An update that
+    /// asks for more is approved again.
+    pub fn asks(&self) -> std::collections::BTreeSet<(&'static str, String)> {
+        let c = &self.capabilities;
+        let each = |field: &'static str, values: &[String]| {
+            values
+                .iter()
+                .map(move |v| (field, v.clone()))
+                .collect::<Vec<_>>()
+        };
+        each("capabilities.core", &c.core)
+            .into_iter()
+            .chain(each("capabilities.allowed_hosts", &c.allowed_hosts))
+            .chain(each("capabilities.host_settings", &c.host_settings))
+            .chain(self.events.iter().map(|e| ("events", e.kind.clone())))
+            .collect()
     }
 
     /// The settings that hold a task's crontab.

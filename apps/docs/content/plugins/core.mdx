@@ -1,0 +1,119 @@
+---
+description: "Read and change Rustrak's issues from a plugin with ctx.issues(): resolve, ignore, assign, comment and list them, in the projects the plugin runs in, with the permissions the admin approved."
+---
+
+# Rustrak's data
+
+A plugin can read Rustrak's issues and act on them: resolve an issue a deploy fixed, assign a new one to whoever is on call, leave a comment with a ticket's link. It goes through the same code as Rustrak's API, so what the API refuses, the plugin is refused too, and the change shows in the issue's activity as the plugin's.
+
+This handler assigns every new issue in the checkout code to the person on call:
+
+```typescript
+// rustrak.config.ts
+export default defineConfig({
+  name: 'On call',
+  rustrak: '>=0.39.0',
+  core: { issues: ['read', 'update'] },
+});
+```
+
+```rust
+// src/server/events/issues.rs
+use rustrak_plugin::events::IssueEvent;
+use rustrak_plugin::prelude::*;
+
+#[on_event("issue.created")]
+fn page_on_call(ctx: &Ctx, event: Json<IssueEvent>) -> Result<()> {
+    let issue = event.0.issue;
+    if issue.culprit.starts_with("app/checkout") {
+        ctx.issues().assign(&issue.id, "oncall@example.com")?;
+        ctx.issues().comment(&issue.id, "Assigned to on call.")?;
+    }
+    Ok(())
+}
+```
+
+## Permissions
+
+`core` in `rustrak.config.ts` says what the plugin may do:
+
+| Permission | Lets it |
+|---|---|
+| `issues: ['read']` | Read issues, list them and read their latest event |
+| `issues: ['update']` | Change their status, substatus and priority, assign them and comment on them. It also reads them |
+
+The plugin's page in **Settings → Plugins** shows them under **Acts on Rustrak's data**. Code that calls `ctx.issues()` with no `core` in its config is refused at install. A call the config does not allow fails with `Error::Forbidden`.
+
+An update that asks for more than the version installed, a new `core` permission, a new host to call or a new event, is not installed until the owner approves it. The dashboard asks; the API answers `409` until the request carries `?approve=true`.
+
+## Where it works
+
+Only in the projects the plugin runs in. An issue in a project where it is turned off is `Error::NotFound`, as if it did not exist, and `ctx.projects().list()` returns only the projects it runs in. Reading those projects needs no permission.
+
+## Who did it
+
+In a handler, a [scheduled task](/plugins/tasks) or a [background job](/plugins/jobs), the plugin acts on its own: the activity shows the change as the plugin's, and a comment mirrored to GitHub reads "Rustrak, via the On call plugin".
+
+In a [route](/plugins/server) a person calls, it acts for that person and can do only what both may. A viewer who calls a route that resolves an issue gets `Error::Forbidden`, whatever the plugin's own permissions. The activity records both, the person and the plugin.
+
+## The calls
+
+```rust
+use rustrak_plugin::issues::{Changes, IgnoreUntil, IssueFilter, IssueQuery, Priority, StatusChange};
+
+let issues = ctx.issues();
+
+let issue = issues.get(&id)?;                  // Issue, as in issue.created
+let event = issues.latest_event(&id)?;         // Option<Event>
+let page = issues.list(project_id, &IssueQuery {
+    filter: Some(IssueFilter::Resolved),
+    text: Some("cart".into()),
+    per_page: Some(50),
+    ..IssueQuery::default()
+})?;
+
+issues.resolve(&id)?;
+issues.ignore(&id)?;                           // until someone opens it
+issues.reopen(&id)?;
+issues.set_priority(&id, Priority::High)?;
+issues.update(&id, Changes {
+    status: Some(StatusChange::Ignored(IgnoreUntil::Escalating)),
+    ..Changes::default()
+})?;
+
+issues.assign(&id, "dev@example.com")?;
+issues.unassign(&id)?;
+issues.comment(&id, "Fixed in 1.4.1")?;
+
+let projects = ctx.projects().list()?;         // Vec<Project>
+let project = ctx.projects().get(project_id)?;
+```
+
+The types are part of the plugin interface, `rustrak:plugin@0.1.3`: a field or a value Rustrak adds comes in a later version, and a plugin built against this one keeps getting these. The changes return the issue as it is after them.
+
+`IssueQuery` filters as the issues list does: `filter` (open by default, resolved, muted or all), `sort` and `ascending`, `category`, `text`, and lists of `environments`, `releases`, `levels` and `priorities`, each empty for any. `page` and `per_page` page it, 20 to a page unless you ask for up to 100. It returns an `IssuePage` with `items`, `total_count`, `page`, `per_page` and `total_pages`.
+
+`StatusChange::ResolvedInNextRelease` resolves it in the release that ships next, and plainly while the project has no release. `assign` takes the email of someone who can see the issue's project; anyone else is `Error::BadRequest`.
+
+`Event` is the latest event of the issue:
+
+```json
+{
+  "id": "9a1b2c3d4e5f60718293a4b5c6d7e8f9",
+  "timestamp": "2026-12-07T10:00:00Z",
+  "level": "error",
+  "platform": "javascript",
+  "environment": "production",
+  "release": "1.4.0",
+  "message": "cannot read properties of undefined",
+  "exception": { "type": "TypeError", "value": "cannot read properties of undefined" },
+  "tags": { "browser": "Firefox 140", "region": "eu" },
+  "user": { "id": "42", "email": null, "username": null, "ip_address": null }
+}
+```
+
+Tag values and the user's fields are always text, whatever the SDK sent.
+
+## Loops
+
+A plugin that changes an issue never hears about its own change as an event. No event is sent today for a status change, an assignment or a comment, so a plugin that resolves issues from `issue.created` cannot start a loop with itself.

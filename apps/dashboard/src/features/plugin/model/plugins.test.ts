@@ -2,6 +2,7 @@ import type { PluginSummary, RegistryPlugin } from '@rustrak/client';
 import { describe, expect, it } from 'vitest';
 import {
   activeIn,
+  asksOf,
   catalog,
   catalogSearch,
   matchPage,
@@ -27,6 +28,7 @@ const plugin = (over: Partial<PluginSummary>): PluginSummary => ({
   network: [],
   networkSettings: [],
   events: [],
+  core: [],
   allProjects: false,
   projects: [],
   ui: null,
@@ -266,5 +268,49 @@ describe('catalogSearch', () => {
       q: undefined,
       filter: undefined,
     });
+  });
+});
+
+describe('asksOf', () => {
+  it('reads what an update asks for from its 409', () => {
+    expect(
+      asksOf({
+        kind: 'conflict',
+        status: 409,
+        message: 'plugin hello 0.2.0 asks for what was not approved',
+        fields: [
+          {
+            field: 'capabilities.core',
+            code: 'custom',
+            message: 'issues:update',
+          },
+          {
+            field: 'capabilities.allowed_hosts',
+            code: 'custom',
+            message: 'api.example.com',
+          },
+          {
+            field: 'capabilities.host_settings',
+            code: 'custom',
+            message: 'apiHosts',
+          },
+          { field: 'events', code: 'custom', message: 'issue.created' },
+        ],
+      }),
+    ).toEqual([
+      { kind: 'core', value: 'issues:update' },
+      { kind: 'host', value: 'api.example.com' },
+      { kind: 'hostSetting', value: 'apiHosts' },
+      { kind: 'event', value: 'issue.created' },
+    ]);
+  });
+
+  it('is nothing for any other failure', () => {
+    expect(
+      asksOf({ kind: 'conflict', status: 409, message: 'slug taken' }),
+    ).toBeNull();
+    expect(
+      asksOf({ kind: 'validation', status: 400, message: 'not a package' }),
+    ).toBeNull();
   });
 });

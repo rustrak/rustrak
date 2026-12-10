@@ -555,7 +555,8 @@
       "regressionInRelease": "在 {version} 中检测到回归",
       "resolvedByAge": "因无活动解决了此问题",
       "resolvedByAgeHours": "在 {count} 小时无活动后解决了此问题",
-      "resolvedByAgeDays": "在 {count} 天无活动后解决了此问题"
+      "resolvedByAgeDays": "在 {count} 天无活动后解决了此问题",
+      "viaPlugin": "通过 {plugin}"
     },
     "issueStatus": {
       "new": "新出现",
@@ -2791,6 +2792,7 @@
         "network": "可访问",
         "networkSetting": "{setting} 中的主机",
         "events": "接收事件",
+        "core": "对 Rustrak 数据的操作",
         "none": "无",
         "yes": "是",
         "about": "关于",
@@ -2871,6 +2873,18 @@
         "title": "从文件安装插件？",
         "description": "从文件安装的插件未经验证：Rustrak 无法确认其作者，也无法确认它是否被修改过。它的服务端代码在沙箱中运行，但请只安装你信任的插件。",
         "confirm": "选择文件"
+      },
+      "approve": {
+        "title": "批准此版本的请求?",
+        "description": "此版本请求的比已安装版本更多:",
+        "confirm": "批准并安装",
+        "host": "调用 {host}",
+        "hostSetting": "调用其设置 {setting} 中的主机",
+        "event": "接收 {event} 事件"
+      },
+      "core": {
+        "issuesRead": "读取问题",
+        "issuesUpdate": "更改问题"
       }
     }
   },
