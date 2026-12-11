@@ -13,6 +13,7 @@ import {
   type EventJumpTarget,
   eventJumpTargets,
 } from '@/features/event/lib/event-jumps';
+import { eventToMarkdown } from '@/features/event/lib/event-markdown';
 import {
   readEventPayload,
   splitIssueTitle,
@@ -197,6 +198,14 @@ function EventView() {
               canLink={repository != null}
             />
           ) : undefined
+        }
+        markdown={() =>
+          eventToMarkdown({
+            issue,
+            event,
+            projectId,
+            url: window.location.href,
+          })
         }
       />
 

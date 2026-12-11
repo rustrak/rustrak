@@ -619,6 +619,8 @@
     "detail": {
       "linkCopied": "リンクをコピーしました",
       "copyLink": "リンクをコピー",
+      "copyMarkdown": "Markdown としてコピー",
+      "markdownCopied": "Markdown としてコピーしました",
       "status": "ステータス",
       "firstSeen": "初回確認 {when}",
       "lastSeen": "最終確認 {when}",
@@ -1595,6 +1597,7 @@
       "variables": "変数"
     },
     "copy": {
+      "markdown": "Markdown",
       "plainText": "プレーンテキスト",
       "json": "JSON"
     },
@@ -2395,6 +2398,7 @@
       "sectionDetails": "イベントの詳細",
       "sectionRawJson": "Raw JSON",
       "sectionTags": "タグ",
+      "formatMarkdown": "Markdown",
       "formatPlainText": "プレーンテキスト",
       "formatJson": "JSON",
       "noEventsYet": "まだイベントはありません",

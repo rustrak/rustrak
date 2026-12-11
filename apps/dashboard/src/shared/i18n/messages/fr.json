@@ -619,6 +619,8 @@
     "detail": {
       "linkCopied": "Lien copié",
       "copyLink": "Copier le lien",
+      "copyMarkdown": "Copier en Markdown",
+      "markdownCopied": "Copié en Markdown",
       "status": "Statut",
       "firstSeen": "Vu pour la première fois {when}",
       "lastSeen": "Vu pour la dernière fois {when}",
@@ -1595,6 +1597,7 @@
       "variables": "Variables"
     },
     "copy": {
+      "markdown": "Markdown",
       "plainText": "Texte brut",
       "json": "JSON"
     },
@@ -2395,6 +2398,7 @@
       "sectionDetails": "Détails de l’événement",
       "sectionRawJson": "JSON brut",
       "sectionTags": "Tags",
+      "formatMarkdown": "Markdown",
       "formatPlainText": "Texte brut",
       "formatJson": "JSON",
       "noEventsYet": "Aucun événement pour le moment",

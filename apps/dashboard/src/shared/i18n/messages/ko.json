@@ -619,6 +619,8 @@
     "detail": {
       "linkCopied": "링크를 복사했습니다",
       "copyLink": "링크 복사",
+      "copyMarkdown": "Markdown으로 복사",
+      "markdownCopied": "Markdown으로 복사했습니다",
       "status": "상태",
       "firstSeen": "최초 발생 {when}",
       "lastSeen": "마지막 발생 {when}",
@@ -1595,6 +1597,7 @@
       "variables": "변수"
     },
     "copy": {
+      "markdown": "Markdown",
       "plainText": "일반 텍스트",
       "json": "JSON"
     },
@@ -2395,6 +2398,7 @@
       "sectionDetails": "이벤트 세부 정보",
       "sectionRawJson": "원시 JSON",
       "sectionTags": "태그",
+      "formatMarkdown": "Markdown",
       "formatPlainText": "일반 텍스트",
       "formatJson": "JSON",
       "noEventsYet": "아직 이벤트가 없습니다",
