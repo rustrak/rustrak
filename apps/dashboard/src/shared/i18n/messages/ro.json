@@ -1130,6 +1130,10 @@
           "last_seen": "Când a apărut ultima dată"
         },
         "issue_url": "Link către problemă în Rustrak",
+        "event": {
+          "id": "Id-ul evenimentului care a declanșat alerta",
+          "url": "Link către acel eveniment în Rustrak"
+        },
         "project": {
           "name": "Numele proiectului",
           "slug": "Slugul proiectului",
@@ -1311,7 +1315,7 @@
       },
       "new_event": {
         "name": "Eveniment nou",
-        "description": "Sosește orice eveniment de eroare, pentru o problemă nouă sau existentă."
+        "description": "Sosește orice eveniment, pentru o problemă nouă sau existentă."
       },
       "metric_monitor": {
         "name": "Prag de metrică",

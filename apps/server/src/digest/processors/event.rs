@@ -2155,11 +2155,12 @@ pub const MAX_DIGEST_ATTEMPTS: u32 = 5;
 /// The alerts an event fires: its lifecycle's, and a new-issue rule's, since
 /// any unmuted event, a regression too, can be the one that brings the issue
 /// to the rule's `min_events`; the rule decides. Any unmuted event fires a
-/// `new_event` rule too. A feedback fires only its own `new_feedback` rule.
+/// `new_event` rule too, a feedback included, as Sentry's "every event"
+/// condition does; a feedback fires no new-issue rule.
 fn event_alert_types(lifecycle: Option<AlertType>, muted: bool, feedback: bool) -> Vec<AlertType> {
     let mut types: Vec<AlertType> = lifecycle.into_iter().collect();
-    if !feedback && !muted {
-        if lifecycle != Some(AlertType::NewIssue) {
+    if !muted {
+        if !feedback && lifecycle != Some(AlertType::NewIssue) {
             types.push(AlertType::NewIssue);
         }
         types.push(AlertType::NewEvent);
@@ -2336,10 +2337,10 @@ mod tests {
     }
 
     #[test]
-    fn feedback_fires_only_its_own_rule() {
+    fn feedback_fires_its_own_rule_and_every_event_ones() {
         assert_eq!(
             event_alert_types(Some(AlertType::NewFeedback), false, true),
-            [AlertType::NewFeedback]
+            [AlertType::NewFeedback, AlertType::NewEvent]
         );
         assert_eq!(
             event_alert_types(Some(AlertType::Regression), false, false),

@@ -1130,6 +1130,10 @@
           "last_seen": "마지막으로 발생한 시각"
         },
         "issue_url": "Rustrak의 이슈 링크",
+        "event": {
+          "id": "알림을 발생시킨 이벤트 ID",
+          "url": "Rustrak의 해당 이벤트 링크"
+        },
         "project": {
           "name": "프로젝트 이름",
           "slug": "프로젝트 슬러그",
@@ -1311,7 +1315,7 @@
       },
       "new_event": {
         "name": "새 이벤트",
-        "description": "새 이슈든 기존 이슈든 오류 이벤트가 도착할 때."
+        "description": "새 이슈든 기존 이슈든 이벤트가 도착할 때."
       },
       "metric_monitor": {
         "name": "메트릭 기준값",

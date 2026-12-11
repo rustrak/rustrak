@@ -1130,6 +1130,10 @@
           "last_seen": "最近出现时间"
         },
         "issue_url": "在 Rustrak 中的问题链接",
+        "event": {
+          "id": "触发此告警的事件 ID",
+          "url": "在 Rustrak 中该事件的链接"
+        },
         "project": {
           "name": "项目名称",
           "slug": "项目标识",
@@ -1311,7 +1315,7 @@
       },
       "new_event": {
         "name": "新事件",
-        "description": "任何错误事件到达，无论属于新问题还是已有问题。"
+        "description": "任何事件到达，无论属于新问题还是已有问题。"
       },
       "metric_monitor": {
         "name": "指标阈值",

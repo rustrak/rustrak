@@ -36,7 +36,7 @@ import {
   COOLDOWN_PRESETS,
   channelsHref,
   cooldownUnit,
-  DEFAULT_COOLDOWN,
+  defaultCooldown,
 } from '@/features/alert/model/rule-summary';
 import { useChannelRouting } from '@/features/alert/ui/hooks/use-channel-routing';
 import type { ApiError } from '@/shared/api/query';
@@ -106,7 +106,7 @@ export function RuleEditor({
       alert_type: rule?.alert_type ?? initialType,
       selected_integration_ids: rule?.integration_ids ?? [],
       is_enabled: rule?.is_enabled ?? true,
-      cooldown_minutes: rule?.cooldown_minutes ?? DEFAULT_COOLDOWN,
+      cooldown_minutes: rule?.cooldown_minutes ?? defaultCooldown(initialType),
       ...formFromConditions(rule?.conditions ?? {}),
       environments: environmentsOf(rule?.conditions ?? {}),
     },
@@ -446,6 +446,13 @@ function TriggerChoice({
             type="button"
             aria-pressed={on}
             onClick={() => {
+              // A cooldown still at the old trigger's default follows the new one.
+              if (
+                form.getFieldValue('cooldown_minutes') ===
+                defaultCooldown(current)
+              ) {
+                form.setFieldValue('cooldown_minutes', defaultCooldown(type));
+              }
               form.setFieldValue('alert_type', type);
               // Only new issues show the event count; one left invalid
               // there would block the save from a field no longer on screen.

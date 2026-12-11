@@ -1130,6 +1130,10 @@
           "last_seen": "Cuándo se vio por última vez"
         },
         "issue_url": "Enlace al problema en Rustrak",
+        "event": {
+          "id": "Id del evento que disparó la alerta",
+          "url": "Enlace a ese evento en Rustrak"
+        },
         "project": {
           "name": "Nombre del proyecto",
           "slug": "Slug del proyecto",
@@ -1311,7 +1315,7 @@
       },
       "new_event": {
         "name": "Nuevo evento",
-        "description": "Llega cualquier evento de error, de un issue nuevo o de uno existente."
+        "description": "Llega cualquier evento, de un issue nuevo o de uno existente."
       },
       "metric_monitor": {
         "name": "Umbral de métrica",

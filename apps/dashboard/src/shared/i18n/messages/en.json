@@ -1130,6 +1130,10 @@
           "last_seen": "When it was last seen"
         },
         "issue_url": "Link to the issue in Rustrak",
+        "event": {
+          "id": "Id of the event that fired the alert",
+          "url": "Link to that event in Rustrak"
+        },
         "project": {
           "name": "The project name",
           "slug": "The project slug",
@@ -1311,7 +1315,7 @@
       },
       "new_event": {
         "name": "New event",
-        "description": "Any error event arrives, for a new issue or an existing one."
+        "description": "Any event arrives, for a new issue or an existing one."
       },
       "metric_monitor": {
         "name": "Metric threshold",

@@ -28,6 +28,7 @@ CREATE TABLE arc_rule_references_backup AS
     SELECT alert_rule_id, integration_id, routing_override FROM alert_rule_channels;
 CREATE TABLE ah_rule_references_backup AS
     SELECT id, alert_rule_id FROM alert_history WHERE alert_rule_id IS NOT NULL;
+CREATE INDEX ah_rule_references_backup_id ON ah_rule_references_backup(id);
 
 DELETE FROM alert_rule_channels;
 UPDATE alert_history SET alert_rule_id = NULL;
