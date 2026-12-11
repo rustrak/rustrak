@@ -954,6 +954,7 @@ impl ErrorProcessor {
             );
         }
         drop_stale_breadcrumbs(&mut event_data);
+        move_custom_user_keys_into_data(&mut event_data);
         // Taken out of every event so they are never stored in its data.
         let attachments = feedback::take_attachments(&mut event_data);
         // A feedback Sentry would filter is dropped here, like an invalid event.
@@ -2193,6 +2194,39 @@ fn drop_stale_breadcrumbs(event_data: &mut serde_json::Value) {
     };
     if let Some(crumbs) = crumbs.as_array_mut() {
         crumbs.retain(|crumb| !is_stale(crumb, "timestamp"));
+    }
+}
+
+/// Relay's `normalize_user`: a key `user` does not define moves into
+/// `user.data`, overriding one of the same name there.
+fn move_custom_user_keys_into_data(event_data: &mut serde_json::Value) {
+    const KNOWN: [&str; 8] = [
+        "id",
+        "email",
+        "ip_address",
+        "username",
+        "name",
+        "geo",
+        "segment",
+        "data",
+    ];
+    let Some(user) = event_data.get_mut("user").and_then(|u| u.as_object_mut()) else {
+        return;
+    };
+    let custom: Vec<String> = user
+        .keys()
+        .filter(|k| !KNOWN.contains(&k.as_str()))
+        .cloned()
+        .collect();
+    if custom.is_empty() {
+        return;
+    }
+    if !user.get("data").is_some_and(|d| d.is_object()) {
+        user.insert("data".into(), serde_json::json!({}));
+    }
+    for key in custom {
+        let value = user.remove(&key).expect("listed above");
+        user["data"][key] = value;
     }
 }
 

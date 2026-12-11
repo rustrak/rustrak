@@ -3,18 +3,15 @@ import { useTranslations } from '@/shared/i18n/use-translations';
 interface EventContextProps {
   contexts?: Record<string, Record<string, unknown>>;
   modules?: Record<string, string>;
-  user?: {
-    id?: string;
-    email?: string;
-    ip_address?: string;
-  };
+  /** The User card's rows, from `readEventPayload`. */
+  user?: Array<{ key: string; value: unknown }>;
 }
 
 export function EventContext({ contexts, modules, user }: EventContextProps) {
   const t = useTranslations('events');
   const hasContexts = contexts && Object.keys(contexts).length > 0;
   const hasModules = modules && Object.keys(modules).length > 0;
-  const hasUser = user && (user.id || user.email || user.ip_address);
+  const hasUser = user && user.length > 0;
 
   if (!hasContexts && !hasModules && !hasUser) {
     return (
@@ -30,16 +27,23 @@ export function EventContext({ contexts, modules, user }: EventContextProps) {
       {hasUser && (
         <ContextSection title={t('context.user')}>
           <div className="grid grid-cols-2 gap-4">
-            {user.id && <ContextItem label={t('context.id')} value={user.id} />}
-            {user.email && (
-              <ContextItem label={t('context.email')} value={user.email} />
-            )}
-            {user.ip_address && (
+            {user.map(({ key, value }) => (
               <ContextItem
-                label={t('context.ipAddress')}
-                value={user.ip_address}
+                key={key}
+                label={
+                  key === 'id'
+                    ? t('context.id')
+                    : key === 'email'
+                      ? t('context.email')
+                      : key === 'ip_address'
+                        ? t('context.ipAddress')
+                        : key.startsWith('data.')
+                          ? key
+                          : formatLabel(key)
+                }
+                value={formatValue(value)}
               />
-            )}
+            ))}
           </div>
         </ContextSection>
       )}

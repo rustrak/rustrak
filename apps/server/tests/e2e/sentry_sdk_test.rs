@@ -1716,6 +1716,51 @@ async fn test_a_naive_event_timestamp_is_read_as_utc() {
     server.shutdown();
 }
 
+/// Relay's `normalize_user`: a key `user` does not define moves into
+/// `user.data`, next to what the SDK already put there (#745).
+#[actix_web::test]
+async fn test_custom_user_keys_move_into_user_data_like_relay() {
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "User data").await;
+    let server = TestServer::new(&db).await;
+
+    post_envelope(
+        &server,
+        &project,
+        serde_json::json!({
+            "exception": { "values": [{ "type": "Error", "value": "x" }] },
+            "user": {
+                "id": "test-user",
+                "email": "a@example.com",
+                "data": { "plan": "pro" },
+                "tenantInfo": { "tenantId": "test-tenant", "roles": ["viewer"] }
+            }
+        }),
+    )
+    .await;
+    server.digested(project.id, 0).await;
+    let id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM events WHERE project_id = $1")
+        .bind(project.id)
+        .fetch_one(&db.pool)
+        .await
+        .expect("event stored");
+    let event = rustrak::services::EventService::get_by_id(&db.pool, id)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        event.data["user"],
+        serde_json::json!({
+            "id": "test-user",
+            "email": "a@example.com",
+            "data": {
+                "plan": "pro",
+                "tenantInfo": { "tenantId": "test-tenant", "roles": ["viewer"] }
+            }
+        })
+    );
+}
+
 /// Relay's `TimestampProcessor`: an event or transaction from before 1970 is
 /// invalid and dropped; a span from before 1970 is removed from its
 /// transaction, which is kept.
