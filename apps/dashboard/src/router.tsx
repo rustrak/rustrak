@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter } from '@tanstack/react-router';
+import { lastIssueSort } from '@/shared/lib/last-pick';
 import { pageTransition } from '@/shared/lib/page-transition';
 import { lastPeriod } from '@/shared/lib/period';
 import { NotFoundScreen } from '@/shared/ui/components/not-found-screen';
@@ -46,9 +47,11 @@ export function createAppRouter(queryClient: QueryClient) {
         animatesPages() ? pageTransition(fromLocation, toLocation) : false,
     },
   });
-  // Before the new page's loaders read it: see `lastPeriod`.
+  // Before the new page's loaders read them: see `createLastPick`.
   router.subscribe('onBeforeNavigate', ({ hrefChanged, toLocation }) => {
-    if (hrefChanged) lastPeriod.enter(toLocation.search);
+    if (!hrefChanged) return;
+    lastPeriod.enter(toLocation.search);
+    lastIssueSort.enter(toLocation.search);
   });
   return router;
 }

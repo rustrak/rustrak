@@ -86,6 +86,30 @@ test.describe('issues', () => {
     }
   });
 
+  test('the list opens on the sort last picked (#605)', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const busy = unique('Busy');
+    for (const _ of [1, 2, 3]) {
+      await sendError(request, project.dsn, { type: busy, value: 'often' });
+    }
+    // Seen last, so first by the default sort.
+    await sendError(request, project.dsn, { type: 'Rare', value: 'once' });
+    const firstRow = page.getByRole('row').nth(1);
+
+    await page.goto(`/projects/${project.id}/issues`);
+    await expect(firstRow).toContainText('Rare: once');
+    await page.getByRole('button', { name: 'Events' }).click();
+    await page.getByRole('button', { name: 'Most events' }).click();
+    await expect(firstRow).toContainText(`${busy}: often`);
+
+    await page.goto(`/projects/${project.id}`);
+    await page.goto(`/projects/${project.id}/issues`);
+    await expect(firstRow).toContainText(`${busy}: often`);
+  });
+
   test('the all-projects list shows issues from every project', async ({
     page,
     request,
