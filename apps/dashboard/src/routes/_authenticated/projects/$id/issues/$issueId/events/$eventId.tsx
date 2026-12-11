@@ -13,6 +13,7 @@ import {
   type EventJumpTarget,
   eventJumpTargets,
 } from '@/features/event/lib/event-jumps';
+import { eventToMarkdown } from '@/features/event/lib/event-markdown';
 import {
   readEventPayload,
   splitIssueTitle,
@@ -197,6 +198,16 @@ function EventView() {
               canLink={repository != null}
             />
           ) : undefined
+        }
+        markdown={() =>
+          eventToMarkdown({
+            issue,
+            event,
+            projectId,
+            // The event on screen, not the address: while the next event
+            // loads, the address already names it.
+            url: `${window.location.origin}/projects/${projectId}/issues/${issueId}/events/${eventId}`,
+          })
         }
       />
 

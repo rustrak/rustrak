@@ -2,6 +2,7 @@ import type { IssueResponse, UpdateIssueState } from '@rustrak/client';
 import {
   Button,
   CopyIcon,
+  CopyMarkdownIcon,
   DeleteIcon,
   LinkIcon,
   Menu,
@@ -70,6 +71,8 @@ interface IssueActionBarProps {
   extra?: ReactNode;
   /** Opens the page's release picker, for "resolve in another release". */
   chooseRelease?: () => void;
+  /** The event on screen as Markdown, for "copy as Markdown". */
+  markdown: () => string;
 }
 
 /**
@@ -87,6 +90,7 @@ export function IssueActionBar({
   me,
   extra,
   chooseRelease,
+  markdown,
 }: IssueActionBarProps) {
   const t = useTranslations('issues');
   const toastFailure = useToastFailure();
@@ -109,6 +113,7 @@ export function IssueActionBar({
   // it escalates yet, so the page does not offer to wait for that.
   const archive = () => update(toggleSpam(issue.status));
   const copyLink = () => copy(window.location.href, t('detail.linkCopied'));
+  const copyMarkdown = () => copy(markdown(), t('detail.markdownCopied'));
 
   // A key pressed again before the first request settles would act on the
   // state the page still shows -- bookmarking twice instead of toggling back
@@ -126,6 +131,7 @@ export function IssueActionBar({
       : {}),
     b: once(bookmark),
     C: copyLink,
+    m: copyMarkdown,
   });
 
   const overflow: MenuAction[] = [
@@ -157,6 +163,13 @@ export function IssueActionBar({
       icon: LinkIcon,
       shortcut: '⇧C',
       onSelect: copyLink,
+    },
+    {
+      id: 'markdown',
+      label: t('detail.copyMarkdown'),
+      icon: CopyMarkdownIcon,
+      shortcut: 'M',
+      onSelect: copyMarkdown,
     },
     {
       id: 'id',
@@ -255,6 +268,16 @@ export function IssueActionBar({
             disabled={isPending}
             aria-label={t('actions.subscribe')}
             onClick={subscribe}
+          />
+        </Tooltip>
+
+        <Tooltip content={t('detail.copyMarkdown')}>
+          <Button
+            variant="ghost"
+            icon={CopyMarkdownIcon}
+            className="hidden @md:inline-flex"
+            aria-label={t('detail.copyMarkdown')}
+            onClick={copyMarkdown}
           />
         </Tooltip>
 

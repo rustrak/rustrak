@@ -62,10 +62,10 @@
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
-    "msw": "3.0.9",
-    "tsdown": "0.23.8",
+    "msw": "3.0.10",
+    "tsdown": "0.23.10",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }

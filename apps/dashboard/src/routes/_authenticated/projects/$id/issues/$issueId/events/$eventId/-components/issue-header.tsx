@@ -27,6 +27,7 @@ export function IssueHeader({
   titleType,
   message,
   github,
+  markdown,
 }: {
   issue: IssueResponse;
   projectId: number;
@@ -34,6 +35,7 @@ export function IssueHeader({
   titleType: string;
   message: string;
   github?: ReactNode;
+  markdown: () => string;
 }) {
   const t = useTranslations('issues');
   const { copy } = useCopy();
@@ -122,6 +124,7 @@ export function IssueHeader({
         projectId={projectId}
         me={me}
         extra={github}
+        markdown={markdown}
         chooseRelease={() => setChoosingRelease(true)}
       />
       <ResolveInReleaseDialog
