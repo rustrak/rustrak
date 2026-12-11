@@ -343,6 +343,19 @@ pub fn compare_cells(
     comparisons
 }
 
+/// The first of `labels` no result carries, with the labels that do exist, so
+/// a mistyped or stale variant name fails instead of writing an empty report.
+pub fn missing_label(summaries: &[CellSummary], labels: &[&str]) -> Option<String> {
+    let found: std::collections::BTreeSet<&str> =
+        summaries.iter().map(|s| s.label.as_str()).collect();
+    let missing = labels.iter().find(|l| !found.contains(*l))?;
+    let found: Vec<&str> = found.into_iter().collect();
+    Some(format!(
+        "No results labelled {missing} (found: {})",
+        found.join(", ")
+    ))
+}
+
 /// Print the full matrix comparison to the console.
 pub fn print_matrix(results: &[BenchmarkResults], baseline_label: &str, candidate_label: &str) {
     let summaries = summarize(results);
@@ -525,6 +538,19 @@ mod tests {
         assert_eq!(median(&mut [3.0, 1.0, 2.0]), 2.0);
         assert_eq!(median(&mut [4.0, 1.0, 3.0, 2.0]), 2.5);
         assert_eq!(median(&mut []), 0.0);
+    }
+
+    #[test]
+    fn missing_label_names_the_absent_variant_and_what_exists() {
+        let summaries = [
+            cell("pg16", "digest_eps", 1.0, 0.0),
+            cell("pg18", "digest_eps", 1.0, 0.0),
+        ];
+        assert_eq!(missing_label(&summaries, &["pg16", "pg18"]), None);
+        assert_eq!(
+            missing_label(&summaries, &["pg16", "pg19"]),
+            Some("No results labelled pg19 (found: pg16, pg18)".to_string())
+        );
     }
 
     #[test]

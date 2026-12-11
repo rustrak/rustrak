@@ -263,6 +263,12 @@ async fn main() -> anyhow::Result<()> {
                 format!("Loaded {} runs from {}", results.len(), dir.display()).dimmed()
             );
 
+            if let Some(error) =
+                aggregate::missing_label(&aggregate::summarize(&results), &[&baseline, &candidate])
+            {
+                anyhow::bail!(error);
+            }
+
             aggregate::print_matrix(&results, &baseline, &candidate);
 
             if let Some(path) = markdown {
