@@ -52,7 +52,8 @@ impl Registry {
         })
         .to_string();
         std::fs::write(dir.path().join("index.json"), &index).unwrap();
-        let keys = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+        let keys = minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519)
+            .unwrap();
         let signed = if sign {
             index.clone()
         } else {
