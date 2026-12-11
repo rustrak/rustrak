@@ -1,0 +1,36 @@
+---
+version: v0.39.0
+title: Stack Trace Grouping and Plugin Core Access
+description: Issues grouped by stack trace, plugins that act on issues, a New event alert, trusted networks and compressed debug files
+date: 2026-12-11
+tags: [grouping, plugins, alerts, auth, storage]
+---
+
+## Stack Trace Grouping
+
+Exceptions with a stack trace are grouped by their type and frames, as Sentry does, not by their message. A database error that quotes a different value each time is now one issue.
+
+- Only in-app frames count when there are any, so a framework upgrade keeps your issues
+- Line numbers do not count; for JavaScript, Node, Python, PHP and Ruby the line of source that ran does
+- The transaction no longer takes part: the same error under two routes is one issue
+- Existing issues keep their events: the next event finds its issue under the old key and moves it to the new one
+
+See [How grouping works](/usage/issues/#how-grouping-works).
+
+## Plugins Act on Issues
+
+Plugins can read Rustrak's issues and act on them through `ctx.issues()`: resolve, ignore, assign, comment and list, in the projects the plugin runs in and with the permissions the admin approved. See [Rustrak's data](/plugins/core/).
+
+## New Event Alerts
+
+A **New event** trigger fires on every event, feedback included, for new and existing issues. Alert cooldowns now count per issue, so one noisy issue never silences another's alert. Webhook payloads carry the `event` that fired the alert. See [Alerts](/usage/alerts/).
+
+## Trusted Networks
+
+`RUSTRAK_AUTH_TRUSTED_NETWORKS` lets requests from listed addresses and CIDR networks open the dashboard and call the API as the owner, with no sign-in. Meant for a Rustrak behind loopback, a VPN or an SSH tunnel. Cross-site requests and unknown `Host` headers still sign in, and ingestion still needs the DSN key. See [Environment variables](/configuration/environment/).
+
+## Improvements
+
+- Source maps, debug files and ProGuard mappings are stored compressed with zstd, about a quarter of the size
+- Retention for source maps and debug files on **Storage**, by last upload or use
+- The User context shows custom user fields, and nested event data renders as a tree
