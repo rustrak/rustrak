@@ -133,7 +133,8 @@ function Attribute({
       {/* `contents`, so the opened value can span both columns. */}
       <dd className="contents">
         <div className="-ml-3 flex h-8 min-w-0 items-center gap-1 pr-0.5 pl-3 text-fg group-hover:bg-surface-hover">
-          {long || nested || multiline ? (
+          {/* An open row keeps its button, even once its value no longer needs it. */}
+          {long || nested || multiline || open ? (
             <button
               type="button"
               aria-expanded={open}
