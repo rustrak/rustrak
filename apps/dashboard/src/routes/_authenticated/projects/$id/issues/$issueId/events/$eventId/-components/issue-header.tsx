@@ -35,7 +35,7 @@ export function IssueHeader({
   titleType: string;
   message: string;
   github?: ReactNode;
-  markdown?: () => string;
+  markdown: () => string;
 }) {
   const t = useTranslations('issues');
   const { copy } = useCopy();

@@ -60,13 +60,13 @@ export function ThreadsSection({
   const originalFrames = activeThread?.stacktrace?.frames ?? [];
   const displayFrames = orderFramesForDisplay(originalFrames, platform);
 
-  const markdown = {
-    label: t('copy.markdown'),
-    value: stackTraceMarkdown(chain, activeThread),
-  };
+  const markdownValue = stackTraceMarkdown(chain, activeThread);
+  const markdown = markdownValue
+    ? [{ label: t('copy.markdown'), value: markdownValue }]
+    : [];
   const copyFormats = chain
     ? [
-        markdown,
+        ...markdown,
         {
           label: t('copy.plainText'),
           value: formatStackTraceAsText(chain, platform),
@@ -74,7 +74,7 @@ export function ThreadsSection({
         { label: t('copy.json'), value: JSON.stringify(chain, null, 2) },
       ]
     : [
-        markdown,
+        ...markdown,
         { label: t('copy.json'), value: JSON.stringify(activeThread, null, 2) },
       ];
 

@@ -72,7 +72,7 @@ interface IssueActionBarProps {
   /** Opens the page's release picker, for "resolve in another release". */
   chooseRelease?: () => void;
   /** The event on screen as Markdown, for "copy as Markdown". */
-  markdown?: () => string;
+  markdown: () => string;
 }
 
 /**
@@ -113,9 +113,7 @@ export function IssueActionBar({
   // it escalates yet, so the page does not offer to wait for that.
   const archive = () => update(toggleSpam(issue.status));
   const copyLink = () => copy(window.location.href, t('detail.linkCopied'));
-  const copyMarkdown = markdown
-    ? () => copy(markdown(), t('detail.markdownCopied'))
-    : undefined;
+  const copyMarkdown = () => copy(markdown(), t('detail.markdownCopied'));
 
   // A key pressed again before the first request settles would act on the
   // state the page still shows -- bookmarking twice instead of toggling back
@@ -133,7 +131,7 @@ export function IssueActionBar({
       : {}),
     b: once(bookmark),
     C: copyLink,
-    ...(copyMarkdown ? { m: copyMarkdown } : {}),
+    m: copyMarkdown,
   });
 
   const overflow: MenuAction[] = [
@@ -166,17 +164,13 @@ export function IssueActionBar({
       shortcut: '⇧C',
       onSelect: copyLink,
     },
-    ...(copyMarkdown
-      ? [
-          {
-            id: 'markdown',
-            label: t('detail.copyMarkdown'),
-            icon: CopyMarkdownIcon,
-            shortcut: 'M',
-            onSelect: copyMarkdown,
-          },
-        ]
-      : []),
+    {
+      id: 'markdown',
+      label: t('detail.copyMarkdown'),
+      icon: CopyMarkdownIcon,
+      shortcut: 'M',
+      onSelect: copyMarkdown,
+    },
     {
       id: 'id',
       label: t('table.copyId'),
@@ -277,17 +271,15 @@ export function IssueActionBar({
           />
         </Tooltip>
 
-        {copyMarkdown ? (
-          <Tooltip content={t('detail.copyMarkdown')}>
-            <Button
-              variant="ghost"
-              icon={CopyMarkdownIcon}
-              className="hidden @md:inline-flex"
-              aria-label={t('detail.copyMarkdown')}
-              onClick={copyMarkdown}
-            />
-          </Tooltip>
-        ) : null}
+        <Tooltip content={t('detail.copyMarkdown')}>
+          <Button
+            variant="ghost"
+            icon={CopyMarkdownIcon}
+            className="hidden @md:inline-flex"
+            aria-label={t('detail.copyMarkdown')}
+            onClick={copyMarkdown}
+          />
+        </Tooltip>
 
         {extra}
 

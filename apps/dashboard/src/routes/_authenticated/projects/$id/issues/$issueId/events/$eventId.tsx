@@ -204,7 +204,9 @@ function EventView() {
             issue,
             event,
             projectId,
-            url: window.location.href,
+            // The event on screen, not the address: while the next event
+            // loads, the address already names it.
+            url: `${window.location.origin}/projects/${projectId}/issues/${issueId}/events/${eventId}`,
           })
         }
       />

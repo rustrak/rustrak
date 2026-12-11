@@ -223,3 +223,41 @@ describe('section copies', () => {
     expect(md).not.toContain('\u001b');
   });
 });
+
+describe('review fixes', () => {
+  it('keeps a breadcrumb whose time is out of range, without the time', () => {
+    const md = breadcrumbsMarkdown([{ timestamp: 9e12, message: 'late' }]);
+    expect(md).toBe('- late');
+  });
+
+  it('keeps every breadcrumb when there are fewer than the limit', () => {
+    const crumbs = Array.from({ length: 9 }, (_, i) => ({
+      message: `crumb ${i + 1}`,
+    }));
+    expect(breadcrumbsMarkdown(crumbs, 10).split('\n')).toHaveLength(9);
+  });
+
+  it('leaves out the feedback context, which names the person', () => {
+    const md = render({
+      contexts: {
+        feedback: { name: 'Jane Doe', contact_email: 'jane@example.com' },
+        runtime: { name: 'node' },
+      },
+    });
+    expect(md).not.toContain('Jane Doe');
+    expect(md).toContain('- runtime: node');
+  });
+
+  it('reads the legacy message object', () => {
+    const md = render({ message: { message: 'Line one\nline two' } });
+    expect(md).toContain('## Message\n\nLine one\nline two');
+  });
+
+  it('fences the trace longer than any backtick run inside it', () => {
+    const md = stackTraceMarkdown({
+      values: [{ type: 'E', value: 'bad\n```\nmore' }],
+    });
+    expect(md.startsWith('````\n')).toBe(true);
+    expect(md.endsWith('\n````')).toBe(true);
+  });
+});

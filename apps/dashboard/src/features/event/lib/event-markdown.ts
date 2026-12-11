@@ -106,7 +106,8 @@ function messageSection(data: Record<string, unknown>): string {
     str(logentry?.formatted) ??
     str(logentry?.message) ??
     str(data.message) ??
-    str(message?.formatted);
+    str(message?.formatted) ??
+    str(message?.message);
   return text ? `## Message\n\n${text}` : '';
 }
 
@@ -136,7 +137,14 @@ export function stackTraceMarkdown(
     );
   }
   if (blocks.length === 0) return '';
-  return stripAnsi(`\`\`\`\n${blocks.join('\n\n')}\n\`\`\``);
+  const body = stripAnsi(blocks.join('\n\n'));
+  // Longer than any run of backticks inside, so a message cannot close it.
+  const longest = Math.max(
+    0,
+    ...(body.match(/`+/g) ?? []).map((r) => r.length),
+  );
+  const fence = '`'.repeat(Math.max(3, longest + 1));
+  return `${fence}\n${body}\n${fence}`;
 }
 
 /**
@@ -185,9 +193,16 @@ function requestSection(request: unknown): string {
   return line ? `## Request\n\n${line}` : '';
 }
 
-/** Contexts that name a runtime, OS, browser or device and its version. */
+/**
+ * Only the contexts that describe where the code ran. Others can name a
+ * person: `feedback` carries the name of whoever sent it.
+ */
+const RUNTIME_CONTEXTS = new Set(['runtime', 'os', 'browser', 'device', 'app']);
+
+/** The runtime, OS, browser, device and app the event came from. */
 function runtimeContexts(contexts: Payload['contexts']): [string, string][] {
   return Object.entries(contexts ?? {}).flatMap(([key, context]) => {
+    if (!RUNTIME_CONTEXTS.has(key)) return [];
     const value = [str(context.name), str(context.version)]
       .filter(Boolean)
       .join(' ');
@@ -200,11 +215,12 @@ export function breadcrumbsMarkdown(
   crumbs: Breadcrumb[],
   max = crumbs.length,
 ): string {
-  const lines = crumbs.slice(crumbs.length - max).map((crumb) => {
-    const time =
-      crumb.timestamp != null
-        ? `[${new Date(crumb.timestamp * 1000).toISOString().slice(11, 19)}] `
-        : '';
+  const lines = crumbs.slice(Math.max(0, crumbs.length - max)).map((crumb) => {
+    // A finite number can still be past the range of a Date.
+    const date = new Date((crumb.timestamp ?? Number.NaN) * 1000);
+    const time = Number.isNaN(date.getTime())
+      ? ''
+      : `[${date.toISOString().slice(11, 19)}] `;
     const text = [
       crumb.category ?? crumb.type,
       crumb.level && crumb.level !== 'info' ? `(${crumb.level})` : null,
