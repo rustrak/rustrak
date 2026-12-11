@@ -781,6 +781,13 @@ impl ErrorProcessor {
         result
     }
 
+    /// A file recovery listed whose owner digested and removed it since:
+    /// settled, and not counted as a failed digest.
+    pub(crate) async fn settle_finished_by_owner(&self, r: SpoolRef) -> AppResult<Digested> {
+        self.settle_inner(r.project_id, r.event_id, Ok(Digested::Missing))
+            .await
+    }
+
     async fn settle_skipped_inner(&self, r: SpoolRef, skip: Skip) -> AppResult<Digested> {
         let (project_id, event_id) = (r.project_id, r.event_id);
         match skip {

@@ -934,6 +934,10 @@ async fn commit_prepared(
                 None
             }
             Some(Prepared::Skipped(r, skip)) => Some(errors.settle_skipped(r, skip).await),
+            // Listed, then finished by its owner: nothing to replay.
+            Some(Prepared::Done(r, Digested::Missing)) => {
+                Some(errors.settle_finished_by_owner(r).await)
+            }
             Some(other) => Some(errors.run_prepared(pool, other).await),
         };
     }
@@ -1105,6 +1109,9 @@ async fn release(processors: &Arc<Processors>, pool: &DbPool, prepared: Vec<Opti
             Prepared::Ready(_) => {}
             Prepared::Skipped(r, skip) => {
                 let _ = errors.settle_skipped(r, skip).await;
+            }
+            Prepared::Done(r, Digested::Missing) => {
+                let _ = errors.settle_finished_by_owner(r).await;
             }
             other => {
                 let _ = errors.run_prepared(pool, other).await;
