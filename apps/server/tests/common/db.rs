@@ -89,7 +89,7 @@ async fn start_pg_server() -> PgServer {
     use sqlx::Connection;
 
     let container: ContainerAsync<Postgres> = Postgres::default()
-        .with_tag("16-alpine")
+        .with_tag("19-alpine")
         .with_cmd(["-c", "fsync=off", "-c", "max_connections=1000"])
         .start()
         .await

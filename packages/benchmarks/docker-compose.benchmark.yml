@@ -2,19 +2,19 @@
 # Provides an isolated, reproducible environment for performance testing
 #
 # The PostgreSQL major version is parameterized so the same environment can be
-# rebuilt against different engines (16 vs 18) with everything else held fixed.
+# rebuilt against different engines (16 vs 19) with everything else held fixed.
 #
 #   PG_VERSION=16 docker compose -f docker-compose.benchmark.yml up -d
-#   PG_VERSION=18 docker compose -f docker-compose.benchmark.yml up -d
+#   PG_VERSION=19 docker compose -f docker-compose.benchmark.yml up -d
 #
-# Each version gets its own named volume: a PG18 server cannot start on a data
+# Each version gets its own named volume: a PG19 server cannot start on a data
 # directory initialized by PG16, and reusing one volume would silently compare
 # a warm cache against a cold one.
 
 services:
   # PostgreSQL database with fixed resource limits
   postgres-bench:
-    image: postgres:${PG_VERSION:-16}-alpine
+    image: postgres:${PG_VERSION:-19}-alpine
     container_name: rustrak-postgres-bench
     environment:
       POSTGRES_USER: bench
@@ -49,7 +49,7 @@ services:
     # Mounting the old path on 18 makes the container refuse to start.
     # Callers set PG_DATA_MOUNT accordingly; run-matrix.sh does this per version.
     volumes:
-      - bench_postgres_data_${PG_VERSION:-16}:${PG_DATA_MOUNT:-/var/lib/postgresql/data}
+      - bench_postgres_data_${PG_VERSION:-19}:${PG_DATA_MOUNT:-/var/lib/postgresql}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U bench -d rustrak_bench"]
       interval: 2s
@@ -119,4 +119,6 @@ volumes:
   bench_postgres_data_16:
     driver: local
   bench_postgres_data_18:
+    driver: local
+  bench_postgres_data_19:
     driver: local

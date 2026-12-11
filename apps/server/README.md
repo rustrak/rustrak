@@ -17,7 +17,7 @@ API. `RUSTRAK_DASHBOARD=off` keeps it API-only.
 ## Requirements
 
 - Rust 1.80+
-- No database to run: SQLite is the default. PostgreSQL 16+ is optional, with
+- No database to run: SQLite is the default. PostgreSQL 19 is recommended and optional, with
   `--features postgres` (or the `:postgres` image)
 
 ## Quick Start

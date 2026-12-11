@@ -7,13 +7,13 @@
 #   docker compose -f docker-compose.postgres.yml up -d
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-rustrak}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?generate one with openssl rand -hex 16}
       POSTGRES_DB: ${POSTGRES_DB:-rustrak}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rustrak} -d ${POSTGRES_DB:-rustrak}"]
       interval: 5s
