@@ -66,15 +66,25 @@ describe('context groups', () => {
     });
     expect(contextGroups).toEqual([
       {
+        id: 'user',
         name: 'user',
         attributes: [
           { key: 'id', value: 'test-user' },
           { key: 'data.tenantInfo', value: { roles: ['viewer'] } },
         ],
       },
-      { name: 'os', attributes: [{ key: 'name', value: 'macOS' }] },
-      { name: 'app', attributes: [{ key: 'flags', value: { beta: true } }] },
       {
+        id: 'context:os',
+        name: 'os',
+        attributes: [{ key: 'name', value: 'macOS' }],
+      },
+      {
+        id: 'context:app',
+        name: 'app',
+        attributes: [{ key: 'flags', value: { beta: true } }],
+      },
+      {
+        id: 'modules',
         name: 'modules',
         attributes: [
           { key: '@sentry/react', value: '11.8.0' },
@@ -82,6 +92,15 @@ describe('context groups', () => {
         ],
       },
     ]);
+  });
+
+  // A context may be called `user` or `modules` too; it stays its own card.
+  it('keeps a context named like the user or the packages apart', () => {
+    const { contextGroups } = readEventPayload({
+      user: { id: 'u' },
+      contexts: { user: { plan: 'pro' } },
+    });
+    expect(contextGroups.map((g) => g.id)).toEqual(['user', 'context:user']);
   });
 
   it('has no groups for an event with none of them', () => {

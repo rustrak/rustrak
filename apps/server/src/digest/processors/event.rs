@@ -2198,7 +2198,8 @@ fn drop_stale_breadcrumbs(event_data: &mut serde_json::Value) {
 }
 
 /// Relay's `normalize_user`: a key `user` does not define moves into
-/// `user.data`, overriding one of the same name there.
+/// `user.data`, overriding one of the same name there. A `data` that is not
+/// an object is dropped first, as Relay's schema does (`expected an object`).
 fn move_custom_user_keys_into_data(event_data: &mut serde_json::Value) {
     const KNOWN: [&str; 8] = [
         "id",
@@ -2213,6 +2214,9 @@ fn move_custom_user_keys_into_data(event_data: &mut serde_json::Value) {
     let Some(user) = event_data.get_mut("user").and_then(|u| u.as_object_mut()) else {
         return;
     };
+    if user.get("data").is_some_and(|d| !d.is_object()) {
+        user.remove("data");
+    }
     let custom: Vec<String> = user
         .keys()
         .filter(|k| !KNOWN.contains(&k.as_str()))
@@ -2221,7 +2225,7 @@ fn move_custom_user_keys_into_data(event_data: &mut serde_json::Value) {
     if custom.is_empty() {
         return;
     }
-    if !user.get("data").is_some_and(|d| d.is_object()) {
+    if !user.contains_key("data") {
         user.insert("data".into(), serde_json::json!({}));
     }
     for key in custom {

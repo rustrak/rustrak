@@ -1,5 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, spyOn, userEvent, within } from 'storybook/test';
+import { useState } from 'react';
+import {
+  expect,
+  fireEvent,
+  fn,
+  spyOn,
+  userEvent,
+  within,
+} from 'storybook/test';
 import { StructuredData } from './structured-data';
 
 /** A tenant a user belongs to, the kind of custom data an SDK sends. */
@@ -156,5 +164,87 @@ export const Scalar: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('"just a string"')).toBeInTheDocument();
     await expect(canvas.queryByRole('tree')).not.toBeInTheDocument();
+  },
+};
+
+/** An empty object or array at the root shows its brackets. */
+export const EmptyRoot: Story = {
+  args: { value: {} },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('{}')).toBeInTheDocument();
+  },
+};
+
+/** A root key with a dot is not the path to a nested one. */
+export const UnambiguousPaths: Story = {
+  args: { value: { 'a.b': { x: 1 }, a: { b: { y: 2 } } } },
+  play: async ({ canvasElement }) => {
+    const write = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    const x = within(canvasElement).getByText('x').closest('[role=treeitem]');
+    if (!(x instanceof HTMLElement)) throw new Error('no row for x');
+    await userEvent.click(within(x).getByRole('button', { name: 'Copy path' }));
+    await expect(write).toHaveBeenLastCalledWith('["a.b"].x');
+    write.mockRestore();
+  },
+};
+
+/** Closing the parent of the focused row leaves a way back in with Tab. */
+export const ClosingKeepsATabStop: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(row(canvasElement, 'name'));
+    await expect(row(canvasElement, 'name')).toHaveFocus();
+    await userEvent.click(row(canvasElement, 'region'));
+
+    const stops = canvasElement.querySelectorAll(
+      '[role=treeitem][tabindex="0"]',
+    );
+    await expect(stops).toHaveLength(1);
+  },
+};
+
+/** The focused row copies from the keyboard: C its value, P its path. */
+export const CopyFromTheKeyboard: Story = {
+  play: async ({ canvasElement }) => {
+    const write = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    row(canvasElement, 'tenantId').focus();
+    await userEvent.keyboard('c');
+    await expect(write).toHaveBeenLastCalledWith('test-tenant');
+    await userEvent.keyboard('p');
+    await expect(write).toHaveBeenLastCalledWith('tenantId');
+    write.mockRestore();
+  },
+};
+
+/** The page can copy its own way, for a browser with no Clipboard API. */
+export const CustomCopy: Story = {
+  args: { copy: fn() },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(
+      within(row(canvasElement, 'seats')).getByRole('button', {
+        name: 'Copy value',
+      }),
+    );
+    await expect(args.copy).toHaveBeenCalledWith('12');
+  },
+};
+
+/** A new value under a focused tree still leaves a way back in with Tab. */
+export const NewValueKeepsATabStop: Story = {
+  render: function Render() {
+    const [value, setValue] = useState<Record<string, number>>({ a: 1 });
+    return (
+      <>
+        <button type="button" onClick={() => setValue({ b: 2 })}>
+          next
+        </button>
+        <StructuredData value={value} />
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText('a'));
+    await userEvent.click(canvas.getByRole('button', { name: 'next' }));
+    await expect(row(canvasElement, 'b')).toHaveAttribute('tabindex', '0');
   },
 };

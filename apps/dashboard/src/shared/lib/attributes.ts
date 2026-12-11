@@ -1,4 +1,6 @@
 export interface AttributeGroup {
+  /** Tells two groups of the same name apart; the name when absent. */
+  id?: string;
   /** What the keys start with before their first dot; '' for bare keys. */
   name: string;
   /** Each value as sent, so a nested one can be shown as a tree. */

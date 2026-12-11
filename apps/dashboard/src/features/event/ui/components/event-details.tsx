@@ -254,7 +254,14 @@ function ExtraData({ extra }: { extra: EventPayload['extra'] }) {
         <DetailRow
           key={key}
           label={key}
-          value={typeof value === 'object' ? value : String(value)}
+          // An explicit null is a value the SDK sent, not a missing field.
+          value={
+            value === null
+              ? 'null'
+              : typeof value === 'object'
+                ? value
+                : String(value)
+          }
         />
       ))}
     </Section>

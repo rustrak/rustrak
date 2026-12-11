@@ -63,7 +63,7 @@ export function AttributeCards({
     <div className="columns-1 gap-2 md:columns-2 xl:columns-3">
       {groups.map((group) => (
         <section
-          key={group.name}
+          key={group.id ?? group.name}
           aria-label={group.name || t('ownAttributes')}
           className="mb-2 break-inside-avoid overflow-hidden rounded-lg border border-border-subtle bg-panel"
         >
@@ -115,7 +115,7 @@ function Attribute({
   // An object or array opens as a tree, so it always folds.
   const nested = value !== null && typeof value === 'object';
   // Folded onto one line, a value with line breaks loses them even if it fits.
-  const [long, setLong] = useState(() => nested || text.includes('\n'));
+  const [long, setLong] = useState(() => text.includes('\n'));
   const [open, setOpen] = useState(false);
   const hover =
     'relative opacity-0 focus-visible:opacity-100 group-hover:opacity-100';
@@ -131,7 +131,7 @@ function Attribute({
       {/* `contents`, so the opened value can span both columns. */}
       <dd className="contents">
         <div className="-ml-3 flex h-8 min-w-0 items-center gap-1 pr-0.5 pl-3 text-fg group-hover:bg-surface-hover">
-          {long ? (
+          {long || nested ? (
             <button
               type="button"
               aria-expanded={open}

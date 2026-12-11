@@ -17,8 +17,11 @@ export function readEventPayload(eventData: Record<string, unknown>) {
   const tags = parsed.tags ?? {};
   const user = userEntries(parsed.user);
   const contextGroups: AttributeGroup[] = [
-    ...(user.length > 0 ? [{ name: 'user', attributes: user }] : []),
+    ...(user.length > 0
+      ? [{ id: 'user', name: 'user', attributes: user }]
+      : []),
     ...Object.entries(parsed.contexts ?? {}).map(([name, context]) => ({
+      id: `context:${name}`,
       name,
       attributes: Object.entries(context).map(([key, value]) => ({
         key,
@@ -28,6 +31,7 @@ export function readEventPayload(eventData: Record<string, unknown>) {
     ...(isNonEmpty(parsed.modules)
       ? [
           {
+            id: 'modules',
             name: 'modules',
             attributes: Object.entries(parsed.modules)
               .sort(([a], [b]) => a.localeCompare(b))

@@ -27,9 +27,9 @@ export function EventContext({ groups }: EventContextProps) {
       groups={groups.map((group) => ({
         ...group,
         name:
-          group.name === 'user'
+          group.id === 'user'
             ? t('context.user')
-            : group.name === 'modules'
+            : group.id === 'modules'
               ? t('context.packages')
               : formatContextName(group.name),
       }))}

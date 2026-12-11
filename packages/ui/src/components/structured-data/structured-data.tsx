@@ -67,6 +67,11 @@ export interface StructuredDataProps {
   'aria-label'?: string;
   /** The row buttons' names, in the reader's language. */
   labels?: Labels;
+  /**
+   * Writes text to the clipboard. The default is the Clipboard API, which a
+   * page served over plain HTTP does not have: pass the page's own helper.
+   */
+  copy?: (text: string) => unknown;
 }
 
 type Entry = { name: string; path: string; value: unknown };
@@ -86,11 +91,13 @@ function entriesOf(value: object, path: string): Entry[] {
   }
   return Object.entries(value).map(([name, item]) => ({
     name,
-    path: !path
-      ? name
-      : /^[A-Za-z_$][\w$]*$/.test(name)
+    // A key that is not an identifier is quoted at every level, so `a.b`
+    // the key and `a.b` the path never meet.
+    path: !/^[A-Za-z_$][\w$]*$/.test(name)
+      ? `${path}[${JSON.stringify(name)}]`
+      : path
         ? `${path}.${name}`
-        : `${path}[${JSON.stringify(name)}]`,
+        : name,
     value: item,
   }));
 }
@@ -101,6 +108,16 @@ function innerPaths(value: unknown, path: string): string[] {
   return entriesOf(value, path).flatMap((e) =>
     isContainer(e.value) ? [e.path, ...innerPaths(e.value, e.path)] : [],
   );
+}
+
+/** The paths of the rows on screen, in order. */
+function visiblePaths(entries: Entry[], open: Set<string>): string[] {
+  return entries.flatMap((e) => [
+    e.path,
+    ...(open.has(e.path) && isContainer(e.value)
+      ? visiblePaths(entriesOf(e.value, e.path), open)
+      : []),
+  ]);
 }
 
 /** The paths that start open: small containers near the top. */
@@ -121,6 +138,7 @@ export function StructuredData({
   className,
   'aria-label': ariaLabel,
   labels = { copyValue: 'Copy value', copyPath: 'Copy path' },
+  copy = (text) => navigator.clipboard.writeText(text),
 }: StructuredDataProps) {
   const [open, setOpen] = useState(() => new Set(defaultOpen(value)));
   // The row that holds the tree's one tab stop: the last one focused.
@@ -136,6 +154,19 @@ export function StructuredData({
   }
 
   const entries = entriesOf(value, '');
+  if (entries.length === 0) {
+    return (
+      <div className={root({ className: ['pl-0', className] })}>
+        <Preview value={value} size={0} isOpen={false} />
+      </div>
+    );
+  }
+  // The tab stop stays on a row that is on screen: a closed parent or a new
+  // value can take the last focused one away.
+  const tabStop =
+    active && visiblePaths(entries, open).includes(active)
+      ? active
+      : entries[0]?.path;
   // Closing a node closes everything in it. Opening one opens only it, or,
   // with Alt, everything in it too.
   const toggle = (entry: Entry, all: boolean) => {
@@ -161,9 +192,10 @@ export function StructuredData({
         level={1}
         open={open}
         toggle={toggle}
-        active={active ?? entries[0]?.path ?? null}
+        active={tabStop ?? null}
         setActive={setActive}
         labels={labels}
+        copy={copy}
       />
     </div>
   );
@@ -173,7 +205,8 @@ export function StructuredData({
  * The keys of an ARIA tree, over the rows on screen: down and up move, Home
  * and End jump, right opens a closed row or enters an open one, left closes
  * an open row or climbs to its parent, Enter and Space toggle. Alt carries
- * through to the toggle, so Alt+Right opens everything under a row.
+ * through to the toggle, so Alt+Right opens everything under a row. C copies
+ * the row's value and P its path, the buttons a mouse reaches on hover.
  */
 function onTreeKeyDown(event: KeyboardEvent<HTMLDivElement>) {
   const rows = [
@@ -183,6 +216,14 @@ function onTreeKeyDown(event: KeyboardEvent<HTMLDivElement>) {
   const at = rows.indexOf(current);
   if (at < 0) return;
   const expanded = current.getAttribute('aria-expanded');
+  const copies = { c: 'value', p: 'path' }[event.key];
+  if (copies && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    event.preventDefault();
+    current
+      .querySelector<HTMLElement>(`:scope > * > [data-copy="${copies}"]`)
+      ?.click();
+    return;
+  }
   const target = {
     ArrowDown: rows[at + 1],
     ArrowUp: rows[at - 1],
@@ -225,6 +266,7 @@ interface RowsProps {
   active: string | null;
   setActive: (path: string) => void;
   labels: Labels;
+  copy: (text: string) => unknown;
   /** An array's items are listed without their index. */
   inArray?: boolean;
 }
@@ -239,7 +281,8 @@ function Row({
   entry,
   ...props
 }: Omit<RowsProps, 'entries'> & { entry: Entry }) {
-  const { level, open, toggle, active, setActive, labels, inArray } = props;
+  const { level, open, toggle, active, setActive, labels, inArray, copy } =
+    props;
   const { children, line, text, key, punct, chevron, actions } = structured();
   const entries = isContainer(entry.value)
     ? entriesOf(entry.value, entry.path)
@@ -273,8 +316,18 @@ function Row({
           <Preview value={entry.value} size={entries.length} isOpen={isOpen} />
         </span>
         <span className={actions()}>
-          <CopyButton label={labels.copyPath} text={entry.path} />
-          <CopyButton label={labels.copyValue} text={copyText(entry.value)} />
+          <CopyButton
+            kind="path"
+            label={labels.copyPath}
+            text={entry.path}
+            copy={copy}
+          />
+          <CopyButton
+            kind="value"
+            label={labels.copyValue}
+            text={copyText(entry.value)}
+            copy={copy}
+          />
         </span>
       </div>
       {isOpen && (
@@ -331,23 +384,41 @@ function copyText(value: unknown) {
   return JSON.stringify(value, null, isContainer(value) ? 2 : undefined);
 }
 
-function CopyButton({ label, text }: { label: string; text: string }) {
+function CopyButton({
+  kind,
+  label,
+  text,
+  copy,
+}: {
+  kind: 'value' | 'path';
+  label: string;
+  text: string;
+  copy: (text: string) => unknown;
+}) {
   const { action } = structured();
   const [copied, setCopied] = useState(false);
+  // The check only shows once the text is on the clipboard.
+  const write = async () => {
+    try {
+      await copy(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
   return (
     <button
       type="button"
       tabIndex={-1}
+      data-copy={kind}
       aria-label={label}
       title={label}
       className={action()}
       onClick={(event) => {
         // Copying is not opening the row it sits on.
         event.stopPropagation();
-        void navigator.clipboard.writeText(text).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
+        void write();
       }}
     >
       {copied ? <SelectedIcon size="xs" /> : <CopyIcon size="xs" />}
