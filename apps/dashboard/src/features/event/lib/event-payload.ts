@@ -87,7 +87,13 @@ const KNOWN_USER_KEYS = new Set([
 function userEntries(user: Record<string, unknown> | undefined) {
   if (!user) return [];
   const { data, ...rest } = user;
-  return Object.entries({ ...rest, ...(data as object) })
+  // An event stored before the server dropped a `data` that is not an
+  // object, as Relay does, can still carry one: it has no keys to list.
+  const custom =
+    data !== null && typeof data === 'object' && !Array.isArray(data)
+      ? data
+      : {};
+  return Object.entries({ ...rest, ...custom })
     .filter(([, value]) => value != null && value !== '')
     .map(([key, value]) => ({
       key: KNOWN_USER_KEYS.has(key) ? key : `data.${key}`,

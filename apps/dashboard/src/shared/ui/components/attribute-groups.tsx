@@ -115,7 +115,9 @@ function Attribute({
   // An object or array opens as a tree, so it always folds.
   const nested = value !== null && typeof value === 'object';
   // Folded onto one line, a value with line breaks loses them even if it fits.
-  const [long, setLong] = useState(() => text.includes('\n'));
+  const multiline = text.includes('\n');
+  // Only overflow is measured; the rest follows the value the row has now.
+  const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
   const hover =
     'relative opacity-0 focus-visible:opacity-100 group-hover:opacity-100';
@@ -131,7 +133,7 @@ function Attribute({
       {/* `contents`, so the opened value can span both columns. */}
       <dd className="contents">
         <div className="-ml-3 flex h-8 min-w-0 items-center gap-1 pr-0.5 pl-3 text-fg group-hover:bg-surface-hover">
-          {long || nested ? (
+          {long || nested || multiline ? (
             <button
               type="button"
               aria-expanded={open}

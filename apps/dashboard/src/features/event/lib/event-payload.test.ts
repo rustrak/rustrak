@@ -47,6 +47,13 @@ describe('user context', () => {
     ]);
   });
 
+  // Events stored before the server dropped a `data` that is not an object,
+  // as Relay does, can still carry one.
+  it('ignores a stored user.data that is not an object', () => {
+    const { user } = readEventPayload({ user: { id: 'u', data: 'pro' } });
+    expect(user).toEqual([{ key: 'id', value: 'u' }]);
+  });
+
   it('has no user when every field is empty', () => {
     const { user, has } = readEventPayload({ user: { id: null, data: {} } });
     expect(user).toEqual([]);
