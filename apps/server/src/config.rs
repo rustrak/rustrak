@@ -61,6 +61,10 @@ pub struct Config {
     /// private addresses. Off, since whoever configures an integration picks
     /// the URL the server calls (#504).
     pub alerts_allow_private_networks: bool,
+    /// `RUSTRAK_SCRUB_IP_ADDRESSES`: no project stores the client's IP
+    /// address (Sentry's organization-wide "Prevent Storing of IP
+    /// Addresses"). Off, each project decides.
+    pub scrub_ip_addresses: bool,
     /// The global SMTP server alert and invitation emails go through.
     pub smtp: SmtpSettings,
     /// What makes repeated queries in a transaction an N+1 issue.
@@ -386,6 +390,7 @@ impl Default for Config {
             },
             metrics_enabled: false,
             alerts_allow_private_networks: false,
+            scrub_ip_addresses: false,
             smtp: SmtpSettings::default(),
             n_plus_one: NPlusOneConfig::default(),
             oidc: None,
@@ -474,6 +479,7 @@ impl Config {
                 "RUSTRAK_ALERTS_ALLOW_PRIVATE_NETWORKS",
                 false,
             )?,
+            scrub_ip_addresses: env_bool("RUSTRAK_SCRUB_IP_ADDRESSES", false)?,
             smtp: SmtpSettings::from_env()?,
             n_plus_one: NPlusOneConfig::from_env()?,
             oidc: OidcConfig::from_env()?,

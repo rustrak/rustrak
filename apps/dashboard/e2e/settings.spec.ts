@@ -61,6 +61,25 @@ test.describe('project settings', () => {
     expect(ingest.ok()).toBe(false);
   });
 
+  test('a project told not to store IP addresses keeps that choice', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const name = 'Prevent storing IP addresses';
+
+    await page.goto(`/projects/${project.id}/settings/data`);
+    const toggle = page.getByRole('switch', { name });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(
+      page.getByText('IP addresses are no longer stored'),
+    ).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('switch', { name })).toBeChecked();
+  });
+
   test('a member sees a project only once added to it', async ({
     page,
     browser,

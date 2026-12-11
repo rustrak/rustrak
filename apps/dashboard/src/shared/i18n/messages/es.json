@@ -1005,6 +1005,14 @@
       "enabled": "El reenvío a Sentry está activado",
       "disabled": "El reenvío a Sentry está desactivado. El DSN se mantiene.",
       "switchDescription": "Envía también a Sentry los eventos que recibe este proyecto, siempre que pueda seguir el ritmo, para que puedas probar Rustrak sin dejarlo. Al desactivarlo se mantiene el DSN."
+    },
+    "privacy": {
+      "title": "Privacidad",
+      "label": "No guardar direcciones IP",
+      "description": "Los eventos, transacciones, logs, spans y métricas se guardan sin la dirección desde la que llegan ni los campos de dirección IP que envía el SDK. Se aplica a lo que llegue a partir de ahora.",
+      "enabled": "Las direcciones IP ya no se guardan",
+      "disabled": "Desactivado para este proyecto",
+      "saveFailed": "No se pudo guardar el ajuste de privacidad"
     }
   },
   "alerts": {

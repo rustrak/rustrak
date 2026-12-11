@@ -1005,6 +1005,14 @@
       "enabled": "Le transfert vers Sentry est activé",
       "disabled": "Le transfert vers Sentry est désactivé. Le DSN est conservé.",
       "switchDescription": "Envoie aussi à Sentry les événements reçus par ce projet, tant qu'il suit le rythme, pour essayer Rustrak sans le quitter. Le désactiver conserve le DSN."
+    },
+    "privacy": {
+      "title": "Confidentialité",
+      "label": "Ne pas enregistrer les adresses IP",
+      "description": "Les événements, transactions, logs, spans et métriques sont enregistrés sans l'adresse d'où ils viennent ni les champs d'adresse IP envoyés par le SDK. S'applique à ce qui arrive à partir de maintenant.",
+      "enabled": "Les adresses IP ne sont plus enregistrées",
+      "disabled": "Désactivé pour ce projet",
+      "saveFailed": "Impossible d'enregistrer le réglage de confidentialité"
     }
   },
   "alerts": {

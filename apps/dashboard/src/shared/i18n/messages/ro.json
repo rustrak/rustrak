@@ -1005,6 +1005,14 @@
       "enabled": "Redirecționarea către Sentry este activă",
       "disabled": "Redirecționarea către Sentry este oprită. DSN-ul este păstrat.",
       "switchDescription": "Trimite și către Sentry evenimentele primite de acest proiect, cât timp poate ține pasul, ca să poți încerca Rustrak fără să renunți la el. Dezactivarea păstrează DSN-ul."
+    },
+    "privacy": {
+      "title": "Confidențialitate",
+      "label": "Nu stoca adresele IP",
+      "description": "Evenimentele, tranzacțiile, logurile, span-urile și metricile sunt stocate fără adresa de la care vin și fără câmpurile de adresă IP trimise de SDK. Se aplică datelor care sosesc de acum înainte.",
+      "enabled": "Adresele IP nu mai sunt stocate",
+      "disabled": "Dezactivat pentru acest proiect",
+      "saveFailed": "Setarea de confidențialitate nu a putut fi salvată"
     }
   },
   "alerts": {

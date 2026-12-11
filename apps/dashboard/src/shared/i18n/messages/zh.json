@@ -1005,6 +1005,14 @@
       "enabled": "已开启转发到 Sentry",
       "disabled": "已关闭转发到 Sentry,DSN 已保留。",
       "switchDescription": "尽可能将此项目收到的事件也发送到 Sentry,让你无需离开 Sentry 即可试用 Rustrak。关闭后保留 DSN。"
+    },
+    "privacy": {
+      "title": "隐私",
+      "label": "不存储 IP 地址",
+      "description": "事件、事务、日志、span 和指标在存储时不包含其来源地址，也不包含 SDK 发送的 IP 地址字段。仅适用于今后到达的数据。",
+      "enabled": "已不再存储 IP 地址",
+      "disabled": "已为此项目关闭",
+      "saveFailed": "无法保存隐私设置"
     }
   },
   "alerts": {

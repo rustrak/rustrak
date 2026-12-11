@@ -66,3 +66,14 @@ fn test_resolve_log_timezone_invalid_name_is_reported_for_the_utc_fallback() {
 
     assert_eq!(log_timezone(), Err("Not/AZone".to_string()));
 }
+
+/// The access log names the client unless the instance stores no address
+/// (`RUSTRAK_SCRUB_IP_ADDRESSES`).
+#[test]
+fn the_access_log_leaves_the_client_out_when_addresses_are_scrubbed() {
+    use rustrak::logging::access_log_format;
+    assert!(access_log_format(false).starts_with("%{r}a "));
+    let scrubbed = access_log_format(true);
+    assert!(!scrubbed.contains("a "), "{scrubbed}");
+    assert_eq!(scrubbed, access_log_format(false).replacen("%{r}a", "-", 1));
+}

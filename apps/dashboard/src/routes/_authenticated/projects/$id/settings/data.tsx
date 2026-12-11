@@ -9,6 +9,7 @@ import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { projectQueries } from '@/features/project/api/queries';
 import { RateLimitSettings } from '@/features/project/ui/components/general-settings-form/rate-limit-settings';
+import { PrivacySettings } from '@/features/project/ui/components/privacy-settings';
 import { ProductsSettings } from '@/features/project/ui/components/products-settings';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { PageLoading } from '@/shared/ui/components/page-loading';
@@ -59,6 +60,8 @@ function DataSettingsPage() {
         serverLimits={rateLimits.data ?? null}
         readOnly={readOnly}
       />
+
+      <PrivacySettings key={project.id} project={project} readOnly={readOnly} />
     </>
   );
 }
@@ -66,6 +69,7 @@ function DataSettingsPage() {
 function DataSettingsLoading() {
   const t = useTranslations('settings');
   const tLimits = useTranslations('projects.rateLimits');
+  const tPrivacy = useTranslations('projects.privacy');
   return (
     <PageLoading>
       <title>{`${t('data.title')} | Rustrak`}</title>
@@ -92,6 +96,16 @@ function DataSettingsLoading() {
             <Skeleton className="h-9 w-full rounded-lg" />
           </SettingRow>
         ))}
+      </SettingSection>
+      <SettingSection title={tPrivacy('title')}>
+        <SettingRow
+          title={tPrivacy('label')}
+          description={tPrivacy('description')}
+        >
+          <div className="flex justify-end">
+            <Skeleton className="h-4.5 w-8 rounded-full" />
+          </div>
+        </SettingRow>
       </SettingSection>
     </PageLoading>
   );

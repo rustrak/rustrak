@@ -1005,6 +1005,14 @@
       "enabled": "Forwarding to Sentry is on",
       "disabled": "Forwarding to Sentry is off. The DSN is kept.",
       "switchDescription": "Also send the events this project receives to Sentry, when it can keep up, so you can try Rustrak without leaving it. Turning it off keeps the DSN."
+    },
+    "privacy": {
+      "title": "Privacy",
+      "label": "Prevent storing IP addresses",
+      "description": "Events, transactions, logs, spans and metrics are stored without the address they came from or the IP address fields the SDK sends. Applies to what arrives from now on.",
+      "enabled": "IP addresses are no longer stored",
+      "disabled": "Turned off for this project",
+      "saveFailed": "Could not save the privacy setting"
     }
   },
   "alerts": {
