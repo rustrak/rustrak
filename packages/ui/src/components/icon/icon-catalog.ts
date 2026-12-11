@@ -26,6 +26,7 @@ import {
   CircleCheck,
   CircleHelp,
   CircleX,
+  ClipboardType,
   Clock,
   Columns3,
   Copy,
@@ -163,6 +164,11 @@ export const NewIcon = fromHugeicons('NewIcon', Plus);
 export const RemoveIcon = fromHugeicons('RemoveIcon', Minus);
 export const CloseIcon = fromHugeicons('CloseIcon', X);
 export const CopyIcon = fromHugeicons('CopyIcon', Copy);
+/** Copy something as Markdown, to paste into an issue or an LLM. */
+export const CopyMarkdownIcon = fromHugeicons(
+  'CopyMarkdownIcon',
+  ClipboardType,
+);
 /** Send a test: an alert channel's "try it". */
 export const TestIcon = fromHugeicons('TestIcon', Play);
 /** Take a value over by hand: a slug that stops following its name. */
@@ -293,6 +299,7 @@ export const icons = {
   remove: RemoveIcon,
   close: CloseIcon,
   copy: CopyIcon,
+  copyMarkdown: CopyMarkdownIcon,
   test: TestIcon,
   edit: EditIcon,
   export: ExportIcon,

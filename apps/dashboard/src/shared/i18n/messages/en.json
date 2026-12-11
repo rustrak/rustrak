@@ -619,6 +619,8 @@
     "detail": {
       "linkCopied": "Link copied",
       "copyLink": "Copy link",
+      "copyMarkdown": "Copy as Markdown",
+      "markdownCopied": "Copied as Markdown",
       "status": "Status",
       "firstSeen": "First seen {when}",
       "lastSeen": "Last seen {when}",
@@ -1603,6 +1605,7 @@
       "variables": "Variables"
     },
     "copy": {
+      "markdown": "Markdown",
       "plainText": "Plain Text",
       "json": "JSON"
     },
@@ -2403,6 +2406,7 @@
       "sectionDetails": "Event Details",
       "sectionRawJson": "Raw JSON",
       "sectionTags": "Tags",
+      "formatMarkdown": "Markdown",
       "formatPlainText": "Plain Text",
       "formatJson": "JSON",
       "noEventsYet": "No Events Yet",

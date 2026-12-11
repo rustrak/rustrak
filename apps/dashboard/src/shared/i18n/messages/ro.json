@@ -619,6 +619,8 @@
     "detail": {
       "linkCopied": "Link copiat",
       "copyLink": "Copiază linkul",
+      "copyMarkdown": "Copiază ca Markdown",
+      "markdownCopied": "Copiat ca Markdown",
       "status": "Stare",
       "firstSeen": "Văzut prima dată {when}",
       "lastSeen": "Văzut ultima dată {when}",
@@ -1603,6 +1605,7 @@
       "variables": "Variabile"
     },
     "copy": {
+      "markdown": "Markdown",
       "plainText": "Text simplu",
       "json": "JSON"
     },
@@ -2403,6 +2406,7 @@
       "sectionDetails": "Detalii eveniment",
       "sectionRawJson": "JSON brut",
       "sectionTags": "Tag-uri",
+      "formatMarkdown": "Markdown",
       "formatPlainText": "Text simplu",
       "formatJson": "JSON",
       "noEventsYet": "Niciun eveniment încă",

@@ -68,6 +68,14 @@ The sidebar holds what belongs to the issue rather than to one event: status, pr
 
 <InteractiveDemo src="/demos/issues-triage.openshowcase" />
 
+### Copy an event for an LLM
+
+**Copy as Markdown** (`M`), next to the bookmark and subscribe buttons, puts the event on screen on your clipboard as Markdown, to paste into a chat with a language model or a coding agent. It carries the title, release, environment and SDK, the stack trace with the source lines of your own frames, the request, tags, runtime contexts and the last 10 breadcrumbs. The trace keeps the 16 newest frames, and frames the SDK marks as not yours are listed without their source. Who the user was, such as their email or IP address, is left out.
+
+The copy ends with a link to the event and the `get_event` call for the [MCP server](/sdks/mcp), so an agent connected to Rustrak can fetch the full event.
+
+For one section only, the **Copy as** menus on **Stack Trace** and **Breadcrumbs** also offer Markdown.
+
 ## Resolve, archive, reopen
 
 | Action | Shortcut | What happens |
@@ -102,7 +110,7 @@ curl -X PUT "$RUSTRAK_URL/api/0/issues/42/" \
 
 <InteractiveDemo src="/demos/issues-archive.openshowcase" />
 
-The issue page has more shortcuts: `B` bookmarks the issue, `I` assigns it to you, `Shift+C` copies its link.
+The issue page has more shortcuts: `B` bookmarks the issue, `I` assigns it to you, `Shift+C` copies its link, `M` copies the event as Markdown.
 
 ## Resolve automatically
 

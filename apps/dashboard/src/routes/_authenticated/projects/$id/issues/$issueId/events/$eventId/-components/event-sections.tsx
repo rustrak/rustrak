@@ -1,5 +1,9 @@
 import type { AttachmentInfo, EventDetailResponse } from '@rustrak/client';
 import { type UseQueryResult, useInfiniteQuery } from '@tanstack/react-query';
+import {
+  breadcrumbsMarkdown,
+  stackTraceMarkdown,
+} from '@/features/event/lib/event-markdown';
 import type { readEventPayload } from '@/features/event/lib/event-payload';
 import { readFeedback } from '@/features/event/lib/feedback';
 import { formatStackTraceAsText } from '@/features/event/lib/format-stack-trace';
@@ -117,6 +121,10 @@ export function EventSections({
             <CopyAsDropdown
               formats={[
                 {
+                  label: t('event.formatMarkdown'),
+                  value: breadcrumbsMarkdown(breadcrumbs),
+                },
+                {
                   label: t('event.formatJson'),
                   value: JSON.stringify(breadcrumbs, null, 2),
                 },
@@ -188,6 +196,10 @@ function StackTraceSection({
         has.threads ? undefined : (
           <CopyAsDropdown
             formats={[
+              {
+                label: t('event.formatMarkdown'),
+                value: stackTraceMarkdown(exception),
+              },
               {
                 label: t('event.formatPlainText'),
                 value: formatStackTraceAsText(exception, platform),
