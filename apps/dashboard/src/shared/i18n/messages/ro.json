@@ -38,6 +38,8 @@
     "hidePassword": "Ascunde parola",
     "loading": "Se încarcă",
     "copyLabel": "Copiază {label}",
+    "copyPath": "Copiază calea",
+    "copyValue": "Copiază valoarea",
     "unfinished": "neterminat",
     "noSpans": "Niciun span",
     "noSpansHint": "Această urmă nu conține timpi de desenat.",

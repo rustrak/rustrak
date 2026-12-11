@@ -5,6 +5,7 @@ import { isNonEmpty } from '@/features/event/lib/event-payload';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { stripAnsi } from '@/shared/lib/ansi';
 import { cn } from '@/shared/lib/utils';
+import { DataTree } from '@/shared/ui/components/data-tree';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 
 interface EventDetailsProps {
@@ -13,7 +14,8 @@ interface EventDetailsProps {
 
 interface DetailRowProps {
   label: string;
-  value: string | number | boolean | null | undefined;
+  /** An object or array is shown as a tree. */
+  value: unknown;
   mono?: boolean;
   copyable?: boolean;
 }
@@ -29,6 +31,14 @@ function DetailRow({
   const { copied, copy } = useCopy(t('clipboardValueHint'));
 
   if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'object') {
+    return (
+      <div className="flex items-start gap-4 border-border-divider border-b py-2 last:border-b-0">
+        <span className="w-1/4 shrink-0 text-body text-fg-muted">{label}</span>
+        <DataTree value={value} className="min-w-0 flex-1" />
+      </div>
+    );
+  }
 
   const displayValue =
     typeof value === 'boolean'
@@ -166,15 +176,7 @@ function LogEntry({ logentry }: { logentry: EventPayload['logentry'] }) {
         label={t('details.formatted')}
         value={logentry.formatted && stripAnsi(logentry.formatted)}
       />
-      <DetailRow
-        label={t('details.params')}
-        value={
-          logentry.params == null
-            ? undefined
-            : JSON.stringify(logentry.params, null, 2)
-        }
-        mono
-      />
+      <DetailRow label={t('details.params')} value={logentry.params} />
     </Section>
   );
 }
@@ -252,12 +254,14 @@ function ExtraData({ extra }: { extra: EventPayload['extra'] }) {
         <DetailRow
           key={key}
           label={key}
+          // An explicit null is a value the SDK sent, not a missing field.
           value={
-            typeof value === 'object'
-              ? JSON.stringify(value, null, 2)
-              : String(value)
+            value === null
+              ? 'null'
+              : typeof value === 'object'
+                ? value
+                : String(value)
           }
-          mono={typeof value === 'object'}
         />
       ))}
     </Section>

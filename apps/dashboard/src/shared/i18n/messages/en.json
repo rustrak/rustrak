@@ -38,6 +38,8 @@
     "hidePassword": "Hide password",
     "loading": "Loading",
     "copyLabel": "Copy {label}",
+    "copyPath": "Copy path",
+    "copyValue": "Copy value",
     "unfinished": "unfinished",
     "noSpans": "No spans",
     "noSpansHint": "This trace carries no timing to draw.",

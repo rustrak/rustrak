@@ -38,6 +38,8 @@
     "hidePassword": "Ocultar contraseña",
     "loading": "Cargando",
     "copyLabel": "Copiar {label}",
+    "copyPath": "Copiar ruta",
+    "copyValue": "Copiar valor",
     "unfinished": "sin terminar",
     "noSpans": "Sin spans",
     "noSpansHint": "Esta traza no tiene tiempos que dibujar.",

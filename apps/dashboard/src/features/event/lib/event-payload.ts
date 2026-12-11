@@ -3,6 +3,7 @@ import {
   normalizeThreads,
   parseEventData,
 } from '@/features/event/lib/event-schema';
+import type { AttributeGroup } from '@/shared/lib/attributes';
 
 /**
  * An event's payload, parsed once, with the answer to "does this event have
@@ -14,6 +15,31 @@ export function readEventPayload(eventData: Record<string, unknown>) {
   const breadcrumbs = normalizeBreadcrumbs(parsed.breadcrumbs);
   const threads = normalizeThreads(parsed.threads);
   const tags = parsed.tags ?? {};
+  const user = userEntries(parsed.user);
+  const contextGroups: AttributeGroup[] = [
+    ...(user.length > 0
+      ? [{ id: 'user', name: 'user', attributes: user }]
+      : []),
+    ...Object.entries(parsed.contexts ?? {}).map(([name, context]) => ({
+      id: `context:${name}`,
+      name,
+      attributes: Object.entries(context).map(([key, value]) => ({
+        key,
+        value,
+      })),
+    })),
+    ...(isNonEmpty(parsed.modules)
+      ? [
+          {
+            id: 'modules',
+            name: 'modules',
+            attributes: Object.entries(parsed.modules)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, value]) => ({ key, value })),
+          },
+        ]
+      : []),
+  ];
 
   // A `threads` entry supersedes a bare `exception` view -- the same dispatch
   // Sentry's frontend uses. Crashes reported via threads carry their own
@@ -26,6 +52,8 @@ export function readEventPayload(eventData: Record<string, unknown>) {
     breadcrumbs,
     threads,
     tags,
+    user,
+    contextGroups,
     has: {
       threads: hasThreads,
       stackTrace: hasThreads || Boolean(parsed.exception?.values?.length),
@@ -36,13 +64,41 @@ export function readEventPayload(eventData: Record<string, unknown>) {
       modules: Boolean(
         parsed.modules && Object.keys(parsed.modules).length > 0,
       ),
-      user: Boolean(
-        parsed.user &&
-          (parsed.user.id || parsed.user.email || parsed.user.ip_address),
-      ),
+      user: user.length > 0,
       tags: Object.keys(tags).length > 0,
     },
   };
+}
+
+/** The keys Sentry's User card names; any other is listed as `data.<key>`. */
+const KNOWN_USER_KEYS = new Set([
+  'id',
+  'email',
+  'username',
+  'ip_address',
+  'name',
+  'geo',
+]);
+
+/**
+ * The User card's rows, as Sentry builds them: `user.data` flattened into
+ * the user, then every key it does not name listed as `data.<key>`.
+ */
+function userEntries(user: Record<string, unknown> | undefined) {
+  if (!user) return [];
+  const { data, ...rest } = user;
+  // An event stored before the server dropped a `data` that is not an
+  // object, as Relay does, can still carry one: it has no keys to list.
+  const custom =
+    data !== null && typeof data === 'object' && !Array.isArray(data)
+      ? data
+      : {};
+  return Object.entries({ ...rest, ...custom })
+    .filter(([, value]) => value != null && value !== '')
+    .map(([key, value]) => ({
+      key: KNOWN_USER_KEYS.has(key) ? key : `data.${key}`,
+      value,
+    }));
 }
 
 /**

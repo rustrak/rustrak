@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { attributeGroups } from './attributes';
 
 describe('attributeGroups', () => {
-  it('groups attributes by namespace, unwrapping typed values', () => {
+  it('groups attributes by namespace, unwrapping typed values and keeping their type', () => {
     expect(
       attributeGroups({
         'sentry.sdk.name': { value: 'sentry.javascript', type: 'string' },
@@ -16,7 +16,7 @@ describe('attributeGroups', () => {
         name: '',
         attributes: [
           { key: 'orderId', value: 'A-7' },
-          { key: 'raw', value: '[1,2]' },
+          { key: 'raw', value: [1, 2] },
         ],
       },
       {
@@ -26,7 +26,7 @@ describe('attributeGroups', () => {
           { key: 'sentry.sdk.name', value: 'sentry.javascript' },
         ],
       },
-      { name: 'user', attributes: [{ key: 'user.id', value: '42' }] },
+      { name: 'user', attributes: [{ key: 'user.id', value: 42 }] },
     ]);
   });
 

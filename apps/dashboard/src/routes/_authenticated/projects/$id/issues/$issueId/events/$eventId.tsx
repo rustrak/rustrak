@@ -219,7 +219,10 @@ function EventView() {
               jumps={jumps}
             />
 
+            {/* Keyed by the event, so another event starts with every row,
+                tree and fold closed rather than as the last one left it. */}
             <EventSections
+              key={event.id}
               projectId={projectId}
               issueId={issueId}
               attachments={attachments}

@@ -38,6 +38,8 @@
     "hidePassword": "隐藏密码",
     "loading": "加载中",
     "copyLabel": "复制{label}",
+    "copyPath": "复制路径",
+    "copyValue": "复制值",
     "unfinished": "未完成",
     "noSpans": "没有 span",
     "noSpansHint": "此追踪没有可绘制的时间数据。",

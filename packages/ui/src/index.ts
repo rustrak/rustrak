@@ -41,6 +41,8 @@ export type { SkeletonProps } from './components/skeleton/skeleton';
 export { Skeleton } from './components/skeleton/skeleton';
 export type { SpinnerProps } from './components/spinner/spinner';
 export { Spinner } from './components/spinner/spinner';
+export type { StructuredDataProps } from './components/structured-data/structured-data';
+export { StructuredData } from './components/structured-data/structured-data';
 export type { TagProps, TagTone } from './components/tag/tag';
 export { Tag } from './components/tag/tag';
 export type { TextProps, TextTone, TextVariant } from './components/text/text';
