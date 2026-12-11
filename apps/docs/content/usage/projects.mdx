@@ -31,7 +31,7 @@ Open a project's settings from **Settings** at the bottom of its sidebar.
 | **General** | Name, slug and platform, and **Remove Project** |
 | **Members** | Who can see the project, and with which role. See [Team & access](/usage/team) |
 | **SDK** | The DSN, the setup snippet and [Forward to Sentry](/getting-started/forward-to-sentry) |
-| **Data** | Which products the project keeps, and its event limits |
+| **Data** | Which products the project keeps, its event limits, and whether it stores IP addresses |
 | **Repository** | The [GitHub](/configuration/github) repository linked to the project |
 | **Alerts** | The project's [alerts](/usage/alerts) |
 
@@ -48,6 +48,12 @@ Drag the products, or use the arrows, to set the order the sidebar lists them in
 ## Event limits
 
 **Settings → Data → Event limits** caps how many events the project stores per minute and per hour. Past a limit, Rustrak answers `429` and the SDK waits before sending more. Leave a field empty to use the server's limit, set in **Settings → Instance**; a project's limit can only be lower than the server's. The page also counts the events dropped by a limit.
+
+## IP addresses
+
+By default each event keeps the IP address it was sent from, and the IP fields the SDK sends, such as `user.ip_address`. Turn on **Settings → Data → Prevent storing IP addresses** and the project stores neither, for errors, transactions, spans, logs and metrics alike. It applies to what arrives from then on: events already stored keep their address.
+
+To do this for every project at once, set [`RUSTRAK_SCRUB_IP_ADDRESSES`](/configuration/environment#privacy) on the server. A project then stores no address, whatever its own switch says.
 
 ## Remove a project
 
