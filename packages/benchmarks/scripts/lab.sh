@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
         --tmpfs) TMPFS=1; shift ;;
         --build-only) BUILD_ONLY=1; shift ;;
         --wipe)
-            docker rm -f "$PG" >/dev/null 2>&1 || true
+            docker rm -f "$PG" rustrak-bench-pg >/dev/null 2>&1 || true
             docker volume ls -q --filter name=rustrak-bench- | xargs -r docker volume rm
             docker network rm "$NET" >/dev/null 2>&1 || true
             docker image rm "$IMAGE" 2>/dev/null || true
