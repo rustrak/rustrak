@@ -25,6 +25,11 @@ describe('TEMPLATE_VARIABLES', () => {
     expect(isKnownVariable('issue.title')).toBe(true);
     expect(isKnownVariable('issue.titel')).toBe(false);
   });
+
+  it('offers the event that fired the alert', () => {
+    expect(isKnownVariable('event.id')).toBe(true);
+    expect(isKnownVariable('event.url')).toBe(true);
+  });
 });
 
 describe('TEMPLATE_PRESETS', () => {

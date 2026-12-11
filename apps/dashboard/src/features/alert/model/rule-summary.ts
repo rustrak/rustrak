@@ -14,6 +14,11 @@ export const COOLDOWN_PRESETS = [0, 5, 60, 1440] as const;
 /** The cooldown a new rule starts with: an hour, so a burst pages once. */
 export const DEFAULT_COOLDOWN = 60;
 
+/** A new rule's cooldown: every time for a rule that asks for every event. */
+export function defaultCooldown(type: AlertType): number {
+  return type === 'new_event' ? 0 : DEFAULT_COOLDOWN;
+}
+
 /** A cooldown in the largest unit that divides it; `null` for none. */
 export function cooldownUnit(
   minutes: number,

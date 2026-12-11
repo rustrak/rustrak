@@ -354,6 +354,10 @@ mod tests {
                 event_count: 5,
             },
             issue_url: "https://example.com/issues/abc-123".to_string(),
+            event: crate::models::EventInfo {
+                id: "00000000000000000000000000000000".to_string(),
+                url: "https://example.com/events/test".to_string(),
+            },
             actor: "Rustrak".to_string(),
         }
     }

@@ -1132,6 +1132,10 @@
           "last_seen": "最近出现时间"
         },
         "issue_url": "在 Rustrak 中的问题链接",
+        "event": {
+          "id": "触发此告警的事件 ID",
+          "url": "在 Rustrak 中该事件的链接"
+        },
         "project": {
           "name": "项目名称",
           "slug": "项目标识",
@@ -1311,6 +1315,10 @@
         "name": "新反馈",
         "description": "用户从你的应用发送了反馈。"
       },
+      "new_event": {
+        "name": "新事件",
+        "description": "任何事件到达，无论属于新问题还是已有问题。"
+      },
       "metric_monitor": {
         "name": "指标阈值",
         "description": "指标在时间窗口内越过阈值，创建 issue。"
@@ -1321,7 +1329,8 @@
       "when": {
         "new_issue": "当出现<strong>新问题</strong>时",
         "regression": "当<strong>已解决的问题回归</strong>时",
-        "new_feedback": "当<strong>用户发送反馈</strong>时"
+        "new_feedback": "当<strong>用户发送反馈</strong>时",
+        "new_event": "当<strong>任何事件</strong>到达时"
       },
       "inEnvironments": "，在 <strong>{envs}</strong> 中",
       "atLevel": "，级别为 <strong>{level}</strong> 或更高",
@@ -1482,6 +1491,7 @@
       "new_issue": "获知新问题",
       "regression": "获知回归",
       "new_feedback": "获知用户反馈",
+      "new_event": "接收每个事件的通知",
       "metric_monitor": "当指标越过阈值时"
     },
     "table": {

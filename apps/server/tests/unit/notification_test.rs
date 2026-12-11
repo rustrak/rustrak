@@ -266,6 +266,10 @@ fn test_payload() -> rustrak::models::AlertPayload {
             event_count: 1,
         },
         issue_url: "https://example.com/test".to_string(),
+        event: rustrak::models::EventInfo {
+            id: "00000000000000000000000000000000".to_string(),
+            url: "https://example.com/events/test".to_string(),
+        },
         actor: "test".to_string(),
     }
 }

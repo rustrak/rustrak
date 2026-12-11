@@ -600,12 +600,7 @@ async fn new_issue_alert_links_to_the_dashboard_the_processors_were_given() {
     // In cooldown the alert is recorded with its payload but never delivered,
     // so this test adds no failed delivery to the process-wide telemetry
     // counters other tests read.
-    sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-        .bind(chrono::Utc::now())
-        .bind(rule.id)
-        .execute(&db.pool)
-        .await
-        .unwrap();
+    crate::common::db::hold_in_cooldown(&db.pool, rule.id).await;
 
     let temp_dir = TempDir::new().unwrap();
     let config = create_test_config();
@@ -680,16 +675,10 @@ async fn replayed_event_fires_the_rules_that_had_not_recorded_it() {
         conditions: json!({}),
         cooldown_minutes: 60,
     };
-    let cool = |id: i32| {
-        sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-            .bind(chrono::Utc::now())
-            .bind(id)
-            .execute(&db.pool)
-    };
     let first = AlertService::create_rule(&db.pool, project, rule_in_cooldown("First"))
         .await
         .unwrap();
-    cool(first.id).await.unwrap();
+    crate::common::db::hold_in_cooldown(&db.pool, first.id).await;
 
     let temp_dir = TempDir::new().unwrap();
     let processors = crate::common::processors_with_config(
@@ -707,7 +696,7 @@ async fn replayed_event_fires_the_rules_that_had_not_recorded_it() {
     let second = AlertService::create_rule(&db.pool, project, rule_in_cooldown("Second"))
         .await
         .unwrap();
-    cool(second.id).await.unwrap();
+    crate::common::db::hold_in_cooldown(&db.pool, second.id).await;
     let event_data = serde_json::json!({
         "event_id": metadata.event_id,
         "timestamp": 1704801600.0_f64,

@@ -1132,6 +1132,10 @@
           "last_seen": "Când a apărut ultima dată"
         },
         "issue_url": "Link către problemă în Rustrak",
+        "event": {
+          "id": "Id-ul evenimentului care a declanșat alerta",
+          "url": "Link către acel eveniment în Rustrak"
+        },
         "project": {
           "name": "Numele proiectului",
           "slug": "Slugul proiectului",
@@ -1311,6 +1315,10 @@
         "name": "Feedback nou",
         "description": "Un utilizator trimite feedback din aplicație."
       },
+      "new_event": {
+        "name": "Eveniment nou",
+        "description": "Sosește orice eveniment, pentru o problemă nouă sau existentă."
+      },
       "metric_monitor": {
         "name": "Prag de metrică",
         "description": "O metrică depășește un prag într-o fereastră. Deschide un issue."
@@ -1321,7 +1329,8 @@
       "when": {
         "new_issue": "Când apare <strong>o problemă nouă</strong>",
         "regression": "Când <strong>revine o problemă rezolvată</strong>",
-        "new_feedback": "Când <strong>un utilizator trimite feedback</strong>"
+        "new_feedback": "Când <strong>un utilizator trimite feedback</strong>",
+        "new_event": "Când sosește <strong>orice eveniment</strong>"
       },
       "inEnvironments": " în <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> sau mai sus",
@@ -1482,6 +1491,7 @@
       "new_issue": "Să aflu de probleme noi",
       "regression": "Să aflu de regresii",
       "new_feedback": "Să aflu de feedback-ul utilizatorilor",
+      "new_event": "Află despre fiecare eveniment",
       "metric_monitor": "Când o metrică depășește un prag"
     },
     "table": {

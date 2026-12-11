@@ -1132,6 +1132,10 @@
           "last_seen": "Dernière occurrence"
         },
         "issue_url": "Lien vers le problème dans Rustrak",
+        "event": {
+          "id": "Identifiant de l'événement qui a déclenché l'alerte",
+          "url": "Lien vers cet événement dans Rustrak"
+        },
         "project": {
           "name": "Nom du projet",
           "slug": "Slug du projet",
@@ -1311,6 +1315,10 @@
         "name": "Nouveau retour",
         "description": "Un utilisateur envoie un retour depuis votre app."
       },
+      "new_event": {
+        "name": "Nouvel événement",
+        "description": "Un événement arrive, pour un problème nouveau ou existant."
+      },
       "metric_monitor": {
         "name": "Seuil de métrique",
         "description": "Une métrique franchit un seuil sur une fenêtre. Ouvre une issue."
@@ -1321,7 +1329,8 @@
       "when": {
         "new_issue": "Quand <strong>un nouveau problème</strong> apparaît",
         "regression": "Quand <strong>un problème résolu revient</strong>",
-        "new_feedback": "Quand <strong>un utilisateur envoie un retour</strong>"
+        "new_feedback": "Quand <strong>un utilisateur envoie un retour</strong>",
+        "new_event": "Quand <strong>un événement</strong> arrive"
       },
       "inEnvironments": " dans <strong>{envs}</strong>",
       "atLevel": ", de niveau <strong>{level}</strong> ou plus",
@@ -1482,6 +1491,7 @@
       "new_issue": "Être prévenu des nouveaux problèmes",
       "regression": "Être prévenu des régressions",
       "new_feedback": "Être prévenu des retours utilisateurs",
+      "new_event": "Être averti de chaque événement",
       "metric_monitor": "Quand une métrique franchit un seuil"
     },
     "table": {

@@ -2,6 +2,7 @@ import {
   FeedbackIcon,
   IssuesIcon,
   NotificationIcon,
+  PayloadIcon,
   UnresolveIcon,
 } from '@rustrak/ui';
 
@@ -25,6 +26,8 @@ export function AlertTypeIcon({
       return <UnresolveIcon className={className} />;
     case 'new_feedback':
       return <FeedbackIcon className={className} />;
+    case 'new_event':
+      return <PayloadIcon className={className} />;
     default:
       return <NotificationIcon className={className} />;
   }

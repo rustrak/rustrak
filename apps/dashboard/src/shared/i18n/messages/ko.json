@@ -1132,6 +1132,10 @@
           "last_seen": "마지막으로 발생한 시각"
         },
         "issue_url": "Rustrak의 이슈 링크",
+        "event": {
+          "id": "알림을 발생시킨 이벤트 ID",
+          "url": "Rustrak의 해당 이벤트 링크"
+        },
         "project": {
           "name": "프로젝트 이름",
           "slug": "프로젝트 슬러그",
@@ -1311,6 +1315,10 @@
         "name": "새 피드백",
         "description": "사용자가 앱에서 피드백을 보냈을 때."
       },
+      "new_event": {
+        "name": "새 이벤트",
+        "description": "새 이슈든 기존 이슈든 이벤트가 도착할 때."
+      },
       "metric_monitor": {
         "name": "메트릭 기준값",
         "description": "메트릭이 일정 기간 동안 기준값을 넘습니다. 이슈를 엽니다."
@@ -1321,7 +1329,8 @@
       "when": {
         "new_issue": "<strong>새 이슈</strong>가 나타나면 ",
         "regression": "<strong>해결한 이슈가 다시 발생</strong>하면 ",
-        "new_feedback": "<strong>사용자가 피드백을 보내면</strong> "
+        "new_feedback": "<strong>사용자가 피드백을 보내면</strong> ",
+        "new_event": "<strong>이벤트</strong>가 도착하면"
       },
       "inEnvironments": "<strong>{envs}</strong> 환경에서 ",
       "atLevel": "<strong>{level}</strong> 이상의 ",
@@ -1482,6 +1491,7 @@
       "new_issue": "새 이슈 알림 받기",
       "regression": "회귀 알림 받기",
       "new_feedback": "사용자 피드백 알림 받기",
+      "new_event": "모든 이벤트 알림 받기",
       "metric_monitor": "메트릭이 기준값을 넘을 때"
     },
     "table": {
