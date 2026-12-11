@@ -40,14 +40,21 @@ fn offsets(haystack: &[u8], needle: &str) -> Vec<usize> {
 
 /// A Python-SDK-shaped error event: 26 frames with context, 30 breadcrumbs,
 /// tags, user, contexts and request, padded with `extra` up to `size` bytes.
+/// The last, in-app frame is named after the group: the server groups by
+/// stack trace, so the group has to change a frame, not only the message.
 fn event_json(size: usize) -> String {
     let frames: Vec<_> = (0..26)
         .map(|i| {
+            let function = if i == 25 {
+                format!("handle_{GROUP_MARK}")
+            } else {
+                format!("handle_step_{i}")
+            };
             serde_json::json!({
                 "filename": format!("app/services/module_{i}.py"),
                 "abs_path": format!("/srv/app/app/services/module_{i}.py"),
                 "module": format!("app.services.module_{i}"),
-                "function": format!("handle_step_{i}"),
+                "function": function,
                 "lineno": 40 + i,
                 "in_app": i % 3 != 0,
                 "pre_context": ["    try:", "        value = compute(item)", "        result.append(value)"],
@@ -202,6 +209,15 @@ impl Template {
 
     pub fn len(&self) -> usize {
         self.bytes.len()
+    }
+
+    /// A hash of the template, so a seeded database built from another
+    /// workload is never reused.
+    pub fn fingerprint(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        self.bytes.hash(&mut h);
+        h.finish()
     }
 
     /// The `n`th request body: a fresh event id, a group (hot or uniform),
@@ -468,6 +484,31 @@ mod tests {
         // The same queries with other values, as an ORM inlines them.
         assert_ne!(sql[0], other["spans"][0]["description"].as_str().unwrap());
         assert!(sql[0].starts_with("SELECT * FROM table_0 WHERE ref = '"));
+    }
+
+    /// Events group by their stack trace, so each group raises from its own
+    /// in-app frame; the message alone would put every group in one issue.
+    #[test]
+    fn each_group_raises_from_its_own_in_app_frame() {
+        let template = Template::new(2_000, 0, 0, 2000);
+        let mut rng = 13;
+        for _ in 0..20 {
+            let (_, event) = parse(&template.render(&mut rng));
+            let exception = &event["exception"]["values"][0];
+            let group = exception["value"]
+                .as_str()
+                .unwrap()
+                .rsplit(' ')
+                .next()
+                .unwrap();
+            let last = exception["stacktrace"]["frames"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap();
+            assert_eq!(last["in_app"], true);
+            assert_eq!(last["function"], format!("handle_{group}"));
+        }
     }
 
     #[test]

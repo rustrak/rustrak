@@ -373,8 +373,11 @@ pub async fn start_seeded(
         .clone()
         .with_context(|| format!("mixed needs --seed {}=/dir", variant.name))?
         .join(format!(
-            "e{}-s{}-g{}",
-            args.seed_events, args.event_size, args.groups
+            "e{}-s{}-g{}-t{:016x}",
+            args.seed_events,
+            args.event_size,
+            args.groups,
+            template.fingerprint()
         ));
     let seeded = seed.join("rustrak.db");
     if !seeded.exists() {
