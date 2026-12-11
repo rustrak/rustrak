@@ -260,4 +260,10 @@ describe('review fixes', () => {
     expect(md.startsWith('````\n')).toBe(true);
     expect(md.endsWith('\n````')).toBe(true);
   });
+
+  it('fences a trace with a huge number of backtick runs', () => {
+    const value = '` '.repeat(200_000);
+    const md = stackTraceMarkdown({ values: [{ type: 'E', value }] });
+    expect(md.startsWith('```\n')).toBe(true);
+  });
 });

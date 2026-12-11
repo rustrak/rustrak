@@ -139,9 +139,10 @@ export function stackTraceMarkdown(
   if (blocks.length === 0) return '';
   const body = stripAnsi(blocks.join('\n\n'));
   // Longer than any run of backticks inside, so a message cannot close it.
-  const longest = Math.max(
+  // A reduce, not a spread: one argument per run overflows the call stack.
+  const longest = (body.match(/`+/g) ?? []).reduce(
+    (max, run) => Math.max(max, run.length),
     0,
-    ...(body.match(/`+/g) ?? []).map((r) => r.length),
   );
   const fence = '`'.repeat(Math.max(3, longest + 1));
   return `${fence}\n${body}\n${fence}`;
