@@ -102,6 +102,16 @@ export const chevronFlip = [
   'group-data-popup-open:rotate-180',
 ].join(' ');
 
+/**
+ * The chevron on a row that folds open in place, a tree node rather than a
+ * panel: it points right when closed and turns down a quarter when the
+ * `group` that owns it says `aria-expanded`. Same speed as `chevronFlip`.
+ */
+export const chevronExpand = [
+  'transition-[rotate] duration-moderate ease-standard',
+  'group-aria-expanded:rotate-90',
+].join(' ');
+
 /*
  * The 4 px a popup travels back toward whatever opened it.
  *

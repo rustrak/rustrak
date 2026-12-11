@@ -1,5 +1,6 @@
 import { Button, CopyIcon, SelectedIcon } from '@rustrak/ui';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { DataTree } from '@/shared/ui/components/data-tree';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 
 interface RawJsonProps {
@@ -25,9 +26,7 @@ export function RawJson({ data }: RawJsonProps) {
       </div>
 
       <div className="max-h-150 overflow-auto rounded-lg border border-border-subtle bg-panel p-4">
-        <pre className="whitespace-pre font-mono text-mono-sm text-fg-secondary">
-          {jsonString}
-        </pre>
+        <DataTree value={data} />
       </div>
     </div>
   );

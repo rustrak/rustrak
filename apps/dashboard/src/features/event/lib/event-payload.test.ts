@@ -53,3 +53,38 @@ describe('user context', () => {
     expect(has.user).toBe(false);
   });
 });
+
+// The Context section is one card per group, the same cards a log's
+// attributes use: the user first, every context in the order sent, then the
+// packages, sorted.
+describe('context groups', () => {
+  it('lists the user, each context and the packages as groups', () => {
+    const { contextGroups } = readEventPayload({
+      user: { id: 'test-user', data: { tenantInfo: { roles: ['viewer'] } } },
+      contexts: { os: { name: 'macOS' }, app: { flags: { beta: true } } },
+      modules: { react: '19.0.0', '@sentry/react': '11.8.0' },
+    });
+    expect(contextGroups).toEqual([
+      {
+        name: 'user',
+        attributes: [
+          { key: 'id', value: 'test-user' },
+          { key: 'data.tenantInfo', value: { roles: ['viewer'] } },
+        ],
+      },
+      { name: 'os', attributes: [{ key: 'name', value: 'macOS' }] },
+      { name: 'app', attributes: [{ key: 'flags', value: { beta: true } }] },
+      {
+        name: 'modules',
+        attributes: [
+          { key: '@sentry/react', value: '11.8.0' },
+          { key: 'react', value: '19.0.0' },
+        ],
+      },
+    ]);
+  });
+
+  it('has no groups for an event with none of them', () => {
+    expect(readEventPayload({}).contextGroups).toEqual([]);
+  });
+});

@@ -51,7 +51,7 @@ export function EventSections({
   sourceUrl?: FrameSourceUrl;
 }) {
   const t = useTranslations('projectPages');
-  const { breadcrumbs, contexts, modules, user, tags: safeTags, has } = payload;
+  const { breadcrumbs, contexts, tags: safeTags, has } = payload;
   const feedback = readFeedback(eventData);
   const attachmentHref = (attachment: AttachmentInfo) =>
     `/api/projects/${projectId}/attachments/${attachment.id}`;
@@ -134,9 +134,9 @@ export function EventSections({
         </Section>
       )}
 
-      {(has.contexts || has.modules || has.user) && (
+      {payload.contextGroups.length > 0 && (
         <Section id="context" title={t('event.sectionContext')}>
-          <EventContext contexts={contexts} modules={modules} user={user} />
+          <EventContext groups={payload.contextGroups} />
         </Section>
       )}
 

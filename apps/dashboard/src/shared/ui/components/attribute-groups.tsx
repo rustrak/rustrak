@@ -10,7 +10,12 @@ import {
 } from '@rustrak/ui';
 import { useState } from 'react';
 import { useTranslations } from '@/shared/i18n/use-translations';
-import { attributeGroups } from '@/shared/lib/attributes';
+import {
+  type AttributeGroup,
+  attributeGroups,
+  attributeText,
+} from '@/shared/lib/attributes';
+import { DataTree } from '@/shared/ui/components/data-tree';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 
 /**
@@ -37,36 +42,51 @@ export function AttributeGroups({
           {groups.reduce((n, g) => n + g.attributes.length, 0)}
         </span>
       </h3>
-      {/* Columns, not a grid: a short group lets the next one rise into its
-          place, so no group leaves a hole beside it. */}
-      <div className="columns-1 gap-2 md:columns-2 xl:columns-3">
-        {groups.map((group) => (
-          <section
-            key={group.name}
-            aria-label={group.name || t('ownAttributes')}
-            className="mb-2 break-inside-avoid overflow-hidden rounded-lg border border-border-subtle bg-panel"
-          >
-            <h4 className="flex h-8 items-center justify-between border-border-subtle border-b bg-surface px-3 font-mono text-fg-secondary text-mono-sm">
-              {group.name || t('ownAttributes')}
-              <span className="text-fg-ghost tabular-nums">
-                {group.attributes.length}
-              </span>
-            </h4>
-            <dl className="divide-y divide-border-divider">
-              {group.attributes.map((attribute) => (
-                <Attribute
-                  key={attribute.key}
-                  name={attribute.key}
-                  group={group.name}
-                  value={attribute.value}
-                  onFilter={onFilter}
-                />
-              ))}
-            </dl>
-          </section>
-        ))}
-      </div>
+      <AttributeCards groups={groups} onFilter={onFilter} />
     </section>
+  );
+}
+
+/**
+ * One card per group, in columns rather than a grid: a short group lets the
+ * next one rise into its place, so no group leaves a hole beside it.
+ */
+export function AttributeCards({
+  groups,
+  onFilter,
+}: {
+  groups: AttributeGroup[];
+  onFilter?: (key: string, value: string) => void;
+}) {
+  const t = useTranslations('common');
+  return (
+    <div className="columns-1 gap-2 md:columns-2 xl:columns-3">
+      {groups.map((group) => (
+        <section
+          key={group.name}
+          aria-label={group.name || t('ownAttributes')}
+          className="mb-2 break-inside-avoid overflow-hidden rounded-lg border border-border-subtle bg-panel"
+        >
+          <h4 className="flex h-8 items-center justify-between border-border-subtle border-b bg-surface px-3 font-mono text-fg-secondary text-mono-sm">
+            {group.name || t('ownAttributes')}
+            <span className="text-fg-ghost tabular-nums">
+              {group.attributes.length}
+            </span>
+          </h4>
+          <dl className="divide-y divide-border-divider">
+            {group.attributes.map((attribute) => (
+              <Attribute
+                key={attribute.key}
+                name={attribute.key}
+                group={group.name}
+                value={attribute.value}
+                onFilter={onFilter}
+              />
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -86,13 +106,16 @@ function Attribute({
 }: {
   name: string;
   group: string;
-  value: string;
+  value: unknown;
   onFilter?: (key: string, value: string) => void;
 }) {
   const t = useTranslations('common');
   const { copied, copy } = useCopy();
+  const text = attributeText(value);
+  // An object or array opens as a tree, so it always folds.
+  const nested = value !== null && typeof value === 'object';
   // Folded onto one line, a value with line breaks loses them even if it fits.
-  const [long, setLong] = useState(() => value.includes('\n'));
+  const [long, setLong] = useState(() => nested || text.includes('\n'));
   const [open, setOpen] = useState(false);
   const hover =
     'relative opacity-0 focus-visible:opacity-100 group-hover:opacity-100';
@@ -100,7 +123,9 @@ function Attribute({
     <div className="group relative grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 font-mono text-mono-sm">
       <dt className="flex h-8 min-w-0 items-center pl-3 text-fg-subtle group-hover:bg-surface-hover">
         <span className="truncate" title={name}>
-          {group ? name.slice(group.length + 1) : name}
+          {group && name.startsWith(`${group}.`)
+            ? name.slice(group.length + 1)
+            : name}
         </span>
       </dt>
       {/* `contents`, so the opened value can span both columns. */}
@@ -117,7 +142,7 @@ function Attribute({
                 focusRingInset,
               )}
             >
-              <span className="min-w-0 flex-1 truncate">{value}</span>
+              <span className="min-w-0 flex-1 truncate">{text}</span>
               <ChevronRightIcon
                 size="sm"
                 className={cn(
@@ -140,7 +165,7 @@ function Attribute({
               }}
               className="min-w-0 flex-1 truncate"
             >
-              {value}
+              {text}
             </span>
           )}
           {onFilter ? (
@@ -150,7 +175,7 @@ function Attribute({
                 variant="ghost"
                 icon={FilterIcon}
                 aria-label={t('filterByValue')}
-                onClick={() => onFilter(name, value)}
+                onClick={() => onFilter(name, text)}
                 className={hover}
               />
             </Tooltip>
@@ -160,13 +185,18 @@ function Attribute({
             variant="ghost"
             icon={copied ? SelectedIcon : CopyIcon}
             aria-label={t('copyLabel', { label: name })}
-            onClick={() => copy(value)}
+            onClick={() => copy(nested ? JSON.stringify(value, null, 2) : text)}
             className={hover}
           />
         </div>
-        {open ? (
+        {open && nested ? (
+          <DataTree
+            value={value}
+            className="col-span-2 max-h-96 overflow-auto border-border-divider border-t bg-surface py-2 pr-3 pl-7"
+          />
+        ) : open ? (
           <pre className="col-span-2 max-h-60 overflow-auto whitespace-pre-wrap break-words border-border-divider border-t bg-surface px-3 py-2 text-fg">
-            {value}
+            {text}
           </pre>
         ) : null}
       </dd>

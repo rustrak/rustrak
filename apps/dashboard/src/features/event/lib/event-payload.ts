@@ -3,6 +3,7 @@ import {
   normalizeThreads,
   parseEventData,
 } from '@/features/event/lib/event-schema';
+import type { AttributeGroup } from '@/shared/lib/attributes';
 
 /**
  * An event's payload, parsed once, with the answer to "does this event have
@@ -15,6 +16,26 @@ export function readEventPayload(eventData: Record<string, unknown>) {
   const threads = normalizeThreads(parsed.threads);
   const tags = parsed.tags ?? {};
   const user = userEntries(parsed.user);
+  const contextGroups: AttributeGroup[] = [
+    ...(user.length > 0 ? [{ name: 'user', attributes: user }] : []),
+    ...Object.entries(parsed.contexts ?? {}).map(([name, context]) => ({
+      name,
+      attributes: Object.entries(context).map(([key, value]) => ({
+        key,
+        value,
+      })),
+    })),
+    ...(isNonEmpty(parsed.modules)
+      ? [
+          {
+            name: 'modules',
+            attributes: Object.entries(parsed.modules)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, value]) => ({ key, value })),
+          },
+        ]
+      : []),
+  ];
 
   // A `threads` entry supersedes a bare `exception` view -- the same dispatch
   // Sentry's frontend uses. Crashes reported via threads carry their own
@@ -28,6 +49,7 @@ export function readEventPayload(eventData: Record<string, unknown>) {
     threads,
     tags,
     user,
+    contextGroups,
     has: {
       threads: hasThreads,
       stackTrace: hasThreads || Boolean(parsed.exception?.values?.length),

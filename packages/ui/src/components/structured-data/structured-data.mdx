@@ -1,0 +1,114 @@
+import { Controls, Meta, Unstyled } from '@storybook/addon-docs/blocks';
+import {
+  Cover,
+  Do,
+  DoDont,
+  DocPage,
+  Dont,
+  Guarantee,
+  Guarantees,
+  Place,
+  Rule,
+  Section,
+  Stage,
+  UsedIn,
+} from '../../docs/blocks';
+import { StructuredData } from './structured-data';
+import * as StructuredDataStories from './structured-data.stories';
+
+<Meta of={StructuredDataStories} />
+
+<Unstyled>
+<DocPage>
+
+<Cover
+  eyebrow="Components"
+  title="StructuredData"
+  lede="A JSON value an SDK sent, as a tree you can fold: a custom user field, a context, a breadcrumb's data."
+  note="One key per line, the type told by colour, and large containers closed with their size showing."
+/>
+
+<Section
+  n="01"
+  title="Small things open, large things wait"
+  intro="The root is always open. Below it, a container opens on its own while it is less than two levels deep and holds five children or fewer. Anything larger starts closed."
+>
+
+<Stage label="a tenant">
+  <StructuredData
+    value={{
+      tenantId: 'test-tenant',
+      active: true,
+      seats: 12,
+      manager: null,
+      featureIds: [],
+      permissions: Array.from({ length: 93 }, (_, i) => `perm.${i}`),
+      region: { name: 'eu-west', zones: ['a', 'b'] },
+    }}
+  />
+</Stage>
+
+<Rule>
+  A list of 93 permissions is one line until someone opens it.
+</Rule>
+
+</Section>
+
+<Section
+  n="02"
+  title="Types by colour"
+  intro="Strings are quoted and bright, numbers and booleans take the brand colour, null is the quietest ink on the page. Keys sit one step below the values they name."
+>
+
+<Stage label="every kind" stack>
+  <StructuredData value={{ string: 'eu-west', number: 12, boolean: false, empty: null }} />
+</Stage>
+
+</Section>
+
+<Section n="03" title="Guidelines">
+
+<DoDont>
+  <Do example={<StructuredData value={{ roles: ['viewer'] }} />}>
+    For data the sender shaped: user data, contexts, breadcrumb data.
+  </Do>
+  <Dont example={<StructuredData value="test-user" />}>
+    For a known field with one value. A plain label and value reads faster.
+  </Dont>
+</DoDont>
+
+</Section>
+
+<Section n="04" title="Where it is used">
+
+<UsedIn>
+  <Place at="Event, Context">A nested value in the User card or any other context, opened from its row.</Place>
+  <Place at="Event, Breadcrumbs">A breadcrumb's data.</Place>
+  <Place at="Event, Details">Extra data and a log entry's params.</Place>
+  <Place at="Event, Raw JSON">The whole event.</Place>
+  <Place at="Logs and Metrics">A nested attribute, opened from its row.</Place>
+</UsedIn>
+
+</Section>
+
+<Section n="05" title="What it guarantees">
+
+<Guarantees>
+  <Guarantee story="States">The first level is always shown. Small containers open one level below it, and a container over five children starts closed with its size beside it.</Guarantee>
+  <Guarantee story="ClickTheLine">The whole line opens a node: its key, its brackets and its size, not only the chevron.</Guarantee>
+  <Guarantee story="AltClickOpensTheSubtree">Alt-click, or Alt+Right, opens everything under a node. Closing a node closes everything in it.</Guarantee>
+  <Guarantee story="Keyboard">It is one tab stop. Down and Up move, Home and End jump, Right opens or enters, Left closes or climbs, Enter and Space toggle.</Guarantee>
+  <Guarantee story="Copy">Every row copies its value, and its path from the root, such as `region.zones[0]`. Copying never toggles the row.</Guarantee>
+  <Guarantee story="Scalar">A scalar renders as itself, with no tree and no buttons.</Guarantee>
+</Guarantees>
+
+</Section>
+
+<Section n="06" title="Props">
+
+<Controls />
+
+</Section>
+
+</DocPage>
+</Unstyled>

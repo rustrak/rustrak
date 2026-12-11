@@ -38,6 +38,8 @@
     "hidePassword": "パスワードを非表示",
     "loading": "読み込み中",
     "copyLabel": "{label} をコピー",
+    "copyPath": "パスをコピー",
+    "copyValue": "値をコピー",
     "unfinished": "未完了",
     "noSpans": "スパンなし",
     "noSpansHint": "このトレースには描画できるタイミング情報がありません。",

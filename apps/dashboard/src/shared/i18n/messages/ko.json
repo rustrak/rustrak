@@ -38,6 +38,8 @@
     "hidePassword": "비밀번호 숨기기",
     "loading": "불러오는 중",
     "copyLabel": "{label} 복사",
+    "copyPath": "경로 복사",
+    "copyValue": "값 복사",
     "unfinished": "미완료",
     "noSpans": "스팬 없음",
     "noSpansHint": "이 트레이스에는 그릴 타이밍 정보가 없습니다.",

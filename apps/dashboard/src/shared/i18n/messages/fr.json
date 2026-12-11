@@ -38,6 +38,8 @@
     "hidePassword": "Masquer le mot de passe",
     "loading": "Chargement",
     "copyLabel": "Copier {label}",
+    "copyPath": "Copier le chemin",
+    "copyValue": "Copier la valeur",
     "unfinished": "inachevé",
     "noSpans": "Aucun span",
     "noSpansHint": "Cette trace ne contient aucun temps à afficher.",

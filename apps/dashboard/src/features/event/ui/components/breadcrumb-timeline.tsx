@@ -14,6 +14,7 @@ import { levelText } from '@/shared/config/levels';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { cn } from '@/shared/lib/utils';
 import { AnsiText } from '@/shared/ui/components/ansi-text';
+import { DataTree } from '@/shared/ui/components/data-tree';
 
 /** Pick a timeline icon from the crumb category/type. */
 function crumbIcon(crumb: {
@@ -89,9 +90,10 @@ export function BreadcrumbTimeline({
                 <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2 hover:bg-surface-hover [&::-webkit-details-marker]:hidden">
                   {line}
                 </summary>
-                <pre className="overflow-x-auto border-border-divider border-t bg-panel px-3 py-2 font-mono text-mono-sm text-fg-subtle">
-                  {JSON.stringify(crumb.data, null, 2)}
-                </pre>
+                <DataTree
+                  value={crumb.data}
+                  className="overflow-x-auto border-border-divider border-t bg-panel py-2 pr-3 pl-7"
+                />
               </details>
             ) : (
               <div className="flex items-center gap-3 px-3 py-2">{line}</div>
