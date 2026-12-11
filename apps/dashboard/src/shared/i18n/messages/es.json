@@ -1309,6 +1309,10 @@
         "name": "Feedback nuevo",
         "description": "Un usuario envía feedback desde tu app."
       },
+      "new_event": {
+        "name": "Nuevo evento",
+        "description": "Llega cualquier evento de error, de un issue nuevo o de uno existente."
+      },
       "metric_monitor": {
         "name": "Umbral de métrica",
         "description": "Una métrica cruza un umbral en una ventana. Abre un issue."
@@ -1319,7 +1323,8 @@
       "when": {
         "new_issue": "Cuando aparece <strong>un problema nuevo</strong>",
         "regression": "Cuando <strong>vuelve un problema resuelto</strong>",
-        "new_feedback": "Cuando <strong>un usuario envía feedback</strong>"
+        "new_feedback": "Cuando <strong>un usuario envía feedback</strong>",
+        "new_event": "Cuando llega <strong>cualquier evento</strong>"
       },
       "inEnvironments": " en <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> o superior",
@@ -1480,6 +1485,7 @@
       "new_issue": "Enterarme de problemas nuevos",
       "regression": "Enterarme de regresiones",
       "new_feedback": "Enterarme del feedback de usuarios",
+      "new_event": "Enterarte de cada evento",
       "metric_monitor": "Cuando una métrica cruza un umbral"
     },
     "table": {

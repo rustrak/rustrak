@@ -2154,12 +2154,15 @@ pub const MAX_DIGEST_ATTEMPTS: u32 = 5;
 
 /// The alerts an event fires: its lifecycle's, and a new-issue rule's, since
 /// any unmuted event, a regression too, can be the one that brings the issue
-/// to the rule's `min_events`; the rule decides. A feedback fires only its
-/// own `new_feedback` rule.
+/// to the rule's `min_events`; the rule decides. Any unmuted event fires a
+/// `new_event` rule too. A feedback fires only its own `new_feedback` rule.
 fn event_alert_types(lifecycle: Option<AlertType>, muted: bool, feedback: bool) -> Vec<AlertType> {
     let mut types: Vec<AlertType> = lifecycle.into_iter().collect();
-    if !feedback && lifecycle != Some(AlertType::NewIssue) && !muted {
-        types.push(AlertType::NewIssue);
+    if !feedback && !muted {
+        if lifecycle != Some(AlertType::NewIssue) {
+            types.push(AlertType::NewIssue);
+        }
+        types.push(AlertType::NewEvent);
     }
     types
 }
@@ -2324,6 +2327,15 @@ mod tests {
     }
 
     #[test]
+    fn a_muted_issue_fires_no_new_event_rule() {
+        assert_eq!(event_alert_types(None, true, false), []);
+        assert_eq!(
+            event_alert_types(None, false, false),
+            [AlertType::NewIssue, AlertType::NewEvent]
+        );
+    }
+
+    #[test]
     fn feedback_fires_only_its_own_rule() {
         assert_eq!(
             event_alert_types(Some(AlertType::NewFeedback), false, true),
@@ -2331,7 +2343,11 @@ mod tests {
         );
         assert_eq!(
             event_alert_types(Some(AlertType::Regression), false, false),
-            [AlertType::Regression, AlertType::NewIssue]
+            [
+                AlertType::Regression,
+                AlertType::NewIssue,
+                AlertType::NewEvent
+            ]
         );
     }
 

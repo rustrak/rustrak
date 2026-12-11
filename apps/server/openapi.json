@@ -22729,7 +22729,8 @@
         "enum": [
           "new_issue",
           "regression",
-          "new_feedback"
+          "new_feedback",
+          "new_event"
         ]
       },
       "AssembleBody": {

@@ -1309,6 +1309,10 @@
         "name": "New feedback",
         "description": "A user sends feedback from your app."
       },
+      "new_event": {
+        "name": "New event",
+        "description": "Any error event arrives, for a new issue or an existing one."
+      },
       "metric_monitor": {
         "name": "Metric threshold",
         "description": "A metric crosses a threshold over a window. Opens an issue."
@@ -1319,7 +1323,8 @@
       "when": {
         "new_issue": "When <strong>a new issue</strong> appears",
         "regression": "When <strong>a resolved issue comes back</strong>",
-        "new_feedback": "When <strong>a user sends feedback</strong>"
+        "new_feedback": "When <strong>a user sends feedback</strong>",
+        "new_event": "When <strong>any event</strong> arrives"
       },
       "inEnvironments": " in <strong>{envs}</strong>",
       "atLevel": ", of level <strong>{level}</strong> or higher",
@@ -1480,6 +1485,7 @@
       "new_issue": "Hear about new issues",
       "regression": "Hear about regressions",
       "new_feedback": "Hear about user feedback",
+      "new_event": "Hear about every event",
       "metric_monitor": "When a metric crosses a threshold"
     },
     "table": {

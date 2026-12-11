@@ -507,7 +507,8 @@ type FilterKey = 'environment' | 'level' | 'issueType' | 'events';
 /** The filters a trigger can take, in the order they are offered. */
 function filtersFor(type: AlertType): FilterKey[] {
   if (type === 'new_feedback') return ['environment'];
-  if (type === 'regression') return ['environment', 'level', 'issueType'];
+  if (type === 'regression' || type === 'new_event')
+    return ['environment', 'level', 'issueType'];
   return ['environment', 'level', 'issueType', 'events'];
 }
 

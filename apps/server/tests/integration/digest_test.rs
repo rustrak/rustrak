@@ -3995,12 +3995,7 @@ async fn run_mixed_batch(ids: &[Uuid], run: MixedRun) -> Vec<String> {
     .await
     .unwrap();
     // In cooldown: recorded, never delivered.
-    sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(rule.id)
-        .execute(&db.pool)
-        .await
-        .unwrap();
+    crate::common::db::hold_in_cooldown(&db.pool, rule.id).await;
 
     let temp_dir = TempDir::new().unwrap();
     let dir = temp_dir.path();
@@ -4152,4 +4147,82 @@ enum MixedRun {
     Clean,
     AmbiguousOnce,
     AmbiguousLive,
+}
+
+/// A `new_event` rule with its channel, for the issue-agnostic trigger.
+async fn new_event_rule(pool: &rustrak::db::DbPool, project_id: i32) {
+    use rustrak::models::{
+        AlertRuleChannelInput, AlertType, CreateAlertIntegration, CreateAlertRule, ProviderType,
+    };
+    use rustrak::services::AlertService;
+    let channel = AlertService::create_channel(
+        pool,
+        &Default::default(),
+        CreateAlertIntegration {
+            name: "Every event".to_string(),
+            provider_type: ProviderType::Webhook,
+            credentials: json!({ "url": "https://example.com/webhook" }),
+            is_enabled: true,
+        },
+    )
+    .await
+    .unwrap();
+    AlertService::create_rule(
+        pool,
+        project_id,
+        CreateAlertRule {
+            name: "Every event".to_string(),
+            alert_type: AlertType::NewEvent,
+            channels: vec![AlertRuleChannelInput {
+                integration_id: channel.id,
+                routing_override: json!({}),
+            }],
+            conditions: json!({}),
+            cooldown_minutes: 0,
+        },
+    )
+    .await
+    .unwrap();
+}
+
+/// Sentry's "The event occurs": every event of the issue fires, not only
+/// the one that opened it.
+#[actix_web::test]
+async fn a_new_event_rule_fires_for_every_event_of_an_existing_issue() {
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Every Event").await;
+    new_event_rule(&db.pool, project.id).await;
+    let temp_dir = TempDir::new().unwrap();
+    let cfg = crate::common::rate_limit();
+
+    let ids: Vec<String> = (0..2)
+        .map(|_| Uuid::new_v4().to_string().replace("-", ""))
+        .collect();
+    for id in &ids {
+        ingest_error_event(&db.pool, project.id, temp_dir.path(), &cfg, id).await;
+    }
+
+    let fired: Vec<String> = sqlx::query_scalar(
+        "SELECT idempotency_key FROM alert_history WHERE alert_type = 'new_event' ORDER BY id",
+    )
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(fired.len(), 2, "one alert per event: {fired:?}");
+
+    // Each alert names its event, as Sentry's `error.created` does.
+    let payloads: Vec<serde_json::Value> = sqlx::query_scalar(
+        "SELECT payload FROM alert_history WHERE alert_type = 'new_event' ORDER BY id",
+    )
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    for (payload, id) in payloads.iter().zip(&ids) {
+        assert_eq!(payload["event"]["id"], *id);
+        let url = payload["event"]["url"].as_str().unwrap();
+        assert!(
+            url.ends_with(&format!("/projects/{}/events/sentry/{id}", project.id)),
+            "{url}"
+        );
+    }
 }

@@ -171,7 +171,8 @@ export const zAlertHistory = z.object({
 export const zAlertType = z.enum([
     'new_issue',
     'regression',
-    'new_feedback'
+    'new_feedback',
+    'new_event'
 ]);
 
 /**

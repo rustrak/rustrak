@@ -410,6 +410,10 @@ pub async fn test_channel(
             event_count: 1,
         },
         issue_url: "https://example.com/test".to_string(),
+        event: crate::models::EventInfo {
+            id: "00000000000000000000000000000000".to_string(),
+            url: "https://example.com/events/test".to_string(),
+        },
         actor: "Rustrak Test".to_string(),
     };
 

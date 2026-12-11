@@ -198,6 +198,10 @@ impl CustomWebhookNotifier {
                 event_count: 1,
             },
             issue_url: "https://rustrak.example/issues/sample".to_string(),
+            event: crate::models::EventInfo {
+                id: "00000000000000000000000000000000".to_string(),
+                url: "https://rustrak.example/events/sample".to_string(),
+            },
             actor: "Rustrak".to_string(),
         };
         let without_level = AlertPayload {
@@ -379,6 +383,10 @@ mod tests {
                 event_count: 1,
             },
             issue_url: "https://example.com/issues/abc-123".to_string(),
+            event: crate::models::EventInfo {
+                id: "00000000000000000000000000000000".to_string(),
+                url: "https://example.com/events/test".to_string(),
+            },
             actor: "Rustrak".to_string(),
         }
     }
@@ -790,6 +798,17 @@ mod tests {
         notifier
             .validate_config(&config)
             .expect("valid config must pass");
+    }
+
+    #[test]
+    fn test_validate_accepts_a_template_that_reads_the_event() {
+        let config = make_config(
+            r#"{"event": {{ event.id | tojson }}, "url": {{ event.url | tojson }}}"#,
+            Some("https://example.com/hook"),
+        );
+        CustomWebhookNotifier::new()
+            .validate_config(&config)
+            .expect("event fields are part of the context");
     }
 
     #[test]

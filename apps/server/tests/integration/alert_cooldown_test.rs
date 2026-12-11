@@ -11,6 +11,48 @@ use rustrak::services::{AlertService, IssueService, ProjectService};
 use serde_json::json;
 use uuid::Uuid;
 
+async fn create_issue(pool: &rustrak::db::DbPool, project_id: i32, value: String) -> Uuid {
+    IssueService::create(
+        pool,
+        project_id,
+        Utc::now(),
+        &DenormalizedFields {
+            calculated_type: "Error".into(),
+            calculated_value: value,
+            transaction: "/test".into(),
+            last_frame_filename: "test.rs".into(),
+            last_frame_module: "test".into(),
+            last_frame_function: "test".into(),
+            culprit: "test".into(),
+            logger: String::new(),
+            release: String::new(),
+        },
+        Some("error"),
+        Some("rust"),
+    )
+    .await
+    .unwrap()
+    .id
+}
+
+/// Puts `issue_id` in `rule_id`'s cooldown as of `at`.
+async fn seed_cooldown(
+    pool: &rustrak::db::DbPool,
+    rule_id: i32,
+    issue_id: Uuid,
+    at: DateTime<Utc>,
+) {
+    sqlx::query(
+        "INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) VALUES ($1, $2, $3)",
+    )
+    .bind(rule_id)
+    .bind(issue_id)
+    .bind(at)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
 async fn exercise_cooldown(
     minutes: i32,
     last_triggered_at: Option<DateTime<Utc>>,
@@ -55,12 +97,6 @@ async fn exercise_cooldown(
     )
     .await
     .unwrap();
-    sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-        .bind(last_triggered_at)
-        .bind(rule.id)
-        .execute(&db.pool)
-        .await
-        .unwrap();
     for index in 0..2 {
         let issue = IssueService::create(
             &db.pool,
@@ -82,6 +118,9 @@ async fn exercise_cooldown(
         )
         .await
         .unwrap();
+        if let Some(at) = last_triggered_at {
+            seed_cooldown(&db.pool, rule.id, issue.id, at).await;
+        }
         let event = Uuid::new_v4();
         // Replaying the same occurrence still owns exactly one delivery record.
         for _ in 0..2 {
@@ -142,11 +181,11 @@ async fn positive_cooldown_still_suppresses_and_deduplicates_replays() {
 }
 
 #[tokio::test]
-async fn expired_positive_cooldown_allows_one_alert_and_restarts() {
-    exercise_cooldown(60, Some(Utc::now() - Duration::minutes(61)), 1).await;
+async fn expired_positive_cooldown_allows_each_issue_its_alert() {
+    exercise_cooldown(60, Some(Utc::now() - Duration::minutes(61)), 0).await;
 }
 
-async fn reservation_fixture(minutes: i32) -> (TestDb, AlertRule) {
+async fn reservation_fixture(minutes: i32) -> (TestDb, AlertRule, Uuid) {
     let db = TestDb::new().await;
     let project = ProjectService::create(
         &db.pool,
@@ -171,25 +210,21 @@ async fn reservation_fixture(minutes: i32) -> (TestDb, AlertRule) {
     )
     .await
     .unwrap();
-    (db, rule)
+    let issue = create_issue(&db.pool, project.id, "Reserved".into()).await;
+    (db, rule, issue)
 }
 
 #[tokio::test]
 #[cfg(feature = "sqlite")]
 async fn zero_cooldown_allows_distinct_timestamps_in_the_same_sqlite_second() {
-    let (db, rule) = reservation_fixture(0).await;
+    let (db, rule, issue) = reservation_fixture(0).await;
     let now = DateTime::parse_from_rfc3339("2026-09-28T12:00:00.500Z")
         .unwrap()
         .with_timezone(&Utc);
-    sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-        .bind(now - Duration::milliseconds(200))
-        .bind(rule.id)
-        .execute(&db.pool)
-        .await
-        .unwrap();
+    seed_cooldown(&db.pool, rule.id, issue, now - Duration::milliseconds(200)).await;
     // These distinct instants always truncate to the same SQLite second.
     assert!(
-        AlertService::reserve_cooldown_at_for_test(&db.pool, &rule, now)
+        AlertService::reserve_cooldown_at_for_test(&db.pool, &rule, issue, now)
             .await
             .unwrap(),
         "zero cooldown must allow the reservation without a timestamp gap"
@@ -197,22 +232,20 @@ async fn zero_cooldown_allows_distinct_timestamps_in_the_same_sqlite_second() {
 }
 
 async fn exercise_changed_cooldown(previous: i32, current: i32, expected_reserved: bool) {
-    let (db, stale_rule) = reservation_fixture(previous).await;
+    let (db, stale_rule, issue) = reservation_fixture(previous).await;
     let now = DateTime::parse_from_rfc3339("2026-09-28T12:00:00Z")
         .unwrap()
         .with_timezone(&Utc);
     // Model an admin edit committed after trigger_alert read the rule, but
     // before its atomic reservation, without relying on task scheduling.
-    sqlx::query(
-        "UPDATE alert_rules SET cooldown_minutes = $1, last_triggered_at = $2 WHERE id = $3",
-    )
-    .bind(current)
-    .bind(now - Duration::minutes(10))
-    .bind(stale_rule.id)
-    .execute(&db.pool)
-    .await
-    .unwrap();
-    let reserved = AlertService::reserve_cooldown_at_for_test(&db.pool, &stale_rule, now)
+    sqlx::query("UPDATE alert_rules SET cooldown_minutes = $1 WHERE id = $2")
+        .bind(current)
+        .bind(stale_rule.id)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    seed_cooldown(&db.pool, stale_rule.id, issue, now - Duration::minutes(10)).await;
+    let reserved = AlertService::reserve_cooldown_at_for_test(&db.pool, &stale_rule, issue, now)
         .await
         .unwrap();
     assert_eq!(reserved, expected_reserved, "use the current cooldown row");
@@ -231,4 +264,81 @@ async fn increased_positive_cooldown_uses_current_setting() {
 #[tokio::test]
 async fn positive_changed_to_zero_cooldown_uses_current_setting() {
     exercise_changed_cooldown(60, 0, true).await;
+}
+
+/// Sentry's action interval: the cooldown is per issue, so a noisy issue
+/// silences its own repeats and never another issue's alert.
+#[tokio::test]
+async fn cooldown_is_per_issue() {
+    let db = TestDb::new().await;
+    let project = ProjectService::create(
+        &db.pool,
+        CreateProject {
+            name: format!("Per-issue cooldown {}", Uuid::new_v4()),
+            slug: None,
+            platform: None,
+        },
+    )
+    .await
+    .unwrap();
+    let channel = AlertService::create_channel(
+        &db.pool,
+        &Default::default(),
+        CreateAlertIntegration {
+            name: "Local-only test sink".into(),
+            provider_type: ProviderType::Webhook,
+            credentials: json!({"url": "http://127.0.0.1:9/unused"}),
+            is_enabled: true,
+        },
+    )
+    .await
+    .unwrap();
+    AlertService::create_rule(
+        &db.pool,
+        project.id,
+        CreateAlertRule {
+            name: "Every event".into(),
+            alert_type: AlertType::NewEvent,
+            conditions: json!({}),
+            cooldown_minutes: 60,
+            channels: vec![AlertRuleChannelInput {
+                integration_id: channel.id,
+                routing_override: json!({}),
+            }],
+        },
+    )
+    .await
+    .unwrap();
+    let a = create_issue(&db.pool, project.id, "A".into()).await;
+    let b = create_issue(&db.pool, project.id, "B".into()).await;
+    let issues = [a, a, b];
+    // A, A again, then B.
+    for id in issues {
+        let issue = IssueService::get_by_id(&db.pool, id).await.unwrap();
+        AlertService::trigger_event_alert(
+            &db.pool,
+            &project,
+            &issue,
+            AlertType::NewEvent,
+            Uuid::new_v4(),
+            Default::default(),
+            "https://dashboard.example.invalid",
+            &Default::default(),
+        )
+        .await
+        .unwrap();
+    }
+    let statuses: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT issue_id, status FROM alert_history WHERE project_id = $1 ORDER BY id",
+    )
+    .bind(project.id)
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    let skipped: Vec<bool> = statuses.iter().map(|(_, s)| s == "skipped").collect();
+    assert_eq!(
+        skipped,
+        [false, true, false],
+        "A's repeat waits out the cooldown; B does not: {statuses:?}"
+    );
 }

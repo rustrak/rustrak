@@ -176,12 +176,6 @@ async fn test_event_alert_cooldown_is_a_durable_replay_barrier() {
     )
     .await
     .expect("rule creation must succeed");
-    sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(rule.id)
-        .execute(&db.pool)
-        .await
-        .expect("cooldown setup must succeed");
 
     let issue = IssueService::create(
         &db.pool,
@@ -203,6 +197,15 @@ async fn test_event_alert_cooldown_is_a_durable_replay_barrier() {
     )
     .await
     .expect("issue creation must succeed");
+    sqlx::query(
+        "INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) VALUES ($1, $2, $3)",
+    )
+    .bind(rule.id)
+    .bind(issue.id)
+    .bind(Utc::now())
+    .execute(&db.pool)
+    .await
+    .expect("cooldown setup must succeed");
     let event_id = Uuid::new_v4();
 
     AlertService::trigger_event_alert(
@@ -228,7 +231,7 @@ async fn test_event_alert_cooldown_is_a_durable_replay_barrier() {
 
     // Replayed once the cooldown is over, the rule finds its row and stops
     // before reserving a cooldown nothing will use.
-    sqlx::query("UPDATE alert_rules SET last_triggered_at = NULL WHERE id = $1")
+    sqlx::query("DELETE FROM alert_rule_issue_cooldowns WHERE alert_rule_id = $1")
         .bind(rule.id)
         .execute(&db.pool)
         .await
@@ -252,6 +255,14 @@ async fn test_event_alert_cooldown_is_a_durable_replay_barrier() {
             .await
             .expect("rule lookup must succeed");
     assert_eq!(last, None);
+    let reserved: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM alert_rule_issue_cooldowns WHERE alert_rule_id = $1",
+    )
+    .bind(rule.id)
+    .fetch_one(&db.pool)
+    .await
+    .expect("cooldown lookup must succeed");
+    assert_eq!(reserved, 0);
 }
 
 /// Retention lowers an issue's count, so a later event can bring it back to a
@@ -293,12 +304,7 @@ async fn test_new_issue_threshold_fires_once_per_issue() {
     .await
     .expect("rule creation must succeed");
     // In cooldown, so nothing is sent; the history row is written all the same.
-    sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(rule.id)
-        .execute(&db.pool)
-        .await
-        .expect("cooldown setup must succeed");
+    crate::common::db::hold_in_cooldown(&db.pool, rule.id).await;
     let mut issue = IssueService::create(
         &db.pool,
         project_id,
@@ -1402,12 +1408,7 @@ async fn test_a_failing_rule_does_not_stop_the_next() {
         .await
         .expect("rule creation must succeed");
         // In cooldown: recorded, never delivered.
-        sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-            .bind(Utc::now())
-            .bind(rule.id)
-            .execute(&db.pool)
-            .await
-            .expect("cooldown setup must succeed");
+        crate::common::db::hold_in_cooldown(&db.pool, rule.id).await;
         rules.push(rule.id);
     }
     sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -1562,12 +1563,7 @@ async fn test_legacy_event_keys_still_block_a_replay() {
     )
     .await
     .expect("rule creation must succeed");
-    sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(rule.id)
-        .execute(&db.pool)
-        .await
-        .expect("cooldown setup must succeed");
+    crate::common::db::hold_in_cooldown(&db.pool, rule.id).await;
     let event_id = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO alert_history (alert_rule_id, project_id, alert_type, channel_type, channel_name, status, idempotency_key) VALUES ($1, $2, 'regression', 'webhook', 'legacy', 'sent', $3)",

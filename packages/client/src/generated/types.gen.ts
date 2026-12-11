@@ -256,7 +256,7 @@ export type AlertStatus = 'pending' | 'sent' | 'failed' | 'skipped';
 /**
  * Type of alert trigger
  */
-export type AlertType = 'new_issue' | 'regression' | 'new_feedback';
+export type AlertType = 'new_issue' | 'regression' | 'new_feedback' | 'new_event';
 
 export type AssembleBody = {
     checksum: string;

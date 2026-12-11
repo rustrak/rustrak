@@ -201,3 +201,44 @@ impl TestDb {
         }
     }
 }
+
+/// Holds `rule_id` in cooldown for every issue, those that exist and those
+/// a digest opens later, so its alerts are recorded and never delivered: no
+/// network, and no failed delivery in the process-wide telemetry counters.
+pub async fn hold_in_cooldown(pool: &DbPool, rule_id: i32) {
+    #[cfg(feature = "sqlite")]
+    let statements = [
+        format!(
+            "INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) \
+             SELECT {rule_id}, id, datetime('now') FROM issues"
+        ),
+        format!(
+            "CREATE TRIGGER hold_in_cooldown_{rule_id} AFTER INSERT ON issues BEGIN \
+             INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) \
+             VALUES ({rule_id}, NEW.id, datetime('now')); END"
+        ),
+    ];
+    #[cfg(feature = "postgres")]
+    let statements = [
+        format!(
+            "INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) \
+             SELECT {rule_id}, id, now() FROM issues"
+        ),
+        format!(
+            "CREATE FUNCTION hold_in_cooldown_{rule_id}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN \
+             INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) \
+             VALUES ({rule_id}, NEW.id, now()); RETURN NEW; END $$"
+        ),
+        format!(
+            "CREATE TRIGGER hold_in_cooldown_{rule_id} AFTER INSERT ON issues \
+             FOR EACH ROW EXECUTE FUNCTION hold_in_cooldown_{rule_id}()"
+        ),
+    ];
+    for statement in statements {
+        // Only an integer is interpolated.
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+}

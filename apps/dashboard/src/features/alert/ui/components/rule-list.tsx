@@ -214,7 +214,12 @@ export function AlertStarters({
   metricMonitorHref?: string;
 }) {
   const t = useTranslations('alerts');
-  const starters: AlertType[] = ['new_issue', 'regression', 'new_feedback'];
+  const starters: AlertType[] = [
+    'new_issue',
+    'regression',
+    'new_feedback',
+    'new_event',
+  ];
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
