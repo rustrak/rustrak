@@ -51,7 +51,7 @@ Drag the products, or use the arrows, to set the order the sidebar lists them in
 
 ## IP addresses
 
-By default each event keeps the IP address it was sent from, and the IP fields the SDK sends, such as `user.ip_address`. Turn on **Settings → Data → Prevent storing IP addresses** and the project stores neither, for errors, transactions, spans, logs and metrics alike. It applies to what arrives from then on: events already stored keep their address.
+By default each event keeps the IP address it was sent from, and the IP fields the SDK sends, such as `user.ip_address`. Turn on **Settings → Data → Prevent storing IP addresses** and the project stores neither, for errors, transactions, spans, logs and metrics alike. The fields removed are listed under [`RUSTRAK_SCRUB_IP_ADDRESSES`](/configuration/environment#privacy); an address anywhere else, such as in a request header or a message, is still stored. It applies to what arrives from then on: events already stored keep their address.
 
 To do this for every project at once, set [`RUSTRAK_SCRUB_IP_ADDRESSES`](/configuration/environment#privacy) on the server. A project then stores no address, whatever its own switch says.
 

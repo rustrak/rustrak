@@ -413,7 +413,7 @@ curl http://localhost:8080/metrics
 |----------|---------|-------------|
 | `RUSTRAK_SCRUB_IP_ADDRESSES` | `off` | `on` stores no client IP address, in any project |
 
-By default each event, transaction and span keeps the address it was sent from, as Sentry does. With this on, nothing that arrives afterwards keeps it: the address is not stored, and neither are the IP fields an SDK sends (`user.ip_address`, `request.env.REMOTE_ADDR`, `sdk.client_ip`, and the `client.address` and `user.ip_address` attributes of logs, spans and metrics). The access log writes `-` in place of the client. Rate limits still use the address in memory.
+By default each event, transaction and span keeps the address it was sent from, as Sentry does. With this on, nothing that arrives afterwards keeps it: the address is not stored, and neither are the IP fields an SDK sends (`user.ip_address`, `request.env.REMOTE_ADDR`, `sdk.client_ip`, and the `client.address` and `user.ip_address` attributes of logs, spans and metrics). An address anywhere else in the payload, such as a request header or a message, is still stored. The access log writes `-` in place of the client. Rate limits still use the address in memory.
 
 Each project can also turn this on for itself, under [**Settings → Data → Prevent storing IP addresses**](/usage/projects#ip-addresses). This variable applies it to every project, whatever their own setting says.
 
