@@ -1005,6 +1005,14 @@
       "enabled": "Sentry로 전달이 켜졌습니다",
       "disabled": "Sentry로 전달이 꺼졌습니다. DSN은 유지됩니다.",
       "switchDescription": "이 프로젝트가 받는 이벤트를 처리할 수 있는 만큼 Sentry에도 보내므로, Sentry를 떠나지 않고 Rustrak을 써 볼 수 있습니다. 꺼도 DSN은 유지됩니다."
+    },
+    "privacy": {
+      "title": "개인정보",
+      "label": "IP 주소 저장 안 함",
+      "description": "이벤트, 트랜잭션, 로그, 스팬, 메트릭을 보낸 주소와 SDK가 보내는 IP 주소 필드 없이 저장합니다. 지금부터 들어오는 데이터에 적용됩니다.",
+      "enabled": "이제 IP 주소를 저장하지 않습니다",
+      "disabled": "IP 주소를 다시 저장합니다",
+      "saveFailed": "개인정보 설정을 저장하지 못했습니다"
     }
   },
   "alerts": {

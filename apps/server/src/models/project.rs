@@ -248,6 +248,9 @@ pub struct Project {
     pub forward_dsn: Option<String>,
     /// Whether `forward_dsn` is sent to; off keeps the DSN.
     pub forward_enabled: bool,
+    /// Whether the client's IP address is left out of what is stored
+    /// (Sentry's `sentry:scrub_ip_address`).
+    pub scrub_ip_addresses: bool,
 }
 
 /// The longest auto-resolve age, in hours: Sentry's settings slider stops at
@@ -323,6 +326,10 @@ pub struct UpdateProject {
     pub forward_dsn: Option<Option<String>>,
     /// Turns forwarding off or back on, keeping `forward_dsn`.
     pub forward_enabled: Option<bool>,
+    /// Stops storing the client's IP address: the address an event came
+    /// from and the IP fields of its payload (Sentry's "Prevent Storing of
+    /// IP Addresses"). Applies to what arrives from then on.
+    pub scrub_ip_addresses: Option<bool>,
 }
 
 /// Keeps a missing key (`None`) apart from an explicit `null` (`Some(None)`),
@@ -389,6 +396,8 @@ pub struct ProjectResponse {
     pub forward_dsn: Option<String>,
     /// Whether `forward_dsn` is sent to. Off keeps the DSN.
     pub forward_enabled: bool,
+    /// Whether the client's IP address is left out of what is stored.
+    pub scrub_ip_addresses: bool,
 }
 
 impl Project {
@@ -427,6 +436,7 @@ impl Project {
             resolve_age: self.resolve_age,
             forward_dsn: self.forward_dsn.clone(),
             forward_enabled: self.forward_enabled,
+            scrub_ip_addresses: self.scrub_ip_addresses,
             stats: None,
         }
     }
@@ -472,6 +482,7 @@ mod tests {
             resolve_age: None,
             forward_dsn: None,
             forward_enabled: true,
+            scrub_ip_addresses: false,
         }
     }
 

@@ -1005,6 +1005,14 @@
       "enabled": "Sentry への転送を有効にしました",
       "disabled": "Sentry への転送を無効にしました。DSN は保持されます。",
       "switchDescription": "このプロジェクトが受け取るイベントを可能な限り Sentry にも送信し、Sentry を使い続けたまま Rustrak を試せます。オフにしても DSN は保持されます。"
+    },
+    "privacy": {
+      "title": "プライバシー",
+      "label": "IP アドレスを保存しない",
+      "description": "イベント、トランザクション、ログ、スパン、メトリクスを、送信元のアドレスや SDK が送る IP アドレスのフィールドなしで保存します。今後届くデータに適用されます。",
+      "enabled": "IP アドレスは保存されなくなりました",
+      "disabled": "IP アドレスを再び保存します",
+      "saveFailed": "プライバシー設定を保存できませんでした"
     }
   },
   "alerts": {

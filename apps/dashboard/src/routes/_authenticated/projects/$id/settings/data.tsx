@@ -9,6 +9,7 @@ import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { projectQueries } from '@/features/project/api/queries';
 import { RateLimitSettings } from '@/features/project/ui/components/general-settings-form/rate-limit-settings';
+import { PrivacySettings } from '@/features/project/ui/components/privacy-settings';
 import { ProductsSettings } from '@/features/project/ui/components/products-settings';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { PageLoading } from '@/shared/ui/components/page-loading';
@@ -59,6 +60,8 @@ function DataSettingsPage() {
         serverLimits={rateLimits.data ?? null}
         readOnly={readOnly}
       />
+
+      <PrivacySettings project={project} readOnly={readOnly} />
     </>
   );
 }

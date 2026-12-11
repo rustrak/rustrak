@@ -72,6 +72,7 @@ mod releases_api_test;
 mod saved_views_api_test;
 mod scheduler_test;
 mod schedules_api_test;
+mod scrub_ip_test;
 mod sentry_api_test;
 mod sessions_api_test;
 mod sidebar_api_test;
