@@ -1,5 +1,11 @@
 # @rustrak/server
 
+## 0.39.0
+
+### Minor Changes
+
+- [`dba72ea`](https://github.com/rustrak/rustrak/commit/dba72ea54addfdfe293c3358616f918ecb612e54) Thanks [@AbianS](https://github.com/AbianS)! - Exceptions are grouped by their stack trace, as Sentry does, and existing issues move to the new key with their next event. Plugins can read and act on issues and projects through `ctx.issues()`. A New event alert trigger, with alert cooldowns now counted per issue. `RUSTRAK_AUTH_TRUSTED_NETWORKS` signs requests from trusted networks in as the owner. Source maps and debug files are stored compressed with zstd and get their own retention. The User context shows custom fields, and nested event data renders as a tree.
+
 ## 0.38.2
 
 ### Patch Changes
