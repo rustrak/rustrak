@@ -364,11 +364,8 @@ async fn write_batch(
         let mut misses: Vec<&String> = events
             .iter()
             .map(|i| &batch[*i])
-            .filter(|e| {
-                e.legacy_grouping_key_hash != e.grouping_key_hash
-                    && !groups.contains_key(&(p, e.grouping_key_hash.clone()))
-            })
-            .map(|e| &e.legacy_grouping_key_hash)
+            .filter(|e| !groups.contains_key(&(p, e.grouping_key_hash.clone())))
+            .flat_map(|e| &e.legacy_grouping_key_hashes)
             .collect();
         misses.sort_unstable();
         misses.dedup();
@@ -450,28 +447,31 @@ async fn write_batch(
         let group = match groups.get(&key) {
             Some(group) => *group,
             None => {
-                let legacy_key = (p, e.legacy_grouping_key_hash.clone());
-                let claimed = if e.legacy_grouping_key_hash == e.grouping_key_hash {
-                    None
-                } else if let Some(group) = groups.get(&legacy_key) {
-                    Some(group.issue_id)
-                } else if let Some(row) = legacy.remove(&legacy_key) {
-                    let issue_id = row.grouping.issue_id;
-                    // Another key of this batch may fall back to it too.
-                    groups.insert(
-                        legacy_key,
-                        Group {
-                            grouping_id: row.grouping.id,
-                            issue_id,
-                        },
-                    );
-                    folds
-                        .entry(issue_id)
-                        .or_insert_with(|| IssueFold::from(row.issue));
-                    Some(issue_id)
-                } else {
-                    None
-                };
+                // The newest older key with an issue under it wins.
+                let mut claimed = None;
+                for hash in &e.legacy_grouping_key_hashes {
+                    let legacy_key = (p, hash.clone());
+                    if let Some(group) = groups.get(&legacy_key) {
+                        claimed = Some(group.issue_id);
+                    } else if let Some(row) = legacy.remove(&legacy_key) {
+                        let issue_id = row.grouping.issue_id;
+                        // Another key of this batch may fall back to it too.
+                        groups.insert(
+                            legacy_key,
+                            Group {
+                                grouping_id: row.grouping.id,
+                                issue_id,
+                            },
+                        );
+                        folds
+                            .entry(issue_id)
+                            .or_insert_with(|| IssueFold::from(row.issue));
+                        claimed = Some(issue_id);
+                    }
+                    if claimed.is_some() {
+                        break;
+                    }
+                }
                 let group = match claimed {
                     // Nothing under the current key: the issue predates a
                     // change to how the key is built. Claim it, and record the
