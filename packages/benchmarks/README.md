@@ -200,8 +200,8 @@ runs the full matrix, rebuilding a **fresh** environment for every single run:
 PG_VERSIONS="16 19" SCENARIOS="drain read" REPEATS=5 ./scripts/run-matrix.sh
 
 # Aggregate and compare
-cargo run --release -- matrix --baseline pg16 --candidate pg18 \
-  --markdown results/pg16-vs-pg18.md
+cargo run --release -- matrix --baseline pg16 --candidate pg19 \
+  --markdown results/pg16-vs-pg19.md
 ```
 
 Each run starts from an empty volume. This is not incidental: `drain` and `read`

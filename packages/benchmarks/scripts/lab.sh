@@ -19,7 +19,7 @@ REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 RUST=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$REPO/rust-toolchain.toml")
 IMAGE="rustrak-bench-toolchain:$RUST"
 NET=rustrak-bench-net
-PG=rustrak-bench-pg
+PG=rustrak-bench-pg19
 RESULTS="$REPO/packages/benchmarks/results/lab"
 
 SCENARIO=ingest RUNS=3 BACKEND=sqlite PROFILE=lab BASELINE=1 TMPFS=0 BUILD_ONLY=0

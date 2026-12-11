@@ -4,7 +4,7 @@
 # The PostgreSQL major version is parameterized so the same environment can be
 # rebuilt against different engines (16 vs 19) with everything else held fixed.
 #
-#   PG_VERSION=16 docker compose -f docker-compose.benchmark.yml up -d
+#   PG_VERSION=16 PG_DATA_MOUNT=/var/lib/postgresql/data docker compose -f docker-compose.benchmark.yml up -d
 #   PG_VERSION=19 docker compose -f docker-compose.benchmark.yml up -d
 #
 # Each version gets its own named volume: a PG19 server cannot start on a data
