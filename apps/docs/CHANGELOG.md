@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.10
+
+### Patch Changes
+
+- [`dba72ea`](https://github.com/rustrak/rustrak/commit/dba72ea54addfdfe293c3358616f918ecb612e54) Thanks [@AbianS](https://github.com/AbianS)! - Docs for plugin core access, the New event alert trigger, trusted networks, stack trace grouping and debug file retention.
+- Updated dependencies []:
+  - @rustrak/ui@0.39.0
+
 ## 0.19.9
 
 ### Patch Changes

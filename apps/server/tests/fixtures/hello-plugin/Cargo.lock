@@ -148,7 +148,7 @@ dependencies = [
 
 [[package]]
 name = "rustrak-plugin"
-version = "0.38.2"
+version = "0.39.0"
 dependencies = [
  "inventory",
  "rustrak-plugin-macros",
@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "rustrak-plugin-macros"
-version = "0.38.2"
+version = "0.39.0"
 dependencies = [
  "proc-macro2",
  "quote",
