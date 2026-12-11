@@ -1011,7 +1011,7 @@
       "label": "Ne pas enregistrer les adresses IP",
       "description": "Les événements, transactions, logs, spans et métriques sont enregistrés sans l'adresse d'où ils viennent ni les champs d'adresse IP envoyés par le SDK. S'applique à ce qui arrive à partir de maintenant.",
       "enabled": "Les adresses IP ne sont plus enregistrées",
-      "disabled": "Les adresses IP sont de nouveau enregistrées",
+      "disabled": "Désactivé pour ce projet",
       "saveFailed": "Impossible d'enregistrer le réglage de confidentialité"
     }
   },

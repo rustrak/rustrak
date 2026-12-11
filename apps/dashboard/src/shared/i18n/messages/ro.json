@@ -1011,7 +1011,7 @@
       "label": "Nu stoca adresele IP",
       "description": "Evenimentele, tranzacțiile, logurile, span-urile și metricile sunt stocate fără adresa de la care vin și fără câmpurile de adresă IP trimise de SDK. Se aplică datelor care sosesc de acum înainte.",
       "enabled": "Adresele IP nu mai sunt stocate",
-      "disabled": "Adresele IP sunt stocate din nou",
+      "disabled": "Dezactivat pentru acest proiect",
       "saveFailed": "Setarea de confidențialitate nu a putut fi salvată"
     }
   },

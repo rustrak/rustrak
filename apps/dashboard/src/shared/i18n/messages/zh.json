@@ -1011,7 +1011,7 @@
       "label": "不存储 IP 地址",
       "description": "事件、事务、日志、span 和指标在存储时不包含其来源地址，也不包含 SDK 发送的 IP 地址字段。仅适用于今后到达的数据。",
       "enabled": "已不再存储 IP 地址",
-      "disabled": "已重新开始存储 IP 地址",
+      "disabled": "已为此项目关闭",
       "saveFailed": "无法保存隐私设置"
     }
   },

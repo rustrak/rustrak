@@ -1011,7 +1011,7 @@
       "label": "No guardar direcciones IP",
       "description": "Los eventos, transacciones, logs, spans y métricas se guardan sin la dirección desde la que llegan ni los campos de dirección IP que envía el SDK. Se aplica a lo que llegue a partir de ahora.",
       "enabled": "Las direcciones IP ya no se guardan",
-      "disabled": "Las direcciones IP vuelven a guardarse",
+      "disabled": "Desactivado para este proyecto",
       "saveFailed": "No se pudo guardar el ajuste de privacidad"
     }
   },

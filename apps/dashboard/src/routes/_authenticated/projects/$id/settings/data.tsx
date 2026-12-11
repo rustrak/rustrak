@@ -61,7 +61,7 @@ function DataSettingsPage() {
         readOnly={readOnly}
       />
 
-      <PrivacySettings project={project} readOnly={readOnly} />
+      <PrivacySettings key={project.id} project={project} readOnly={readOnly} />
     </>
   );
 }

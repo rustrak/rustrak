@@ -14,7 +14,9 @@ const EVENT_FIELDS: [(&str, &str); 3] = [
     ("/sdk", "client_ip"),
 ];
 
-/// The attributes of a log, span or metric that hold one.
+/// The attributes of a log, span or metric that hold one, and the keys of
+/// a legacy span's `data` that do. Relay's `@ip:replace` also catches these
+/// in span data; until that runs here (#662), they are removed by name.
 const ATTRIBUTES: [&str; 2] = ["client.address", "user.ip_address"];
 
 /// `item` without the client's IP address.
@@ -27,6 +29,7 @@ pub fn item(item: EnvelopeItemKind) -> EnvelopeItemKind {
         Log(p) => Log(edit(p, container)),
         TraceMetric(p) => TraceMetric(edit(p, container)),
         SpanV2Batch(p) => SpanV2Batch(edit(p, container)),
+        Span(p) => Span(edit(p, span)),
         other => other,
     }
 }
@@ -50,6 +53,29 @@ fn event(event: &mut Value) -> bool {
             removed |= object.remove(key).is_some();
         }
     }
+    // A transaction's own span and its children.
+    removed |= without_attributes(event.pointer_mut("/contexts/trace/data"));
+    if let Some(spans) = event.get_mut("spans").and_then(Value::as_array_mut) {
+        for child in spans {
+            removed |= span(child);
+        }
+    }
+    removed
+}
+
+fn span(span: &mut Value) -> bool {
+    without_attributes(span.get_mut("data"))
+}
+
+/// `attributes` without the [`ATTRIBUTES`] keys.
+fn without_attributes(attributes: Option<&mut Value>) -> bool {
+    let Some(attributes) = attributes.and_then(Value::as_object_mut) else {
+        return false;
+    };
+    let mut removed = false;
+    for key in ATTRIBUTES {
+        removed |= attributes.remove(key).is_some();
+    }
     removed
 }
 
@@ -59,13 +85,8 @@ fn container(container: &mut Value) -> bool {
         return false;
     };
     let mut removed = false;
-    for attributes in items
-        .iter_mut()
-        .filter_map(|item| item.get_mut("attributes")?.as_object_mut())
-    {
-        for key in ATTRIBUTES {
-            removed |= attributes.remove(key).is_some();
-        }
+    for item in items {
+        removed |= without_attributes(item.get_mut("attributes"));
     }
     removed
 }

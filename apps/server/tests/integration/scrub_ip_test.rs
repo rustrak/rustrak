@@ -354,3 +354,98 @@ async fn a_scrubbing_project_stores_no_address_of_a_feedback() {
         "{data}"
     );
 }
+
+/// A span's `data` with the address in both keys, and one that is not.
+fn span_data() -> Value {
+    json!({
+        "client.address": "198.51.100.1",
+        "user.ip_address": "198.51.100.2",
+        "queue": "emails",
+    })
+}
+
+/// Every stored span of the project, as text.
+async fn stored_spans(db: &TestDb, project: &Project) -> Vec<String> {
+    let ids: Vec<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM spans WHERE project_id = $1")
+        .bind(project.id)
+        .fetch_all(&db.pool)
+        .await
+        .unwrap();
+    let mut spans = Vec::new();
+    for id in ids {
+        spans.push(
+            crate::common::stored_json(&db.pool, "spans", id)
+                .await
+                .to_string(),
+        );
+    }
+    spans
+}
+
+#[actix_web::test]
+async fn a_scrubbing_project_stores_no_address_of_a_legacy_span() {
+    let db = TestDb::new().await;
+    let (project, app) = scrubbing(&db).await;
+    let now = chrono::Utc::now().timestamp() as f64;
+    let span = json!({
+        "op": "http.server",
+        "span_id": "b0e6f15b45c36b12",
+        "trace_id": "5b8efff798038103d269b633813fc60c",
+        "start_timestamp": now - 1.0,
+        "timestamp": now,
+        "data": span_data(),
+    });
+
+    send(&app, &project, "span", &span).await;
+
+    let spans = stored_spans(&db, &project).await;
+    assert_eq!(spans.len(), 1);
+    assert!(spans[0].contains("emails"), "{}", spans[0]);
+    assert!(!spans[0].contains("198.51.100"), "{}", spans[0]);
+}
+
+#[actix_web::test]
+async fn a_scrubbing_project_stores_no_address_of_a_transactions_spans() {
+    let db = TestDb::new().await;
+    let (project, app) = scrubbing(&db).await;
+    let now = chrono::Utc::now().timestamp() as f64;
+    let transaction = json!({
+        "type": "transaction",
+        "event_id": uuid::Uuid::new_v4().simple().to_string(),
+        "transaction": "GET /checkout",
+        "start_timestamp": now - 1.0,
+        "timestamp": now,
+        "contexts": { "trace": {
+            "trace_id": "5b8efff798038103d269b633813fc60c",
+            "span_id": "b0e6f15b45c36b12",
+            "op": "http.server",
+            "data": span_data(),
+        } },
+        "spans": [{
+            "op": "db",
+            "span_id": "a0e6f15b45c36b13",
+            "parent_span_id": "b0e6f15b45c36b12",
+            "trace_id": "5b8efff798038103d269b633813fc60c",
+            "start_timestamp": now - 0.5,
+            "timestamp": now,
+            "data": span_data(),
+        }],
+    });
+
+    send(&app, &project, "transaction", &transaction).await;
+
+    let id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM transactions WHERE project_id = $1")
+        .bind(project.id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    let stored = crate::common::stored_json(&db.pool, "transactions", id)
+        .await
+        .to_string();
+    let spans = stored_spans(&db, &project).await;
+    assert!(!spans.is_empty());
+    for text in spans.iter().chain([&stored]) {
+        assert!(!text.contains("198.51.100"), "{text}");
+    }
+    assert!(spans.iter().any(|s| s.contains("emails")), "{spans:?}");
+}

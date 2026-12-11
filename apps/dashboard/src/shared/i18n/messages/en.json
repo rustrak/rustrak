@@ -1011,7 +1011,7 @@
       "label": "Prevent storing IP addresses",
       "description": "Events, transactions, logs, spans and metrics are stored without the address they came from or the IP address fields the SDK sends. Applies to what arrives from now on.",
       "enabled": "IP addresses are no longer stored",
-      "disabled": "IP addresses are stored again",
+      "disabled": "Turned off for this project",
       "saveFailed": "Could not save the privacy setting"
     }
   },
