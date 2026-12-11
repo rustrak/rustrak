@@ -69,6 +69,7 @@ function DataSettingsPage() {
 function DataSettingsLoading() {
   const t = useTranslations('settings');
   const tLimits = useTranslations('projects.rateLimits');
+  const tPrivacy = useTranslations('projects.privacy');
   return (
     <PageLoading>
       <title>{`${t('data.title')} | Rustrak`}</title>
@@ -95,6 +96,16 @@ function DataSettingsLoading() {
             <Skeleton className="h-9 w-full rounded-lg" />
           </SettingRow>
         ))}
+      </SettingSection>
+      <SettingSection title={tPrivacy('title')}>
+        <SettingRow
+          title={tPrivacy('label')}
+          description={tPrivacy('description')}
+        >
+          <div className="flex justify-end">
+            <Skeleton className="h-4.5 w-8 rounded-full" />
+          </div>
+        </SettingRow>
       </SettingSection>
     </PageLoading>
   );
