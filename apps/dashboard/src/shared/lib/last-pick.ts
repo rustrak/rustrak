@@ -36,6 +36,9 @@ export function createLastPick(
       } catch {
         // Refused: the pages keep opening on their default.
       }
+      // A clear can leave the address as it was (it showed the last pick),
+      // which `enter` never sees, so it takes effect at once.
+      if (value === '') current = '';
     },
     /** The reader moves to an address with this search. */
     enter(search: Record<string, unknown>) {
