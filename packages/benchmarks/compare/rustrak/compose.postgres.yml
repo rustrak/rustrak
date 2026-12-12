@@ -1,13 +1,13 @@
 # Rustrak on PostgreSQL, as docker-compose.postgres.yml in the repository runs it.
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: rustrak
       POSTGRES_PASSWORD: rustrak
       POSTGRES_DB: rustrak
     volumes:
-      - pg:/var/lib/postgresql/data
+      - pg:/var/lib/postgresql
     healthcheck:
       test: pg_isready -U rustrak
       interval: 2s

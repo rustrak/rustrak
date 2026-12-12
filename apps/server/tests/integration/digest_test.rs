@@ -1359,6 +1359,17 @@ async fn digest_as_pre_upgrade(
     event: serde_json::Value,
 ) -> rustrak::models::Issue {
     let key = rustrak::services::calculate_grouping_key_v1(&event);
+    create_issue_under_key(pool, ingest_dir, project_id, event, key).await
+}
+
+/// An issue that exists under `key`, as an older release created it.
+async fn create_issue_under_key(
+    pool: &rustrak::db::DbPool,
+    ingest_dir: &std::path::Path,
+    project_id: i32,
+    event: serde_json::Value,
+    key: String,
+) -> rustrak::models::Issue {
     let hash = rustrak::services::hash_grouping_key(&key);
     let denormalized = rustrak::services::get_denormalized_fields(&event);
     let issue = IssueService::create(
@@ -3657,6 +3668,57 @@ async fn a_resolved_issue_regresses_once_per_batch() {
     assert_eq!(issue.digested_event_count, 4);
 }
 
+/// Issues opened before grouping read stack traces (GH #740) keep receiving
+/// their events: the first claims the issue under the new key, and an event
+/// that only shares its frames then finds it there.
+#[actix_web::test]
+async fn events_find_the_issue_grouped_before_stack_traces_counted() {
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Stack Trace Upgrade").await;
+    let temp_dir = TempDir::new().expect("Failed to create temp dir");
+    let dir = temp_dir.path();
+    let frames = json!({ "frames": [{
+        "filename": "app/Listeners/SeoProErrorLogger.php",
+        "function": "handle", "in_app": true
+    }]});
+    let query_failed = |path: &str| {
+        json!({
+            "platform": "php",
+            "transaction": "/{slug}",
+            "exception": { "values": [
+                {
+                    "type": "PDOException",
+                    "value": "Data too long for column 'url'",
+                    "stacktrace": frames
+                },
+                {
+                    "type": "Illuminate\\Database\\QueryException",
+                    "value": format!("Data too long for column 'url' (SQL: insert values ({path}))"),
+                    "stacktrace": frames
+                }
+            ]}
+        })
+    };
+    let article = query_failed("/img/articles/article.jpg");
+    let key = rustrak::services::calculate_grouping_key_v2(&article);
+    let old = create_issue_under_key(&db.pool, dir, project.id, article.clone(), key).await;
+
+    let now = Utc::now();
+    digest(&db.pool, dir, project.id, now, article).await;
+    digest(
+        &db.pool,
+        dir,
+        project.id,
+        now,
+        query_failed("/img/products/product.jpg"),
+    )
+    .await;
+
+    let issue = only_issue(&db.pool, project.id).await;
+    assert_eq!(issue.id, old.id, "an event opened a second issue");
+    assert_eq!(issue.digested_event_count, 3);
+}
+
 /// Two events of one batch with different current keys but the same
 /// pre-upgrade key both land on the pre-upgrade issue, as they would one at
 /// a time.
@@ -3933,12 +3995,7 @@ async fn run_mixed_batch(ids: &[Uuid], run: MixedRun) -> Vec<String> {
     .await
     .unwrap();
     // In cooldown: recorded, never delivered.
-    sqlx::query("UPDATE alert_rules SET last_triggered_at = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(rule.id)
-        .execute(&db.pool)
-        .await
-        .unwrap();
+    crate::common::db::hold_in_cooldown(&db.pool, rule.id).await;
 
     let temp_dir = TempDir::new().unwrap();
     let dir = temp_dir.path();
@@ -4090,4 +4147,82 @@ enum MixedRun {
     Clean,
     AmbiguousOnce,
     AmbiguousLive,
+}
+
+/// A `new_event` rule with its channel, for the issue-agnostic trigger.
+async fn new_event_rule(pool: &rustrak::db::DbPool, project_id: i32) {
+    use rustrak::models::{
+        AlertRuleChannelInput, AlertType, CreateAlertIntegration, CreateAlertRule, ProviderType,
+    };
+    use rustrak::services::AlertService;
+    let channel = AlertService::create_channel(
+        pool,
+        &Default::default(),
+        CreateAlertIntegration {
+            name: "Every event".to_string(),
+            provider_type: ProviderType::Webhook,
+            credentials: json!({ "url": "https://example.com/webhook" }),
+            is_enabled: true,
+        },
+    )
+    .await
+    .unwrap();
+    AlertService::create_rule(
+        pool,
+        project_id,
+        CreateAlertRule {
+            name: "Every event".to_string(),
+            alert_type: AlertType::NewEvent,
+            channels: vec![AlertRuleChannelInput {
+                integration_id: channel.id,
+                routing_override: json!({}),
+            }],
+            conditions: json!({}),
+            cooldown_minutes: 0,
+        },
+    )
+    .await
+    .unwrap();
+}
+
+/// Sentry's "The event occurs": every event of the issue fires, not only
+/// the one that opened it.
+#[actix_web::test]
+async fn a_new_event_rule_fires_for_every_event_of_an_existing_issue() {
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Every Event").await;
+    new_event_rule(&db.pool, project.id).await;
+    let temp_dir = TempDir::new().unwrap();
+    let cfg = crate::common::rate_limit();
+
+    let ids: Vec<String> = (0..2)
+        .map(|_| Uuid::new_v4().to_string().replace("-", ""))
+        .collect();
+    for id in &ids {
+        ingest_error_event(&db.pool, project.id, temp_dir.path(), &cfg, id).await;
+    }
+
+    let fired: Vec<String> = sqlx::query_scalar(
+        "SELECT idempotency_key FROM alert_history WHERE alert_type = 'new_event' ORDER BY id",
+    )
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(fired.len(), 2, "one alert per event: {fired:?}");
+
+    // Each alert names its event, as Sentry's `error.created` does.
+    let payloads: Vec<serde_json::Value> = sqlx::query_scalar(
+        "SELECT payload FROM alert_history WHERE alert_type = 'new_event' ORDER BY id",
+    )
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    for (payload, id) in payloads.iter().zip(&ids) {
+        assert_eq!(payload["event"]["id"], *id);
+        let url = payload["event"]["url"].as_str().unwrap();
+        assert!(
+            url.ends_with(&format!("/projects/{}/events/sentry/{id}", project.id)),
+            "{url}"
+        );
+    }
 }

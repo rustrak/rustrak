@@ -129,6 +129,8 @@ pub enum AlertType {
     Regression,
     /// A user feedback was submitted (each feedback is its own issue).
     NewFeedback,
+    /// Any event of an issue, new or not: Sentry's "The event occurs".
+    NewEvent,
 }
 
 impl std::fmt::Display for AlertType {
@@ -137,6 +139,7 @@ impl std::fmt::Display for AlertType {
             AlertType::NewIssue => write!(f, "new_issue"),
             AlertType::Regression => write!(f, "regression"),
             AlertType::NewFeedback => write!(f, "new_feedback"),
+            AlertType::NewEvent => write!(f, "new_event"),
         }
     }
 }
@@ -596,6 +599,10 @@ pub struct AlertPayload {
     pub issue: IssueInfo,
     /// URL to view the issue in the dashboard
     pub issue_url: String,
+    /// The event that fired the alert. Empty in a retry queued before
+    /// alerts carried it.
+    #[serde(default)]
+    pub event: EventInfo,
     /// Actor that triggered the alert
     pub actor: String,
 }
@@ -606,6 +613,15 @@ pub struct ProjectInfo {
     pub id: i32,
     pub name: String,
     pub slug: String,
+}
+
+/// The event an alert fired on, like Sentry's `error.created` data.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct EventInfo {
+    /// The id its SDK reported, 32 hex digits.
+    pub id: String,
+    /// The event in the dashboard.
+    pub url: String,
 }
 
 /// Issue information for alert payload

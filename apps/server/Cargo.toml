@@ -1,6 +1,6 @@
 [package]
 name = "rustrak"
-version = "0.38.2"
+version = "0.39.0"
 edition = "2024"
 authors = ["Rustrak Team"]
 description = "Ultra-lightweight error tracking server compatible with Sentry SDKs"
@@ -8,7 +8,7 @@ license = "AGPL-3.0-only"
 
 [dependencies]
 # Web framework (HTTP/2 is disabled until Actix moves to h2 0.4.)
-actix-web = { version = "4.21.0", default-features = false, features = [
+actix-web = { version = "4.22.0", default-features = false, features = [
     "macros",
     "compress-brotli",
     "compress-gzip",
@@ -20,7 +20,7 @@ actix-rt = "2.16.0"
 
 # Static file serving for the compiled dashboard. Optional at runtime: the
 # server mounts it only when a build is actually present on disk.
-actix-files = "0.7.6"
+actix-files = "0.7.7"
 
 # Session management
 actix-session = "0.12"
@@ -34,20 +34,20 @@ argon2 = "0.6.0"
 tokio = { version = "1.54.1", features = ["full"] }
 
 # Serialization
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.156", features = ["raw_value"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 # rustrak.toml, the declarative bootstrap file (RUSTRAK_CONFIG)
 toml = { version = "1.2.3", default-features = false, features = ["std", "serde", "parse", "display"] }
 
 # Logging
-env_logger = "0.11.12"
+env_logger = "0.11.13"
 log = "0.4.35"
 
 # Environment
 dotenvy = "0.15.7"
 
 # Time
-chrono = { version = "0.4.45", features = ["serde"] }
+chrono = { version = "0.4.46", features = ["serde"] }
 chrono-tz = "0.10.4"
 # time 0.3.48 broke cookie 0.16.2 (E0119 blanket impl conflict); fixed upstream by 0.3.53 with cookie still on 0.16.
 time = "=0.3.55"
@@ -71,7 +71,7 @@ slug = "0.1.6"
 thiserror = "2.0.21"
 
 # Random number generation for tokens
-rand = "0.10.4"
+rand = "0.10.5"
 
 # Hex encoding
 hex = "0.4.3"
@@ -147,7 +147,7 @@ url = "2.5.9"
 async-trait = "0.1.92"
 
 # MCP server at /mcp (stateless Streamable HTTP, protocol 2026-07-28)
-rmcp = { version = "3.12.1", features = ["transport-streamable-http-server"] }
+rmcp = { version = "3.13.0", features = ["transport-streamable-http-server"] }
 # The tools' argument schemas, derived on the handlers' own request types.
 schemars = { version = "1.2.3", features = ["uuid1"] }
 http = "1.6.0"
@@ -179,10 +179,10 @@ mimalloc = "0.1.52"
 # OpenAPI spec generation (optional, behind `openapi` feature flag)
 utoipa = { version = "6.0.0", features = ["actix_extras", "uuid", "chrono"], optional = true }
 utoipa-scalar = { version = "0.4.0", features = ["actix-web"], optional = true }
-croner = "5.0.1"
+croner = "5.0.2"
 # Sentry's release parser, the one Relay and Sentry compare versions with.
 sentry-release-parser = { version = "1.4.0", default-features = false }
-minisign-verify = "0.3.0"
+minisign-verify = "0.3.2"
 
 [target.'cfg(unix)'.dependencies]
 # statvfs: free disk before a SQLite compaction. Already built for `zip`.
@@ -196,7 +196,7 @@ nix = { version = "0.32.0", default-features = false, features = ["fs", "process
 rustrak = { path = ".", default-features = false, features = ["test-seams"] }
 
 # Names the request type for helpers that drive an `init_service` app
-actix-http = "3.22.3"
+actix-http = "3.22.5"
 
 # Test framework & fixtures
 rstest = "0.29.1"
@@ -204,11 +204,9 @@ rstest = "0.29.1"
 # Note: reqwest available from main dependencies
 
 # Database testing with real PostgreSQL containers
-# testcontainers held at 0.27: testcontainers-modules 0.15 (latest) still requires
-# testcontainers ^0.27, and 0.28 pulls bollard 0.21 whose pinned bollard-stubs
-# conflicts with bollard 0.20's. Bump once testcontainers-modules supports 0.28.
-testcontainers = "0.27.3"
-testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+# Plain GenericImage, no testcontainers-modules: the modules crate lags behind
+# testcontainers releases and held it back a version.
+testcontainers = "0.28.0"
 # atexit: the one Postgres container a test binary shares is removed when it exits.
 libc = "0.2.191"
 
@@ -222,8 +220,8 @@ proptest = "1.12.0"
 pretty_assertions = "1.4.1"
 
 # Validates real responses against openapi.json (openapi_contract_test)
-jsonschema = "0.64.1"
-minisign = "0.10.0"
+jsonschema = "0.65.0"
+minisign = "0.11.0"
 
 # tempfile moved to [dependencies] (needed at runtime for assembly)
 

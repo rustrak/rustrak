@@ -15,7 +15,7 @@ use crate::models::alert::RuleConditions;
 use crate::models::{
     AlertHistory, AlertHistoryDay, AlertIntegration, AlertPayload, AlertRule, AlertRuleChannel,
     AlertRuleChannelInput, AlertRuleResponse, AlertType, CreateAlertIntegration, CreateAlertRule,
-    Issue, IssueInfo, Project, ProjectInfo, UpdateAlertIntegration, UpdateAlertRule,
+    EventInfo, Issue, IssueInfo, Project, ProjectInfo, UpdateAlertIntegration, UpdateAlertRule,
 };
 use crate::services::notification::create_dispatcher;
 
@@ -493,25 +493,33 @@ impl AlertService {
         )
     }
 
-    // Shared by the production transaction and deterministic database tests.
+    /// Reserves `rule`'s cooldown for `issue_id`, Sentry's action interval:
+    /// per issue, so one noisy issue never silences another's alert. `false`
+    /// while that issue is in cooldown, or when the rule is gone. Shared by
+    /// the production transaction and deterministic database tests.
     async fn reserve_cooldown(
         tx: &mut sqlx::Transaction<'_, crate::db::Db>,
         rule: &AlertRule,
+        issue_id: Uuid,
         now: chrono::DateTime<Utc>,
     ) -> AppResult<bool> {
-        // The row owns both the zero bypass and expiry: an administrator may
-        // have changed the cooldown since trigger_alert loaded the rule.
+        // The rule row owns both the zero bypass and expiry: an administrator
+        // may have changed the cooldown since trigger_alert loaded the rule.
         #[cfg(feature = "postgres")]
         let updated = sqlx::query(
             r#"
-            UPDATE alert_rules
-            SET last_triggered_at = CURRENT_TIMESTAMP
-            WHERE id = $1
-              AND (cooldown_minutes <= 0 OR last_triggered_at IS NULL
-                   OR last_triggered_at < $2::timestamptz - make_interval(mins => cooldown_minutes))
+            INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at)
+            SELECT id, $2, CURRENT_TIMESTAMP FROM alert_rules WHERE id = $1
+            ON CONFLICT (alert_rule_id, issue_id) DO UPDATE
+            SET last_triggered_at = EXCLUDED.last_triggered_at
+            WHERE (SELECT cooldown_minutes <= 0
+                          OR alert_rule_issue_cooldowns.last_triggered_at
+                             < $3::timestamptz - make_interval(mins => cooldown_minutes)
+                   FROM alert_rules WHERE id = $1)
             "#,
         )
         .bind(rule.id)
+        .bind(issue_id)
         .bind(now)
         .execute(&mut **tx)
         .await?;
@@ -519,19 +527,33 @@ impl AlertService {
         #[cfg(feature = "sqlite")]
         let updated = sqlx::query(
             r#"
-            UPDATE alert_rules
-            SET last_triggered_at = datetime('now')
-            WHERE id = $1
-              AND (cooldown_minutes <= 0 OR last_triggered_at IS NULL
-                   OR datetime(last_triggered_at) < datetime($2, '-' || cooldown_minutes || ' minutes'))
+            INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at)
+            SELECT id, $2, datetime('now') FROM alert_rules WHERE id = $1
+            ON CONFLICT (alert_rule_id, issue_id) DO UPDATE
+            SET last_triggered_at = excluded.last_triggered_at
+            WHERE (SELECT cooldown_minutes <= 0
+                          OR datetime(alert_rule_issue_cooldowns.last_triggered_at)
+                             < datetime($3, '-' || cooldown_minutes || ' minutes')
+                   FROM alert_rules WHERE id = $1)
             "#,
         )
         .bind(rule.id)
+        .bind(issue_id)
         .bind(now.naive_utc())
         .execute(&mut **tx)
         .await?;
 
-        Ok(updated.rows_affected() != 0)
+        let reserved = updated.rows_affected() != 0;
+        if reserved {
+            // What the rule list shows as its last alert.
+            sqlx::query(
+                "UPDATE alert_rules SET last_triggered_at = CURRENT_TIMESTAMP WHERE id = $1",
+            )
+            .bind(rule.id)
+            .execute(&mut **tx)
+            .await?;
+        }
+        Ok(reserved)
     }
 
     /// Runs the production reservation with a controlled clock and rule snapshot.
@@ -540,10 +562,11 @@ impl AlertService {
     pub async fn reserve_cooldown_at_for_test(
         pool: &DbPool,
         rule: &AlertRule,
+        issue_id: Uuid,
         now: chrono::DateTime<Utc>,
     ) -> AppResult<bool> {
         let mut tx = pool.begin().await?;
-        let reserved = Self::reserve_cooldown(&mut tx, rule, now).await?;
+        let reserved = Self::reserve_cooldown(&mut tx, rule, issue_id, now).await?;
         tx.commit().await?;
         Ok(reserved)
     }
@@ -598,6 +621,7 @@ impl AlertService {
                 rule,
                 dashboard_url,
                 &alert_id,
+                event_id,
                 facts,
                 smtp,
             )
@@ -621,6 +645,7 @@ impl AlertService {
         rule: AlertRule,
         dashboard_url: &str,
         alert_id: &str,
+        event_id: Uuid,
         facts: EventFacts<'_>,
         smtp: &SmtpSettings,
     ) -> AppResult<()> {
@@ -715,6 +740,14 @@ impl AlertService {
                 event_count: issue.digested_event_count,
             },
             issue_url: Self::build_issue_url(dashboard_url, project.id, issue.id),
+            event: EventInfo {
+                id: event_id.simple().to_string(),
+                url: format!(
+                    "{dashboard_url}/projects/{}/events/sentry/{}",
+                    project.id,
+                    event_id.simple()
+                ),
+            },
             actor: "Rustrak".to_string(),
         };
 
@@ -729,7 +762,8 @@ impl AlertService {
         // Zero disables suppression, including same-second SQLite timestamps or
         // a backward clock adjustment. Event idempotency still prevents replays.
         let mut tx = pool.begin().await?;
-        let cooldown_suppressed = !Self::reserve_cooldown(&mut tx, &rule, Utc::now()).await?;
+        let cooldown_suppressed =
+            !Self::reserve_cooldown(&mut tx, &rule, issue.id, Utc::now()).await?;
         if cooldown_suppressed {
             log::debug!("Alert rule {} not found or in cooldown period", rule.id);
         }
@@ -1200,6 +1234,12 @@ mod tests {
                 "last_seen": "2026-08-21T10:00:00Z", "event_count": 1},
             "issue_url": "http://localhost/issues/1", "actor": "Rustrak"
         });
+        // A retry queued before alerts named their event still sends.
+        let legacy: AlertPayload = serde_json::from_value(stored.clone()).unwrap();
+        assert_eq!(legacy.event.id, "");
+
+        let mut stored = stored;
+        stored["event"] = json!({"id": "a".repeat(32), "url": "http://localhost/events/a"});
         let payload: AlertPayload = serde_json::from_value(stored.clone()).unwrap();
         assert_eq!(serde_json::to_value(payload).unwrap(), stored);
     }

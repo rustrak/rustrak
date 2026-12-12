@@ -68,6 +68,14 @@ The sidebar holds what belongs to the issue rather than to one event: status, pr
 
 <InteractiveDemo src="/demos/issues-triage.openshowcase" />
 
+### Copy an event for an LLM
+
+**Copy as Markdown** (`M`), next to the bookmark and subscribe buttons, puts the event on screen on your clipboard as Markdown, to paste into a chat with a language model or a coding agent. It carries the title, release, environment and SDK, the stack trace with the source lines of your own frames, the request, tags, runtime contexts and the last 10 breadcrumbs. The trace keeps the 16 newest frames, and frames the SDK marks as not yours are listed without their source. Who the user was, such as their email or IP address, is left out.
+
+The copy ends with a link to the event and the `get_event` call for the [MCP server](/sdks/mcp), so an agent connected to Rustrak can fetch the full event.
+
+For one section only, the **Copy as** menus on **Stack Trace** and **Breadcrumbs** also offer Markdown.
+
 ## Resolve, archive, reopen
 
 | Action | Shortcut | What happens |
@@ -102,7 +110,7 @@ curl -X PUT "$RUSTRAK_URL/api/0/issues/42/" \
 
 <InteractiveDemo src="/demos/issues-archive.openshowcase" />
 
-The issue page has more shortcuts: `B` bookmarks the issue, `I` assigns it to you, `Shift+C` copies its link.
+The issue page has more shortcuts: `B` bookmarks the issue, `I` assigns it to you, `Shift+C` copies its link, `M` copies the event as Markdown.
 
 ## Resolve automatically
 
@@ -133,11 +141,19 @@ A new issue takes its priority from the event's level: `fatal` and `error` are *
 
 ## How grouping works
 
-Two events land in the same issue when they get the same grouping key. By default the key is the exception's type and message, for every exception in a chained error, plus the transaction name. An event without an exception uses its message instead.
+Two events land in the same issue when they get the same grouping key. Rustrak builds it the way Sentry does:
+
+- **An exception with a stack trace** is grouped by its type and its frames. The message does not take part, so a database error that quotes a different value each time is still one issue. Every exception of a chained error counts.
+- **Only the in-app frames** count when there are any. Upgrading a framework that adds or moves its own frames keeps your issues.
+- **A frame** counts by its module (or file name, without the path), its function and, for JavaScript, Node, Python, PHP and Ruby, the line of source that ran. Line numbers do not count, so editing the file above it keeps the issue. Recursion counts once, and names that change from build to build (bundle hashes, generated Java classes, anonymous functions) are left out.
+- **An exception without a stack trace** is grouped by its type and message.
+- **An event without an exception** is grouped by the stack trace it carries (the crashed thread, or the one the SDK attached), and failing that by its message.
+
+The transaction does not take part: the same error under two routes is one issue.
 
 Before comparing messages, Rustrak replaces the parts that change from one occurrence to the next (numbers, dates, hex values, UUIDs and similar) with placeholders. `Order 1234 not found` and `Order 5678 not found` are one issue. The issue title keeps the real text.
 
-The stack trace does not take part. The same error thrown from two places is one issue; two different errors from the same line are two.
+Issues created before an upgrade that changed how keys are built keep receiving their events: the next event finds its issue under the old key and moves it to the new one.
 
 ## Custom fingerprints
 

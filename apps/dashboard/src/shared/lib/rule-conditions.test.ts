@@ -21,6 +21,24 @@ describe('conditionsFromForm', () => {
     ).toEqual({});
   });
 
+  it('keeps every filter but the event count for a new-event rule', () => {
+    // Every event fires it, so "once it reaches N events" means nothing.
+    expect(
+      conditionsFromForm({
+        alert_type: 'new_event',
+        min_level: 'error',
+        environments: 'production',
+        min_events: 5,
+        issue_type: 'error',
+        issue_type_include: true,
+      }),
+    ).toEqual({
+      min_level: 'error',
+      environments: ['production'],
+      issue_type: { include: true, value: 'error' },
+    });
+  });
+
   it('sends nothing for filters left at their defaults', () => {
     expect(
       conditionsFromForm({

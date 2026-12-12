@@ -121,15 +121,10 @@ const breadcrumbsSchema = z.union([
 ]);
 
 /**
- * Schema for user information.
+ * Schema for user information: the known fields plus `data` and any custom
+ * key an SDK sent, which the User card lists as `data.<key>` (#745).
  */
-const userSchema = z
-  .object({
-    id: z.string().optional(),
-    email: z.string().optional(),
-    ip_address: z.string().optional(),
-  })
-  .optional();
+const userSchema = z.record(z.string(), z.unknown()).optional();
 
 /**
  * Schema for tags. Sentry SDKs can send tag values as string, boolean, or number.

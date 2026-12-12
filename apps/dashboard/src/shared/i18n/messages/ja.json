@@ -38,6 +38,8 @@
     "hidePassword": "パスワードを非表示",
     "loading": "読み込み中",
     "copyLabel": "{label} をコピー",
+    "copyPath": "パスをコピー",
+    "copyValue": "値をコピー",
     "unfinished": "未完了",
     "noSpans": "スパンなし",
     "noSpansHint": "このトレースには描画できるタイミング情報がありません。",
@@ -617,6 +619,8 @@
     "detail": {
       "linkCopied": "リンクをコピーしました",
       "copyLink": "リンクをコピー",
+      "copyMarkdown": "Markdown としてコピー",
+      "markdownCopied": "Markdown としてコピーしました",
       "status": "ステータス",
       "firstSeen": "初回確認 {when}",
       "lastSeen": "最終確認 {when}",
@@ -1003,6 +1007,14 @@
       "enabled": "Sentry への転送を有効にしました",
       "disabled": "Sentry への転送を無効にしました。DSN は保持されます。",
       "switchDescription": "このプロジェクトが受け取るイベントを可能な限り Sentry にも送信し、Sentry を使い続けたまま Rustrak を試せます。オフにしても DSN は保持されます。"
+    },
+    "privacy": {
+      "title": "プライバシー",
+      "label": "IP アドレスを保存しない",
+      "description": "イベント、トランザクション、ログ、スパン、メトリクスを、送信元のアドレスや SDK が送る IP アドレスのフィールドなしで保存します。今後届くデータに適用されます。",
+      "enabled": "IP アドレスは保存されなくなりました",
+      "disabled": "このプロジェクトでは無効にしました",
+      "saveFailed": "プライバシー設定を保存できませんでした"
     }
   },
   "alerts": {
@@ -1130,6 +1142,10 @@
           "last_seen": "最後に検出された日時"
         },
         "issue_url": "Rustrak のイシューへのリンク",
+        "event": {
+          "id": "アラートを発火したイベントの ID",
+          "url": "Rustrak のそのイベントへのリンク"
+        },
         "project": {
           "name": "プロジェクト名",
           "slug": "プロジェクトのスラッグ",
@@ -1309,6 +1325,10 @@
         "name": "新しいフィードバック",
         "description": "ユーザーがアプリからフィードバックを送信します。"
       },
+      "new_event": {
+        "name": "新しいイベント",
+        "description": "新規・既存を問わず、イベントが届いたとき。"
+      },
       "metric_monitor": {
         "name": "メトリクスしきい値",
         "description": "メトリクスがウィンドウ内でしきい値を超えると issue を開きます。"
@@ -1319,7 +1339,8 @@
       "when": {
         "new_issue": "<strong>新しいイシュー</strong>が発生したとき",
         "regression": "<strong>解決済みのイシューが再発</strong>したとき",
-        "new_feedback": "<strong>ユーザーがフィードバックを送信</strong>したとき"
+        "new_feedback": "<strong>ユーザーがフィードバックを送信</strong>したとき",
+        "new_event": "<strong>イベント</strong>が届いたとき"
       },
       "inEnvironments": "、<strong>{envs}</strong> 環境で",
       "atLevel": "、レベル <strong>{level}</strong> 以上で",
@@ -1480,6 +1501,7 @@
       "new_issue": "新しいイシューの通知を受け取る",
       "regression": "リグレッションの通知を受け取る",
       "new_feedback": "ユーザーフィードバックの通知を受け取る",
+      "new_event": "すべてのイベントを受け取る",
       "metric_monitor": "メトリクスがしきい値を超えたとき"
     },
     "table": {
@@ -1587,6 +1609,7 @@
       "variables": "変数"
     },
     "copy": {
+      "markdown": "Markdown",
       "plainText": "プレーンテキスト",
       "json": "JSON"
     },
@@ -2387,6 +2410,7 @@
       "sectionDetails": "イベントの詳細",
       "sectionRawJson": "Raw JSON",
       "sectionTags": "タグ",
+      "formatMarkdown": "Markdown",
       "formatPlainText": "プレーンテキスト",
       "formatJson": "JSON",
       "noEventsYet": "まだイベントはありません",

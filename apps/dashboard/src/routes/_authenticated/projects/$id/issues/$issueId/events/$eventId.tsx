@@ -13,6 +13,7 @@ import {
   type EventJumpTarget,
   eventJumpTargets,
 } from '@/features/event/lib/event-jumps';
+import { eventToMarkdown } from '@/features/event/lib/event-markdown';
 import {
   readEventPayload,
   splitIssueTitle,
@@ -198,6 +199,16 @@ function EventView() {
             />
           ) : undefined
         }
+        markdown={() =>
+          eventToMarkdown({
+            issue,
+            event,
+            projectId,
+            // The event on screen, not the address: while the next event
+            // loads, the address already names it.
+            url: `${window.location.origin}/projects/${projectId}/issues/${issueId}/events/${eventId}`,
+          })
+        }
       />
 
       <div className="flex min-h-0 flex-1 max-lg:flex-col">
@@ -219,7 +230,10 @@ function EventView() {
               jumps={jumps}
             />
 
+            {/* Keyed by the event, so another event starts with every row,
+                tree and fold closed rather than as the last one left it. */}
             <EventSections
+              key={event.id}
               projectId={projectId}
               issueId={issueId}
               attachments={attachments}

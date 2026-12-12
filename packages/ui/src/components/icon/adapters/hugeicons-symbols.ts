@@ -32,6 +32,7 @@ export {
   ChartLineData01Icon as ChartLine,
   CheckmarkCircle02Icon as CircleCheck,
   CircleIcon as Circle,
+  ClipboardTypeIcon as ClipboardType,
   Clock01Icon as Clock,
   CommandLineIcon as Terminal,
   Copy01Icon as Copy,

@@ -1,5 +1,9 @@
 import type { AttachmentInfo, EventDetailResponse } from '@rustrak/client';
 import { type UseQueryResult, useInfiniteQuery } from '@tanstack/react-query';
+import {
+  breadcrumbsMarkdown,
+  stackTraceMarkdown,
+} from '@/features/event/lib/event-markdown';
 import type { readEventPayload } from '@/features/event/lib/event-payload';
 import { readFeedback } from '@/features/event/lib/feedback';
 import { formatStackTraceAsText } from '@/features/event/lib/format-stack-trace';
@@ -51,7 +55,7 @@ export function EventSections({
   sourceUrl?: FrameSourceUrl;
 }) {
   const t = useTranslations('projectPages');
-  const { breadcrumbs, contexts, modules, user, tags: safeTags, has } = payload;
+  const { breadcrumbs, contexts, tags: safeTags, has } = payload;
   const feedback = readFeedback(eventData);
   const attachmentHref = (attachment: AttachmentInfo) =>
     `/api/projects/${projectId}/attachments/${attachment.id}`;
@@ -117,6 +121,10 @@ export function EventSections({
             <CopyAsDropdown
               formats={[
                 {
+                  label: t('event.formatMarkdown'),
+                  value: breadcrumbsMarkdown(breadcrumbs),
+                },
+                {
                   label: t('event.formatJson'),
                   value: JSON.stringify(breadcrumbs, null, 2),
                 },
@@ -134,9 +142,9 @@ export function EventSections({
         </Section>
       )}
 
-      {(has.contexts || has.modules || has.user) && (
+      {payload.contextGroups.length > 0 && (
         <Section id="context" title={t('event.sectionContext')}>
-          <EventContext contexts={contexts} modules={modules} user={user} />
+          <EventContext groups={payload.contextGroups} />
         </Section>
       )}
 
@@ -188,6 +196,10 @@ function StackTraceSection({
         has.threads ? undefined : (
           <CopyAsDropdown
             formats={[
+              {
+                label: t('event.formatMarkdown'),
+                value: stackTraceMarkdown(exception),
+              },
               {
                 label: t('event.formatPlainText'),
                 value: formatStackTraceAsText(exception, platform),

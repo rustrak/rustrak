@@ -256,7 +256,7 @@ export type AlertStatus = 'pending' | 'sent' | 'failed' | 'skipped';
 /**
  * Type of alert trigger
  */
-export type AlertType = 'new_issue' | 'regression' | 'new_feedback';
+export type AlertType = 'new_issue' | 'regression' | 'new_feedback' | 'new_event';
 
 export type AssembleBody = {
     checksum: string;
@@ -2783,6 +2783,10 @@ export type ProjectResponse = {
      */
     resolve_age: number | null;
     /**
+     * Whether the client's IP address is left out of what is stored.
+     */
+    scrub_ip_addresses: boolean;
+    /**
      * The DSN's public key: its 32 hex digits in hyphenated UUID form
      * (8-4-4-4-12), not necessarily an RFC 4122 UUID. The DSN carries the
      * same key without hyphens.
@@ -4371,6 +4375,12 @@ export type UpdateProject = {
      * off.
      */
     resolve_age?: number | null;
+    /**
+     * Stops storing the client's IP address: the address an event came
+     * from and the IP fields of its payload (Sentry's "Prevent Storing of
+     * IP Addresses"). Applies to what arrives from then on.
+     */
+    scrub_ip_addresses?: boolean | null;
     /**
      * New slug, slugified before storing.
      *
@@ -7171,6 +7181,10 @@ export type ProjectsListResponses = {
              * `null` when auto resolve is off.
              */
             resolve_age: number | null;
+            /**
+             * Whether the client's IP address is left out of what is stored.
+             */
+            scrub_ip_addresses: boolean;
             /**
              * The DSN's public key: its 32 hex digits in hyphenated UUID form
              * (8-4-4-4-12), not necessarily an RFC 4122 UUID. The DSN carries the

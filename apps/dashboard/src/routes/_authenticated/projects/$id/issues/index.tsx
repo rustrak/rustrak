@@ -29,6 +29,7 @@ import { useEntryView } from '@/features/saved-view/ui/hooks/use-entry-view';
 import { userQueries } from '@/features/user/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { lastIssueSort } from '@/shared/lib/last-pick';
 import { searchOneOf } from '@/shared/lib/search-params';
 import {
   pageBeyondEnd,
@@ -53,11 +54,19 @@ const table = tableSearch({
   normalise: withServerQuery,
 });
 
+/** The table a URL shows: an address with no sort opens on the last picked. */
+function readIssues(search: IssuesSearch): DataTableQuery {
+  return table.read({
+    ...search,
+    sort: search.sort ?? lastIssueSort.read() ?? undefined,
+  });
+}
+
 /** The page of issues a URL shows, for the loader and the component alike. */
 function issuesList(projectId: number, search: IssuesSearch) {
   return issueQueries.list(
     projectId,
-    issueListParams(table.read(search), search.view ?? 'open'),
+    issueListParams(readIssues(search), search.view ?? 'open'),
   );
 }
 
@@ -119,7 +128,7 @@ function IssuesPage() {
   // A stale or shared `?page=` past the end lands on the last page. Only once
   // the rows on screen are the address's.
   const last = pageBeyondEnd(
-    table.read(search).pagination.pageIndex + 1,
+    readIssues(search).pagination.pageIndex + 1,
     page.total_pages,
   );
   if (entry) {
@@ -184,7 +193,7 @@ function IssuesScreen({
     ...idle,
   });
   const view = search.view ?? 'open';
-  const query = table.read(search);
+  const query = readIssues(search);
   // Suggestions only: without them the list still works.
   const environments =
     useQuery({ ...projectQueries.environments(projectId), ...idle }).data ?? [];
@@ -200,11 +209,14 @@ function IssuesScreen({
     nextView?: IssueView,
   ) =>
     navigate({
-      search: (previous) =>
-        toSearch(
-          update(table.read(previous)),
+      search: (previous) => {
+        const next = toSearch(
+          update(readIssues(previous)),
           nextView ?? previous.view ?? 'open',
-        ),
+        );
+        lastIssueSort.remember(next.sort ?? '');
+        return next;
+      },
     });
 
   return (

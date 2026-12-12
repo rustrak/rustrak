@@ -1,21 +1,21 @@
 [package]
 name = "rustrak-plugin"
-version = "0.38.2"
+version = "0.39.0"
 edition = "2024"
 description = "The framework for writing Rustrak plugins: routes, permissions and the plugin's own database."
 license = "MIT"
 repository = "https://github.com/rustrak/rustrak"
 
 [dependencies]
-rustrak-plugin-macros = { path = "macros", version = "0.38.2" }
-wit-bindgen = "0.64.0"
+rustrak-plugin-macros = { path = "macros", version = "0.39.0" }
+wit-bindgen = "0.64.1"
 inventory = "0.3.25"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.156"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 serde_urlencoded = "0.7.1"
 
 [workspace]
 members = [".", "macros"]
 
 [dev-dependencies]
-trybuild = "1.0.126"
+trybuild = "1.0.127"

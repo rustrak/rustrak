@@ -38,6 +38,8 @@
     "hidePassword": "Ascunde parola",
     "loading": "Se încarcă",
     "copyLabel": "Copiază {label}",
+    "copyPath": "Copiază calea",
+    "copyValue": "Copiază valoarea",
     "unfinished": "neterminat",
     "noSpans": "Niciun span",
     "noSpansHint": "Această urmă nu conține timpi de desenat.",
@@ -617,6 +619,8 @@
     "detail": {
       "linkCopied": "Link copiat",
       "copyLink": "Copiază linkul",
+      "copyMarkdown": "Copiază ca Markdown",
+      "markdownCopied": "Copiat ca Markdown",
       "status": "Stare",
       "firstSeen": "Văzut prima dată {when}",
       "lastSeen": "Văzut ultima dată {when}",
@@ -1003,6 +1007,14 @@
       "enabled": "Redirecționarea către Sentry este activă",
       "disabled": "Redirecționarea către Sentry este oprită. DSN-ul este păstrat.",
       "switchDescription": "Trimite și către Sentry evenimentele primite de acest proiect, cât timp poate ține pasul, ca să poți încerca Rustrak fără să renunți la el. Dezactivarea păstrează DSN-ul."
+    },
+    "privacy": {
+      "title": "Confidențialitate",
+      "label": "Nu stoca adresele IP",
+      "description": "Evenimentele, tranzacțiile, logurile, span-urile și metricile sunt stocate fără adresa de la care vin și fără câmpurile de adresă IP trimise de SDK. Se aplică datelor care sosesc de acum înainte.",
+      "enabled": "Adresele IP nu mai sunt stocate",
+      "disabled": "Dezactivat pentru acest proiect",
+      "saveFailed": "Setarea de confidențialitate nu a putut fi salvată"
     }
   },
   "alerts": {
@@ -1130,6 +1142,10 @@
           "last_seen": "Când a apărut ultima dată"
         },
         "issue_url": "Link către problemă în Rustrak",
+        "event": {
+          "id": "Id-ul evenimentului care a declanșat alerta",
+          "url": "Link către acel eveniment în Rustrak"
+        },
         "project": {
           "name": "Numele proiectului",
           "slug": "Slugul proiectului",
@@ -1309,6 +1325,10 @@
         "name": "Feedback nou",
         "description": "Un utilizator trimite feedback din aplicație."
       },
+      "new_event": {
+        "name": "Eveniment nou",
+        "description": "Sosește orice eveniment, pentru o problemă nouă sau existentă."
+      },
       "metric_monitor": {
         "name": "Prag de metrică",
         "description": "O metrică depășește un prag într-o fereastră. Deschide un issue."
@@ -1319,7 +1339,8 @@
       "when": {
         "new_issue": "Când apare <strong>o problemă nouă</strong>",
         "regression": "Când <strong>revine o problemă rezolvată</strong>",
-        "new_feedback": "Când <strong>un utilizator trimite feedback</strong>"
+        "new_feedback": "Când <strong>un utilizator trimite feedback</strong>",
+        "new_event": "Când sosește <strong>orice eveniment</strong>"
       },
       "inEnvironments": " în <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> sau mai sus",
@@ -1480,6 +1501,7 @@
       "new_issue": "Să aflu de probleme noi",
       "regression": "Să aflu de regresii",
       "new_feedback": "Să aflu de feedback-ul utilizatorilor",
+      "new_event": "Află despre fiecare eveniment",
       "metric_monitor": "Când o metrică depășește un prag"
     },
     "table": {
@@ -1587,6 +1609,7 @@
       "variables": "Variabile"
     },
     "copy": {
+      "markdown": "Markdown",
       "plainText": "Text simplu",
       "json": "JSON"
     },
@@ -2387,6 +2410,7 @@
       "sectionDetails": "Detalii eveniment",
       "sectionRawJson": "JSON brut",
       "sectionTags": "Tag-uri",
+      "formatMarkdown": "Markdown",
       "formatPlainText": "Text simplu",
       "formatJson": "JSON",
       "noEventsYet": "Niciun eveniment încă",

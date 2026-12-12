@@ -171,7 +171,8 @@ export const zAlertHistory = z.object({
 export const zAlertType = z.enum([
     'new_issue',
     'regression',
-    'new_feedback'
+    'new_feedback',
+    'new_event'
 ]);
 
 /**
@@ -1619,6 +1620,7 @@ export const zProjectResponse = z.object({
     rate_limit_per_minute: z.nullable(z.int()),
     rate_limited_event_count: z.int(),
     resolve_age: z.nullable(z.int()),
+    scrub_ip_addresses: z.boolean(),
     sentry_key: z.nullable(z.string()),
     slug: z.string(),
     stats: z.nullish(zProjectListStats),
@@ -3119,6 +3121,7 @@ export const zUpdateProject = z.object({
     rate_limit_per_hour: z.nullish(z.int()),
     rate_limit_per_minute: z.nullish(z.int()),
     resolve_age: z.nullish(z.int()),
+    scrub_ip_addresses: z.nullish(z.boolean()),
     slug: z.nullish(z.string())
 });
 
@@ -4162,6 +4165,7 @@ export const zProjectsListResponse = z.object({
         rate_limit_per_minute: z.nullable(z.int()),
         rate_limited_event_count: z.int(),
         resolve_age: z.nullable(z.int()),
+        scrub_ip_addresses: z.boolean(),
         sentry_key: z.nullable(z.string()),
         slug: z.string(),
         stats: z.nullish(zProjectListStats),

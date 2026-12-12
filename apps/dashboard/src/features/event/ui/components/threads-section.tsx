@@ -1,5 +1,6 @@
 import { Select, SelectItem, Tag } from '@rustrak/ui';
 import { useMemo, useState } from 'react';
+import { stackTraceMarkdown } from '@/features/event/lib/event-markdown';
 import {
   type ExceptionChain,
   findBestThread,
@@ -59,15 +60,23 @@ export function ThreadsSection({
   const originalFrames = activeThread?.stacktrace?.frames ?? [];
   const displayFrames = orderFramesForDisplay(originalFrames, platform);
 
+  const markdownValue = stackTraceMarkdown(chain, activeThread);
+  const markdown = markdownValue
+    ? [{ label: t('copy.markdown'), value: markdownValue }]
+    : [];
   const copyFormats = chain
     ? [
+        ...markdown,
         {
           label: t('copy.plainText'),
           value: formatStackTraceAsText(chain, platform),
         },
         { label: t('copy.json'), value: JSON.stringify(chain, null, 2) },
       ]
-    : [{ label: t('copy.json'), value: JSON.stringify(activeThread, null, 2) }];
+    : [
+        ...markdown,
+        { label: t('copy.json'), value: JSON.stringify(activeThread, null, 2) },
+      ];
 
   const threadItems = Object.fromEntries(
     threads.map((thread, i) => [

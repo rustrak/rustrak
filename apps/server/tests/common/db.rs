@@ -15,9 +15,11 @@ use tempfile::TempDir;
 // ── Postgres ─────────────────────────────────────────────────────────────────
 
 #[cfg(feature = "postgres")]
-use testcontainers::{ContainerAsync, ImageExt, runners::AsyncRunner};
-#[cfg(feature = "postgres")]
-use testcontainers_modules::postgres::Postgres;
+use testcontainers::{
+    ContainerAsync, GenericImage, ImageExt,
+    core::{IntoContainerPort, WaitFor},
+    runners::AsyncRunner,
+};
 
 #[cfg(feature = "postgres")]
 pub struct TestDb {
@@ -88,8 +90,12 @@ extern "C" fn remove_pg_container() {
 async fn start_pg_server() -> PgServer {
     use sqlx::Connection;
 
-    let container: ContainerAsync<Postgres> = Postgres::default()
-        .with_tag("16-alpine")
+    const READY: &str = "database system is ready to accept connections";
+    let container: ContainerAsync<GenericImage> = GenericImage::new("postgres", "19-alpine")
+        .with_exposed_port(5432.tcp())
+        .with_wait_for(WaitFor::message_on_stderr(READY))
+        .with_wait_for(WaitFor::message_on_stdout(READY))
+        .with_env_var("POSTGRES_PASSWORD", "postgres")
         .with_cmd(["-c", "fsync=off", "-c", "max_connections=1000"])
         .start()
         .await
@@ -100,7 +106,7 @@ async fn start_pg_server() -> PgServer {
         .await
         .expect("Failed to get port");
     // Shared by every test of this binary, so it is never dropped; it is
-    // removed when the binary exits (testcontainers 0.27 has no reaper).
+    // removed when the binary exits (no testcontainers reaper runs here).
     if std::env::var("TESTCONTAINERS_COMMAND").as_deref() != Ok("keep") {
         let _ = PG_CONTAINER_ID.set(container.id().to_string());
         // SAFETY: registers a plain `extern "C"` function with no arguments.
@@ -199,5 +205,46 @@ impl TestDb {
             pool,
             _directory: directory,
         }
+    }
+}
+
+/// Holds `rule_id` in cooldown for every issue, those that exist and those
+/// a digest opens later, so its alerts are recorded and never delivered: no
+/// network, and no failed delivery in the process-wide telemetry counters.
+pub async fn hold_in_cooldown(pool: &DbPool, rule_id: i32) {
+    #[cfg(feature = "sqlite")]
+    let statements = [
+        format!(
+            "INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) \
+             SELECT {rule_id}, id, datetime('now') FROM issues"
+        ),
+        format!(
+            "CREATE TRIGGER hold_in_cooldown_{rule_id} AFTER INSERT ON issues BEGIN \
+             INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) \
+             VALUES ({rule_id}, NEW.id, datetime('now')); END"
+        ),
+    ];
+    #[cfg(feature = "postgres")]
+    let statements = [
+        format!(
+            "INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) \
+             SELECT {rule_id}, id, now() FROM issues"
+        ),
+        format!(
+            "CREATE FUNCTION hold_in_cooldown_{rule_id}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN \
+             INSERT INTO alert_rule_issue_cooldowns (alert_rule_id, issue_id, last_triggered_at) \
+             VALUES ({rule_id}, NEW.id, now()); RETURN NEW; END $$"
+        ),
+        format!(
+            "CREATE TRIGGER hold_in_cooldown_{rule_id} AFTER INSERT ON issues \
+             FOR EACH ROW EXECUTE FUNCTION hold_in_cooldown_{rule_id}()"
+        ),
+    ];
+    for statement in statements {
+        // Only an integer is interpolated.
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .execute(pool)
+            .await
+            .unwrap();
     }
 }

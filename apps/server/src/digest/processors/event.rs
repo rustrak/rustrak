@@ -46,9 +46,10 @@ pub(crate) struct PreparedEvent {
     pub project: crate::models::Project,
     pub grouping_key: String,
     pub grouping_key_hash: String,
-    /// The key this event would have had before the grouping changes, so an
-    /// issue created by an older release still claims its own events.
-    pub legacy_grouping_key_hash: String,
+    /// The keys this event would have had under older releases, newest
+    /// first and none equal to the current one, so an issue an older release
+    /// created still claims its own events.
+    pub legacy_grouping_key_hashes: Vec<String>,
     pub denormalized: DenormalizedFields,
     pub level: Option<&'static str>,
     /// Cut to its column, for a new issue.
@@ -470,7 +471,7 @@ impl ErrorProcessor {
                 ..like.metadata.clone()
             },
             project: like.project.clone(),
-            legacy_grouping_key_hash: like.legacy_grouping_key_hash.clone(),
+            legacy_grouping_key_hashes: like.legacy_grouping_key_hashes.clone(),
             grouping_key_hash: like.grouping_key_hash.clone(),
             grouping_key: like.grouping_key.clone(),
             row: EventRow::new(
@@ -780,6 +781,13 @@ impl ErrorProcessor {
         result
     }
 
+    /// A file recovery listed whose owner digested and removed it since:
+    /// settled, and not counted as a failed digest.
+    pub(crate) async fn settle_finished_by_owner(&self, r: SpoolRef) -> AppResult<Digested> {
+        self.settle_inner(r.project_id, r.event_id, Ok(Digested::Missing))
+            .await
+    }
+
     async fn settle_skipped_inner(&self, r: SpoolRef, skip: Skip) -> AppResult<Digested> {
         let (project_id, event_id) = (r.project_id, r.event_id);
         match skip {
@@ -953,6 +961,7 @@ impl ErrorProcessor {
             );
         }
         drop_stale_breadcrumbs(&mut event_data);
+        move_custom_user_keys_into_data(&mut event_data);
         // Taken out of every event so they are never stored in its data.
         let attachments = feedback::take_attachments(&mut event_data);
         // A feedback Sentry would filter is dropped here, like an invalid event.
@@ -1055,12 +1064,18 @@ impl ErrorProcessor {
             (None, None) => calculate_grouping_key(&event_data),
         };
         let grouping_key_hash = hash_grouping_key(&grouping_key);
-        let legacy_grouping_key_hash = match (&feedback, &occurrence) {
-            (None, None) => {
-                hash_grouping_key(&crate::services::calculate_grouping_key_v1(&event_data))
+        let mut legacy_grouping_key_hashes = Vec::new();
+        if feedback.is_none() && occurrence.is_none() {
+            for key in [
+                crate::services::calculate_grouping_key_v2(&event_data),
+                crate::services::calculate_grouping_key_v1(&event_data),
+            ] {
+                let hash = hash_grouping_key(&key);
+                if hash != grouping_key_hash && !legacy_grouping_key_hashes.contains(&hash) {
+                    legacy_grouping_key_hashes.push(hash);
+                }
             }
-            _ => grouping_key_hash.clone(),
-        };
+        }
 
         let mut denormalized = get_denormalized_fields(&event_data);
         if let Some(feedback) = &feedback {
@@ -1095,7 +1110,7 @@ impl ErrorProcessor {
             project,
             grouping_key,
             grouping_key_hash,
-            legacy_grouping_key_hash,
+            legacy_grouping_key_hashes,
             level,
             // Cut to the VARCHAR(64) column, which Postgres enforces.
             platform: event_data
@@ -2147,12 +2162,16 @@ pub const MAX_DIGEST_ATTEMPTS: u32 = 5;
 
 /// The alerts an event fires: its lifecycle's, and a new-issue rule's, since
 /// any unmuted event, a regression too, can be the one that brings the issue
-/// to the rule's `min_events`; the rule decides. A feedback fires only its
-/// own `new_feedback` rule.
+/// to the rule's `min_events`; the rule decides. Any unmuted event fires a
+/// `new_event` rule too, a feedback included, as Sentry's "every event"
+/// condition does; a feedback fires no new-issue rule.
 fn event_alert_types(lifecycle: Option<AlertType>, muted: bool, feedback: bool) -> Vec<AlertType> {
     let mut types: Vec<AlertType> = lifecycle.into_iter().collect();
-    if !feedback && lifecycle != Some(AlertType::NewIssue) && !muted {
-        types.push(AlertType::NewIssue);
+    if !muted {
+        if !feedback && lifecycle != Some(AlertType::NewIssue) {
+            types.push(AlertType::NewIssue);
+        }
+        types.push(AlertType::NewEvent);
     }
     types
 }
@@ -2186,6 +2205,43 @@ fn drop_stale_breadcrumbs(event_data: &mut serde_json::Value) {
     };
     if let Some(crumbs) = crumbs.as_array_mut() {
         crumbs.retain(|crumb| !is_stale(crumb, "timestamp"));
+    }
+}
+
+/// Relay's `normalize_user`: a key `user` does not define moves into
+/// `user.data`, overriding one of the same name there. A `data` that is not
+/// an object is dropped first, as Relay's schema does (`expected an object`).
+fn move_custom_user_keys_into_data(event_data: &mut serde_json::Value) {
+    const KNOWN: [&str; 8] = [
+        "id",
+        "email",
+        "ip_address",
+        "username",
+        "name",
+        "geo",
+        "segment",
+        "data",
+    ];
+    let Some(user) = event_data.get_mut("user").and_then(|u| u.as_object_mut()) else {
+        return;
+    };
+    if user.get("data").is_some_and(|d| !d.is_object()) {
+        user.remove("data");
+    }
+    let custom: Vec<String> = user
+        .keys()
+        .filter(|k| !KNOWN.contains(&k.as_str()))
+        .cloned()
+        .collect();
+    if custom.is_empty() {
+        return;
+    }
+    if !user.contains_key("data") {
+        user.insert("data".into(), serde_json::json!({}));
+    }
+    for key in custom {
+        let value = user.remove(&key).expect("listed above");
+        user["data"][key] = value;
     }
 }
 
@@ -2317,14 +2373,27 @@ mod tests {
     }
 
     #[test]
-    fn feedback_fires_only_its_own_rule() {
+    fn a_muted_issue_fires_no_new_event_rule() {
+        assert_eq!(event_alert_types(None, true, false), []);
+        assert_eq!(
+            event_alert_types(None, false, false),
+            [AlertType::NewIssue, AlertType::NewEvent]
+        );
+    }
+
+    #[test]
+    fn feedback_fires_its_own_rule_and_every_event_ones() {
         assert_eq!(
             event_alert_types(Some(AlertType::NewFeedback), false, true),
-            [AlertType::NewFeedback]
+            [AlertType::NewFeedback, AlertType::NewEvent]
         );
         assert_eq!(
             event_alert_types(Some(AlertType::Regression), false, false),
-            [AlertType::Regression, AlertType::NewIssue]
+            [
+                AlertType::Regression,
+                AlertType::NewIssue,
+                AlertType::NewEvent
+            ]
         );
     }
 

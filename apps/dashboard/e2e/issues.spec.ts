@@ -86,6 +86,41 @@ test.describe('issues', () => {
     }
   });
 
+  test('the list opens on the sort last picked (#605)', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const busy = unique('Busy');
+    for (const _ of [1, 2, 3]) {
+      await sendError(request, project.dsn, { type: busy, value: 'often' });
+    }
+    // Seen last, so first by the default sort.
+    await sendError(request, project.dsn, { type: 'Rare', value: 'once' });
+    const firstRow = page.getByRole('row').nth(1);
+
+    await page.goto(`/projects/${project.id}/issues`);
+    await expect(firstRow).toContainText('Rare: once');
+    await page.getByRole('button', { name: 'Events' }).click();
+    await page.getByRole('button', { name: 'Most events' }).click();
+    await expect(firstRow).toContainText(`${busy}: often`);
+
+    // Away and back through the sidebar, in the same tab.
+    const nav = page.getByRole('navigation', { name: 'Main navigation' });
+    await nav.getByRole('link', { name: 'Overview' }).click();
+    await nav.getByRole('link', { name: 'Issues' }).click();
+    await expect(page).toHaveURL(/\/issues$/);
+    await expect(firstRow).toContainText(`${busy}: often`);
+
+    // Clearing the sort it opened on shows the default order at once, and
+    // the list opens on that after a reload too.
+    await page.getByRole('button', { name: 'Events' }).click();
+    await page.getByRole('button', { name: 'Most events' }).click();
+    await expect(firstRow).toContainText('Rare: once');
+    await page.reload();
+    await expect(firstRow).toContainText('Rare: once');
+  });
+
   test('the all-projects list shows issues from every project', async ({
     page,
     request,

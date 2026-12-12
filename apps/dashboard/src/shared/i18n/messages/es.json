@@ -38,6 +38,8 @@
     "hidePassword": "Ocultar contraseña",
     "loading": "Cargando",
     "copyLabel": "Copiar {label}",
+    "copyPath": "Copiar ruta",
+    "copyValue": "Copiar valor",
     "unfinished": "sin terminar",
     "noSpans": "Sin spans",
     "noSpansHint": "Esta traza no tiene tiempos que dibujar.",
@@ -617,6 +619,8 @@
     "detail": {
       "linkCopied": "Enlace copiado",
       "copyLink": "Copiar enlace",
+      "copyMarkdown": "Copiar como Markdown",
+      "markdownCopied": "Copiado como Markdown",
       "status": "Estado",
       "firstSeen": "Visto por primera vez {when}",
       "lastSeen": "Visto por última vez {when}",
@@ -1003,6 +1007,14 @@
       "enabled": "El reenvío a Sentry está activado",
       "disabled": "El reenvío a Sentry está desactivado. El DSN se mantiene.",
       "switchDescription": "Envía también a Sentry los eventos que recibe este proyecto, siempre que pueda seguir el ritmo, para que puedas probar Rustrak sin dejarlo. Al desactivarlo se mantiene el DSN."
+    },
+    "privacy": {
+      "title": "Privacidad",
+      "label": "No guardar direcciones IP",
+      "description": "Los eventos, transacciones, logs, spans y métricas se guardan sin la dirección desde la que llegan ni los campos de dirección IP que envía el SDK. Se aplica a lo que llegue a partir de ahora.",
+      "enabled": "Las direcciones IP ya no se guardan",
+      "disabled": "Desactivado para este proyecto",
+      "saveFailed": "No se pudo guardar el ajuste de privacidad"
     }
   },
   "alerts": {
@@ -1130,6 +1142,10 @@
           "last_seen": "Cuándo se vio por última vez"
         },
         "issue_url": "Enlace al problema en Rustrak",
+        "event": {
+          "id": "Id del evento que disparó la alerta",
+          "url": "Enlace a ese evento en Rustrak"
+        },
         "project": {
           "name": "Nombre del proyecto",
           "slug": "Slug del proyecto",
@@ -1309,6 +1325,10 @@
         "name": "Feedback nuevo",
         "description": "Un usuario envía feedback desde tu app."
       },
+      "new_event": {
+        "name": "Nuevo evento",
+        "description": "Llega cualquier evento, de un issue nuevo o de uno existente."
+      },
       "metric_monitor": {
         "name": "Umbral de métrica",
         "description": "Una métrica cruza un umbral en una ventana. Abre un issue."
@@ -1319,7 +1339,8 @@
       "when": {
         "new_issue": "Cuando aparece <strong>un problema nuevo</strong>",
         "regression": "Cuando <strong>vuelve un problema resuelto</strong>",
-        "new_feedback": "Cuando <strong>un usuario envía feedback</strong>"
+        "new_feedback": "Cuando <strong>un usuario envía feedback</strong>",
+        "new_event": "Cuando llega <strong>cualquier evento</strong>"
       },
       "inEnvironments": " en <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> o superior",
@@ -1480,6 +1501,7 @@
       "new_issue": "Enterarme de problemas nuevos",
       "regression": "Enterarme de regresiones",
       "new_feedback": "Enterarme del feedback de usuarios",
+      "new_event": "Enterarte de cada evento",
       "metric_monitor": "Cuando una métrica cruza un umbral"
     },
     "table": {
@@ -1587,6 +1609,7 @@
       "variables": "Variables"
     },
     "copy": {
+      "markdown": "Markdown",
       "plainText": "Texto sin formato",
       "json": "JSON"
     },
@@ -2387,6 +2410,7 @@
       "sectionDetails": "Detalles del evento",
       "sectionRawJson": "JSON sin procesar",
       "sectionTags": "Tags",
+      "formatMarkdown": "Markdown",
       "formatPlainText": "Texto sin formato",
       "formatJson": "JSON",
       "noEventsYet": "Aún no hay eventos",

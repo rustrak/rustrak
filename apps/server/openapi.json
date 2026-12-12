@@ -10,7 +10,7 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "version": "0.38.2"
+    "version": "0.39.0"
   },
   "paths": {
     "/api/0/issues/{issue_id}/": {
@@ -4572,7 +4572,8 @@
                           "product_order",
                           "resolve_age",
                           "forward_dsn",
-                          "forward_enabled"
+                          "forward_enabled",
+                          "scrub_ip_addresses"
                         ],
                         "properties": {
                           "created_at": {
@@ -4654,6 +4655,10 @@
                             ],
                             "format": "int64",
                             "description": "Hours without events after which an unresolved issue is resolved, or\n`null` when auto resolve is off."
+                          },
+                          "scrub_ip_addresses": {
+                            "type": "boolean",
+                            "description": "Whether the client's IP address is left out of what is stored."
                           },
                           "sentry_key": {
                             "type": [
@@ -22871,7 +22876,8 @@
         "enum": [
           "new_issue",
           "regression",
-          "new_feedback"
+          "new_feedback",
+          "new_event"
         ]
       },
       "AssembleBody": {
@@ -28445,7 +28451,8 @@
           "product_order",
           "resolve_age",
           "forward_dsn",
-          "forward_enabled"
+          "forward_enabled",
+          "scrub_ip_addresses"
         ],
         "properties": {
           "created_at": {
@@ -28527,6 +28534,10 @@
             ],
             "format": "int64",
             "description": "Hours without events after which an unresolved issue is resolved, or\n`null` when auto resolve is off."
+          },
+          "scrub_ip_addresses": {
+            "type": "boolean",
+            "description": "Whether the client's IP address is left out of what is stored."
           },
           "sentry_key": {
             "type": [
@@ -32207,6 +32218,13 @@
             ],
             "format": "int64",
             "description": "Resolve an unresolved issue once it has gone this many hours without\nan event, from 1 to 720 (Sentry's `resolveAge`). Any later event\nreopens it as regressed. Absent leaves it as it is; `null` turns it\noff."
+          },
+          "scrub_ip_addresses": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Stops storing the client's IP address: the address an event came\nfrom and the IP fields of its payload (Sentry's \"Prevent Storing of\nIP Addresses\"). Applies to what arrives from then on."
           },
           "slug": {
             "type": [

@@ -52,6 +52,7 @@ __pycache__/
 
 # Storybook static builds
 storybook-static/
+debug-storybook.log
 /.idea
 
 # Copied from apps/server at docs build time

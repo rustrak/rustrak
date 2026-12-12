@@ -90,6 +90,9 @@ fn drop_malformed_item(result: AppResult<()>, item_type: &str) -> AppResult<()> 
 /// `shed` names the categories a compaction turns away (see [`shed_by`]);
 /// the second value says whether any item was.
 ///
+/// `scrub_ip` stores no IP address of the client: neither `remote_addr` nor
+/// the ones the items carry (see [`scrub`](super::scrub)).
+///
 /// [`LARGE_BODY_SLOTS`]: crate::ingest::decompression::LARGE_BODY_SLOTS
 #[allow(clippy::too_many_arguments)]
 pub async fn process_envelope(
@@ -98,10 +101,12 @@ pub async fn process_envelope(
     project: &Project,
     body: Bytes,
     remote_addr: Option<String>,
+    scrub_ip: bool,
     ingested_at: chrono::DateTime<Utc>,
     _large_body: impl Send,
     shed: &[&str],
 ) -> AppResult<(Option<String>, bool)> {
+    let remote_addr = remote_addr.filter(|_| !scrub_ip);
     let mut parser = EnvelopeParser::new(body);
     let mut turned_away = false;
     let envelope = parser.parse()?;
@@ -131,6 +136,11 @@ pub async fn process_envelope(
         envelope.headers.sent_at.as_deref(),
     );
     for item_kind in envelope.items {
+        let item_kind = if scrub_ip {
+            super::scrub::item(item_kind)
+        } else {
+            item_kind
+        };
         if item_kind.requires_event() {
             requires_event_id = true;
         }
@@ -934,6 +944,10 @@ async fn commit_prepared(
                 None
             }
             Some(Prepared::Skipped(r, skip)) => Some(errors.settle_skipped(r, skip).await),
+            // Listed, then finished by its owner: nothing to replay.
+            Some(Prepared::Done(r, Digested::Missing)) => {
+                Some(errors.settle_finished_by_owner(r).await)
+            }
             Some(other) => Some(errors.run_prepared(pool, other).await),
         };
     }
@@ -1105,6 +1119,9 @@ async fn release(processors: &Arc<Processors>, pool: &DbPool, prepared: Vec<Opti
             Prepared::Ready(_) => {}
             Prepared::Skipped(r, skip) => {
                 let _ = errors.settle_skipped(r, skip).await;
+            }
+            Prepared::Done(r, Digested::Missing) => {
+                let _ = errors.settle_finished_by_owner(r).await;
             }
             other => {
                 let _ = errors.run_prepared(pool, other).await;

@@ -38,6 +38,8 @@
     "hidePassword": "Hide password",
     "loading": "Loading",
     "copyLabel": "Copy {label}",
+    "copyPath": "Copy path",
+    "copyValue": "Copy value",
     "unfinished": "unfinished",
     "noSpans": "No spans",
     "noSpansHint": "This trace carries no timing to draw.",
@@ -617,6 +619,8 @@
     "detail": {
       "linkCopied": "Link copied",
       "copyLink": "Copy link",
+      "copyMarkdown": "Copy as Markdown",
+      "markdownCopied": "Copied as Markdown",
       "status": "Status",
       "firstSeen": "First seen {when}",
       "lastSeen": "Last seen {when}",
@@ -1003,6 +1007,14 @@
       "enabled": "Forwarding to Sentry is on",
       "disabled": "Forwarding to Sentry is off. The DSN is kept.",
       "switchDescription": "Also send the events this project receives to Sentry, when it can keep up, so you can try Rustrak without leaving it. Turning it off keeps the DSN."
+    },
+    "privacy": {
+      "title": "Privacy",
+      "label": "Prevent storing IP addresses",
+      "description": "Events, transactions, logs, spans and metrics are stored without the address they came from or the IP address fields the SDK sends. Applies to what arrives from now on.",
+      "enabled": "IP addresses are no longer stored",
+      "disabled": "Turned off for this project",
+      "saveFailed": "Could not save the privacy setting"
     }
   },
   "alerts": {
@@ -1130,6 +1142,10 @@
           "last_seen": "When it was last seen"
         },
         "issue_url": "Link to the issue in Rustrak",
+        "event": {
+          "id": "Id of the event that fired the alert",
+          "url": "Link to that event in Rustrak"
+        },
         "project": {
           "name": "The project name",
           "slug": "The project slug",
@@ -1309,6 +1325,10 @@
         "name": "New feedback",
         "description": "A user sends feedback from your app."
       },
+      "new_event": {
+        "name": "New event",
+        "description": "Any event arrives, for a new issue or an existing one."
+      },
       "metric_monitor": {
         "name": "Metric threshold",
         "description": "A metric crosses a threshold over a window. Opens an issue."
@@ -1319,7 +1339,8 @@
       "when": {
         "new_issue": "When <strong>a new issue</strong> appears",
         "regression": "When <strong>a resolved issue comes back</strong>",
-        "new_feedback": "When <strong>a user sends feedback</strong>"
+        "new_feedback": "When <strong>a user sends feedback</strong>",
+        "new_event": "When <strong>any event</strong> arrives"
       },
       "inEnvironments": " in <strong>{envs}</strong>",
       "atLevel": ", of level <strong>{level}</strong> or higher",
@@ -1480,6 +1501,7 @@
       "new_issue": "Hear about new issues",
       "regression": "Hear about regressions",
       "new_feedback": "Hear about user feedback",
+      "new_event": "Hear about every event",
       "metric_monitor": "When a metric crosses a threshold"
     },
     "table": {
@@ -1587,6 +1609,7 @@
       "variables": "Variables"
     },
     "copy": {
+      "markdown": "Markdown",
       "plainText": "Plain Text",
       "json": "JSON"
     },
@@ -2387,6 +2410,7 @@
       "sectionDetails": "Event Details",
       "sectionRawJson": "Raw JSON",
       "sectionTags": "Tags",
+      "formatMarkdown": "Markdown",
       "formatPlainText": "Plain Text",
       "formatJson": "JSON",
       "noEventsYet": "No Events Yet",

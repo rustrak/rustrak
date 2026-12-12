@@ -82,8 +82,8 @@ runner and merges the digests into one manifest list.
   directory lock. CI runs each crate's package scripts with `pnpm run` on its
   own runner for that reason, so a command lives in one `package.json`.
 - **The two crates stay separate.** `apps/server` and `packages/benchmarks`
-  cannot share a Cargo workspace: `testcontainers` pins `bollard 0.20` and the
-  benchmarks need `bollard 0.21`, and their `bollard-stubs` `=` pins conflict
+  cannot share a Cargo workspace: `testcontainers` pins `bollard 0.21` and the
+  benchmarks need `bollard 0.22`, and their `bollard-stubs` `=` pins conflict
   in one lockfile.
 
 First run needs a superuser and a session key:
