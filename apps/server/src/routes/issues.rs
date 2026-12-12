@@ -725,7 +725,11 @@ pub async fn bulk_update_issues(
         pool.get_ref(),
         project_id,
         &body.ids,
-        crate::models::status_change(body.status.as_deref(), body.status_details.as_ref(), None)?,
+        crate::models::status_change(
+            body.status.as_deref(),
+            body.status_details.as_ref(),
+            body.validated_substatus()?,
+        )?,
         body.priority.as_deref(),
         actor.user_id(),
     )

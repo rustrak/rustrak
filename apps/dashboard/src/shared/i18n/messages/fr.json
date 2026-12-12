@@ -497,6 +497,25 @@
       "resolveInCurrentRelease": "Résoudre dans la version actuelle",
       "resolveInAnotherRelease": "Résoudre dans une autre version…"
     },
+    "archiveMenu": {
+      "label": "Autres façons d'archiver",
+      "untilEscalating": "Jusqu'à escalade",
+      "untilEscalatingHint": "Revient de lui-même s'il reçoit plus d'événements que d'habitude",
+      "forever": "Pour toujours",
+      "for": "Pendant…",
+      "untilOccurs": "Jusqu'à ce qu'il se reproduise…",
+      "untilAffects": "Jusqu'à ce qu'il touche…",
+      "fromNow": "à partir de maintenant",
+      "perHour": "par heure",
+      "perDay": "par jour",
+      "perWeek": "par semaine",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "hours": "{count, plural, one {# heure} other {# heures}}",
+      "days": "{count, plural, one {# jour} other {# jours}}",
+      "weeks": "{count, plural, one {# semaine} other {# semaines}}",
+      "times": "{count, plural, one {# fois} other {# fois}}",
+      "users": "{count, plural, one {# utilisateur de plus} other {# utilisateurs de plus}}"
+    },
     "toasts": {
       "updateFailed": "Échec de la mise à jour des problèmes",
       "deleteOneFailed": "Échec de la suppression du problème",
@@ -544,6 +563,7 @@
       "statusChanged": "a changé le statut en {status}",
       "priorityChanged": "a défini la priorité à {priority}",
       "regression": "a détecté une régression",
+      "escalating": "a signalé ce ticket comme en escalade : plus de {forecast, plural, one {# événement} other {# événements}} en une heure",
       "firstSeen": "a vu ce problème pour la première fois",
       "resolvedByCommit": "a résolu ce ticket dans le commit {sha}",
       "closedOnGitHub": "a fermé le ticket lié sur GitHub",
@@ -1329,6 +1349,10 @@
         "name": "Nouvel événement",
         "description": "Un événement arrive, pour un problème nouveau ou existant."
       },
+      "escalating": {
+        "name": "En escalade",
+        "description": "Un ticket archivé jusqu'à escalade reçoit plus d'événements que d'habitude."
+      },
       "metric_monitor": {
         "name": "Seuil de métrique",
         "description": "Une métrique franchit un seuil sur une fenêtre. Ouvre une issue."
@@ -1340,7 +1364,8 @@
         "new_issue": "Quand <strong>un nouveau problème</strong> apparaît",
         "regression": "Quand <strong>un problème résolu revient</strong>",
         "new_feedback": "Quand <strong>un utilisateur envoie un retour</strong>",
-        "new_event": "Quand <strong>un événement</strong> arrive"
+        "new_event": "Quand <strong>un événement</strong> arrive",
+        "escalating": "Quand <strong>un ticket archivé s'intensifie</strong>"
       },
       "inEnvironments": " dans <strong>{envs}</strong>",
       "atLevel": ", de niveau <strong>{level}</strong> ou plus",
@@ -1502,6 +1527,7 @@
       "regression": "Être prévenu des régressions",
       "new_feedback": "Être prévenu des retours utilisateurs",
       "new_event": "Être averti de chaque événement",
+      "escalating": "Être averti des tickets qui s'intensifient",
       "metric_monitor": "Quand une métrique franchit un seuil"
     },
     "table": {

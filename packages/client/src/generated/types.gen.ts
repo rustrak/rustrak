@@ -256,7 +256,7 @@ export type AlertStatus = 'pending' | 'sent' | 'failed' | 'skipped';
 /**
  * Type of alert trigger
  */
-export type AlertType = 'new_issue' | 'regression' | 'new_feedback' | 'new_event';
+export type AlertType = 'new_issue' | 'regression' | 'new_feedback' | 'new_event' | 'escalating';
 
 export type AssembleBody = {
     checksum: string;
@@ -466,6 +466,7 @@ export type BulkUpdateIssues = {
     priority?: IssuePriority | null;
     status?: IssueStatusUpdate | null;
     statusDetails?: StatusDetailsUpdate | null;
+    substatus?: string | null;
 };
 
 export type BulkUpdateResponse = {
@@ -3807,6 +3808,26 @@ export type StatusDetails = {
  * `resolved` (or `resolvedInNextRelease`) status, ignored with any other.
  */
 export type StatusDetailsUpdate = {
+    /**
+     * Archive until it occurs this many more times (in `ignoreWindow`).
+     */
+    ignoreCount?: number | null;
+    /**
+     * Archive for this many minutes.
+     */
+    ignoreDuration?: number | null;
+    /**
+     * Archive until it affects this many more users (in `ignoreUserWindow`).
+     */
+    ignoreUserCount?: number | null;
+    /**
+     * Minutes `ignoreUserCount` users must be affected in (at most a week).
+     */
+    ignoreUserWindow?: number | null;
+    /**
+     * Minutes `ignoreCount` occurrences must happen in (at most a week).
+     */
+    ignoreWindow?: number | null;
     /**
      * Resolve in the release that ships next. Needs a release in the project.
      */

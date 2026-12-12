@@ -497,6 +497,25 @@
       "resolveInCurrentRelease": "Resolve in current release",
       "resolveInAnotherRelease": "Resolve in another release…"
     },
+    "archiveMenu": {
+      "label": "More ways to archive",
+      "untilEscalating": "Until escalating",
+      "untilEscalatingHint": "Comes back by itself if it gets more events than usual",
+      "forever": "Forever",
+      "for": "For…",
+      "untilOccurs": "Until this occurs again…",
+      "untilAffects": "Until this affects an additional…",
+      "fromNow": "from now",
+      "perHour": "per hour",
+      "perDay": "per day",
+      "perWeek": "per week",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "weeks": "{count, plural, one {# week} other {# weeks}}",
+      "times": "{count, plural, one {# time} other {# times}}",
+      "users": "{count, plural, one {# user} other {# users}}"
+    },
     "toasts": {
       "updateFailed": "Failed to update issues",
       "deleteOneFailed": "Failed to delete issue",
@@ -544,6 +563,7 @@
       "statusChanged": "changed status to {status}",
       "priorityChanged": "set priority to {priority}",
       "regression": "detected a regression",
+      "escalating": "flagged this issue as escalating: more than {forecast, plural, one {# event} other {# events}} in an hour",
       "firstSeen": "first saw this issue",
       "resolvedByCommit": "resolved this issue in commit {sha}",
       "closedOnGitHub": "closed the linked issue on GitHub",
@@ -1329,6 +1349,10 @@
         "name": "New event",
         "description": "Any event arrives, for a new issue or an existing one."
       },
+      "escalating": {
+        "name": "Escalating",
+        "description": "An issue you archived until escalating gets more events than usual."
+      },
       "metric_monitor": {
         "name": "Metric threshold",
         "description": "A metric crosses a threshold over a window. Opens an issue."
@@ -1340,7 +1364,8 @@
         "new_issue": "When <strong>a new issue</strong> appears",
         "regression": "When <strong>a resolved issue comes back</strong>",
         "new_feedback": "When <strong>a user sends feedback</strong>",
-        "new_event": "When <strong>any event</strong> arrives"
+        "new_event": "When <strong>any event</strong> arrives",
+        "escalating": "When <strong>an archived issue escalates</strong>"
       },
       "inEnvironments": " in <strong>{envs}</strong>",
       "atLevel": ", of level <strong>{level}</strong> or higher",
@@ -1502,6 +1527,7 @@
       "regression": "Hear about regressions",
       "new_feedback": "Hear about user feedback",
       "new_event": "Hear about every event",
+      "escalating": "Hear about escalating issues",
       "metric_monitor": "When a metric crosses a threshold"
     },
     "table": {

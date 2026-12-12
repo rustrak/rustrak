@@ -103,6 +103,8 @@ function describe(entry: ActivityEntry, t: Translate): string {
       const message = regressionMessage(d);
       return t(message.key, message.values);
     }
+    case 'set_escalating':
+      return t('activity.escalating', { forecast: Number(d.forecast ?? 0) });
     case 'set_resolved_by_age': {
       const message = resolvedByAgeMessage(d);
       return t(message.key, message.values);

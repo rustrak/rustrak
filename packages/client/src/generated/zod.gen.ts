@@ -172,7 +172,8 @@ export const zAlertType = z.enum([
     'new_issue',
     'regression',
     'new_feedback',
-    'new_event'
+    'new_event',
+    'escalating'
 ]);
 
 /**
@@ -2640,6 +2641,11 @@ export const zSentryIssueDetails = z.intersection(zSentryIssue, z.object({
  * `resolved` (or `resolvedInNextRelease`) status, ignored with any other.
  */
 export const zStatusDetailsUpdate = z.object({
+    ignoreCount: z.nullish(z.int()),
+    ignoreDuration: z.nullish(z.int()),
+    ignoreUserCount: z.nullish(z.int()),
+    ignoreUserWindow: z.nullish(z.int()),
+    ignoreWindow: z.nullish(z.int()),
     inNextRelease: z.nullish(z.boolean()),
     inRelease: z.nullish(z.string())
 });
@@ -2651,7 +2657,8 @@ export const zBulkUpdateIssues = z.object({
     ids: z.array(z.uuid()),
     priority: z.nullish(zIssuePriority),
     status: z.nullish(zIssueStatusUpdate),
-    statusDetails: z.nullish(zStatusDetailsUpdate)
+    statusDetails: z.nullish(zStatusDetailsUpdate),
+    substatus: z.nullish(z.string())
 });
 
 /**

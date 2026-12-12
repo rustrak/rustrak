@@ -22735,7 +22735,8 @@
           "new_issue",
           "regression",
           "new_feedback",
-          "new_event"
+          "new_event",
+          "escalating"
         ]
       },
       "AssembleBody": {
@@ -23377,6 +23378,12 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "substatus": {
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -30930,6 +30937,46 @@
         "type": "object",
         "description": "The release fields of Sentry's `StatusDetailsValidator`\n(`api/helpers/group_index/validators/status_details.py`): read with a\n`resolved` (or `resolvedInNextRelease`) status, ignored with any other.",
         "properties": {
+          "ignoreCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Archive until it occurs this many more times (in `ignoreWindow`)."
+          },
+          "ignoreDuration": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Archive for this many minutes."
+          },
+          "ignoreUserCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Archive until it affects this many more users (in `ignoreUserWindow`)."
+          },
+          "ignoreUserWindow": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Minutes `ignoreUserCount` users must be affected in (at most a week)."
+          },
+          "ignoreWindow": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Minutes `ignoreCount` occurrences must happen in (at most a week)."
+          },
           "inNextRelease": {
             "type": [
               "boolean",

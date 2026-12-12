@@ -102,6 +102,7 @@ pub(crate) fn container_entries<T: serde::de::DeserializeOwned>(
 
 pub mod alert;
 pub mod auth_token;
+pub mod escalation;
 pub mod event;
 pub mod gen_ai;
 pub mod github;
@@ -121,6 +122,7 @@ pub mod saved_view;
 pub mod schedule;
 pub mod session;
 pub mod sidebar;
+pub mod snooze;
 pub mod source_file;
 pub mod span_v2;
 pub mod stats;

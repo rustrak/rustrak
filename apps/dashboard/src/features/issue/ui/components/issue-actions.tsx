@@ -19,7 +19,12 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { issueMutations } from '@/features/issue/api/mutations';
+import { archiveActions } from '@/features/issue/model/archive';
 import { toggleSpam } from '@/features/issue/model/feedback-mailbox';
+import {
+  type ArchiveChange,
+  toggleArchive,
+} from '@/features/issue/model/status';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
@@ -109,9 +114,9 @@ export function IssueActionBar({
 
   const resolve = () =>
     update({ status: resolved ? 'unresolved' : 'resolved' });
-  // Plain `ignored`: nothing on the server brings an archived issue back when
-  // it escalates yet, so the page does not offer to wait for that.
-  const archive = () => update(toggleSpam(issue.status));
+  // A feedback is spam, archived for good; an issue until it escalates.
+  const archive = () =>
+    update(feedback ? toggleSpam(issue.status) : toggleArchive(issue.status));
   const copyLink = () => copy(window.location.href, t('detail.linkCopied'));
   const copyMarkdown = () => copy(markdown(), t('detail.markdownCopied'));
 
@@ -215,6 +220,7 @@ export function IssueActionBar({
           isPending={isPending}
           resolve={resolve}
           archive={archive}
+          archiveWith={update}
           resolveInNextRelease={() =>
             update({ status: 'resolvedInNextRelease' })
           }
@@ -327,6 +333,7 @@ function TriageButtons({
   isPending,
   resolve,
   archive,
+  archiveWith,
   resolveInNextRelease,
   resolveInCurrentRelease,
   chooseRelease,
@@ -337,6 +344,7 @@ function TriageButtons({
   isPending: boolean;
   resolve: () => void;
   archive: () => void;
+  archiveWith: (change: ArchiveChange) => void;
   resolveInNextRelease: () => void;
   resolveInCurrentRelease: () => void;
   chooseRelease?: () => void;
@@ -392,23 +400,32 @@ function TriageButtons({
         </SplitButton>
       )}
 
-      {/* One archive, with no "until escalating" beside it: that variant
-          waits for the server to reopen issues that escalate. */}
-      <Button
-        variant="secondary"
-        icon={MuteIcon}
-        disabled={isPending}
-        onClick={archive}
-        shortcut="E"
-      >
-        {feedback
-          ? archived
-            ? t('actions.moveToInbox')
-            : t('actions.markSpam')
-          : archived
-            ? t('actions.unarchive')
-            : t('actions.archive')}
-      </Button>
+      {feedback || archived ? (
+        <Button
+          variant="secondary"
+          icon={MuteIcon}
+          disabled={isPending}
+          onClick={archive}
+          shortcut="E"
+        >
+          {feedback
+            ? archived
+              ? t('actions.moveToInbox')
+              : t('actions.markSpam')
+            : t('actions.unarchive')}
+        </Button>
+      ) : (
+        <SplitButton
+          variant="secondary"
+          icon={MuteIcon}
+          onClick={archive}
+          disabled={isPending}
+          menuLabel={t('archiveMenu.label')}
+          actions={archiveActions(t, archiveWith)}
+        >
+          {t('actions.archive')}
+        </SplitButton>
+      )}
     </>
   );
 }

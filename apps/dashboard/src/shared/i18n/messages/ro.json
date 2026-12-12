@@ -497,6 +497,25 @@
       "resolveInCurrentRelease": "Rezolvă în versiunea curentă",
       "resolveInAnotherRelease": "Rezolvă în altă versiune…"
     },
+    "archiveMenu": {
+      "label": "Alte moduri de arhivare",
+      "untilEscalating": "Până la escaladare",
+      "untilEscalatingHint": "Revine singură dacă primește mai multe evenimente decât de obicei",
+      "forever": "Pentru totdeauna",
+      "for": "Timp de…",
+      "untilOccurs": "Până apare din nou…",
+      "untilAffects": "Până afectează încă…",
+      "fromNow": "de acum",
+      "perHour": "pe oră",
+      "perDay": "pe zi",
+      "perWeek": "pe săptămână",
+      "minutes": "{count, plural, one {# minut} few {# minute} other {# de minute}}",
+      "hours": "{count, plural, one {# oră} few {# ore} other {# de ore}}",
+      "days": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
+      "weeks": "{count, plural, one {# săptămână} few {# săptămâni} other {# de săptămâni}}",
+      "times": "{count, plural, one {# dată} few {# ori} other {# de ori}}",
+      "users": "{count, plural, one {# utilizator} few {# utilizatori} other {# de utilizatori}}"
+    },
     "toasts": {
       "updateFailed": "Actualizarea problemelor a eșuat",
       "deleteOneFailed": "Ștergerea problemei a eșuat",
@@ -544,6 +563,7 @@
       "statusChanged": "a schimbat starea în {status}",
       "priorityChanged": "a setat prioritatea la {priority}",
       "regression": "a detectat o regresie",
+      "escalating": "a marcat această problemă ca fiind în escaladare: peste {forecast, plural, one {# eveniment} few {# evenimente} other {# de evenimente}} într-o oră",
       "firstSeen": "a văzut prima dată această problemă",
       "resolvedByCommit": "a rezolvat acest issue în commitul {sha}",
       "closedOnGitHub": "a închis issue-ul legat pe GitHub",
@@ -1329,6 +1349,10 @@
         "name": "Eveniment nou",
         "description": "Sosește orice eveniment, pentru o problemă nouă sau existentă."
       },
+      "escalating": {
+        "name": "În escaladare",
+        "description": "O problemă arhivată până la escaladare primește mai multe evenimente decât de obicei."
+      },
       "metric_monitor": {
         "name": "Prag de metrică",
         "description": "O metrică depășește un prag într-o fereastră. Deschide un issue."
@@ -1340,7 +1364,8 @@
         "new_issue": "Când apare <strong>o problemă nouă</strong>",
         "regression": "Când <strong>revine o problemă rezolvată</strong>",
         "new_feedback": "Când <strong>un utilizator trimite feedback</strong>",
-        "new_event": "Când sosește <strong>orice eveniment</strong>"
+        "new_event": "Când sosește <strong>orice eveniment</strong>",
+        "escalating": "Când <strong>o problemă arhivată escaladează</strong>"
       },
       "inEnvironments": " în <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> sau mai sus",
@@ -1502,6 +1527,7 @@
       "regression": "Să aflu de regresii",
       "new_feedback": "Să aflu de feedback-ul utilizatorilor",
       "new_event": "Află despre fiecare eveniment",
+      "escalating": "Află despre problemele care escaladează",
       "metric_monitor": "Când o metrică depășește un prag"
     },
     "table": {
