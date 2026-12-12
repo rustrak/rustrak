@@ -1518,6 +1518,10 @@
       "created": "생성일",
       "setup": "설정",
       "channelFailing": "실패 중"
+    },
+    "integrationSetting": {
+      "unset": "설정 안 됨",
+      "inherited": "인스턴스와 동일: {name}"
     }
   },
   "events": {
@@ -2820,6 +2824,7 @@
         "networkSetting": "{setting}에 지정된 호스트",
         "events": "받는 이벤트",
         "core": "Rustrak 데이터에 대한 작업",
+        "integrations": "연동을 통해 전송",
         "none": "없음",
         "yes": "예",
         "about": "정보",
@@ -2852,7 +2857,8 @@
         "pages": "페이지",
         "widgets": "위젯",
         "repository": "저장소",
-        "openSetup": "설정 및 구성"
+        "openSetup": "설정 및 구성",
+        "direct": "직접 보내는 통합"
       },
       "form": {
         "save": "저장",
@@ -2907,11 +2913,26 @@
         "confirm": "승인하고 설치",
         "host": "{host} 호출",
         "hostSetting": "설정 {setting}의 호스트 호출",
-        "event": "{event} 이벤트 수신"
+        "event": "{event} 이벤트 수신",
+        "integration": "{integration}(으)로 전송",
+        "direct": "공유한 {integration} 통합으로, 플러그인이 고른 곳에 보내기"
       },
       "core": {
         "issuesRead": "이슈 읽기",
         "issuesUpdate": "이슈 변경"
+      },
+      "integrations": {
+        "slack": "Slack",
+        "email": "이메일",
+        "webhook": "웹훅",
+        "customWebhook": "사용자 정의 웹훅",
+        "github": "GitHub"
+      },
+      "direct": {
+        "title": "직접 보내는 데 쓰는 통합",
+        "hint": "이 플러그인은 각 메시지를 어디로 보낼지 직접 고릅니다. 여기서 켠 통합으로만 보내며 자격 증명은 볼 수 없습니다.",
+        "none": "사용하는 종류의 통합이 아직 없습니다",
+        "failed": "통합을 변경하지 못했습니다"
       }
     }
   },

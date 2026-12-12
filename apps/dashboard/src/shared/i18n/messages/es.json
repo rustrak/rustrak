@@ -1518,6 +1518,10 @@
       "created": "Creada",
       "setup": "Configuración",
       "channelFailing": "Falla"
+    },
+    "integrationSetting": {
+      "unset": "Sin configurar",
+      "inherited": "Como la instancia: {name}"
     }
   },
   "events": {
@@ -2820,6 +2824,7 @@
         "networkSetting": "los hosts de {setting}",
         "events": "Recibe eventos",
         "core": "Actúa sobre los datos de Rustrak",
+        "integrations": "Envía por integraciones",
         "none": "Ninguno",
         "yes": "Sí",
         "about": "Acerca de",
@@ -2852,7 +2857,8 @@
         "pages": "Páginas",
         "widgets": "Widgets",
         "repository": "Repositorio",
-        "openSetup": "Instalación y ajustes"
+        "openSetup": "Instalación y ajustes",
+        "direct": "Envía directamente por"
       },
       "form": {
         "save": "Guardar",
@@ -2907,11 +2913,26 @@
         "confirm": "Aprobar e instalar",
         "host": "Llamar a {host}",
         "hostSetting": "Llamar a los hosts de su ajuste {setting}",
-        "event": "Recibir el evento {event}"
+        "event": "Recibir el evento {event}",
+        "integration": "Enviar por {integration}",
+        "direct": "Enviar por las integraciones de {integration} que compartas con él, a donde elija"
       },
       "core": {
         "issuesRead": "Leer problemas",
         "issuesUpdate": "Cambiar problemas"
+      },
+      "integrations": {
+        "slack": "Slack",
+        "email": "Email",
+        "webhook": "Webhooks",
+        "customWebhook": "Webhooks personalizados",
+        "github": "GitHub"
+      },
+      "direct": {
+        "title": "Integraciones por las que envía directamente",
+        "hint": "Este plugin elige a dónde va cada mensaje. Solo envía por las integraciones que actives aquí, y nunca ve sus credenciales.",
+        "none": "Aún no hay integraciones de los tipos que usa",
+        "failed": "No se pudo cambiar la integración"
       }
     }
   },

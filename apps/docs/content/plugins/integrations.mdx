@@ -1,0 +1,148 @@
+---
+description: "Send Slack messages, emails, signed webhooks and GitHub issues from a plugin through the integrations the admin picks for it, without the plugin ever seeing their credentials."
+---
+
+# Integrations
+
+A plugin can send through the integrations configured in Rustrak: a Slack message, an email, a signed webhook, a custom webhook, a GitHub issue or comment. It never picks the integration and never sees its credentials. The admin picks it, in a setting of type `integration`, along with where it sends: the Slack channel, the email recipients, the URL. The plugin names the setting and what to send, and Rustrak sends it the way it sends alerts.
+
+This plugin tells Slack about each new issue in the checkout code:
+
+```typescript
+// rustrak.config.ts
+export default defineConfig({
+  name: 'Checkout watch',
+  rustrak: '>=0.39.0',
+  settings: {
+    alerts: { type: 'integration', kind: 'slack', scope: 'project' },
+  },
+});
+```
+
+```rust
+// src/server/events/issues.rs
+use rustrak_plugin::events::IssueEvent;
+use rustrak_plugin::integrations::SlackMessage;
+use rustrak_plugin::prelude::*;
+
+#[on_event("issue.created")]
+fn tell_slack(ctx: &Ctx, event: Json<IssueEvent>) -> Result<()> {
+    let issue = event.0.issue;
+    if !issue.culprit.starts_with("app/checkout") {
+        return Ok(());
+    }
+    ctx.slack("alerts")
+        .send(&SlackMessage::text(format!("New in checkout: {}", issue.title)))?;
+    Ok(())
+}
+```
+
+## Integration settings
+
+A setting with `type: 'integration'` takes one integration of its `kind`: `slack`, `email`, `webhook` or `custom_webhook`. It appears in the plugin's settings form like any other setting, as a choice among the instance's integrations of that kind, followed by the same fields an alert rule's channel has:
+
+| Kind | Where it sends |
+|---|---|
+| `slack` | A bot's channel. An incoming webhook posts to its own |
+| `email` | The recipients, one or more |
+| `webhook`, `custom_webhook` | A URL instead of the integration's, and headers added to its own |
+
+Like other settings, it can be `required`, and with `scope: 'project'` each project can pick its own integration: the call sends through the one of the project it runs in, or the instance's when the project picks none. Label it in `src/messages/` as any setting.
+
+The plugin does not read it back: `ctx.settings()` leaves integration settings out, so a URL or a header set there stays with Rustrak. Setting a URL other than the integration's own takes `integrations:update`, as it does in an alert rule, since the integration's headers go with it.
+
+A setting nobody has set sends nothing and answers `NotSet`, so a plugin works with the settings it has and skips the rest. Deleting the integration unsets it.
+
+## Sending directly
+
+Some plugins let their own users choose where each message goes, for example an automation whose steps each name a channel and recipients. Such a plugin declares the kinds it sends through directly:
+
+```typescript
+export default defineConfig({
+  name: 'Automations',
+  rustrak: '>=0.39.0',
+  integrations: { direct: ['slack', 'email'] },
+});
+```
+
+The owner then turns on, on the plugin's **Configuration** tab, the integrations of those kinds it may use. The plugin lists them and sends through any of them, wherever it says:
+
+```rust
+let shared = ctx.direct().list()?; // id, name and kind of each one
+
+ctx.direct().slack(id, Some("#deploys"), &SlackMessage::text("Deploy 1.4.1 is out"))?;
+ctx.direct().email(id, &["oncall@example.com".into()], &EmailMessage {
+    subject: "Nightly import failed".into(),
+    body: "The import stopped at 03:12.".into(),
+})?;
+ctx.direct().webhook(id, &serde_json::json!({ "deployed": "1.4.1" }))?; // to the integration's own URL
+```
+
+An integration the owner has not turned on answers `Forbidden`. Any other plugin uses integration settings: the admin, not the plugin, decides where its messages go.
+
+## Permissions
+
+The kinds a plugin sends through are approved when it is installed, by kind: the plugin's page lists them under **Sends through integrations**, and the kinds it sends through directly under **Sends directly through**. Which integration a setting names is the admin's choice, not something the plugin asks for. Code that sends through a kind with no integration setting of it, or directly without `integrations.direct`, is refused at install, and an update that brings a new kind is not installed until the owner approves it, as with [Rustrak's data](/plugins/core).
+
+## GitHub
+
+The GitHub App is the instance's one, so it needs no setting: `github: true` in `rustrak.config.ts`, approved with the rest. `create_issue` and `comment` work on issues in the projects the plugin runs in; any other is `NotFound`. In a [route](/plugins/server) a person calls, the action is theirs too: someone who cannot change the issue gets `Forbidden`, and a comment names them.
+
+## Who sent it
+
+- **Webhooks and custom webhooks** carry `x-rustrak-plugin: <plugin id>`, which no header configured on the integration can set, besides the usual `x-rustrak-signature`.
+- **Emails** carry the header `X-Rustrak-Plugin: <plugin id>`.
+- **GitHub** issues end with "Opened by the checkout-watch plugin in Rustrak", and comments start with "Rustrak, via the checkout-watch plugin", with the plugin id.
+- **Slack** messages are the plugin's text as it wrote it.
+
+## The calls
+
+```rust
+use rustrak_plugin::integrations::{EmailMessage, NewIssue, SlackMessage};
+
+ctx.slack("alerts").send(&SlackMessage {
+    text: "Deploy 1.4.1 is out".into(),
+    blocks: None, // Block Kit, as JSON
+})?;
+
+ctx.email("report").send(&EmailMessage {
+    subject: "Nightly import failed".into(),
+    body: "The import stopped at 03:12.".into(), // plain text
+})?;
+
+// POSTed as JSON, with the integration's headers, signed with its secret.
+let answer = ctx.webhook("deploys").send(&serde_json::json!({ "deployed": "1.4.1" }))?;
+// answer.status, answer.body: what the endpoint answered
+
+// The integration's own template renders the body from this context.
+ctx.custom_webhook("bot").send(&serde_json::json!({ "issue": { "title": "TypeError" } }))?;
+
+let repos = ctx.github().repositories()?;     // every owner/repo the App reaches
+let link = ctx.github().create_issue(&issue_id, &NewIssue {
+    repository: None,                          // None: the project's repository
+    title: Some("Checkout fails on Safari".into()),
+    ..NewIssue::default()                      // the rest: the project's template
+})?;
+let commented = ctx.github().comment(&issue_id, "Fixed in 1.4.1")?;
+```
+
+An email goes through the integration's SMTP server, or the instance's when the integration has none of its own. `create_issue` links the new GitHub issue to the Rustrak issue, as the issue page's button does; `comment` writes on every GitHub issue linked to it and returns them.
+
+The types are part of the plugin interface, `rustrak:plugin@0.1.4`.
+
+## When it fails
+
+Each call is one attempt and answers an `IntegrationError`:
+
+| Error | When |
+|---|---|
+| `NotSet` | An integration setting nobody has set where the call runs |
+| `Forbidden` | Not an integration setting of that kind, an integration not turned on for the plugin, or a GitHub issue the person calling the route cannot change |
+| `NotFound` | On GitHub, an issue that does not exist or is in a project the plugin does not run in |
+| `Disabled` | The integration is turned off |
+| `Invalid(reason)` | Something the integration cannot send: a body that is not JSON, a context that is not a JSON object, an email with no recipients |
+| `Provider { status, message }` | The provider refused it: its HTTP status when it answered over HTTP, and what it said, with the integration's secrets masked as `****` |
+| `Timeout` | The provider did not answer in time |
+| `Connection(reason)` | No connection, or an address Rustrak does not send alerts to |
+
+The limits are the integrations' own, the ones alerts have: the same timeout, the same addresses refused, the same answer size read. A failure never stops the other events or plugins. To try again later, [queue a job](/plugins/jobs) from the handler. With `?` in a route, `NotFound` answers 404, `Forbidden` 403, `Invalid` 400 and the rest 500.

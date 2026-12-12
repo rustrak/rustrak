@@ -25,6 +25,7 @@ import {
   settingsPatch,
   settingText,
 } from '../../model/settings';
+import { useIntegrationControl } from '../hooks/use-integration-control';
 
 /**
  * A plugin's settings, as one form for every plugin: drawn from the schema
@@ -287,6 +288,11 @@ function TextControl({
   );
 }
 
+function IntegrationControl({ spec, ...props }: ControlProps) {
+  const Control = useIntegrationControl();
+  return Control ? <Control {...props} kind={spec.kind ?? ''} /> : null;
+}
+
 const CONTROLS: Record<
   SettingSpec['type'],
   (props: ControlProps) => ReactNode
@@ -297,4 +303,5 @@ const CONTROLS: Record<
   number: NumberControl,
   text: TextControl,
   url: TextControl,
+  integration: IntegrationControl,
 };

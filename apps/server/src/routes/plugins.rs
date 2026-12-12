@@ -55,6 +55,11 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
                 .route(web::delete().to(uninstall_plugin)),
         )
         .service(
+            web::resource("/api/settings/plugins/{plugin}/integrations/{integration}")
+                .route(web::put().to(share_integration))
+                .route(web::delete().to(unshare_integration)),
+        )
+        .service(
             web::resource("/api/settings/plugins/{plugin}/settings")
                 .route(web::get().to(instance_settings))
                 .route(web::put().to(set_instance_settings)),
@@ -217,6 +222,66 @@ pub async fn configure_plugin(
         body.projects.as_deref(),
     )
     .await?;
+    Ok(HttpResponse::Ok().json(host.summary(pool.get_ref(), &id).await?))
+}
+
+#[cfg_attr(feature = "openapi", utoipa::path(
+    put,
+    path = "/api/settings/plugins/{plugin}/integrations/{integration}",
+    operation_id = "plugins.shareIntegration",
+    tag = "plugins",
+    params(
+        ("plugin" = String, Path, description = "Plugin id"),
+        ("integration" = i32, Path, description = "Integration id"),
+    ),
+    responses(
+        (status = 200, description = "Shared", body = crate::plugins::host::PluginSummary),
+        (status = 400, description = "Of a kind the plugin does not send through directly", body = crate::error::ErrorResponse),
+        (status = 403, description = "Not an owner", body = crate::error::ErrorResponse),
+        (status = 404, description = "No such plugin or integration", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+/// Shares an integration with a plugin that sends directly: it may send
+/// through it wherever it says, never seeing its credentials.
+pub async fn share_integration(
+    host: web::Data<PluginHost>,
+    pool: web::Data<DbPool>,
+    actor: ApiActor,
+    path: web::Path<(String, i32)>,
+) -> AppResult<HttpResponse> {
+    require_owner(&actor)?;
+    let (id, integration) = path.into_inner();
+    host.share(pool.get_ref(), &id, integration, true).await?;
+    Ok(HttpResponse::Ok().json(host.summary(pool.get_ref(), &id).await?))
+}
+
+#[cfg_attr(feature = "openapi", utoipa::path(
+    delete,
+    path = "/api/settings/plugins/{plugin}/integrations/{integration}",
+    operation_id = "plugins.unshareIntegration",
+    tag = "plugins",
+    params(
+        ("plugin" = String, Path, description = "Plugin id"),
+        ("integration" = i32, Path, description = "Integration id"),
+    ),
+    responses(
+        (status = 200, description = "No longer shared", body = crate::plugins::host::PluginSummary),
+        (status = 403, description = "Not an owner", body = crate::error::ErrorResponse),
+        (status = 404, description = "No such plugin", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+/// Stops sharing an integration with a plugin.
+pub async fn unshare_integration(
+    host: web::Data<PluginHost>,
+    pool: web::Data<DbPool>,
+    actor: ApiActor,
+    path: web::Path<(String, i32)>,
+) -> AppResult<HttpResponse> {
+    require_owner(&actor)?;
+    let (id, integration) = path.into_inner();
+    host.share(pool.get_ref(), &id, integration, false).await?;
     Ok(HttpResponse::Ok().json(host.summary(pool.get_ref(), &id).await?))
 }
 
@@ -443,6 +508,7 @@ pub async fn set_instance_settings(
             &path.into_inner(),
             None,
             body.into_inner().0,
+            true,
         )
         .await?;
     Ok(HttpResponse::Ok().json(view))
@@ -508,6 +574,9 @@ pub async fn set_project_settings(
             &plugin,
             Some(project_id),
             body.into_inner().0,
+            actor
+                .access
+                .can(Resource::Integrations, Action::Update, None),
         )
         .await?;
     Ok(HttpResponse::Ok().json(view))

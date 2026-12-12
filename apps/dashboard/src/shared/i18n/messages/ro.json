@@ -1518,6 +1518,10 @@
       "created": "Creată",
       "setup": "Configurare",
       "channelFailing": "Eșuează"
+    },
+    "integrationSetting": {
+      "unset": "Nesetat",
+      "inherited": "Ca instanța: {name}"
     }
   },
   "events": {
@@ -2820,6 +2824,7 @@
         "networkSetting": "gazdele din {setting}",
         "events": "Primește evenimentele",
         "core": "Acționează asupra datelor Rustrak",
+        "integrations": "Trimite prin integrări",
         "none": "Niciuna",
         "yes": "Da",
         "about": "Despre",
@@ -2852,7 +2857,8 @@
         "pages": "Pagini",
         "widgets": "Widgeturi",
         "repository": "Depozit",
-        "openSetup": "Instalare și setări"
+        "openSetup": "Instalare și setări",
+        "direct": "Trimite direct prin"
       },
       "form": {
         "save": "Salvează",
@@ -2907,11 +2913,26 @@
         "confirm": "Aprobă și instalează",
         "host": "Să apeleze {host}",
         "hostSetting": "Să apeleze gazdele din setarea {setting}",
-        "event": "Să primească evenimentul {event}"
+        "event": "Să primească evenimentul {event}",
+        "integration": "Trimite prin {integration}",
+        "direct": "Trimite prin integrările {integration} pe care i le partajezi, unde alege el"
       },
       "core": {
         "issuesRead": "Să citească problemele",
         "issuesUpdate": "Să modifice problemele"
+      },
+      "integrations": {
+        "slack": "Slack",
+        "email": "Email",
+        "webhook": "Webhook-uri",
+        "customWebhook": "Webhook-uri personalizate",
+        "github": "GitHub"
+      },
+      "direct": {
+        "title": "Integrări prin care trimite direct",
+        "hint": "Acest plugin alege unde merge fiecare mesaj. Trimite doar prin integrările activate aici și nu le vede niciodată credențialele.",
+        "none": "Încă nicio integrare de tipurile pe care le folosește",
+        "failed": "Integrarea nu a putut fi schimbată"
       }
     }
   },

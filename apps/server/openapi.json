@@ -3018,7 +3018,7 @@
           "Alert Channels"
         ],
         "summary": "Lists the channels alerts can go through.",
-        "description": "`integrations:read` sees their credentials masked, `integrations:update`\neverything but the secrets (passwords, tokens, signing secrets, header\nvalues), which no response returns. Holding an alert-rules permission on any project is enough for the\nrest, without them: choosing where a rule notifies takes a channel's name,\nnot its secrets.",
+        "description": "`integrations:read` sees their credentials masked, `integrations:update`\neverything but the secrets (passwords, tokens, signing secrets, header\nvalues), which no response returns. Holding an alert-rules permission on\nany project, or changing one, is enough for the rest, without them:\nchoosing where a rule or a plugin's setting sends takes a channel's name,\nnot its secrets. A Slack channel's `method` is no secret, and says\nwhether a channel can be named, so everyone sees it; nor is whether a\nwebhook has a URL of its own, which says whether a rule must name one.",
         "operationId": "alertChannels.list",
         "responses": {
           "200": {
@@ -3045,7 +3045,7 @@
             }
           },
           "403": {
-            "description": "Missing integrations:read and every alert-rules permission",
+            "description": "Missing integrations:read, every alert-rules permission and project:update",
             "content": {
               "application/json": {
                 "schema": {
@@ -18780,6 +18780,148 @@
         ]
       }
     },
+    "/api/settings/plugins/{plugin}/integrations/{integration}": {
+      "put": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Shares an integration with a plugin that sends directly: it may send\nthrough it wherever it says, never seeing its credentials.",
+        "operationId": "plugins.shareIntegration",
+        "parameters": [
+          {
+            "name": "plugin",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "integration",
+            "in": "path",
+            "description": "Integration id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Of a kind the plugin does not send through directly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plugin or integration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Stops sharing an integration with a plugin.",
+        "operationId": "plugins.unshareIntegration",
+        "parameters": [
+          {
+            "name": "plugin",
+            "in": "path",
+            "description": "Plugin id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "integration",
+            "in": "path",
+            "description": "Integration id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No longer shared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginSummary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plugin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/api/settings/plugins/{plugin}/settings": {
       "get": {
         "tags": [
@@ -27796,6 +27938,9 @@
           "networkSettings",
           "events",
           "core",
+          "directIntegrations",
+          "sharedIntegrations",
+          "github",
           "allProjects",
           "projects",
           "ui",
@@ -27831,12 +27976,23 @@
               "null"
             ]
           },
+          "directIntegrations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderType"
+            },
+            "description": "The kinds of integration it sends through directly, wherever it\nsays: through the ones the owner shares with it."
+          },
           "events": {
             "type": "array",
             "items": {
               "type": "string"
             },
             "description": "The core events it receives (`issue.created`, ...), with their data."
+          },
+          "github": {
+            "type": "boolean",
+            "description": "Whether it acts on GitHub through the GitHub App."
           },
           "icon": {
             "type": [
@@ -27917,6 +28073,14 @@
               "$ref": "#/components/schemas/SettingSpec"
             },
             "description": "What its settings form is drawn from."
+          },
+          "sharedIntegrations": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The integrations the owner shares with it, by id."
           },
           "ui": {
             "oneOf": [
@@ -30414,6 +30578,17 @@
           "key": {
             "type": "string"
           },
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProviderType",
+                "description": "An integration setting's kind of integration."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "max": {
             "type": [
               "number",
@@ -30457,7 +30632,8 @@
           "secret",
           "number",
           "boolean",
-          "select"
+          "select",
+          "integration"
         ]
       },
       "SettingsPatch": {

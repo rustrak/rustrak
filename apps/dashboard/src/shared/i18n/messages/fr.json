@@ -1518,6 +1518,10 @@
       "created": "Créée",
       "setup": "Configuration",
       "channelFailing": "En échec"
+    },
+    "integrationSetting": {
+      "unset": "Non défini",
+      "inherited": "Comme l'instance : {name}"
     }
   },
   "events": {
@@ -2820,6 +2824,7 @@
         "networkSetting": "les hôtes de {setting}",
         "events": "Reçoit les événements",
         "core": "Agit sur les données de Rustrak",
+        "integrations": "Envoie via des intégrations",
         "none": "Aucune",
         "yes": "Oui",
         "about": "À propos",
@@ -2852,7 +2857,8 @@
         "pages": "Pages",
         "widgets": "Widgets",
         "repository": "Dépôt",
-        "openSetup": "Installation et réglages"
+        "openSetup": "Installation et réglages",
+        "direct": "Envoie directement par"
       },
       "form": {
         "save": "Enregistrer",
@@ -2907,11 +2913,26 @@
         "confirm": "Approuver et installer",
         "host": "Appeler {host}",
         "hostSetting": "Appeler les hôtes de son réglage {setting}",
-        "event": "Recevoir l’événement {event}"
+        "event": "Recevoir l’événement {event}",
+        "integration": "Envoyer via {integration}",
+        "direct": "Envoyer par les intégrations {integration} que vous partagez avec lui, où il le choisit"
       },
       "core": {
         "issuesRead": "Lire les problèmes",
         "issuesUpdate": "Modifier les problèmes"
+      },
+      "integrations": {
+        "slack": "Slack",
+        "email": "E-mail",
+        "webhook": "Webhooks",
+        "customWebhook": "Webhooks personnalisés",
+        "github": "GitHub"
+      },
+      "direct": {
+        "title": "Intégrations par lesquelles il envoie directement",
+        "hint": "Ce plugin choisit où va chaque message. Il n'envoie que par les intégrations activées ici et ne voit jamais leurs identifiants.",
+        "none": "Aucune intégration des types qu'il utilise pour l'instant",
+        "failed": "Impossible de modifier l'intégration"
       }
     }
   },

@@ -61,12 +61,26 @@ export type SelectSetting<Option extends string = string> = SettingBase & {
   default?: Option;
 };
 
+/** A kind of integration configured in Rustrak. */
+export type IntegrationKind = 'slack' | 'email' | 'webhook' | 'custom_webhook';
+
+/**
+ * One of Rustrak's integrations, and where it sends (the Slack channel, the
+ * email recipients, the URL), picked by the admin: the plugin sends through
+ * it by key (`ctx.slack('alerts')`), never seeing its credentials.
+ */
+export type IntegrationSetting = SettingBase & {
+  type: 'integration';
+  kind: IntegrationKind;
+};
+
 export type SettingField =
   | TextSetting
   | SecretSetting
   | NumberSetting
   | BooleanSetting
-  | SelectSetting;
+  | SelectSetting
+  | IntegrationSetting;
 
 /** `settings`: by key, camelCase, its name in code. */
 export type Settings = Record<string, SettingField>;
@@ -116,6 +130,21 @@ export interface PluginConfig<
   core?: {
     issues?: readonly ('read' | 'update')[];
   };
+  /**
+   * For a plugin whose own users choose where each message goes (an
+   * automation's step): the kinds of integration it sends through directly
+   * (`ctx.direct()`), through the ones the owner shares with it. Any other
+   * plugin declares integration settings instead. An update that asks for a
+   * new kind needs the admin's approval again.
+   */
+  integrations?: {
+    direct: NonEmpty<IntegrationKind>;
+  };
+  /**
+   * Whether it opens and comments on GitHub issues through the GitHub App
+   * connected to Rustrak (`ctx.github()`), in the projects it is active in.
+   */
+  github?: boolean;
   /**
    * What the admin can change, drawn by Rustrak as the plugin's settings
    * form. Labelled by `settings.<key>.label` (and `.description`) in

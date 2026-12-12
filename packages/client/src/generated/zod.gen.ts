@@ -2396,13 +2396,15 @@ export const zSettingType = z.enum([
     'secret',
     'number',
     'boolean',
-    'select'
+    'select',
+    'integration'
 ]);
 
 export const zSettingSpec = z.object({
     default: z.optional(z.unknown()),
     integer: z.nullish(z.boolean()),
     key: z.string(),
+    kind: z.nullish(zProviderType),
     max: z.nullish(z.number()),
     min: z.nullish(z.number()),
     options: z.nullish(z.array(z.string())),
@@ -3012,7 +3014,9 @@ export const zPluginSummary = z.object({
     core: z.array(z.string()),
     database: z.boolean(),
     description: z.nullable(z.string()),
+    directIntegrations: z.array(zProviderType),
     events: z.array(z.string()),
+    github: z.boolean(),
     icon: z.nullable(z.string()),
     id: z.string(),
     logo: z.nullable(z.string()),
@@ -3026,6 +3030,7 @@ export const zPluginSummary = z.object({
     readme: z.record(z.string(), z.string()),
     repository: z.nullable(z.string()),
     settings: z.array(zSettingSpec),
+    sharedIntegrations: z.array(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
     ui: z.nullable(zPluginUi),
     verified: z.boolean(),
     version: z.string()
@@ -6274,6 +6279,26 @@ export const zPluginsConfigurePath = z.object({
  * Updated
  */
 export const zPluginsConfigureResponse = zPluginSummary;
+
+export const zPluginsUnshareIntegrationPath = z.object({
+    plugin: z.string(),
+    integration: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * No longer shared
+ */
+export const zPluginsUnshareIntegrationResponse = zPluginSummary;
+
+export const zPluginsShareIntegrationPath = z.object({
+    plugin: z.string(),
+    integration: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Shared
+ */
+export const zPluginsShareIntegrationResponse = zPluginSummary;
 
 export const zPluginsSettingsPath = z.object({
     plugin: z.string()

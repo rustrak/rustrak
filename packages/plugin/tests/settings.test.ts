@@ -21,6 +21,7 @@ const settings: Settings = {
     default: 'simple',
   },
   endpoint: { type: 'url' },
+  alerts: { type: 'integration', kind: 'slack', scope: 'project' },
 };
 
 describe('settingsTs', () => {
@@ -33,6 +34,8 @@ describe('settingsTs', () => {
     expect(ts).toContain("mode: 'simple' | 'full-funnel';");
     expect(ts).toContain('endpoint: string | null;');
     expect(ts).not.toContain('apiKey');
+    // Sent through with ctx.slack('alerts'), never read.
+    expect(ts).not.toContain('alerts');
   });
 });
 
@@ -49,6 +52,7 @@ describe('settingsRust', () => {
     expect(rs).toContain('pub endpoint: Option<String>,');
     expect(rs).toContain('pub enum Mode {');
     expect(rs).toContain('#[serde(rename = "full-funnel")]\n    FullFunnel,');
+    expect(rs).not.toContain('alerts');
   });
 
   it('is an empty struct for a plugin with no settings', () => {
