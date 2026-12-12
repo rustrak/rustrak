@@ -22,7 +22,7 @@ scripts/lab.sh                                   # ingest, SQLite, 3 rounds main
 scripts/lab.sh --scenario backlog --runs 1       # memory per pending event
 scripts/lab.sh --scenario large --runs 1         # 4 MiB events + one ~64 MiB envelope
 scripts/lab.sh --scenario mixed                  # 500 req/s ingest + 4 readers on a 50k-event DB
-scripts/lab.sh --postgres                        # ingest against a postgres:16 container
+scripts/lab.sh --postgres                        # ingest against a postgres:19 container
 scripts/lab.sh --no-baseline --also arena:MALLOC_ARENA_MAX=2   # env A/B on the candidate
 scripts/lab.sh --release                         # shipped profile (fat LTO) for final numbers
 scripts/lab.sh --tmpfs                           # data on tmpfs: CPU-only control, not a headline
@@ -193,15 +193,15 @@ The compose file is parameterized by `PG_VERSION`, and `scripts/run-matrix.sh`
 runs the full matrix, rebuilding a **fresh** environment for every single run:
 
 ```bash
-# Full matrix: PG16 and PG18, five scenarios, three repeats each
+# Full matrix: PG16 and PG19, five scenarios, three repeats each
 ./scripts/run-matrix.sh
 
 # Narrower
-PG_VERSIONS="16 18" SCENARIOS="drain read" REPEATS=5 ./scripts/run-matrix.sh
+PG_VERSIONS="16 19" SCENARIOS="drain read" REPEATS=5 ./scripts/run-matrix.sh
 
 # Aggregate and compare
-cargo run --release -- matrix --baseline pg16 --candidate pg18 \
-  --markdown results/pg16-vs-pg18.md
+cargo run --release -- matrix --baseline pg16 --candidate pg19 \
+  --markdown results/pg16-vs-pg19.md
 ```
 
 Each run starts from an empty volume. This is not incidental: `drain` and `read`

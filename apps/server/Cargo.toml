@@ -204,11 +204,9 @@ rstest = "0.29.1"
 # Note: reqwest available from main dependencies
 
 # Database testing with real PostgreSQL containers
-# testcontainers held at 0.27: testcontainers-modules 0.15 (latest) still requires
-# testcontainers ^0.27, and 0.28 pulls bollard 0.21 whose pinned bollard-stubs
-# conflicts with bollard 0.20's. Bump once testcontainers-modules supports 0.28.
-testcontainers = "0.27.3"
-testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+# Plain GenericImage, no testcontainers-modules: the modules crate lags behind
+# testcontainers releases and held it back a version.
+testcontainers = "0.28.0"
 # atexit: the one Postgres container a test binary shares is removed when it exits.
 libc = "0.2.191"
 

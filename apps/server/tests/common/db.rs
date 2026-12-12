@@ -15,9 +15,11 @@ use tempfile::TempDir;
 // ── Postgres ─────────────────────────────────────────────────────────────────
 
 #[cfg(feature = "postgres")]
-use testcontainers::{ContainerAsync, ImageExt, runners::AsyncRunner};
-#[cfg(feature = "postgres")]
-use testcontainers_modules::postgres::Postgres;
+use testcontainers::{
+    ContainerAsync, GenericImage, ImageExt,
+    core::{IntoContainerPort, WaitFor},
+    runners::AsyncRunner,
+};
 
 #[cfg(feature = "postgres")]
 pub struct TestDb {
@@ -88,8 +90,12 @@ extern "C" fn remove_pg_container() {
 async fn start_pg_server() -> PgServer {
     use sqlx::Connection;
 
-    let container: ContainerAsync<Postgres> = Postgres::default()
-        .with_tag("16-alpine")
+    const READY: &str = "database system is ready to accept connections";
+    let container: ContainerAsync<GenericImage> = GenericImage::new("postgres", "19-alpine")
+        .with_exposed_port(5432.tcp())
+        .with_wait_for(WaitFor::message_on_stderr(READY))
+        .with_wait_for(WaitFor::message_on_stdout(READY))
+        .with_env_var("POSTGRES_PASSWORD", "postgres")
         .with_cmd(["-c", "fsync=off", "-c", "max_connections=1000"])
         .start()
         .await
@@ -100,7 +106,7 @@ async fn start_pg_server() -> PgServer {
         .await
         .expect("Failed to get port");
     // Shared by every test of this binary, so it is never dropped; it is
-    // removed when the binary exits (testcontainers 0.27 has no reaper).
+    // removed when the binary exits (no testcontainers reaper runs here).
     if std::env::var("TESTCONTAINERS_COMMAND").as_deref() != Ok("keep") {
         let _ = PG_CONTAINER_ID.set(container.id().to_string());
         // SAFETY: registers a plain `extern "C"` function with no arguments.

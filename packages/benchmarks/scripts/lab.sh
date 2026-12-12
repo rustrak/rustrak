@@ -5,7 +5,7 @@
 #
 #   scripts/lab.sh                          # ingest, SQLite, 3 rounds main vs wt
 #   scripts/lab.sh --scenario backlog --runs 1
-#   scripts/lab.sh --postgres               # ingest against a postgres:16 container
+#   scripts/lab.sh --postgres               # ingest against a postgres:19 container
 #   scripts/lab.sh --no-baseline --also arena:MALLOC_ARENA_MAX=2
 #   scripts/lab.sh --release                # the repo's real release profile (LTO)
 #   scripts/lab.sh -- --duration 30 --strace   # anything after -- goes to `lab`
@@ -19,7 +19,7 @@ REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 RUST=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$REPO/rust-toolchain.toml")
 IMAGE="rustrak-bench-toolchain:$RUST"
 NET=rustrak-bench-net
-PG=rustrak-bench-pg
+PG=rustrak-bench-pg19
 RESULTS="$REPO/packages/benchmarks/results/lab"
 
 SCENARIO=ingest RUNS=3 BACKEND=sqlite PROFILE=lab BASELINE=1 TMPFS=0 BUILD_ONLY=0
@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
         --tmpfs) TMPFS=1; shift ;;
         --build-only) BUILD_ONLY=1; shift ;;
         --wipe)
-            docker rm -f "$PG" >/dev/null 2>&1 || true
+            docker rm -f "$PG" rustrak-bench-pg >/dev/null 2>&1 || true
             docker volume ls -q --filter name=rustrak-bench- | xargs -r docker volume rm
             docker network rm "$NET" >/dev/null 2>&1 || true
             docker image rm "$IMAGE" 2>/dev/null || true
@@ -169,7 +169,7 @@ if [ "$BACKEND" = postgres ]; then
     docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/dev/null
     if ! docker inspect "$PG" >/dev/null 2>&1; then
         docker run -d --name "$PG" --network "$NET" -e POSTGRES_PASSWORD=bench \
-            -v rustrak-bench-pgdata:/var/lib/postgresql/data postgres:16 >/dev/null
+            -v rustrak-bench-pgdata19:/var/lib/postgresql postgres:19 >/dev/null
     fi
     docker start "$PG" >/dev/null # a no-op unless a Docker restart stopped it
     for _ in $(seq 60); do

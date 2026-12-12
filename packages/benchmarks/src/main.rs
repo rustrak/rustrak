@@ -120,7 +120,7 @@ enum Commands {
         #[arg(long, default_value = "pg16")]
         baseline: String,
         /// Candidate variant label
-        #[arg(long, default_value = "pg18")]
+        #[arg(long, default_value = "pg19")]
         candidate: String,
         /// Also write a Markdown report to this path
         #[arg(long)]
@@ -262,6 +262,12 @@ async fn main() -> anyhow::Result<()> {
                 "{}",
                 format!("Loaded {} runs from {}", results.len(), dir.display()).dimmed()
             );
+
+            if let Some(error) =
+                aggregate::missing_label(&aggregate::summarize(&results), &[&baseline, &candidate])
+            {
+                anyhow::bail!(error);
+            }
 
             aggregate::print_matrix(&results, &baseline, &candidate);
 

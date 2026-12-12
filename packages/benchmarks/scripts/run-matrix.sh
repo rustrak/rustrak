@@ -11,7 +11,7 @@
 #
 # Usage:
 #   ./scripts/run-matrix.sh                      # full matrix, defaults
-#   PG_VERSIONS="16 18" SCENARIOS="drain read" REPEATS=3 ./scripts/run-matrix.sh
+#   PG_VERSIONS="16 19" SCENARIOS="drain read" REPEATS=3 ./scripts/run-matrix.sh
 #
 # Results land in results/matrix/<label>-<scenario>-r<n>.json
 
@@ -35,10 +35,10 @@ LOG_DIR="$BENCH_DIR/results/logs"
 # visible by holding the version fixed and moving io_method.
 #
 # Examples:
-#   VARIANTS="pg16:16 pg18:18"
+#   VARIANTS="pg16:16 pg19:19"
 #   VARIANTS="pg18-sync:18:-c io_method=sync pg18-worker:18:-c io_method=worker"
 VARIANTS="${VARIANTS:-}"
-PG_VERSIONS="${PG_VERSIONS:-16 18}"
+PG_VERSIONS="${PG_VERSIONS:-16 19}"
 SCENARIOS="${SCENARIOS:-baseline sustained burst drain read}"
 REPEATS="${REPEATS:-3}"
 PG_PORT="${PG_PORT:-55432}"
