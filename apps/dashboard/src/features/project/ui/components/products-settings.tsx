@@ -26,6 +26,7 @@ import {
   keepsProduct,
   LOCKED_PRODUCT,
   orderedProducts,
+  PRODUCT_GROUPS,
   PRODUCTS,
 } from '@/features/project/model/products';
 import { useTranslations } from '@/shared/i18n/use-translations';
@@ -43,6 +44,14 @@ const ICONS: Record<Product, IconComponent> = {
 };
 
 const GROUP_OF = new Map(PRODUCTS.map((p) => [p.key, p.group]));
+const groupRank = (product: Product) =>
+  PRODUCT_GROUPS.indexOf(GROUP_OF.get(product) ?? 'triage');
+const GROUP_LABELS = {
+  triage: 'groupTriage',
+  explore: 'groupExplore',
+  insights: 'groupInsights',
+  monitors: 'groupMonitors',
+} as const;
 
 interface ProductsState {
   order: Product[];
@@ -78,9 +87,7 @@ export function ProductsSettings({
     // inside each group), so an order saved interleaved through the API still
     // reorders from the keyboard.
     order: orderedProducts(project.product_order).sort(
-      (a, b) =>
-        Number(GROUP_OF.get(a) === 'monitor') -
-        Number(GROUP_OF.get(b) === 'monitor'),
+      (a, b) => groupRank(a) - groupRank(b),
     ),
     disabled: project.disabled_products,
   });
@@ -122,8 +129,8 @@ export function ProductsSettings({
     return order;
   };
 
-  // A product moves within its sidebar group: the sidebar lists Triage and
-  // Monitor under their own headings, so an order across them could not show.
+  // A product moves within its sidebar group: the sidebar lists groups under
+  // their own headings, so an order across them could not show.
   const sameGroup = (a: Product, b: Product | undefined) =>
     b !== undefined && GROUP_OF.get(a) === GROUP_OF.get(b);
 
@@ -145,8 +152,7 @@ export function ProductsSettings({
           const name = tNav(`nav.${product}`);
           const locked = product === LOCKED_PRODUCT;
           const on = keepsProduct(state.disabled, product);
-          const group =
-            GROUP_OF.get(product) === 'triage' ? 'groupTriage' : 'groupMonitor';
+          const group = GROUP_LABELS[GROUP_OF.get(product) ?? 'triage'];
 
           return (
             <li

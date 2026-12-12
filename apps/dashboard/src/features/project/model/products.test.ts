@@ -7,11 +7,11 @@ describe('orderedProducts', () => {
       'logs',
       'issues',
       'feedback',
-      'releases',
       'performance',
       'metrics',
-      'crons',
+      'releases',
       'agents',
+      'crons',
     ]);
   });
 
