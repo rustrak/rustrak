@@ -1,3 +1,5 @@
+import { createLastPick, type PickStorage } from './last-pick';
+
 /**
  * The time windows the project pages (overview, issues' releases, logs,
  * performance) are read through, so a window picked on one means the same on
@@ -83,54 +85,20 @@ export function overviewInterval(period?: OverviewPeriod): number {
   }
 }
 
-type PeriodStorage = Pick<Storage, 'getItem' | 'setItem'>;
-
-const PERIOD_KEY = 'rustrak:period';
-
 /**
  * The window last picked, so every other page opens on it rather than on the
  * default (#726). One for the whole instance, as Sentry keeps one per
- * organization (`global-selection:<org>` in localStorage). A page reads it
- * only when its address names no window: the address, and a default saved
- * view, still come first.
- *
- * An address keeps the window it was entered with (`enter`, on each new
- * address): a pick writes its window into the new address, so the address as
- * it was, still rendered while the new reads load, must keep reading the old
- * one; and a pick in another tab must not change one half of a page. A new
- * address without a window (another page, a saved view with none) takes the
- * last pick up.
- *
- * `storage` is read on every call, since touching it throws where the browser
- * refuses site data; the pages then open on the default, as before.
+ * organization (`global-selection:<org>` in localStorage). See
+ * `createLastPick` for when a page reads it.
  */
-export function createPeriodStore(storage: () => PeriodStorage) {
-  const stored = () => {
-    try {
-      return storage().getItem(PERIOD_KEY);
-    } catch {
-      // Refused: see above.
-      return null;
-    }
-  };
-  let current: string | null | undefined;
+export function createPeriodStore(storage: () => PickStorage) {
+  const pick = createLastPick('rustrak:period', 'period', storage);
   return {
-    remember(period: string) {
-      try {
-        storage().setItem(PERIOD_KEY, period);
-      } catch {
-        // Refused: the pages keep opening on the default.
-      }
-    },
-    /** The reader moves to an address with this search. */
-    enter(search: Record<string, unknown>) {
-      if (!('period' in search)) current = stored();
-    },
+    ...pick,
     /** The window for a page, read through its own list (`read`). */
     read<P extends string>(read: (value: unknown) => P | undefined): P {
-      if (current === undefined) current = stored();
       // The default is in every page's list.
-      return read(current) ?? (DEFAULT_PERIOD as P);
+      return read(pick.read()) ?? (DEFAULT_PERIOD as P);
     },
   };
 }
