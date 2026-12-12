@@ -1,8 +1,9 @@
 import type { AlertIntegration } from '@rustrak/client';
-import { Select, SelectItem } from '@rustrak/ui';
+import { Select, SelectItem, Skeleton } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { QueryState } from '@/shared/ui/components/query-state';
 import { alertQueries } from '../../api/queries';
 import { buildChannelsPayload, readRoutingOverride } from '../../lib/routing';
 import { ChannelRoutingFields } from './rule-editor/channel-picker/channel-routing-fields';
@@ -19,18 +20,7 @@ interface Set {
 const asSet = (v: unknown): Set | undefined =>
   v && typeof v === 'object' && 'integration_id' in v ? (v as Set) : undefined;
 
-/**
- * One of the instance's integrations of `kind`, and where it sends, as an
- * alert rule's channel: what a plugin's integration setting holds.
- */
-export function IntegrationSettingControl({
-  id,
-  kind,
-  value,
-  inherited,
-  disabled,
-  onChange,
-}: {
+interface Props {
   id: string;
   /** The kind of integration it takes: `slack`, `email`... */
   kind: string;
@@ -41,12 +31,47 @@ export function IntegrationSettingControl({
   disabled: boolean;
   /** A value, or `''` to unset it. */
   onChange: (value: unknown) => void;
-}) {
-  const t = useTranslations('alerts');
+}
+
+/**
+ * One of the instance's integrations of `kind`, and where it sends, as an
+ * alert rule's channel: what a plugin's integration setting holds.
+ */
+export function IntegrationSettingControl(props: Props) {
+  const settingsT = useTranslations('settings');
   const all = useQuery(alertQueries.integrations());
-  const integrations = (all.data ?? []).filter((i) => i.provider_type === kind);
+  return (
+    <QueryState
+      query={all}
+      placeholder={<Skeleton className="h-9 w-full" />}
+      title={settingsT('integrations.loadFailed')}
+    >
+      {(integrations) => (
+        <Picker
+          {...props}
+          integrations={integrations.filter(
+            (i) => i.provider_type === props.kind,
+          )}
+        />
+      )}
+    </QueryState>
+  );
+}
+
+/** The control, once the integrations it picks from have loaded. */
+function Picker({
+  id,
+  value,
+  inherited,
+  disabled,
+  onChange,
+  integrations,
+}: Props & { integrations: AlertIntegration[] }) {
+  const t = useTranslations('alerts');
   const set = asSet(value);
   const integration = integrations.find((i) => i.id === set?.integration_id);
+  // Read with the integration known: how a saved override reads (recipients
+  // as a list, say) depends on its provider.
   const [routing, setRouting] = useState(() =>
     readRoutingOverride(integration, set?.routing_override ?? {}),
   );
@@ -76,7 +101,7 @@ export function IntegrationSettingControl({
         id={id}
         value={set ? choice(set.integration_id) : UNSET}
         items={choices}
-        disabled={disabled || !all.data}
+        disabled={disabled}
         onValueChange={(next) => {
           const picked = integrations.find((i) => choice(i.id) === next);
           setRouting({});

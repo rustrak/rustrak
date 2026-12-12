@@ -508,6 +508,7 @@ pub async fn set_instance_settings(
             &path.into_inner(),
             None,
             body.into_inner().0,
+            true,
         )
         .await?;
     Ok(HttpResponse::Ok().json(view))
@@ -573,6 +574,9 @@ pub async fn set_project_settings(
             &plugin,
             Some(project_id),
             body.into_inner().0,
+            actor
+                .access
+                .can(Resource::Integrations, Action::Update, None),
         )
         .await?;
     Ok(HttpResponse::Ok().json(view))

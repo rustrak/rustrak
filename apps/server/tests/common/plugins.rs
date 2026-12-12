@@ -116,5 +116,5 @@ pub fn hello_settings() -> rustrak::plugins::runtime::SettingsSource {
         None,
     ))
     .to_string();
-    std::sync::Arc::new(move |_| defaults.clone())
+    std::sync::Arc::new(move |_, _| defaults.clone())
 }

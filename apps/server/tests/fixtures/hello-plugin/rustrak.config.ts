@@ -27,7 +27,7 @@ export default defineConfig({
     apiHosts: { type: 'text' },
     alerts: { type: 'integration', kind: 'slack', scope: 'project' },
     report: { type: 'integration', kind: 'email' },
-    deploys: { type: 'integration', kind: 'webhook' },
+    deploys: { type: 'integration', kind: 'webhook', scope: 'project' },
     bot: { type: 'integration', kind: 'custom_webhook' },
   },
 });

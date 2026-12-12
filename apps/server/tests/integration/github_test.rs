@@ -127,6 +127,11 @@ async fn answer(
             HttpResponse::Ok().json(json!({ "total_count": 1, "repositories": [repo] }))
         }
         ("GET", "/repos/acme/web") => HttpResponse::Ok().json(repo),
+        // A repository of another installation, no project's.
+        ("GET", "/repos/other/api/installation") => HttpResponse::Ok().json(json!({ "id": 77 })),
+        ("GET", p) if p.starts_with("/repos/acme/") && p.ends_with("/installation") => {
+            HttpResponse::Ok().json(json!({ "id": 99 }))
+        }
         // Fails the first time it is asked, the way GitHub has a bad minute.
         ("POST", "/repos/acme/flaky/issues")
             if calls
@@ -1910,9 +1915,7 @@ async fn a_replayed_regression_reopens_its_github_issue() {
         .unwrap();
 
     // The regression commits while there is nothing to mirror to.
-    GitHubService::delete_project_repository(&db.pool, project.id)
-        .await
-        .unwrap();
+    GitHubService::delete_app(&db.pool).await.unwrap();
     let regression = uuid::Uuid::new_v4().simple().to_string();
     digest_id(&db, project.id, "production", &regression).await;
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
@@ -2841,4 +2844,49 @@ async fn a_plugins_github_comment_names_it_and_reaches_only_its_projects() {
         .filter(|c| c.method == "POST" && c.path.starts_with("/repos/"))
         .count();
     assert_eq!(posts, 1);
+}
+
+#[actix_web::test]
+async fn a_plugin_comments_on_a_link_in_another_installations_repository_as_that_installation() {
+    let db = TestDb::new().await;
+    let github = FakeGitHub::start().await;
+    let project = project(&db).await;
+    connect(&db, &github, project.id).await;
+    GitHubService::upsert_installation(&db.pool, 77, "other", "Organization")
+        .await
+        .unwrap();
+    let issue = issue(&db, project.id, "/app/lib/db.ts").await;
+    GitHubService::add_link(
+        &db.pool,
+        issue.id,
+        "other/api",
+        &rustrak::services::github::client::RemoteIssue {
+            number: 3,
+            title: "Api is down".into(),
+            url: "https://github.com/other/api/issues/3".into(),
+            state: "open".into(),
+        },
+    )
+    .await
+    .unwrap();
+    let hello = HelloPlugin::install(&db, project.id).await;
+
+    let answer = hello
+        .call(
+            project.id,
+            json!({ "op": "github-comment", "issue": issue.id, "text": "Paged on-call" }),
+        )
+        .await;
+
+    assert_eq!(answer[0]["repository"], "other/api", "{answer}");
+    github
+        .wait_for("POST", "/repos/other/api/issues/3/comments")
+        .await;
+    let tokens: Vec<String> = github
+        .calls()
+        .into_iter()
+        .filter(|c| c.path.ends_with("/access_tokens"))
+        .map(|c| c.path)
+        .collect();
+    assert_eq!(tokens, ["/app/installations/77/access_tokens"]);
 }

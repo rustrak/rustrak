@@ -723,8 +723,8 @@ impl PluginHost {
         integration: i32,
         shared: bool,
     ) -> AppResult<()> {
-        let plugin = self.require(id)?;
         let _write = self.writes.lock().await;
+        let plugin = self.require(id)?;
         if !shared {
             sqlx::query(
                 "DELETE FROM plugin_integrations WHERE plugin_id = $1 AND integration_id = $2",
@@ -1021,12 +1021,16 @@ impl PluginHost {
 
     /// Writes `patch` into the instance's (`None`) or one project's values,
     /// checked against the plugin's schema: a value sets, `null` clears.
+    /// `may_redirect` is whether whoever writes them may send an
+    /// integration somewhere other than its own URL, as an alert rule's
+    /// channel takes `integrations:update`: its headers go with it.
     pub async fn set_settings(
         &self,
         pool: &DbPool,
         id: &str,
         project: Option<i32>,
         patch: Map<String, Value>,
+        may_redirect: bool,
     ) -> AppResult<PluginSettingsView> {
         let _write = self.writes.lock().await;
         let plugin = self.require(id)?;
@@ -1073,7 +1077,7 @@ impl PluginHost {
             else {
                 continue;
             };
-            if let Err(why) = integration_setting(pool, kind, &set).await? {
+            if let Err(why) = integration_setting(pool, kind, &set, may_redirect).await? {
                 invalid.push((key.to_string(), why));
             }
         }
@@ -1673,11 +1677,18 @@ pub struct CatalogPluginPermission {
     pub description: BTreeMap<String, String>,
 }
 
-/// What the plugin's `settings` interface answers: its values as JSON.
+/// What the plugin's `settings` interface answers: its values as JSON,
+/// without its integration settings unless the host asks.
 fn settings_source(plugin: Arc<Installed>) -> SettingsSource {
-    Arc::new(move |project: Option<u64>| {
+    Arc::new(move |project: Option<u64>, integrations: bool| {
         let project = project.and_then(|p| i32::try_from(p).ok());
-        Value::Object(plugin.settings(project)).to_string()
+        let mut values = plugin.settings(project);
+        if !integrations {
+            for (key, _) in plugin.manifest.integration_settings() {
+                values.remove(key);
+            }
+        }
+        Value::Object(values).to_string()
     })
 }
 
@@ -1932,6 +1943,7 @@ async fn integration_setting(
     pool: &DbPool,
     kind: crate::models::ProviderType,
     set: &crate::models::AlertRuleChannelInput,
+    may_redirect: bool,
 ) -> AppResult<Result<(), String>> {
     let integration =
         match crate::services::AlertService::get_channel(pool, set.integration_id).await {
@@ -1946,6 +1958,12 @@ async fn integration_setting(
             "takes {kind} integrations, not {}",
             integration.provider_type
         )));
+    }
+    let url = set.routing_override.get("url").and_then(Value::as_str);
+    if !may_redirect && url.is_some() && url != integration.credentials["url"].as_str() {
+        return Err(AppError::Forbidden(
+            "Sending an integration to another URL takes integrations:update".into(),
+        ));
     }
     Ok(crate::routes::alerts::validate_routing_override(
         kind,

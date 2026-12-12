@@ -49,6 +49,8 @@ A setting with `type: 'integration'` takes one integration of its `kind`: `slack
 
 Like other settings, it can be `required`, and with `scope: 'project'` each project can pick its own integration: the call sends through the one of the project it runs in, or the instance's when the project picks none. Label it in `src/messages/` as any setting.
 
+The plugin does not read it back: `ctx.settings()` leaves integration settings out, so a URL or a header set there stays with Rustrak. Setting a URL other than the integration's own takes `integrations:update`, as it does in an alert rule, since the integration's headers go with it.
+
 A setting nobody has set sends nothing and answers `NotSet`, so a plugin works with the settings it has and skips the rest. Deleting the integration unsets it.
 
 ## Sending directly

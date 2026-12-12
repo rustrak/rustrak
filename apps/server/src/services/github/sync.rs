@@ -243,19 +243,41 @@ pub async fn unlink_issue(
     Ok(())
 }
 
-/// The links to mirror onto, with the client and installation to use.
+/// The app, and each GitHub issue linked to `issue_id` with the
+/// installation that reaches it: the project's for its repository, its own
+/// for another (one a plugin opened the issue in, say). A link no known
+/// installation reaches is left out.
 async fn mirror_targets(
     pool: &DbPool,
     issue_id: Uuid,
-) -> AppResult<Option<(GitHubApp, i64, Vec<IssueLink>)>> {
+) -> AppResult<Option<(GitHubApp, Vec<(i64, IssueLink)>)>> {
     let links = GitHubService::links(pool, issue_id).await?;
     if links.is_empty() {
         return Ok(None);
     }
+    let Some(app) = GitHubService::app(pool).await? else {
+        return Ok(None);
+    };
     let issue = crate::services::IssueService::get_by_id(pool, issue_id).await?;
-    Ok(project_installation(pool, issue.project_id)
-        .await?
-        .map(|(app, installation_id, _)| (app, installation_id, links)))
+    let project = GitHubService::project_repository_row(pool, issue.project_id).await?;
+    let mut targets = Vec::with_capacity(links.len());
+    for link in links {
+        let installation = match &project {
+            Some(repo)
+                if repo
+                    .repo_full_name
+                    .eq_ignore_ascii_case(&link.repo_full_name) =>
+            {
+                Ok(repo.installation_id)
+            }
+            _ => installation_for(pool, &app, &link.repo_full_name).await,
+        };
+        match installation {
+            Ok(id) => targets.push((id, link)),
+            Err(e) => skip_failed(&link, Err(e)),
+        }
+    }
+    Ok(Some((app, targets)))
 }
 
 /// Closes (or reopens) the linked GitHub issues to match the Rustrak issue's
@@ -272,14 +294,14 @@ pub async fn mirror_status(pool: DbPool, issue_id: Uuid) -> AppResult<()> {
             crate::models::STATUS_UNRESOLVED => "open",
             _ => return Ok(()),
         };
-        let Some((app, installation_id, links)) = mirror_targets(&pool, issue_id).await? else {
+        let Some((app, links)) = mirror_targets(&pool, issue_id).await? else {
             return Ok(());
         };
         let client = GitHubClient::new(&app);
-        for link in links.iter().filter(|l| l.state != state) {
+        for (installation_id, link) in links.iter().filter(|(_, l)| l.state != state) {
             let result = async {
                 client
-                    .set_issue_state(installation_id, &link.repo_full_name, link.number, state)
+                    .set_issue_state(*installation_id, &link.repo_full_name, link.number, state)
                     .await?;
                 GitHubService::set_remote_state(&pool, &link.repo_full_name, link.number, state)
                     .await
@@ -326,9 +348,9 @@ pub async fn comment(
     plugin: &str,
     text: &str,
 ) -> AppResult<Vec<IssueLink>> {
-    let (app, installation_id, links) = mirror_targets(pool, issue_id)
+    let (app, links) = mirror_targets(pool, issue_id)
         .await?
-        .filter(|(_, _, links)| !links.is_empty())
+        .filter(|(_, links)| !links.is_empty())
         .ok_or_else(|| {
             AppError::Validation(
                 "The issue has no linked GitHub issue the GitHub App can reach".into(),
@@ -343,12 +365,12 @@ pub async fn comment(
     .unwrap_or_else(|| format!("Rustrak, via the {plugin} plugin"));
     let body = format!("**{author}**:\n\n{text}");
     let client = GitHubClient::new(&app);
-    for link in &links {
+    for (installation_id, link) in &links {
         client
-            .add_comment(installation_id, &link.repo_full_name, link.number, &body)
+            .add_comment(*installation_id, &link.repo_full_name, link.number, &body)
             .await?;
     }
-    Ok(links)
+    Ok(links.into_iter().map(|(_, link)| link).collect())
 }
 
 /// Copies a Rustrak comment onto the linked GitHub issues. The author shows
@@ -361,7 +383,7 @@ pub async fn mirror_comment(
     plugin: Option<String>,
     text: String,
 ) -> AppResult<()> {
-    let Some((app, installation_id, links)) = mirror_targets(&pool, issue_id).await? else {
+    let Some((app, links)) = mirror_targets(&pool, issue_id).await? else {
         return Ok(());
     };
     let login = match user_id {
@@ -375,11 +397,11 @@ pub async fn mirror_comment(
     };
     let client = GitHubClient::new(&app);
     let body = format!("**{author}** commented in Rustrak:\n\n{text}");
-    for link in &links {
+    for (installation_id, link) in &links {
         skip_failed(
             link,
             client
-                .add_comment(installation_id, &link.repo_full_name, link.number, &body)
+                .add_comment(*installation_id, &link.repo_full_name, link.number, &body)
                 .await,
         );
     }
@@ -416,7 +438,7 @@ pub async fn mirror_assignee(
             },
             None => Vec::new(),
         };
-        let Some((app, installation_id, links)) = mirror_targets(&pool, issue_id).await? else {
+        let Some((app, links)) = mirror_targets(&pool, issue_id).await? else {
             return Ok(());
         };
         let client = GitHubClient::new(&app);
@@ -425,11 +447,11 @@ pub async fn mirror_assignee(
                 link.repo_full_name.eq_ignore_ascii_case(repo) && link.number == *number
             })
         };
-        for link in links.iter().filter(|l| !skipped(l)) {
+        for (installation_id, link) in links.iter().filter(|(_, l)| !skipped(l)) {
             skip_failed(
                 link,
                 client
-                    .set_assignees(installation_id, &link.repo_full_name, link.number, &logins)
+                    .set_assignees(*installation_id, &link.repo_full_name, link.number, &logins)
                     .await,
             );
         }

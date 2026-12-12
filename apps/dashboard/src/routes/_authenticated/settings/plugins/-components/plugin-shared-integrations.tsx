@@ -1,10 +1,17 @@
 import type { PluginSummary } from '@rustrak/client';
-import { SettingRow, SettingSection, SettingsEmpty, Switch } from '@rustrak/ui';
+import {
+  SettingRow,
+  SettingSection,
+  SettingsEmpty,
+  SettingsListSkeleton,
+  Switch,
+} from '@rustrak/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { alertQueries } from '@/features/alert/api/queries';
 import { pluginMutations } from '@/features/plugin/api/mutations';
 import { useIntegrationLabel } from '@/features/plugin/ui/components/plugin-asks';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { QueryState } from '@/shared/ui/components/query-state';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
 /**
@@ -23,47 +30,57 @@ export function PluginSharedIntegrations({
   const kindLabel = useIntegrationLabel();
   const toastFailure = useToastFailure();
   const share = useMutation(pluginMutations.shareIntegration(plugin.id));
-  const direct = plugin.directIntegrations as string[];
+  const direct = new Set<string>(plugin.directIntegrations);
+  const shared = new Set(plugin.sharedIntegrations);
   const all = useQuery({
     ...alertQueries.integrations(),
-    enabled: direct.length > 0,
+    enabled: direct.size > 0,
   });
-  if (!direct.length || !all.data) return null;
-  const integrations = all.data.filter((i) => direct.includes(i.provider_type));
+  if (!direct.size) return null;
   return (
     <SettingSection
       title={t('plugins.direct.title')}
       description={t('plugins.direct.hint')}
     >
-      {integrations.length === 0 ? (
-        <SettingsEmpty title={t('plugins.direct.none')} />
-      ) : (
-        integrations.map((i) => (
-          <SettingRow
-            key={i.id}
-            title={i.name}
-            description={kindLabel(i.provider_type)}
-            htmlFor={`share-${i.id}`}
-          >
-            <div className="flex justify-end">
-              <Switch
-                id={`share-${i.id}`}
-                checked={plugin.sharedIntegrations.includes(i.id)}
-                disabled={!canManage || share.isPending}
-                onCheckedChange={(shared) =>
-                  share.mutate(
-                    { id: i.id, shared },
-                    {
-                      onError: (e) =>
-                        toastFailure(t('plugins.direct.failed'), e),
-                    },
-                  )
-                }
-              />
-            </div>
-          </SettingRow>
-        ))
-      )}
+      <QueryState
+        query={all}
+        placeholder={<SettingsListSkeleton rows={1} />}
+        title={t('integrations.loadFailed')}
+      >
+        {(loaded) => {
+          const integrations = loaded.filter((i) =>
+            direct.has(i.provider_type),
+          );
+          if (integrations.length === 0) {
+            return <SettingsEmpty title={t('plugins.direct.none')} />;
+          }
+          return integrations.map((i) => (
+            <SettingRow
+              key={i.id}
+              title={i.name}
+              description={kindLabel(i.provider_type)}
+              htmlFor={`share-${i.id}`}
+            >
+              <div className="flex justify-end">
+                <Switch
+                  id={`share-${i.id}`}
+                  checked={shared.has(i.id)}
+                  disabled={!canManage || share.isPending}
+                  onCheckedChange={(next) =>
+                    share.mutate(
+                      { id: i.id, shared: next },
+                      {
+                        onError: (e) =>
+                          toastFailure(t('plugins.direct.failed'), e),
+                      },
+                    )
+                  }
+                />
+              </div>
+            </SettingRow>
+          ));
+        }}
+      </QueryState>
     </SettingSection>
   );
 }

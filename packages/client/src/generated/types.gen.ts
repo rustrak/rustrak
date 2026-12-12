@@ -6397,7 +6397,7 @@ export type AlertChannelsListErrors = {
      */
     401: ErrorResponse;
     /**
-     * Missing integrations:read and every alert-rules permission
+     * Missing integrations:read, every alert-rules permission and project:update
      */
     403: ErrorResponse;
 };

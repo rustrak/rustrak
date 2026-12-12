@@ -229,6 +229,7 @@ async fn a_plugin_missing_a_required_setting_answers_503_until_it_is_set() {
             "hello",
             None,
             json!({ "token": "t" }).as_object().unwrap().clone(),
+            true,
         )
         .await
         .unwrap();

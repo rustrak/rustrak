@@ -86,14 +86,16 @@ async fn record(
             .collect(),
         body: String::from_utf8_lossy(&body).into_owned(),
     });
+    // An endpoint that quotes the request back, the key with it.
+    let key = req
+        .headers()
+        .get("x-api-key")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
     if req.path() == "/fail" {
-        // An endpoint that quotes the request back, the key with it.
-        let key = req
-            .headers()
-            .get("x-api-key")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default();
         HttpResponse::InternalServerError().body(format!("upstream broke, key {key}"))
+    } else if req.path() == "/json" {
+        HttpResponse::Ok().json(json!({ "key": key }))
     } else {
         HttpResponse::Ok().body("thanks")
     }
@@ -291,6 +293,12 @@ async fn a_plugin_sends_through_the_webhook_its_setting_names_signed_with_a_secr
     assert_eq!(hook.header("x-team"), Some("payments"));
     assert_eq!(hook.header("x-env"), Some("prod"));
     assert_eq!(hook.header("x-rustrak-plugin"), Some("hello"));
+
+    // Where it sends, and the headers it sends, are the host's: the plugin
+    // reads its other settings, not this one.
+    let (_, seen) = f.call(json!({ "op": "settings" })).await;
+    assert_eq!(seen["greeting"], "Hello", "{seen}");
+    assert!(seen.get("deploys").is_none(), "{seen}");
 }
 
 #[actix_web::test]
@@ -496,6 +504,33 @@ async fn a_provider_that_refuses_answers_its_status_without_the_integrations_sec
         answer,
         json!({ "error": "Provider { status: Some(500), message: \"HTTP 500: upstream broke, key ****\" }" })
     );
+
+    // A key the setting's routing adds is as secret, quoted plain or as
+    // JSON escapes it.
+    let plain = f
+        .integration(
+            ProviderType::Webhook,
+            json!({ "url": format!("{}/hook", receiver.url) }),
+        )
+        .await;
+    for (path, key) in [("/fail", "routing-key-1"), ("/json", "rout\"ing-key-2")] {
+        let (status, view) = f
+            .set(json!({ "deploys": {
+                "integration_id": plain,
+                "routing_override": {
+                    "url": format!("{}{path}", receiver.url),
+                    "extra_headers": { "x-api-key": key },
+                },
+            } }))
+            .await;
+        assert_eq!(status, 200, "{view}");
+        let (_, answer) = f
+            .call(json!({ "op": "webhook", "setting": "deploys", "body": {} }))
+            .await;
+        let answer = answer.to_string();
+        assert!(answer.contains("****"), "{answer}");
+        assert!(!answer.contains("routing-key"), "{answer}");
+    }
 }
 
 #[actix_web::test]
@@ -815,4 +850,56 @@ async fn an_owner_shares_only_integrations_of_the_kinds_the_plugin_sends_directl
         .unwrap();
     let summary = f.state.plugins.summary(&f.db.pool, "hello").await.unwrap();
     assert!(summary.shared_integrations.is_empty());
+}
+
+#[actix_web::test]
+async fn sending_a_projects_webhook_elsewhere_takes_changing_integrations() {
+    use rustrak::models::Permission;
+    use rustrak::models::rbac::{Action, Resource};
+    use rustrak::services::RoleService;
+
+    let f = fixture().await;
+    let id = f
+        .integration(
+            ProviderType::Webhook,
+            json!({ "url": "https://hooks.example.com/in", "headers": { "authorization": SECRET } }),
+        )
+        .await;
+    let editor = common::seed_user(&f.db.pool, "editor@example.com", UserRole::Member).await;
+    let role = RoleService::create(
+        &f.db.pool,
+        "project editor",
+        "",
+        vec![Permission {
+            resource: Resource::Project,
+            action: Action::Update,
+        }],
+        vec![],
+    )
+    .await
+    .unwrap()
+    .id;
+    RoleService::assign(&f.db.pool, editor.id, role, Some(f.project))
+        .await
+        .unwrap();
+    let as_editor = Fixture {
+        token: common::token_for(&f.db.pool, editor.id).await,
+        ..f
+    };
+    let set = |url: &str| json!({ "deploys": { "integration_id": id, "routing_override": { "url": url } } });
+
+    // The integration's own address is no redirect; another one would carry
+    // its headers there.
+    let (status, body) = as_editor
+        .set_in_project(set("https://hooks.example.com/in"))
+        .await;
+    assert_eq!(status, 200, "{body}");
+    let (status, body) = as_editor
+        .set_in_project(set("https://attacker.example.net/"))
+        .await;
+    assert_eq!(status, 403, "{body}");
+    let (status, body) = as_editor
+        .set_in_project(json!({ "deploys": { "integration_id": id, "routing_override": {} } }))
+        .await;
+    assert_eq!(status, 200, "{body}");
 }

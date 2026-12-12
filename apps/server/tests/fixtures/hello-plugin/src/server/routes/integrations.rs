@@ -36,6 +36,8 @@ pub enum Answer {
     Link(IssueLink),
     Links(Vec<IssueLink>),
     Done {},
+    /// Its settings, as `ctx.settings()` reads them.
+    Settings(Value),
     /// The typed error the host answered, as `Debug` shows it.
     Failed { error: String },
 }
@@ -83,6 +85,10 @@ fn call(ctx: &Ctx, op: Op) -> std::result::Result<Answer, IntegrationError> {
                 ..NewIssue::default()
             },
         )?),
+        "settings" => Answer::Settings(
+            ctx.settings()
+                .map_err(|e| IntegrationError::Other(format!("{e:?}")))?,
+        ),
         "github-comment" => Answer::Links(ctx.github().comment(&op.issue, &op.text)?),
         other => return Err(IntegrationError::Invalid(format!("no op {other}"))),
     })

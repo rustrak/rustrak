@@ -43,9 +43,9 @@ impl Caller {
     pub(super) async fn integration(&self, call: CoreCall) -> Result<CoreAnswer, CoreFailure> {
         match call {
             CoreCall::Slack(via, message) => {
-                let (integration, routing) = self.through(ProviderType::Slack, via).await?;
+                let (integration, routed) = self.through(ProviderType::Slack, via).await?;
                 let config: SlackConfig = read(&integration, &integration.credentials)?;
-                let routing: SlackRoutingOverride = read(&integration, &routing)?;
+                let routing: SlackRoutingOverride = read(&integration, &routed)?;
                 let mut body = serde_json::json!({ "text": message.text });
                 if let Some(blocks) = message.blocks {
                     body["blocks"] = serde_json::from_str(&blocks)
@@ -54,12 +54,12 @@ impl Caller {
                 let sent = SlackNotifier::new()
                     .send_message(&config, &routing, body)
                     .await;
-                delivered(&integration, sent).map(|_| CoreAnswer::Done)
+                delivered(&integration, &routed, sent).map(|_| CoreAnswer::Done)
             }
             CoreCall::Email(via, message) => {
-                let (integration, routing) = self.through(ProviderType::Email, via).await?;
+                let (integration, routed) = self.through(ProviderType::Email, via).await?;
                 let config: EmailConfig = read(&integration, &integration.credentials)?;
-                let routing: EmailRoutingOverride = read(&integration, &routing)?;
+                let routing: EmailRoutingOverride = read(&integration, &routed)?;
                 let sent = EmailNotifier::new(self.smtp.clone())
                     .send_text(
                         &config,
@@ -69,12 +69,12 @@ impl Caller {
                         &self.plugin,
                     )
                     .await;
-                delivered(&integration, sent).map(|_| CoreAnswer::Done)
+                delivered(&integration, &routed, sent).map(|_| CoreAnswer::Done)
             }
             CoreCall::Webhook(via, body) => {
-                let (integration, routing) = self.through(ProviderType::Webhook, via).await?;
+                let (integration, routed) = self.through(ProviderType::Webhook, via).await?;
                 let config: WebhookConfig = read(&integration, &integration.credentials)?;
-                let routing: WebhookRoutingOverride = read(&integration, &routing)?;
+                let routing: WebhookRoutingOverride = read(&integration, &routed)?;
                 serde_json::from_str::<serde::de::IgnoredAny>(&body)
                     .map_err(|e| CoreFailure::Invalid(format!("the body is not JSON: {e}")))?;
                 let sent = WebhookNotifier::new()
@@ -86,12 +86,12 @@ impl Caller {
                         Some(&self.plugin),
                     )
                     .await;
-                delivered(&integration, sent).map(CoreAnswer::Webhook)
+                delivered(&integration, &routed, sent).map(CoreAnswer::Webhook)
             }
             CoreCall::CustomWebhook(via, context) => {
-                let (integration, routing) = self.through(ProviderType::CustomWebhook, via).await?;
+                let (integration, routed) = self.through(ProviderType::CustomWebhook, via).await?;
                 let config: CustomWebhookConfig = read(&integration, &integration.credentials)?;
-                let routing: WebhookRoutingOverride = read(&integration, &routing)?;
+                let routing: WebhookRoutingOverride = read(&integration, &routed)?;
                 let context: Value = serde_json::from_str(&context)
                     .ok()
                     .filter(Value::is_object)
@@ -107,8 +107,8 @@ impl Caller {
                         Some(&self.plugin),
                     )
                     .await
-                    .map_err(|e| CoreFailure::Invalid(redact(&integration, &e)))?;
-                delivered(&integration, sent).map(CoreAnswer::Webhook)
+                    .map_err(|e| CoreFailure::Invalid(redact(&integration, &routed, &e)))?;
+                delivered(&integration, &routed, sent).map(CoreAnswer::Webhook)
             }
             CoreCall::Shared => {
                 let mut shared = Vec::new();
@@ -285,18 +285,20 @@ fn read<T: serde::de::DeserializeOwned>(
 }
 
 /// What a notifier answered, as the plugin sees it: the endpoint's answer,
-/// or why it failed with the integration's secrets taken out.
+/// or why it failed with the integration's secrets, and its routing's,
+/// taken out.
 fn delivered(
     integration: &AlertIntegration,
+    routed: &Value,
     sent: NotificationResult,
 ) -> Result<wt::WebhookResponse, CoreFailure> {
     if sent.success {
         return Ok(wt::WebhookResponse {
             status: sent.http_status.unwrap_or(200),
-            body: redact(integration, &sent.response_body.unwrap_or_default()),
+            body: redact(integration, routed, &sent.response_body.unwrap_or_default()),
         });
     }
-    let message = redact(integration, &sent.error_message.unwrap_or_default());
+    let message = redact(integration, routed, &sent.error_message.unwrap_or_default());
     Err(match (sent.http_status, message.as_str()) {
         (Some(status), _) => CoreFailure::Provider(Some(status), message),
         (None, "Request timed out") => CoreFailure::Timeout,
@@ -307,12 +309,17 @@ fn delivered(
     })
 }
 
-/// `text` with every value of the integration's credentials masked: a
-/// webhook URL or a token a provider's error quotes back.
-fn redact(integration: &AlertIntegration, text: &str) -> String {
-    fn values<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
+/// `text` with every value of the integration's credentials and of its
+/// routing masked, as written or as JSON escapes it: a webhook URL or a
+/// token a provider's answer quotes back.
+fn redact(integration: &AlertIntegration, routed: &Value, text: &str) -> String {
+    fn values(v: &Value, out: &mut Vec<String>) {
         match v {
-            Value::String(s) if s.len() >= 4 => out.push(s),
+            Value::String(s) if s.len() >= 4 => {
+                let escaped = Value::from(s.as_str()).to_string();
+                out.push(escaped[1..escaped.len() - 1].to_string());
+                out.push(s.clone());
+            }
             Value::Object(map) => map.values().for_each(|v| values(v, out)),
             Value::Array(items) => items.iter().for_each(|v| values(v, out)),
             _ => {}
@@ -320,10 +327,11 @@ fn redact(integration: &AlertIntegration, text: &str) -> String {
     }
     let mut secrets = Vec::new();
     values(&integration.credentials, &mut secrets);
+    values(routed, &mut secrets);
     // The longest first, so a secret inside another is masked whole.
     secrets.sort_by_key(|s| std::cmp::Reverse(s.len()));
     secrets.into_iter().fold(text.to_string(), |text, secret| {
-        text.replace(secret, SECRET_MASK)
+        text.replace(&secret, SECRET_MASK)
     })
 }
 

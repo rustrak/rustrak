@@ -3018,7 +3018,7 @@
           "Alert Channels"
         ],
         "summary": "Lists the channels alerts can go through.",
-        "description": "`integrations:read` sees their credentials masked, `integrations:update`\neverything but the secrets (passwords, tokens, signing secrets, header\nvalues), which no response returns. Holding an alert-rules permission on any project is enough for the\nrest, without them: choosing where a rule notifies takes a channel's name,\nnot its secrets.",
+        "description": "`integrations:read` sees their credentials masked, `integrations:update`\neverything but the secrets (passwords, tokens, signing secrets, header\nvalues), which no response returns. Holding an alert-rules permission on\nany project, or changing one, is enough for the rest, without them:\nchoosing where a rule or a plugin's setting sends takes a channel's name,\nnot its secrets. A Slack channel's `method` is no secret, and says\nwhether a channel can be named, so everyone sees it; nor is whether a\nwebhook has a URL of its own, which says whether a rule must name one.",
         "operationId": "alertChannels.list",
         "responses": {
           "200": {
@@ -3045,7 +3045,7 @@
             }
           },
           "403": {
-            "description": "Missing integrations:read and every alert-rules permission",
+            "description": "Missing integrations:read, every alert-rules permission and project:update",
             "content": {
               "application/json": {
                 "schema": {

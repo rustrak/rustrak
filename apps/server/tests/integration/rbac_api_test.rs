@@ -1613,7 +1613,8 @@ async fn alert_rule_holders_list_channels_without_their_credentials() {
     let (status, body) = call!(app, get, "/api/integrations", rules.token);
     assert_eq!(status, 200, "{body}");
     assert_eq!(body[0]["name"], "ops");
-    assert_eq!(body[0]["credentials"], json!({}), "{body}");
+    // Only that it has a URL of its own: a rule may then leave it be.
+    assert_eq!(body[0]["credentials"], json!({ "url": "****" }), "{body}");
     assert!(!body.to_string().contains("SECRET"), "{body}");
 
     let (status, body) = call!(app, get, "/api/integrations", owner.token);
@@ -1720,4 +1721,50 @@ async fn personal_permissions_with_an_unsupported_pair_are_refused() {
         owner.token
     );
     assert_eq!(body["assignments"], json!([]), "{body}");
+}
+
+/// Setting up a plugin in a project takes picking one of the integrations,
+/// and a Slack one's method says whether a channel can be named: neither
+/// takes a secret.
+#[actix_web::test]
+async fn project_editors_list_channels_by_name_and_slack_method() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    let editor = holder(
+        &db.pool,
+        "e@x.com",
+        &[(Resource::Project, Action::Update)],
+        Some(p),
+    )
+    .await;
+    let reader = holder(
+        &db.pool,
+        "i@x.com",
+        &[(Resource::Integrations, Action::Read)],
+        None,
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO alert_integrations (name, provider_type, credentials, is_enabled) \
+         VALUES ('team', 'slack', $1, true)",
+    )
+    .bind(json!({ "method": "bot_token", "bot_token": "xoxb-SECRET", "channel": "#ops" }))
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    let app = crate::common::app(&db.pool).await;
+
+    let (status, body) = call!(app, get, "/api/integrations", editor.token);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body[0]["name"], "team");
+    assert_eq!(
+        body[0]["credentials"],
+        json!({ "method": "bot_token" }),
+        "{body}"
+    );
+
+    let (status, body) = call!(app, get, "/api/integrations", reader.token);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body[0]["credentials"]["method"], "bot_token", "{body}");
+    assert!(!body.to_string().contains("SECRET"), "{body}");
 }

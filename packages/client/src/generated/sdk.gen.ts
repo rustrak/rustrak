@@ -1131,9 +1131,12 @@ export class AlertChannels extends HeyApiClient {
      *
      * `integrations:read` sees their credentials masked, `integrations:update`
      * everything but the secrets (passwords, tokens, signing secrets, header
-     * values), which no response returns. Holding an alert-rules permission on any project is enough for the
-     * rest, without them: choosing where a rule notifies takes a channel's name,
-     * not its secrets.
+     * values), which no response returns. Holding an alert-rules permission on
+     * any project, or changing one, is enough for the rest, without them:
+     * choosing where a rule or a plugin's setting sends takes a channel's name,
+     * not its secrets. A Slack channel's `method` is no secret, and says
+     * whether a channel can be named, so everyone sees it; nor is whether a
+     * webhook has a URL of its own, which says whether a rule must name one.
      */
     public list<ThrowOnError extends boolean = false>(options?: Options<AlertChannelsListData, ThrowOnError>): RequestResult<AlertChannelsListResponses, AlertChannelsListErrors, ThrowOnError> {
         return (options?.client ?? this.client).get<AlertChannelsListResponses, AlertChannelsListErrors, ThrowOnError>({

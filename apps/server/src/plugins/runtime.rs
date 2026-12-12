@@ -147,8 +147,10 @@ pub struct NewJob {
 /// why not.
 pub type JobSink = Arc<dyn Fn(NewJob, Duration) -> Result<(), String> + Send + Sync>;
 
-/// The plugin's settings as JSON, for the project given or the instance.
-pub type SettingsSource = Arc<dyn Fn(Option<u64>) -> String + Send + Sync>;
+/// The plugin's settings as JSON, for the project given or the instance;
+/// its integration settings only when the second argument says so: they
+/// are the host's to read, never the plugin's.
+pub type SettingsSource = Arc<dyn Fn(Option<u64>, bool) -> String + Send + Sync>;
 
 impl WasiView for Host {
     fn ctx(&mut self) -> WasiCtxView<'_> {
@@ -552,13 +554,13 @@ impl settings::Host for Host {
     fn instance(&mut self) -> String {
         self.settings
             .as_ref()
-            .map_or_else(|| "{}".into(), |s| s(None))
+            .map_or_else(|| "{}".into(), |s| s(None, false))
     }
 
     fn project(&mut self, project_id: u64) -> String {
         self.settings
             .as_ref()
-            .map_or_else(|| "{}".into(), |s| s(Some(project_id)))
+            .map_or_else(|| "{}".into(), |s| s(Some(project_id), false))
     }
 }
 
@@ -596,7 +598,7 @@ impl fetch::Host for Host {
         let settings = self
             .settings
             .as_ref()
-            .map_or_else(|| "{}".into(), |s| s(None));
+            .map_or_else(|| "{}".into(), |s| s(None, false));
         source(request, timeout, &settings)
     }
 }
@@ -741,7 +743,7 @@ impl Host {
     fn setting(&self, key: String) -> Via {
         let value = self.settings.as_ref().and_then(|settings| {
             let mut all: serde_json::Map<String, serde_json::Value> =
-                serde_json::from_str(&settings(self.project)).ok()?;
+                serde_json::from_str(&settings(self.project, true)).ok()?;
             all.remove(&key).filter(|v| !v.is_null())
         });
         Via::Setting(key, value)
