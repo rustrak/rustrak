@@ -10,7 +10,14 @@ import {
   Switch,
 } from '@rustrak/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import {
+  type ComponentType,
+  createContext,
+  type FormEvent,
+  type ReactNode,
+  useContext,
+  useState,
+} from 'react';
 import { toast } from 'sonner';
 import { useLocale } from 'use-intl';
 import { useTranslations } from '@/shared/i18n/use-translations';
@@ -157,6 +164,28 @@ export function PluginSettingsForm({
   );
 }
 
+/** What an integration setting's control is given. */
+export interface IntegrationControlProps {
+  id: string;
+  /** The kind of integration it takes: `slack`, `email`... */
+  kind: string;
+  /** `{ integration_id, routing_override }`, or unset. */
+  value: unknown;
+  /** What applies when nothing is set here. */
+  inherited: unknown;
+  disabled: boolean;
+  /** A value, or `''` to unset it. */
+  onChange: (value: unknown) => void;
+}
+
+/**
+ * The control an integration setting is drawn with: picking one of the
+ * instance's integrations and where it sends is the alerts' form, which the
+ * page provides.
+ */
+export const IntegrationControlContext =
+  createContext<ComponentType<IntegrationControlProps> | null>(null);
+
 interface FieldProps {
   spec: SettingSpec;
   value: unknown;
@@ -287,6 +316,11 @@ function TextControl({
   );
 }
 
+function IntegrationControl({ spec, ...props }: ControlProps) {
+  const Control = useContext(IntegrationControlContext);
+  return Control ? <Control {...props} kind={spec.kind ?? ''} /> : null;
+}
+
 const CONTROLS: Record<
   SettingSpec['type'],
   (props: ControlProps) => ReactNode
@@ -297,4 +331,5 @@ const CONTROLS: Record<
   number: NumberControl,
   text: TextControl,
   url: TextControl,
+  integration: IntegrationControl,
 };

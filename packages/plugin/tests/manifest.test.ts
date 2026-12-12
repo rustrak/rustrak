@@ -41,7 +41,7 @@ describe('buildManifest', () => {
     expect(toml).toContain('rustrak = ">=0.33.0"');
     expect(toml).toContain('author = "Ana"');
     expect(toml).toContain('repository = "https://github.com/acme/hello"');
-    expect(toml).toContain('world = "0.1.3"');
+    expect(toml).toContain('world = "0.1.4"');
     expect(toml).toContain('icon = "star"');
   });
 
@@ -64,6 +64,28 @@ describe('buildManifest', () => {
     });
     expect(withCore).toContain('[capabilities]');
     expect(withCore).toContain('core = ["issues:read", "issues:update"]');
+  });
+
+  it('writes its integration settings, the kinds it sends directly, and GitHub', () => {
+    const withIntegrations = buildManifest({
+      id: 'hello',
+      pkg,
+      config: {
+        name: 'Hello',
+        rustrak: '>=0.33.0',
+        integrations: { direct: ['email', 'webhook'] },
+        github: true,
+        settings: {
+          alerts: { type: 'integration', kind: 'slack', scope: 'project' },
+        },
+      },
+    });
+    expect(withIntegrations).toContain(
+      '[capabilities]\ndirect_integrations = ["email", "webhook"]\ngithub = true',
+    );
+    expect(withIntegrations).toContain(
+      '[[settings]]\nkey = "alerts"\ntype = "integration"\nscope = "project"\nrequired = false\nkind = "slack"',
+    );
   });
 
   it('takes the permissions from the config, as Roles lists them', () => {

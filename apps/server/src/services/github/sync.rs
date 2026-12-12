@@ -49,6 +49,35 @@ async fn project_installation(
         .map(|repo| (app, repo.installation_id, repo.repo_full_name)))
 }
 
+/// The installation that acts for `repo`: the one a project points it at,
+/// else whichever installation GitHub says reaches it, as long as Rustrak
+/// knows that installation and it is not suspended. Says why when none does.
+async fn installation_for(pool: &DbPool, app: &GitHubApp, repo: &str) -> AppResult<i64> {
+    if !super::is_repo_full_name(repo) {
+        return Err(AppError::Validation(format!(
+            "`{repo}` is not a repository: write it as owner/repo"
+        )));
+    }
+    if let Some(id) = GitHubService::installation_of_project_repo(pool, repo).await? {
+        return Ok(id);
+    }
+    let Some(id) = GitHubClient::new(app).repository_installation(repo).await? else {
+        return Err(AppError::Validation(format!(
+            "The GitHub App cannot reach {repo}: it does not exist, or the app is not installed on it"
+        )));
+    };
+    let known = GitHubService::installations(pool)
+        .await?
+        .into_iter()
+        .any(|i| i.id == id && !i.suspended);
+    if !known {
+        return Err(AppError::Validation(format!(
+            "{repo} belongs to a GitHub App installation not connected to Rustrak"
+        )));
+    }
+    Ok(id)
+}
+
 /// What creating a GitHub issue sends unless told otherwise, as Sentry
 /// writes it: a link back, then the latest event's exceptions in a code
 /// block, with the project's and the instance's templates applied.
@@ -104,25 +133,37 @@ async fn record_link(
     }
 }
 
-/// Opens a GitHub issue in the project's repository and links it.
+/// Opens a GitHub issue in `repository`, else the project's, and links it.
+/// Opened by a plugin, its body ends saying so.
 pub async fn create_issue(
     pool: &DbPool,
     project: &Project,
     issue: &Issue,
     input: CreateGitHubIssue,
+    repository: Option<&str>,
     user_id: Option<i32>,
     dashboard_url: &str,
 ) -> AppResult<IssueLink> {
-    let (app, installation_id, repo) = project_installation(pool, project.id)
-        .await?
-        .ok_or_else(|| AppError::Validation("This project has no GitHub repository".into()))?;
+    let (app, installation_id, repo) = match repository.map(str::trim).filter(|r| !r.is_empty()) {
+        Some(repo) => {
+            let app = GitHubService::require_app(pool).await?;
+            let installation_id = installation_for(pool, &app, repo).await?;
+            (app, installation_id, repo.to_string())
+        }
+        None => project_installation(pool, project.id)
+            .await?
+            .ok_or_else(|| AppError::Validation("This project has no GitHub repository".into()))?,
+    };
     let draft = draft(pool, project, issue, dashboard_url).await?;
     let title = input
         .title
         .filter(|t| !t.trim().is_empty())
         .unwrap_or(draft.title);
     // An empty body is one the person cleared, not one left out.
-    let body = input.body.unwrap_or(draft.body);
+    let mut body = input.body.unwrap_or(draft.body);
+    if let Some(plugin) = crate::services::issue_social::acting_plugin() {
+        body.push_str(&format!("\n\n_Opened by the {plugin} plugin in Rustrak._"));
+    }
     let labels = input.labels.unwrap_or(draft.labels);
     let assignee = input.assignee.or(draft.assignee);
     let assignee = assignee.as_deref().map(str::trim).filter(|a| !a.is_empty());
@@ -273,6 +314,41 @@ async fn github_login(pool: &DbPool, user_id: i32) -> AppResult<Option<String>> 
             .fetch_optional(pool)
             .await?;
     Ok(login.and_then(|(l,)| l).filter(|l| !l.is_empty()))
+}
+
+/// Posts a plugin's `text` on every GitHub issue linked to the Rustrak
+/// issue, saying it comes from the plugin. Unlike the mirror, a failure is
+/// the caller's: the links commented on, or why none could be.
+pub async fn comment(
+    pool: &DbPool,
+    issue_id: Uuid,
+    user_id: Option<i32>,
+    plugin: &str,
+    text: &str,
+) -> AppResult<Vec<IssueLink>> {
+    let (app, installation_id, links) = mirror_targets(pool, issue_id)
+        .await?
+        .filter(|(_, _, links)| !links.is_empty())
+        .ok_or_else(|| {
+            AppError::Validation(
+                "The issue has no linked GitHub issue the GitHub App can reach".into(),
+            )
+        })?;
+    let author = match user_id {
+        Some(id) => github_login(pool, id)
+            .await?
+            .map(|l| format!("@{l} via the {plugin} plugin")),
+        None => None,
+    }
+    .unwrap_or_else(|| format!("Rustrak, via the {plugin} plugin"));
+    let body = format!("**{author}**:\n\n{text}");
+    let client = GitHubClient::new(&app);
+    for link in &links {
+        client
+            .add_comment(installation_id, &link.repo_full_name, link.number, &body)
+            .await?;
+    }
+    Ok(links)
 }
 
 /// Copies a Rustrak comment onto the linked GitHub issues. The author shows

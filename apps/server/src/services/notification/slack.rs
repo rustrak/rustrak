@@ -149,10 +149,8 @@ impl SlackNotifier {
     fn format_bot_message(
         creds: &SlackBotTokenConfig,
         routing: &SlackRoutingOverride,
-        payload: &AlertPayload,
+        mut body: serde_json::Value,
     ) -> serde_json::Value {
-        let mut body = Self::format_webhook_message(payload);
-
         // Channel: routing wins over credentials
         let channel = routing
             .channel
@@ -181,9 +179,8 @@ impl SlackNotifier {
     async fn send_webhook(
         &self,
         cfg: &SlackWebhookConfig,
-        payload: &AlertPayload,
+        message: serde_json::Value,
     ) -> NotificationResult {
-        let message = Self::format_webhook_message(payload);
         let (status, error_body) = match deliver(
             self.client
                 .post(&cfg.webhook_url)
@@ -215,7 +212,7 @@ impl SlackNotifier {
         &self,
         cfg: &SlackBotTokenConfig,
         routing: &SlackRoutingOverride,
-        payload: &AlertPayload,
+        message: serde_json::Value,
     ) -> NotificationResult {
         let channel = routing
             .channel
@@ -229,7 +226,7 @@ impl SlackNotifier {
             );
         }
 
-        let body = Self::format_bot_message(cfg, routing, payload);
+        let body = Self::format_bot_message(cfg, routing, message);
         let (http_status, answer) = match deliver(
             self.client
                 .post("https://slack.com/api/chat.postMessage")
@@ -264,6 +261,23 @@ impl SlackNotifier {
     }
 }
 
+impl SlackNotifier {
+    /// Posts a built message, an alert's or a plugin's, where `routing`
+    /// says: an incoming webhook to its own channel, a bot to the routing's
+    /// channel or else its own.
+    pub async fn send_message(
+        &self,
+        config: &SlackConfig,
+        routing: &SlackRoutingOverride,
+        message: serde_json::Value,
+    ) -> NotificationResult {
+        match config {
+            SlackConfig::Webhook(cfg) => self.send_webhook(cfg, message).await,
+            SlackConfig::BotToken(cfg) => self.send_bot_token(cfg, routing, message).await,
+        }
+    }
+}
+
 impl Default for SlackNotifier {
     fn default() -> Self {
         Self::new()
@@ -295,12 +309,12 @@ impl NotificationDispatcher for SlackNotifier {
                 icon_emoji: None,
             });
 
-        match config {
-            SlackConfig::Webhook(cfg) => self.send_webhook(&cfg, payload).await,
-            SlackConfig::BotToken(cfg) => {
-                self.send_bot_token(&cfg, &routing_override, payload).await
-            }
-        }
+        self.send_message(
+            &config,
+            &routing_override,
+            Self::format_webhook_message(payload),
+        )
+        .await
     }
 
     fn validate_config(&self, config: &serde_json::Value) -> AppResult<()> {
@@ -394,7 +408,11 @@ mod tests {
             icon_emoji: None,
         };
         let payload = create_test_payload();
-        let body = SlackNotifier::format_bot_message(&creds, &routing, &payload);
+        let body = SlackNotifier::format_bot_message(
+            &creds,
+            &routing,
+            SlackNotifier::format_webhook_message(&payload),
+        );
         assert_eq!(body["channel"], "#fe-alerts");
     }
 
@@ -412,7 +430,11 @@ mod tests {
             icon_emoji: None,
         };
         let payload = create_test_payload();
-        let body = SlackNotifier::format_bot_message(&creds, &routing, &payload);
+        let body = SlackNotifier::format_bot_message(
+            &creds,
+            &routing,
+            SlackNotifier::format_webhook_message(&payload),
+        );
         assert_eq!(body["channel"], "#routing-channel");
     }
 

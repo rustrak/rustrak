@@ -1496,6 +1496,10 @@
       "created": "创建于",
       "setup": "配置",
       "channelFailing": "失败中"
+    },
+    "integrationSetting": {
+      "unset": "未设置",
+      "inherited": "同实例：{name}"
     }
   },
   "events": {
@@ -2796,6 +2800,7 @@
         "networkSetting": "{setting} 中的主机",
         "events": "接收事件",
         "core": "对 Rustrak 数据的操作",
+        "integrations": "通过集成发送",
         "none": "无",
         "yes": "是",
         "about": "关于",
@@ -2828,7 +2833,8 @@
         "pages": "页面",
         "widgets": "小组件",
         "repository": "仓库",
-        "openSetup": "安装与设置"
+        "openSetup": "安装与设置",
+        "direct": "直接发送通过"
       },
       "form": {
         "save": "保存",
@@ -2883,11 +2889,26 @@
         "confirm": "批准并安装",
         "host": "调用 {host}",
         "hostSetting": "调用其设置 {setting} 中的主机",
-        "event": "接收 {event} 事件"
+        "event": "接收 {event} 事件",
+        "integration": "通过 {integration} 发送",
+        "direct": "通过你共享给它的 {integration} 集成发送到它选择的地方"
       },
       "core": {
         "issuesRead": "读取问题",
         "issuesUpdate": "更改问题"
+      },
+      "integrations": {
+        "slack": "Slack",
+        "email": "邮件",
+        "webhook": "Webhook",
+        "customWebhook": "自定义 Webhook",
+        "github": "GitHub"
+      },
+      "direct": {
+        "title": "直接发送所用的集成",
+        "hint": "此插件自行选择每条消息的去向。它只通过你在此开启的集成发送，且永远看不到其凭据。",
+        "none": "暂无它所用类型的集成",
+        "failed": "无法更改该集成"
       }
     }
   },

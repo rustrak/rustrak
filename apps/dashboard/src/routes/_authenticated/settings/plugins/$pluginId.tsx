@@ -5,14 +5,17 @@ import {
 } from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
+import { IntegrationSettingControl } from '@/features/alert/ui/components/integration-setting-control';
 import { pluginQueries } from '@/features/plugin/api/queries';
 import { PluginDetail } from '@/features/plugin/ui/components/plugin-detail';
+import { IntegrationControlContext } from '@/features/plugin/ui/components/plugin-settings-form';
 import { projectQueries } from '@/features/project/api/queries';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchOneOf } from '@/shared/lib/search-params';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
+import { PluginSharedIntegrations } from './-components/plugin-shared-integrations';
 
 const projectsToPick = projectQueries.picker();
 
@@ -57,19 +60,30 @@ function PluginSettingsPage() {
   return (
     <>
       <title>{`${plugin.name} | ${t('plugins.title')} | Rustrak`}</title>
-      <PluginDetail
-        plugin={plugin}
-        // Only the picker's first 100 projects are listed; paging or searching
-        // them is a separate change.
-        projects={projects?.items ?? []}
-        canManage={permissions.isOwner}
-        tab={tab ?? 'about'}
-        onTab={(next) =>
-          navigate({
-            search: (s) => ({ ...s, tab: next === 'about' ? undefined : next }),
-          })
-        }
-      />
+      <IntegrationControlContext value={IntegrationSettingControl}>
+        <PluginDetail
+          plugin={plugin}
+          // Only the picker's first 100 projects are listed; paging or searching
+          // them is a separate change.
+          projects={projects?.items ?? []}
+          canManage={permissions.isOwner}
+          integrations={
+            <PluginSharedIntegrations
+              plugin={plugin}
+              canManage={permissions.isOwner}
+            />
+          }
+          tab={tab ?? 'about'}
+          onTab={(next) =>
+            navigate({
+              search: (s) => ({
+                ...s,
+                tab: next === 'about' ? undefined : next,
+              }),
+            })
+          }
+        />
+      </IntegrationControlContext>
     </>
   );
 }

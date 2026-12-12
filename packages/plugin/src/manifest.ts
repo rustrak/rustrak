@@ -9,7 +9,7 @@ import { settingsManifest } from './settings.ts';
 import type { UiManifest } from './ui-build.ts';
 
 /** The `rustrak:plugin` world this compiler and its SDK implement. */
-export const WORLD = '0.1.3';
+export const WORLD = '0.1.4';
 
 export interface PackageJson {
   name: string;
@@ -103,6 +103,8 @@ export function buildManifest({
     allowed_hosts: hosts.length ? hosts : undefined,
     host_settings: hostSettings.length ? hostSettings : undefined,
     core: coreManifest(config.core),
+    direct_integrations: config.integrations?.direct,
+    github: config.github || undefined,
   };
   if (Object.values(capabilities).some((v) => v !== undefined))
     sections.push(table('[capabilities]', capabilities));

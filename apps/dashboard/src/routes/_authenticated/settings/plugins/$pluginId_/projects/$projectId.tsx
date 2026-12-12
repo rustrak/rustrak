@@ -6,8 +6,10 @@ import {
 } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound } from '@tanstack/react-router';
+import { IntegrationSettingControl } from '@/features/alert/ui/components/integration-setting-control';
 import { pluginQueries } from '@/features/plugin/api/queries';
 import { PluginProjectSetup } from '@/features/plugin/ui/components/plugin-project-setup';
+import { IntegrationControlContext } from '@/features/plugin/ui/components/plugin-settings-form';
 import { projectQueries } from '@/features/project/api/queries';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchId } from '@/shared/lib/search-params';
@@ -66,11 +68,13 @@ function ProjectSetup({
   return (
     <>
       <title>{`${plugin.name} | ${project.name} | Rustrak`}</title>
-      <PluginProjectSetup
-        plugin={plugin}
-        project={project}
-        canManage={permissions.isOwner}
-      />
+      <IntegrationControlContext value={IntegrationSettingControl}>
+        <PluginProjectSetup
+          plugin={plugin}
+          project={project}
+          canManage={permissions.isOwner}
+        />
+      </IntegrationControlContext>
     </>
   );
 }

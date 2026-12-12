@@ -22,8 +22,8 @@ use async_trait::async_trait;
 use chrono::Utc;
 
 use super::json_template;
-use super::webhook::{WebhookNotifier, own_headers, request_headers, validate_headers};
-use super::{NotificationDispatcher, NotificationResult, deliver, http_result};
+use super::webhook::{post, validate_headers};
+use super::{NotificationDispatcher, NotificationResult};
 use crate::error::{AppError, AppResult};
 use crate::models::{AlertIntegration, AlertPayload, CustomWebhookConfig, WebhookRoutingOverride};
 
@@ -128,7 +128,7 @@ impl CustomWebhookNotifier {
     /// single `range()`, not the product of two nested ones), and the writer
     /// stops one that produces output faster than it spends fuel, before the
     /// bytes are ever allocated.
-    fn render_body(template: &str, payload: &AlertPayload) -> Result<Vec<u8>, String> {
+    fn render_body(template: &str, payload: &impl serde::Serialize) -> Result<Vec<u8>, String> {
         let env = Self::template_env(template)?;
         let mut rendered = LimitedWriter::new(MAX_RENDERED_BODY_BYTES);
         env.get_template("body")
@@ -210,6 +210,37 @@ impl CustomWebhookNotifier {
         [full, without_level]
     }
 
+    /// Renders the template against `context`, an alert's payload or a
+    /// plugin's JSON object, and POSTs it where `routing` says, as a plain
+    /// webhook is sent. A template that does not render is `Err`, with why:
+    /// nothing is sent.
+    pub async fn send_rendered(
+        &self,
+        credentials: &CustomWebhookConfig,
+        routing: &WebhookRoutingOverride,
+        context: &impl serde::Serialize,
+        request_id: &str,
+        plugin: Option<&str>,
+    ) -> Result<NotificationResult, String> {
+        let Some(url) = Self::effective_url(routing, credentials) else {
+            return Ok(NotificationResult::failure(
+                "Custom webhook URL not configured in credentials or routing_override".to_string(),
+                None,
+            ));
+        };
+        let body = Self::render_body(&credentials.template, context)?;
+        Ok(post(
+            &self.client,
+            url,
+            [credentials.headers.as_ref(), routing.extra_headers.as_ref()],
+            credentials.secret.as_deref(),
+            body,
+            request_id,
+            plugin,
+        )
+        .await)
+    }
+
     /// Renders `template` against the fully populated sample payload and
     /// returns the body byte for byte as it would be sent.
     ///
@@ -256,48 +287,15 @@ impl NotificationDispatcher for CustomWebhookNotifier {
                 extra_headers: None,
             });
 
-        let url = match Self::effective_url(&routing_override, &credentials) {
-            Some(u) => u.to_string(),
-            None => {
-                return NotificationResult::failure(
-                    "Custom webhook URL not configured in credentials or routing_override"
-                        .to_string(),
-                    None,
-                );
-            }
-        };
-
-        let body = match Self::render_body(&credentials.template, payload) {
-            Ok(b) => b,
-            Err(e) => return NotificationResult::failure(e, None),
-        };
-
-        let timestamp = Utc::now().timestamp().to_string();
-
-        let signature = credentials
-            .secret
-            .as_deref()
-            .map(|secret| WebhookNotifier::generate_signature(secret, &timestamp, &body));
-        let own = match own_headers(&timestamp, &payload.alert_id, signature) {
-            Ok(h) => h,
-            Err(e) => return NotificationResult::failure(e, None),
-        };
-        // Same precedence as the plain webhook dispatcher.
-        let headers = match request_headers(
-            [
-                credentials.headers.as_ref(),
-                routing_override.extra_headers.as_ref(),
-            ],
-            own,
-        ) {
-            Ok(h) => h,
-            Err(e) => return NotificationResult::failure(e, None),
-        };
-
-        match deliver(self.client.post(&url).headers(headers).body(body)).await {
-            Ok((status, body)) => http_result(status, body),
-            Err(failure) => failure,
-        }
+        self.send_rendered(
+            &credentials,
+            &routing_override,
+            payload,
+            &payload.alert_id,
+            None,
+        )
+        .await
+        .unwrap_or_else(|e| NotificationResult::failure(e, None))
     }
 
     fn validate_config(&self, config: &serde_json::Value) -> AppResult<()> {

@@ -263,6 +263,13 @@ pub struct PluginSummary {
     /// What it may do on Rustrak's data (`issues:update`, ...), in the
     /// projects it is active in.
     pub core: Vec<String>,
+    /// The kinds of integration it sends through directly, wherever it
+    /// says: through the ones the owner shares with it.
+    pub direct_integrations: Vec<crate::models::ProviderType>,
+    /// The integrations the owner shares with it, by id.
+    pub shared_integrations: Vec<i32>,
+    /// Whether it acts on GitHub through the GitHub App.
+    pub github: bool,
     /// Active in every project, those created later included.
     pub all_projects: bool,
     /// Projects it was turned on in one by one.
@@ -312,6 +319,10 @@ pub struct PluginHost {
     jobs_queued: Arc<tokio::sync::Notify>,
     /// Where Rustrak's events are published, and who takes them.
     events: PluginEvents,
+    /// The instance's SMTP, which plugins' email integrations fall back on.
+    smtp: crate::config::SmtpSettings,
+    /// Where what plugins open on GitHub links back to.
+    dashboard_url: String,
 }
 
 impl PluginHost {
@@ -326,10 +337,24 @@ impl PluginHost {
             running_tasks: Arc::default(),
             jobs_queued: Arc::default(),
             events: PluginEvents::default(),
+            smtp: crate::config::SmtpSettings::default(),
+            dashboard_url: String::new(),
         }
     }
 
     /// Publishes to `events`, the one the digest and the services share.
+    /// What plugins' integrations need of the instance: its SMTP, and the
+    /// dashboard's address for links back to it.
+    pub fn with_integrations(
+        mut self,
+        smtp: crate::config::SmtpSettings,
+        dashboard_url: String,
+    ) -> Self {
+        self.smtp = smtp;
+        self.dashboard_url = dashboard_url;
+        self
+    }
+
     pub fn with_events(mut self, events: PluginEvents) -> Self {
         self.events = events;
         self
@@ -567,6 +592,11 @@ impl PluginHost {
             sqlx::query_as("SELECT plugin_id, project_id FROM plugin_projects")
                 .fetch_all(pool)
                 .await?;
+        let shared: Vec<(String, i32)> = sqlx::query_as(
+            "SELECT plugin_id, integration_id FROM plugin_integrations ORDER BY integration_id",
+        )
+        .fetch_all(pool)
+        .await?;
         Ok(rows
             .into_iter()
             .filter_map(|(id, all_projects)| {
@@ -609,6 +639,13 @@ impl PluginHost {
                     network: manifest.capabilities.allowed_hosts.clone(),
                     network_settings: manifest.capabilities.host_settings.clone(),
                     core: manifest.capabilities.core.clone(),
+                    direct_integrations: manifest.capabilities.direct_integrations.clone(),
+                    shared_integrations: shared
+                        .iter()
+                        .filter(|(p, _)| *p == id)
+                        .map(|(_, integration)| *integration)
+                        .collect(),
+                    github: manifest.capabilities.github,
                     events: {
                         let mut kinds: Vec<_> =
                             manifest.events.iter().map(|e| e.kind.clone()).collect();
@@ -675,6 +712,51 @@ impl PluginHost {
         }
         tx.commit().await?;
         self.index_events(pool).await
+    }
+
+    /// Shares the integration `integration` with the plugin `id`, to send
+    /// through directly, or stops sharing it.
+    pub async fn share(
+        &self,
+        pool: &DbPool,
+        id: &str,
+        integration: i32,
+        shared: bool,
+    ) -> AppResult<()> {
+        let plugin = self.require(id)?;
+        let _write = self.writes.lock().await;
+        if !shared {
+            sqlx::query(
+                "DELETE FROM plugin_integrations WHERE plugin_id = $1 AND integration_id = $2",
+            )
+            .bind(id)
+            .bind(integration)
+            .execute(pool)
+            .await?;
+            return Ok(());
+        }
+        let kind = crate::services::AlertService::get_channel(pool, integration)
+            .await?
+            .provider_type;
+        if !plugin
+            .manifest
+            .capabilities
+            .direct_integrations
+            .contains(&kind)
+        {
+            return Err(AppError::Validation(format!(
+                "{id} does not send through {kind} integrations directly"
+            )));
+        }
+        sqlx::query(
+            "INSERT INTO plugin_integrations (plugin_id, integration_id) VALUES ($1, $2) \
+             ON CONFLICT (plugin_id, integration_id) DO NOTHING",
+        )
+        .bind(id)
+        .bind(integration)
+        .execute(pool)
+        .await?;
+        Ok(())
     }
 
     /// Removes a plugin: it stops answering at once. Its database stays for a
@@ -981,6 +1063,20 @@ impl PluginHost {
                     Some((key.clone(), why))
                 }),
         );
+        for (key, kind) in plugin.manifest.integration_settings() {
+            let Some(value) = patch.get(key).filter(|v| !v.is_null()) else {
+                continue;
+            };
+            // Its shape is the schema's to check, below.
+            let Ok(set) =
+                serde_json::from_value::<crate::models::AlertRuleChannelInput>(value.clone())
+            else {
+                continue;
+            };
+            if let Err(why) = integration_setting(pool, kind, &set).await? {
+                invalid.push((key.to_string(), why));
+            }
+        }
         let applied = if invalid.is_empty() {
             settings::apply(&plugin.manifest.settings, level, &mut values, patch)
         } else {
@@ -1045,6 +1141,14 @@ impl PluginHost {
             grants: plugin.manifest.capabilities.core_grants(),
             person,
             events: self.events.clone(),
+            settings: plugin
+                .manifest
+                .integration_settings()
+                .map(|(key, kind)| (key.to_string(), kind))
+                .collect(),
+            direct: plugin.manifest.capabilities.direct_integrations.clone(),
+            smtp: self.smtp.clone(),
+            dashboard_url: self.dashboard_url.clone(),
         }
     }
 
@@ -1819,6 +1923,39 @@ fn asset_url(id: &str, tag: &str, file: &str) -> String {
 
 fn not_found(id: &str) -> AppError {
     AppError::NotFound(format!("Plugin {id} not found"))
+}
+
+/// Why `set` cannot be the value of an integration setting of `kind`, if it
+/// cannot: no such integration, one of another kind, or routing it cannot
+/// send with, as an alert rule's channel.
+async fn integration_setting(
+    pool: &DbPool,
+    kind: crate::models::ProviderType,
+    set: &crate::models::AlertRuleChannelInput,
+) -> AppResult<Result<(), String>> {
+    let integration =
+        match crate::services::AlertService::get_channel(pool, set.integration_id).await {
+            Ok(i) => i,
+            Err(AppError::NotFound(_)) => {
+                return Ok(Err(format!("names no integration {}", set.integration_id)));
+            }
+            Err(e) => return Err(e),
+        };
+    if integration.provider_type != kind {
+        return Ok(Err(format!(
+            "takes {kind} integrations, not {}",
+            integration.provider_type
+        )));
+    }
+    Ok(crate::routes::alerts::validate_routing_override(
+        kind,
+        &integration.credentials,
+        &set.routing_override,
+    )
+    .map_err(|e| match e {
+        AppError::Validation(why) => why,
+        e => e.to_string(),
+    }))
 }
 
 #[cfg(test)]

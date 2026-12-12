@@ -1496,6 +1496,10 @@
       "created": "Created",
       "setup": "Setup",
       "channelFailing": "Failing"
+    },
+    "integrationSetting": {
+      "unset": "Not set",
+      "inherited": "As the instance: {name}"
     }
   },
   "events": {
@@ -2796,6 +2800,7 @@
         "networkSetting": "the hosts in {setting}",
         "events": "Receives events",
         "core": "Acts on Rustrak's data",
+        "integrations": "Sends through integrations",
         "none": "None",
         "yes": "Yes",
         "about": "About",
@@ -2828,7 +2833,8 @@
         "pages": "Pages",
         "widgets": "Widgets",
         "repository": "Repository",
-        "openSetup": "Setup and settings"
+        "openSetup": "Setup and settings",
+        "direct": "Sends directly through"
       },
       "form": {
         "save": "Save",
@@ -2883,11 +2889,26 @@
         "confirm": "Approve and install",
         "host": "Call {host}",
         "hostSetting": "Call the hosts in its setting {setting}",
-        "event": "Receive the {event} event"
+        "event": "Receive the {event} event",
+        "integration": "Send through {integration}",
+        "direct": "Send through the {integration} integrations you share with it, wherever it chooses"
       },
       "core": {
         "issuesRead": "Read issues",
         "issuesUpdate": "Change issues"
+      },
+      "integrations": {
+        "slack": "Slack",
+        "email": "Email",
+        "webhook": "Webhooks",
+        "customWebhook": "Custom webhooks",
+        "github": "GitHub"
+      },
+      "direct": {
+        "title": "Integrations it sends through directly",
+        "hint": "This plugin chooses where each message goes. It sends only through the integrations you turn on here, and never sees their credentials.",
+        "none": "No integration of the kinds it uses yet",
+        "failed": "Could not change the integration"
       }
     }
   },

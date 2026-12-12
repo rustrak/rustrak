@@ -36,6 +36,7 @@ fn routes_are_read_from_every_file_of_the_code() {
             "method:POST,path:/fetch,auth:user,scope:instance,requires:null",
             "method:POST,path:/hit,auth:public,scope:project,requires:null",
             "method:POST,path:/hits,auth:user,scope:project,requires:null",
+            "method:POST,path:/integrations,auth:user,scope:project,requires:null",
             "method:POST,path:/later,auth:user,scope:project,requires:null",
         ]
     );
@@ -105,6 +106,23 @@ fn its_database_is_whether_it_imports_it() {
     assert!(
         inspect(hello_wasm()).unwrap().sql,
         "hello uses its database"
+    );
+}
+
+#[test]
+fn the_integrations_it_sends_through_are_the_ones_it_imports() {
+    let mut kinds = inspect(hello_wasm()).unwrap().integrations;
+    kinds.sort();
+    assert_eq!(
+        kinds,
+        [
+            "custom_webhook",
+            "direct",
+            "email",
+            "github",
+            "slack",
+            "webhook"
+        ]
     );
 }
 

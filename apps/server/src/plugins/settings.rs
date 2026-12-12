@@ -2,6 +2,12 @@
 //! manifest's `[[settings]]`), the values an admin writes through the form
 //! Rustrak draws for every plugin, and what each side reads. The plugin gets
 //! everything, secrets included; the browser never gets a secret.
+//!
+//! An integration setting names one of the instance's integrations and where
+//! it sends, as an alert rule's channel: `{ integration_id,
+//! routing_override }`. The plugin sends through it by its key
+//! (`ctx.slack("alerts")`); what it holds is checked against the database
+//! when it is written, by the host.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +25,7 @@ pub enum SettingType {
     Number,
     Boolean,
     Select,
+    Integration,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -43,6 +50,9 @@ pub struct SettingSpec {
     pub max: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub integer: Option<bool>,
+    /// An integration setting's kind of integration.
+    #[serde(default, rename = "kind", skip_serializing_if = "Option::is_none")]
+    pub integration: Option<crate::models::ProviderType>,
 }
 
 fn camel(key: &str) -> bool {
@@ -67,6 +77,11 @@ fn invalid(spec: &SettingSpec, value: &Value) -> Option<String> {
                 Some(s) if options.iter().any(|o| o == s) => None,
                 _ => Some(format!("must be one of {}", options.join(", "))),
             }
+        }
+        SettingType::Integration => {
+            serde_json::from_value::<crate::models::AlertRuleChannelInput>(value.clone())
+                .err()
+                .map(|_| "must be an integration and where it sends".into())
         }
         SettingType::Number => {
             let Some(n) = value.as_f64() else {
@@ -103,6 +118,12 @@ pub fn validate(specs: &[SettingSpec]) -> Result<(), String> {
             if s.scope == Scope::Project {
                 return fail("a secret belongs to the instance");
             }
+        }
+        if (s.kind == SettingType::Integration) != s.integration.is_some() {
+            return fail("an integration setting, and only one, has a kind");
+        }
+        if s.kind == SettingType::Integration && s.default.is_some() {
+            return fail("an integration setting has no default");
         }
         if s.kind == SettingType::Select && s.options.as_ref().is_none_or(Vec::is_empty) {
             return fail("a select needs options");

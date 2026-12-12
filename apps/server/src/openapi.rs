@@ -207,6 +207,8 @@ impl Modify for SecurityAddon {
         crate::routes::plugins::list_plugins,
         crate::routes::plugins::install_plugin,
         crate::routes::plugins::configure_plugin,
+        crate::routes::plugins::share_integration,
+        crate::routes::plugins::unshare_integration,
         crate::routes::plugins::uninstall_plugin,
         crate::routes::plugins::instance_settings,
         crate::routes::plugins::registry,

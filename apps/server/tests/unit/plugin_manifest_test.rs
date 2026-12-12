@@ -475,3 +475,87 @@ fn refuses_an_event_or_a_version_this_rustrak_does_not_send() {
     let err = with_events(r#"[{"kind":"issue.created","version":2}]"#).unwrap_err();
     assert!(err.contains("issue.created version 2"), "{err}");
 }
+
+/// `VALID` with the `[capabilities]` TOML `capabilities`, reading code that
+/// imports the integrations `imported`.
+fn with_integrations(capabilities: &str, imported: Vec<&'static str>) -> Result<Manifest, String> {
+    let mut m = Manifest::parse(&format!(
+        "{}\n{capabilities}\n",
+        VALID.replace("world = \"0.1.0\"", "world = \"0.1.4\"")
+    ))
+    .map_err(|e| e.to_string())?;
+    let code = Code {
+        integrations: imported,
+        ..Code::default()
+    };
+    m.read_code(code).map(|()| m).map_err(|e| e.to_string())
+}
+
+const INTEGRATIONS: &str = r#"
+[capabilities]
+github = true
+direct_integrations = ["email"]
+
+[[settings]]
+key = "alerts"
+type = "integration"
+kind = "slack"
+
+[[settings]]
+key = "oncall"
+type = "integration"
+kind = "slack"
+scope = "project"
+"#;
+
+fn asked(m: &Manifest, field: &str) -> Vec<String> {
+    m.asks()
+        .into_iter()
+        .filter(|(f, _)| *f == field)
+        .map(|(_, kind)| kind)
+        .collect()
+}
+
+#[test]
+fn integrations_are_asked_for_by_kind_and_sending_directly_apart() {
+    let m = with_integrations(INTEGRATIONS, vec!["slack", "direct", "github"]).unwrap();
+    assert_eq!(asked(&m, "capabilities.integrations"), ["github", "slack"]);
+    assert_eq!(asked(&m, "capabilities.direct_integrations"), ["email"]);
+}
+
+#[test]
+fn a_kind_the_code_sends_through_needs_a_setting_of_it_and_direct_its_kinds() {
+    let err = with_integrations(INTEGRATIONS, vec!["slack", "custom_webhook"]).unwrap_err();
+    assert!(err.contains("custom_webhook"), "{err}");
+    // Sending email directly is not an email setting.
+    let err = with_integrations(INTEGRATIONS, vec!["email"]).unwrap_err();
+    assert!(err.contains("email"), "{err}");
+    let err =
+        with_integrations(&INTEGRATIONS.replace("github = true", ""), vec!["github"]).unwrap_err();
+    assert!(err.contains("github"), "{err}");
+    let err = with_integrations(
+        &INTEGRATIONS.replace(r#"direct_integrations = ["email"]"#, ""),
+        vec!["direct"],
+    )
+    .unwrap_err();
+    assert!(err.contains("direct"), "{err}");
+}
+
+#[test]
+fn refuses_an_integration_setting_of_a_kind_rustrak_does_not_have_or_with_a_default() {
+    for manifest in [
+        INTEGRATIONS.replace(r#"kind = "slack""#, r#"kind = "discord""#),
+        INTEGRATIONS.replace(
+            "key = \"alerts\"\ntype = \"integration\"\nkind = \"slack\"",
+            "key = \"alerts\"\ntype = \"integration\"",
+        ),
+        INTEGRATIONS.replace(
+            "key = \"alerts\"\ntype = \"integration\"",
+            "key = \"alerts\"\ntype = \"text\"",
+        ),
+        INTEGRATIONS.replace("kind = \"slack\"\n\n", "kind = \"slack\"\ndefault = 1\n\n"),
+        INTEGRATIONS.replace(r#"["email"]"#, r#"["discord"]"#),
+    ] {
+        assert!(with_integrations(&manifest, vec![]).is_err(), "{manifest}");
+    }
+}

@@ -66,19 +66,22 @@ export function ChannelRoutingFields({
   error,
   disabled,
   onChange,
+  className = 'ps-15 pe-5 pb-4',
 }: {
   integration: AlertIntegration;
   routing: Record<string, string>;
   error?: string;
   disabled: boolean;
   onChange: (field: string, value: string) => void;
+  /** Its padding: a card's by default, under the card it routes. */
+  className?: string;
 }) {
   const t = useTranslations('alerts');
   const { needsChannel, needsRecipients, needsUrl } =
     routingNeedsOf(integration);
 
   return (
-    <div className="flex flex-col gap-3 ps-15 pe-5 pb-4">
+    <div className={`flex flex-col gap-3 ${className}`}>
       {needsChannel && (
         <Row
           label={t('routing.channelLabel')}

@@ -2501,9 +2501,18 @@ export type PluginSummary = {
     database: boolean;
     description: string | null;
     /**
+     * The kinds of integration it sends through directly, wherever it
+     * says: through the ones the owner shares with it.
+     */
+    directIntegrations: Array<ProviderType>;
+    /**
      * The core events it receives (`issue.created`, ...), with their data.
      */
     events: Array<string>;
+    /**
+     * Whether it acts on GitHub through the GitHub App.
+     */
+    github: boolean;
     /**
      * A `@rustrak/ui` icon name.
      */
@@ -2554,6 +2563,10 @@ export type PluginSummary = {
      * What its settings form is drawn from.
      */
     settings: Array<SettingSpec>;
+    /**
+     * The integrations the owner shares with it, by id.
+     */
+    sharedIntegrations: Array<number>;
     ui: PluginUi | null;
     /**
      * Installed from the signed registry; `false` for one uploaded by hand.
@@ -3569,6 +3582,7 @@ export type SettingSpec = {
     default?: unknown;
     integer?: boolean | null;
     key: string;
+    kind?: ProviderType | null;
     max?: number | null;
     min?: number | null;
     options?: Array<string> | null;
@@ -3577,7 +3591,7 @@ export type SettingSpec = {
     type: SettingType;
 };
 
-export type SettingType = 'text' | 'url' | 'secret' | 'number' | 'boolean' | 'select';
+export type SettingType = 'text' | 'url' | 'secret' | 'number' | 'boolean' | 'select' | 'integration';
 
 /**
  * Values for a plugin's settings: a value sets, `null` clears, a key left
@@ -13911,6 +13925,86 @@ export type PluginsConfigureResponses = {
 };
 
 export type PluginsConfigureResponse = PluginsConfigureResponses[keyof PluginsConfigureResponses];
+
+export type PluginsUnshareIntegrationData = {
+    body?: never;
+    path: {
+        /**
+         * Plugin id
+         */
+        plugin: string;
+        /**
+         * Integration id
+         */
+        integration: number;
+    };
+    query?: never;
+    url: '/api/settings/plugins/{plugin}/integrations/{integration}';
+};
+
+export type PluginsUnshareIntegrationErrors = {
+    /**
+     * Not an owner
+     */
+    403: ErrorResponse;
+    /**
+     * No such plugin
+     */
+    404: ErrorResponse;
+};
+
+export type PluginsUnshareIntegrationError = PluginsUnshareIntegrationErrors[keyof PluginsUnshareIntegrationErrors];
+
+export type PluginsUnshareIntegrationResponses = {
+    /**
+     * No longer shared
+     */
+    200: PluginSummary;
+};
+
+export type PluginsUnshareIntegrationResponse = PluginsUnshareIntegrationResponses[keyof PluginsUnshareIntegrationResponses];
+
+export type PluginsShareIntegrationData = {
+    body?: never;
+    path: {
+        /**
+         * Plugin id
+         */
+        plugin: string;
+        /**
+         * Integration id
+         */
+        integration: number;
+    };
+    query?: never;
+    url: '/api/settings/plugins/{plugin}/integrations/{integration}';
+};
+
+export type PluginsShareIntegrationErrors = {
+    /**
+     * Of a kind the plugin does not send through directly
+     */
+    400: ErrorResponse;
+    /**
+     * Not an owner
+     */
+    403: ErrorResponse;
+    /**
+     * No such plugin or integration
+     */
+    404: ErrorResponse;
+};
+
+export type PluginsShareIntegrationError = PluginsShareIntegrationErrors[keyof PluginsShareIntegrationErrors];
+
+export type PluginsShareIntegrationResponses = {
+    /**
+     * Shared
+     */
+    200: PluginSummary;
+};
+
+export type PluginsShareIntegrationResponse = PluginsShareIntegrationResponses[keyof PluginsShareIntegrationResponses];
 
 export type PluginsSettingsData = {
     body?: never;

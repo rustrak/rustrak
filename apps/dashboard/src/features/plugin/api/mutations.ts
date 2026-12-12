@@ -45,6 +45,19 @@ export const pluginMutations = {
         orThrow(api().plugins.configure({ path: { plugin: pluginId }, body })),
       meta: { invalidates: [pluginQueries.all()] },
     }),
+  /** Shares an integration with a plugin that sends directly, or stops. */
+  shareIntegration: (pluginId: string) =>
+    mutationOptions({
+      mutationFn: ({ id, shared }: { id: number; shared: boolean }) => {
+        const path = { plugin: pluginId, integration: id };
+        return orThrow(
+          shared
+            ? api().plugins.shareIntegration({ path })
+            : api().plugins.unshareIntegration({ path }),
+        );
+      },
+      meta: { invalidates: [pluginQueries.all()] },
+    }),
   /** Writes a plugin's settings, for the whole instance or one project. */
   saveSettings: (pluginId: string, projectId?: number) =>
     mutationOptions({

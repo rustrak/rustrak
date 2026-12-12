@@ -1496,6 +1496,10 @@
       "created": "作成日",
       "setup": "設定",
       "channelFailing": "失敗中"
+    },
+    "integrationSetting": {
+      "unset": "未設定",
+      "inherited": "インスタンスと同じ: {name}"
     }
   },
   "events": {
@@ -2796,6 +2800,7 @@
         "networkSetting": "{setting} のホスト",
         "events": "受け取るイベント",
         "core": "Rustrak のデータに対する操作",
+        "integrations": "連携経由で送信",
         "none": "なし",
         "yes": "はい",
         "about": "概要",
@@ -2828,7 +2833,8 @@
         "pages": "ページ",
         "widgets": "ウィジェット",
         "repository": "リポジトリ",
-        "openSetup": "セットアップと設定"
+        "openSetup": "セットアップと設定",
+        "direct": "直接送信先"
       },
       "form": {
         "save": "保存",
@@ -2883,11 +2889,26 @@
         "confirm": "承認してインストール",
         "host": "{host} を呼び出す",
         "hostSetting": "設定 {setting} のホストを呼び出す",
-        "event": "{event} イベントを受け取る"
+        "event": "{event} イベントを受け取る",
+        "integration": "{integration} 経由で送信",
+        "direct": "共有した {integration} インテグレーションから、選んだ宛先へ送信する"
       },
       "core": {
         "issuesRead": "イシューを読む",
         "issuesUpdate": "イシューを変更する"
+      },
+      "integrations": {
+        "slack": "Slack",
+        "email": "メール",
+        "webhook": "Webhook",
+        "customWebhook": "カスタム Webhook",
+        "github": "GitHub"
+      },
+      "direct": {
+        "title": "直接送信に使うインテグレーション",
+        "hint": "このプラグインは各メッセージの送信先を自分で選びます。ここで有効にしたインテグレーションだけを使い、認証情報は見えません。",
+        "none": "使用する種類のインテグレーションはまだありません",
+        "failed": "インテグレーションを変更できませんでした"
       }
     }
   },
