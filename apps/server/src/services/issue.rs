@@ -675,6 +675,39 @@ impl IssueService {
         if issue.is_some() && status != crate::models::STATUS_RESOLVED {
             ResolutionService::delete(conn, &[id]).await?;
         }
+        // Any change of status ends a snooze; a new one is saved after.
+        if issue.is_some() {
+            crate::services::snooze::SnoozeService::delete(conn, id).await?;
+        }
+        // Sentry's `handle_archived_until_escalating`.
+        if substatus == Some(crate::models::issue::SUBSTATUS_ARCHIVED_UNTIL_ESCALATING)
+            && issue.is_some()
+        {
+            crate::services::escalation::EscalationService::save_forecast(conn, id, Utc::now())
+                .await?;
+        }
+        Ok(issue)
+    }
+
+    /// Archives an issue until `snooze`'s condition is met (Sentry's
+    /// `handle_ignored`), in `project_id` when given.
+    async fn snooze_on(
+        conn: &mut DbConn,
+        id: Uuid,
+        project_id: Option<i32>,
+        snooze: crate::models::snooze::SnoozeRequest,
+    ) -> AppResult<Option<Issue>> {
+        let issue = Self::set_status_on(
+            conn,
+            id,
+            project_id,
+            crate::models::STATUS_IGNORED,
+            Some(crate::models::issue::SUBSTATUS_ARCHIVED_UNTIL_CONDITION_MET),
+        )
+        .await?;
+        if issue.is_some() {
+            crate::services::snooze::SnoozeService::save(conn, id, snooze, Utc::now()).await?;
+        }
         Ok(issue)
     }
 
@@ -952,6 +985,21 @@ impl IssueService {
                 }
                 issue
             }
+            StatusChange::Snooze(snooze) => {
+                let mut tx = pool.begin().await?;
+                Self::snooze_on(&mut tx, id, None, snooze)
+                    .await?
+                    .ok_or_else(|| AppError::NotFound(format!("Issue {} not found", id)))?;
+                IssueSocialService::record_status_change_on(
+                    &mut tx,
+                    id,
+                    user_id,
+                    crate::models::STATUS_IGNORED,
+                )
+                .await?;
+                tx.commit().await?;
+                Self::get_by_id(pool, id).await?
+            }
             StatusChange::Set(status, substatus) => {
                 let before = Self::get_by_id(pool, id).await?;
                 if status == crate::models::STATUS_RESOLVED && before.is_resolved() {
@@ -1069,6 +1117,23 @@ impl IssueService {
                         .await?
                         .is_some()
                     {
+                        updated += 1;
+                    }
+                }
+            }
+            StatusChange::Snooze(snooze) => {
+                for &id in ids {
+                    if Self::snooze_on(tx, id, Some(project_id), snooze)
+                        .await?
+                        .is_some()
+                    {
+                        IssueSocialService::record_status_change_on(
+                            tx,
+                            id,
+                            user_id,
+                            crate::models::STATUS_IGNORED,
+                        )
+                        .await?;
                         updated += 1;
                     }
                 }

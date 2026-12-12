@@ -282,6 +282,35 @@ pub struct StatusDetailsUpdate {
     /// Resolve in this release version, or `latest` for the most recent one.
     #[schemars(description = "Resolve in this release version, or latest")]
     pub in_release: Option<String>,
+    /// Archive for this many minutes.
+    #[schemars(description = "Archive for this many minutes")]
+    pub ignore_duration: Option<i64>,
+    /// Archive until it occurs this many more times (in `ignoreWindow`).
+    #[schemars(description = "Archive until it occurs this many more times")]
+    pub ignore_count: Option<i64>,
+    /// Minutes `ignoreCount` occurrences must happen in (at most a week).
+    #[schemars(description = "Minutes ignoreCount occurrences must happen in")]
+    pub ignore_window: Option<i64>,
+    /// Archive until it affects this many more users (in `ignoreUserWindow`).
+    #[schemars(description = "Archive until it affects this many more users")]
+    pub ignore_user_count: Option<i64>,
+    /// Minutes `ignoreUserCount` users must be affected in (at most a week).
+    #[schemars(description = "Minutes ignoreUserCount users must be affected in")]
+    pub ignore_user_window: Option<i64>,
+}
+
+impl StatusDetailsUpdate {
+    /// The snooze these details ask for, if any.
+    pub fn snooze(&self) -> AppResult<Option<crate::models::snooze::SnoozeRequest>> {
+        crate::models::snooze::SnoozeRequest {
+            duration: self.ignore_duration,
+            count: self.ignore_count,
+            window: self.ignore_window,
+            user_count: self.ignore_user_count,
+            user_window: self.ignore_user_window,
+        }
+        .validated()
+    }
 }
 
 /// A status change, as Sentry's `update_groups` dispatches it.
@@ -291,6 +320,8 @@ pub enum StatusChange<'a> {
     Set(&'static str, Option<&'a str>),
     /// Resolved in a release: `handle_resolve_in_release`.
     ResolveIn(crate::models::resolution::ResolveTarget<'a>),
+    /// Archived until a condition is met: `handle_ignored`.
+    Snooze(crate::models::snooze::SnoozeRequest),
 }
 
 /// The change `status` and `details` ask for: in a release when the status
@@ -318,7 +349,14 @@ pub fn status_change<'a>(
             Some(version) => StatusChange::ResolveIn(ResolveTarget::Release(version)),
             None => StatusChange::Set(STATUS_RESOLVED, substatus),
         },
-        STATUS_IGNORED => StatusChange::Set(STATUS_IGNORED, substatus),
+        STATUS_IGNORED => match details
+            .map(StatusDetailsUpdate::snooze)
+            .transpose()?
+            .flatten()
+        {
+            Some(snooze) => StatusChange::Snooze(snooze),
+            None => StatusChange::Set(STATUS_IGNORED, substatus),
+        },
         STATUS_UNRESOLVED => StatusChange::Set(STATUS_UNRESOLVED, substatus),
         other => return Err(AppError::Validation(format!("Invalid status: {}", other))),
     }))
@@ -369,12 +407,19 @@ pub struct BulkUpdateIssues {
     #[serde(default, rename = "statusDetails")]
     #[schemars(description = "inNextRelease or inRelease, with a resolved status")]
     pub status_details: Option<StatusDetailsUpdate>,
+    #[schemars(description = "With a status, e.g. archived_until_escalating with ignored")]
+    pub substatus: Option<String>,
 }
 
 impl BulkUpdateIssues {
     /// Rejects the request if `ids` exceeds [`MAX_BULK_IDS`].
     pub fn validate_size(&self) -> AppResult<()> {
         validate_bulk_ids_size(&self.ids)
+    }
+
+    /// As [`UpdateIssueState::validated_substatus`].
+    pub fn validated_substatus(&self) -> AppResult<Option<&str>> {
+        validated_substatus(self.substatus.as_deref())
     }
 }
 
@@ -405,22 +450,23 @@ impl UpdateIssueState {
     /// Validates the requested substatus, if present, against the canonical
     /// set of allowed values (Sentry-compatible).
     pub fn validated_substatus(&self) -> AppResult<Option<&str>> {
-        match self.substatus.as_deref() {
-            None => Ok(None),
-            Some(
-                s @ (SUBSTATUS_ONGOING
-                | SUBSTATUS_ESCALATING
-                | SUBSTATUS_REGRESSED
-                | SUBSTATUS_NEW
-                | SUBSTATUS_ARCHIVED_UNTIL_ESCALATING
-                | SUBSTATUS_ARCHIVED_UNTIL_CONDITION_MET
-                | SUBSTATUS_ARCHIVED_FOREVER),
-            ) => Ok(Some(s)),
-            Some(other) => Err(AppError::Validation(format!(
-                "Invalid substatus: {}",
-                other
-            ))),
-        }
+        validated_substatus(self.substatus.as_deref())
+    }
+}
+
+fn validated_substatus(substatus: Option<&str>) -> AppResult<Option<&str>> {
+    match substatus {
+        None => Ok(None),
+        Some(
+            s @ (SUBSTATUS_ONGOING
+            | SUBSTATUS_ESCALATING
+            | SUBSTATUS_REGRESSED
+            | SUBSTATUS_NEW
+            | SUBSTATUS_ARCHIVED_UNTIL_ESCALATING
+            | SUBSTATUS_ARCHIVED_UNTIL_CONDITION_MET
+            | SUBSTATUS_ARCHIVED_FOREVER),
+        ) => Ok(Some(s)),
+        Some(other) => Err(AppError::Validation(format!("Invalid substatus: {other}"))),
     }
 }
 
@@ -545,6 +591,7 @@ mod tests {
             status: None,
             priority: None,
             status_details: None,
+            substatus: None,
         };
         assert!(body.validate_size().is_ok());
     }
@@ -558,6 +605,7 @@ mod tests {
         let details = |next: Option<bool>, release: Option<&str>| StatusDetailsUpdate {
             in_next_release: next,
             in_release: release.map(str::to_string),
+            ..Default::default()
         };
         fn change<'a>(status: &'a str, d: Option<&'a StatusDetailsUpdate>) -> StatusChange<'a> {
             status_change(Some(status), d, None).unwrap().unwrap()
@@ -611,6 +659,7 @@ mod tests {
             status: None,
             priority: None,
             status_details: None,
+            substatus: None,
         };
         assert!(body.validate_size().is_err());
     }

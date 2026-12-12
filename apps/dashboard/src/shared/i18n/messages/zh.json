@@ -497,6 +497,25 @@
       "resolveInCurrentRelease": "在当前版本中解决",
       "resolveInAnotherRelease": "在其他版本中解决…"
     },
+    "archiveMenu": {
+      "label": "更多存档方式",
+      "untilEscalating": "直到升级",
+      "untilEscalatingHint": "事件比平时多时会自动恢复",
+      "forever": "永久",
+      "for": "持续…",
+      "untilOccurs": "直到再次发生…",
+      "untilAffects": "直到再影响…",
+      "fromNow": "从现在起",
+      "perHour": "每小时",
+      "perDay": "每天",
+      "perWeek": "每周",
+      "minutes": "{count} 分钟",
+      "hours": "{count} 小时",
+      "days": "{count} 天",
+      "weeks": "{count} 周",
+      "times": "{count} 次",
+      "users": "{count} 位用户"
+    },
     "toasts": {
       "updateFailed": "更新问题失败",
       "deleteOneFailed": "删除问题失败",
@@ -544,6 +563,7 @@
       "statusChanged": "将状态改为 {status}",
       "priorityChanged": "将优先级设为 {priority}",
       "regression": "检测到回归",
+      "escalating": "将此问题标记为升级：一小时内超过 {forecast} 个事件",
       "firstSeen": "首次发现此问题",
       "resolvedByCommit": "在提交 {sha} 中解决了此 Issue",
       "closedOnGitHub": "在 GitHub 上关闭了关联的 Issue",
@@ -1329,6 +1349,10 @@
         "name": "新事件",
         "description": "任何事件到达，无论属于新问题还是已有问题。"
       },
+      "escalating": {
+        "name": "升级",
+        "description": "你存档至升级的问题收到的事件比平时多。"
+      },
       "metric_monitor": {
         "name": "指标阈值",
         "description": "指标在时间窗口内越过阈值，创建 issue。"
@@ -1340,7 +1364,8 @@
         "new_issue": "当出现<strong>新问题</strong>时",
         "regression": "当<strong>已解决的问题回归</strong>时",
         "new_feedback": "当<strong>用户发送反馈</strong>时",
-        "new_event": "当<strong>任何事件</strong>到达时"
+        "new_event": "当<strong>任何事件</strong>到达时",
+        "escalating": "当<strong>已存档的问题升级</strong>时"
       },
       "inEnvironments": "，在 <strong>{envs}</strong> 中",
       "atLevel": "，级别为 <strong>{level}</strong> 或更高",
@@ -1502,6 +1527,7 @@
       "regression": "获知回归",
       "new_feedback": "获知用户反馈",
       "new_event": "接收每个事件的通知",
+      "escalating": "获取问题升级通知",
       "metric_monitor": "当指标越过阈值时"
     },
     "table": {

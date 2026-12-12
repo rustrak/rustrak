@@ -86,3 +86,34 @@ export function priorityDisplay(
   }
   return PRIORITY_META[priority] ?? null;
 }
+
+/** Sentry's archive conditions, in minutes, events and users. */
+export interface SnoozeDetails {
+  ignoreDuration?: number;
+  ignoreCount?: number;
+  ignoreWindow?: number;
+  ignoreUserCount?: number;
+  ignoreUserWindow?: number;
+}
+
+/** What Archive sends, on one issue or several. */
+export type ArchiveChange =
+  | {
+      status: 'ignored';
+      substatus: 'archived_until_escalating' | 'archived_forever';
+    }
+  | {
+      status: 'ignored';
+      statusDetails: SnoozeDetails;
+    }
+  | { status: 'unresolved' };
+
+/**
+ * Archive, or unarchive an archived issue. Sentry's Archive button archives
+ * until escalating: the issue comes back by itself when it gets worse.
+ */
+export function toggleArchive(status: IssueStatus): ArchiveChange {
+  return status === 'ignored'
+    ? { status: 'unresolved' }
+    : { status: 'ignored', substatus: 'archived_until_escalating' };
+}

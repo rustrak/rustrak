@@ -8,14 +8,19 @@ use crate::digest::performance;
 use crate::error::{AppError, AppResult};
 use crate::models::Release;
 use crate::models::resolution::{ProjectReleases, ReleaseRef};
-use crate::models::{AlertType, Grouping, Issue, STATUS_IGNORED, STATUS_RESOLVED};
+use crate::models::{
+    AlertType, Grouping, Issue, STATUS_IGNORED, STATUS_RESOLVED,
+    issue::{SUBSTATUS_ARCHIVED_UNTIL_CONDITION_MET, SUBSTATUS_ARCHIVED_UNTIL_ESCALATING},
+};
 use crate::plugins::events::{PluginEvents, RELEASE_CREATED};
 use crate::protocol::clamp;
+use crate::services::escalation::EscalationService;
 use crate::services::event::{EventLink, EventRow};
 use crate::services::rate_limit::{QuotaScope, admit_batch, lock_quota_rows, write_quota_rows};
 use crate::services::resolution::{self, StoredResolution};
+use crate::services::snooze::SnoozeService;
 use crate::services::{DenormalizedFields, IssueService, ResolutionService};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, DurationRound, Utc};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -55,6 +60,7 @@ pub(crate) struct BatchOutcome {
 pub(crate) struct IssueFold {
     pub id: Uuid,
     pub status: String,
+    pub substatus: Option<String>,
     pub status_details: String,
     pub last_release: String,
     pub first_release: String,
@@ -72,6 +78,26 @@ pub(crate) struct IssueFold {
     pub added: i32,
     /// Whether an event of this batch reopened it.
     pub regressed: bool,
+    /// How an event of this batch brought it back from archived.
+    pub lifted: Option<Lift>,
+}
+
+/// How an archived issue comes back (Sentry's `manage_issue_states`).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Lift {
+    /// Escalating, with its `set_escalating` activity's data.
+    Escalating(serde_json::Value),
+    /// Ongoing: archived for a while, and the while ended.
+    Ongoing,
+}
+
+impl Lift {
+    fn substatus(&self) -> &'static str {
+        match self {
+            Lift::Escalating(_) => "escalating",
+            Lift::Ongoing => "ongoing",
+        }
+    }
 }
 
 impl From<PrevIssue> for IssueFold {
@@ -79,6 +105,7 @@ impl From<PrevIssue> for IssueFold {
         Self {
             id: prev.id,
             status: prev.status,
+            substatus: prev.substatus,
             status_details: prev.status_details,
             last_release: prev.last_release,
             first_release: prev.first_release,
@@ -94,6 +121,7 @@ impl From<PrevIssue> for IssueFold {
             digested_event_count: prev.digested_event_count,
             added: 0,
             regressed: false,
+            lifted: None,
         }
     }
 }
@@ -103,6 +131,7 @@ impl From<&Issue> for IssueFold {
         Self {
             id: issue.id,
             status: issue.status.clone(),
+            substatus: issue.substatus.clone(),
             status_details: issue.status_details.clone(),
             last_release: issue.last_release.clone(),
             first_release: issue.first_release.clone(),
@@ -118,6 +147,7 @@ impl From<&Issue> for IssueFold {
             digested_event_count: issue.digested_event_count,
             added: 0,
             regressed: false,
+            lifted: None,
         }
     }
 }
@@ -129,6 +159,8 @@ pub(crate) struct Folded {
     /// The count this event brought the issue to; none while it is muted.
     pub issue_event_count: Option<i32>,
     pub muted: bool,
+    /// Whether this event escalated its archived issue.
+    pub escalated: bool,
 }
 
 /// Applies one event to its issue, by the rules each event's own update
@@ -202,6 +234,7 @@ pub(crate) fn fold_event(
         // replays its lifecycle alert alone, whatever the issue is by then.
         issue_event_count: (!muted).then_some(state.digested_event_count),
         muted,
+        escalated: false,
     }
 }
 
@@ -434,6 +467,17 @@ async fn write_batch(
     let mut resolutions: HashMap<Uuid, Option<StoredResolution>> = HashMap::new();
     let mut regressions: HashMap<Uuid, Regression> = HashMap::new();
     let no_releases = ProjectReleases::default();
+    // Sentry's `process_snoozes`: an issue archived until escalating, a day
+    // old or more, escalates on the event that takes this hour's count past
+    // today's forecast. Per issue: (today's limit, this hour's events).
+    let now = Utc::now();
+    let hour = now
+        .duration_trunc(chrono::Duration::hours(1))
+        .unwrap_or(now);
+    let mut escalation: HashMap<Uuid, (u64, u64)> = HashMap::new();
+    // Sentry's `GroupSnooze.is_valid`, per issue archived until a condition
+    // is met: its snooze and what was counted toward it.
+    let mut snoozes: HashMap<Uuid, Option<SnoozeCount>> = HashMap::new();
 
     // Each admitted event's issue, in batch order: found, claimed from an
     // older key, or created by it. Then the event folds into it.
@@ -513,6 +557,7 @@ async fn write_batch(
                 regressed: false,
                 issue_event_count: Some(1),
                 muted: false,
+                escalated: false,
             }
         } else {
             let state = folds
@@ -536,13 +581,45 @@ async fn write_batch(
             } else {
                 false
             };
-            let folded = fold_event(
+            let mut folded = fold_event(
                 state,
                 e.metadata.ingested_at,
                 &e.denormalized,
                 e.level,
                 holds,
             );
+            if folded.muted
+                && state.substatus.as_deref() == Some(SUBSTATUS_ARCHIVED_UNTIL_ESCALATING)
+                && now - state.first_seen >= chrono::Duration::hours(24)
+                && e.row.timestamp >= hour
+            {
+                let (limit, count) = match escalation.get(&state.id) {
+                    Some(&cached) => cached,
+                    None => (
+                        EscalationService::todays_limit(conn, state.id, now).await?,
+                        EscalationService::hour_count(conn, state.id, now).await?,
+                    ),
+                };
+                escalation.insert(state.id, (limit, count + 1));
+                if count + 1 > limit {
+                    lift(
+                        state,
+                        &mut folded,
+                        Lift::Escalating(serde_json::json!({ "forecast": limit })),
+                    );
+                }
+            } else if folded.muted
+                && state.substatus.as_deref() == Some(SUBSTATUS_ARCHIVED_UNTIL_CONDITION_MET)
+            {
+                if let std::collections::hash_map::Entry::Vacant(slot) = snoozes.entry(state.id) {
+                    slot.insert(SnoozeCount::load(conn, state.id, now).await?);
+                }
+                if let Some(Some(snooze)) = snoozes.get_mut(&state.id)
+                    && let Some(lifted) = snooze.lifted_by(conn, state, e, now).await?
+                {
+                    lift(state, &mut folded, lifted);
+                }
+            }
             if folded.regressed {
                 let had_resolution = resolutions.insert(group.issue_id, None).flatten().is_some();
                 regressions.insert(
@@ -564,7 +641,11 @@ async fn write_batch(
         };
         // No digest_order to compute: events order within an issue by
         // (timestamp, id) (see idx_events_issue_timestamp).
-        let lifecycle = alert_type_for_lifecycle(is_new, folded.regressed, e.feedback.is_some());
+        let lifecycle = if folded.escalated {
+            Some(AlertType::Escalating)
+        } else {
+            alert_type_for_lifecycle(is_new, folded.regressed, e.feedback.is_some())
+        };
         links.push((
             i,
             EventLink {
@@ -661,6 +742,32 @@ async fn write_batch(
     }
     for fold in touched.iter().filter(|f| f.regressed) {
         regression_activity(conn, fold.id, regressions.get(&fold.id)).await?;
+    }
+    for fold in &touched {
+        match &fold.lifted {
+            Some(Lift::Escalating(data)) => {
+                SnoozeService::delete(conn, fold.id).await?;
+                crate::services::IssueSocialService::add_activity_on(
+                    conn,
+                    fold.id,
+                    None,
+                    "set_escalating",
+                    &data.to_string(),
+                )
+                .await?;
+            }
+            Some(Lift::Ongoing) => {
+                SnoozeService::delete(conn, fold.id).await?;
+                crate::services::IssueSocialService::record_status_change_on(
+                    conn,
+                    fold.id,
+                    None,
+                    crate::models::STATUS_UNRESOLVED,
+                )
+                .await?;
+            }
+            None => {}
+        }
     }
     if let Some(rows) = &quota {
         write_quota_rows(conn, rows).await?;
@@ -771,7 +878,7 @@ async fn find_groups(
     // worker thread, and this one runs under the write lock.
     let mut select = sqlx::QueryBuilder::<crate::db::Db>::new(
         "SELECT g.id, g.project_id, g.issue_id, g.grouping_key, g.grouping_key_hash, \
-                g.created_at, i.status, i.status_details, i.last_release, i.first_release, \
+                g.created_at, i.status, i.substatus, i.status_details, i.last_release, i.first_release, \
                 i.calculated_type, i.calculated_value, i.first_seen, i.last_seen, \
                 i.last_frame_filename, i.last_frame_module, i.last_frame_function, i.level, \
                 i.digested_event_count \
@@ -875,9 +982,13 @@ async fn write_issue(conn: &mut DbConn, f: &IssueFold) -> AppResult<Issue> {
             last_frame_filename = $9,
             last_frame_module = $10,
             last_frame_function = $11,
-            status = CASE WHEN $12 THEN 'unresolved' ELSE status END,
-            substatus = CASE WHEN $12 THEN 'regressed' ELSE substatus END,
-            status_details = CASE WHEN $12 THEN '{}' ELSE status_details END,
+            status = CASE WHEN $12 OR $15 IS NOT NULL THEN 'unresolved' ELSE status END,
+            substatus = CASE WHEN $12 THEN 'regressed' WHEN $15 IS NOT NULL THEN $15 ELSE substatus END,
+            -- Sentry's `auto_update_priority`: one level up, unless a person set it.
+            priority = CASE WHEN $15 = 'escalating' AND priority_locked_at IS NULL
+                THEN CASE WHEN priority = 'low' THEN 'medium' ELSE 'high' END
+                ELSE priority END,
+            status_details = CASE WHEN $12 OR $15 IS NOT NULL THEN '{}' ELSE status_details END,
             last_release = $13,
             first_release = $14
         WHERE id = $1
@@ -898,6 +1009,7 @@ async fn write_issue(conn: &mut DbConn, f: &IssueFold) -> AppResult<Issue> {
     .bind(f.regressed)
     .bind(&f.last_release)
     .bind(&f.first_release)
+    .bind(f.lifted.as_ref().map(Lift::substatus))
     .fetch_one(&mut *conn)
     .await?)
 }
@@ -1110,6 +1222,7 @@ pub(crate) struct PrevIssue {
     #[sqlx(rename = "issue_id")]
     id: Uuid,
     status: String,
+    substatus: Option<String>,
     status_details: String,
     last_release: String,
     first_release: String,
@@ -1122,6 +1235,112 @@ pub(crate) struct PrevIssue {
     last_frame_function: String,
     level: Option<String>,
     digested_event_count: i32,
+}
+
+/// Brings `state` back from archived on the event `folded` describes: that
+/// event is no longer muted, and an escalation fires its alert.
+fn lift(state: &mut IssueFold, folded: &mut Folded, lifted: Lift) {
+    state.status = crate::models::STATUS_UNRESOLVED.to_string();
+    state.substatus = Some(lifted.substatus().to_string());
+    folded.escalated = matches!(lifted, Lift::Escalating(_));
+    folded.muted = false;
+    folded.issue_event_count = Some(state.digested_event_count);
+    state.lifted = Some(lifted);
+}
+
+/// An issue's snooze, and what this batch has counted toward it on top of
+/// the counts stored before it.
+struct SnoozeCount {
+    snooze: crate::models::snooze::Snooze,
+    /// Events in the window, when the count has one.
+    window_events: i64,
+    /// Distinct users: in the window, or ever, as the snooze measures them.
+    users: i64,
+    /// The users this batch counted, so one counts once.
+    new_users: std::collections::HashSet<String>,
+}
+
+impl SnoozeCount {
+    async fn load(
+        conn: &mut DbConn,
+        issue_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> AppResult<Option<Self>> {
+        let Some(snooze) = SnoozeService::get(conn, issue_id).await? else {
+            return Ok(None);
+        };
+        let window_events = match (snooze.event_count, snooze.event_window) {
+            (Some(_), Some(window)) => {
+                SnoozeService::events_since(conn, issue_id, now - chrono::Duration::minutes(window))
+                    .await?
+            }
+            _ => 0,
+        };
+        let users = match snooze.user_count {
+            Some(_) => SnoozeService::users(conn, issue_id, user_since(&snooze, now)).await?,
+            None => 0,
+        };
+        Ok(Some(Self {
+            snooze,
+            window_events,
+            users,
+            new_users: Default::default(),
+        }))
+    }
+
+    /// Counts the event `e` of `state`, and how the issue comes back if it
+    /// meets the condition.
+    async fn lifted_by(
+        &mut self,
+        conn: &mut DbConn,
+        state: &IssueFold,
+        e: &PreparedEvent,
+        now: DateTime<Utc>,
+    ) -> AppResult<Option<Lift>> {
+        let snooze = &self.snooze;
+        let mut met = snooze.until_at.is_some_and(|until| until <= now);
+        if let Some(count) = snooze.event_count {
+            met |= match snooze.event_window {
+                Some(window) => {
+                    if e.metadata.ingested_at >= now - chrono::Duration::minutes(window) {
+                        self.window_events += 1;
+                    }
+                    self.window_events >= count
+                }
+                None => i64::from(state.digested_event_count) - snooze.times_seen >= count,
+            };
+        }
+        if let Some(count) = snooze.user_count {
+            let since = user_since(snooze, now);
+            let counted = since.is_none_or(|since| e.metadata.ingested_at >= since);
+            if let Some(user) = e.row.user_identity.as_deref().filter(|_| counted)
+                && !self.new_users.contains(user)
+                && !SnoozeService::has_user(conn, state.id, user, since).await?
+            {
+                self.new_users.insert(user.to_string());
+                self.users += 1;
+            }
+            let baseline = if snooze.user_window.is_some() {
+                0
+            } else {
+                snooze.users_seen
+            };
+            met |= self.users - baseline >= count;
+        }
+        // Sentry's: one archived for a while comes back as ongoing, any other
+        // as escalating.
+        Ok(met.then(|| match snooze.until_at {
+            Some(_) => Lift::Ongoing,
+            None => Lift::Escalating(snooze.details()),
+        }))
+    }
+}
+
+/// Where a snooze's users are counted from: its window, or ever.
+fn user_since(snooze: &crate::models::snooze::Snooze, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    snooze
+        .user_window
+        .map(|window| now - chrono::Duration::minutes(window))
 }
 
 #[cfg(test)]
@@ -1157,6 +1376,7 @@ mod tests {
         IssueFold {
             id: uuid::Uuid::nil(),
             status: "resolved".into(),
+            substatus: None,
             status_details: status_details.into(),
             last_release: "1.0".into(),
             first_release: "1.0".into(),
@@ -1172,6 +1392,7 @@ mod tests {
             digested_event_count: 5,
             added: 0,
             regressed: false,
+            lifted: None,
         }
     }
 

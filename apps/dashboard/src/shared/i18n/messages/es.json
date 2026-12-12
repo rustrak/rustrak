@@ -497,6 +497,25 @@
       "resolveInCurrentRelease": "Resolver en la release actual",
       "resolveInAnotherRelease": "Resolver en otra release…"
     },
+    "archiveMenu": {
+      "label": "Más formas de archivar",
+      "untilEscalating": "Hasta que escale",
+      "untilEscalatingHint": "Vuelve solo si recibe más eventos de lo normal",
+      "forever": "Para siempre",
+      "for": "Durante…",
+      "untilOccurs": "Hasta que vuelva a ocurrir…",
+      "untilAffects": "Hasta que afecte a…",
+      "fromNow": "desde ahora",
+      "perHour": "por hora",
+      "perDay": "por día",
+      "perWeek": "por semana",
+      "minutes": "{count, plural, one {# minuto} other {# minutos}}",
+      "hours": "{count, plural, one {# hora} other {# horas}}",
+      "days": "{count, plural, one {# día} other {# días}}",
+      "weeks": "{count, plural, one {# semana} other {# semanas}}",
+      "times": "{count, plural, one {# vez} other {# veces}}",
+      "users": "{count, plural, one {# usuario más} other {# usuarios más}}"
+    },
     "toasts": {
       "updateFailed": "No se pudieron actualizar los problemas",
       "deleteOneFailed": "No se pudo eliminar el problema",
@@ -544,6 +563,7 @@
       "statusChanged": "cambió el estado a {status}",
       "priorityChanged": "estableció la prioridad en {priority}",
       "regression": "detectó una regresión",
+      "escalating": "marcó este issue como escalando: más de {forecast, plural, one {# evento} other {# eventos}} en una hora",
       "firstSeen": "vio este problema por primera vez",
       "resolvedByCommit": "resolvió este issue en el commit {sha}",
       "closedOnGitHub": "cerró el issue enlazado en GitHub",
@@ -1329,6 +1349,10 @@
         "name": "Nuevo evento",
         "description": "Llega cualquier evento, de un issue nuevo o de uno existente."
       },
+      "escalating": {
+        "name": "Escalando",
+        "description": "Un issue que archivaste hasta que escale recibe más eventos de lo normal."
+      },
       "metric_monitor": {
         "name": "Umbral de métrica",
         "description": "Una métrica cruza un umbral en una ventana. Abre un issue."
@@ -1340,7 +1364,8 @@
         "new_issue": "Cuando aparece <strong>un problema nuevo</strong>",
         "regression": "Cuando <strong>vuelve un problema resuelto</strong>",
         "new_feedback": "Cuando <strong>un usuario envía feedback</strong>",
-        "new_event": "Cuando llega <strong>cualquier evento</strong>"
+        "new_event": "Cuando llega <strong>cualquier evento</strong>",
+        "escalating": "Cuando <strong>un issue archivado escala</strong>"
       },
       "inEnvironments": " en <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> o superior",
@@ -1502,6 +1527,7 @@
       "regression": "Enterarme de regresiones",
       "new_feedback": "Enterarme del feedback de usuarios",
       "new_event": "Enterarte de cada evento",
+      "escalating": "Entérate de los issues que escalan",
       "metric_monitor": "Cuando una métrica cruza un umbral"
     },
     "table": {

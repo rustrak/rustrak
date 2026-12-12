@@ -497,6 +497,25 @@
       "resolveInCurrentRelease": "현재 릴리스에서 해결",
       "resolveInAnotherRelease": "다른 릴리스에서 해결…"
     },
+    "archiveMenu": {
+      "label": "다른 보관 방법",
+      "untilEscalating": "에스컬레이션될 때까지",
+      "untilEscalatingHint": "평소보다 많은 이벤트가 들어오면 자동으로 돌아옵니다",
+      "forever": "영구",
+      "for": "기간…",
+      "untilOccurs": "다시 발생할 때까지…",
+      "untilAffects": "추가로 영향을 줄 때까지…",
+      "fromNow": "지금부터",
+      "perHour": "시간당",
+      "perDay": "일당",
+      "perWeek": "주당",
+      "minutes": "{count}분",
+      "hours": "{count}시간",
+      "days": "{count}일",
+      "weeks": "{count}주",
+      "times": "{count}회",
+      "users": "사용자 {count}명"
+    },
     "toasts": {
       "updateFailed": "이슈를 업데이트하지 못했습니다",
       "deleteOneFailed": "이슈를 삭제하지 못했습니다",
@@ -544,6 +563,7 @@
       "statusChanged": "상태를 {status}(으)로 변경했습니다",
       "priorityChanged": "우선순위를 {priority}(으)로 설정했습니다",
       "regression": "회귀를 감지했습니다",
+      "escalating": "이 이슈를 에스컬레이션으로 표시함: 1시간에 {forecast}개 초과 이벤트",
       "firstSeen": "이 이슈를 처음 발견했습니다",
       "resolvedByCommit": "커밋 {sha}에서 이 이슈를 해결했습니다",
       "closedOnGitHub": "GitHub에서 연결된 이슈를 닫았습니다",
@@ -1329,6 +1349,10 @@
         "name": "새 이벤트",
         "description": "새 이슈든 기존 이슈든 이벤트가 도착할 때."
       },
+      "escalating": {
+        "name": "에스컬레이션",
+        "description": "에스컬레이션될 때까지 보관한 이슈에 평소보다 많은 이벤트가 들어옵니다."
+      },
       "metric_monitor": {
         "name": "메트릭 기준값",
         "description": "메트릭이 일정 기간 동안 기준값을 넘습니다. 이슈를 엽니다."
@@ -1340,7 +1364,8 @@
         "new_issue": "<strong>새 이슈</strong>가 나타나면 ",
         "regression": "<strong>해결한 이슈가 다시 발생</strong>하면 ",
         "new_feedback": "<strong>사용자가 피드백을 보내면</strong> ",
-        "new_event": "<strong>이벤트</strong>가 도착하면"
+        "new_event": "<strong>이벤트</strong>가 도착하면",
+        "escalating": "<strong>보관한 이슈가 에스컬레이션</strong>될 때"
       },
       "inEnvironments": "<strong>{envs}</strong> 환경에서 ",
       "atLevel": "<strong>{level}</strong> 이상의 ",
@@ -1502,6 +1527,7 @@
       "regression": "회귀 알림 받기",
       "new_feedback": "사용자 피드백 알림 받기",
       "new_event": "모든 이벤트 알림 받기",
+      "escalating": "에스컬레이션된 이슈 알림 받기",
       "metric_monitor": "메트릭이 기준값을 넘을 때"
     },
     "table": {
