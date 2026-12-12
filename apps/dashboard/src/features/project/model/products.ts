@@ -1,7 +1,13 @@
 import type { Product } from '@rustrak/client';
 
 /** Where a product sits in a project's sidebar. */
-export type ProductGroup = 'triage' | 'monitor';
+export const PRODUCT_GROUPS = [
+  'triage',
+  'explore',
+  'insights',
+  'monitors',
+] as const;
+export type ProductGroup = (typeof PRODUCT_GROUPS)[number];
 
 /**
  * Every product, in its default order, with the sidebar group it sits in.
@@ -13,12 +19,12 @@ export type ProductGroup = 'triage' | 'monitor';
 export const PRODUCTS: readonly { key: Product; group: ProductGroup }[] = [
   { key: 'issues', group: 'triage' },
   { key: 'feedback', group: 'triage' },
-  { key: 'releases', group: 'triage' },
-  { key: 'performance', group: 'monitor' },
-  { key: 'logs', group: 'monitor' },
-  { key: 'metrics', group: 'monitor' },
-  { key: 'crons', group: 'monitor' },
-  { key: 'agents', group: 'monitor' },
+  { key: 'performance', group: 'explore' },
+  { key: 'logs', group: 'explore' },
+  { key: 'metrics', group: 'explore' },
+  { key: 'releases', group: 'explore' },
+  { key: 'agents', group: 'insights' },
+  { key: 'crons', group: 'monitors' },
 ];
 
 /** `issues` is always kept: the server refuses to turn it off. */
