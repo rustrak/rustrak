@@ -12,7 +12,7 @@ This plugin tells Slack about each new issue in the checkout code:
 // rustrak.config.ts
 export default defineConfig({
   name: 'Checkout watch',
-  rustrak: '>=0.39.0',
+  rustrak: '>=0.39.1',
   settings: {
     alerts: { type: 'integration', kind: 'slack', scope: 'project' },
   },
@@ -60,7 +60,7 @@ Some plugins let their own users choose where each message goes, for example an 
 ```typescript
 export default defineConfig({
   name: 'Automations',
-  rustrak: '>=0.39.0',
+  rustrak: '>=0.39.1',
   integrations: { direct: ['slack', 'email'] },
 });
 ```

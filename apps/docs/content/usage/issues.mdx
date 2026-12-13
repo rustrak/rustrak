@@ -84,9 +84,33 @@ For one section only, the **Copy as** menus on **Stack Trace** and **Breadcrumbs
 | **Resolve in next release** | | Resolved until a newer release sends the error. Events from the release that is current now, or from an older one, leave it resolved. |
 | **Resolve in current release** | | Resolved in the newest release. Events from older releases leave it resolved; one from that release or a later one reopens it. |
 | **Resolve in another release…** | | The same, in a release you pick from the list. |
-| **Archive** | `E` | The issue moves to **Archived**. It keeps counting events but sends no alerts and never reopens on its own. **Unarchive** brings it back. |
+| **Archive** | `E` | The issue moves to **Archived** until it escalates. It keeps counting events but sends no alerts. **Unarchive** brings it back. |
 
 The release options are under the arrow next to **Resolve**. The sidebar shows which release the issue was resolved in, and the activity feed says which release reopened it.
+
+### Ways to archive
+
+**Archive** archives until escalating. The arrow next to it has the rest, the same as Sentry's:
+
+| Option | The issue reopens |
+|---|---|
+| **Until escalating** | When it gets more events in an hour than usual |
+| **Forever** | Only when you unarchive it |
+| **For…** | After 30 minutes, 2 hours, 6 hours, a day or a week |
+| **Until this occurs again…** | After that many more events, from now or within an hour, a day or a week |
+| **Until this affects an additional…** | After that many more users, from now or within an hour, a day or a week |
+
+"More than usual" is a limit of events per hour that Rustrak works out from the issue's last week of events and renews every day. An issue with no events that week may have 10 an hour, and one with less than a week of history ten times its busiest hour. An issue less than a day old does not escalate. The activity feed says what reopened the issue, and an [**Escalating** alert rule](/usage/alerts/) tells you when it happens.
+
+From the API, send the substatus or the condition with the status. Durations and windows are in minutes, and a window is a week at most:
+
+```bash
+curl -X PUT "$RUSTRAK_URL/api/0/issues/42/" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"status": "ignored", "statusDetails": {"ignoreCount": 100, "ignoreWindow": 60}}'
+```
+
+`statusDetails` takes `ignoreDuration`, `ignoreCount` with `ignoreWindow`, or `ignoreUserCount` with `ignoreUserWindow`. `"substatus": "archived_forever"` or `"archived_until_escalating"` picks the other two.
 
 ### How releases are compared
 

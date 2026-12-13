@@ -1,0 +1,37 @@
+---
+version: v0.39.1
+title: Archive Conditions and IP Privacy
+description: Issues archived until they escalate or meet a condition, and an option to store no IP addresses
+date: 2026-12-13
+tags: [issues, privacy, alerts, plugins, mcp]
+---
+
+## Archive Until a Condition
+
+**Archive** now archives an issue until it escalates: it reopens by itself when it gets more events in an hour than usual, as in Sentry. The arrow next to the button has the other ways:
+
+- **Forever**, which is what Archive did before
+- **For** 30 minutes up to a week
+- **Until this occurs again** a number of times, or **affects** a number of additional users, from now or within an hour, a day or a week
+
+A new **Escalating** alert trigger tells you when an archived issue comes back this way. The same conditions work from the API through `statusDetails`. See [Ways to archive](/usage/issues/#ways-to-archive).
+
+## Store No IP Addresses
+
+**Settings → Data → Prevent storing IP addresses** stops a project from storing the address an event was sent from and the IP fields the SDK sends, for errors, transactions, spans, logs and metrics. `RUSTRAK_SCRUB_IP_ADDRESSES=on` does it for every project, whatever each project's own switch says.
+
+- It applies to what arrives from then on: events already stored keep their address
+- An address elsewhere in the payload, such as a request header or a message, is still stored
+- With the variable on, the access log leaves the client address out too
+
+See [IP addresses](/usage/projects/#ip-addresses).
+
+## Improvements
+
+- **Copy as Markdown** (`M`) puts the event on your clipboard for an LLM or a coding agent: stack trace with source, request, tags and the last breadcrumbs, without the user's details
+- MCP tools to read, create, change and delete alert rules, and to list alert deliveries with their errors
+- Plugins can send Slack messages, emails and webhooks, and open GitHub issues, through the integrations the admin picks, without seeing their credentials. See [Integrations](/plugins/integrations/)
+- Project pages in the sidebar sit under Triage, Explore, Insights and Monitors, and Docs moves to the user menu
+- The issue list opens on the sort you picked last
+- New brand mark for the favicon and app icons
+- The example Docker Compose files use PostgreSQL 19 and mount the volume at `/var/lib/postgresql`. Rustrak still runs on the PostgreSQL you have: copy the new file over a 16 volume only after upgrading the data
