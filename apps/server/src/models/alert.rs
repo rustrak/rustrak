@@ -396,7 +396,7 @@ pub struct AlertRuleChannelInput {
     #[serde(default = "default_empty_object")]
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     #[schemars(
-        description = "Per-rule routing for this channel, e.g. { channel } for Slack or { recipients } for email; {} uses the channel's own"
+        description = "Per-rule routing for this channel. email needs { recipients: [...] }; slack bot_token takes { channel }, required unless the channel sets one; webhook and custom_webhook take { url?, extra_headers? }. {} keeps the channel's own settings, except for email."
     )]
     pub routing_override: serde_json::Value,
 }
