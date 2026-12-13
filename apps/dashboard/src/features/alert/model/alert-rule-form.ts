@@ -19,6 +19,7 @@ export function alertRuleFormSchema(t: Translate) {
       'regression',
       'new_feedback',
       'new_event',
+      'escalating',
     ]),
     selected_integration_ids: z.array(z.number()),
     routing_map: z

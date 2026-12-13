@@ -131,6 +131,9 @@ pub enum AlertType {
     NewFeedback,
     /// Any event of an issue, new or not: Sentry's "The event occurs".
     NewEvent,
+    /// An issue archived until escalating escalated: Sentry's "An issue
+    /// escalates".
+    Escalating,
 }
 
 impl std::fmt::Display for AlertType {
@@ -140,6 +143,7 @@ impl std::fmt::Display for AlertType {
             AlertType::Regression => write!(f, "regression"),
             AlertType::NewFeedback => write!(f, "new_feedback"),
             AlertType::NewEvent => write!(f, "new_event"),
+            AlertType::Escalating => write!(f, "escalating"),
         }
     }
 }

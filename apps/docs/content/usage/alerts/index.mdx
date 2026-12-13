@@ -56,7 +56,7 @@ Rustrak POSTs a JSON payload to your URL. The URL is optional on the channel: le
 }
 ```
 
-`alert_type` is `new_issue`, `regression`, `new_feedback` or `new_event`. `event` is the event that fired the alert. `issue.level` can be absent.
+`alert_type` is `new_issue`, `regression`, `new_feedback`, `new_event` or `escalating`. `event` is the event that fired the alert. `issue.level` can be absent.
 
 Every request carries these headers:
 
@@ -120,7 +120,7 @@ Open a project, go to **Alerts** and click **New alert**:
 
 | Field | What it does |
 |---|---|
-| **When** | **New issue**, **Regression** (a resolved issue comes back), **New feedback** or **New event** (every event, feedback included, for a new issue or an existing one; new rules notify every time) |
+| **When** | **New issue**, **Regression** (a resolved issue comes back), **New feedback** or **New event** (every event, feedback included, for a new issue or an existing one; new rules notify every time) or **Escalating** (an issue archived until escalating gets more events in an hour than usual and reopens) |
 | **Environments** | Only events from these. **All** by default |
 | **Level** | Only events at this level or higher. An event with no level counts as `error` |
 | **After this many events** | New issues only: wait until the issue has this many events, then alert once |

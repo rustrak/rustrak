@@ -23,6 +23,7 @@ export function AlertTypeIcon({
     case 'new_issue':
       return <IssuesIcon className={className} />;
     case 'regression':
+    case 'escalating':
       return <UnresolveIcon className={className} />;
     case 'new_feedback':
       return <FeedbackIcon className={className} />;

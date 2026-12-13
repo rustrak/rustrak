@@ -497,6 +497,25 @@
       "resolveInCurrentRelease": "現在のリリースで解決済みにする",
       "resolveInAnotherRelease": "別のリリースで解決済みにする…"
     },
+    "archiveMenu": {
+      "label": "その他のアーカイブ方法",
+      "untilEscalating": "エスカレートするまで",
+      "untilEscalatingHint": "通常より多くのイベントが届くと自動で戻ります",
+      "forever": "無期限",
+      "for": "期間…",
+      "untilOccurs": "再発するまで…",
+      "untilAffects": "追加で影響するまで…",
+      "fromNow": "今から",
+      "perHour": "1 時間あたり",
+      "perDay": "1 日あたり",
+      "perWeek": "1 週間あたり",
+      "minutes": "{count} 分",
+      "hours": "{count} 時間",
+      "days": "{count} 日",
+      "weeks": "{count} 週間",
+      "times": "{count} 回",
+      "users": "{count} ユーザー"
+    },
     "toasts": {
       "updateFailed": "イシューの更新に失敗しました",
       "deleteOneFailed": "イシューの削除に失敗しました",
@@ -544,6 +563,12 @@
       "statusChanged": "ステータスを {status} に変更しました",
       "priorityChanged": "優先度を {priority} に設定しました",
       "regression": "リグレッションを検出しました",
+      "escalating": "このイシューをエスカレートとしてマーク: 1 時間に {forecast} 件を超えるイベント",
+      "escalatingFlagged": "この問題をエスカレート中としてマークしました",
+      "escalatingAfterEvents": "この問題をエスカレート中としてマークしました: さらに{count, plural, other {#件のイベント}}の後",
+      "escalatingAfterEventsWithin": "この問題をエスカレート中としてマークしました: {unit, select, days {{amount, plural, other {#日}}} hours {{amount, plural, other {#時間}}} other {{amount, plural, other {#分}}}}以内に{count, plural, other {#件のイベント}}の後",
+      "escalatingAfterUsers": "この問題をエスカレート中としてマークしました: さらに{count, plural, other {#人のユーザー}}に影響した後",
+      "escalatingAfterUsersWithin": "この問題をエスカレート中としてマークしました: {unit, select, days {{amount, plural, other {#日}}} hours {{amount, plural, other {#時間}}} other {{amount, plural, other {#分}}}}以内に{count, plural, other {#人のユーザー}}に影響した後",
       "firstSeen": "このイシューを初めて確認しました",
       "resolvedByCommit": "コミット {sha} でこのイシューを解決しました",
       "closedOnGitHub": "GitHub でリンクされたイシューをクローズしました",
@@ -1331,6 +1356,10 @@
         "name": "新しいイベント",
         "description": "新規・既存を問わず、イベントが届いたとき。"
       },
+      "escalating": {
+        "name": "エスカレート",
+        "description": "エスカレートするまでアーカイブしたイシューに、通常より多くのイベントが届きます。"
+      },
       "metric_monitor": {
         "name": "メトリクスしきい値",
         "description": "メトリクスがウィンドウ内でしきい値を超えると issue を開きます。"
@@ -1342,7 +1371,8 @@
         "new_issue": "<strong>新しいイシュー</strong>が発生したとき",
         "regression": "<strong>解決済みのイシューが再発</strong>したとき",
         "new_feedback": "<strong>ユーザーがフィードバックを送信</strong>したとき",
-        "new_event": "<strong>イベント</strong>が届いたとき"
+        "new_event": "<strong>イベント</strong>が届いたとき",
+        "escalating": "<strong>アーカイブしたイシューがエスカレート</strong>したとき"
       },
       "inEnvironments": "、<strong>{envs}</strong> 環境で",
       "atLevel": "、レベル <strong>{level}</strong> 以上で",
@@ -1504,6 +1534,7 @@
       "regression": "リグレッションの通知を受け取る",
       "new_feedback": "ユーザーフィードバックの通知を受け取る",
       "new_event": "すべてのイベントを受け取る",
+      "escalating": "エスカレートしたイシューを通知",
       "metric_monitor": "メトリクスがしきい値を超えたとき"
     },
     "table": {

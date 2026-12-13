@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useFormatter } from 'use-intl';
 import { issueMutations } from '@/features/issue/api/mutations';
 import {
+  escalatingMessage,
   regressionMessage,
   resolvedByAgeMessage,
   resolvedInReleaseMessage,
@@ -101,6 +102,10 @@ function describe(entry: ActivityEntry, t: Translate): string {
     }
     case 'set_regression': {
       const message = regressionMessage(d);
+      return t(message.key, message.values);
+    }
+    case 'set_escalating': {
+      const message = escalatingMessage(d);
       return t(message.key, message.values);
     }
     case 'set_resolved_by_age': {

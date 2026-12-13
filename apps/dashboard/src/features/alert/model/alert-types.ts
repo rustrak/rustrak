@@ -8,4 +8,5 @@ export const alertTypes: { type: AlertType }[] = [
   { type: 'regression' },
   { type: 'new_feedback' },
   { type: 'new_event' },
+  { type: 'escalating' },
 ];

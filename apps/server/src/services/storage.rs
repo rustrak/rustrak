@@ -1334,6 +1334,20 @@ impl StorageService {
         )
         .execute(&mut *tx)
         .await?;
+        // A snooze measures new events from the count it was archived at,
+        // which drops with the issue's: Sentry's `times_seen` never does.
+        sqlx::query(
+            r#"
+            UPDATE issue_snoozes SET times_seen = times_seen - b.n
+            FROM (
+                SELECT issue_id, COUNT(*) AS n FROM cleanup_batch
+                WHERE issue_id IS NOT NULL GROUP BY issue_id
+            ) AS b
+            WHERE issue_snoozes.issue_id = b.issue_id
+            "#,
+        )
+        .execute(&mut *tx)
+        .await?;
 
         // The project gives up exactly what its issues just gave up, in the
         // same commit, so a run cut short between batches leaves it right. A

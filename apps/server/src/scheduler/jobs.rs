@@ -358,3 +358,74 @@ impl ScheduledJob for AutoResolveJob {
         Ok(json!({ "resolved": resolved }))
     }
 }
+
+/// Sentry's `weekly-escalating-forecast`, run daily despite its name: a new
+/// forecast, from the last week, for every issue archived until escalating.
+pub struct EscalatingForecastJob;
+
+impl EscalatingForecastJob {
+    pub const KEY: &'static str = "escalating_forecast";
+}
+
+#[async_trait]
+impl ScheduledJob for EscalatingForecastJob {
+    fn key(&self) -> &'static str {
+        Self::KEY
+    }
+
+    fn schedule(&self, _settings: &Value) -> Option<(Schedule, Tz)> {
+        Some((
+            Schedule::Interval {
+                value: 1,
+                unit: IntervalUnit::Day,
+            },
+            Tz::UTC,
+        ))
+    }
+
+    fn misfire(&self) -> Misfire {
+        Misfire::RunOnce
+    }
+
+    async fn run(&self, ctx: JobContext<'_>) -> AppResult<Value> {
+        let refreshed =
+            crate::services::escalation::EscalationService::refresh_forecasts(ctx.pool, ctx.now)
+                .await?;
+        Ok(json!({ "refreshed": refreshed }))
+    }
+}
+
+/// Sentry's `clear-expired-snoozes`, every five minutes: issues archived for
+/// a while whose while ended come back as ongoing.
+pub struct ExpiredSnoozesJob;
+
+impl ExpiredSnoozesJob {
+    pub const KEY: &'static str = "expired_snoozes";
+}
+
+#[async_trait]
+impl ScheduledJob for ExpiredSnoozesJob {
+    fn key(&self) -> &'static str {
+        Self::KEY
+    }
+
+    fn schedule(&self, _settings: &Value) -> Option<(Schedule, Tz)> {
+        Some((
+            Schedule::Interval {
+                value: 5,
+                unit: IntervalUnit::Minute,
+            },
+            Tz::UTC,
+        ))
+    }
+
+    fn misfire(&self) -> Misfire {
+        Misfire::RunOnce
+    }
+
+    async fn run(&self, ctx: JobContext<'_>) -> AppResult<Value> {
+        let cleared =
+            crate::services::snooze::SnoozeService::clear_expired(ctx.pool, ctx.now).await?;
+        Ok(json!({ "cleared": cleared }))
+    }
+}

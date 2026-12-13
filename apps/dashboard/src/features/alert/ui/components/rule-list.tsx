@@ -219,6 +219,7 @@ export function AlertStarters({
     'regression',
     'new_feedback',
     'new_event',
+    'escalating',
   ];
   return (
     <div className="flex flex-col gap-4">

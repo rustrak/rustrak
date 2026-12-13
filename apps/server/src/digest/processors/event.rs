@@ -1641,8 +1641,8 @@ impl ErrorProcessor {
         if types.contains(&AlertType::NewIssue) {
             self.spawn_auto_create(pool, &e.project, &issue, facts);
         }
-        // A regression reopens the linked GitHub issues too.
-        if regressed {
+        // A regression or an escalation reopens the linked GitHub issues too.
+        if regressed || lifecycle == Some(AlertType::Escalating) {
             crate::services::github::sync::spawn(
                 "status sync",
                 crate::services::github::sync::mirror_status(pool.clone(), issue.id),
@@ -1765,7 +1765,10 @@ impl ErrorProcessor {
         }
         // Mirrors the issue's current status, so a no-op when the
         // first run already did.
-        if alert_type == Some(AlertType::Regression) {
+        if matches!(
+            alert_type,
+            Some(AlertType::Regression | AlertType::Escalating)
+        ) {
             crate::services::github::sync::spawn(
                 "status sync",
                 crate::services::github::sync::mirror_status(pool.clone(), issue.id),
