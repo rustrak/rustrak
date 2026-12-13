@@ -5,8 +5,10 @@ use rmcp::schemars::{self, JsonSchema};
 use rmcp::{tool, tool_router};
 use serde::Deserialize;
 
-use super::{NoArgs, ProjectArgs, RustrakMcp, reply};
-use crate::models::{CreateAlertIntegration, UpdateAlertIntegration};
+use super::{InProject, NoArgs, ProjectArgs, RustrakMcp, done, reply};
+use crate::models::{
+    CreateAlertIntegration, CreateAlertRule, UpdateAlertIntegration, UpdateAlertRule,
+};
 use crate::routes::alerts;
 
 #[derive(Deserialize, JsonSchema)]
@@ -21,6 +23,31 @@ pub struct UpdateChannelArgs {
 pub struct ChannelArgs {
     /// Alert channel ID to test
     channel_id: i32,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct RuleArgs {
+    /// Project ID
+    project_id: i32,
+    /// Alert rule ID
+    rule_id: i32,
+}
+
+impl RuleArgs {
+    fn path(&self) -> web::Path<alerts::RulePath> {
+        web::Path::from(alerts::RulePath {
+            project_id: self.project_id,
+            rule_id: self.rule_id,
+        })
+    }
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct UpdateRuleArgs {
+    #[serde(flatten)]
+    rule: RuleArgs,
+    #[serde(flatten)]
+    changes: UpdateAlertRule,
 }
 
 #[tool_router(router = alert_tools, vis = "pub(super)")]
@@ -103,6 +130,76 @@ impl RustrakMcp {
             self.pool(),
             self.actor(),
             web::Path::from(a.project_id),
+        ))
+        .await
+    }
+
+    #[tool(
+        description = "Get one alert rule with its channels.",
+        annotations(read_only_hint = true)
+    )]
+    async fn get_alert_rule(&self, Parameters(a): Parameters<RuleArgs>) -> CallToolResult {
+        reply(alerts::get_rule(self.pool(), self.actor(), a.path())).await
+    }
+
+    #[tool(
+        description = "Create an alert rule for a project: alert_type is new_issue, regression, new_feedback or new_event (any event of an issue); channels are the alert channels it notifies, each { integration_id, routing_override? }. Without channels the rule fires but sends nothing.",
+        annotations(destructive_hint = false)
+    )]
+    async fn create_alert_rule(
+        &self,
+        Parameters(a): Parameters<InProject<CreateAlertRule>>,
+    ) -> CallToolResult {
+        reply(alerts::create_rule(
+            self.pool(),
+            self.processors(),
+            self.actor(),
+            web::Path::from(a.project_id),
+            web::Json(a.rest),
+        ))
+        .await
+    }
+
+    #[tool(
+        description = "Update an alert rule: any of name, alert_type, is_enabled, conditions, cooldown_minutes, channels. channels, when given, replace the linked channels whole.",
+        annotations(destructive_hint = false)
+    )]
+    async fn update_alert_rule(&self, Parameters(a): Parameters<UpdateRuleArgs>) -> CallToolResult {
+        reply(alerts::update_rule(
+            self.pool(),
+            self.processors(),
+            self.actor(),
+            a.rule.path(),
+            web::Json(a.changes),
+        ))
+        .await
+    }
+
+    #[tool(
+        description = "Delete an alert rule. Its delivery history is kept.",
+        annotations(destructive_hint = true)
+    )]
+    async fn delete_alert_rule(&self, Parameters(a): Parameters<RuleArgs>) -> CallToolResult {
+        done(
+            alerts::delete_rule(self.pool(), self.processors(), self.actor(), a.path()),
+            format!("Alert rule {} deleted successfully.", a.rule_id),
+        )
+        .await
+    }
+
+    #[tool(
+        description = "List a project's recent alert deliveries, newest first, with their status and error, to check whether an alert was sent and why one failed. rule_id narrows to one rule.",
+        annotations(read_only_hint = true)
+    )]
+    async fn list_alert_history(
+        &self,
+        Parameters(a): Parameters<InProject<alerts::HistoryQuery>>,
+    ) -> CallToolResult {
+        reply(alerts::list_history(
+            self.pool(),
+            self.actor(),
+            web::Path::from(a.project_id),
+            web::Query(a.rest),
         ))
         .await
     }

@@ -535,7 +535,8 @@ pub async fn create_rule(
     let rule = AlertService::create_rule(pool.get_ref(), project_id, body).await?;
     processors.errors.alert_rules().invalidate(project_id);
 
-    Ok(HttpResponse::Created().json(AlertService::rule_response(pool.get_ref(), rule).await?))
+    let response = AlertService::rule_response(pool.get_ref(), rule).await?;
+    Ok(HttpResponse::Created().json(response))
 }
 
 /// The integration's credential headers and signing secret travel with every
@@ -590,7 +591,8 @@ pub async fn get_rule(
     let rule = AlertService::get_rule_in_project(pool.get_ref(), params.project_id, params.rule_id)
         .await?;
 
-    Ok(HttpResponse::Ok().json(AlertService::rule_response(pool.get_ref(), rule).await?))
+    let response = AlertService::rule_response(pool.get_ref(), rule).await?;
+    Ok(HttpResponse::Ok().json(response))
 }
 
 /// Updates an alert rule.
@@ -651,7 +653,8 @@ pub async fn update_rule(
         .alert_rules()
         .invalidate(params.project_id);
 
-    Ok(HttpResponse::Ok().json(AlertService::rule_response(pool.get_ref(), rule).await?))
+    let response = AlertService::rule_response(pool.get_ref(), rule).await?;
+    Ok(HttpResponse::Ok().json(response))
 }
 
 /// Deletes an alert rule.
@@ -698,9 +701,10 @@ pub async fn delete_rule(
     Ok(HttpResponse::NoContent().finish())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub struct HistoryQuery {
     #[serde(default = "default_limit")]
+    #[schemars(description = "Most deliveries to return, 1 to 100 (default 50)")]
     pub limit: i64,
     /// Only this rule's deliveries.
     pub rule_id: Option<i32>,
