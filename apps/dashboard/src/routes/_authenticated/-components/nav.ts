@@ -273,7 +273,7 @@ export const OVERVIEW: NavPage = {
 
 /** A project's pages under their sidebar headings. */
 export const PROJECT_GROUPS: {
-  label: 'groupTriage' | 'groupMonitor';
+  label: 'groupTriage' | 'groupExplore' | 'groupInsights' | 'groupMonitors';
   pages: NavPage[];
 }[] = [
   {
@@ -301,21 +301,10 @@ export const PROJECT_GROUPS: {
           keywords: ['feedback', 'user reports', 'widget'],
         },
       },
-      {
-        key: 'releases',
-        icon: ReleasesIcon,
-        href: '/releases',
-        reads: 'releases',
-        product: 'releases',
-        command: {
-          descriptionKey: 'commands.releasesDescription',
-          keywords: ['releases', 'deploys', 'versions', 'health', 'sessions'],
-        },
-      },
     ],
   },
   {
-    label: 'groupMonitor',
+    label: 'groupExplore',
     pages: [
       {
         key: 'performance',
@@ -332,27 +321,6 @@ export const PROJECT_GROUPS: {
             'spans',
             'traces',
             'latency',
-          ],
-        },
-      },
-      {
-        key: 'webVitals',
-        icon: WebVitalsIcon,
-        href: '/web-vitals',
-        reads: 'performance',
-        product: 'performance',
-        // Only a browser measures them: a backend's or a phone's would be
-        // an empty page.
-        platforms: reportsWebVitals,
-        command: {
-          descriptionKey: 'commands.webVitalsDescription',
-          keywords: [
-            'web vitals',
-            'lcp',
-            'inp',
-            'cls',
-            'core web vitals',
-            'frontend',
           ],
         },
       },
@@ -378,6 +346,59 @@ export const PROJECT_GROUPS: {
           keywords: ['metrics', 'counters', 'gauges', 'distributions'],
         },
       },
+      {
+        key: 'releases',
+        icon: ReleasesIcon,
+        href: '/releases',
+        reads: 'releases',
+        product: 'releases',
+        command: {
+          descriptionKey: 'commands.releasesDescription',
+          keywords: ['releases', 'deploys', 'versions', 'health', 'sessions'],
+        },
+      },
+    ],
+  },
+  {
+    label: 'groupInsights',
+    pages: [
+      {
+        key: 'webVitals',
+        icon: WebVitalsIcon,
+        href: '/web-vitals',
+        reads: 'performance',
+        product: 'performance',
+        // Only a browser measures them: a backend's or a phone's would be
+        // an empty page.
+        platforms: reportsWebVitals,
+        command: {
+          descriptionKey: 'commands.webVitalsDescription',
+          keywords: [
+            'web vitals',
+            'lcp',
+            'inp',
+            'cls',
+            'core web vitals',
+            'frontend',
+          ],
+        },
+      },
+      {
+        key: 'agents',
+        icon: AgentsIcon,
+        href: '/agents',
+        reads: 'performance',
+        product: 'agents',
+        command: {
+          descriptionKey: 'commands.agentsDescription',
+          keywords: ['agents', 'ai', 'llm', 'traces'],
+        },
+      },
+    ],
+  },
+  {
+    label: 'groupMonitors',
+    pages: [
       {
         key: 'crons',
         icon: CronsIcon,
@@ -415,17 +436,6 @@ export const PROJECT_GROUPS: {
         command: {
           descriptionKey: 'commands.alertsDescription',
           keywords: ['rules', 'notifications'],
-        },
-      },
-      {
-        key: 'agents',
-        icon: AgentsIcon,
-        href: '/agents',
-        reads: 'performance',
-        product: 'agents',
-        command: {
-          descriptionKey: 'commands.agentsDescription',
-          keywords: ['agents', 'ai', 'llm', 'traces'],
         },
       },
     ],
