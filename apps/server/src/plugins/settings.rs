@@ -164,14 +164,40 @@ pub fn apply(
     if !errors.is_empty() {
         return Err(errors);
     }
-    for (key, value) in patch {
+    for (key, mut value) in patch {
         if value.is_null() {
             values.remove(&key);
-        } else {
-            values.insert(key, value);
+            continue;
         }
+        if specs
+            .iter()
+            .any(|s| s.key == key && s.kind == SettingType::Integration)
+        {
+            keep_headers(values.get(&key), &mut value);
+        }
+        values.insert(key, value);
     }
     Ok(())
+}
+
+/// An integration setting's header values are secrets the browser never
+/// reads, so a value written without `extra_headers` keeps the saved ones
+/// while it names the same integration. `{}` clears them.
+fn keep_headers(old: Option<&Value>, new: &mut Value) {
+    let Some(old) = old.filter(|old| old["integration_id"] == new["integration_id"]) else {
+        return;
+    };
+    let Some(headers) = old["routing_override"].get("extra_headers") else {
+        return;
+    };
+    if let Some(routing) = new
+        .get_mut("routing_override")
+        .and_then(Value::as_object_mut)
+    {
+        routing
+            .entry("extra_headers")
+            .or_insert_with(|| headers.clone());
+    }
 }
 
 /// What the plugin reads: for each setting, the project's value, then the
@@ -198,12 +224,21 @@ pub fn resolve(
 }
 
 /// `values` without its secrets, nor anything the schema no longer declares
-/// (a secret of an older version, say): what may reach a browser.
+/// (a secret of an older version, say): what may reach a browser. An
+/// integration setting's header values are secrets too.
 pub fn public(specs: &[SettingSpec], mut values: Map<String, Value>) -> Map<String, Value> {
-    values.retain(|key, _| {
-        specs
-            .iter()
-            .any(|s| &s.key == key && s.kind != SettingType::Secret)
+    values.retain(|key, value| {
+        let Some(spec) = specs.iter().find(|s| &s.key == key) else {
+            return false;
+        };
+        if spec.kind == SettingType::Integration
+            && let Some(routing) = value
+                .get_mut("routing_override")
+                .and_then(Value::as_object_mut)
+        {
+            routing.remove("extra_headers");
+        }
+        spec.kind != SettingType::Secret
     });
     values
 }

@@ -115,9 +115,14 @@ export function PluginSettingsForm({
                   spec={spec}
                   value={fieldValue(spec.key, saved, draft)}
                   // What applies when nothing is set here: the instance's value in
-                  // a project, the default for the instance.
+                  // a project, the default for the instance. A project that sets
+                  // its own resolves to that, so the instance's is unknown.
                   inherited={
-                    level === 'project' ? data.resolved[spec.key] : spec.default
+                    level === 'project'
+                      ? saved[spec.key] == null
+                        ? data.resolved[spec.key]
+                        : undefined
+                      : spec.default
                   }
                   secretSet={data.secrets[spec.key] ?? false}
                   disabled={!canEdit || save.isPending}

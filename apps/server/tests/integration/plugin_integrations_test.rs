@@ -267,9 +267,18 @@ async fn a_plugin_sends_through_the_webhook_its_setting_names_signed_with_a_secr
     });
     let (status, view) = f.set(json!({ "deploys": deploys })).await;
     assert_eq!(status, 200, "{view}");
-    // The form reads it back, and no secret.
-    assert_eq!(view["values"]["deploys"], deploys);
+    // The form reads it back, and no secret: header values are secrets.
+    let routed = json!({
+        "integration_id": id,
+        "routing_override": { "url": format!("{}/deploys", receiver.url) },
+    });
+    assert_eq!(view["values"]["deploys"], routed);
+    assert_eq!(view["resolved"]["deploys"], routed);
     assert!(!view.to_string().contains(SECRET));
+    assert!(!view.to_string().contains("x-env"), "{view}");
+    // Saving back what the form read keeps the headers it never saw.
+    let (status, view) = f.set(json!({ "deploys": routed })).await;
+    assert_eq!(status, 200, "{view}");
 
     let (status, answer) = f
         .call(json!({ "op": "webhook", "setting": "deploys", "body": { "deployed": "v2" } }))
