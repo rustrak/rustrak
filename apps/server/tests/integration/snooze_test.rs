@@ -180,7 +180,7 @@ async fn ten_more_events_escalate_an_issue_archived_until_it_occurs_ten_times() 
     assert_eq!(
         env.activity("set_escalating").await,
         vec![
-            json!({ "until": null, "count": 10, "window": null, "user_count": null, "user_window": null })
+            json!({ "expired_snooze": { "until": null, "count": 10, "window": null, "user_count": null, "user_window": null } })
         ]
     );
 }
@@ -243,4 +243,49 @@ async fn only_the_users_of_the_window_count() {
         pair(&env.status().await),
         ("unresolved", Some("escalating"))
     );
+}
+
+/// Retention takes old events off the issue's count; the count it was
+/// archived at follows, so the new events still lift it (Sentry's
+/// `times_seen` never drops).
+#[actix_web::test]
+async fn retention_does_not_hold_an_issue_archived_until_it_occurs_again() {
+    let env = Env::new("Retention", 0).await;
+    env.events(Utc::now() - Duration::days(40), 5, None).await;
+    env.events(Utc::now() - Duration::hours(1), 2, None).await;
+    env.archive(json!({ "ignoreCount": 3 })).await;
+    rustrak::services::StorageService::execute_cleanup(
+        env.pool(),
+        30,
+        None,
+        rustrak::models::CleanupFilter::all(),
+    )
+    .await
+    .unwrap();
+
+    env.events(Utc::now(), 3, None).await;
+    assert_eq!(
+        pair(&env.status().await),
+        ("unresolved", Some("escalating"))
+    );
+}
+
+/// A duration no date can hold is refused, never a panic on the request.
+#[actix_web::test]
+async fn a_duration_past_any_date_is_refused() {
+    let env = Env::new("Overflow", 1).await;
+    let issue = env.issue().await;
+    let app = crate::common::app(env.pool()).await;
+    let req = test::TestRequest::patch()
+        .uri(&format!(
+            "/api/projects/{}/issues/{}",
+            env.project.id, issue.id
+        ))
+        .insert_header(("Authorization", format!("Bearer {}", env.token)))
+        .set_json(json!({
+            "status": "ignored",
+            "statusDetails": { "ignoreDuration": i64::MAX },
+        }))
+        .to_request();
+    assert_eq!(test::call_service(&app, req).await.status().as_u16(), 400);
 }

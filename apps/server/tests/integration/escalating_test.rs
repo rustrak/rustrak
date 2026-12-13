@@ -99,6 +99,16 @@ impl Env {
 
 const ARCHIVED: (&str, Option<&str>) = ("ignored", Some("archived_until_escalating"));
 
+/// The digest counts the UTC hour it runs in: a test that sends the hour's
+/// events in two batches waits out the last seconds of one, so both land in
+/// the same hour.
+async fn same_hour() {
+    let left = 3600 - Utc::now().timestamp() % 3600;
+    if left < 30 {
+        tokio::time::sleep(std::time::Duration::from_secs(left as u64 + 1)).await;
+    }
+}
+
 /// Two events in its busiest hour of the week before: a forecast of 20 an
 /// hour. Twenty this hour keep it archived; the twenty-first escalates it.
 #[actix_web::test]
@@ -107,6 +117,7 @@ async fn more_events_this_hour_than_the_forecast_escalate_the_issue() {
     env.events(Utc::now() - Duration::days(2), 2).await;
     env.archive_until_escalating().await;
 
+    same_hour().await;
     env.events(Utc::now(), 20).await;
     let (status, substatus) = env.status().await;
     assert_eq!((status.as_str(), substatus.as_deref()), ARCHIVED);
@@ -234,6 +245,7 @@ async fn the_event_that_escalates_an_issue_fires_its_alerts() {
         .unwrap();
     }
 
+    same_hour().await;
     env.events(Utc::now(), 20).await;
     assert_eq!(alerts(&env).await, vec![]);
 
@@ -284,6 +296,21 @@ async fn a_bulk_archive_until_escalating_escalates_too() {
     assert_eq!(test::call_service(&app, req).await.status().as_u16(), 200);
     let (status, substatus) = env.status().await;
     assert_eq!((status.as_str(), substatus.as_deref()), ARCHIVED);
+
+    env.escalate().await;
+}
+
+/// Events dated ahead (a device's clock) are not this hour's: Sentry counts
+/// `timestamp < now` only.
+#[actix_web::test]
+async fn events_dated_ahead_do_not_escalate() {
+    let env = Env::archived_at("Ahead", "medium", false).await;
+    env.events(Utc::now() + Duration::days(1), 25).await;
+    let (status, substatus) = env.status().await;
+    assert_eq!((status.as_str(), substatus.as_deref()), ARCHIVED);
+    EscalationService::refresh_forecasts(env.pool(), Utc::now())
+        .await
+        .unwrap();
 
     env.escalate().await;
 }

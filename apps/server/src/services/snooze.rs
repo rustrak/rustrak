@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::db::DbPool;
 use crate::db::dialect::compare_utc;
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::models::snooze::{Snooze, SnoozeRequest};
 use crate::services::IssueSocialService;
 use crate::services::resolution::DbConn;
@@ -35,8 +35,18 @@ impl SnoozeService {
         } else {
             0
         };
+        let until_at = match request.duration {
+            Some(m) => Some(
+                Duration::try_minutes(m)
+                    .and_then(|d| now.checked_add_signed(d))
+                    .ok_or_else(|| {
+                        AppError::Validation("ignoreDuration is too long".to_string())
+                    })?,
+            ),
+            None => None,
+        };
         let snooze = Snooze {
-            until_at: request.duration.map(|m| now + Duration::minutes(m)),
+            until_at,
             event_count: request.count,
             event_window: request.window.filter(|_| request.count.is_some()),
             user_count: request.user_count,
@@ -144,7 +154,25 @@ impl SnoozeService {
         .await?;
         let mut cleared = 0;
         for id in ids {
-            Self::delete(&mut tx, id).await?;
+            // The issue first, the order a status change takes, then its
+            // snooze again: an archive committed since the select replaced it.
+            #[cfg(feature = "postgres")]
+            sqlx::query("SELECT id FROM issues WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+            let expired = sqlx::query(sqlx::AssertSqlSafe(format!(
+                "DELETE FROM issue_snoozes WHERE issue_id = $1 AND {}",
+                compare_utc("until_at", "<", 2),
+            )))
+            .bind(id)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+            if expired == 0 {
+                continue;
+            }
             let reopened = sqlx::query(
                 "UPDATE issues SET status = 'unresolved', substatus = 'ongoing', \
                  status_details = '{}' WHERE id = $1 AND status = 'ignored'",

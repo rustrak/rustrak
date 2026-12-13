@@ -2694,3 +2694,39 @@ async fn manifest_marks_an_invalid_organization_on_its_field() {
         json!([{ "field": "organization", "code": "invalid" }])
     );
 }
+
+/// An archived issue that escalates reopens its closed GitHub issue, as
+/// Sentry's `manage_issue_states` kicks off its status syncs.
+#[actix_web::test]
+async fn an_archived_issue_that_escalates_reopens_its_github_issue() {
+    let db = TestDb::new().await;
+    let github = FakeGitHub::start().await;
+    let project = project(&db).await;
+    connect(&db, &github, project.id).await;
+    digest(&db, project.id, "production").await;
+    let (issue_id,): (uuid::Uuid,) = sqlx::query_as("SELECT id FROM issues")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    link_12(&db, issue_id).await;
+    IssueService::resolve(&db.pool, issue_id).await.unwrap();
+    GitHubService::update_remote(&db.pool, "acme/web", 12, "Login is broken", "closed")
+        .await
+        .unwrap();
+    IssueService::change_status(
+        &db.pool,
+        issue_id,
+        rustrak::models::StatusChange::Snooze(rustrak::models::snooze::SnoozeRequest {
+            count: Some(1),
+            ..Default::default()
+        }),
+        None,
+    )
+    .await
+    .unwrap();
+
+    digest(&db, project.id, "production").await;
+
+    let call = github.wait_for("PATCH", "/repos/acme/web/issues/12").await;
+    assert_eq!(call.body["state"], "open");
+}

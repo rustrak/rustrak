@@ -20,12 +20,14 @@ impl EscalationService {
         now: DateTime<Utc>,
     ) -> AppResult<()> {
         let rows: Vec<(i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT {} AS hour, COUNT(*) FROM events WHERE issue_id = $1 AND {} GROUP BY 1",
+            "SELECT {} AS hour, COUNT(*) FROM events WHERE issue_id = $1 AND {} AND {} GROUP BY 1",
             bucket("timestamp", 3600),
             compare_utc("timestamp", ">=", 2),
+            compare_utc("timestamp", "<", 3),
         )))
         .bind(issue_id)
         .bind(now - Duration::days(7))
+        .bind(now)
         .fetch_all(&mut *conn)
         .await?;
         let hours = rows
@@ -77,11 +79,13 @@ impl EscalationService {
     ) -> AppResult<u64> {
         let hour = now.duration_trunc(Duration::hours(1)).unwrap_or(now);
         let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-            "SELECT COUNT(*) FROM events WHERE issue_id = $1 AND {}",
+            "SELECT COUNT(*) FROM events WHERE issue_id = $1 AND {} AND {}",
             compare_utc("timestamp", ">=", 2),
+            compare_utc("timestamp", "<", 3),
         )))
         .bind(issue_id)
         .bind(hour)
+        .bind(hour + Duration::hours(1))
         .fetch_one(&mut *conn)
         .await?;
         Ok(count as u64)

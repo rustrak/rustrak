@@ -592,6 +592,7 @@ async fn write_batch(
                 && state.substatus.as_deref() == Some(SUBSTATUS_ARCHIVED_UNTIL_ESCALATING)
                 && now - state.first_seen >= chrono::Duration::hours(24)
                 && e.row.timestamp >= hour
+                && e.row.timestamp < hour + chrono::Duration::hours(1)
             {
                 let (limit, count) = match escalation.get(&state.id) {
                     Some(&cached) => cached,
@@ -1331,7 +1332,7 @@ impl SnoozeCount {
         // as escalating.
         Ok(met.then(|| match snooze.until_at {
             Some(_) => Lift::Ongoing,
-            None => Lift::Escalating(snooze.details()),
+            None => Lift::Escalating(serde_json::json!({ "expired_snooze": snooze.details() })),
         }))
     }
 }

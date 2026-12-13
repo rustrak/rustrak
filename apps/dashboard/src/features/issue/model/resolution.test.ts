@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  escalatingMessage,
   regressionMessage,
   resolutionOf,
   resolvedByAgeMessage,
@@ -93,6 +94,49 @@ describe('resolvedByAgeMessage', () => {
   it('falls back to inactivity alone without a usable age', () => {
     expect(resolvedByAgeMessage({})).toEqual({
       key: 'activity.resolvedByAge',
+    });
+  });
+});
+
+describe('escalatingMessage', () => {
+  it('names the forecast it went over', () => {
+    expect(escalatingMessage({ forecast: 20 })).toEqual({
+      key: 'activity.escalating',
+      values: { forecast: 20 },
+    });
+  });
+
+  it('names the count of a snooze that ran out', () => {
+    expect(
+      escalatingMessage({ expired_snooze: { count: 10, window: null } }),
+    ).toEqual({ key: 'activity.escalatingAfterEvents', values: { count: 10 } });
+  });
+
+  it('names the count and its window', () => {
+    expect(
+      escalatingMessage({ expired_snooze: { count: 5, window: 1440 } }),
+    ).toEqual({
+      key: 'activity.escalatingAfterEventsWithin',
+      values: { count: 5, amount: 1, unit: 'days' },
+    });
+  });
+
+  it('names the users and their window', () => {
+    expect(
+      escalatingMessage({ expired_snooze: { user_count: 3, user_window: 60 } }),
+    ).toEqual({
+      key: 'activity.escalatingAfterUsersWithin',
+      values: { count: 3, amount: 1, unit: 'hours' },
+    });
+    expect(escalatingMessage({ expired_snooze: { user_count: 3 } })).toEqual({
+      key: 'activity.escalatingAfterUsers',
+      values: { count: 3 },
+    });
+  });
+
+  it('says only that it escalated when it knows no more', () => {
+    expect(escalatingMessage({})).toEqual({
+      key: 'activity.escalatingFlagged',
     });
   });
 });
