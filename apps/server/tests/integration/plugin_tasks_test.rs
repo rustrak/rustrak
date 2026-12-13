@@ -147,7 +147,9 @@ async fn a_task_runs_on_the_crontab_the_admin_sets() {
     let set = |value: serde_json::Value| {
         let mut patch = serde_json::Map::new();
         patch.insert("digestSchedule".into(), value);
-        state.plugins.set_settings(&db.pool, "hello", None, patch)
+        state
+            .plugins
+            .set_settings(&db.pool, "hello", None, patch, true)
     };
 
     // Its default: 09:00 every day.

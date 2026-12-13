@@ -127,6 +127,11 @@ async fn answer(
             HttpResponse::Ok().json(json!({ "total_count": 1, "repositories": [repo] }))
         }
         ("GET", "/repos/acme/web") => HttpResponse::Ok().json(repo),
+        // A repository of another installation, no project's.
+        ("GET", "/repos/other/api/installation") => HttpResponse::Ok().json(json!({ "id": 77 })),
+        ("GET", p) if p.starts_with("/repos/acme/") && p.ends_with("/installation") => {
+            HttpResponse::Ok().json(json!({ "id": 99 }))
+        }
         // Fails the first time it is asked, the way GitHub has a bad minute.
         ("POST", "/repos/acme/flaky/issues")
             if calls
@@ -945,6 +950,7 @@ async fn a_github_issue_created_by_hand_closes_when_resolved_meanwhile() {
                 &issue,
                 Default::default(),
                 None,
+                None,
                 "http://rustrak",
             )
             .await
@@ -980,6 +986,7 @@ async fn a_github_issue_created_by_hand_for_a_resolved_issue_stays_open() {
         &project,
         &issue,
         Default::default(),
+        None,
         None,
         "http://rustrak",
     )
@@ -1908,9 +1915,7 @@ async fn a_replayed_regression_reopens_its_github_issue() {
         .unwrap();
 
     // The regression commits while there is nothing to mirror to.
-    GitHubService::delete_project_repository(&db.pool, project.id)
-        .await
-        .unwrap();
+    GitHubService::delete_app(&db.pool).await.unwrap();
     let regression = uuid::Uuid::new_v4().simple().to_string();
     digest_id(&db, project.id, "production", &regression).await;
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
@@ -2693,4 +2698,195 @@ async fn manifest_marks_an_invalid_organization_on_its_field() {
         body["error"]["fields"],
         json!([{ "field": "organization", "code": "invalid" }])
     );
+}
+
+/// `hello` installed and active in `project` only, and a route call to its
+/// `/integrations` as an owner: the plugin's answer.
+struct HelloPlugin {
+    state: rustrak::app::AppState,
+    token: String,
+}
+
+impl HelloPlugin {
+    async fn install(db: &TestDb, project: i32) -> Self {
+        let state = crate::common::state(&db.pool, test_config()).await;
+        state
+            .plugins
+            .install(
+                &db.pool,
+                crate::common::plugins::hello_rtp(),
+                rustrak::plugins::host::Source::Upload,
+            )
+            .await
+            .unwrap();
+        state
+            .plugins
+            .set_projects(&db.pool, "hello", false, Some(&[project]))
+            .await
+            .unwrap();
+        let owner = crate::common::seed_user(
+            &db.pool,
+            "owner@example.com",
+            rustrak::models::UserRole::Admin,
+        )
+        .await;
+        let token = crate::common::token_for(&db.pool, owner.id).await;
+        Self { state, token }
+    }
+
+    async fn call(&self, project: i32, op: Value) -> Value {
+        let app = crate::common::app_with(&self.state).await;
+        let req = test::TestRequest::post()
+            .uri(&format!(
+                "/api/projects/{project}/plugins/hello/integrations"
+            ))
+            .insert_header(crate::common::bearer(&self.token))
+            .set_json(op)
+            .to_request();
+        test::call_and_read_body_json(&app, req).await
+    }
+}
+
+#[actix_web::test]
+async fn a_plugin_opens_a_linked_github_issue_that_says_it_came_from_the_plugin() {
+    let db = TestDb::new().await;
+    let github = FakeGitHub::start().await;
+    let project = project(&db).await;
+    connect(&db, &github, project.id).await;
+    let issue = issue(&db, project.id, "/app/lib/db.ts").await;
+    let hello = HelloPlugin::install(&db, project.id).await;
+
+    let answer = hello
+        .call(
+            project.id,
+            json!({ "op": "github-issue", "issue": issue.id, "text": "Checkout fails" }),
+        )
+        .await;
+
+    assert_eq!(
+        answer,
+        json!({ "repository": "acme/web", "number": 7, "url": "https://github.com/acme/web/issues/7" })
+    );
+    let sent = github.wait_for("POST", "/repos/acme/web/issues").await;
+    assert_eq!(sent.body["title"], "Checkout fails");
+    let body = sent.body["body"].as_str().unwrap();
+    assert!(body.contains("WEB-1"), "the project's draft: {body}");
+    assert!(
+        body.ends_with("_Opened by the hello plugin in Rustrak._"),
+        "{body}"
+    );
+    let links = GitHubService::links(&db.pool, issue.id).await.unwrap();
+    assert_eq!(links.len(), 1);
+    assert_eq!(links[0].number, 7);
+
+    let repos = hello
+        .call(project.id, json!({ "op": "repositories" }))
+        .await;
+    assert_eq!(repos, json!(["acme/web"]));
+}
+
+#[actix_web::test]
+async fn a_plugins_github_comment_names_it_and_reaches_only_its_projects() {
+    let db = TestDb::new().await;
+    let github = FakeGitHub::start().await;
+    let project = project(&db).await;
+    connect(&db, &github, project.id).await;
+    let issue = issue(&db, project.id, "/app/lib/db.ts").await;
+    link_12(&db, issue.id).await;
+    let elsewhere = ProjectService::create(
+        &db.pool,
+        CreateProject {
+            name: "Api".to_string(),
+            slug: Some("api".to_string()),
+            platform: None,
+        },
+    )
+    .await
+    .unwrap();
+    let other = self::issue(&db, elsewhere.id, "/app/lib/db.ts").await;
+    link_12(&db, other.id).await;
+    let hello = HelloPlugin::install(&db, project.id).await;
+
+    let answer = hello
+        .call(
+            project.id,
+            json!({ "op": "github-comment", "issue": issue.id, "text": "Paged on-call" }),
+        )
+        .await;
+
+    assert_eq!(
+        answer,
+        json!([{ "repository": "acme/web", "number": 12, "url": "https://github.com/acme/web/issues/12" }])
+    );
+    let comment = github
+        .wait_for("POST", "/repos/acme/web/issues/12/comments")
+        .await;
+    let body = comment.body["body"].as_str().unwrap();
+    assert!(
+        body.starts_with("**Rustrak, via the hello plugin**"),
+        "{body}"
+    );
+    assert!(body.ends_with("Paged on-call"), "{body}");
+
+    // An issue in a project the plugin is not active in.
+    for op in ["github-comment", "github-issue"] {
+        let answer = hello
+            .call(
+                project.id,
+                json!({ "op": op, "issue": other.id, "text": "x" }),
+            )
+            .await;
+        assert_eq!(answer, json!({ "error": "NotFound" }), "{op}");
+    }
+    let posts = github
+        .calls()
+        .into_iter()
+        .filter(|c| c.method == "POST" && c.path.starts_with("/repos/"))
+        .count();
+    assert_eq!(posts, 1);
+}
+
+#[actix_web::test]
+async fn a_plugin_comments_on_a_link_in_another_installations_repository_as_that_installation() {
+    let db = TestDb::new().await;
+    let github = FakeGitHub::start().await;
+    let project = project(&db).await;
+    connect(&db, &github, project.id).await;
+    GitHubService::upsert_installation(&db.pool, 77, "other", "Organization")
+        .await
+        .unwrap();
+    let issue = issue(&db, project.id, "/app/lib/db.ts").await;
+    GitHubService::add_link(
+        &db.pool,
+        issue.id,
+        "other/api",
+        &rustrak::services::github::client::RemoteIssue {
+            number: 3,
+            title: "Api is down".into(),
+            url: "https://github.com/other/api/issues/3".into(),
+            state: "open".into(),
+        },
+    )
+    .await
+    .unwrap();
+    let hello = HelloPlugin::install(&db, project.id).await;
+
+    let answer = hello
+        .call(
+            project.id,
+            json!({ "op": "github-comment", "issue": issue.id, "text": "Paged on-call" }),
+        )
+        .await;
+
+    assert_eq!(answer[0]["repository"], "other/api", "{answer}");
+    github
+        .wait_for("POST", "/repos/other/api/issues/3/comments")
+        .await;
+    let tokens: Vec<String> = github
+        .calls()
+        .into_iter()
+        .filter(|c| c.path.ends_with("/access_tokens"))
+        .map(|c| c.path)
+        .collect();
+    assert_eq!(tokens, ["/app/installations/77/access_tokens"]);
 }

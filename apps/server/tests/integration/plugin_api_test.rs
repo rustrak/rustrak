@@ -454,7 +454,7 @@ async fn uninstalling_removes_the_plugin_and_purging_its_data() {
         serde_json::Map::from_iter([("greeting".to_string(), serde_json::json!("Hola"))]);
     state
         .plugins
-        .set_settings(&db.pool, "hello", None, greeting)
+        .set_settings(&db.pool, "hello", None, greeting, true)
         .await
         .unwrap();
     rustrak::services::RoleService::create(

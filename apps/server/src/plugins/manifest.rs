@@ -83,11 +83,29 @@ pub struct Capabilities {
     /// permission catalog: one of [`CORE_PERMISSIONS`].
     #[serde(default)]
     pub core: Vec<String>,
+    /// The kinds of integration it sends through directly (`direct` in the
+    /// WIT): the integrations of them the owner shares, wherever it says.
+    #[serde(default)]
+    pub direct_integrations: Vec<crate::models::ProviderType>,
+    /// Whether it acts on GitHub through the GitHub App.
+    #[serde(default)]
+    pub github: bool,
 }
 
 /// The core permissions a plugin may declare: what `ctx.issues()` checks.
 /// Reading the projects it is active in needs none.
 pub const CORE_PERMISSIONS: &[&str] = &["issues:read", "issues:update"];
+
+/// The integration interfaces a plugin's code may import: an integration
+/// setting's kinds, sending directly, and the GitHub App.
+pub const INTEGRATIONS: &[&str] = &[
+    "slack",
+    "email",
+    "webhook",
+    "custom_webhook",
+    "direct",
+    "github",
+];
 
 impl Capabilities {
     /// Its core permissions, as the catalog names them.
@@ -118,6 +136,8 @@ impl Default for Capabilities {
             allowed_hosts: Vec::new(),
             host_settings: Vec::new(),
             core: Vec::new(),
+            direct_integrations: Vec::new(),
+            github: false,
         }
     }
 }
@@ -415,6 +435,25 @@ impl Manifest {
                 "the code calls ctx.issues() but capabilities.core declares no permission for it",
             );
         }
+        for kind in &code.integrations {
+            let declared = match *kind {
+                "github" => self.capabilities.github,
+                "direct" => !self.capabilities.direct_integrations.is_empty(),
+                _ => self
+                    .integration_settings()
+                    .any(|(_, k)| k.to_string() == *kind),
+            };
+            if !declared {
+                return fail(format!(
+                    "the code sends through {kind} integrations but the manifest declares no {}",
+                    match *kind {
+                        "github" => "capabilities.github",
+                        "direct" => "capabilities.direct_integrations",
+                        _ => "integration setting of that kind",
+                    }
+                ));
+            }
+        }
         self.routes = code.routes;
         self.tasks = code.tasks;
         self.jobs = code.jobs;
@@ -565,8 +604,22 @@ impl Manifest {
                 .map(move |v| (field, v.clone()))
                 .collect::<Vec<_>>()
         };
+        // Approved by kind: which integration a setting names is the admin's
+        // choice, not the plugin's ask.
+        let kinds: Vec<String> = self
+            .integration_settings()
+            .map(|(_, k)| k.to_string())
+            .chain(c.github.then(|| "github".to_string()))
+            .collect();
+        let direct: Vec<String> = c
+            .direct_integrations
+            .iter()
+            .map(|k| k.to_string())
+            .collect();
         each("capabilities.core", &c.core)
             .into_iter()
+            .chain(each("capabilities.integrations", &kinds))
+            .chain(each("capabilities.direct_integrations", &direct))
             .chain(each("capabilities.allowed_hosts", &c.allowed_hosts))
             .chain(each("capabilities.host_settings", &c.host_settings))
             // A host setting left unset allows its default's hosts.
@@ -580,6 +633,15 @@ impl Manifest {
             )
             .chain(self.events.iter().map(|e| ("events", e.kind.clone())))
             .collect()
+    }
+
+    /// Its integration settings: each key and the kind it takes.
+    pub fn integration_settings(
+        &self,
+    ) -> impl Iterator<Item = (&str, crate::models::ProviderType)> {
+        self.settings
+            .iter()
+            .filter_map(|s| Some((s.key.as_str(), s.integration?)))
     }
 
     /// The settings that hold a task's crontab.

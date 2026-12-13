@@ -20,6 +20,7 @@ export function settingsManifest(
       min: field.min,
       max: field.max,
       integer: field.integer,
+      kind: field.kind,
     };
   });
 }
@@ -53,7 +54,7 @@ const TAKEN = new Set(['Settings', 'Option', 'String', 'Perm']);
 /** `interface PluginSettings` for the browser: secrets are not there. */
 export function settingsTs(settings: Settings): string {
   const lines = Object.entries(settings)
-    .filter(([, f]) => f.type !== 'secret')
+    .filter(([, f]) => f.type !== 'secret' && f.type !== 'integration')
     .map(([key, f]) => {
       const type =
         f.type === 'number'
@@ -71,7 +72,11 @@ export function settingsTs(settings: Settings): string {
 /** `struct Settings` (and an enum per select) for the server. */
 export function settingsRust(settings: Settings): string {
   const enums: string[] = [];
-  const fields = Object.entries(settings).map(([key, f]) => {
+  // An integration setting is sent through (`ctx.slack(key)`), not read.
+  const read = Object.entries(settings).flatMap(([key, f]) =>
+    f.type === 'integration' ? [] : [[key, f] as const],
+  );
+  const fields = read.map(([key, f]) => {
     let type: string;
     switch (f.type) {
       case 'number':

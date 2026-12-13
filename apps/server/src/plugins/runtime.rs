@@ -15,18 +15,22 @@ use wasmtime_wasi::clocks::{WasiClocksCtxView, WasiClocksView};
 use wasmtime_wasi::p2::bindings::clocks::monotonic_clock;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
-use super::core_api::{CoreAnswer, CoreCall, CoreFailure, CoreSource};
+use super::core_api::{CoreAnswer, CoreCall, CoreFailure, CoreSource, Via};
 use super::store::{self, PluginDb};
 
 wasmtime::component::bindgen!({ path: "wit", world: "plugin" });
 
-/// The 0.1.3 world's imports, `issues` and `projects`. Its exports are read
-/// as `plugin`'s are, looked up by name, so older plugins still load.
+/// The imports of the 0.1.3 world, `issues` and `projects`, and of 0.1.4,
+/// the integrations. Their exports are read as `plugin`'s are, looked up by
+/// name, so older plugins still load.
 mod core_world {
-    wasmtime::component::bindgen!({ path: "wit", world: "plugin-with-core" });
+    wasmtime::component::bindgen!({ path: "wit", world: "plugin-with-integrations" });
 }
 
-pub(super) use self::core_world::rustrak::plugin::{core_types, issues, projects};
+pub(super) use self::core_world::rustrak::plugin::{
+    core_types, custom_webhook, direct, email, github, integration_types, issues, projects, slack,
+    webhook, webhook_types,
+};
 
 pub use self::rustrak::plugin::fetch;
 use self::rustrak::plugin::{jobs, log as plugin_log, settings, sql};
@@ -143,8 +147,10 @@ pub struct NewJob {
 /// why not.
 pub type JobSink = Arc<dyn Fn(NewJob, Duration) -> Result<(), String> + Send + Sync>;
 
-/// The plugin's settings as JSON, for the project given or the instance.
-pub type SettingsSource = Arc<dyn Fn(Option<u64>) -> String + Send + Sync>;
+/// The plugin's settings as JSON, for the project given or the instance;
+/// its integration settings only when the second argument says so: they
+/// are the host's to read, never the plugin's.
+pub type SettingsSource = Arc<dyn Fn(Option<u64>, bool) -> String + Send + Sync>;
 
 impl WasiView for Host {
     fn ctx(&mut self) -> WasiCtxView<'_> {
@@ -167,6 +173,12 @@ impl Runtime {
         Plugin::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
         issues::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
         projects::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
+        slack::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
+        email::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
+        webhook::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
+        custom_webhook::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
+        direct::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
+        github::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
         linker.allow_shadowing(true);
         monotonic_clock::add_to_linker::<Host, BoundedClock>(&mut linker, |h| {
             let left = u64::try_from(h.remaining().as_nanos()).unwrap_or(u64::MAX);
@@ -542,13 +554,13 @@ impl settings::Host for Host {
     fn instance(&mut self) -> String {
         self.settings
             .as_ref()
-            .map_or_else(|| "{}".into(), |s| s(None))
+            .map_or_else(|| "{}".into(), |s| s(None, false))
     }
 
     fn project(&mut self, project_id: u64) -> String {
         self.settings
             .as_ref()
-            .map_or_else(|| "{}".into(), |s| s(Some(project_id)))
+            .map_or_else(|| "{}".into(), |s| s(Some(project_id), false))
     }
 }
 
@@ -586,29 +598,64 @@ impl fetch::Host for Host {
         let settings = self
             .settings
             .as_ref()
-            .map_or_else(|| "{}".into(), |s| s(None));
+            .map_or_else(|| "{}".into(), |s| s(None, false));
         source(request, timeout, &settings)
     }
 }
 
 impl Host {
     /// Runs `call` with what is left of the plugin's call.
-    fn core(&self, call: CoreCall) -> Result<CoreAnswer, core_types::CoreError> {
-        let source = self.core.as_ref().ok_or_else(|| {
-            core_types::CoreError::Other("Rustrak's data is not available here".into())
-        })?;
+    fn run(&self, call: CoreCall) -> Result<CoreAnswer, CoreFailure> {
+        let source = self
+            .core
+            .as_ref()
+            .ok_or_else(|| CoreFailure::Other("Rustrak's data is not available here".into()))?;
         let left = self.remaining();
         if left.is_zero() {
-            return Err(core_types::CoreError::Other(
-                "the call ran out of time".into(),
-            ));
+            return Err(CoreFailure::Timeout);
         }
-        source(call, left).map_err(|e| match e {
+        source(call, left)
+    }
+
+    /// [`Host::run`], failing as `core-types` says.
+    fn core(&self, call: CoreCall) -> Result<CoreAnswer, core_types::CoreError> {
+        self.run(call).map_err(|e| match e {
             CoreFailure::NotFound => core_types::CoreError::NotFound,
             CoreFailure::Forbidden => core_types::CoreError::Forbidden,
             CoreFailure::Invalid(m) => core_types::CoreError::Invalid(m),
-            CoreFailure::Other(m) => core_types::CoreError::Other(m),
+            CoreFailure::Timeout => core_types::CoreError::Other("the call ran out of time".into()),
+            e => core_types::CoreError::Other(e.to_string()),
         })
+    }
+
+    /// [`Host::run`], failing as `integration-types` says.
+    fn send(&self, call: CoreCall) -> Result<CoreAnswer, integration_types::IntegrationError> {
+        use integration_types::{IntegrationError as E, ProviderError};
+        self.run(call).map_err(|e| match e {
+            CoreFailure::NotFound => E::NotFound,
+            CoreFailure::Forbidden => E::Forbidden,
+            CoreFailure::NotSet => E::NotSet,
+            CoreFailure::Disabled => E::Disabled,
+            CoreFailure::Invalid(m) => E::Invalid(m),
+            CoreFailure::Provider(status, message) => {
+                E::Provider(ProviderError { status, message })
+            }
+            CoreFailure::Timeout => E::Timeout,
+            CoreFailure::Connection(m) => E::Connection(m),
+            CoreFailure::Other(m) => E::Other(m),
+        })
+    }
+
+    fn webhook_sent(
+        &self,
+        call: CoreCall,
+    ) -> Result<webhook_types::WebhookResponse, integration_types::IntegrationError> {
+        match self.send(call)? {
+            CoreAnswer::Webhook(response) => Ok(response),
+            _ => Err(integration_types::IntegrationError::Other(
+                "an answer of another kind".into(),
+            )),
+        }
     }
 
     /// [`Host::core`], for a call that answers an issue.
@@ -682,6 +729,132 @@ impl projects::Host for Host {
         match self.core(CoreCall::GetProject(id))? {
             CoreAnswer::Project(project) => Ok(project),
             _ => Err(unexpected()),
+        }
+    }
+}
+
+type Sent<T> = Result<T, integration_types::IntegrationError>;
+
+impl integration_types::Host for Host {}
+impl webhook_types::Host for Host {}
+
+impl Host {
+    /// The integration setting `key`, as it is where the call runs.
+    fn setting(&self, key: String) -> Via {
+        let value = self.settings.as_ref().and_then(|settings| {
+            let mut all: serde_json::Map<String, serde_json::Value> =
+                serde_json::from_str(&settings(self.project, true)).ok()?;
+            all.remove(&key).filter(|v| !v.is_null())
+        });
+        Via::Setting(key, value)
+    }
+}
+
+impl slack::Host for Host {
+    fn send(&mut self, setting: String, message: slack::Message) -> Sent<()> {
+        let via = self.setting(setting);
+        Host::send(self, CoreCall::Slack(via, message)).map(|_| ())
+    }
+}
+
+impl email::Host for Host {
+    fn send(&mut self, setting: String, message: email::Message) -> Sent<()> {
+        let via = self.setting(setting);
+        Host::send(self, CoreCall::Email(via, message)).map(|_| ())
+    }
+}
+
+impl webhook::Host for Host {
+    fn send(&mut self, setting: String, body: String) -> Sent<webhook_types::WebhookResponse> {
+        let via = self.setting(setting);
+        self.webhook_sent(CoreCall::Webhook(via, body))
+    }
+}
+
+impl custom_webhook::Host for Host {
+    fn send(&mut self, setting: String, context: String) -> Sent<webhook_types::WebhookResponse> {
+        let via = self.setting(setting);
+        self.webhook_sent(CoreCall::CustomWebhook(via, context))
+    }
+}
+
+impl direct::Host for Host {
+    fn list(&mut self) -> Sent<Vec<integration_types::Integration>> {
+        match self.send(CoreCall::Shared)? {
+            CoreAnswer::Integrations(shared) => Ok(shared),
+            _ => Err(integration_types::IntegrationError::Other(
+                "an answer of another kind".into(),
+            )),
+        }
+    }
+
+    fn slack(
+        &mut self,
+        integration: u32,
+        channel: Option<String>,
+        message: slack::Message,
+    ) -> Sent<()> {
+        let routing = serde_json::json!({ "channel": channel });
+        Host::send(
+            self,
+            CoreCall::Slack(Via::Direct(integration, routing), message),
+        )
+        .map(|_| ())
+    }
+
+    fn email(&mut self, integration: u32, to: Vec<String>, message: email::Message) -> Sent<()> {
+        let routing = serde_json::json!({ "recipients": to });
+        Host::send(
+            self,
+            CoreCall::Email(Via::Direct(integration, routing), message),
+        )
+        .map(|_| ())
+    }
+
+    fn webhook(&mut self, integration: u32, body: String) -> Sent<webhook_types::WebhookResponse> {
+        let via = Via::Direct(integration, serde_json::json!({}));
+        self.webhook_sent(CoreCall::Webhook(via, body))
+    }
+
+    fn custom_webhook(
+        &mut self,
+        integration: u32,
+        context: String,
+    ) -> Sent<webhook_types::WebhookResponse> {
+        let via = Via::Direct(integration, serde_json::json!({}));
+        self.webhook_sent(CoreCall::CustomWebhook(via, context))
+    }
+}
+
+impl github::Host for Host {
+    fn repositories(&mut self) -> Sent<Vec<String>> {
+        match self.send(CoreCall::GitHubRepositories)? {
+            CoreAnswer::Repositories(repos) => Ok(repos),
+            _ => Err(integration_types::IntegrationError::Other(
+                "an answer of another kind".into(),
+            )),
+        }
+    }
+
+    fn create_issue(
+        &mut self,
+        issue_id: String,
+        issue: github::NewIssue,
+    ) -> Sent<github::IssueLink> {
+        match self.send(CoreCall::GitHubCreateIssue(issue_id, issue))? {
+            CoreAnswer::Links(mut links) if links.len() == 1 => Ok(links.remove(0)),
+            _ => Err(integration_types::IntegrationError::Other(
+                "an answer of another kind".into(),
+            )),
+        }
+    }
+
+    fn comment(&mut self, issue_id: String, text: String) -> Sent<Vec<github::IssueLink>> {
+        match self.send(CoreCall::GitHubComment(issue_id, text))? {
+            CoreAnswer::Links(links) => Ok(links),
+            _ => Err(integration_types::IntegrationError::Other(
+                "an answer of another kind".into(),
+            )),
         }
     }
 }

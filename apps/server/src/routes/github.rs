@@ -353,20 +353,7 @@ pub async fn repositories(
         Action::Update,
         Some(query.project_id),
     )?;
-    let app = GitHubService::require_app(pool.get_ref()).await?;
-    let client = GitHubClient::new(&app);
-    let mut repositories = Vec::new();
-    for installation in GitHubService::installations(pool.get_ref()).await? {
-        if installation.suspended {
-            continue;
-        }
-        // One installation GitHub no longer has (its `deleted` webhook lost)
-        // must not hide every other installation's repositories.
-        match client.repositories(installation.id).await {
-            Ok(found) => repositories.extend(found),
-            Err(e) => log::warn!("Skipping GitHub installation {}: {e}", installation.id),
-        }
-    }
+    let repositories = GitHubService::repositories(pool.get_ref()).await?;
     Ok(HttpResponse::Ok().json(repositories))
 }
 
@@ -764,6 +751,7 @@ pub async fn create_github_issue(
         &project,
         &issue,
         input,
+        None,
         actor.user_id(),
         &config.dashboard_url(),
     )

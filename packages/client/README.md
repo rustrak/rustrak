@@ -660,7 +660,9 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 | `plugins.setProjectSettings({ path, body })` | `PUT /api/projects/{project_id}/plugin-settings/{plugin}` | Writes a plugin's settings in one project: only its project settings. |
 | `plugins.setSettings({ path, body })` | `PUT /api/settings/plugins/{plugin}/settings` | Writes a plugin's settings for the whole instance, checked against its schema. |
 | `plugins.settings({ path })` | `GET /api/settings/plugins/{plugin}/settings` | Reads a plugin's settings for the whole instance, without its secrets. |
+| `plugins.shareIntegration({ path })` | `PUT /api/settings/plugins/{plugin}/integrations/{integration}` | Shares an integration with a plugin that sends directly: it may send through it wherever it says, never seeing its credentials. |
 | `plugins.uninstall({ path, query? })` | `DELETE /api/settings/plugins/{plugin}` | Uninstalls a plugin, keeping its data unless `purge`. |
+| `plugins.unshareIntegration({ path })` | `DELETE /api/settings/plugins/{plugin}/integrations/{integration}` | Stops sharing an integration with a plugin. |
 
 <!-- api:end -->
 

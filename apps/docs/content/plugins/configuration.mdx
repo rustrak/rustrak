@@ -37,6 +37,8 @@ export default defineConfig({
 | `storageMb` | No | The quota of the plugin's database in MB. Defaults to 512 |
 | `network` | No | `{ allowedHosts: [...] }`: the hosts `ctx.fetch` may call. Without it the plugin has no network. See [Outbound HTTP](/plugins/network) |
 | `core` | No | `{ issues: ['read', 'update'] }`: what it may do on Rustrak's issues. See [Rustrak's data](/plugins/core) |
+| `integrations` | No | `{ direct: ['email'] }`: for a plugin whose own users choose where each message goes, the kinds of integration it sends through directly. See [Integrations](/plugins/integrations) |
+| `github` | No | `true`: it opens and comments on GitHub issues through the GitHub App. See [Integrations](/plugins/integrations) |
 | `settings` | No | What the admin can set. See [Settings](#settings) |
 | `permissions` | No | What people can be granted. See [Permissions](#permissions) |
 
@@ -54,6 +56,7 @@ Each key of `settings` is a setting, named in camelCase. Rustrak draws the form,
 | `number` | A number | `default`, `min`, `max`, `integer` |
 | `boolean` | `true` or `false` | `default` |
 | `select` | One of `options` | `options` (lowercase words and dashes, such as `per-project`), `default` |
+| `integration` | One of Rustrak's integrations and where it sends, picked by the admin. See [Integrations](/plugins/integrations) | `kind`: `slack`, `email`, `webhook` or `custom_webhook`. No `default` |
 
 Every type also takes:
 

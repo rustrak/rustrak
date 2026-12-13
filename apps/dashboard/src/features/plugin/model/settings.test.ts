@@ -66,6 +66,21 @@ describe('settingText', () => {
 });
 
 describe('settingsPatch', () => {
+  it('sends an integration setting once touched, and unsets it with null', () => {
+    const alerts = {
+      key: 'alerts',
+      type: 'integration',
+      kind: 'slack',
+    } as SettingSpec;
+    const set = { integration_id: 4, routing_override: { channel: '#web' } };
+    expect(settingsPatch([alerts], {}, { alerts: set })).toEqual({
+      alerts: set,
+    });
+    expect(settingsPatch([alerts], { alerts: set }, { alerts: '' })).toEqual({
+      alerts: null,
+    });
+  });
+
   it('sends only what changed, typed', () => {
     expect(
       settingsPatch(

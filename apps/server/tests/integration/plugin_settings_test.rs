@@ -38,6 +38,7 @@ async fn an_owner_configures_a_plugin_and_the_plugin_reads_it() {
     );
     assert_eq!(status, StatusCode::OK);
     assert_eq!(view["resolved"]["greeting"], "Hello");
+    assert_eq!(view["inherited"]["greeting"], "Hello");
     assert_eq!(view["secrets"]["token"], false);
     assert!(view["resolved"].get("token").is_none());
 
@@ -84,6 +85,20 @@ async fn an_owner_configures_a_plugin_and_the_plugin_reads_it() {
             .set_json(json!({ "greeting": "x" }))
     );
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+
+    // The project's view says what applies once it sets nothing: the
+    // instance's value, then the default.
+    let (status, view) = crate::call_json!(
+        &app,
+        test::TestRequest::get()
+            .uri(&format!("/api/projects/{web}/plugin-settings/hello"))
+            .insert_header(crate::common::bearer(&owner))
+    );
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view["resolved"]["maxPathLength"], 50);
+    assert_eq!(view["inherited"]["maxPathLength"], 300);
+    assert_eq!(view["inherited"]["digestSchedule"], "0 9 * * *");
+    assert!(view["inherited"].get("token").is_none());
 
     // What the plugin's own code reads, through Settings::get(ctx).
     for (project, longest) in [(web, 50), (api, 300)] {
@@ -229,6 +244,7 @@ async fn a_plugin_missing_a_required_setting_answers_503_until_it_is_set() {
             "hello",
             None,
             json!({ "token": "t" }).as_object().unwrap().clone(),
+            true,
         )
         .await
         .unwrap();

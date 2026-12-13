@@ -150,6 +150,7 @@ export const TABS: NavTab[] = [
           item('plugins/jobs', 'Background jobs'),
           item('plugins/events', 'Events'),
           item('plugins/core', "Rustrak's data"),
+          item('plugins/integrations', 'Integrations'),
           item('plugins/network', 'Outbound HTTP'),
           item('plugins/ui', 'Pages and widgets'),
           item('plugins/publish', 'Build and publish'),

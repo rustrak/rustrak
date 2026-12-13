@@ -50,6 +50,7 @@ mod plugin_events_test;
 mod plugin_fetch_test;
 mod plugin_http_test;
 mod plugin_inspect_test;
+mod plugin_integrations_test;
 mod plugin_jobs_test;
 mod plugin_rbac_test;
 mod plugin_registry_test;
