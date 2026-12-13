@@ -27840,10 +27840,15 @@
         "required": [
           "values",
           "resolved",
+          "inherited",
           "secrets",
           "missing"
         ],
         "properties": {
+          "inherited": {
+            "type": "object",
+            "description": "What applies once this level sets nothing: in a project the\ninstance's value, then the default; for the instance the default.\nNo secrets."
+          },
           "missing": {
             "type": "array",
             "items": {

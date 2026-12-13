@@ -1448,6 +1448,7 @@ export const zPluginPackage = z.unknown();
  * One plugin's settings at one level, for the form Rustrak draws.
  */
 export const zPluginSettingsView = z.object({
+    inherited: z.record(z.string(), z.unknown()),
     missing: z.array(z.string()),
     resolved: z.record(z.string(), z.unknown()),
     secrets: z.record(z.string(), z.boolean()),

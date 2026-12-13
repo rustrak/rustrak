@@ -276,7 +276,10 @@ async fn a_plugin_sends_through_the_webhook_its_setting_names_signed_with_a_secr
     assert_eq!(view["resolved"]["deploys"], routed);
     assert!(!view.to_string().contains(SECRET));
     assert!(!view.to_string().contains("x-env"), "{view}");
-    // Saving back what the form read keeps the headers it never saw.
+    // Saving back what the form read keeps the headers it never saw, and so
+    // does naming the integration with no routing at all.
+    let (status, view) = f.set(json!({ "deploys": { "integration_id": id } })).await;
+    assert_eq!(status, 200, "{view}");
     let (status, view) = f.set(json!({ "deploys": routed })).await;
     assert_eq!(status, 200, "{view}");
 

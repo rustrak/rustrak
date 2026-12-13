@@ -161,6 +161,11 @@ pub struct PluginSettingsView {
     /// defaults. No secrets.
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     pub resolved: Map<String, Value>,
+    /// What applies once this level sets nothing: in a project the
+    /// instance's value, then the default; for the instance the default.
+    /// No secrets.
+    #[cfg_attr(feature = "openapi", schema(value_type = Object))]
+    pub inherited: Map<String, Value>,
     /// Whether each secret is set; their values never leave the server.
     pub secrets: BTreeMap<String, bool>,
     /// Required settings nothing sets yet: the plugin answers 503 until then.
@@ -199,6 +204,13 @@ impl Installed {
             values: settings::public(specs, own),
             missing: settings::missing(specs, &resolved),
             resolved: settings::public(specs, resolved),
+            inherited: settings::public(
+                specs,
+                match project {
+                    None => settings::resolve(specs, &Map::new(), None),
+                    Some(_) => settings::resolve(specs, &stored.instance, None),
+                },
+            ),
             secrets: specs
                 .iter()
                 .filter(|s| s.kind == settings::SettingType::Secret)

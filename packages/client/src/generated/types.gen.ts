@@ -2436,6 +2436,14 @@ export type PluginPackage = unknown;
  */
 export type PluginSettingsView = {
     /**
+     * What applies once this level sets nothing: in a project the
+     * instance's value, then the default; for the instance the default.
+     * No secrets.
+     */
+    inherited: {
+        [key: string]: unknown;
+    };
+    /**
      * Required settings nothing sets yet: the plugin answers 503 until then.
      */
     missing: Array<string>;

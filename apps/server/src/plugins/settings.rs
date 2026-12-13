@@ -190,8 +190,13 @@ fn keep_headers(old: Option<&Value>, new: &mut Value) {
     let Some(headers) = old["routing_override"].get("extra_headers") else {
         return;
     };
+    // An omitted override is `{}`, as the host read it.
     if let Some(routing) = new
-        .get_mut("routing_override")
+        .as_object_mut()
+        .map(|new| {
+            new.entry("routing_override")
+                .or_insert_with(|| Value::Object(Map::new()))
+        })
         .and_then(Value::as_object_mut)
     {
         routing
