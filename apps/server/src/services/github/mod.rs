@@ -136,6 +136,37 @@ impl GitHubService {
 
     // -------------------------------------------------------- installations
 
+    /// Every repository the app's installations reach. One installation
+    /// GitHub no longer has (its `deleted` webhook lost) must not hide every
+    /// other installation's repositories.
+    pub async fn repositories(
+        pool: &DbPool,
+    ) -> AppResult<Vec<crate::models::github::GitHubRepository>> {
+        let app = Self::require_app(pool).await?;
+        let client = GitHubClient::new(&app);
+        let mut repositories = Vec::new();
+        for installation in Self::installations(pool).await? {
+            if installation.suspended {
+                continue;
+            }
+            match client.repositories(installation.id).await {
+                Ok(found) => repositories.extend(found),
+                Err(e) => log::warn!("Skipping GitHub installation {}: {e}", installation.id),
+            }
+        }
+        Ok(repositories)
+    }
+
+    /// The installation a project already points `repo` at, if any.
+    pub async fn installation_of_project_repo(pool: &DbPool, repo: &str) -> AppResult<Option<i64>> {
+        Ok(sqlx::query_scalar(
+            "SELECT installation_id FROM project_repositories WHERE LOWER(repo_full_name) = LOWER($1) LIMIT 1",
+        )
+        .bind(repo)
+        .fetch_optional(pool)
+        .await?)
+    }
+
     pub async fn installations(pool: &DbPool) -> AppResult<Vec<GitHubInstallation>> {
         Ok(sqlx::query_as::<_, GitHubInstallation>(
             "SELECT id, account_login, account_type, suspended, created_at

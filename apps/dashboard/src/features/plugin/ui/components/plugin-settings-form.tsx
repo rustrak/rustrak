@@ -25,6 +25,7 @@ import {
   settingsPatch,
   settingText,
 } from '../../model/settings';
+import { useIntegrationControl } from '../hooks/use-integration-control';
 
 /**
  * A plugin's settings, as one form for every plugin: drawn from the schema
@@ -115,9 +116,7 @@ export function PluginSettingsForm({
                   value={fieldValue(spec.key, saved, draft)}
                   // What applies when nothing is set here: the instance's value in
                   // a project, the default for the instance.
-                  inherited={
-                    level === 'project' ? data.resolved[spec.key] : spec.default
-                  }
+                  inherited={data.inherited[spec.key]}
                   secretSet={data.secrets[spec.key] ?? false}
                   disabled={!canEdit || save.isPending}
                   onChange={(value) =>
@@ -287,6 +286,11 @@ function TextControl({
   );
 }
 
+function IntegrationControl({ spec, ...props }: ControlProps) {
+  const Control = useIntegrationControl();
+  return Control ? <Control {...props} kind={spec.kind ?? ''} /> : null;
+}
+
 const CONTROLS: Record<
   SettingSpec['type'],
   (props: ControlProps) => ReactNode
@@ -297,4 +301,5 @@ const CONTROLS: Record<
   number: NumberControl,
   text: TextControl,
   url: TextControl,
+  integration: IntegrationControl,
 };

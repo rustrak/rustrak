@@ -20,7 +20,7 @@ import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 import { pluginMutations } from '../../api/mutations';
 import { readmeIn } from '../../model/plugins';
 import { settingText } from '../../model/settings';
-import { useCoreLabel } from './plugin-asks';
+import { useCoreLabel, useIntegrationLabel } from './plugin-asks';
 import { Verification, VersionLine } from './plugin-catalog';
 import { PluginMark } from './plugin-icon';
 import { PluginProjects } from './plugin-projects';
@@ -39,12 +39,15 @@ export function PluginDetail({
   canManage,
   tab,
   onTab,
+  integrations,
 }: {
   plugin: PluginSummary;
   projects: ProjectResponse[];
   canManage: boolean;
   tab: PluginTab;
   onTab: (tab: PluginTab) => void;
+  /** Where its slots are bound, which the page composes. */
+  integrations?: React.ReactNode;
 }) {
   const t = useTranslations('settings');
   const locale = useLocale();
@@ -82,6 +85,7 @@ export function PluginDetail({
             projects={projects}
             canManage={canManage}
           />
+          {integrations}
           <SettingSection
             title={t('plugins.detail.defaults')}
             description={t('plugins.detail.defaultsHint')}
@@ -123,6 +127,7 @@ function AboutRail({
   const locale = useLocale();
   const none = t('plugins.detail.none');
   const coreLabel = useCoreLabel();
+  const integrationLabel = useIntegrationLabel();
   const pages = plugin.ui?.pages.length ?? 0;
   const widgets = plugin.ui?.widgets.length ?? 0;
   return (
@@ -213,6 +218,22 @@ function AboutRail({
             ],
             [t('plugins.detail.events'), lines(plugin.events, none)],
             [t('plugins.detail.core'), lines(plugin.core.map(coreLabel), none)],
+            [
+              t('plugins.detail.integrations'),
+              lines(
+                [
+                  ...new Set([
+                    ...plugin.settings.flatMap((s) => (s.kind ? [s.kind] : [])),
+                    ...(plugin.github ? ['github'] : []),
+                  ]),
+                ].map(integrationLabel),
+                none,
+              ),
+            ],
+            [
+              t('plugins.detail.direct'),
+              lines(plugin.directIntegrations.map(integrationLabel), none),
+            ],
           ]}
         />
       </Panel>

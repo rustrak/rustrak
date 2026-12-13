@@ -115,6 +115,44 @@ pub(crate) fn own_headers(
     Ok(map)
 }
 
+/// POSTs `body` to `url` as every Rustrak webhook is sent: the user's header
+/// layers, then Rustrak's own, signed with `secret` when there is one. A
+/// plugin's request also names it in `x-rustrak-plugin`, which no configured
+/// header can set.
+pub(crate) async fn post(
+    client: &reqwest::Client,
+    url: &str,
+    layers: [Option<&HashMap<String, String>>; 2],
+    secret: Option<&str>,
+    body: Vec<u8>,
+    request_id: &str,
+    plugin: Option<&str>,
+) -> NotificationResult {
+    let timestamp = Utc::now().timestamp().to_string();
+    let signature =
+        secret.map(|secret| WebhookNotifier::generate_signature(secret, &timestamp, &body));
+    let mut own = match own_headers(&timestamp, request_id, signature) {
+        Ok(h) => h,
+        Err(e) => return NotificationResult::failure(e, None),
+    };
+    if let Some(plugin) = plugin {
+        match HeaderValue::from_str(plugin) {
+            Ok(v) => own.insert("x-rustrak-plugin", v),
+            Err(_) => {
+                return NotificationResult::failure(format!("Invalid plugin id {plugin}"), None);
+            }
+        };
+    }
+    let headers = match request_headers(layers, own) {
+        Ok(h) => h,
+        Err(e) => return NotificationResult::failure(e, None),
+    };
+    match deliver(client.post(url).headers(headers).body(body)).await {
+        Ok((status, body)) => http_result(status, body),
+        Err(failure) => failure,
+    }
+}
+
 pub struct WebhookNotifier {
     client: reqwest::Client,
 }
@@ -145,6 +183,34 @@ impl WebhookNotifier {
         credentials: &'a WebhookConfig,
     ) -> Option<&'a str> {
         routing.url.as_deref().or(credentials.url.as_deref())
+    }
+
+    /// POSTs a JSON `body`, an alert's or a plugin's, where `routing` says:
+    /// its URL over the integration's, its headers over the integration's.
+    pub async fn send_body(
+        &self,
+        credentials: &WebhookConfig,
+        routing: &WebhookRoutingOverride,
+        body: Vec<u8>,
+        request_id: &str,
+        plugin: Option<&str>,
+    ) -> NotificationResult {
+        let Some(url) = Self::effective_url(routing, credentials) else {
+            return NotificationResult::failure(
+                "Webhook URL not configured in credentials or routing_override".to_string(),
+                None,
+            );
+        };
+        post(
+            &self.client,
+            url,
+            [credentials.headers.as_ref(), routing.extra_headers.as_ref()],
+            credentials.secret.as_deref(),
+            body,
+            request_id,
+            plugin,
+        )
+        .await
     }
 }
 
@@ -179,17 +245,6 @@ impl NotificationDispatcher for WebhookNotifier {
                 extra_headers: None,
             });
 
-        // Effective URL: routing wins over credentials (K5)
-        let url = match Self::effective_url(&routing_override, &credentials) {
-            Some(u) => u.to_string(),
-            None => {
-                return NotificationResult::failure(
-                    "Webhook URL not configured in credentials or routing_override".to_string(),
-                    None,
-                );
-            }
-        };
-
         let body = match serde_json::to_vec(payload) {
             Ok(b) => b,
             Err(e) => {
@@ -200,32 +255,14 @@ impl NotificationDispatcher for WebhookNotifier {
             }
         };
 
-        let timestamp = Utc::now().timestamp().to_string();
-
-        let signature = credentials
-            .secret
-            .as_deref()
-            .map(|secret| Self::generate_signature(secret, &timestamp, &body));
-        let own = match own_headers(&timestamp, &payload.alert_id, signature) {
-            Ok(h) => h,
-            Err(e) => return NotificationResult::failure(e, None),
-        };
-        // Credential-level headers, routing-level extras on top, ours last.
-        let headers = match request_headers(
-            [
-                credentials.headers.as_ref(),
-                routing_override.extra_headers.as_ref(),
-            ],
-            own,
-        ) {
-            Ok(h) => h,
-            Err(e) => return NotificationResult::failure(e, None),
-        };
-
-        match deliver(self.client.post(url).headers(headers).body(body)).await {
-            Ok((status, body)) => http_result(status, body),
-            Err(failure) => failure,
-        }
+        self.send_body(
+            &credentials,
+            &routing_override,
+            body,
+            &payload.alert_id,
+            None,
+        )
+        .await
     }
 
     fn validate_config(&self, config: &serde_json::Value) -> AppResult<()> {

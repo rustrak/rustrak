@@ -30,6 +30,9 @@ const plugin = (over: Partial<PluginSummary>): PluginSummary => ({
   networkSettings: [],
   events: [],
   core: [],
+  directIntegrations: [],
+  sharedIntegrations: [],
+  github: false,
   allProjects: false,
   projects: [],
   ui: null,
@@ -296,6 +299,16 @@ describe('asksOf', () => {
             message: 'apiHosts',
           },
           { field: 'events', code: 'custom', message: 'issue.created' },
+          {
+            field: 'capabilities.integrations',
+            code: 'custom',
+            message: 'slack',
+          },
+          {
+            field: 'capabilities.direct_integrations',
+            code: 'custom',
+            message: 'email',
+          },
           { field: 'plugin.version', code: 'custom', message: '0.2.0' },
         ],
       }),
@@ -304,6 +317,8 @@ describe('asksOf', () => {
       { kind: 'host', value: 'api.example.com' },
       { kind: 'hostSetting', value: 'apiHosts' },
       { kind: 'event', value: 'issue.created' },
+      { kind: 'integration', value: 'slack' },
+      { kind: 'direct', value: 'email' },
     ]);
   });
 

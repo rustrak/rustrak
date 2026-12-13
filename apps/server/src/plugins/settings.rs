@@ -2,6 +2,12 @@
 //! manifest's `[[settings]]`), the values an admin writes through the form
 //! Rustrak draws for every plugin, and what each side reads. The plugin gets
 //! everything, secrets included; the browser never gets a secret.
+//!
+//! An integration setting names one of the instance's integrations and where
+//! it sends, as an alert rule's channel: `{ integration_id,
+//! routing_override }`. The plugin sends through it by its key
+//! (`ctx.slack("alerts")`); what it holds is checked against the database
+//! when it is written, by the host.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +25,7 @@ pub enum SettingType {
     Number,
     Boolean,
     Select,
+    Integration,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -43,6 +50,9 @@ pub struct SettingSpec {
     pub max: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub integer: Option<bool>,
+    /// An integration setting's kind of integration.
+    #[serde(default, rename = "kind", skip_serializing_if = "Option::is_none")]
+    pub integration: Option<crate::models::ProviderType>,
 }
 
 fn camel(key: &str) -> bool {
@@ -67,6 +77,11 @@ fn invalid(spec: &SettingSpec, value: &Value) -> Option<String> {
                 Some(s) if options.iter().any(|o| o == s) => None,
                 _ => Some(format!("must be one of {}", options.join(", "))),
             }
+        }
+        SettingType::Integration => {
+            serde_json::from_value::<crate::models::AlertRuleChannelInput>(value.clone())
+                .err()
+                .map(|_| "must be an integration and where it sends".into())
         }
         SettingType::Number => {
             let Some(n) = value.as_f64() else {
@@ -103,6 +118,12 @@ pub fn validate(specs: &[SettingSpec]) -> Result<(), String> {
             if s.scope == Scope::Project {
                 return fail("a secret belongs to the instance");
             }
+        }
+        if (s.kind == SettingType::Integration) != s.integration.is_some() {
+            return fail("an integration setting, and only one, has a kind");
+        }
+        if s.kind == SettingType::Integration && s.default.is_some() {
+            return fail("an integration setting has no default");
         }
         if s.kind == SettingType::Select && s.options.as_ref().is_none_or(Vec::is_empty) {
             return fail("a select needs options");
@@ -143,14 +164,45 @@ pub fn apply(
     if !errors.is_empty() {
         return Err(errors);
     }
-    for (key, value) in patch {
+    for (key, mut value) in patch {
         if value.is_null() {
             values.remove(&key);
-        } else {
-            values.insert(key, value);
+            continue;
         }
+        if specs
+            .iter()
+            .any(|s| s.key == key && s.kind == SettingType::Integration)
+        {
+            keep_headers(values.get(&key), &mut value);
+        }
+        values.insert(key, value);
     }
     Ok(())
+}
+
+/// An integration setting's header values are secrets the browser never
+/// reads, so a value written without `extra_headers` keeps the saved ones
+/// while it names the same integration. `{}` clears them.
+fn keep_headers(old: Option<&Value>, new: &mut Value) {
+    let Some(old) = old.filter(|old| old["integration_id"] == new["integration_id"]) else {
+        return;
+    };
+    let Some(headers) = old["routing_override"].get("extra_headers") else {
+        return;
+    };
+    // An omitted override is `{}`, as the host read it.
+    if let Some(routing) = new
+        .as_object_mut()
+        .map(|new| {
+            new.entry("routing_override")
+                .or_insert_with(|| Value::Object(Map::new()))
+        })
+        .and_then(Value::as_object_mut)
+    {
+        routing
+            .entry("extra_headers")
+            .or_insert_with(|| headers.clone());
+    }
 }
 
 /// What the plugin reads: for each setting, the project's value, then the
@@ -177,12 +229,21 @@ pub fn resolve(
 }
 
 /// `values` without its secrets, nor anything the schema no longer declares
-/// (a secret of an older version, say): what may reach a browser.
+/// (a secret of an older version, say): what may reach a browser. An
+/// integration setting's header values are secrets too.
 pub fn public(specs: &[SettingSpec], mut values: Map<String, Value>) -> Map<String, Value> {
-    values.retain(|key, _| {
-        specs
-            .iter()
-            .any(|s| &s.key == key && s.kind != SettingType::Secret)
+    values.retain(|key, value| {
+        let Some(spec) = specs.iter().find(|s| &s.key == key) else {
+            return false;
+        };
+        if spec.kind == SettingType::Integration
+            && let Some(routing) = value
+                .get_mut("routing_override")
+                .and_then(Value::as_object_mut)
+        {
+            routing.remove("extra_headers");
+        }
+        spec.kind != SettingType::Secret
     });
     values
 }

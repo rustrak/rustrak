@@ -1,6 +1,8 @@
 export {
   type BooleanSetting,
   defineConfig,
+  type IntegrationKind,
+  type IntegrationSetting,
   type NumberSetting,
   type PermissionAction,
   type PermissionDecl,

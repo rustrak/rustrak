@@ -20,7 +20,9 @@ use uuid::Uuid;
 
 use super::events::{PluginEvents, issue_data};
 use super::host::PluginHost;
-use super::runtime::{core_types as wt, issues as wit};
+use super::runtime::{
+    core_types as wt, email, github, integration_types, issues as wit, slack, webhook_types,
+};
 use crate::auth::ApiActor;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
@@ -41,6 +43,27 @@ pub enum CoreCall {
     CommentIssue(String, String),
     ListProjects,
     GetProject(i64),
+    /// Where it sends, and what.
+    Slack(Via, slack::Message),
+    Email(Via, email::Message),
+    /// The JSON body a webhook sends.
+    Webhook(Via, String),
+    /// The JSON a custom webhook's template reads.
+    CustomWebhook(Via, String),
+    /// The integrations shared with it, to send through directly.
+    Shared,
+    GitHubRepositories,
+    GitHubCreateIssue(String, github::NewIssue),
+    GitHubComment(String, String),
+}
+
+/// The integration a send goes through.
+pub enum Via {
+    /// An integration setting: its key, and its value where the call runs.
+    Setting(String, Option<Value>),
+    /// An integration shared with the plugin, and where the plugin sends:
+    /// routing as an alert rule's channel has it.
+    Direct(u32, Value),
 }
 
 /// What a call answers, as the WIT types it.
@@ -50,15 +73,35 @@ pub enum CoreAnswer {
     Page(wit::IssuePage),
     Project(wt::Project),
     Projects(Vec<wt::Project>),
+    Webhook(webhook_types::WebhookResponse),
+    Integrations(Vec<integration_types::Integration>),
+    Repositories(Vec<String>),
+    Links(Vec<github::IssueLink>),
     Done,
 }
 
-/// `core-types.core-error`.
-#[derive(Debug, PartialEq)]
+/// `core-types.core-error`, and what `integration-types.integration-error`
+/// adds to it.
+#[derive(Debug, PartialEq, thiserror::Error)]
 pub enum CoreFailure {
+    #[error("not found")]
     NotFound,
+    #[error("forbidden")]
     Forbidden,
+    #[error("the integration setting is not set")]
+    NotSet,
+    #[error("the integration is turned off")]
+    Disabled,
+    #[error("{0}")]
     Invalid(String),
+    /// The provider's HTTP status, when it answered, and what it said.
+    #[error("{1}")]
+    Provider(Option<u16>, String),
+    #[error("the call ran out of time")]
+    Timeout,
+    #[error("{0}")]
+    Connection(String),
+    #[error("{0}")]
     Other(String),
 }
 
@@ -76,6 +119,14 @@ pub struct Caller {
     /// The person calling its route, and what they may do.
     pub person: Option<(Option<User>, Access)>,
     pub events: PluginEvents,
+    /// Its integration settings: each key's kind.
+    pub settings: std::collections::BTreeMap<String, crate::models::ProviderType>,
+    /// Its manifest's `capabilities.direct_integrations`.
+    pub direct: Vec<crate::models::ProviderType>,
+    /// The instance's SMTP, which an email integration's own override.
+    pub smtp: crate::config::SmtpSettings,
+    /// Where links back to Rustrak point.
+    pub dashboard_url: String,
 }
 
 /// The calls of one plugin call, made as `caller`, on the call's thread in
@@ -87,11 +138,11 @@ pub fn source(caller: Caller) -> CoreSource {
         let run = ACTING_PLUGIN.scope(caller.plugin.clone(), caller.run(call));
         runtime
             .block_on(tokio::time::timeout(left, run))
-            .unwrap_or_else(|_| Err(CoreFailure::Other("the call ran out of time".into())))
+            .unwrap_or(Err(CoreFailure::Timeout))
     })
 }
 
-fn failure(e: AppError) -> CoreFailure {
+pub(super) fn failure(e: AppError) -> CoreFailure {
     match e {
         AppError::NotFound(_) => CoreFailure::NotFound,
         AppError::Forbidden(_) | AppError::Unauthorized(_) => CoreFailure::Forbidden,
@@ -226,6 +277,7 @@ impl Caller {
                     .map_err(failure)?;
                 Ok(CoreAnswer::Project(project_record(p)))
             }
+            call => self.integration(call).await,
         }
     }
 
@@ -258,7 +310,7 @@ impl Caller {
         Ok((issue.project_id, id))
     }
 
-    async fn active(&self, project: i32) -> Result<bool, CoreFailure> {
+    pub(super) async fn active(&self, project: i32) -> Result<bool, CoreFailure> {
         PluginHost::active_in(&self.pool, &self.plugin, project)
             .await
             .map_err(failure)

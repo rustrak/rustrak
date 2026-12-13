@@ -154,7 +154,7 @@ fn channel_for(actor: &ApiActor, channel: &AlertIntegration) -> AlertIntegration
     responses(
         (status = 200, description = "List of notification channels", body = Vec<AlertIntegration>),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
-        (status = 403, description = "Missing integrations:read and every alert-rules permission", body = crate::error::ErrorResponse),
+        (status = 403, description = "Missing integrations:read, every alert-rules permission and project:update", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
 ))]
@@ -162,14 +162,20 @@ fn channel_for(actor: &ApiActor, channel: &AlertIntegration) -> AlertIntegration
 ///
 /// `integrations:read` sees their credentials masked, `integrations:update`
 /// everything but the secrets (passwords, tokens, signing secrets, header
-/// values), which no response returns. Holding an alert-rules permission on any project is enough for the
-/// rest, without them: choosing where a rule notifies takes a channel's name,
-/// not its secrets.
+/// values), which no response returns. Holding an alert-rules permission on
+/// any project, or changing one, is enough for the rest, without them:
+/// choosing where a rule or a plugin's setting sends takes a channel's name,
+/// not its secrets. A Slack channel's `method` is no secret, and says
+/// whether a channel can be named, so everyone sees it; nor is whether a
+/// webhook has a URL of its own, which says whether a rule must name one.
 pub async fn list_channels(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<HttpResponse> {
     let readable = actor.access.can(Resource::Integrations, Action::Read, None);
     let names_only = [Action::Read, Action::Create, Action::Update]
         .iter()
-        .any(|&a| actor.access.can_somewhere(Resource::AlertRules, a));
+        .any(|&a| actor.access.can_somewhere(Resource::AlertRules, a))
+        || actor
+            .access
+            .can_somewhere(Resource::Project, Action::Update);
     if !readable && !names_only {
         actor.require(Resource::Integrations, Action::Read, None)?;
     }
@@ -180,6 +186,17 @@ pub async fn list_channels(pool: web::Data<DbPool>, actor: ApiActor) -> AppResul
             let mut safe = channel_for(&actor, channel);
             if !readable {
                 safe.credentials = serde_json::json!({});
+                // Whether it has a URL of its own, so the URL is optional.
+                if channel.credentials.get("url").is_some_and(|u| !u.is_null()) {
+                    safe.credentials["url"] = crate::models::alert::SECRET_MASK.into();
+                }
+            }
+            if let Some(method) = channel
+                .credentials
+                .get("method")
+                .filter(|_| channel.provider_type == ProviderType::Slack)
+            {
+                safe.credentials["method"] = method.clone();
             }
             safe
         })

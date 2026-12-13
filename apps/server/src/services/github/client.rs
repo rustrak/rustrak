@@ -258,6 +258,19 @@ impl<'a> GitHubClient<'a> {
             .collect())
     }
 
+    /// The installation that reaches `repo`, asked as the app. `None` when
+    /// the repository does not exist or the app is not installed on it.
+    pub async fn repository_installation(&self, repo: &str) -> AppResult<Option<i64>> {
+        match self
+            .as_app(Method::GET, &format!("/repos/{repo}/installation"))
+            .await
+        {
+            Ok(answer) => Ok(answer.get("id").and_then(Value::as_i64)),
+            Err(AppError::NotFound(_)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     pub async fn repository(
         &self,
         installation_id: i64,

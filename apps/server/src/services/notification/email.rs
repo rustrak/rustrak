@@ -159,12 +159,6 @@ This alert was sent by Rustrak for project {project_name}."#,
         recipients: &[String],
         payload: &AlertPayload,
     ) -> NotificationResult {
-        // Integration credentials override the global settings field by field.
-        let smtp = self.global.clone().overridden_by(credentials);
-        let Some(smtp_host) = smtp.host.as_ref() else {
-            return NotificationResult::failure("SMTP host not configured".to_string(), None);
-        };
-
         // Build email subject
         let alert_type_display = payload
             .alert_type
@@ -187,37 +181,82 @@ This alert was sent by Rustrak for project {project_name}."#,
 
         let html_body = Self::format_html(payload);
         let text_body = Self::format_text(payload);
+        self.send_each(credentials, recipients, &subject, |message| {
+            message.multipart(
+                lettre::message::MultiPart::alternative()
+                    .singlepart(
+                        lettre::message::SinglePart::builder()
+                            .header(ContentType::TEXT_PLAIN)
+                            .body(text_body.clone()),
+                    )
+                    .singlepart(
+                        lettre::message::SinglePart::builder()
+                            .header(ContentType::TEXT_HTML)
+                            .body(html_body.clone()),
+                    ),
+            )
+        })
+        .await
+    }
+
+    /// Sends one plain-text email for a plugin, through an integration's
+    /// SMTP (the instance's fills in what it leaves out), as alerts are sent.
+    /// It carries `X-Rustrak-Plugin`, naming the plugin.
+    pub async fn send_text(
+        &self,
+        credentials: &EmailConfig,
+        recipients: &[String],
+        subject: &str,
+        body: &str,
+        plugin: &str,
+    ) -> NotificationResult {
+        let from_plugin = lettre::message::header::HeaderValue::new(
+            lettre::message::header::HeaderName::new_from_ascii_str("X-Rustrak-Plugin"),
+            plugin.to_string(),
+        );
+        self.send_each(credentials, recipients, subject, |message| {
+            message
+                .raw_header(from_plugin.clone())
+                .header(ContentType::TEXT_PLAIN)
+                .body(body.to_string())
+        })
+        .await
+    }
+
+    /// Sends the message `body` finishes to each of `recipients`, one at a
+    /// time, through the integration's SMTP.
+    async fn send_each(
+        &self,
+        credentials: &EmailConfig,
+        recipients: &[String],
+        subject: &str,
+        body: impl Fn(lettre::message::MessageBuilder) -> Result<Message, lettre::error::Error>,
+    ) -> NotificationResult {
+        // Integration credentials override the global settings field by field.
+        let smtp = self.global.clone().overridden_by(credentials);
+        let Some(smtp_host) = smtp.host.as_ref() else {
+            return NotificationResult::failure("SMTP host not configured".to_string(), None);
+        };
 
         let mut delivered = 0usize;
         let mut refused: Vec<String> = Vec::new();
         for recipient in recipients {
-            let email = match Message::builder()
-                .from(
-                    smtp.from_address
-                        .parse()
-                        .unwrap_or_else(|_| DEFAULT_FROM.parse().unwrap()),
-                )
-                .to(match recipient.parse() {
-                    Ok(addr) => addr,
-                    Err(_) => {
-                        log::warn!("Invalid email recipient: {}", recipient);
-                        continue;
-                    }
-                })
-                .subject(&subject)
-                .multipart(
-                    lettre::message::MultiPart::alternative()
-                        .singlepart(
-                            lettre::message::SinglePart::builder()
-                                .header(ContentType::TEXT_PLAIN)
-                                .body(text_body.clone()),
-                        )
-                        .singlepart(
-                            lettre::message::SinglePart::builder()
-                                .header(ContentType::TEXT_HTML)
-                                .body(html_body.clone()),
-                        ),
-                ) {
+            let email = match body(
+                Message::builder()
+                    .from(
+                        smtp.from_address
+                            .parse()
+                            .unwrap_or_else(|_| DEFAULT_FROM.parse().unwrap()),
+                    )
+                    .to(match recipient.parse() {
+                        Ok(addr) => addr,
+                        Err(_) => {
+                            log::warn!("Invalid email recipient: {}", recipient);
+                            continue;
+                        }
+                    })
+                    .subject(subject),
+            ) {
                 Ok(email) => email,
                 Err(e) => {
                     return NotificationResult::failure(

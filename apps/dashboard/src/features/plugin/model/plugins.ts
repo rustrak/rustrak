@@ -243,7 +243,7 @@ export function catalog(
 
 /** One thing an update asks for beyond its installed version. */
 export interface Ask {
-  kind: 'core' | 'host' | 'hostSetting' | 'event';
+  kind: 'core' | 'host' | 'hostSetting' | 'event' | 'integration' | 'direct';
   value: string;
 }
 
@@ -252,6 +252,8 @@ const ASK_FIELDS: Record<string, Ask['kind']> = {
   'capabilities.allowed_hosts': 'host',
   'capabilities.host_settings': 'hostSetting',
   events: 'event',
+  'capabilities.integrations': 'integration',
+  'capabilities.direct_integrations': 'direct',
 };
 
 /**

@@ -177,7 +177,8 @@ impl AppState {
 
         let plugins = web::Data::new(
             PluginHost::new(config.plugins_dir.clone(), config.base_url())
-                .with_events(plugin_events),
+                .with_events(plugin_events)
+                .with_integrations(config.smtp.clone(), config.dashboard_url()),
         );
         let cleanup_job = web::Data::new(CleanupJob::new(plugins.clone().into_inner()));
         let registry = crate::plugins::registry::Registry::new(

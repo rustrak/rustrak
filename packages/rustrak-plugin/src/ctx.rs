@@ -37,6 +37,39 @@ impl Ctx {
         crate::projects::Projects
     }
 
+    /// The Slack integration setting `key`: `{ type: 'integration', kind:
+    /// 'slack' }` under `settings` in rustrak.config.ts.
+    pub fn slack(&self, key: &str) -> crate::integrations::Slack {
+        crate::integrations::Slack(key.into())
+    }
+
+    /// The email integration setting `key` (`kind: 'email'`).
+    pub fn email(&self, key: &str) -> crate::integrations::Email {
+        crate::integrations::Email(key.into())
+    }
+
+    /// The webhook integration setting `key` (`kind: 'webhook'`).
+    pub fn webhook(&self, key: &str) -> crate::integrations::Webhook {
+        crate::integrations::Webhook(key.into())
+    }
+
+    /// The custom webhook integration setting `key` (`kind: 'custom_webhook'`).
+    pub fn custom_webhook(&self, key: &str) -> crate::integrations::CustomWebhook {
+        crate::integrations::CustomWebhook(key.into())
+    }
+
+    /// The integrations the owner shares with it, with `integrations: {
+    /// direct: [...] }` in rustrak.config.ts.
+    pub fn direct(&self) -> crate::integrations::Direct {
+        crate::integrations::Direct
+    }
+
+    /// The GitHub App connected to Rustrak, with `github: true` in
+    /// rustrak.config.ts.
+    pub fn github(&self) -> crate::integrations::GitHub {
+        crate::integrations::GitHub
+    }
+
     /// In a scheduled task, the slot it runs for (unix seconds, UTC): the
     /// same for every attempt at that slot, so a task can stay idempotent.
     pub fn scheduled_at(&self) -> Option<i64> {

@@ -139,7 +139,10 @@ function projectTabs(
   const firsts = PROJECT_GROUPS.map(
     (group) =>
       inProductOrder(group.pages.filter(shown), project.product_order)[0],
-  ).filter((page): page is NavPage => page !== undefined);
+  )
+    .filter((page): page is NavPage => page !== undefined)
+    // Two groups' tabs, as many as a phone's bar holds; the rest are in More.
+    .slice(0, 2);
   return [...(shown(OVERVIEW) ? [OVERVIEW] : []), ...firsts];
 }
 
