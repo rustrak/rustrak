@@ -5045,7 +5045,7 @@ dependencies = [
 
 [[package]]
 name = "rustrak"
-version = "0.39.0"
+version = "0.39.1"
 dependencies = [
  "actix-cors",
  "actix-files",
