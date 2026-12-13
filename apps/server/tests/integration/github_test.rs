@@ -1917,8 +1917,12 @@ async fn a_replayed_regression_reopens_its_github_issue() {
     // The regression commits while there is nothing to mirror to.
     GitHubService::delete_app(&db.pool).await.unwrap();
     let regression = uuid::Uuid::new_v4().simple().to_string();
+    let tasks = alive_tasks();
     digest_id(&db, project.id, "production", &regression).await;
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    // The digest's own sync is done before GitHub is back.
+    while alive_tasks() > tasks {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
     connect(&db, &github, project.id).await;
     assert!(
         !github.calls().iter().any(|c| c.method == "PATCH"),
@@ -2964,8 +2968,12 @@ async fn a_replayed_escalation_reopens_its_github_issue() {
     // The escalation commits while there is nothing to mirror to.
     GitHubService::delete_app(&db.pool).await.unwrap();
     let escalation = uuid::Uuid::new_v4().simple().to_string();
+    let tasks = alive_tasks();
     digest_id(&db, project.id, "production", &escalation).await;
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    // The digest's own sync is done before GitHub is back.
+    while alive_tasks() > tasks {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
     connect(&db, &github, project.id).await;
     assert!(!github.calls().iter().any(|c| c.method == "PATCH"));
 
@@ -2973,4 +2981,11 @@ async fn a_replayed_escalation_reopens_its_github_issue() {
 
     let call = github.wait_for("PATCH", "/repos/acme/web/issues/12").await;
     assert_eq!(call.body["state"], "open");
+}
+
+/// Tasks alive on this test's own runtime.
+fn alive_tasks() -> usize {
+    tokio::runtime::Handle::current()
+        .metrics()
+        .num_alive_tasks()
 }
