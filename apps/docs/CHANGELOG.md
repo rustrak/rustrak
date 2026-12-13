@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.11
+
+### Patch Changes
+
+- [`e88f185`](https://github.com/rustrak/rustrak/commit/e88f185f989f707b39ec41029cdade801250ce6d) Thanks [@AbianS](https://github.com/AbianS)! - Document plugin integrations, the ways to archive an issue, preventing IP address storage, copying an event as Markdown and the MCP alert rule tools. New favicon.
+- Updated dependencies []:
+  - @rustrak/ui@0.39.1
+
 ## 0.19.10
 
 ### Patch Changes
