@@ -120,7 +120,9 @@ impl ProviderType {
 }
 
 /// Type of alert trigger
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, schemars::JsonSchema,
+)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
@@ -358,17 +360,26 @@ pub struct AlertRule {
 }
 
 /// DTO for creating an alert rule
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct CreateAlertRule {
+    #[schemars(description = "Rule name")]
     pub name: String,
+    #[schemars(
+        description = "What fires the rule: new_issue, regression, new_feedback or new_event (any event of an issue)"
+    )]
     pub alert_type: AlertType,
     #[serde(default = "default_conditions")]
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
+    #[schemars(
+        description = "Narrows what fires: { min_level?, environments?, min_events?, issue_type?: { include, value } }"
+    )]
     pub conditions: serde_json::Value,
     #[serde(default)]
+    #[schemars(description = "Minutes to wait before the rule fires again for the same issue")]
     pub cooldown_minutes: i32,
     #[serde(default)]
+    #[schemars(description = "Alert channels the rule notifies")]
     pub channels: Vec<AlertRuleChannelInput>,
 }
 
@@ -377,12 +388,16 @@ fn default_conditions() -> serde_json::Value {
 }
 
 /// DTO for a channel with routing override in rule create/update
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct AlertRuleChannelInput {
+    #[schemars(description = "Alert channel ID")]
     pub integration_id: i32,
     #[serde(default = "default_empty_object")]
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
+    #[schemars(
+        description = "Per-rule routing for this channel, e.g. { channel } for Slack or { recipients } for email; {} uses the channel's own"
+    )]
     pub routing_override: serde_json::Value,
 }
 
@@ -391,16 +406,23 @@ fn default_empty_object() -> serde_json::Value {
 }
 
 /// DTO for updating an alert rule
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct UpdateAlertRule {
+    #[schemars(description = "Rule name")]
     pub name: Option<String>,
     /// What the rule fires on; rules are independent, so any trigger may change.
     pub alert_type: Option<AlertType>,
+    #[schemars(description = "false pauses the rule without deleting it")]
     pub is_enabled: Option<bool>,
     #[cfg_attr(feature = "openapi", schema(value_type = Option<Object>))]
+    #[schemars(
+        description = "Narrows what fires: { min_level?, environments?, min_events?, issue_type?: { include, value } }"
+    )]
     pub conditions: Option<serde_json::Value>,
+    #[schemars(description = "Minutes to wait before the rule fires again for the same issue")]
     pub cooldown_minutes: Option<i32>,
+    #[schemars(description = "Alert channels the rule notifies; replaces the linked ones whole")]
     pub channels: Option<Vec<AlertRuleChannelInput>>,
 }
 

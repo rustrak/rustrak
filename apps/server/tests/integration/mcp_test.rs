@@ -710,3 +710,131 @@ async fn uptime_monitors_are_created_listed_and_masked_through_mcp() {
     .await;
     assert_eq!(tool_output(&body)["total_count"], json!(0), "{body}");
 }
+
+async fn call(
+    app: &impl actix_web::dev::Service<
+        actix_http::Request,
+        Response = actix_web::dev::ServiceResponse,
+        Error = actix_web::Error,
+    >,
+    token: &str,
+    tool: &str,
+    args: Value,
+) -> Value {
+    test::call_and_read_body_json(app, call_tool(Some(token), tool, args).to_request()).await
+}
+
+#[actix_web::test]
+async fn alert_rules_are_created_read_updated_and_deleted_through_mcp() {
+    let db = TestDb::new().await;
+    let admin = create_test_token(&db.pool).await;
+    let project = seed_project(&db.pool, "Shop").await;
+    let app = crate::common::app(&db.pool).await;
+    test::call_service(&app, set_mcp(&admin, true).to_request()).await;
+
+    let body = call(
+        &app,
+        &admin,
+        "create_alert_channel",
+        json!({
+            "name": "Ops",
+            "provider_type": "webhook",
+            "credentials": { "url": "https://hooks.example.com/ops" }
+        }),
+    )
+    .await;
+    let channel = tool_output(&body)["id"].clone();
+
+    let body = call(
+        &app,
+        &admin,
+        "create_alert_rule",
+        json!({
+            "project_id": project,
+            "name": "New issues",
+            "alert_type": "new_issue",
+            "cooldown_minutes": 5,
+            "channels": [{ "integration_id": channel }]
+        }),
+    )
+    .await;
+    let created = tool_output(&body);
+    assert_eq!(created["integration_ids"], json!([channel]), "{body}");
+    let rule = created["id"].clone();
+
+    let body = call(
+        &app,
+        &admin,
+        "update_alert_rule",
+        json!({ "project_id": project, "rule_id": rule, "is_enabled": false }),
+    )
+    .await;
+    assert_eq!(tool_output(&body)["is_enabled"], json!(false), "{body}");
+
+    let body = call(
+        &app,
+        &admin,
+        "get_alert_rule",
+        json!({ "project_id": project, "rule_id": rule }),
+    )
+    .await;
+    let got = tool_output(&body);
+    assert_eq!(got["is_enabled"], json!(false), "{body}");
+    assert_eq!(got["cooldown_minutes"], json!(5), "{body}");
+
+    let body = call(
+        &app,
+        &admin,
+        "list_alert_history",
+        json!({ "project_id": project, "rule_id": rule }),
+    )
+    .await;
+    assert_eq!(tool_output(&body), json!([]), "{body}");
+
+    let body = call(
+        &app,
+        &admin,
+        "delete_alert_rule",
+        json!({ "project_id": project, "rule_id": rule }),
+    )
+    .await;
+    assert_eq!(
+        body["result"]["content"][0]["text"],
+        json!(format!("Alert rule {rule} deleted successfully.")),
+        "{body}"
+    );
+    let body = call(
+        &app,
+        &admin,
+        "get_alert_rule",
+        json!({ "project_id": project, "rule_id": rule }),
+    )
+    .await;
+    assert_eq!(body["result"]["isError"], json!(true), "{body}");
+}
+
+#[actix_web::test]
+async fn a_project_viewer_cannot_create_an_alert_rule_through_mcp() {
+    let db = TestDb::new().await;
+    let admin = create_test_token(&db.pool).await;
+    let (user_id, member) = seed_member_token(&db.pool, "viewer@example.com").await;
+    let project = seed_project(&db.pool, "Shop").await;
+    crate::common::grant_project_role(&db.pool, project, user_id, "Viewer")
+        .await
+        .unwrap();
+    let app = crate::common::app(&db.pool).await;
+    test::call_service(&app, set_mcp(&admin, true).to_request()).await;
+
+    let body = call(
+        &app,
+        &member,
+        "create_alert_rule",
+        json!({ "project_id": project, "name": "Sneaky", "alert_type": "new_issue" }),
+    )
+    .await;
+    assert_eq!(body["result"]["isError"], json!(true), "{body}");
+    let rules = rustrak::services::AlertService::list_rules(&db.pool, project)
+        .await
+        .unwrap();
+    assert!(rules.is_empty());
+}
