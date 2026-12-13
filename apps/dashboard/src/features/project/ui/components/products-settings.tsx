@@ -23,6 +23,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { projectMutations } from '@/features/project/api/mutations';
 import {
+  inSavedSlots,
   keepsProduct,
   LOCKED_PRODUCT,
   orderedProducts,
@@ -105,7 +106,13 @@ export function ProductsSettings({
   const save = (next: ProductsState, previous = state) => {
     setState(next);
     update.mutate(
-      { product_order: next.order, disabled_products: next.disabled },
+      {
+        product_order: inSavedSlots(
+          next.order,
+          orderedProducts(project.product_order),
+        ),
+        disabled_products: next.disabled,
+      },
       {
         onError: (error) => {
           setState(previous);

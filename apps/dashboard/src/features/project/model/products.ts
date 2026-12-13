@@ -57,3 +57,19 @@ export function keepsProduct(
   if (product === 'agents' && disabled.includes('performance')) return false;
   return !disabled.includes(product);
 }
+
+/**
+ * An order listed by group, put back into the slots each group holds in the
+ * saved order. The sidebar ranks some pages by a product of another group
+ * (Web Vitals by performance), so the order across groups is kept as saved.
+ */
+export function inSavedSlots(
+  grouped: readonly Product[],
+  saved: readonly Product[],
+): Product[] {
+  const group = (p: Product) => PRODUCTS.find((x) => x.key === p)?.group;
+  const queues = new Map(
+    PRODUCT_GROUPS.map((g) => [g, grouped.filter((p) => group(p) === g)]),
+  );
+  return saved.map((p) => queues.get(group(p) ?? 'triage')?.shift() ?? p);
+}
