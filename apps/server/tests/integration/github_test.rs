@@ -2713,19 +2713,69 @@ async fn an_archived_issue_that_escalates_reopens_its_github_issue() {
     GitHubService::update_remote(&db.pool, "acme/web", 12, "Login is broken", "closed")
         .await
         .unwrap();
-    IssueService::change_status(
-        &db.pool,
+    archive_until_next_event(&db, issue_id).await;
+
+    digest(&db, project.id, "production").await;
+
+    let call = github.wait_for("PATCH", "/repos/acme/web/issues/12").await;
+    assert_eq!(call.body["state"], "open");
+}
+
+/// Archives until one more event, without the status sync a change through
+/// the API starts: that sync would reopen GitHub itself.
+async fn archive_until_next_event(db: &TestDb, issue_id: uuid::Uuid) {
+    sqlx::query(
+        "UPDATE issues SET status = 'ignored', \
+         substatus = 'archived_until_condition_met' WHERE id = $1",
+    )
+    .bind(issue_id)
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    let mut conn = db.pool.acquire().await.unwrap();
+    rustrak::services::snooze::SnoozeService::save(
+        &mut conn,
         issue_id,
-        rustrak::models::StatusChange::Snooze(rustrak::models::snooze::SnoozeRequest {
+        rustrak::models::snooze::SnoozeRequest {
             count: Some(1),
             ..Default::default()
-        }),
-        None,
+        },
+        chrono::Utc::now(),
     )
     .await
     .unwrap();
+}
 
+/// An escalation whose first digest stopped after the commit reopens the
+/// GitHub issue when it is replayed.
+#[actix_web::test]
+async fn a_replayed_escalation_reopens_its_github_issue() {
+    let db = TestDb::new().await;
+    let github = FakeGitHub::start().await;
+    let project = project(&db).await;
+    connect(&db, &github, project.id).await;
     digest(&db, project.id, "production").await;
+    let (issue_id,): (uuid::Uuid,) = sqlx::query_as("SELECT id FROM issues")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    link_12(&db, issue_id).await;
+    GitHubService::update_remote(&db.pool, "acme/web", 12, "Login is broken", "closed")
+        .await
+        .unwrap();
+    archive_until_next_event(&db, issue_id).await;
+
+    // The escalation commits while there is nothing to mirror to.
+    GitHubService::delete_project_repository(&db.pool, project.id)
+        .await
+        .unwrap();
+    let escalation = uuid::Uuid::new_v4().simple().to_string();
+    digest_id(&db, project.id, "production", &escalation).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    connect(&db, &github, project.id).await;
+    assert!(!github.calls().iter().any(|c| c.method == "PATCH"));
+
+    digest_id(&db, project.id, "production", &escalation).await;
 
     let call = github.wait_for("PATCH", "/repos/acme/web/issues/12").await;
     assert_eq!(call.body["state"], "open");
