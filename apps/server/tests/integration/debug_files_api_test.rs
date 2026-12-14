@@ -383,6 +383,7 @@ async fn digest_groups_builds_by_their_deobfuscated_crash() {
             project_id,
             ingested_at: chrono::Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
         crate::common::process_error_event(
             &db.pool,
@@ -622,6 +623,7 @@ async fn digest_symbolicates_an_ios_crash() {
         project_id,
         ingested_at: chrono::Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     let rate_limit = crate::common::rate_limit();
     crate::common::process_error_event(&db.pool, &metadata, ingest.path(), &rate_limit, provider)
@@ -773,6 +775,7 @@ async fn digest_symbolicates_a_linux_elf_crash() {
         project_id,
         ingested_at: chrono::Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     let rate_limit = crate::common::rate_limit();
     crate::common::process_error_event(&db.pool, &metadata, ingest.path(), &rate_limit, provider)

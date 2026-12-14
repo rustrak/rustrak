@@ -366,6 +366,7 @@ pub async fn process_envelope(
                         project_id: project.id,
                         ingested_at,
                         remote_addr: remote_addr.clone(),
+                        sent_at,
                     },
                     shim.payload.into(),
                 )
@@ -391,6 +392,7 @@ pub async fn process_envelope(
         project_id: project.id,
         ingested_at,
         remote_addr,
+        sent_at,
     };
     enqueue_digest(processors, pool, event_uuid, metadata, event_item).await?;
 
@@ -1326,6 +1328,7 @@ async fn report_failure_events<F>(
             project_id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
         let payload = event(event_id).to_string();
         let _in_flight = processors.errors.in_flight().register(project_id, event_id);

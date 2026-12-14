@@ -91,6 +91,7 @@ impl Env {
                 project_id: self.project.id,
                 ingested_at: received,
                 remote_addr: None,
+                sent_at: None,
             },
         )
         .await

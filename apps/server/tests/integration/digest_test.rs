@@ -62,6 +62,7 @@ async fn test_digest_creates_issue_and_event() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     process_error_event(
@@ -126,6 +127,7 @@ async fn test_error_processor_impl_creates_issue_and_event() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     let processor = ErrorProcessor::new(
@@ -207,6 +209,7 @@ async fn test_digest_groups_similar_events() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
 
         process_error_event(
@@ -280,6 +283,7 @@ async fn test_digest_creates_separate_issues_for_different_errors() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
 
         process_error_event(
@@ -356,6 +360,7 @@ async fn test_digest_handles_custom_fingerprint() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
 
         process_error_event(
@@ -427,6 +432,7 @@ async fn test_digest_empty_fingerprint_does_not_collapse_issues() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
 
         process_error_event(
@@ -503,6 +509,7 @@ async fn test_digest_handles_default_fingerprint_placeholder() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     process_error_event(
@@ -556,6 +563,7 @@ async fn test_digest_ignores_duplicate_event_id() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
 
         // The second time is a duplicate, which is not an error.
@@ -615,6 +623,7 @@ async fn ingest_error_event_at(
         project_id,
         ingested_at,
         remote_addr: None,
+        sent_at: None,
     };
     process_error_event(
         pool,
@@ -850,8 +859,7 @@ async fn digest(
     let event_id = Uuid::new_v4().to_string().replace("-", "");
     let obj = event.as_object_mut().unwrap();
     obj.insert("event_id".into(), json!(&event_id));
-    obj.entry("timestamp")
-        .or_insert_with(|| json!(at.timestamp() as f64));
+    obj.insert("timestamp".into(), json!(at.timestamp() as f64));
 
     crate::common::store_event(
         ingest_dir,
@@ -869,6 +877,7 @@ async fn digest(
             project_id,
             ingested_at: at,
             remote_addr: None,
+            sent_at: None,
         },
         ingest_dir,
         &crate::common::rate_limit(),
@@ -898,14 +907,58 @@ async fn only_issue(pool: &rustrak::db::DbPool, project_id: i32) -> rustrak::mod
     issues.into_iter().next().unwrap()
 }
 
+/// Digests `data` received at `received`, from an envelope sent at `sent_at`
+/// by the device's clock, and returns the stored event.
 async fn digest_at(
     received: chrono::DateTime<Utc>,
+    sent_at: Option<chrono::DateTime<Utc>>,
     data: serde_json::Value,
+) -> rustrak::models::Event {
+    digest_kept_for(None, received, sent_at, data).await
+}
+
+/// [`digest_at`] in an instance that keeps events for `events_days`.
+async fn digest_kept_for(
+    events_days: Option<i64>,
+    received: chrono::DateTime<Utc>,
+    sent_at: Option<chrono::DateTime<Utc>>,
+    mut data: serde_json::Value,
 ) -> rustrak::models::Event {
     let db = TestDb::new().await;
     let project = create_test_project(&db.pool, "Clock drift").await;
+    rustrak::scheduler::engine::Scheduler::update_settings(
+        &db.pool,
+        rustrak::scheduler::jobs::StorageCleanupJob::KEY,
+        json!({"defaults": {"events_days": events_days}}),
+    )
+    .await
+    .unwrap();
     let dir = TempDir::new().unwrap();
-    digest(&db.pool, dir.path(), project.id, received, data).await;
+    let event_id = Uuid::new_v4().simple().to_string();
+    data["event_id"] = json!(&event_id);
+    crate::common::store_event(
+        dir.path(),
+        project.id,
+        &event_id,
+        &serde_json::to_vec(&data).unwrap(),
+    )
+    .await
+    .unwrap();
+    process_error_event(
+        &db.pool,
+        &EventMetadata {
+            event_id,
+            project_id: project.id,
+            ingested_at: received,
+            remote_addr: None,
+            sent_at,
+        },
+        dir.path(),
+        &crate::common::rate_limit(),
+        crate::common::null_sourcemap_provider(),
+    )
+    .await
+    .unwrap();
     let issue = only_issue(&db.pool, project.id).await;
     EventService::latest_for_issue(&db.pool, issue.id)
         .await
@@ -913,53 +966,147 @@ async fn digest_at(
         .unwrap()
 }
 
+/// A timestamp as Relay writes one: epoch seconds.
+fn epoch(t: chrono::DateTime<Utc>) -> serde_json::Value {
+    json!(t.timestamp() as f64 + t.timestamp_subsec_micros() as f64 / 1e6)
+}
+
+/// Relay's `test_future_timestamp`: further than 60 s ahead, the event is
+/// moved onto the received time, its breadcrumbs with it.
 #[actix_web::test]
-async fn event_clock_drift_uses_receipt_time_and_preserves_existing_errors() {
+async fn event_dated_over_a_minute_ahead_moves_to_the_received_time() {
     let received = chrono::DateTime::from_timestamp(1_700_000_000, 123_000_000).unwrap();
     let sent = received + chrono::Duration::milliseconds(60_001);
+    let crumb = received + chrono::Duration::seconds(50);
     let event = digest_at(
         received,
+        None,
         json!({
-            "message": "fast clock", "timestamp": sent, "errors": [{"type": "invalid_data"}]
+            "message": "fast clock", "timestamp": sent.to_rfc3339(),
+            "breadcrumbs": {"values": [{"message": "a", "timestamp": crumb.to_rfc3339()}]},
+            "errors": [{"type": "invalid_data"}]
         }),
     )
     .await;
     assert_eq!(event.timestamp, received);
-    assert_eq!(event.data["timestamp"], json!(received));
+    assert_eq!(event.data["timestamp"], epoch(received));
+    assert_eq!(
+        event.data["breadcrumbs"]["values"][0]["timestamp"],
+        epoch(crumb + (received - sent))
+    );
     assert_eq!(
         event.data["errors"],
         json!([
             {"type": "invalid_data"},
-            {"type": "clock_drift", "name": "timestamp", "sdk_time": sent.to_rfc3339(),
+            {"type": "future_timestamp", "name": "timestamp", "sdk_time": sent.to_rfc3339(),
              "server_time": received.to_rfc3339()}
         ])
     );
 }
 
 #[actix_web::test]
-async fn event_clock_drift_allows_exactly_sixty_seconds() {
+async fn event_dated_exactly_a_minute_ahead_is_kept() {
     let received = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
     let sent = received + chrono::Duration::seconds(60);
     let event = digest_at(
         received,
+        None,
         json!({"message": "within tolerance", "timestamp": sent.timestamp()}),
     )
     .await;
     assert_eq!(event.timestamp, sent);
     assert_eq!(event.data["timestamp"], sent.timestamp());
+    assert_eq!(event.data["received"], epoch(received));
     assert!(event.data.get("errors").is_none());
 }
 
+/// Relay's `normalize_timestamps` stamps `received`, and an event without a
+/// timestamp takes it.
 #[actix_web::test]
-async fn event_clock_drift_creates_errors_for_a_future_epoch_timestamp() {
+async fn an_event_without_a_timestamp_takes_its_received_time() {
+    let received = chrono::DateTime::from_timestamp(1_700_000_000, 250_000_000).unwrap();
+    let event = digest_at(received, None, json!({"message": "no clock"})).await;
+    assert_eq!(event.timestamp, received);
+    assert_eq!(event.data["timestamp"], epoch(received));
+    assert_eq!(event.data["received"], epoch(received));
+    assert!(event.data.get("errors").is_none());
+}
+
+/// Relay's `test_past_timestamp`: older than the project keeps its events
+/// (`max_secs_in_past` is the project's retention), the event is moved onto
+/// the received time.
+#[actix_web::test]
+async fn event_dated_before_the_retention_moves_to_the_received_time() {
     let received = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
-    let event = digest_at(
+    let sent = received - chrono::Duration::days(31);
+    let event = digest_kept_for(
+        Some(30),
         received,
-        json!({"message": "fast clock", "timestamp": 1_700_086_400}),
+        None,
+        json!({"message": "slow clock", "timestamp": sent.timestamp()}),
     )
     .await;
     assert_eq!(event.timestamp, received);
-    assert_eq!(event.data["errors"][0]["type"], "clock_drift");
+    assert_eq!(event.data["errors"][0]["type"], "past_timestamp");
+}
+
+/// Kept forever, no timestamp is older than what the instance keeps.
+#[actix_web::test]
+async fn event_dated_long_ago_is_kept_when_events_are_kept_forever() {
+    let received = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
+    let sent = received - chrono::Duration::days(365);
+    let event = digest_at(
+        received,
+        None,
+        json!({"message": "slow clock", "timestamp": sent.timestamp()}),
+    )
+    .await;
+    assert_eq!(event.timestamp, sent);
+    assert!(event.data.get("errors").is_none());
+}
+
+/// Relay's envelope `sent_at` correction: a device clock 55 minutes or more
+/// off shifts every timestamp by the drift, and nothing is then ahead.
+#[actix_web::test]
+async fn envelope_sent_at_corrects_a_drifted_device_clock() {
+    let received = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
+    let sent_at = received + chrono::Duration::hours(2);
+    let at = sent_at - chrono::Duration::seconds(1);
+    let event = digest_at(
+        received,
+        Some(sent_at),
+        json!({
+            "message": "fast clock", "timestamp": at.timestamp(),
+            "breadcrumbs": [{"message": "a", "timestamp": at.timestamp() - 4}]
+        }),
+    )
+    .await;
+    assert_eq!(event.timestamp, received - chrono::Duration::seconds(1));
+    assert_eq!(
+        event.data["breadcrumbs"][0]["timestamp"],
+        epoch(received - chrono::Duration::seconds(5))
+    );
+    assert_eq!(
+        event.data["errors"],
+        json!([{"type": "clock_drift", "name": "timestamp", "sdk_time": sent_at.to_rfc3339(),
+                "server_time": received.to_rfc3339()}])
+    );
+}
+
+/// Under 55 minutes the device clock is trusted, so only the 60 s check runs.
+#[actix_web::test]
+async fn envelope_sent_at_under_the_minimum_drift_is_trusted() {
+    let received = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
+    let at = received + chrono::Duration::minutes(54);
+    let event = digest_at(
+        received,
+        Some(at),
+        json!({"message": "fast clock", "timestamp": at.timestamp()}),
+    )
+    .await;
+    assert_eq!(event.timestamp, received);
+    assert_eq!(event.data["errors"][0]["type"], "future_timestamp");
+    assert_eq!(event.data["errors"].as_array().unwrap().len(), 1);
 }
 
 #[actix_web::test]
@@ -1624,6 +1771,7 @@ async fn test_digest_message_only_events_get_their_own_issue_and_title() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
 
         process_error_event(
@@ -1698,6 +1846,7 @@ async fn test_digest_groups_log_messages() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
 
         process_error_event(
@@ -1765,6 +1914,7 @@ async fn test_digest_updates_issue_last_seen() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     process_error_event(
@@ -1823,6 +1973,7 @@ async fn test_digest_updates_issue_last_seen() {
         project_id: project.id,
         ingested_at: later,
         remote_addr: None,
+        sent_at: None,
     };
 
     process_error_event(
@@ -1879,6 +2030,7 @@ async fn test_digest_updates_project_counters() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
 
         process_error_event(
@@ -1933,6 +2085,7 @@ async fn test_digest_sets_project_platform_from_first_valid_event() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     process_error_event(
@@ -1979,6 +2132,7 @@ async fn test_digest_does_not_overwrite_existing_project_platform() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         },
         ingest_dir,
         &rate_limit_config,
@@ -2006,6 +2160,7 @@ async fn test_digest_does_not_overwrite_existing_project_platform() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         },
         ingest_dir,
         &rate_limit_config,
@@ -2048,6 +2203,7 @@ async fn test_digest_ignores_invalid_platform_for_project_platform_detection() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         },
         ingest_dir,
         &rate_limit_config,
@@ -2096,6 +2252,7 @@ async fn test_digest_ignores_framework_specific_platform_for_detection() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         },
         ingest_dir,
         &rate_limit_config,
@@ -2137,6 +2294,7 @@ async fn test_process_event_cleans_up_temp_file_on_failure() {
         project_id: 99999,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     let result = process_error_event(
@@ -2185,6 +2343,7 @@ async fn test_digest_handles_missing_exception() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     // Should still process successfully with fallback grouping
@@ -2249,6 +2408,7 @@ async fn test_digest_handles_multiline_error_value() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     process_error_event(
@@ -2305,6 +2465,7 @@ async fn test_digest_cleans_up_temp_file() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     process_error_event(
@@ -2339,6 +2500,7 @@ async fn ingest_error_event(
         project_id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     process_error_event(
         pool,
@@ -2515,6 +2677,7 @@ async fn ingest_event_with_tags(
         project_id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     process_error_event(
         pool,
@@ -3635,6 +3798,7 @@ pub(super) async fn spool_event(
             project_id,
             ingested_at: at,
             remote_addr: None,
+            sent_at: None,
         },
     )
     .await
@@ -4176,6 +4340,7 @@ async fn run_mixed_batch(ids: &[Uuid], run: MixedRun) -> Vec<String> {
                         project_id: project.id,
                         ingested_at: now,
                         remote_addr: None,
+                        sent_at: None,
                     },
                     serde_json::to_vec(&event).unwrap().into(),
                 )

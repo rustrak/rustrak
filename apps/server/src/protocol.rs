@@ -2,7 +2,7 @@
 //! limits and shapes from the Sentry/Relay protocol, plus input shapes. No I/O
 //! and no imports from the layers above.
 
-use chrono::{DateTime, Datelike, TimeZone, Utc};
+use chrono::{DateTime, Datelike, Utc};
 
 /// Relay's `max_log_size`: one log, alone or in a container.
 pub(crate) const MAX_LOG_SIZE: usize = 2 * 1024 * 1024;
@@ -25,15 +25,18 @@ pub(crate) fn clamp_opt(s: Option<String>, max_chars: usize) -> Option<String> {
 
 /// The instant `epoch` seconds after 1970, if Postgres can store it as well.
 /// chrono reaches years Postgres rejects, and one such value failed the whole
-/// insert; an absurd device clock now reads as no timestamp at all.
+/// insert; an absurd device clock now reads as no timestamp at all. Rounded to
+/// the microsecond, as Relay's `timestamp_to_datetime` absorbs float error.
 pub(crate) fn epoch_to_utc(epoch: f64) -> Option<DateTime<Utc>> {
     if !epoch.is_finite() {
         return None;
     }
-    let secs = epoch.floor() as i64;
-    let nanos = ((epoch - epoch.floor()) * 1_000_000_000.0) as u32;
-    Utc.timestamp_opt(secs, nanos)
-        .single()
+    let secs = epoch.floor();
+    let micros = ((epoch - secs) * 1_000_000.0).round() as i64;
+    (secs as i64)
+        .checked_mul(1_000_000)
+        .and_then(|s| s.checked_add(micros))
+        .and_then(DateTime::from_timestamp_micros)
         .filter(|dt| (1..=9999).contains(&dt.year()))
 }
 
@@ -76,6 +79,8 @@ pub(crate) fn relay_level(raw: &serde_json::Value) -> Option<&'static str> {
 
 /// Relay's `max_secs_in_future`: a timestamp further ahead is read as drift.
 pub(crate) const MAX_IN_FUTURE: chrono::Duration = chrono::Duration::seconds(60);
+/// Relay's `MINIMUM_CLOCK_DRIFT`: a device clock off by less is trusted.
+pub(crate) const MIN_CLOCK_DRIFT: chrono::Duration = chrono::Duration::minutes(55);
 
 /// A payload timestamp, as epoch seconds or RFC 3339.
 pub(crate) fn extract_timestamp(data: &serde_json::Value, key: &str) -> Option<DateTime<Utc>> {
@@ -179,6 +184,7 @@ pub(crate) fn infer_span_op<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::TimeZone;
     use serde_json::json;
 
     #[test]

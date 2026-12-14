@@ -80,6 +80,7 @@ async fn test_concurrent_different_errors_same_project_creates_sequential_issues
                 project_id,
                 ingested_at: Utc::now(),
                 remote_addr: None,
+                sent_at: None,
             };
 
             process_error_event(
@@ -175,6 +176,7 @@ async fn test_concurrent_same_errors_same_project_groups_into_one_issue() {
                 project_id,
                 ingested_at: Utc::now(),
                 remote_addr: None,
+                sent_at: None,
             };
 
             process_error_event(
@@ -265,6 +267,7 @@ async fn test_concurrent_different_projects_process_in_parallel() {
                     project_id,
                     ingested_at: Utc::now(),
                     remote_addr: None,
+                    sent_at: None,
                 };
 
                 process_error_event(
@@ -360,6 +363,7 @@ async fn test_high_concurrency_stress_test() {
                 project_id,
                 ingested_at: Utc::now(),
                 remote_addr: None,
+                sent_at: None,
             };
 
             process_error_event(
@@ -481,6 +485,7 @@ async fn test_concurrent_digests_sqlite_file_mode_no_lock_errors_or_loss() {
                 project_id,
                 ingested_at: Utc::now(),
                 remote_addr: None,
+                sent_at: None,
             };
 
             // Return the Result instead of unwrapping so we can assert no loss.
@@ -586,6 +591,7 @@ async fn test_concurrent_mixed_create_and_update() {
                     project_id,
                     ingested_at: Utc::now(),
                     remote_addr: None,
+                    sent_at: None,
                 };
 
                 process_error_event(
@@ -705,6 +711,7 @@ async fn test_digest_fails_after_exhausting_sqlite_write_retries() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     let result = process_error_event(
         &pool,
@@ -818,6 +825,7 @@ async fn test_shared_processor_digests_concurrent_events() {
                 project_id,
                 ingested_at: Utc::now(),
                 remote_addr: None,
+                sent_at: None,
             };
             processor.digest(&pool, &metadata).await
         });
@@ -1119,6 +1127,7 @@ async fn test_an_idle_digest_pins_no_snapshot_of_the_log() {
                 project_id: project.id,
                 ingested_at: Utc::now(),
                 remote_addr: None,
+                sent_at: None,
             },
             serde_json::to_vec(&event).unwrap().into(),
         )
@@ -1163,6 +1172,7 @@ async fn test_a_caught_up_digest_checkpoints_each_commit() {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         },
         serde_json::to_vec(&event).unwrap().into(),
     )
@@ -1295,6 +1305,7 @@ async fn test_a_slow_write_does_not_drop_queued_digests() {
                 project_id,
                 ingested_at: Utc::now(),
                 remote_addr: None,
+                sent_at: None,
             };
             processor.digest(&pool, &metadata).await
         }));
@@ -1368,6 +1379,7 @@ async fn test_a_digest_that_cannot_store_its_event_leaves_no_issue_behind() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     let result = process_error_event(
@@ -1451,6 +1463,7 @@ async fn test_post_commit_platform_refresh_failure_does_not_fail_digest() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     process_error_event(
@@ -1511,6 +1524,7 @@ async fn test_quota_counter_failure_rolls_back_digest_and_counters() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     assert!(
@@ -1583,6 +1597,7 @@ async fn test_post_commit_quota_refresh_failure_does_not_fail_digest() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     process_error_event(
@@ -1708,6 +1723,7 @@ async fn an_api_resolve_committed_while_the_digest_waits_is_seen() {
                 project_id: project.id,
                 ingested_at: Utc::now(),
                 remote_addr: None,
+                sent_at: None,
             }
         }
     };

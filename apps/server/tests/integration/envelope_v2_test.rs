@@ -255,6 +255,7 @@ async fn pending_event_recovery_replays_a_scoped_event() {
         project_id: project,
         ingested_at: chrono::Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     let event_data = serde_json::json!({
         "event_id": event_id,
@@ -303,6 +304,7 @@ async fn store_scoped_event(dir: &std::path::Path, project: i32) -> EventMetadat
         project_id: project,
         ingested_at: chrono::Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     let event_data = serde_json::json!({
         "event_id": event_id,

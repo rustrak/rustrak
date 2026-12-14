@@ -47,6 +47,7 @@ async fn accept_event_with_message(
         project_id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     let event = serde_json::json!({
         "event_id": metadata.event_id,

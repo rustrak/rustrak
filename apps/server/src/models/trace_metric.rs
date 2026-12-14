@@ -326,8 +326,6 @@ pub struct Arrival {
     pub client_ip: Option<String>,
 }
 
-/// Relay's `MINIMUM_CLOCK_DRIFT`: a device clock off by less is trusted.
-const MIN_CLOCK_DRIFT: chrono::Duration = chrono::Duration::minutes(55);
 /// Relay rejects a timestamp older than the retention. Rustrak's retention
 /// counts from arrival, so this is the longest window anything reads
 /// metrics over: older than that, nothing could ever show it.
@@ -462,7 +460,7 @@ fn corrected(timestamp: DateTime<Utc>, arrival: &Arrival) -> Option<DateTime<Utc
     };
     let drift = sent
         .map(|sent| received - sent)
-        .filter(|drift| drift.abs() >= MIN_CLOCK_DRIFT)
+        .filter(|drift| drift.abs() >= crate::protocol::MIN_CLOCK_DRIFT)
         .unwrap_or_default();
     let timestamp = timestamp + drift;
     (timestamp >= received - MAX_IN_PAST).then_some(timestamp)

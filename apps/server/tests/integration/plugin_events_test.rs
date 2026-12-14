@@ -82,6 +82,7 @@ impl Fixture {
             project_id: project,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
         self.state
             .processors

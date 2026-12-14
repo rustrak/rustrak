@@ -136,6 +136,7 @@ async fn ingest_with(
         project_id,
         ingested_at: timestamp,
         remote_addr: None,
+        sent_at: None,
     };
     let limits = RateLimitConfig {
         max_events_per_minute: 1000,

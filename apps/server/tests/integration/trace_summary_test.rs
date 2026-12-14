@@ -57,6 +57,7 @@ async fn error_in(pool: &DbPool, project_id: i32, trace_id: &str) {
             project_id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         },
         dir.path(),
         &crate::common::rate_limit(),

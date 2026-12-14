@@ -119,6 +119,7 @@ async fn digest(s: &Setup, event: &Value) -> rustrak::error::AppResult<()> {
         project_id: s.project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     process_error_event(
         &s.db.pool,

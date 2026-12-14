@@ -452,7 +452,7 @@ async fn write_batch(
             if e.r.project_id != p || release.is_empty() {
                 continue;
             }
-            let seen = release_date(e);
+            let seen = e.row.timestamp;
             let at = first.entry(release).or_insert(seen);
             *at = (*at).min(seen);
         }
@@ -821,20 +821,6 @@ fn environments<'a>(
         }
     }
     rows
-}
-
-/// When `e` dates a release it creates: its timestamp, as Relay's
-/// `normalize_timestamps` leaves it, so a clock more than a minute ahead
-/// counts as the time the event arrived.
-// ponytail: only the future bound; Relay also pulls in timestamps older than
-// the retention, which a release dated in the past can only order earlier.
-fn release_date(e: &PreparedEvent) -> DateTime<Utc> {
-    let received = e.metadata.ingested_at;
-    if e.row.timestamp > received + crate::protocol::MAX_IN_FUTURE {
-        received
-    } else {
-        e.row.timestamp
-    }
 }
 
 /// The columns of an already stored event its replay needs.

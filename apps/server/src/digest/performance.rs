@@ -209,6 +209,7 @@ impl PerformanceIssues {
                 project_id: detection.project_id,
                 ingested_at: detection.ingested_at,
                 remote_addr: None,
+                sent_at: None,
             };
             let spooled = crate::ingest::pipeline::enqueue_uncounted(
                 processors,

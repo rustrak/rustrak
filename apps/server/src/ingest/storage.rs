@@ -670,6 +670,7 @@ mod tests {
             project_id,
             ingested_at: chrono::Utc::now(),
             remote_addr: None,
+            sent_at: None,
         }
     }
 
