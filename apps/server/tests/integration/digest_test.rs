@@ -850,7 +850,8 @@ async fn digest(
     let event_id = Uuid::new_v4().to_string().replace("-", "");
     let obj = event.as_object_mut().unwrap();
     obj.insert("event_id".into(), json!(&event_id));
-    obj.insert("timestamp".into(), json!(at.timestamp() as f64));
+    obj.entry("timestamp")
+        .or_insert_with(|| json!(at.timestamp() as f64));
 
     crate::common::store_event(
         ingest_dir,
@@ -895,6 +896,70 @@ async fn only_issue(pool: &rustrak::db::DbPool, project_id: i32) -> rustrak::mod
     .expect("Failed to list issues");
     assert_eq!(issues.len(), 1, "expected the events to share one issue");
     issues.into_iter().next().unwrap()
+}
+
+async fn digest_at(
+    received: chrono::DateTime<Utc>,
+    data: serde_json::Value,
+) -> rustrak::models::Event {
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Clock drift").await;
+    let dir = TempDir::new().unwrap();
+    digest(&db.pool, dir.path(), project.id, received, data).await;
+    let issue = only_issue(&db.pool, project.id).await;
+    EventService::latest_for_issue(&db.pool, issue.id)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+#[actix_web::test]
+async fn event_clock_drift_uses_receipt_time_and_preserves_existing_errors() {
+    let received = chrono::DateTime::from_timestamp(1_700_000_000, 123_000_000).unwrap();
+    let sent = received + chrono::Duration::milliseconds(60_001);
+    let event = digest_at(
+        received,
+        json!({
+            "message": "fast clock", "timestamp": sent, "errors": [{"type": "invalid_data"}]
+        }),
+    )
+    .await;
+    assert_eq!(event.timestamp, received);
+    assert_eq!(event.data["timestamp"], json!(received));
+    assert_eq!(
+        event.data["errors"],
+        json!([
+            {"type": "invalid_data"},
+            {"type": "clock_drift", "name": "timestamp", "sdk_time": sent.to_rfc3339(),
+             "server_time": received.to_rfc3339()}
+        ])
+    );
+}
+
+#[actix_web::test]
+async fn event_clock_drift_allows_exactly_sixty_seconds() {
+    let received = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
+    let sent = received + chrono::Duration::seconds(60);
+    let event = digest_at(
+        received,
+        json!({"message": "within tolerance", "timestamp": sent.timestamp()}),
+    )
+    .await;
+    assert_eq!(event.timestamp, sent);
+    assert_eq!(event.data["timestamp"], sent.timestamp());
+    assert!(event.data.get("errors").is_none());
+}
+
+#[actix_web::test]
+async fn event_clock_drift_creates_errors_for_a_future_epoch_timestamp() {
+    let received = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
+    let event = digest_at(
+        received,
+        json!({"message": "fast clock", "timestamp": 1_700_086_400}),
+    )
+    .await;
+    assert_eq!(event.timestamp, received);
+    assert_eq!(event.data["errors"][0]["type"], "clock_drift");
 }
 
 #[actix_web::test]

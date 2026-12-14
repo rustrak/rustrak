@@ -328,8 +328,6 @@ pub struct Arrival {
 
 /// Relay's `MINIMUM_CLOCK_DRIFT`: a device clock off by less is trusted.
 const MIN_CLOCK_DRIFT: chrono::Duration = chrono::Duration::minutes(55);
-/// Relay's `max_secs_in_future`: a timestamp further ahead is read as drift.
-const MAX_IN_FUTURE: chrono::Duration = chrono::Duration::seconds(60);
 /// Relay rejects a timestamp older than the retention. Rustrak's retention
 /// counts from arrival, so this is the longest window anything reads
 /// metrics over: older than that, nothing could ever show it.
@@ -457,7 +455,7 @@ fn homogeneous(items: &[serde_json::Value]) -> bool {
 /// anything reads.
 fn corrected(timestamp: DateTime<Utc>, arrival: &Arrival) -> Option<DateTime<Utc>> {
     let received = arrival.received_at;
-    let sent = if timestamp > received + MAX_IN_FUTURE {
+    let sent = if timestamp > received + crate::protocol::MAX_IN_FUTURE {
         Some(timestamp)
     } else {
         arrival.sent_at

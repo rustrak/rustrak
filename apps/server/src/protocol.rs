@@ -74,6 +74,9 @@ pub(crate) fn relay_level(raw: &serde_json::Value) -> Option<&'static str> {
     })
 }
 
+/// Relay's `max_secs_in_future`: a timestamp further ahead is read as drift.
+pub(crate) const MAX_IN_FUTURE: chrono::Duration = chrono::Duration::seconds(60);
+
 /// A payload timestamp, as epoch seconds or RFC 3339.
 pub(crate) fn extract_timestamp(data: &serde_json::Value, key: &str) -> Option<DateTime<Utc>> {
     timestamp_from_value(data.get(key)?)

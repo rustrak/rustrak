@@ -824,13 +824,13 @@ fn environments<'a>(
 }
 
 /// When `e` dates a release it creates: its timestamp, as Relay's
-/// `normalize_timestamps` leaves it, so a clock a minute or more ahead
+/// `normalize_timestamps` leaves it, so a clock more than a minute ahead
 /// counts as the time the event arrived.
 // ponytail: only the future bound; Relay also pulls in timestamps older than
 // the retention, which a release dated in the past can only order earlier.
 fn release_date(e: &PreparedEvent) -> DateTime<Utc> {
     let received = e.metadata.ingested_at;
-    if e.row.timestamp > received + chrono::Duration::seconds(60) {
+    if e.row.timestamp > received + crate::protocol::MAX_IN_FUTURE {
         received
     } else {
         e.row.timestamp

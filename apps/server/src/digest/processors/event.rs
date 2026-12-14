@@ -12,7 +12,7 @@ use crate::ingest::storage::{
     PendingRead, delete_event, delete_paths, pending_event_path, read_pending,
 };
 use crate::models::{AlertType, Issue, Product};
-use crate::protocol::{clamp, is_stale, relay_level};
+use crate::protocol::{MAX_IN_FUTURE, clamp, extract_timestamp, is_stale, relay_level};
 use crate::services::alert::AlertRuleCache;
 use crate::services::event::EventRow;
 use crate::services::sourcemap::SourceMapProvider;
@@ -977,6 +977,9 @@ impl ErrorProcessor {
         }
         // An N+1 found in a transaction, spooled by the performance stage.
         let occurrence = performance::Occurrence::from_event(&event_data);
+        if feedback.is_none() && occurrence.is_none() {
+            correct_clock_drift(&mut event_data, metadata.ingested_at);
+        }
         // A feedback occurrence defaults to `info`, and the event, its issue
         // and its alert rules all read that level from here.
         if feedback.is_some() && event_data.get("level").and_then(relay_level).is_none() {
@@ -2192,6 +2195,32 @@ pub(crate) fn alert_type_for_lifecycle(
         Some(AlertType::Regression)
     } else {
         None
+    }
+}
+
+/// Correct the payload before `EventRow` reads it so the stored JSON and the
+/// indexed timestamp agree, even when the spool is digested much later.
+fn correct_clock_drift(event: &mut serde_json::Value, received: chrono::DateTime<chrono::Utc>) {
+    use serde_json::json;
+
+    let Some(sent) = extract_timestamp(event, "timestamp") else {
+        return;
+    };
+    if sent <= received + MAX_IN_FUTURE {
+        return;
+    }
+
+    event["timestamp"] = json!(received);
+    let error = json!({
+        "type": "clock_drift",
+        "name": "timestamp",
+        "sdk_time": sent.to_rfc3339(),
+        "server_time": received.to_rfc3339(),
+    });
+    if let Some(errors) = event["errors"].as_array_mut() {
+        errors.push(error);
+    } else {
+        event["errors"] = json!([error]);
     }
 }
 
