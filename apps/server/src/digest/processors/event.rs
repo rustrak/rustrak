@@ -11,8 +11,11 @@ use crate::ingest::EventMetadata;
 use crate::ingest::storage::{
     PendingRead, delete_event, delete_paths, pending_event_path, read_pending,
 };
-use crate::models::{AlertType, Issue, Product};
-use crate::protocol::{clamp, is_stale, relay_level};
+use crate::models::{AlertType, Issue, Product, RetentionSettings};
+use crate::protocol::{
+    MAX_IN_FUTURE, MIN_CLOCK_DRIFT, clamp, extract_timestamp, is_stale, relay_level,
+    timestamp_from_value,
+};
 use crate::services::alert::AlertRuleCache;
 use crate::services::event::EventRow;
 use crate::services::sourcemap::SourceMapProvider;
@@ -170,6 +173,8 @@ pub struct ErrorProcessor {
     smtp: SmtpSettings,
     /// Which projects have alert rules, so most digests skip that query.
     alert_rules: Arc<AlertRuleCache>,
+    /// One settings snapshot for all projects, shared by the preparation workers.
+    retention: tokio::sync::Mutex<Option<(std::time::Instant, RetentionSettings)>>,
     /// Where an issue's lifecycle is published for plugins.
     pub(crate) plugin_events: crate::plugins::events::PluginEvents,
     /// SQLite has one writer at a time. Digests queue for it here, in process,
@@ -262,6 +267,7 @@ impl ErrorProcessor {
             dashboard_url: config.dashboard_url(),
             smtp: config.smtp.clone(),
             alert_rules: Arc::default(),
+            retention: Default::default(),
             plugin_events: Default::default(),
             #[cfg(feature = "sqlite")]
             write_slot,
@@ -907,6 +913,35 @@ impl ErrorProcessor {
         result
     }
 
+    /// Relay's `max_secs_in_past` is the project's event retention. The live
+    /// stream prepares events before forming batches, so share the settings
+    /// for one second and let only one worker refresh them on expiry.
+    async fn events_retention(
+        &self,
+        pool: &DbPool,
+        project_id: i32,
+    ) -> AppResult<Option<chrono::Duration>> {
+        use crate::scheduler::{engine::Scheduler, jobs::StorageCleanupJob};
+        use std::time::{Duration, Instant};
+
+        let mut cache = self.retention.lock().await;
+        let settings = match cache.as_ref() {
+            Some((loaded, settings)) if loaded.elapsed() < Duration::from_secs(1) => settings,
+            _ => {
+                let settings = match Scheduler::job(pool, StorageCleanupJob::KEY).await {
+                    Ok(state) => StorageCleanupJob::settings(&state.settings),
+                    Err(AppError::NotFound(_)) => RetentionSettings::default(),
+                    Err(e) => return Err(e),
+                };
+                &cache.insert((Instant::now(), settings)).1
+            }
+        };
+        Ok(settings
+            .windows_for(project_id)
+            .events_days
+            .map(chrono::Duration::days))
+    }
+
     /// Everything a digest does before its write: the project row, the
     /// event read and decoded, its frames processed, its grouping keys and
     /// the `events` row it will become. The parsed tree is dropped here.
@@ -977,6 +1012,13 @@ impl ErrorProcessor {
         }
         // An N+1 found in a transaction, spooled by the performance stage.
         let occurrence = performance::Occurrence::from_event(&event_data);
+        let max_in_past = check!(self.events_retention(pool, project_id).await);
+        normalize_timestamps(
+            &mut event_data,
+            metadata.ingested_at,
+            metadata.sent_at,
+            max_in_past,
+        );
         // A feedback occurrence defaults to `info`, and the event, its issue
         // and its alert rules all read that level from here.
         if feedback.is_some() && event_data.get("level").and_then(relay_level).is_none() {
@@ -2192,6 +2234,92 @@ pub(crate) fn alert_type_for_lifecycle(
         Some(AlertType::Regression)
     } else {
         None
+    }
+}
+
+/// Relay's timestamp normalization, before `EventRow` reads the payload so the
+/// stored JSON and the indexed timestamp agree. First the envelope's `sent_at`:
+/// a device clock 55 minutes or more off moves every timestamp by the drift
+/// (`clock_drift`). Then `normalize_timestamps` (validation.rs): an event more
+/// than 60 s ahead or older than `max_in_past` moves them all onto the
+/// received time (`future_timestamp`, `past_timestamp`). Last, `received` is
+/// stamped, and an event without a timestamp takes it.
+fn normalize_timestamps(
+    event: &mut serde_json::Value,
+    received: chrono::DateTime<chrono::Utc>,
+    sent_at: Option<chrono::DateTime<chrono::Utc>>,
+    max_in_past: Option<chrono::Duration>,
+) {
+    // Indexing anything but an object to write a key panics.
+    if !event.is_object() {
+        return;
+    }
+    if let Some(sent) = sent_at
+        && (received - sent).abs() >= MIN_CLOCK_DRIFT
+    {
+        shift_timestamps(event, "clock_drift", sent, received);
+    }
+    match extract_timestamp(event, "timestamp") {
+        Some(at) if at > received + MAX_IN_FUTURE => {
+            shift_timestamps(event, "future_timestamp", at, received);
+        }
+        Some(at) if max_in_past.is_some_and(|max| at < received - max) => {
+            shift_timestamps(event, "past_timestamp", at, received);
+        }
+        Some(_) => {}
+        None => event["timestamp"] = relay_epoch(received),
+    }
+    event["received"] = relay_epoch(received);
+}
+
+/// A timestamp as Relay's `datetime_to_timestamp` writes it: epoch seconds,
+/// to the microsecond.
+fn relay_epoch(t: chrono::DateTime<chrono::Utc>) -> serde_json::Value {
+    let micros = (f64::from(t.timestamp_subsec_nanos()) / 1_000.0).round();
+    serde_json::json!(t.timestamp() as f64 + micros / 1_000_000.0)
+}
+
+/// Relay's `ClockDriftProcessor`: adds `received - sent` to every timestamp an
+/// error event carries, and lists the correction in `errors` as
+/// `EmitEventErrors` does.
+fn shift_timestamps(
+    event: &mut serde_json::Value,
+    kind: &str,
+    sent: chrono::DateTime<chrono::Utc>,
+    received: chrono::DateTime<chrono::Utc>,
+) {
+    use serde_json::{Value, json};
+
+    let drift = received - sent;
+    let shift = |v: &mut Value| {
+        if let Some(t) = timestamp_from_value(v) {
+            *v = relay_epoch(t + drift);
+        }
+    };
+    for key in ["timestamp", "start_timestamp"] {
+        if let Some(v) = event.get_mut(key) {
+            shift(v);
+        }
+    }
+    let crumbs = match event.get_mut("breadcrumbs") {
+        Some(Value::Object(o)) => o.get_mut("values"),
+        other => other,
+    };
+    if let Some(Value::Array(crumbs)) = crumbs {
+        for v in crumbs.iter_mut().filter_map(|c| c.get_mut("timestamp")) {
+            shift(v);
+        }
+    }
+
+    let error = json!({
+        "type": kind,
+        "name": "timestamp",
+        "sdk_time": sent.to_rfc3339(),
+        "server_time": received.to_rfc3339(),
+    });
+    match event.get_mut("errors") {
+        Some(Value::Array(errors)) => errors.push(error),
+        _ => event["errors"] = json!([error]),
     }
 }
 

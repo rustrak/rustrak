@@ -79,6 +79,7 @@ impl Spool {
             project_id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
         event["event_id"] = metadata.event_id.clone().into();
         store_event_with_metadata(
@@ -111,6 +112,7 @@ impl Spool {
             project_id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
         rustrak::ingest::pipeline::enqueue_digest(
             &self.processors,
@@ -270,6 +272,7 @@ async fn a_spool_read_error_never_dead_letters() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
 
     for _ in 0..PASSES {
@@ -510,6 +513,7 @@ async fn the_digest_pipeline_outlives_the_runtime_that_started_it() {
         project_id: project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     let payload = serde_json::json!({"event_id": metadata.event_id, "message": "outlives"});
     let file = spool.file(project.id, event_id);

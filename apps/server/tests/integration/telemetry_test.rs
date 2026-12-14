@@ -790,6 +790,7 @@ mod digest {
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
         (processors, metadata)
     }

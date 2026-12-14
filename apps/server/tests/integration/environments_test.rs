@@ -73,6 +73,7 @@ async fn ingest_release(
             project_id,
             ingested_at: at,
             remote_addr: None,
+            sent_at: None,
         },
         dir.path(),
         &limits,

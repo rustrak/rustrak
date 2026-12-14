@@ -182,4 +182,8 @@ pub struct EventMetadata {
     pub project_id: i32,
     pub ingested_at: DateTime<Utc>,
     pub remote_addr: Option<String>,
+    /// The envelope's `sent_at` header, by the device's own clock. Absent in
+    /// events spooled before it was recorded.
+    #[serde(default)]
+    pub sent_at: Option<DateTime<Utc>>,
 }

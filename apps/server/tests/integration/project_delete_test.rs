@@ -71,6 +71,7 @@ async fn fill(pool: &DbPool, project_id: i32) {
             project_id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         },
         dir.path(),
         &crate::common::rate_limit(),

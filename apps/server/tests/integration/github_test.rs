@@ -2285,6 +2285,7 @@ async fn digest_id(db: &TestDb, project_id: i32, environment: &str, event_id: &s
             project_id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         },
         ingest.path(),
         &test_config().rate_limit,

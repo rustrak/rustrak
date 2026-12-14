@@ -119,6 +119,7 @@ async fn digest(s: &Setup, event: &Value) -> rustrak::error::AppResult<()> {
         project_id: s.project.id,
         ingested_at: Utc::now(),
         remote_addr: None,
+        sent_at: None,
     };
     process_error_event(
         &s.db.pool,
@@ -322,6 +323,27 @@ async fn legacy_user_report_becomes_a_feedback_issue() {
     assert_eq!(reports.len(), 1);
     assert_eq!(reports[0].name, "Josh");
     assert_eq!(reports[0].email, "josh@example.com");
+}
+
+#[actix_web::test]
+async fn legacy_user_report_keeps_server_time_when_the_device_is_ahead() {
+    let s = setup().await;
+    let app = crate::common::app_with_config(&s.db.pool, config(s.ingest.path())).await;
+    let before = Utc::now();
+    let header = json!({"event_id": new_id(), "sent_at": before + chrono::Duration::hours(2)});
+    let body =
+        format!("{header}\n{{\"type\":\"user_report\"}}\n{{\"comments\":\"Fresh feedback\"}}");
+    let resp = test::call_service(&app, post_envelope(&s, body.into_bytes())).await;
+    assert_eq!(resp.status(), 200);
+
+    let rows = wait_for_issues(&s.db.pool, s.project.id, 1).await;
+    let event = rustrak::services::EventService::latest_for_issue(&s.db.pool, rows[0].id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(event.event_type, "feedback");
+    assert!(event.timestamp.timestamp_millis() >= before.timestamp_millis());
+    assert!(event.data.get("errors").is_none());
 }
 
 #[actix_web::test]

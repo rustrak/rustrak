@@ -1325,6 +1325,7 @@ pub async fn submit_user_feedback(
             project_id: project.id,
             ingested_at: Utc::now(),
             remote_addr: None,
+            sent_at: None,
         },
         shim.payload.into(),
     )

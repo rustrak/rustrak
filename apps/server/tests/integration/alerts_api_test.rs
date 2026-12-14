@@ -1669,6 +1669,7 @@ mod rule_cache {
             project_id: s.project_id,
             ingested_at: chrono::Utc::now(),
             remote_addr: None,
+            sent_at: None,
         };
         let digested = s
             .state
