@@ -11,7 +11,7 @@ use crate::ingest::EventMetadata;
 use crate::ingest::storage::{
     PendingRead, delete_event, delete_paths, pending_event_path, read_pending,
 };
-use crate::models::{AlertType, Issue, Product};
+use crate::models::{AlertType, Issue, Product, RetentionSettings};
 use crate::protocol::{
     MAX_IN_FUTURE, MIN_CLOCK_DRIFT, clamp, extract_timestamp, is_stale, relay_level,
     timestamp_from_value,
@@ -173,6 +173,8 @@ pub struct ErrorProcessor {
     smtp: SmtpSettings,
     /// Which projects have alert rules, so most digests skip that query.
     alert_rules: Arc<AlertRuleCache>,
+    /// One settings snapshot for all projects, shared by the preparation workers.
+    retention: tokio::sync::Mutex<Option<(std::time::Instant, RetentionSettings)>>,
     /// Where an issue's lifecycle is published for plugins.
     pub(crate) plugin_events: crate::plugins::events::PluginEvents,
     /// SQLite has one writer at a time. Digests queue for it here, in process,
@@ -265,6 +267,7 @@ impl ErrorProcessor {
             dashboard_url: config.dashboard_url(),
             smtp: config.smtp.clone(),
             alert_rules: Arc::default(),
+            retention: Default::default(),
             plugin_events: Default::default(),
             #[cfg(feature = "sqlite")]
             write_slot,
@@ -910,6 +913,35 @@ impl ErrorProcessor {
         result
     }
 
+    /// Relay's `max_secs_in_past` is the project's event retention. The live
+    /// stream prepares events before forming batches, so share the settings
+    /// for one second and let only one worker refresh them on expiry.
+    async fn events_retention(
+        &self,
+        pool: &DbPool,
+        project_id: i32,
+    ) -> AppResult<Option<chrono::Duration>> {
+        use crate::scheduler::{engine::Scheduler, jobs::StorageCleanupJob};
+        use std::time::{Duration, Instant};
+
+        let mut cache = self.retention.lock().await;
+        let settings = match cache.as_ref() {
+            Some((loaded, settings)) if loaded.elapsed() < Duration::from_secs(1) => settings,
+            _ => {
+                let settings = match Scheduler::job(pool, StorageCleanupJob::KEY).await {
+                    Ok(state) => StorageCleanupJob::settings(&state.settings),
+                    Err(AppError::NotFound(_)) => RetentionSettings::default(),
+                    Err(e) => return Err(e),
+                };
+                &cache.insert((Instant::now(), settings)).1
+            }
+        };
+        Ok(settings
+            .windows_for(project_id)
+            .events_days
+            .map(chrono::Duration::days))
+    }
+
     /// Everything a digest does before its write: the project row, the
     /// event read and decoded, its frames processed, its grouping keys and
     /// the `events` row it will become. The parsed tree is dropped here.
@@ -980,7 +1012,7 @@ impl ErrorProcessor {
         }
         // An N+1 found in a transaction, spooled by the performance stage.
         let occurrence = performance::Occurrence::from_event(&event_data);
-        let max_in_past = check!(events_retention(pool, project_id).await);
+        let max_in_past = check!(self.events_retention(pool, project_id).await);
         normalize_timestamps(
             &mut event_data,
             metadata.ingested_at,
@@ -2203,21 +2235,6 @@ pub(crate) fn alert_type_for_lifecycle(
     } else {
         None
     }
-}
-
-/// How long the project keeps its events, Relay's `max_secs_in_past`: the
-/// project's event retention. `None` keeps them forever.
-async fn events_retention(pool: &DbPool, project_id: i32) -> AppResult<Option<chrono::Duration>> {
-    use crate::scheduler::{engine::Scheduler, jobs::StorageCleanupJob};
-    let stored = match Scheduler::job(pool, StorageCleanupJob::KEY).await {
-        Ok(state) => state.settings,
-        Err(AppError::NotFound(_)) => return Ok(None),
-        Err(e) => return Err(e),
-    };
-    let days = StorageCleanupJob::settings(&stored)
-        .windows_for(project_id)
-        .events_days;
-    Ok(days.map(chrono::Duration::days))
 }
 
 /// Relay's timestamp normalization, before `EventRow` reads the payload so the

@@ -3788,7 +3788,8 @@ pub(super) async fn spool_event(
     let raw = event_id.simple().to_string();
     let obj = event.as_object_mut().unwrap();
     obj.insert("event_id".into(), json!(&raw));
-    obj.insert("timestamp".into(), json!(at.timestamp() as f64));
+    obj.entry("timestamp")
+        .or_insert_with(|| json!(at.timestamp() as f64));
     rustrak::ingest::store_event_with_metadata(
         ingest_dir,
         &raw,
@@ -3835,6 +3836,47 @@ pub(super) async fn digest_in_order(
     }
     for result in rustrak::ingest::pipeline::digest_refs(&processors, pool, refs).await {
         result.expect("digest");
+    }
+}
+
+#[actix_web::test]
+async fn one_batch_uses_each_projects_retention_window() {
+    let db = TestDb::new().await;
+    let short = create_test_project(&db.pool, "Short retention").await;
+    let default = create_test_project(&db.pool, "Default retention").await;
+    rustrak::scheduler::engine::Scheduler::update_settings(
+        &db.pool,
+        rustrak::scheduler::jobs::StorageCleanupJob::KEY,
+        json!({"defaults": {"events_days": 30}, "overrides": [{"project_id": short.id, "events_days": 1}]}),
+    ).await.unwrap();
+
+    let dir = TempDir::new().unwrap();
+    let processors = std::sync::Arc::new(crate::common::processors(&db.pool, dir.path()));
+    let received = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
+    let sent = received - chrono::Duration::days(2);
+    let mut refs = Vec::new();
+    for project in [short.id, default.id] {
+        let id = Uuid::new_v4();
+        spool_event(
+            dir.path(),
+            project,
+            id,
+            received,
+            json!({"message": "delayed", "timestamp": sent}),
+        )
+        .await;
+        refs.push(spool_ref(&processors, project, id));
+    }
+    for result in rustrak::ingest::pipeline::digest_refs(&processors, &db.pool, refs).await {
+        result.unwrap();
+    }
+    for (project, expected) in [(short.id, received), (default.id, sent)] {
+        let issue = only_issue(&db.pool, project).await;
+        let event = EventService::latest_for_issue(&db.pool, issue.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.timestamp, expected);
     }
 }
 

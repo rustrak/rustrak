@@ -366,7 +366,8 @@ pub async fn process_envelope(
                         project_id: project.id,
                         ingested_at,
                         remote_addr: remote_addr.clone(),
-                        sent_at,
+                        // The shim stamps server time, not the device's clock.
+                        sent_at: None,
                     },
                     shim.payload.into(),
                 )
