@@ -1360,6 +1360,10 @@
         "name": "În escaladare",
         "description": "O problemă arhivată până la escaladare primește mai multe evenimente decât de obicei."
       },
+      "resolved": {
+        "name": "Rezolvată",
+        "description": "O problemă este rezolvată, de cineva sau pentru că un monitor și-a revenit."
+      },
       "metric_monitor": {
         "name": "Prag de metrică",
         "description": "O metrică depășește un prag într-o fereastră. Deschide un issue."
@@ -1372,7 +1376,8 @@
         "regression": "Când <strong>revine o problemă rezolvată</strong>",
         "new_feedback": "Când <strong>un utilizator trimite feedback</strong>",
         "new_event": "Când sosește <strong>orice eveniment</strong>",
-        "escalating": "Când <strong>o problemă arhivată escaladează</strong>"
+        "escalating": "Când <strong>o problemă arhivată escaladează</strong>",
+        "resolved": "Când <strong>o problemă este rezolvată</strong>"
       },
       "inEnvironments": " în <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> sau mai sus",
@@ -1535,6 +1540,7 @@
       "new_feedback": "Să aflu de feedback-ul utilizatorilor",
       "new_event": "Află despre fiecare eveniment",
       "escalating": "Află despre problemele care escaladează",
+      "resolved": "Să aflu când se rezolvă problemele",
       "metric_monitor": "Când o metrică depășește un prag"
     },
     "table": {
@@ -3833,6 +3839,7 @@
   "uptime": {
     "title": "Disponibilitate",
     "newMonitor": "Monitor nou",
+    "newAlert": "Alertă nouă",
     "count": "{count, plural, =1 {# monitor} other {# monitoare}}",
     "downCount": "{count, plural, =1 {# căzut} other {# căzute}}",
     "never": "Niciodată",

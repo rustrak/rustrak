@@ -1360,6 +1360,10 @@
         "name": "Escalando",
         "description": "Un issue que archivaste hasta que escale recibe más eventos de lo normal."
       },
+      "resolved": {
+        "name": "Resuelto",
+        "description": "Se resuelve un problema, a mano o porque un monitor se recupera."
+      },
       "metric_monitor": {
         "name": "Umbral de métrica",
         "description": "Una métrica cruza un umbral en una ventana. Abre un issue."
@@ -1372,7 +1376,8 @@
         "regression": "Cuando <strong>vuelve un problema resuelto</strong>",
         "new_feedback": "Cuando <strong>un usuario envía feedback</strong>",
         "new_event": "Cuando llega <strong>cualquier evento</strong>",
-        "escalating": "Cuando <strong>un issue archivado escala</strong>"
+        "escalating": "Cuando <strong>un issue archivado escala</strong>",
+        "resolved": "Cuando <strong>se resuelve un problema</strong>"
       },
       "inEnvironments": " en <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> o superior",
@@ -1535,6 +1540,7 @@
       "new_feedback": "Enterarme del feedback de usuarios",
       "new_event": "Enterarte de cada evento",
       "escalating": "Entérate de los issues que escalan",
+      "resolved": "Enterarme cuando se resuelven problemas",
       "metric_monitor": "Cuando una métrica cruza un umbral"
     },
     "table": {
@@ -3833,6 +3839,7 @@
   "uptime": {
     "title": "Uptime",
     "newMonitor": "Nuevo monitor",
+    "newAlert": "Nueva alerta",
     "count": "{count, plural, =1 {# monitor} other {# monitores}}",
     "downCount": "{count, plural, =1 {# caído} other {# caídos}}",
     "never": "Nunca",

@@ -3,6 +3,7 @@ import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
 import { useFormatter } from 'use-intl';
+import { newAlertHref } from '@/features/alert/model/rule-summary';
 import { uptimeQueries } from '@/features/uptime/api/queries';
 import { UptimeActions } from '@/features/uptime/ui/components/uptime-actions';
 import {
@@ -94,7 +95,15 @@ function UptimeMonitorPage() {
             ) : null}
           </p>
         </div>
-        <UptimeActions projectId={params.id} monitor={monitor} />
+        <UptimeActions
+          projectId={params.id}
+          monitor={monitor}
+          newAlertHref={newAlertHref(
+            params.id,
+            'new_issue',
+            'uptime_domain_failure',
+          )}
+        />
       </DetailHeader>
 
       <DetailBody>

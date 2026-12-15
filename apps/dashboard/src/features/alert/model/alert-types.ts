@@ -9,4 +9,5 @@ export const alertTypes: { type: AlertType }[] = [
   { type: 'new_feedback' },
   { type: 'new_event' },
   { type: 'escalating' },
+  { type: 'resolved' },
 ];

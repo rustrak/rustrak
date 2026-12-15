@@ -21,6 +21,21 @@ describe('conditionsFromForm', () => {
     ).toEqual({});
   });
 
+  it('saves no level for a resolved rule, which would never fire with one', () => {
+    expect(
+      conditionsFromForm({
+        alert_type: 'resolved',
+        min_level: 'error',
+        environments: '',
+        min_events: 1,
+        issue_type: 'uptime_domain_failure',
+        issue_type_include: true,
+      }),
+    ).toEqual({
+      issue_type: { include: true, value: 'uptime_domain_failure' },
+    });
+  });
+
   it('keeps every filter but the event count for a new-event rule', () => {
     // Every event fires it, so "once it reaches N events" means nothing.
     expect(

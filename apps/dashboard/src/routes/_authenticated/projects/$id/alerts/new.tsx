@@ -17,6 +17,7 @@ import { MetricMonitorEditor } from '@/features/metric/ui/components/metric-moni
 import { projectQueries } from '@/features/project/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { issueTypes } from '@/shared/lib/rule-conditions';
 import { searchOneOf, searchString } from '@/shared/lib/search-params';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';
@@ -35,7 +36,8 @@ const AGGREGATE_CHOICES = [
 ] as MetricAggregate[];
 
 /**
- * A new alert; `?type=` picks the trigger it starts on. `metric_monitor`
+ * A new alert; `?type=` picks the trigger it starts on and `?issueType=` the
+ * issues it is about, as the uptime pages open it. `metric_monitor`
  * is a metric monitor, which the metrics page opens with its query in
  * `metric`, `agg`, `q` and `environment`.
  */
@@ -43,6 +45,7 @@ export const Route = createFileRoute('/_authenticated/projects/$id/alerts/new')(
   {
     validateSearch: (search: Record<string, unknown>) => ({
       type: searchOneOf(search.type, TYPES),
+      issueType: searchOneOf(search.issueType, issueTypes),
       metric: searchString(search.metric),
       agg: searchOneOf(search.agg, AGGREGATE_CHOICES),
       q: searchString(search.q),
@@ -142,7 +145,7 @@ function NewMetricMonitor({ projectId }: { projectId: number }) {
 /** Separate so its reads are only made by who may create an alert. */
 function NewAlert({ projectId }: { projectId: number }) {
   const t = useTranslations('alerts');
-  const { type } = Route.useSearch();
+  const { type, issueType } = Route.useSearch();
   const router = useRouter();
   const { data: integrations } = useSuspenseQuery(alertQueries.integrations());
   const permissions = usePermissions();
@@ -170,6 +173,7 @@ function NewAlert({ projectId }: { projectId: number }) {
         projectId={projectId}
         rule={null}
         initialType={(type ?? 'new_issue') as AlertType}
+        initialIssueType={issueType}
         metricMonitorHref={
           canCreateMonitors ? newMonitorHref(projectId) : undefined
         }

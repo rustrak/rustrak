@@ -1360,6 +1360,10 @@
         "name": "Escalating",
         "description": "An issue you archived until escalating gets more events than usual."
       },
+      "resolved": {
+        "name": "Resolved",
+        "description": "An issue is resolved, by someone or because a monitor recovered."
+      },
       "metric_monitor": {
         "name": "Metric threshold",
         "description": "A metric crosses a threshold over a window. Opens an issue."
@@ -1372,7 +1376,8 @@
         "regression": "When <strong>a resolved issue comes back</strong>",
         "new_feedback": "When <strong>a user sends feedback</strong>",
         "new_event": "When <strong>any event</strong> arrives",
-        "escalating": "When <strong>an archived issue escalates</strong>"
+        "escalating": "When <strong>an archived issue escalates</strong>",
+        "resolved": "When <strong>an issue is resolved</strong>"
       },
       "inEnvironments": " in <strong>{envs}</strong>",
       "atLevel": ", of level <strong>{level}</strong> or higher",
@@ -1535,6 +1540,7 @@
       "new_feedback": "Hear about user feedback",
       "new_event": "Hear about every event",
       "escalating": "Hear about escalating issues",
+      "resolved": "Hear when issues are resolved",
       "metric_monitor": "When a metric crosses a threshold"
     },
     "table": {
@@ -3833,6 +3839,7 @@
   "uptime": {
     "title": "Uptime",
     "newMonitor": "New monitor",
+    "newAlert": "New alert",
     "count": "{count, plural, =1 {# monitor} other {# monitors}}",
     "downCount": "{count, plural, =1 {# down} other {# down}}",
     "never": "Never",

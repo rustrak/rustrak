@@ -220,6 +220,7 @@ export function AlertStarters({
     'new_feedback',
     'new_event',
     'escalating',
+    'resolved',
   ];
   return (
     <div className="flex flex-col gap-4">

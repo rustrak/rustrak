@@ -1360,6 +1360,10 @@
         "name": "에스컬레이션",
         "description": "에스컬레이션될 때까지 보관한 이슈에 평소보다 많은 이벤트가 들어옵니다."
       },
+      "resolved": {
+        "name": "해결됨",
+        "description": "누군가 해결했거나 모니터가 복구되어 이슈가 해결되었을 때."
+      },
       "metric_monitor": {
         "name": "메트릭 기준값",
         "description": "메트릭이 일정 기간 동안 기준값을 넘습니다. 이슈를 엽니다."
@@ -1372,7 +1376,8 @@
         "regression": "<strong>해결한 이슈가 다시 발생</strong>하면 ",
         "new_feedback": "<strong>사용자가 피드백을 보내면</strong> ",
         "new_event": "<strong>이벤트</strong>가 도착하면",
-        "escalating": "<strong>보관한 이슈가 에스컬레이션</strong>될 때"
+        "escalating": "<strong>보관한 이슈가 에스컬레이션</strong>될 때",
+        "resolved": "<strong>이슈가 해결</strong>되면 "
       },
       "inEnvironments": "<strong>{envs}</strong> 환경에서 ",
       "atLevel": "<strong>{level}</strong> 이상의 ",
@@ -1535,6 +1540,7 @@
       "new_feedback": "사용자 피드백 알림 받기",
       "new_event": "모든 이벤트 알림 받기",
       "escalating": "에스컬레이션된 이슈 알림 받기",
+      "resolved": "해결 알림 받기",
       "metric_monitor": "메트릭이 기준값을 넘을 때"
     },
     "table": {
@@ -3833,6 +3839,7 @@
   "uptime": {
     "title": "업타임",
     "newMonitor": "새 모니터",
+    "newAlert": "새 알림",
     "count": "모니터 {count, number}개",
     "downCount": "{count, number}개 다운",
     "never": "없음",

@@ -133,6 +133,14 @@ An `operator` is `{"cmp": ...}` with `equals`, `not_equal`, `less_than`, `greate
 
 After **Down after** failed checks in a row, the monitor shows **Down** and one issue opens, titled `Downtime detected for <url>`. It goes through the same pipeline as any error, so alerts fire for it. As in Sentry, an outage sends that one event: further failed checks add nothing, and the project's automatic resolution by age never closes an uptime issue while it waits. After **Up after** successful checks, the issue resolves itself and the monitor shows **Up** again. The next outage of the same monitor reopens that issue as a regression.
 
+To hear about all of it, click **New alert** on the monitor's page. It opens an alert already set to uptime outages. Each alert has one trigger, so create three:
+
+| Trigger | Tells you |
+|---|---|
+| **New issue** | The monitor went down for the first time |
+| **Regression** | It went down again |
+| **Resolved** | It is back up |
+
 The monitor's page lists every check, newest first, with its status code, duration and reason.
 
 <InteractiveDemo src="/demos/uptime.openshowcase" />

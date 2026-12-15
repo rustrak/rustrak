@@ -1360,6 +1360,10 @@
         "name": "エスカレート",
         "description": "エスカレートするまでアーカイブしたイシューに、通常より多くのイベントが届きます。"
       },
+      "resolved": {
+        "name": "解決",
+        "description": "誰かが解決したか、モニターが復旧して、イシューが解決されます。"
+      },
       "metric_monitor": {
         "name": "メトリクスしきい値",
         "description": "メトリクスがウィンドウ内でしきい値を超えると issue を開きます。"
@@ -1372,7 +1376,8 @@
         "regression": "<strong>解決済みのイシューが再発</strong>したとき",
         "new_feedback": "<strong>ユーザーがフィードバックを送信</strong>したとき",
         "new_event": "<strong>イベント</strong>が届いたとき",
-        "escalating": "<strong>アーカイブしたイシューがエスカレート</strong>したとき"
+        "escalating": "<strong>アーカイブしたイシューがエスカレート</strong>したとき",
+        "resolved": "<strong>イシューが解決</strong>したとき"
       },
       "inEnvironments": "、<strong>{envs}</strong> 環境で",
       "atLevel": "、レベル <strong>{level}</strong> 以上で",
@@ -1535,6 +1540,7 @@
       "new_feedback": "ユーザーフィードバックの通知を受け取る",
       "new_event": "すべてのイベントを受け取る",
       "escalating": "エスカレートしたイシューを通知",
+      "resolved": "解決の通知を受け取る",
       "metric_monitor": "メトリクスがしきい値を超えたとき"
     },
     "table": {
@@ -3833,6 +3839,7 @@
   "uptime": {
     "title": "稼働監視",
     "newMonitor": "新しいモニター",
+    "newAlert": "新しいアラート",
     "count": "{count, plural, other {# 件のモニター}}",
     "downCount": "{count, plural, other {# 件ダウン}}",
     "never": "なし",

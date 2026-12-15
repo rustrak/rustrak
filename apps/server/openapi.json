@@ -22878,7 +22878,8 @@
           "regression",
           "new_feedback",
           "new_event",
-          "escalating"
+          "escalating",
+          "resolved"
         ]
       },
       "AssembleBody": {

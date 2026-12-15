@@ -71,6 +71,7 @@ mod rbac_service_test;
 mod release_resolution_test;
 mod release_summary_test;
 mod releases_api_test;
+mod resolved_alert_test;
 mod saved_views_api_test;
 mod scheduler_test;
 mod schedules_api_test;

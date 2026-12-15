@@ -20,6 +20,7 @@ export function alertRuleFormSchema(t: Translate) {
       'new_feedback',
       'new_event',
       'escalating',
+      'resolved',
     ]),
     selected_integration_ids: z.array(z.number()),
     routing_map: z

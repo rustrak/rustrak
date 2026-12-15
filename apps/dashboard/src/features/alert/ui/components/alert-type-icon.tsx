@@ -2,6 +2,7 @@ import {
   FeedbackIcon,
   IssuesIcon,
   NotificationIcon,
+  OkIcon,
   PayloadIcon,
   UnresolveIcon,
 } from '@rustrak/ui';
@@ -25,6 +26,8 @@ export function AlertTypeIcon({
     case 'regression':
     case 'escalating':
       return <UnresolveIcon className={className} />;
+    case 'resolved':
+      return <OkIcon className={className} />;
     case 'new_feedback':
       return <FeedbackIcon className={className} />;
     case 'new_event':

@@ -5,6 +5,7 @@ use crate::common::TestDb;
 use chrono::{DateTime, Duration, Utc};
 use rustrak::db::DbPool;
 use rustrak::digest::processors::Processors;
+use rustrak::models::AlertType;
 use rustrak::models::uptime::{CreateUptimeMonitor, UpdateUptimeMonitor, UptimeMonitorStatus};
 use rustrak::services::ProjectService;
 use rustrak::services::uptime::UptimeService;
@@ -244,6 +245,10 @@ async fn downtime_opens_one_issue_after_the_threshold_and_recovery_resolves_it()
 
 /// A new-issue rule with a webhook channel, filtered by `conditions`.
 async fn rule(s: &Setup, name: &str, conditions: serde_json::Value) {
+    rule_on(s, name, AlertType::NewIssue, conditions).await;
+}
+
+async fn rule_on(s: &Setup, name: &str, alert_type: AlertType, conditions: serde_json::Value) {
     use rustrak::models::alert::*;
     use rustrak::services::AlertService;
     let channel = AlertService::create_channel(
@@ -263,7 +268,7 @@ async fn rule(s: &Setup, name: &str, conditions: serde_json::Value) {
         s.project_id,
         CreateAlertRule {
             name: name.to_string(),
-            alert_type: AlertType::NewIssue,
+            alert_type,
             conditions,
             cooldown_minutes: 0,
             channels: vec![AlertRuleChannelInput {
@@ -306,6 +311,56 @@ async fn an_outage_fires_only_the_rules_its_issue_type_passes() {
     .await
     .unwrap();
     assert_eq!(fired, ["outages"]);
+}
+
+/// The names of the rules that fired, in order.
+async fn fired(s: &Setup) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT r.name FROM alert_history h JOIN alert_rules r ON r.id = h.alert_rule_id \
+         WHERE h.project_id = $1 ORDER BY h.id",
+    )
+    .bind(s.project_id)
+    .fetch_all(&s.db.pool)
+    .await
+    .unwrap()
+}
+
+async fn fire_resolved(s: &Setup) {
+    rustrak::services::AlertService::fire_resolved(
+        &s.db.pool,
+        "http://dashboard",
+        &Default::default(),
+    )
+    .await
+    .unwrap();
+}
+
+#[actix_web::test]
+async fn each_recovery_fires_the_resolved_rules_once() {
+    let s = setup().await;
+    let target = Target::start().await;
+    create(&s, config(&target.url)).await;
+    let outage = json!({ "issue_type": { "value": "uptime_domain_failure" } });
+    rule_on(&s, "up again", AlertType::Resolved, outage).await;
+
+    target.answer(500);
+    let at = run_minutes(&s, Utc::now(), 3).await;
+    fire_resolved(&s).await;
+    assert!(fired(&s).await.is_empty(), "still down");
+
+    target.answer(200);
+    let at = run_minutes(&s, at, 2).await;
+    fire_resolved(&s).await;
+    fire_resolved(&s).await;
+    assert_eq!(fired(&s).await, ["up again"]);
+
+    // The next outage of the same monitor ends in an alert of its own.
+    target.answer(500);
+    let at = run_minutes(&s, at, 3).await;
+    target.answer(200);
+    run_minutes(&s, at, 1).await;
+    fire_resolved(&s).await;
+    assert_eq!(fired(&s).await, ["up again", "up again"]);
 }
 
 #[actix_web::test]

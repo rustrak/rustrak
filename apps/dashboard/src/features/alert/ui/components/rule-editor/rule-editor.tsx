@@ -49,6 +49,8 @@ import {
   conditionsFromForm,
   environmentsOf,
   formFromConditions,
+  hasLevel,
+  type IssueType,
   issueTypes,
   levels,
 } from '@/shared/lib/rule-conditions';
@@ -72,6 +74,7 @@ export function RuleEditor({
   projectId,
   rule,
   initialType,
+  initialIssueType,
   metricMonitorHref,
   integrations,
   environments,
@@ -82,6 +85,8 @@ export function RuleEditor({
   rule: AlertRuleResponse | null;
   /** The trigger a new alert starts on. */
   initialType: AlertType;
+  /** The only issue type a new alert starts on, if any. */
+  initialIssueType?: IssueType;
   /** A new alert can be a metric monitor instead: where its form is. */
   metricMonitorHref?: string;
   integrations: AlertIntegration[];
@@ -108,6 +113,7 @@ export function RuleEditor({
       is_enabled: rule?.is_enabled ?? true,
       cooldown_minutes: rule?.cooldown_minutes ?? defaultCooldown(initialType),
       ...formFromConditions(rule?.conditions ?? {}),
+      ...(initialIssueType && { issue_type: initialIssueType }),
       environments: environmentsOf(rule?.conditions ?? {}),
     },
     schema,
@@ -295,11 +301,10 @@ export function RuleEditor({
               rule={{
                 type: values.alert_type,
                 environments: values.environments,
-                // Feedback has no level; one left in the form is not saved.
-                minLevel:
-                  values.alert_type === 'new_feedback'
-                    ? 'any'
-                    : values.min_level,
+                // One left in the form by another trigger is not saved.
+                minLevel: hasLevel(values.alert_type)
+                  ? values.min_level
+                  : 'any',
                 minEvents: values.min_events,
                 issueType: values.issue_type,
                 issueTypeInclude: values.issue_type_include,
@@ -514,9 +519,10 @@ type FilterKey = 'environment' | 'level' | 'issueType' | 'events';
 /** The filters a trigger can take, in the order they are offered. */
 function filtersFor(type: AlertType): FilterKey[] {
   if (type === 'new_feedback') return ['environment'];
-  if (type === 'regression' || type === 'new_event' || type === 'escalating')
-    return ['environment', 'level', 'issueType'];
-  return ['environment', 'level', 'issueType', 'events'];
+  if (type === 'resolved') return ['environment', 'issueType'];
+  if (type === 'new_issue')
+    return ['environment', 'level', 'issueType', 'events'];
+  return ['environment', 'level', 'issueType'];
 }
 
 /** The filters a saved rule already sets. */

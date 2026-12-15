@@ -19,13 +19,17 @@ import { Link } from '@/shared/ui/components/link';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useRouter } from '@/shared/ui/hooks/use-router';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
+import { NewUptimeAlert } from './new-uptime-alert';
 
 /** Pause or resume the checks, edit, and delete behind the menu. */
 export function UptimeActions({
   projectId,
   monitor,
+  newAlertHref,
 }: {
   projectId: number;
+  /** A new alert about outages: the alerts' form, so the route's to say. */
+  newAlertHref: string;
   monitor: UptimeMonitorResponse;
 }) {
   const t = useTranslations('uptime');
@@ -68,6 +72,7 @@ export function UptimeActions({
 
   return (
     <div className="flex items-center gap-2">
+      <NewUptimeAlert projectId={projectId} href={newAlertHref} />
       {canUpdate ? (
         <>
           <Button

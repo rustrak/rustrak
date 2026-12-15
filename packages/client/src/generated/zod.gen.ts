@@ -173,7 +173,8 @@ export const zAlertType = z.enum([
     'regression',
     'new_feedback',
     'new_event',
-    'escalating'
+    'escalating',
+    'resolved'
 ]);
 
 /**

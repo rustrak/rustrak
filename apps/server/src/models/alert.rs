@@ -136,6 +136,9 @@ pub enum AlertType {
     /// An issue archived until escalating escalated: Sentry's "An issue
     /// escalates".
     Escalating,
+    /// An issue was resolved, by hand or by Rustrak: Sentry's "An issue is
+    /// resolved".
+    Resolved,
 }
 
 impl std::fmt::Display for AlertType {
@@ -146,6 +149,7 @@ impl std::fmt::Display for AlertType {
             AlertType::NewFeedback => write!(f, "new_feedback"),
             AlertType::NewEvent => write!(f, "new_event"),
             AlertType::Escalating => write!(f, "escalating"),
+            AlertType::Resolved => write!(f, "resolved"),
         }
     }
 }
@@ -549,10 +553,11 @@ impl RuleConditions {
     ) -> bool {
         let rank = |l: &str| LEVELS.iter().position(|x| *x == l);
         // An event without a level is an error, as Sentry stores it.
-        let level_ok = self
-            .min_level
-            .as_deref()
-            .is_none_or(|min| rank(level.unwrap_or("error")) >= rank(min));
+        // A resolution is not an event and has no level to compare, so the
+        // filter never passes one, as in Sentry's `LevelConditionHandler`.
+        let level_ok = self.min_level.as_deref().is_none_or(|min| {
+            alert_type != AlertType::Resolved && rank(level.unwrap_or("error")) >= rank(min)
+        });
         let environment_ok = self.environments.is_empty()
             || environment.is_some_and(|e| self.environments.iter().any(|x| x == e));
         let count_ok =
@@ -744,6 +749,15 @@ mod tests {
         assert!(c.matches(AlertType::NewIssue, "error", Some("error"), None, 1));
         assert!(c.matches(AlertType::NewIssue, "error", None, None, 1));
         assert!(!c.matches(AlertType::NewIssue, "error", Some("warning"), None, 1));
+    }
+
+    /// Sentry's `LevelConditionHandler` reads the level of an event, and a
+    /// resolution is not one: the filter never passes.
+    #[test]
+    fn min_level_never_passes_a_resolution() {
+        let c = conditions(json!({ "min_level": "debug" }));
+        assert!(!c.matches(AlertType::Resolved, "error", Some("fatal"), None, 1));
+        assert!(conditions(json!({})).matches(AlertType::Resolved, "error", None, None, 1));
     }
 
     #[test]

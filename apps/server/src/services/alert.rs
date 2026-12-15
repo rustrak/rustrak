@@ -17,6 +17,7 @@ use crate::models::{
     AlertRuleChannelInput, AlertRuleResponse, AlertType, CreateAlertIntegration, CreateAlertRule,
     EventInfo, Issue, IssueInfo, Project, ProjectInfo, UpdateAlertIntegration, UpdateAlertRule,
 };
+use crate::services::ProjectService;
 use crate::services::notification::create_dispatcher;
 
 fn event_alert_id(project_id: i32, event_id: Uuid, alert_type: &AlertType) -> String {
@@ -584,7 +585,34 @@ impl AlertService {
         dashboard_url: &str,
         smtp: &SmtpSettings,
     ) -> AppResult<()> {
-        let alert_id = event_alert_id(project.id, event_id, &alert_type);
+        Self::fire_rules(
+            pool,
+            project,
+            issue,
+            alert_type,
+            &event_alert_id(project.id, event_id, &alert_type),
+            Some(event_id),
+            facts,
+            dashboard_url,
+            smtp,
+        )
+        .await
+    }
+
+    /// Fires every enabled rule of `alert_type`. `alert_id` names what
+    /// triggered them: run again with the same one, a rule fires once.
+    #[allow(clippy::too_many_arguments)]
+    async fn fire_rules(
+        pool: &DbPool,
+        project: &Project,
+        issue: &Issue,
+        alert_type: AlertType,
+        alert_id: &str,
+        event_id: Option<Uuid>,
+        facts: EventFacts<'_>,
+        dashboard_url: &str,
+        smtp: &SmtpSettings,
+    ) -> AppResult<()> {
         // Every enabled rule for this trigger. Rules are independent: each
         // has its own filters, cooldown and channels, and fires on its own.
         let rules: Vec<AlertRule> = sqlx::query_as(
@@ -620,7 +648,7 @@ impl AlertService {
                 alert_type,
                 rule,
                 dashboard_url,
-                &alert_id,
+                alert_id,
                 event_id,
                 facts,
                 smtp,
@@ -634,6 +662,102 @@ impl AlertService {
         first_error.map_or(Ok(()), Err)
     }
 
+    /// Fires the `resolved` rules for the issues resolved since the last run,
+    /// which the database queues whoever resolved them. An issue reopened
+    /// meanwhile fires nothing, as Sentry checks the status when it evaluates
+    /// the trigger.
+    pub async fn fire_resolved(
+        pool: &DbPool,
+        dashboard_url: &str,
+        smtp: &SmtpSettings,
+    ) -> AppResult<()> {
+        let mut after = 0;
+        loop {
+            let queued: Vec<(i64, Uuid)> = sqlx::query_as(
+                "SELECT id, issue_id FROM issue_resolutions_to_alert WHERE id > $1 \
+                 ORDER BY id LIMIT 100",
+            )
+            .bind(after)
+            .fetch_all(pool)
+            .await?;
+            let Some(&(last, _)) = queued.last() else {
+                return Ok(());
+            };
+            after = last;
+            for (id, issue_id) in queued {
+                // Left queued: the next run tries it again, and a rule that
+                // did fire skips what it recorded.
+                if let Err(error) =
+                    Self::fire_resolution(pool, id, issue_id, dashboard_url, smtp).await
+                {
+                    log::error!("Resolved alert of issue {issue_id} failed to fire: {error}");
+                    continue;
+                }
+                sqlx::query("DELETE FROM issue_resolutions_to_alert WHERE id = $1")
+                    .bind(id)
+                    .execute(pool)
+                    .await?;
+            }
+        }
+    }
+
+    async fn fire_resolution(
+        pool: &DbPool,
+        id: i64,
+        issue_id: Uuid,
+        dashboard_url: &str,
+        smtp: &SmtpSettings,
+    ) -> AppResult<()> {
+        let issue: Option<Issue> = sqlx::query_as(
+            "SELECT * FROM issues WHERE id = $1 AND status = 'resolved' AND EXISTS \
+             (SELECT 1 FROM alert_rules r JOIN projects p ON p.id = r.project_id \
+              WHERE r.project_id = issues.project_id AND r.alert_type = 'resolved' \
+              AND r.is_enabled = TRUE AND p.deleted_at IS NULL)",
+        )
+        .bind(issue_id)
+        .fetch_optional(pool)
+        .await?;
+        let Some(issue) = issue else {
+            return Ok(());
+        };
+        let project = ProjectService::get_by_id(pool, issue.project_id).await?;
+        // A resolution has no event of its own: the alert carries the issue's
+        // last one, if retention left any.
+        let event_id: Option<Uuid> = sqlx::query_scalar(
+            "SELECT event_id FROM events WHERE issue_id = $1 ORDER BY digested_at DESC LIMIT 1",
+        )
+        .bind(issue_id)
+        .fetch_optional(pool)
+        .await?;
+        // Nor an environment: it takes the issue's when there is exactly one,
+        // Sentry's `_get_environment_by_group`.
+        let environments: Vec<String> = sqlx::query_scalar(
+            "SELECT environment FROM issue_environments WHERE issue_id = $1 LIMIT 2",
+        )
+        .bind(issue_id)
+        .fetch_all(pool)
+        .await?;
+        let environment = match environments.as_slice() {
+            [only] => Some(only.as_str()),
+            _ => None,
+        };
+        Self::fire_rules(
+            pool,
+            &project,
+            &issue,
+            AlertType::Resolved,
+            &format!("resolved-{}-{id}", project.id),
+            event_id,
+            EventFacts {
+                level: None,
+                environment,
+            },
+            dashboard_url,
+            smtp,
+        )
+        .await
+    }
+
     /// One rule's share of a trigger: its filters, its cooldown, its
     /// channels, its history rows.
     #[allow(clippy::too_many_arguments)]
@@ -645,7 +769,7 @@ impl AlertService {
         rule: AlertRule,
         dashboard_url: &str,
         alert_id: &str,
-        event_id: Uuid,
+        event_id: Option<Uuid>,
         facts: EventFacts<'_>,
         smtp: &SmtpSettings,
     ) -> AppResult<()> {
@@ -740,14 +864,14 @@ impl AlertService {
                 event_count: issue.digested_event_count,
             },
             issue_url: Self::build_issue_url(dashboard_url, project.id, issue.id),
-            event: EventInfo {
-                id: event_id.simple().to_string(),
+            event: event_id.map_or_else(EventInfo::default, |id| EventInfo {
+                id: id.simple().to_string(),
                 url: format!(
                     "{dashboard_url}/projects/{}/events/sentry/{}",
                     project.id,
-                    event_id.simple()
+                    id.simple()
                 ),
-            },
+            }),
             actor: "Rustrak".to_string(),
         };
 

@@ -6,6 +6,7 @@ import type {
 import {
   environmentsOf,
   formFromConditions,
+  type IssueType,
 } from '@/shared/lib/rule-conditions';
 
 /** The cooldowns offered as one click: every time, 5 minutes, an hour, a day. */
@@ -57,8 +58,13 @@ export const alertsHref = (projectId: number) =>
   `/projects/${projectId}/alerts`;
 export const alertHref = (projectId: number, ruleId: number) =>
   `${alertsHref(projectId)}/${ruleId}`;
-export const newAlertHref = (projectId: number, type?: AlertType) =>
-  `${alertsHref(projectId)}/new${type ? `?type=${type}` : ''}`;
+/** A new alert's form, started on a trigger and on one type of issue. */
+export const newAlertHref = (
+  projectId: number,
+  type?: AlertType,
+  issueType?: IssueType,
+) =>
+  `${alertsHref(projectId)}/new${type ? `?type=${type}` : ''}${issueType ? `&issueType=${issueType}` : ''}`;
 
 /**
  * The integrations catalogue, or one provider's page, keeping the project it
