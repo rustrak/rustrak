@@ -1383,6 +1383,7 @@
       "inEnvironments": "、<strong>{envs}</strong> 環境で",
       "atLevel": "、レベル <strong>{level}</strong> 以上で",
       "afterEvents": "、<strong>{count} 件のイベント</strong>に達したら",
+      "newIssuesAfterEvents": "、新しいイシューは<strong>{count} 件のイベント</strong>に達したときのみ",
       "notify": "、<strong>{channels}</strong> に通知します",
       "notifyNobody": "、まだ<strong>誰にも通知しません</strong>",
       "atMostOnce": {
@@ -1552,7 +1553,7 @@
       "frequency": "最大頻度",
       "lastSent": "最終トリガー",
       "active": "有効",
-      "afterEvents": "{count} 件のイベントの後"
+      "afterEvents": "新しいイシューは {count} 件のイベントの後"
     },
     "detail": {
       "created": "作成日",

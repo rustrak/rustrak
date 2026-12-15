@@ -1383,6 +1383,7 @@
       "inEnvironments": " în <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> sau mai sus",
       "afterEvents": ", după ce ajunge la <strong>{count} evenimente</strong>",
+      "newIssuesAfterEvents": ", problemele noi doar după ce ajung la <strong>{count} evenimente</strong>",
       "notify": ", anunță <strong>{channels}</strong>",
       "notifyNobody": ", <strong>încă nu anunță pe nimeni</strong>",
       "atMostOnce": {
@@ -1552,7 +1553,7 @@
       "frequency": "Cel mult",
       "lastSent": "Ultima declanșare",
       "active": "Activă",
-      "afterEvents": "după {count} evenimente"
+      "afterEvents": "probleme noi după {count} evenimente"
     },
     "detail": {
       "created": "Creată",

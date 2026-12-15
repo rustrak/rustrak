@@ -715,6 +715,7 @@ impl AlertService {
                     log::error!("Resolved alert of issue {issue_id} failed to fire: {error}");
                     continue;
                 }
+                crate::failpoint!("alerts.after_resolved_before_delete");
                 sqlx::query("DELETE FROM issue_resolutions_to_alert WHERE id = $1")
                     .bind(id)
                     .execute(pool)

@@ -100,7 +100,12 @@ export function RuleSentence({ rule }: { rule: RuleShape }) {
           part(
             'events',
             rule.types.includes('new_issue') && rule.minEvents > 1
-              ? t.rich('afterEvents', { count: rule.minEvents, strong })
+              ? t.rich(
+                  rule.types.length === 1
+                    ? 'afterEvents'
+                    : 'newIssuesAfterEvents',
+                  { count: rule.minEvents, strong },
+                )
               : null,
           ),
         notify: () =>

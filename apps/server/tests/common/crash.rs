@@ -13,6 +13,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use rustrak::config::DatabaseConfig;
+use rustrak::models::AlertType;
 use tempfile::TempDir;
 
 /// Envelopes are sent `AT_ONCE` at a time with a pause between, so the digest
@@ -26,9 +27,9 @@ const MAX_ENVELOPES: usize = 400;
 const AT_ONCE: usize = 8;
 
 /// The pass a failpoint fires on: an ingest one passes once per event, a
-/// digest one once per batch.
+/// digest one once per batch, an alert one once per resolution.
 fn hit(failpoint: &str) -> u32 {
-    if failpoint.starts_with("digest.") {
+    if failpoint.starts_with("digest.") || failpoint.starts_with("alerts.") {
         2
     } else {
         10
@@ -133,6 +134,28 @@ async fn wait_healthy(server: &mut Server, client: &reqwest::Client, dir: &Path)
     }
 }
 
+/// The failpoint aborts: SIGABRT, not a clean exit.
+async fn wait_abort(server: &mut Server, failpoint: &str, dir: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(15);
+    let status = loop {
+        if let Some(status) = server.child.try_wait().expect("wait") {
+            break status;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "server never hit failpoint {failpoint}:\n{}",
+            log_tail(dir)
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
+    assert_eq!(
+        status.signal(),
+        Some(libc::SIGABRT),
+        "expected an abort at {failpoint}, got {status}:\n{}",
+        log_tail(dir)
+    );
+}
+
 fn log_tail(dir: &Path) -> String {
     let log = std::fs::read_to_string(dir.join("server.log")).unwrap_or_default();
     let lines: Vec<_> = log.lines().collect();
@@ -219,10 +242,10 @@ fn webhook_listener() -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>)
     (url, bodies)
 }
 
-/// A new-issue rule on the project that posts to `url`.
-async fn add_new_issue_rule(dir: &Path, project_id: i32, url: &str) {
+/// A rule on the project that posts to `url`.
+async fn add_rule(dir: &Path, project_id: i32, url: &str, alert_type: AlertType) {
     use rustrak::models::{
-        AlertRuleChannelInput, AlertType, CreateAlertIntegration, CreateAlertRule, ProviderType,
+        AlertRuleChannelInput, CreateAlertIntegration, CreateAlertRule, ProviderType,
     };
     use rustrak::services::AlertService;
     let pool = open_pool(dir).await;
@@ -244,7 +267,7 @@ async fn add_new_issue_rule(dir: &Path, project_id: i32, url: &str) {
         project_id,
         CreateAlertRule {
             name: "crash rule".to_string(),
-            alert_types: vec![AlertType::NewIssue],
+            alert_types: vec![alert_type],
             channels: vec![AlertRuleChannelInput {
                 integration_id: channel.id,
                 routing_override: serde_json::json!({}),
@@ -288,6 +311,64 @@ pub async fn assert_alerts_survive(failpoint: &str) {
     let unique: HashSet<_> = bodies.iter().collect();
     assert_eq!(unique.len(), bodies.len(), "an alert was delivered twice");
     assert!(bodies.len() as i64 <= rows);
+}
+
+/// Three issues are resolved and the server dies at `failpoint` on the second:
+/// one alerted and done, one alerted but still queued, one not reached. After
+/// the restart each has its one alert and none was delivered twice.
+pub async fn assert_resolved_alerts_survive(failpoint: &str) {
+    const ISSUES: i64 = 3;
+    const QUEUED: &str = "SELECT COUNT(*) FROM issue_resolutions_to_alert";
+    const ALERTS: &str = "SELECT COUNT(*) FROM alert_history";
+    let temp = TempDir::new().expect("temp dir");
+    let dir = temp.path();
+    let (project_id, _) = create_project(dir).await;
+    let (hook, bodies) = webhook_listener();
+    add_rule(dir, project_id, &hook, AlertType::Resolved).await;
+    let pool = open_pool(dir).await;
+    for order in 1..=ISSUES {
+        sqlx::query(
+            "INSERT INTO issues (id, project_id, digest_order, first_seen, last_seen) \
+             VALUES ($1, $2, $3, $4, $4)",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(project_id)
+        .bind(order)
+        .bind(chrono::Utc::now())
+        .execute(&pool)
+        .await
+        .expect("issue");
+    }
+    sqlx::query("UPDATE issues SET status = 'resolved'")
+        .execute(&pool)
+        .await
+        .expect("resolve");
+    pool.close().await;
+
+    // The worker runs as soon as the server is up: it may die before it ever
+    // answers `/health`.
+    let mut server = spawn(dir, Some(failpoint));
+    wait_abort(&mut server, failpoint, dir).await;
+    drop(server);
+    assert_eq!(count(dir, QUEUED).await, 2, "one done, two still queued");
+    assert_eq!(count(dir, ALERTS).await, 2, "the third was not reached");
+
+    let mut server = spawn(dir, None);
+    wait_healthy(&mut server, &reqwest::Client::new(), dir).await;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while count(dir, QUEUED).await > 0 {
+        assert!(
+            Instant::now() < deadline,
+            "resolutions still queued after the restart:\n{}",
+            log_tail(dir)
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    drop(server);
+    assert_eq!(count(dir, ALERTS).await, ISSUES, "one alert per resolution");
+    let bodies = bodies.lock().unwrap().clone();
+    let unique: HashSet<_> = bodies.iter().collect();
+    assert_eq!(unique.len(), bodies.len(), "an alert was delivered twice");
 }
 
 /// [`assert_acked_events_survive`] with `hello` subscribed to new issues:
@@ -352,7 +433,7 @@ async fn crash_cycle(
     let (project_id, key) = create_project(dir).await;
     let (hook, bodies) = webhook_listener();
     if alerts {
-        add_new_issue_rule(dir, project_id, &hook).await;
+        add_rule(dir, project_id, &hook, AlertType::NewIssue).await;
     }
     if plugin {
         install_hello(dir).await;
@@ -401,25 +482,7 @@ async fn crash_cycle(
     // during its last batch. Alive means the cap ran out first.
     let mid_run = server.child.try_wait().ok().flatten().is_some();
 
-    // The failpoint aborts: SIGABRT, not a clean exit.
-    let deadline = Instant::now() + Duration::from_secs(15);
-    let status = loop {
-        if let Some(status) = server.child.try_wait().expect("wait") {
-            break status;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "server never hit failpoint {failpoint}:\n{}",
-            log_tail(dir)
-        );
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    };
-    assert_eq!(
-        status.signal(),
-        Some(libc::SIGABRT),
-        "expected an abort at {failpoint}, got {status}:\n{}",
-        log_tail(dir)
-    );
+    wait_abort(&mut server, failpoint, dir).await;
     assert!(
         !acked.is_empty() && mid_run,
         "the crash should land mid-run: {} acknowledged, down when sending stopped: {mid_run}",

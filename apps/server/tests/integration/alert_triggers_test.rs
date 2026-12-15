@@ -169,6 +169,12 @@ async fn triggers_are_saved_once_each_and_never_none() {
     // Left out, they stay; given, they are replaced.
     let (_, rule) = env.save(id, json!({ "name": "renamed" })).await;
     assert_eq!(rule["alert_types"], json!(["resolved", "new_issue"]));
+    for key in ["alert_types", "alert_type"] {
+        let (status, rule) = env.save(id, json!({ "name": key, key: null })).await;
+        assert_eq!(status, 200, "a null {key} is left out");
+        assert_eq!(rule["name"], key);
+        assert_eq!(rule["alert_types"], json!(["resolved", "new_issue"]));
+    }
     let (_, rule) = env.save(id, json!({ "alert_types": ["regression"] })).await;
     assert_eq!(rule["alert_types"], json!(["regression"]));
 }

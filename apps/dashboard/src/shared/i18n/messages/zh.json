@@ -1383,6 +1383,7 @@
       "inEnvironments": "，在 <strong>{envs}</strong> 中",
       "atLevel": "，级别为 <strong>{level}</strong> 或更高",
       "afterEvents": "，达到 <strong>{count} 个事件</strong>后",
+      "newIssuesAfterEvents": "，新问题仅在达到 <strong>{count} 个事件</strong>后",
       "notify": "，通知 <strong>{channels}</strong>",
       "notifyNobody": "，<strong>暂不通知任何人</strong>",
       "atMostOnce": {
@@ -1552,7 +1553,7 @@
       "frequency": "最多",
       "lastSent": "上次触发",
       "active": "启用",
-      "afterEvents": "{count} 个事件后"
+      "afterEvents": "新问题在 {count} 个事件后"
     },
     "detail": {
       "created": "创建于",

@@ -1383,6 +1383,7 @@
       "inEnvironments": "<strong>{envs}</strong> 환경에서 ",
       "atLevel": "<strong>{level}</strong> 이상의 ",
       "afterEvents": "이벤트가 <strong>{count, number}개</strong> 쌓인 뒤 ",
+      "newIssuesAfterEvents": "새 이슈는 이벤트가 <strong>{count, number}개</strong> 쌓인 뒤에만 ",
       "notify": "<strong>{channels}</strong>에 알립니다.",
       "notifyNobody": "알리지만, <strong>아직 알릴 채널이 없습니다</strong>.",
       "atMostOnce": {
@@ -1552,7 +1553,7 @@
       "frequency": "최대 빈도",
       "lastSent": "마지막 발동",
       "active": "활성",
-      "afterEvents": "이벤트 {count}개 이후"
+      "afterEvents": "새 이슈는 이벤트 {count}개 이후"
     },
     "detail": {
       "created": "생성일",

@@ -407,17 +407,23 @@ enum OneOrMany {
     Many(Vec<AlertType>),
 }
 
+impl From<OneOrMany> for Vec<AlertType> {
+    fn from(given: OneOrMany) -> Self {
+        match given {
+            OneOrMany::One(one) => vec![one],
+            OneOrMany::Many(many) => many,
+        }
+    }
+}
+
 fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<AlertType>, D::Error> {
-    Ok(match OneOrMany::deserialize(d)? {
-        OneOrMany::One(one) => vec![one],
-        OneOrMany::Many(many) => many,
-    })
+    OneOrMany::deserialize(d).map(Into::into)
 }
 
 fn some_one_or_many<'de, D: serde::Deserializer<'de>>(
     d: D,
 ) -> Result<Option<Vec<AlertType>>, D::Error> {
-    one_or_many(d).map(Some)
+    Ok(Option::<OneOrMany>::deserialize(d)?.map(Into::into))
 }
 
 fn default_conditions() -> serde_json::Value {

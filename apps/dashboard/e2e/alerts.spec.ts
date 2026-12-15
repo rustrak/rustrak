@@ -158,3 +158,58 @@ test('an alert made from an uptime monitor follows its outages only', async ({
     },
   ]);
 });
+
+// The minimum of events holds back new issues only: read as a limit on the
+// whole alert, a recovery would seem to wait for ten events too.
+test('an alert with several triggers says its minimum is for new issues', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const rule = await request.post(`/api/projects/${project.id}/alert-rules`, {
+    data: {
+      name: 'Noisy or fixed',
+      alert_types: ['new_issue', 'resolved'],
+      conditions: { min_events: 10 },
+    },
+  });
+  expect(rule.ok()).toBe(true);
+  const { id } = await rule.json();
+
+  await page.goto(`/projects/${project.id}/alerts`);
+  await expect(page.getByText('new issues after 10 events')).toBeVisible();
+  await page.goto(`/projects/${project.id}/alerts/${id}`);
+  await expect(
+    page.getByText('new issues only once they reach 10 events'),
+  ).toBeVisible();
+});
+
+// A metric monitor has its own form, so an address that lists it among
+// triggers opens the alert form with the triggers alone, ready to save.
+test('an address mixing a metric monitor with triggers keeps the triggers', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const channel = unique('mixed-hook');
+  const alert = unique('Mixed');
+  const created = await request.post('/api/integrations', {
+    data: {
+      name: channel,
+      provider_type: 'webhook',
+      credentials: { url: 'http://127.0.0.1:9/unused' },
+    },
+  });
+  expect(created.ok()).toBe(true);
+
+  await page.goto(
+    `/projects/${project.id}/alerts/new?type=metric_monitor,resolved`,
+  );
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(alert);
+  await page.getByText(channel).click();
+  await page.getByRole('button', { name: 'Create alert' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(alert);
+
+  const rules = await request.get(`/api/projects/${project.id}/alert-rules`);
+  expect(await rules.json()).toMatchObject([{ alert_types: ['resolved'] }]);
+});

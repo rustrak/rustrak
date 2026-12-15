@@ -1383,6 +1383,7 @@
       "inEnvironments": " dans <strong>{envs}</strong>",
       "atLevel": ", de niveau <strong>{level}</strong> ou plus",
       "afterEvents": ", une fois à <strong>{count} événements</strong>",
+      "newIssuesAfterEvents": ", les nouveaux problèmes seulement une fois à <strong>{count} événements</strong>",
       "notify": ", prévenir <strong>{channels}</strong>",
       "notifyNobody": ", <strong>ne prévenir personne pour l’instant</strong>",
       "atMostOnce": {
@@ -1552,7 +1553,7 @@
       "frequency": "Au plus",
       "lastSent": "Dernier déclenchement",
       "active": "Active",
-      "afterEvents": "après {count} événements"
+      "afterEvents": "nouveaux problèmes après {count} événements"
     },
     "detail": {
       "created": "Créée",

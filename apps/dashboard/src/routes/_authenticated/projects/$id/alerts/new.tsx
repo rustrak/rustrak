@@ -32,12 +32,6 @@ import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 import { useRouter } from '@/shared/ui/hooks/use-router';
 
-const TYPES = [
-  ...alertTypes,
-  // A threshold on a metric: the monitor's own form, not a rule's.
-  'metric_monitor',
-] as const;
-
 const AGGREGATE_CHOICES = [
   ...new Set(Object.values(AGGREGATES).flat()),
 ] as MetricAggregate[];
@@ -51,7 +45,11 @@ const AGGREGATE_CHOICES = [
 export const Route = createFileRoute('/_authenticated/projects/$id/alerts/new')(
   {
     validateSearch: (search: Record<string, unknown>) => ({
-      type: searchSomeOf(search.type, TYPES),
+      // Alone: a threshold on a metric has the monitor's own form, not a rule's.
+      type:
+        search.type === 'metric_monitor'
+          ? search.type
+          : searchSomeOf(search.type, alertTypes),
       issueType: searchOneOf(search.issueType, issueTypes),
       metric: searchString(search.metric),
       agg: searchOneOf(search.agg, AGGREGATE_CHOICES),
