@@ -991,3 +991,76 @@ async fn existing_monitor_checks_in_while_another_monitor_and_project_are_locked
         .unwrap();
     assert_eq!(monitor.environments[0].recent_checkins[0].id, run_id);
 }
+
+#[cfg(feature = "postgres")]
+#[actix_web::test]
+async fn check_in_without_config_waits_for_monitor_creation() {
+    let db = TestDb::new().await;
+    let pid = project(&db.pool).await;
+    upsert(&db.pool, pid, 1, at("2026-01-01T05:00:00Z")).await;
+
+    let mut creator = db.pool.begin().await.unwrap();
+    let creator_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *creator)
+        .await
+        .unwrap();
+    sqlx::query("SELECT pg_advisory_xact_lock(1, $1)")
+        .bind(pid)
+        .execute(&mut *creator)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO monitors (id, project_id, slug, name, config, is_muted, created_at)
+         SELECT $2, project_id, 'new-monitor', 'New monitor', config, is_muted, created_at
+         FROM monitors WHERE project_id = $1 AND slug = 'backup'",
+    )
+    .bind(pid)
+    .bind(Uuid::new_v4())
+    .execute(&mut *creator)
+    .await
+    .unwrap();
+
+    let run_id = Uuid::new_v4();
+    let check_in = CheckIn::new(
+        run_id,
+        "new-monitor",
+        CheckInStatus::Ok,
+        None,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    let pool = db.pool.clone();
+    let worker = tokio::spawn(async move {
+        MonitorService::process_check_in(
+            &pool,
+            &Default::default(),
+            pid,
+            check_in,
+            at("2026-01-01T06:00:00Z"),
+        )
+        .await
+    });
+
+    let waiting = crate::common::eventually(|| async {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+        )
+        .bind(creator_pid)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+        (waiting || worker.is_finished()).then_some(waiting)
+    })
+    .await;
+    creator.commit().await.unwrap();
+    let result = worker.await.unwrap();
+    assert!(waiting, "check-in did not wait for creation: {result:?}");
+    result.unwrap();
+
+    let monitor = MonitorService::get_by_slug(&db.pool, pid, "new-monitor")
+        .await
+        .unwrap();
+    assert_eq!(monitor.environments[0].recent_checkins[0].id, run_id);
+}

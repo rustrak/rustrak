@@ -480,9 +480,10 @@ impl CheckInWithEnv {
     }
 }
 
-/// Serializes check-in-driven monitor creation so the project limit is respected.
+/// Serializes lookups after a miss with check-in-driven monitor creation.
+/// The project lock also protects the monitor limit when creating a monitor.
 /// SQLite's `BEGIN IMMEDIATE` already does this.
-async fn lock_project_for_creation(tx: &mut Tx<'_>, project_id: i32) -> AppResult<()> {
+async fn lock_project_for_missing_monitor(tx: &mut Tx<'_>, project_id: i32) -> AppResult<()> {
     #[cfg(feature = "postgres")]
     sqlx::query("SELECT pg_advisory_xact_lock(1, $1)")
         .bind(project_id)
@@ -664,8 +665,8 @@ async fn upsert_monitor(
     check_in: &CheckIn,
 ) -> AppResult<MonitorRow> {
     let mut existing = find_monitor_for_write(tx, project_id, &check_in.monitor_slug).await?;
-    if existing.is_none() && check_in.monitor_config.is_some() {
-        lock_project_for_creation(tx, project_id).await?;
+    if existing.is_none() {
+        lock_project_for_missing_monitor(tx, project_id).await?;
         // A concurrent first check-in may have created this monitor while
         // we were waiting for the project lock.
         existing = find_monitor_for_write(tx, project_id, &check_in.monitor_slug).await?;
