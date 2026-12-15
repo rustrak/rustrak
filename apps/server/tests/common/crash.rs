@@ -244,7 +244,7 @@ async fn add_new_issue_rule(dir: &Path, project_id: i32, url: &str) {
         project_id,
         CreateAlertRule {
             name: "crash rule".to_string(),
-            alert_type: AlertType::NewIssue,
+            alert_types: vec![AlertType::NewIssue],
             channels: vec![AlertRuleChannelInput {
                 integration_id: channel.id,
                 routing_override: serde_json::json!({}),

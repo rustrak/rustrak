@@ -12,14 +12,6 @@ import {
 /** The cooldowns offered as one click: every time, 5 minutes, an hour, a day. */
 export const COOLDOWN_PRESETS = [0, 5, 60, 1440] as const;
 
-/** The cooldown a new rule starts with: an hour, so a burst pages once. */
-export const DEFAULT_COOLDOWN = 60;
-
-/** A new rule's cooldown: every time for a rule that asks for every event. */
-export function defaultCooldown(type: AlertType): number {
-  return type === 'new_event' ? 0 : DEFAULT_COOLDOWN;
-}
-
 /** A cooldown in the largest unit that divides it; `null` for none. */
 export function cooldownUnit(
   minutes: number,
@@ -41,7 +33,7 @@ export function ruleShape(
   const filters = formFromConditions(rule.conditions);
   const linked = new Set(rule.integration_ids);
   return {
-    type: rule.alert_type,
+    types: rule.alert_types,
     environments: environmentsOf(rule.conditions),
     minLevel: filters.min_level,
     minEvents: filters.min_events,
@@ -58,13 +50,13 @@ export const alertsHref = (projectId: number) =>
   `/projects/${projectId}/alerts`;
 export const alertHref = (projectId: number, ruleId: number) =>
   `${alertsHref(projectId)}/${ruleId}`;
-/** A new alert's form, started on a trigger and on one type of issue. */
+/** A new alert's form, started on some triggers and on one type of issue. */
 export const newAlertHref = (
   projectId: number,
-  type?: AlertType,
+  types: AlertType[] = [],
   issueType?: IssueType,
 ) =>
-  `${alertsHref(projectId)}/new${type ? `?type=${type}` : ''}${issueType ? `&issueType=${issueType}` : ''}`;
+  `${alertsHref(projectId)}/new${types.length ? `?type=${types.join(',')}` : ''}${issueType ? `&issueType=${issueType}` : ''}`;
 
 /**
  * The integrations catalogue, or one provider's page, keeping the project it

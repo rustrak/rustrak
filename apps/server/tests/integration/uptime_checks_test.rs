@@ -268,7 +268,7 @@ async fn rule_on(s: &Setup, name: &str, alert_type: AlertType, conditions: serde
         s.project_id,
         CreateAlertRule {
             name: name.to_string(),
-            alert_type,
+            alert_types: vec![alert_type],
             conditions,
             cooldown_minutes: 0,
             channels: vec![AlertRuleChannelInput {

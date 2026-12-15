@@ -92,7 +92,7 @@ function UptimeScreen({
               projectId={projectId}
               href={newAlertHref(
                 projectId,
-                'new_issue',
+                ['new_issue', 'regression', 'resolved'],
                 'uptime_domain_failure',
               )}
             />

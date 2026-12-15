@@ -100,7 +100,7 @@ function UptimeMonitorPage() {
           monitor={monitor}
           newAlertHref={newAlertHref(
             params.id,
-            'new_issue',
+            ['new_issue', 'regression', 'resolved'],
             'uptime_domain_failure',
           )}
         />

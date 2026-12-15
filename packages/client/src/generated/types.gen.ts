@@ -226,7 +226,10 @@ export type AlertRuleChannelInput = {
  * Response for alert rule including linked integration info
  */
 export type AlertRuleResponse = {
-    alert_type: AlertType;
+    /**
+     * Any of these fires the rule.
+     */
+    alert_types: Array<AlertType>;
     /**
      * All linked integrations including routing_override per channel.
      */
@@ -913,7 +916,11 @@ export type CreateAlertIntegration = {
  * DTO for creating an alert rule
  */
 export type CreateAlertRule = {
-    alert_type: AlertType;
+    /**
+     * Any of these fires the rule, once per event. A single one is also
+     * taken under its old name, `alert_type`.
+     */
+    alert_types: Array<AlertType>;
     channels?: Array<AlertRuleChannelInput>;
     conditions?: {
         [key: string]: unknown;
@@ -4277,7 +4284,11 @@ export type UpdateAlertIntegration = {
  * DTO for updating an alert rule
  */
 export type UpdateAlertRule = {
-    alert_type?: AlertType | null;
+    /**
+     * What the rule fires on, replaced whole. A single one is also taken
+     * under its old name, `alert_type`.
+     */
+    alert_types?: Array<AlertType> | null;
     channels?: Array<AlertRuleChannelInput> | null;
     conditions?: {
         [key: string]: unknown;

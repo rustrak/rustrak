@@ -11,7 +11,7 @@ describe('conditionsFromForm', () => {
     // the form, hidden; saved, it would reject feedback at its default `info`.
     expect(
       conditionsFromForm({
-        alert_type: 'new_feedback',
+        alert_types: ['new_feedback'],
         min_level: 'error',
         environments: '',
         min_events: 1,
@@ -21,10 +21,30 @@ describe('conditionsFromForm', () => {
     ).toEqual({});
   });
 
+  it('saves what any of several triggers can be filtered on', () => {
+    const filled = {
+      min_level: 'error' as const,
+      environments: '',
+      min_events: 10,
+      issue_type: 'error' as const,
+      issue_type_include: true,
+    };
+    const issue_type = { include: true, value: 'error' };
+    expect(
+      conditionsFromForm({ alert_types: ['resolved', 'new_issue'], ...filled }),
+    ).toEqual({ min_level: 'error', min_events: 10, issue_type });
+    expect(
+      conditionsFromForm({
+        alert_types: ['new_feedback', 'resolved'],
+        ...filled,
+      }),
+    ).toEqual({ issue_type });
+  });
+
   it('saves no level for a resolved rule, which would never fire with one', () => {
     expect(
       conditionsFromForm({
-        alert_type: 'resolved',
+        alert_types: ['resolved'],
         min_level: 'error',
         environments: '',
         min_events: 1,
@@ -40,7 +60,7 @@ describe('conditionsFromForm', () => {
     // Every event fires it, so "once it reaches N events" means nothing.
     expect(
       conditionsFromForm({
-        alert_type: 'new_event',
+        alert_types: ['new_event'],
         min_level: 'error',
         environments: 'production',
         min_events: 5,
@@ -57,7 +77,7 @@ describe('conditionsFromForm', () => {
   it('sends nothing for filters left at their defaults', () => {
     expect(
       conditionsFromForm({
-        alert_type: 'new_issue',
+        alert_types: ['new_issue'],
         min_level: 'any',
         environments: ' ',
         min_events: 1,
@@ -75,19 +95,21 @@ describe('conditionsFromForm', () => {
       issue_type: 'any',
       issue_type_include: true,
     } as const;
-    expect(conditionsFromForm({ alert_type: 'new_issue', ...filled })).toEqual({
+    expect(
+      conditionsFromForm({ alert_types: ['new_issue'], ...filled }),
+    ).toEqual({
       min_level: 'error',
       environments: ['production', 'staging'],
       min_events: 10,
     });
-    expect(conditionsFromForm({ alert_type: 'regression', ...filled })).toEqual(
-      { min_level: 'error', environments: ['production', 'staging'] },
-    );
+    expect(
+      conditionsFromForm({ alert_types: ['regression'], ...filled }),
+    ).toEqual({ min_level: 'error', environments: ['production', 'staging'] });
   });
 
   it('saves the issue type as Sentry does, equal or not equal to it', () => {
     const base = {
-      alert_type: 'new_issue',
+      alert_types: ['new_issue'],
       min_level: 'any',
       environments: '',
       min_events: 1,
@@ -124,7 +146,7 @@ describe('conditionsFromForm', () => {
     // comma is one environment, not two.
     expect(
       conditionsFromForm({
-        alert_type: 'regression',
+        alert_types: ['regression'],
         min_level: 'any',
         environments: ['eu,west', ' prod '],
         min_events: 1,

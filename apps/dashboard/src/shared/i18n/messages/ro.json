@@ -1379,6 +1379,7 @@
         "escalating": "Când <strong>o problemă arhivată escaladează</strong>",
         "resolved": "Când <strong>o problemă este rezolvată</strong>"
       },
+      "whenAny": "În caz de <strong>{triggers}</strong>",
       "inEnvironments": " în <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> sau mai sus",
       "afterEvents": ", după ce ajunge la <strong>{count} evenimente</strong>",

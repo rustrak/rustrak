@@ -1379,6 +1379,7 @@
         "escalating": "当<strong>已存档的问题升级</strong>时",
         "resolved": "当<strong>问题被解决</strong>时"
       },
+      "whenAny": "当发生<strong>{triggers}</strong>时",
       "inEnvironments": "，在 <strong>{envs}</strong> 中",
       "atLevel": "，级别为 <strong>{level}</strong> 或更高",
       "afterEvents": "，达到 <strong>{count} 个事件</strong>后",

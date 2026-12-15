@@ -356,7 +356,9 @@ pub struct AlertRule {
     pub id: i32,
     pub project_id: i32,
     pub name: String,
-    pub alert_type: AlertType,
+    /// Any of these fires the rule.
+    #[sqlx(json)]
+    pub alert_types: Vec<AlertType>,
     pub is_enabled: bool,
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     pub conditions: serde_json::Value,
@@ -373,10 +375,13 @@ pub struct AlertRule {
 pub struct CreateAlertRule {
     #[schemars(description = "Rule name")]
     pub name: String,
+    /// Any of these fires the rule, once per event. A single one is also
+    /// taken under its old name, `alert_type`.
+    #[serde(alias = "alert_type", deserialize_with = "one_or_many")]
     #[schemars(
-        description = "What fires the rule: new_issue, regression, new_feedback or new_event (any event of an issue)"
+        description = "What fires the rule, any of: new_issue, regression, new_feedback, new_event (any event of an issue), escalating, resolved"
     )]
-    pub alert_type: AlertType,
+    pub alert_types: Vec<AlertType>,
     #[serde(default = "default_conditions")]
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     #[schemars(
@@ -389,6 +394,30 @@ pub struct CreateAlertRule {
     #[serde(default)]
     #[schemars(description = "Alert channels the rule notifies")]
     pub channels: Vec<AlertRuleChannelInput>,
+}
+
+/// A list of triggers, or the single one rules had before.
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    expecting = "expected alert types: new_issue, regression, new_feedback, new_event, escalating or resolved"
+)]
+enum OneOrMany {
+    One(AlertType),
+    Many(Vec<AlertType>),
+}
+
+fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<AlertType>, D::Error> {
+    Ok(match OneOrMany::deserialize(d)? {
+        OneOrMany::One(one) => vec![one],
+        OneOrMany::Many(many) => many,
+    })
+}
+
+fn some_one_or_many<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Vec<AlertType>>, D::Error> {
+    one_or_many(d).map(Some)
 }
 
 fn default_conditions() -> serde_json::Value {
@@ -419,8 +448,10 @@ fn default_empty_object() -> serde_json::Value {
 pub struct UpdateAlertRule {
     #[schemars(description = "Rule name")]
     pub name: Option<String>,
-    /// What the rule fires on; rules are independent, so any trigger may change.
-    pub alert_type: Option<AlertType>,
+    /// What the rule fires on, replaced whole. A single one is also taken
+    /// under its old name, `alert_type`.
+    #[serde(default, alias = "alert_type", deserialize_with = "some_one_or_many")]
+    pub alert_types: Option<Vec<AlertType>>,
     #[schemars(description = "false pauses the rule without deleting it")]
     pub is_enabled: Option<bool>,
     #[cfg_attr(feature = "openapi", schema(value_type = Option<Object>))]
@@ -441,7 +472,8 @@ pub struct AlertRuleResponse {
     pub id: i32,
     pub project_id: i32,
     pub name: String,
-    pub alert_type: AlertType,
+    /// Any of these fires the rule.
+    pub alert_types: Vec<AlertType>,
     pub is_enabled: bool,
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     pub conditions: serde_json::Value,
@@ -465,7 +497,7 @@ impl AlertRule {
             id: self.id,
             project_id: self.project_id,
             name: self.name.clone(),
-            alert_type: self.alert_type,
+            alert_types: self.alert_types.clone(),
             is_enabled: self.is_enabled,
             conditions: self.conditions.clone(),
             cooldown_minutes: self.cooldown_minutes,

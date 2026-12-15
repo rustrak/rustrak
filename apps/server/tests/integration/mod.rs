@@ -4,6 +4,7 @@
 
 mod agents_api_test;
 mod alert_cooldown_test;
+mod alert_triggers_test;
 mod alerts_api_test;
 mod assembly_worker_test;
 mod auth_test;

@@ -1379,6 +1379,7 @@
         "escalating": "Cuando <strong>un issue archivado escala</strong>",
         "resolved": "Cuando <strong>se resuelve un problema</strong>"
       },
+      "whenAny": "En caso de <strong>{triggers}</strong>",
       "inEnvironments": " en <strong>{envs}</strong>",
       "atLevel": ", de nivel <strong>{level}</strong> o superior",
       "afterEvents": ", al llegar a <strong>{count} eventos</strong>",

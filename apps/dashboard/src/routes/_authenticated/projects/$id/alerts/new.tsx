@@ -3,7 +3,10 @@ import { PageHeader } from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { alertQueries } from '@/features/alert/api/queries';
-import { alertTypes } from '@/features/alert/model/alert-types';
+import {
+  alertTypes,
+  defaultAlertTypes,
+} from '@/features/alert/model/alert-types';
 import { alertHref, alertsHref } from '@/features/alert/model/rule-summary';
 import {
   RuleEditor,
@@ -18,7 +21,11 @@ import { projectQueries } from '@/features/project/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { issueTypes } from '@/shared/lib/rule-conditions';
-import { searchOneOf, searchString } from '@/shared/lib/search-params';
+import {
+  searchOneOf,
+  searchSomeOf,
+  searchString,
+} from '@/shared/lib/search-params';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
@@ -26,7 +33,7 @@ import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 import { useRouter } from '@/shared/ui/hooks/use-router';
 
 const TYPES = [
-  ...alertTypes.map((a) => a.type),
+  ...alertTypes,
   // A threshold on a metric: the monitor's own form, not a rule's.
   'metric_monitor',
 ] as const;
@@ -36,7 +43,7 @@ const AGGREGATE_CHOICES = [
 ] as MetricAggregate[];
 
 /**
- * A new alert; `?type=` picks the trigger it starts on and `?issueType=` the
+ * A new alert; `?type=` picks the triggers it starts on, a comma list, and `?issueType=` the
  * issues it is about, as the uptime pages open it. `metric_monitor`
  * is a metric monitor, which the metrics page opens with its query in
  * `metric`, `agg`, `q` and `environment`.
@@ -44,7 +51,7 @@ const AGGREGATE_CHOICES = [
 export const Route = createFileRoute('/_authenticated/projects/$id/alerts/new')(
   {
     validateSearch: (search: Record<string, unknown>) => ({
-      type: searchOneOf(search.type, TYPES),
+      type: searchSomeOf(search.type, TYPES),
       issueType: searchOneOf(search.issueType, issueTypes),
       metric: searchString(search.metric),
       agg: searchOneOf(search.agg, AGGREGATE_CHOICES),
@@ -172,7 +179,7 @@ function NewAlert({ projectId }: { projectId: number }) {
       <RuleEditor
         projectId={projectId}
         rule={null}
-        initialType={(type ?? 'new_issue') as AlertType}
+        initialTypes={(type?.split(',') as AlertType[]) ?? defaultAlertTypes}
         initialIssueType={issueType}
         metricMonitorHref={
           canCreateMonitors ? newMonitorHref(projectId) : undefined

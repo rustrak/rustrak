@@ -1379,6 +1379,7 @@
         "escalating": "<strong>アーカイブしたイシューがエスカレート</strong>したとき",
         "resolved": "<strong>イシューが解決</strong>したとき"
       },
+      "whenAny": "<strong>{triggers}</strong>のとき",
       "inEnvironments": "、<strong>{envs}</strong> 環境で",
       "atLevel": "、レベル <strong>{level}</strong> 以上で",
       "afterEvents": "、<strong>{count} 件のイベント</strong>に達したら",

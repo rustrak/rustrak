@@ -22793,7 +22793,7 @@
           "id",
           "project_id",
           "name",
-          "alert_type",
+          "alert_types",
           "is_enabled",
           "conditions",
           "cooldown_minutes",
@@ -22804,8 +22804,12 @@
           "updated_at"
         ],
         "properties": {
-          "alert_type": {
-            "$ref": "#/components/schemas/AlertType"
+          "alert_types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertType"
+            },
+            "description": "Any of these fires the rule."
           },
           "channels": {
             "type": "array",
@@ -24493,11 +24497,15 @@
         "description": "DTO for creating an alert rule",
         "required": [
           "name",
-          "alert_type"
+          "alert_types"
         ],
         "properties": {
-          "alert_type": {
-            "$ref": "#/components/schemas/AlertType"
+          "alert_types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertType"
+            },
+            "description": "Any of these fires the rule, once per event. A single one is also\ntaken under its old name, `alert_type`."
           },
           "channels": {
             "type": "array",
@@ -31996,16 +32004,15 @@
         "type": "object",
         "description": "DTO for updating an alert rule",
         "properties": {
-          "alert_type": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/AlertType",
-                "description": "What the rule fires on; rules are independent, so any trigger may change."
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "alert_types": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AlertType"
+            },
+            "description": "What the rule fires on, replaced whole. A single one is also taken\nunder its old name, `alert_type`."
           },
           "channels": {
             "type": [

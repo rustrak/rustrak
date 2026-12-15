@@ -24,6 +24,22 @@ fn event_alert_id(project_id: i32, event_id: Uuid, alert_type: &AlertType) -> St
     format!("event-{project_id}-{event_id}-{alert_type}")
 }
 
+/// A rule's triggers, each once. At least one: a rule with none never fires.
+fn distinct_triggers(types: &[AlertType]) -> AppResult<Vec<AlertType>> {
+    let mut distinct = Vec::with_capacity(types.len());
+    for &alert_type in types {
+        if !distinct.contains(&alert_type) {
+            distinct.push(alert_type);
+        }
+    }
+    if distinct.is_empty() {
+        return Err(AppError::Validation(
+            "alert_types must name at least one trigger".into(),
+        ));
+    }
+    Ok(distinct)
+}
+
 /// What a rule's filters read from the event that triggered it.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct EventFacts<'a> {
@@ -42,13 +58,13 @@ pub struct AlertService;
 pub struct AlertRuleCache {
     /// (generation, project id → enabled types). The generation keeps a read
     /// that raced an invalidation from storing what it read.
-    inner: std::sync::Mutex<(u64, std::collections::HashMap<i32, Vec<String>>)>,
+    inner: std::sync::Mutex<(u64, std::collections::HashMap<i32, Vec<AlertType>>)>,
 }
 
 impl AlertRuleCache {
     fn lock(
         &self,
-    ) -> std::sync::MutexGuard<'_, (u64, std::collections::HashMap<i32, Vec<String>>)> {
+    ) -> std::sync::MutexGuard<'_, (u64, std::collections::HashMap<i32, Vec<AlertType>>)> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -59,7 +75,6 @@ impl AlertRuleCache {
         project_id: i32,
         alert_type: AlertType,
     ) -> AppResult<bool> {
-        let alert_type = alert_type.to_string();
         let generation = {
             let inner = self.lock();
             if let Some(types) = inner.1.get(&project_id) {
@@ -67,12 +82,13 @@ impl AlertRuleCache {
             }
             inner.0
         };
-        let types: Vec<String> = sqlx::query_scalar(
-            "SELECT DISTINCT alert_type FROM alert_rules WHERE project_id = $1 AND is_enabled = TRUE",
+        let rules: Vec<sqlx::types::Json<Vec<AlertType>>> = sqlx::query_scalar(
+            "SELECT alert_types FROM alert_rules WHERE project_id = $1 AND is_enabled = TRUE",
         )
         .bind(project_id)
         .fetch_all(pool)
         .await?;
+        let types: Vec<AlertType> = rules.into_iter().flat_map(|types| types.0).collect();
         let found = types.contains(&alert_type);
         let mut inner = self.lock();
         if inner.0 == generation {
@@ -242,7 +258,7 @@ impl AlertService {
     pub async fn list_rules(pool: &DbPool, project_id: i32) -> AppResult<Vec<AlertRule>> {
         let rules = sqlx::query_as::<_, AlertRule>(
             r#"
-            SELECT id, project_id, name, alert_type, is_enabled, conditions,
+            SELECT id, project_id, name, alert_types, is_enabled, conditions,
                    cooldown_minutes, last_triggered_at, created_at, updated_at
             FROM alert_rules
             WHERE project_id = $1
@@ -259,7 +275,7 @@ impl AlertService {
     pub async fn get_rule(pool: &DbPool, id: i32) -> AppResult<AlertRule> {
         sqlx::query_as::<_, AlertRule>(
             r#"
-            SELECT id, project_id, name, alert_type, is_enabled, conditions,
+            SELECT id, project_id, name, alert_types, is_enabled, conditions,
                    cooldown_minutes, last_triggered_at, created_at, updated_at
             FROM alert_rules
             WHERE id = $1
@@ -328,20 +344,21 @@ impl AlertService {
         input: CreateAlertRule,
     ) -> AppResult<AlertRule> {
         RuleConditions::parse(&input.conditions)?;
+        let alert_types = distinct_triggers(&input.alert_types)?;
         // Write-first (INSERT opens the tx) — deferred BEGIN deliberate, see db::begin_write.
         let mut tx = pool.begin().await?;
 
         let rule = sqlx::query_as::<_, AlertRule>(
             r#"
-            INSERT INTO alert_rules (project_id, name, alert_type, conditions, cooldown_minutes)
+            INSERT INTO alert_rules (project_id, name, alert_types, conditions, cooldown_minutes)
             VALUES ($1, $2, $3, $4, $5)
-            RETURNING id, project_id, name, alert_type, is_enabled, conditions,
+            RETURNING id, project_id, name, alert_types, is_enabled, conditions,
                       cooldown_minutes, last_triggered_at, created_at, updated_at
             "#,
         )
         .bind(project_id)
         .bind(&input.name)
-        .bind(input.alert_type.to_string())
+        .bind(sqlx::types::Json(alert_types))
         .bind(&input.conditions)
         .bind(input.cooldown_minutes)
         .fetch_one(&mut *tx)
@@ -396,6 +413,11 @@ impl AlertService {
         if let Some(conditions) = &input.conditions {
             RuleConditions::parse(conditions)?;
         }
+        let alert_types = input
+            .alert_types
+            .as_deref()
+            .map(distinct_triggers)
+            .transpose()?;
         // Write-first (UPDATE opens the tx) — deferred BEGIN deliberate, see db::begin_write.
         let mut tx = pool.begin().await?;
 
@@ -406,10 +428,10 @@ impl AlertService {
                 is_enabled = COALESCE($3, is_enabled),
                 conditions = COALESCE($4, conditions),
                 cooldown_minutes = COALESCE($5, cooldown_minutes),
-                alert_type = COALESCE($6, alert_type),
+                alert_types = COALESCE($6, alert_types),
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = $1
-            RETURNING id, project_id, name, alert_type, is_enabled, conditions,
+            RETURNING id, project_id, name, alert_types, is_enabled, conditions,
                       cooldown_minutes, last_triggered_at, created_at, updated_at
             "#,
         )
@@ -418,7 +440,7 @@ impl AlertService {
         .bind(input.is_enabled)
         .bind(&input.conditions)
         .bind(input.cooldown_minutes)
-        .bind(input.alert_type.map(|t| t.to_string()))
+        .bind(alert_types.map(sqlx::types::Json))
         .fetch_optional(&mut *tx)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("Alert rule {} not found", id)))?;
@@ -615,19 +637,19 @@ impl AlertService {
     ) -> AppResult<()> {
         // Every enabled rule for this trigger. Rules are independent: each
         // has its own filters, cooldown and channels, and fires on its own.
-        let rules: Vec<AlertRule> = sqlx::query_as(
+        let mut rules: Vec<AlertRule> = sqlx::query_as(
             r#"
-            SELECT id, project_id, name, alert_type, is_enabled, conditions,
+            SELECT id, project_id, name, alert_types, is_enabled, conditions,
                    cooldown_minutes, last_triggered_at, created_at, updated_at
             FROM alert_rules
-            WHERE project_id = $1 AND alert_type = $2 AND is_enabled = TRUE
+            WHERE project_id = $1 AND is_enabled = TRUE
             ORDER BY id
             "#,
         )
         .bind(project.id)
-        .bind(alert_type.to_string())
         .fetch_all(pool)
         .await?;
+        rules.retain(|rule| rule.alert_types.contains(&alert_type));
 
         if rules.is_empty() {
             log::debug!(
@@ -711,7 +733,8 @@ impl AlertService {
         let issue: Option<Issue> = sqlx::query_as(
             "SELECT * FROM issues WHERE id = $1 AND status = 'resolved' AND EXISTS \
              (SELECT 1 FROM alert_rules r JOIN projects p ON p.id = r.project_id \
-              WHERE r.project_id = issues.project_id AND r.alert_type = 'resolved' \
+              WHERE r.project_id = issues.project_id AND \
+              CAST(r.alert_types AS TEXT) LIKE '%resolved%' \
               AND r.is_enabled = TRUE AND p.deleted_at IS NULL)",
         )
         .bind(issue_id)
@@ -783,6 +806,11 @@ impl AlertService {
         ) {
             return Ok(());
         }
+        // One alert per event, whichever of the rule's triggers it met first:
+        // the ids of an event's alerts differ only in the trigger they end in.
+        let occurrence = alert_id
+            .strip_suffix(&alert_type.to_string())
+            .map_or_else(|| format!("{alert_id}-%"), |event| format!("{event}%"));
         // A replayed event fires only the rules that have not recorded it:
         // rules commit one by one, so a crash can leave some done and some not.
         // Keys written before alert ids carried the project
@@ -796,7 +824,7 @@ impl AlertService {
              OR (project_id = $3 AND idempotency_key LIKE $4))",
         )
         .bind(rule.id)
-        .bind(format!("{alert_id}-%"))
+        .bind(occurrence)
         .bind(project.id)
         .bind(legacy)
         .fetch_one(pool)

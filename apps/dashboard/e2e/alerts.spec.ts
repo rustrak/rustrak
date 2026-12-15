@@ -86,7 +86,7 @@ test('resolving an issue posts to the webhook of a resolved alert', async ({
   const rule = await request.post(`/api/projects/${project.id}/alert-rules`, {
     data: {
       name: 'Fixed',
-      alert_type: 'resolved',
+      alert_types: ['resolved'],
       channels: [{ integration_id, routing_override: {} }],
     },
   });
@@ -111,14 +111,15 @@ test('resolving an issue posts to the webhook of a resolved alert', async ({
 });
 
 // An outage alert is found from the monitor, not by knowing that an outage
-// is an issue: the link there carries the filter into the saved rule.
-test('an alert made from an uptime monitor is about outages only', async ({
+// is an issue: the link there carries the filter, and the triggers for down,
+// down again and back up, into the saved rule.
+test('an alert made from an uptime monitor follows its outages only', async ({
   page,
   request,
 }) => {
   const project = await createProject(request);
   const channel = unique('uptime-hook');
-  const alert = unique('Back up');
+  const alert = unique('Outages');
   const created = await request.post('/api/integrations', {
     data: {
       name: channel,
@@ -143,7 +144,6 @@ test('an alert made from an uptime monitor is about outages only', async ({
   await page.goto(`/projects/${project.id}/uptime/m/${id}`);
   await page.getByRole('link', { name: 'New alert' }).click();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(alert);
-  await page.getByRole('button', { name: /^Resolved/ }).click();
   await page.getByText(channel).click();
   await page.getByRole('button', { name: 'Create alert' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(alert);
@@ -151,7 +151,7 @@ test('an alert made from an uptime monitor is about outages only', async ({
   const rules = await request.get(`/api/projects/${project.id}/alert-rules`);
   expect(await rules.json()).toMatchObject([
     {
-      alert_type: 'resolved',
+      alert_types: ['new_issue', 'regression', 'resolved'],
       conditions: {
         issue_type: { include: true, value: 'uptime_domain_failure' },
       },

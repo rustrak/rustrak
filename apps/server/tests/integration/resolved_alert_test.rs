@@ -44,7 +44,7 @@ impl Env {
             project.id,
             CreateAlertRule {
                 name: "resolved".into(),
-                alert_type: AlertType::Resolved,
+                alert_types: vec![AlertType::Resolved],
                 conditions,
                 cooldown_minutes: 0,
                 channels: vec![AlertRuleChannelInput {

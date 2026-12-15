@@ -1379,6 +1379,7 @@
         "escalating": "<strong>보관한 이슈가 에스컬레이션</strong>될 때",
         "resolved": "<strong>이슈가 해결</strong>되면 "
       },
+      "whenAny": "<strong>{triggers}</strong> 발생 시 ",
       "inEnvironments": "<strong>{envs}</strong> 환경에서 ",
       "atLevel": "<strong>{level}</strong> 이상의 ",
       "afterEvents": "이벤트가 <strong>{count, number}개</strong> 쌓인 뒤 ",

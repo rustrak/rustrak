@@ -31,11 +31,16 @@ export interface FilterFields {
 }
 
 /**
- * Whether a trigger has a level to filter on: feedback and resolutions have
- * none, and a level left on them would keep the rule from ever firing.
+ * Whether any of a rule's triggers has a level to filter on: feedback and
+ * resolutions have none, and a level on a rule with nothing else would keep
+ * it from ever firing.
  */
-export const hasLevel = (type: AlertType) =>
-  type !== 'new_feedback' && type !== 'resolved';
+export const hasLevel = (types: readonly AlertType[]) =>
+  types.some((type) => type !== 'new_feedback' && type !== 'resolved');
+
+/** Whether any of a rule's triggers is about more than one type of issue. */
+export const hasIssueType = (types: readonly AlertType[]) =>
+  types.some((type) => type !== 'new_feedback');
 
 /**
  * The conditions a rule is saved with. A filter left at its default is not
@@ -44,7 +49,7 @@ export const hasLevel = (type: AlertType) =>
  */
 export function conditionsFromForm(
   form: Omit<FilterFields, 'environments'> & {
-    alert_type: AlertType;
+    alert_types: readonly AlertType[];
     /** A typed line splits on commas; a picked list is taken name by name. */
     environments: string | string[];
   },
@@ -56,12 +61,12 @@ export function conditionsFromForm(
   const environments = names.map((e) => e.trim()).filter(Boolean);
   return {
     ...(form.min_level !== 'any' &&
-      hasLevel(form.alert_type) && { min_level: form.min_level }),
+      hasLevel(form.alert_types) && { min_level: form.min_level }),
     ...(environments.length > 0 && { environments }),
-    ...(form.alert_type === 'new_issue' &&
+    ...(form.alert_types.includes('new_issue') &&
       form.min_events > 1 && { min_events: form.min_events }),
     ...(form.issue_type !== 'any' &&
-      form.alert_type !== 'new_feedback' && {
+      hasIssueType(form.alert_types) && {
         issue_type: {
           include: form.issue_type_include,
           value: form.issue_type,

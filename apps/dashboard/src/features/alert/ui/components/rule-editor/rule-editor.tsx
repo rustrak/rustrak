@@ -36,7 +36,6 @@ import {
   COOLDOWN_PRESETS,
   channelsHref,
   cooldownUnit,
-  defaultCooldown,
 } from '@/features/alert/model/rule-summary';
 import { useChannelRouting } from '@/features/alert/ui/hooks/use-channel-routing';
 import type { ApiError } from '@/shared/api/query';
@@ -49,6 +48,7 @@ import {
   conditionsFromForm,
   environmentsOf,
   formFromConditions,
+  hasIssueType,
   hasLevel,
   type IssueType,
   issueTypes,
@@ -73,7 +73,7 @@ import { ChannelPicker } from './channel-picker/channel-picker';
 export function RuleEditor({
   projectId,
   rule,
-  initialType,
+  initialTypes,
   initialIssueType,
   metricMonitorHref,
   integrations,
@@ -83,8 +83,8 @@ export function RuleEditor({
 }: {
   projectId: number;
   rule: AlertRuleResponse | null;
-  /** The trigger a new alert starts on. */
-  initialType: AlertType;
+  /** The triggers a new alert starts on. */
+  initialTypes: AlertType[];
   /** The only issue type a new alert starts on, if any. */
   initialIssueType?: IssueType;
   /** A new alert can be a metric monitor instead: where its form is. */
@@ -108,10 +108,10 @@ export function RuleEditor({
   const form = useRuleForm(
     {
       name: rule?.name ?? '',
-      alert_type: rule?.alert_type ?? initialType,
+      alert_types: rule?.alert_types ?? initialTypes,
       selected_integration_ids: rule?.integration_ids ?? [],
       is_enabled: rule?.is_enabled ?? true,
-      cooldown_minutes: rule?.cooldown_minutes ?? defaultCooldown(initialType),
+      cooldown_minutes: rule?.cooldown_minutes ?? 0,
       ...formFromConditions(rule?.conditions ?? {}),
       ...(initialIssueType && { issue_type: initialIssueType }),
       environments: environmentsOf(rule?.conditions ?? {}),
@@ -134,7 +134,7 @@ export function RuleEditor({
     }
     const body = {
       name: data.name,
-      alert_type: data.alert_type,
+      alert_types: data.alert_types,
       channels: buildChannelsPayload(
         data.selected_integration_ids,
         routing.routingMap,
@@ -299,10 +299,10 @@ export function RuleEditor({
           <p className="text-body text-fg-secondary leading-relaxed">
             <RuleSentence
               rule={{
-                type: values.alert_type,
+                types: values.alert_types,
                 environments: values.environments,
                 // One left in the form by another trigger is not saved.
-                minLevel: hasLevel(values.alert_type)
+                minLevel: hasLevel(values.alert_types)
                   ? values.min_level
                   : 'any',
                 minEvents: values.min_events,
@@ -430,7 +430,7 @@ function Step({
   );
 }
 
-/** What the alert fires on: one option per trigger, side by side. */
+/** What the alert fires on, any of those picked, side by side. */
 function TriggerChoice({
   form,
   metricMonitorHref,
@@ -440,30 +440,30 @@ function TriggerChoice({
   metricMonitorHref?: string;
 }) {
   const t = useTranslations('alerts');
-  const current = useSelector(form.store, (state) => state.values.alert_type);
+  const current = new Set(
+    useSelector(form.store, (state) => state.values.alert_types),
+  );
   return (
     <div className="grid gap-2 sm:grid-cols-3">
-      {alertTypes.map(({ type }) => {
-        const on = current === type;
+      {alertTypes.map((type) => {
+        const on = current.has(type);
         return (
           <button
             key={type}
             type="button"
             aria-pressed={on}
             onClick={() => {
-              // A cooldown still at the old trigger's default follows the new one.
-              if (
-                form.getFieldValue('cooldown_minutes') ===
-                defaultCooldown(current)
-              ) {
-                form.setFieldValue('cooldown_minutes', defaultCooldown(type));
-              }
-              form.setFieldValue('alert_type', type);
+              const next = alertTypes.filter((t) =>
+                t === type ? !on : current.has(t),
+              );
+              // An alert fires on something: the last one stays.
+              if (next.length === 0) return;
+              form.setFieldValue('alert_types', next);
               // Only new issues show the event count; one left invalid
               // there would block the save from a field no longer on screen.
               const minEvents = form.getFieldValue('min_events');
               if (
-                type !== 'new_issue' &&
+                !next.includes('new_issue') &&
                 !(Number.isInteger(minEvents) && minEvents >= 1)
               ) {
                 form.setFieldValue('min_events', 1);
@@ -478,12 +478,12 @@ function TriggerChoice({
           >
             <span
               className={cn(
-                'mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full border',
+                'mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-xs border',
                 on ? 'border-fg-brand' : 'border-border-strong',
               )}
             >
               {on ? (
-                <span className="size-1.5 rounded-full bg-fg-brand" />
+                <span className="size-1.5 rounded-[1px] bg-fg-brand" />
               ) : null}
             </span>
             <span className="flex min-w-0 flex-col gap-0.5">
@@ -516,13 +516,14 @@ function TriggerChoice({
 
 type FilterKey = 'environment' | 'level' | 'issueType' | 'events';
 
-/** The filters a trigger can take, in the order they are offered. */
-function filtersFor(type: AlertType): FilterKey[] {
-  if (type === 'new_feedback') return ['environment'];
-  if (type === 'resolved') return ['environment', 'issueType'];
-  if (type === 'new_issue')
-    return ['environment', 'level', 'issueType', 'events'];
-  return ['environment', 'level', 'issueType'];
+/** The filters any of the triggers can take, in the order they are offered. */
+function filtersFor(types: AlertType[]): FilterKey[] {
+  return [
+    'environment',
+    ...(hasLevel(types) ? (['level'] as const) : []),
+    ...(hasIssueType(types) ? (['issueType'] as const) : []),
+    ...(types.includes('new_issue') ? (['events'] as const) : []),
+  ];
 }
 
 /** The filters a saved rule already sets. */
@@ -551,7 +552,7 @@ function Filters({
   const t = useTranslations('alerts');
   const values = useSelector(form.store, (state) => state.values);
   const [shown, setShown] = useState(() => setFilters(values));
-  const offered = filtersFor(values.alert_type);
+  const offered = filtersFor(values.alert_types);
   const rows = offered.filter((key) => shown.has(key));
   const addable = offered.filter((key) => !shown.has(key));
 

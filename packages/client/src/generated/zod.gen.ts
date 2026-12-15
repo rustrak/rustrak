@@ -181,7 +181,7 @@ export const zAlertType = z.enum([
  * Response for alert rule including linked integration info
  */
 export const zAlertRuleResponse = z.object({
-    alert_type: zAlertType,
+    alert_types: z.array(zAlertType),
     channels: z.array(zAlertRuleChannelInput),
     conditions: z.record(z.string(), z.unknown()),
     cooldown_minutes: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
@@ -538,7 +538,7 @@ export const zAgentConversation = z.object({
  * DTO for creating an alert rule
  */
 export const zCreateAlertRule = z.object({
-    alert_type: zAlertType,
+    alert_types: z.array(zAlertType),
     channels: z.optional(z.array(zAlertRuleChannelInput)),
     conditions: z.optional(z.record(z.string(), z.unknown())),
     cooldown_minutes: z.optional(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
@@ -3058,7 +3058,7 @@ export const zUpdateAlertIntegration = z.object({
  * DTO for updating an alert rule
  */
 export const zUpdateAlertRule = z.object({
-    alert_type: z.nullish(zAlertType),
+    alert_types: z.nullish(z.array(zAlertType)),
     channels: z.nullish(z.array(zAlertRuleChannelInput)),
     conditions: z.nullish(z.record(z.string(), z.unknown())),
     cooldown_minutes: z.nullish(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),

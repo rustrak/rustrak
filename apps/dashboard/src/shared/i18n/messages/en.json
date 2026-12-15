@@ -1379,6 +1379,7 @@
         "escalating": "When <strong>an archived issue escalates</strong>",
         "resolved": "When <strong>an issue is resolved</strong>"
       },
+      "whenAny": "On <strong>{triggers}</strong>",
       "inEnvironments": " in <strong>{envs}</strong>",
       "atLevel": ", of level <strong>{level}</strong> or higher",
       "afterEvents": ", once it reaches <strong>{count} events</strong>",

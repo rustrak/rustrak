@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cooldownUnit, defaultCooldown, newAlertHref } from './rule-summary';
+import { cooldownUnit, newAlertHref } from './rule-summary';
 
 describe('cooldownUnit', () => {
   it('reads minutes in the largest whole unit', () => {
@@ -11,21 +11,16 @@ describe('cooldownUnit', () => {
   });
 });
 
-describe('defaultCooldown', () => {
-  it('starts an every-event rule at every time, the rest at an hour', () => {
-    expect(defaultCooldown('new_event')).toBe(0);
-    expect(defaultCooldown('new_issue')).toBe(60);
-  });
-});
-
 describe('newAlertHref', () => {
-  it('carries the trigger and the issue type the form starts on', () => {
+  it('carries the triggers and the issue type the form starts on', () => {
     expect(newAlertHref(7)).toBe('/projects/7/alerts/new');
-    expect(newAlertHref(7, 'resolved')).toBe(
+    expect(newAlertHref(7, ['resolved'])).toBe(
       '/projects/7/alerts/new?type=resolved',
     );
-    expect(newAlertHref(7, 'new_issue', 'uptime_domain_failure')).toBe(
-      '/projects/7/alerts/new?type=new_issue&issueType=uptime_domain_failure',
+    expect(
+      newAlertHref(7, ['new_issue', 'resolved'], 'uptime_domain_failure'),
+    ).toBe(
+      '/projects/7/alerts/new?type=new_issue,resolved&issueType=uptime_domain_failure',
     );
   });
 });
