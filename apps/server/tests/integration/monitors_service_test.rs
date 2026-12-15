@@ -944,3 +944,50 @@ async fn a_run_that_ends_late_in_its_minute_does_not_hide_the_next_miss() {
         assert_eq!(failures[0].reason, FailureReason::Missed);
     }
 }
+
+#[cfg(feature = "postgres")]
+#[actix_web::test]
+async fn existing_monitor_checks_in_while_another_monitor_and_project_are_locked() {
+    let db = TestDb::new().await;
+    let pid = project(&db.pool).await;
+    let first_run = at("2026-01-01T05:00:00Z");
+    upsert(&db.pool, pid, 1, first_run).await;
+    upsert_minutely(&db.pool, pid, first_run).await;
+
+    let mut blocker = db.pool.begin().await.unwrap();
+    sqlx::query("SELECT pg_advisory_xact_lock(1, $1)")
+        .bind(pid)
+        .execute(&mut *blocker)
+        .await
+        .unwrap();
+    sqlx::query(
+        "SELECT id FROM monitors WHERE project_id = $1 AND slug = 'backup' FOR NO KEY UPDATE",
+    )
+    .bind(pid)
+    .fetch_one(&mut *blocker)
+    .await
+    .unwrap();
+
+    let run_id = Uuid::new_v4();
+    let check_in = CheckIn::new(run_id, "tick", CheckInStatus::Ok, None, None, None, None).unwrap();
+    let result = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        MonitorService::process_check_in(
+            &db.pool,
+            &Default::default(),
+            pid,
+            check_in,
+            at("2026-01-01T05:01:00Z"),
+        ),
+    )
+    .await;
+    blocker.rollback().await.unwrap();
+    result
+        .expect("check-in waited for another monitor")
+        .unwrap();
+
+    let monitor = MonitorService::get_by_slug(&db.pool, pid, "tick")
+        .await
+        .unwrap();
+    assert_eq!(monitor.environments[0].recent_checkins[0].id, run_id);
+}

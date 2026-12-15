@@ -91,9 +91,6 @@ impl MonitorService {
         received: DateTime<Utc>,
     ) -> AppResult<Vec<MonitorFailure>> {
         let mut tx = begin_write(pool).await?;
-        // The reads below decide what to insert, and `Sentry.withMonitor`
-        // sends a run's start and result at once.
-        lock_project(&mut tx, project_id).await?;
         let monitor = upsert_monitor(&mut tx, project_id, &check_in).await?;
         let env = ensure_environment(&mut tx, monitor.id, &check_in.environment).await?;
 
@@ -222,12 +219,11 @@ impl MonitorService {
         let now = now.duration_trunc(Duration::minutes(1)).unwrap_or(now);
         let mut failures = Vec::new();
 
-        let due: Vec<(Uuid, Uuid, i32)> = sqlx::query_as(
+        let due: Vec<(Uuid, Uuid)> = sqlx::query_as(
             r#"
-            SELECT e.id, e.monitor_id, m.project_id
-            FROM monitor_environments e
-            JOIN monitors m ON m.id = e.monitor_id
-            WHERE e.next_checkin_latest <= $1
+            SELECT id, monitor_id
+            FROM monitor_environments
+            WHERE next_checkin_latest <= $1
             "#,
         )
         .bind(now)
@@ -236,16 +232,16 @@ impl MonitorService {
         // Each environment commits on its own, so one that fails (deleted
         // mid-sweep) is logged and skipped instead of dropping the reports of
         // those already committed.
-        for (env_id, monitor_id, project_id) in due {
-            match sweep_missed(pool, events, project_id, env_id, monitor_id, now).await {
+        for (env_id, monitor_id) in due {
+            match sweep_missed(pool, events, env_id, monitor_id, now).await {
                 Ok(found) => failures.extend(found),
                 Err(e) => log::error!("Monitor sweep skipped environment {env_id}: {e}"),
             }
         }
 
-        let open: Vec<(Uuid, Uuid, Uuid, i32)> = sqlx::query_as(
+        let open: Vec<(Uuid, Uuid, Uuid)> = sqlx::query_as(
             r#"
-            SELECT id, monitor_id, monitor_environment_id, project_id
+            SELECT id, monitor_id, monitor_environment_id
             FROM monitor_checkins
             WHERE status = 'in_progress' AND timeout_at <= $1
             "#,
@@ -253,12 +249,8 @@ impl MonitorService {
         .bind(now)
         .fetch_all(pool)
         .await?;
-        for (checkin_id, monitor_id, env_id, project_id) in open {
-            match sweep_timeout(
-                pool, events, project_id, checkin_id, monitor_id, env_id, now,
-            )
-            .await
-            {
+        for (checkin_id, monitor_id, env_id) in open {
+            match sweep_timeout(pool, events, checkin_id, monitor_id, env_id, now).await {
                 Ok(found) => failures.extend(found),
                 Err(e) => log::error!("Monitor sweep skipped check-in {checkin_id}: {e}"),
             }
@@ -488,10 +480,9 @@ impl CheckInWithEnv {
     }
 }
 
-/// Serializes a project's monitor writes (check-ins and the sweep). SQLite's
-/// `BEGIN IMMEDIATE` already does; on Postgres an advisory lock in the
-/// two-key space, so it never meets the digest's one-key lock.
-async fn lock_project(tx: &mut Tx<'_>, project_id: i32) -> AppResult<()> {
+/// Serializes check-in-driven monitor creation so the project limit is respected.
+/// SQLite's `BEGIN IMMEDIATE` already does this.
+async fn lock_project_for_creation(tx: &mut Tx<'_>, project_id: i32) -> AppResult<()> {
     #[cfg(feature = "postgres")]
     sqlx::query("SELECT pg_advisory_xact_lock(1, $1)")
         .bind(project_id)
@@ -506,13 +497,12 @@ async fn lock_project(tx: &mut Tx<'_>, project_id: i32) -> AppResult<()> {
 async fn sweep_missed(
     pool: &DbPool,
     events: &PluginEvents,
-    project_id: i32,
     env_id: Uuid,
     monitor_id: Uuid,
     now: DateTime<Utc>,
 ) -> AppResult<Vec<MonitorFailure>> {
     let mut tx = begin_write(pool).await?;
-    lock_project(&mut tx, project_id).await?;
+    let monitor = load_monitor_for_write(&mut tx, monitor_id).await?;
     let env = reload_environment(&mut tx, env_id).await?;
     // Re-checked under the lock: a check-in or another sweep may have moved it.
     let (Some(expected), Some(latest)) = (env.next_checkin, env.next_checkin_latest) else {
@@ -521,11 +511,10 @@ async fn sweep_missed(
     if latest > now {
         return Ok(Vec::new());
     }
-    let monitor = load_monitor(&mut tx, monitor_id).await?;
     let config = &monitor.config.0;
     // Crons off drops check-ins at ingest, so a due slot is no miss. The
     // schedule still moves, or turning crons back on would miss at once.
-    if crons_off(&mut tx, project_id).await? {
+    if crons_off(&mut tx, monitor.project_id).await? {
         let most_recent = config.prev_checkin(expected, now);
         update_environment(&mut tx, &env, config, env.last_checkin, most_recent, None).await?;
         tx.commit().await?;
@@ -565,14 +554,13 @@ async fn sweep_missed(
 async fn sweep_timeout(
     pool: &DbPool,
     events: &PluginEvents,
-    project_id: i32,
     checkin_id: Uuid,
     monitor_id: Uuid,
     env_id: Uuid,
     now: DateTime<Utc>,
 ) -> AppResult<Vec<MonitorFailure>> {
     let mut tx = begin_write(pool).await?;
-    lock_project(&mut tx, project_id).await?;
+    let monitor = load_monitor_for_write(&mut tx, monitor_id).await?;
     // `timeout_at` again: a heartbeat since the scan can have pushed it out.
     let timed_out = sqlx::query_as::<_, CheckInRow>(
         r#"
@@ -591,10 +579,9 @@ async fn sweep_timeout(
     };
     let mut failures = Vec::new();
     // Crons off: the closing check-in was dropped at ingest, not late.
-    if !crons_off(&mut tx, project_id).await?
+    if !crons_off(&mut tx, monitor.project_id).await?
         && !has_newer_result(&mut tx, env_id, timed_out.date_added).await?
     {
-        let monitor = load_monitor(&mut tx, monitor_id).await?;
         let env = reload_environment(&mut tx, env_id).await?;
         failures = mark_failed(&mut tx, &monitor, &env, &timed_out, FailureReason::Timeout).await?;
     }
@@ -631,16 +618,40 @@ async fn find_monitor(pool: &DbPool, project_id: i32, slug: &str) -> AppResult<M
     .ok_or_else(|| not_found(slug))
 }
 
-async fn load_monitor(tx: &mut Tx<'_>, id: Uuid) -> AppResult<MonitorRow> {
-    Ok(sqlx::query_as::<_, MonitorRow>(
-        r#"
-        SELECT id, project_id, slug, name, config, is_muted, created_at
-        FROM monitors WHERE id = $1
-        "#,
-    )
-    .bind(id)
-    .fetch_one(&mut **tx)
-    .await?)
+// Check-in processing and the sweep must lock the monitor before reading or
+// writing its environments and runs. A key-share lock from a foreign-key check
+// can still proceed. On SQLite, the write transaction already serializes writes.
+const MONITOR_WRITE_LOCK: &str = if cfg!(feature = "postgres") {
+    " FOR NO KEY UPDATE"
+} else {
+    ""
+};
+
+async fn load_monitor_for_write(tx: &mut Tx<'_>, id: Uuid) -> AppResult<MonitorRow> {
+    let query = format!(
+        "SELECT id, project_id, slug, name, config, is_muted, created_at
+         FROM monitors WHERE id = $1{MONITOR_WRITE_LOCK}"
+    );
+    Ok(sqlx::query_as::<_, MonitorRow>(sqlx::AssertSqlSafe(query))
+        .bind(id)
+        .fetch_one(&mut **tx)
+        .await?)
+}
+
+async fn find_monitor_for_write(
+    tx: &mut Tx<'_>,
+    project_id: i32,
+    slug: &str,
+) -> AppResult<Option<MonitorRow>> {
+    let query = format!(
+        "SELECT id, project_id, slug, name, config, is_muted, created_at
+         FROM monitors WHERE project_id = $1 AND slug = $2{MONITOR_WRITE_LOCK}"
+    );
+    Ok(sqlx::query_as::<_, MonitorRow>(sqlx::AssertSqlSafe(query))
+        .bind(project_id)
+        .bind(slug)
+        .fetch_optional(&mut **tx)
+        .await?)
 }
 
 /// Finds the check-in's monitor, creating or reconfiguring it from
@@ -652,16 +663,13 @@ async fn upsert_monitor(
     project_id: i32,
     check_in: &CheckIn,
 ) -> AppResult<MonitorRow> {
-    let existing = sqlx::query_as::<_, MonitorRow>(
-        r#"
-        SELECT id, project_id, slug, name, config, is_muted, created_at
-        FROM monitors WHERE project_id = $1 AND slug = $2
-        "#,
-    )
-    .bind(project_id)
-    .bind(&check_in.monitor_slug)
-    .fetch_optional(&mut **tx)
-    .await?;
+    let mut existing = find_monitor_for_write(tx, project_id, &check_in.monitor_slug).await?;
+    if existing.is_none() && check_in.monitor_config.is_some() {
+        lock_project_for_creation(tx, project_id).await?;
+        // A concurrent first check-in may have created this monitor while
+        // we were waiting for the project lock.
+        existing = find_monitor_for_write(tx, project_id, &check_in.monitor_slug).await?;
+    }
 
     match (existing, check_in.monitor_config.clone()) {
         (Some(mut monitor), Some(input)) => {
