@@ -694,7 +694,7 @@ async fn upsert_monitor(
         (Some(monitor), None) => Ok(monitor),
         (None, Some(input)) => {
             let config = input.validate(None)?;
-            // Under the project lock the caller holds, so two new slugs
+            // Under the project lock taken above, so two new slugs
             // cannot both take the last place.
             let (count,): (i64,) =
                 sqlx::query_as("SELECT COUNT(*) FROM monitors WHERE project_id = $1")
