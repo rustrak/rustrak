@@ -1,5 +1,11 @@
 # @rustrak/server
 
+## 0.39.2
+
+### Patch Changes
+
+- [#765](https://github.com/rustrak/rustrak/pull/765) [`787c602`](https://github.com/rustrak/rustrak/commit/787c602602c4cdb91f38f6113044e765c5043a49) Thanks [@ysemennikov](https://github.com/ysemennikov)! - On PostgreSQL, check-ins and cron sweeps now lock one monitor at a time. A slow write for one monitor no longer blocks check-ins for other existing monitors in the project.
+
 ## 0.39.1
 
 ### Patch Changes
