@@ -4,6 +4,7 @@
 
 use crate::common::crash::{
     assert_acked_events_survive, assert_alerts_survive, assert_plugin_events_survive,
+    assert_resolved_alerts_survive,
 };
 
 #[tokio::test]
@@ -50,4 +51,11 @@ async fn crash_after_alerts_before_delete_with_a_subscribed_plugin() {
 #[tokio::test]
 async fn crash_after_digest_commit_before_release_with_a_subscribed_plugin() {
     assert_plugin_events_survive("digest.after_commit_before_release").await;
+}
+
+/// A resolution alerted, then the process died before it left the queue: the
+/// next run alerts the rest and not that one again.
+#[tokio::test]
+async fn crash_after_a_resolved_alert_before_it_leaves_the_queue() {
+    assert_resolved_alerts_survive("alerts.after_resolved_before_delete").await;
 }

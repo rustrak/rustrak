@@ -357,14 +357,21 @@ impl AppState {
             }
         });
 
-        supervise("alert retries", {
+        supervise("alerts", {
             let pool = pool.clone();
             let smtp = self.config.smtp.clone();
+            let dashboard_url = self.config.dashboard_url();
             move || {
                 let pool = pool.clone();
                 let smtp = smtp.clone();
+                let dashboard_url = dashboard_url.clone();
                 async move {
                     loop {
+                        if let Err(e) =
+                            AlertService::fire_resolved(&pool, &dashboard_url, &smtp).await
+                        {
+                            log::error!("Resolved alerts worker error: {:?}", e);
+                        }
                         if let Err(e) = AlertService::process_retry_queue(
                             &pool,
                             &smtp,

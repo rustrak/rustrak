@@ -588,7 +588,7 @@ async fn new_issue_alert_links_to_the_dashboard_the_processors_were_given() {
         project,
         CreateAlertRule {
             name: "New issues".to_string(),
-            alert_type: AlertType::NewIssue,
+            alert_types: vec![AlertType::NewIssue],
             channels: vec![AlertRuleChannelInput {
                 integration_id: channel.id,
                 routing_override: json!({}),
@@ -669,7 +669,7 @@ async fn replayed_event_fires_the_rules_that_had_not_recorded_it() {
     // In cooldown, so rows are recorded and nothing is delivered.
     let rule_in_cooldown = |name: &str| CreateAlertRule {
         name: name.to_string(),
-        alert_type: AlertType::NewIssue,
+        alert_types: vec![AlertType::NewIssue],
         channels: vec![AlertRuleChannelInput {
             integration_id: channel.id,
             routing_override: json!({}),

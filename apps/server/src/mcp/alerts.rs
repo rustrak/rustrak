@@ -143,7 +143,7 @@ impl RustrakMcp {
     }
 
     #[tool(
-        description = "Create an alert rule for a project: alert_type is new_issue, regression, new_feedback or new_event (any event of an issue); channels are the alert channels it notifies, each { integration_id, routing_override? }. Without channels the rule fires but sends nothing.",
+        description = "Create an alert rule for a project: alert_types is what fires it, any of new_issue, regression, new_feedback, new_event (any event of an issue), escalating and resolved; channels are the alert channels it notifies, each { integration_id, routing_override? }. Without channels the rule fires but sends nothing.",
         annotations(destructive_hint = false)
     )]
     async fn create_alert_rule(
@@ -161,7 +161,7 @@ impl RustrakMcp {
     }
 
     #[tool(
-        description = "Update an alert rule: any of name, alert_type, is_enabled, conditions, cooldown_minutes, channels. channels, when given, replace the linked channels whole.",
+        description = "Update an alert rule: any of name, alert_types, is_enabled, conditions, cooldown_minutes, channels. channels, when given, replace the linked channels whole.",
         annotations(destructive_hint = false)
     )]
     async fn update_alert_rule(&self, Parameters(a): Parameters<UpdateRuleArgs>) -> CallToolResult {

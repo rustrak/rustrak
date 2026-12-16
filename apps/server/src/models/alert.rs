@@ -136,6 +136,9 @@ pub enum AlertType {
     /// An issue archived until escalating escalated: Sentry's "An issue
     /// escalates".
     Escalating,
+    /// An issue was resolved, by hand or by Rustrak: Sentry's "An issue is
+    /// resolved".
+    Resolved,
 }
 
 impl std::fmt::Display for AlertType {
@@ -146,6 +149,7 @@ impl std::fmt::Display for AlertType {
             AlertType::NewFeedback => write!(f, "new_feedback"),
             AlertType::NewEvent => write!(f, "new_event"),
             AlertType::Escalating => write!(f, "escalating"),
+            AlertType::Resolved => write!(f, "resolved"),
         }
     }
 }
@@ -352,7 +356,9 @@ pub struct AlertRule {
     pub id: i32,
     pub project_id: i32,
     pub name: String,
-    pub alert_type: AlertType,
+    /// Any of these fires the rule.
+    #[sqlx(json)]
+    pub alert_types: Vec<AlertType>,
     pub is_enabled: bool,
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     pub conditions: serde_json::Value,
@@ -369,10 +375,13 @@ pub struct AlertRule {
 pub struct CreateAlertRule {
     #[schemars(description = "Rule name")]
     pub name: String,
+    /// Any of these fires the rule, once per event. A single one is also
+    /// taken under its old name, `alert_type`.
+    #[serde(alias = "alert_type", deserialize_with = "one_or_many")]
     #[schemars(
-        description = "What fires the rule: new_issue, regression, new_feedback or new_event (any event of an issue)"
+        description = "What fires the rule, any of: new_issue, regression, new_feedback, new_event (any event of an issue), escalating, resolved"
     )]
-    pub alert_type: AlertType,
+    pub alert_types: Vec<AlertType>,
     #[serde(default = "default_conditions")]
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     #[schemars(
@@ -385,6 +394,36 @@ pub struct CreateAlertRule {
     #[serde(default)]
     #[schemars(description = "Alert channels the rule notifies")]
     pub channels: Vec<AlertRuleChannelInput>,
+}
+
+/// A list of triggers, or the single one rules had before.
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    expecting = "expected alert types: new_issue, regression, new_feedback, new_event, escalating or resolved"
+)]
+enum OneOrMany {
+    One(AlertType),
+    Many(Vec<AlertType>),
+}
+
+impl From<OneOrMany> for Vec<AlertType> {
+    fn from(given: OneOrMany) -> Self {
+        match given {
+            OneOrMany::One(one) => vec![one],
+            OneOrMany::Many(many) => many,
+        }
+    }
+}
+
+fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<AlertType>, D::Error> {
+    OneOrMany::deserialize(d).map(Into::into)
+}
+
+fn some_one_or_many<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Vec<AlertType>>, D::Error> {
+    Ok(Option::<OneOrMany>::deserialize(d)?.map(Into::into))
 }
 
 fn default_conditions() -> serde_json::Value {
@@ -415,8 +454,10 @@ fn default_empty_object() -> serde_json::Value {
 pub struct UpdateAlertRule {
     #[schemars(description = "Rule name")]
     pub name: Option<String>,
-    /// What the rule fires on; rules are independent, so any trigger may change.
-    pub alert_type: Option<AlertType>,
+    /// What the rule fires on, replaced whole. A single one is also taken
+    /// under its old name, `alert_type`.
+    #[serde(default, alias = "alert_type", deserialize_with = "some_one_or_many")]
+    pub alert_types: Option<Vec<AlertType>>,
     #[schemars(description = "false pauses the rule without deleting it")]
     pub is_enabled: Option<bool>,
     #[cfg_attr(feature = "openapi", schema(value_type = Option<Object>))]
@@ -437,7 +478,8 @@ pub struct AlertRuleResponse {
     pub id: i32,
     pub project_id: i32,
     pub name: String,
-    pub alert_type: AlertType,
+    /// Any of these fires the rule.
+    pub alert_types: Vec<AlertType>,
     pub is_enabled: bool,
     #[cfg_attr(feature = "openapi", schema(value_type = Object))]
     pub conditions: serde_json::Value,
@@ -461,7 +503,7 @@ impl AlertRule {
             id: self.id,
             project_id: self.project_id,
             name: self.name.clone(),
-            alert_type: self.alert_type,
+            alert_types: self.alert_types.clone(),
             is_enabled: self.is_enabled,
             conditions: self.conditions.clone(),
             cooldown_minutes: self.cooldown_minutes,
@@ -549,10 +591,11 @@ impl RuleConditions {
     ) -> bool {
         let rank = |l: &str| LEVELS.iter().position(|x| *x == l);
         // An event without a level is an error, as Sentry stores it.
-        let level_ok = self
-            .min_level
-            .as_deref()
-            .is_none_or(|min| rank(level.unwrap_or("error")) >= rank(min));
+        // A resolution is not an event and has no level to compare, so the
+        // filter never passes one, as in Sentry's `LevelConditionHandler`.
+        let level_ok = self.min_level.as_deref().is_none_or(|min| {
+            alert_type != AlertType::Resolved && rank(level.unwrap_or("error")) >= rank(min)
+        });
         let environment_ok = self.environments.is_empty()
             || environment.is_some_and(|e| self.environments.iter().any(|x| x == e));
         let count_ok =
@@ -744,6 +787,15 @@ mod tests {
         assert!(c.matches(AlertType::NewIssue, "error", Some("error"), None, 1));
         assert!(c.matches(AlertType::NewIssue, "error", None, None, 1));
         assert!(!c.matches(AlertType::NewIssue, "error", Some("warning"), None, 1));
+    }
+
+    /// Sentry's `LevelConditionHandler` reads the level of an event, and a
+    /// resolution is not one: the filter never passes.
+    #[test]
+    fn min_level_never_passes_a_resolution() {
+        let c = conditions(json!({ "min_level": "debug" }));
+        assert!(!c.matches(AlertType::Resolved, "error", Some("fatal"), None, 1));
+        assert!(conditions(json!({})).matches(AlertType::Resolved, "error", None, None, 1));
     }
 
     #[test]

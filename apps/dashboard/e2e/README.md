@@ -68,6 +68,10 @@ watching that test, and only that test, go red.
 | Resolved feedback leaves the inbox | `telemetry` | Feedback muted instead of resolved |
 | A failed check-in through the page's URL marks the monitor failing | `crons` | A failed run reported as OK |
 | A new-issue alert POSTs to its webhook | `alerts` | An alert saved without its channel |
+| Resolving an issue POSTs to the webhook of a `resolved` alert | `alerts` | The alert worker never firing resolutions |
+| An alert made from an uptime monitor's page is saved for outages only, down and back up | `alerts` | The link's filter or triggers lost on the way to the form |
+| An alert with several triggers says its minimum of events is for new issues | `alerts` | The minimum read as a limit on every trigger |
+| An address mixing a metric monitor with triggers saves the triggers alone | `alerts` | The form opening on a trigger it cannot save |
 | **Settings and access** | | |
 | A renamed project is listed by its new name | `settings` | The name never sent |
 | A deleted project is gone and its DSN refuses events | `settings` | A delete that never reaches the server |

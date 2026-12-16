@@ -437,7 +437,7 @@ async fn rule(s: &Setup, alert_type: AlertType, conditions: Value) {
         s.project.id,
         CreateAlertRule {
             name: alert_type.to_string(),
-            alert_type,
+            alert_types: vec![alert_type],
             conditions,
             cooldown_minutes: 0,
             channels: vec![AlertRuleChannelInput {

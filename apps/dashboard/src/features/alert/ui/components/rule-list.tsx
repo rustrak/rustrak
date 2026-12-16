@@ -1,8 +1,4 @@
-import type {
-  AlertIntegration,
-  AlertRuleResponse,
-  AlertType,
-} from '@rustrak/client';
+import type { AlertIntegration, AlertRuleResponse } from '@rustrak/client';
 import {
   cn,
   focusRingInset,
@@ -11,6 +7,7 @@ import {
   Switch,
   Text,
 } from '@rustrak/ui';
+import { alertTypes } from '@/features/alert/model/alert-types';
 import {
   alertHref,
   cooldownUnit,
@@ -22,6 +19,7 @@ import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
 import { AlertTypeIcon } from './alert-type-icon';
 import { ProviderIcon } from './provider-icon';
+import { useAlertTypeName } from './rule-sentence';
 
 const COLUMNS =
   'lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_8rem_8rem_3rem]';
@@ -47,7 +45,7 @@ function useConditionLabels() {
     ...(shape.minLevel !== 'any'
       ? [t('editor.levelOrHigher', { level: shape.minLevel })]
       : []),
-    ...(shape.type === 'new_issue' && shape.minEvents > 1
+    ...(shape.types.includes('new_issue') && shape.minEvents > 1
       ? [t('table.afterEvents', { count: shape.minEvents })]
       : []),
   ];
@@ -77,6 +75,7 @@ export function RulesTable({
   const relativeTime = useRelativeTime();
   const frequency = useFrequency();
   const conditions = useConditionLabels();
+  const typeName = useAlertTypeName();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-panel">
@@ -126,11 +125,11 @@ export function RulesTable({
                 </span>
                 <span className="flex min-w-0 items-center gap-2 text-fg-secondary text-meta">
                   <AlertTypeIcon
-                    type={rule.alert_type}
+                    type={rule.alert_types[0]}
                     className="size-3.5 shrink-0 text-fg-subtle"
                   />
                   <span className="truncate">
-                    {t(`types.${rule.alert_type}.name`)}
+                    {rule.alert_types.map(typeName).join(', ')}
                   </span>
                 </span>
                 <span className="truncate text-fg-secondary text-meta">
@@ -214,13 +213,6 @@ export function AlertStarters({
   metricMonitorHref?: string;
 }) {
   const t = useTranslations('alerts');
-  const starters: AlertType[] = [
-    'new_issue',
-    'regression',
-    'new_feedback',
-    'new_event',
-    'escalating',
-  ];
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -230,10 +222,10 @@ export function AlertStarters({
         </Text>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {starters.map((type) => (
+        {alertTypes.map((type) => (
           <Link
             key={type}
-            href={newAlertHref(projectId, type)}
+            href={newAlertHref(projectId, [type])}
             className={cn(
               'flex items-start gap-3 rounded-lg border border-border bg-panel p-4 transition-colors hover:bg-surface-hover',
               focusRingInset,

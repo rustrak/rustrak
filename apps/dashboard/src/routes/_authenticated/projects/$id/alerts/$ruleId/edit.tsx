@@ -80,7 +80,7 @@ function EditAlert({ projectId }: { projectId: number }) {
       <RuleEditor
         projectId={projectId}
         rule={rule}
-        initialType={rule.alert_type}
+        initialTypes={rule.alert_types}
         integrations={integrations}
         environments={environments}
         onSaved={() => router.push(alertHref(projectId, rule.id))}

@@ -4254,7 +4254,7 @@ async fn run_mixed_batch(ids: &[Uuid], run: MixedRun) -> Vec<String> {
         project.id,
         CreateAlertRule {
             name: "New issues".to_string(),
-            alert_type: AlertType::NewIssue,
+            alert_types: vec![AlertType::NewIssue],
             channels: vec![AlertRuleChannelInput {
                 integration_id: channel.id,
                 routing_override: json!({}),
@@ -4444,7 +4444,7 @@ async fn new_event_rule(pool: &rustrak::db::DbPool, project_id: i32) {
         project_id,
         CreateAlertRule {
             name: "Every event".to_string(),
-            alert_type: AlertType::NewEvent,
+            alert_types: vec![AlertType::NewEvent],
             channels: vec![AlertRuleChannelInput {
                 integration_id: channel.id,
                 routing_override: json!({}),

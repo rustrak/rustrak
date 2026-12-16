@@ -1360,6 +1360,10 @@
         "name": "En escalade",
         "description": "Un ticket archivé jusqu'à escalade reçoit plus d'événements que d'habitude."
       },
+      "resolved": {
+        "name": "Résolu",
+        "description": "Un problème est résolu, par quelqu'un ou parce qu'un moniteur est rétabli."
+      },
       "metric_monitor": {
         "name": "Seuil de métrique",
         "description": "Une métrique franchit un seuil sur une fenêtre. Ouvre une issue."
@@ -1372,11 +1376,14 @@
         "regression": "Quand <strong>un problème résolu revient</strong>",
         "new_feedback": "Quand <strong>un utilisateur envoie un retour</strong>",
         "new_event": "Quand <strong>un événement</strong> arrive",
-        "escalating": "Quand <strong>un ticket archivé s'intensifie</strong>"
+        "escalating": "Quand <strong>un ticket archivé s'intensifie</strong>",
+        "resolved": "Quand <strong>un problème est résolu</strong>"
       },
+      "whenAny": "En cas de <strong>{triggers}</strong>",
       "inEnvironments": " dans <strong>{envs}</strong>",
       "atLevel": ", de niveau <strong>{level}</strong> ou plus",
       "afterEvents": ", une fois à <strong>{count} événements</strong>",
+      "newIssuesAfterEvents": ", les nouveaux problèmes seulement une fois à <strong>{count} événements</strong>",
       "notify": ", prévenir <strong>{channels}</strong>",
       "notifyNobody": ", <strong>ne prévenir personne pour l’instant</strong>",
       "atMostOnce": {
@@ -1535,6 +1542,7 @@
       "new_feedback": "Être prévenu des retours utilisateurs",
       "new_event": "Être averti de chaque événement",
       "escalating": "Être averti des tickets qui s'intensifient",
+      "resolved": "Être prévenu des problèmes résolus",
       "metric_monitor": "Quand une métrique franchit un seuil"
     },
     "table": {
@@ -1545,7 +1553,7 @@
       "frequency": "Au plus",
       "lastSent": "Dernier déclenchement",
       "active": "Active",
-      "afterEvents": "après {count} événements"
+      "afterEvents": "nouveaux problèmes après {count} événements"
     },
     "detail": {
       "created": "Créée",
@@ -3833,6 +3841,7 @@
   "uptime": {
     "title": "Disponibilité",
     "newMonitor": "Nouveau moniteur",
+    "newAlert": "Nouvelle alerte",
     "count": "{count, plural, =1 {# moniteur} other {# moniteurs}}",
     "downCount": "{count, plural, =1 {# en panne} other {# en panne}}",
     "never": "Jamais",

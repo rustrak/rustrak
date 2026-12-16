@@ -429,14 +429,14 @@ function AutoCreateFilters({
   const t = useTranslations('github');
   const [filters, setFilters] = useState(() => formFromConditions(saved));
   const conditions = conditionsFromForm({
-    alert_type: 'new_issue',
+    alert_types: ['new_issue'],
     ...filters,
   });
   const changed =
     JSON.stringify(conditions) !==
     JSON.stringify(
       conditionsFromForm({
-        alert_type: 'new_issue',
+        alert_types: ['new_issue'],
         ...formFromConditions(saved),
       }),
     );

@@ -3,10 +3,21 @@ import { Fragment, type ReactNode } from 'react';
 import { useFormatter } from 'use-intl';
 import { cooldownUnit } from '@/features/alert/model/rule-summary';
 import { useTranslations } from '@/shared/i18n/use-translations';
-import { type issueTypes, levels } from '@/shared/lib/rule-conditions';
+import {
+  hasIssueType,
+  type issueTypes,
+  levels,
+} from '@/shared/lib/rule-conditions';
+
+/** A trigger's name, as the form offers it. */
+export function useAlertTypeName() {
+  const t = useTranslations('alerts.types');
+  return (type: AlertType) => t(`${type}.name`);
+}
 
 export interface RuleShape {
-  type: AlertType;
+  /** Any of them fires the rule. */
+  types: AlertType[];
   environments: string[];
   minLevel: (typeof levels)[number] | 'any';
   /** New issues only: the event count that fires instead of the first. */
@@ -26,6 +37,7 @@ export interface RuleShape {
  */
 export function RuleSentence({ rule }: { rule: RuleShape }) {
   const t = useTranslations('alerts.sentence');
+  const typeName = useAlertTypeName();
   const format = useFormatter();
   const strong = (chunks: ReactNode) => (
     <strong className="font-medium text-fg">{chunks}</strong>
@@ -44,7 +56,19 @@ export function RuleSentence({ rule }: { rule: RuleShape }) {
   return (
     <span>
       {t.rich('layout', {
-        when: () => part('when', t.rich(`when.${rule.type}`, { strong })),
+        when: () =>
+          part(
+            'when',
+            rule.types.length === 1
+              ? t.rich(`when.${rule.types[0]}`, { strong })
+              : t.rich('whenAny', {
+                  triggers: format.list(
+                    rule.types.map((type) => typeName(type)),
+                    { type: 'disjunction' },
+                  ),
+                  strong,
+                }),
+          ),
         env: () =>
           part(
             'env',
@@ -65,7 +89,7 @@ export function RuleSentence({ rule }: { rule: RuleShape }) {
         type: () =>
           part(
             'type',
-            rule.type !== 'new_feedback' && rule.issueType !== 'any'
+            hasIssueType(rule.types) && rule.issueType !== 'any'
               ? t.rich(rule.issueTypeInclude ? 'ofType' : 'notOfType', {
                   type: t(`issueTypes.${rule.issueType}`),
                   strong,
@@ -75,8 +99,13 @@ export function RuleSentence({ rule }: { rule: RuleShape }) {
         events: () =>
           part(
             'events',
-            rule.type === 'new_issue' && rule.minEvents > 1
-              ? t.rich('afterEvents', { count: rule.minEvents, strong })
+            rule.types.includes('new_issue') && rule.minEvents > 1
+              ? t.rich(
+                  rule.types.length === 1
+                    ? 'afterEvents'
+                    : 'newIssuesAfterEvents',
+                  { count: rule.minEvents, strong },
+                )
               : null,
           ),
         notify: () =>

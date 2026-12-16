@@ -86,7 +86,7 @@ async fn exercise_cooldown(
         project.id,
         CreateAlertRule {
             name: "Cooldown proof".into(),
-            alert_type: AlertType::NewIssue,
+            alert_types: vec![AlertType::NewIssue],
             conditions: json!({}),
             cooldown_minutes: minutes,
             channels: vec![AlertRuleChannelInput {
@@ -202,7 +202,7 @@ async fn reservation_fixture(minutes: i32) -> (TestDb, AlertRule, Uuid) {
         project.id,
         CreateAlertRule {
             name: "Reservation proof".into(),
-            alert_type: AlertType::NewIssue,
+            alert_types: vec![AlertType::NewIssue],
             conditions: json!({}),
             cooldown_minutes: minutes,
             channels: Vec::new(),
@@ -298,7 +298,7 @@ async fn cooldown_is_per_issue() {
         project.id,
         CreateAlertRule {
             name: "Every event".into(),
-            alert_type: AlertType::NewEvent,
+            alert_types: vec![AlertType::NewEvent],
             conditions: json!({}),
             cooldown_minutes: 60,
             channels: vec![AlertRuleChannelInput {

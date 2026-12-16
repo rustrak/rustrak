@@ -9,9 +9,11 @@ import {
 } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { newAlertHref } from '@/features/alert/model/rule-summary';
 import { projectQueries } from '@/features/project/api/queries';
 import { uptimeQueries } from '@/features/uptime/api/queries';
 import { newUptimeHref } from '@/features/uptime/lib/href';
+import { NewUptimeAlert } from '@/features/uptime/ui/components/new-uptime-alert';
 import { UptimeList } from '@/features/uptime/ui/components/uptime-list';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
@@ -84,7 +86,19 @@ function UptimeScreen({
               ]
             : [<Skeleton key="summary" className="h-4 w-56" />]
         }
-        actions={newButton}
+        actions={
+          <>
+            <NewUptimeAlert
+              projectId={projectId}
+              href={newAlertHref(
+                projectId,
+                ['new_issue', 'regression', 'resolved'],
+                'uptime_domain_failure',
+              )}
+            />
+            {newButton}
+          </>
+        }
       />
       {monitors?.length === 0 ? (
         <EmptyState

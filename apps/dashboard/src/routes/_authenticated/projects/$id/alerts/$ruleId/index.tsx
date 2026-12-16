@@ -35,9 +35,13 @@ import {
 import { AlertTypeIcon } from '@/features/alert/ui/components/alert-type-icon';
 import { ProviderIcon } from '@/features/alert/ui/components/provider-icon';
 import { useFrequency } from '@/features/alert/ui/components/rule-list';
-import { RuleSentence } from '@/features/alert/ui/components/rule-sentence';
+import {
+  RuleSentence,
+  useAlertTypeName,
+} from '@/features/alert/ui/components/rule-sentence';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { hasLevel } from '@/shared/lib/rule-conditions';
 import {
   DetailBody,
   DetailHeader,
@@ -86,6 +90,7 @@ function ruleReads(params: { id: number; ruleId: string }) {
 
 function AlertPage() {
   const t = useTranslations('alerts');
+  const typeName = useAlertTypeName();
   const toastFailure = useToastFailure();
   const format = useFormatter();
   const relativeTime = useRelativeTime();
@@ -168,10 +173,10 @@ function AlertPage() {
       t('table.when'),
       <span key="when" className="inline-flex items-center gap-1.5">
         <AlertTypeIcon
-          type={rule.alert_type}
+          type={rule.alert_types[0]}
           className="size-3.5 text-fg-subtle"
         />
-        {t(`types.${rule.alert_type}.name`)}
+        {rule.alert_types.map(typeName).join(', ')}
       </span>,
     ],
     [
@@ -180,7 +185,7 @@ function AlertPage() {
         ? shape.environments.join(', ')
         : t('editor.allEnvironments'),
     ],
-    ...(rule.alert_type === 'new_feedback'
+    ...(!hasLevel(rule.alert_types)
       ? []
       : ([
           [
@@ -190,7 +195,7 @@ function AlertPage() {
               : t('editor.levelOrHigher', { level: shape.minLevel }),
           ],
         ] as [string, ReactNode][])),
-    ...(rule.alert_type === 'new_issue'
+    ...(rule.alert_types.includes('new_issue')
       ? ([[t('editor.minEvents'), format.number(shape.minEvents)]] as [
           string,
           ReactNode,

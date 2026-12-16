@@ -1360,6 +1360,10 @@
         "name": "升级",
         "description": "你存档至升级的问题收到的事件比平时多。"
       },
+      "resolved": {
+        "name": "已解决",
+        "description": "问题被解决，无论是有人手动解决还是监控已恢复。"
+      },
       "metric_monitor": {
         "name": "指标阈值",
         "description": "指标在时间窗口内越过阈值，创建 issue。"
@@ -1372,11 +1376,14 @@
         "regression": "当<strong>已解决的问题回归</strong>时",
         "new_feedback": "当<strong>用户发送反馈</strong>时",
         "new_event": "当<strong>任何事件</strong>到达时",
-        "escalating": "当<strong>已存档的问题升级</strong>时"
+        "escalating": "当<strong>已存档的问题升级</strong>时",
+        "resolved": "当<strong>问题被解决</strong>时"
       },
+      "whenAny": "当发生<strong>{triggers}</strong>时",
       "inEnvironments": "，在 <strong>{envs}</strong> 中",
       "atLevel": "，级别为 <strong>{level}</strong> 或更高",
       "afterEvents": "，达到 <strong>{count} 个事件</strong>后",
+      "newIssuesAfterEvents": "，新问题仅在达到 <strong>{count} 个事件</strong>后",
       "notify": "，通知 <strong>{channels}</strong>",
       "notifyNobody": "，<strong>暂不通知任何人</strong>",
       "atMostOnce": {
@@ -1535,6 +1542,7 @@
       "new_feedback": "获知用户反馈",
       "new_event": "接收每个事件的通知",
       "escalating": "获取问题升级通知",
+      "resolved": "获知问题已解决",
       "metric_monitor": "当指标越过阈值时"
     },
     "table": {
@@ -1545,7 +1553,7 @@
       "frequency": "最多",
       "lastSent": "上次触发",
       "active": "启用",
-      "afterEvents": "{count} 个事件后"
+      "afterEvents": "新问题在 {count} 个事件后"
     },
     "detail": {
       "created": "创建于",
@@ -3833,6 +3841,7 @@
   "uptime": {
     "title": "可用性",
     "newMonitor": "新建监控",
+    "newAlert": "新建告警",
     "count": "{count, plural, other {# 个监控}}",
     "downCount": "{count, plural, other {# 个宕机}}",
     "never": "从未",

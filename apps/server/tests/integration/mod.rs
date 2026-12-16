@@ -4,6 +4,7 @@
 
 mod agents_api_test;
 mod alert_cooldown_test;
+mod alert_triggers_test;
 mod alerts_api_test;
 mod assembly_worker_test;
 mod auth_test;
@@ -71,6 +72,7 @@ mod rbac_service_test;
 mod release_resolution_test;
 mod release_summary_test;
 mod releases_api_test;
+mod resolved_alert_test;
 mod saved_views_api_test;
 mod scheduler_test;
 mod schedules_api_test;

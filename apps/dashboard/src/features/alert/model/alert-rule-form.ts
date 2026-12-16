@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { alertTypes } from '@/features/alert/model/alert-types';
 import type { Translate } from '@/shared/lib/error-copy';
 import { issueTypes, levels } from '@/shared/lib/rule-conditions';
 
@@ -14,13 +15,8 @@ import { issueTypes, levels } from '@/shared/lib/rule-conditions';
 export function alertRuleFormSchema(t: Translate) {
   return z.object({
     name: z.string().min(1, t('validation.nameRequired')).max(255),
-    alert_type: z.enum([
-      'new_issue',
-      'regression',
-      'new_feedback',
-      'new_event',
-      'escalating',
-    ]),
+    // The form never lets go of the last one.
+    alert_types: z.array(z.enum(alertTypes)).min(1),
     selected_integration_ids: z.array(z.number()),
     routing_map: z
       .record(z.string(), z.record(z.string(), z.string()))

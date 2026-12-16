@@ -17,6 +17,7 @@ export const levels = ['debug', 'info', 'warning', 'error', 'fatal'] as const;
 
 /** The issue types a rule can filter on (`issues.issue_type`). */
 export const issueTypes = ['error', 'uptime_domain_failure'] as const;
+export type IssueType = (typeof issueTypes)[number];
 
 /** The filters as the rule dialog edits them: plain values, no absences. */
 export interface FilterFields {
@@ -30,13 +31,25 @@ export interface FilterFields {
 }
 
 /**
+ * Whether any of a rule's triggers has a level to filter on: feedback and
+ * resolutions have none, and a level on a rule with nothing else would keep
+ * it from ever firing.
+ */
+export const hasLevel = (types: readonly AlertType[]) =>
+  types.some((type) => type !== 'new_feedback' && type !== 'resolved');
+
+/** Whether any of a rule's triggers is about more than one type of issue. */
+export const hasIssueType = (types: readonly AlertType[]) =>
+  types.some((type) => type !== 'new_feedback');
+
+/**
  * The conditions a rule is saved with. A filter left at its default is not
- * sent, the event count only means something for new issues, and the level
- * and issue type nothing for feedback.
+ * sent, the event count only means something for new issues, the level
+ * nothing without one (`hasLevel`), and the issue type nothing for feedback.
  */
 export function conditionsFromForm(
   form: Omit<FilterFields, 'environments'> & {
-    alert_type: AlertType;
+    alert_types: readonly AlertType[];
     /** A typed line splits on commas; a picked list is taken name by name. */
     environments: string | string[];
   },
@@ -48,12 +61,12 @@ export function conditionsFromForm(
   const environments = names.map((e) => e.trim()).filter(Boolean);
   return {
     ...(form.min_level !== 'any' &&
-      form.alert_type !== 'new_feedback' && { min_level: form.min_level }),
+      hasLevel(form.alert_types) && { min_level: form.min_level }),
     ...(environments.length > 0 && { environments }),
-    ...(form.alert_type === 'new_issue' &&
+    ...(form.alert_types.includes('new_issue') &&
       form.min_events > 1 && { min_events: form.min_events }),
     ...(form.issue_type !== 'any' &&
-      form.alert_type !== 'new_feedback' && {
+      hasIssueType(form.alert_types) && {
         issue_type: {
           include: form.issue_type_include,
           value: form.issue_type,

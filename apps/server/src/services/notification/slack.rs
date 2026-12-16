@@ -51,6 +51,7 @@ impl SlackNotifier {
         let alert_emoji = match payload.alert_type.as_str() {
             "new_issue" => ":new:",
             "regression" => ":repeat:",
+            "resolved" => ":white_check_mark:",
             "new_feedback" => ":speech_balloon:",
             _ => ":bell:",
         };
@@ -465,6 +466,15 @@ mod tests {
                 .unwrap()
                 .ends_with("(TEST-1, 5 events) <https://example.com/issues/abc-123>")
         );
+    }
+
+    #[test]
+    fn a_resolved_alert_reads_as_good_news() {
+        let mut payload = create_test_payload();
+        payload.alert_type = "resolved".to_string();
+        let message = SlackNotifier::format_webhook_message(&payload).to_string();
+        assert!(message.contains(":white_check_mark:"), "{message}");
+        assert!(message.contains("Resolved"), "{message}");
     }
 
     #[test]

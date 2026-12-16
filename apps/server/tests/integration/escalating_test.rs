@@ -232,7 +232,7 @@ async fn the_event_that_escalates_an_issue_fires_its_alerts() {
             env.project.id,
             CreateAlertRule {
                 name: alert_type.to_string(),
-                alert_type,
+                alert_types: vec![alert_type],
                 conditions: json!({}),
                 cooldown_minutes: 0,
                 channels: vec![AlertRuleChannelInput {
