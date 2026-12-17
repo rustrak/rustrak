@@ -5,7 +5,7 @@ use crate::config::SmtpSettings;
 use crate::config::{Config, RateLimitConfig};
 use crate::db::DbPool;
 use crate::db::payload::{Column, Encoder};
-use crate::digest::performance;
+use crate::digest::occurrence::{Kind, Occurrence};
 use crate::error::{AppError, AppResult};
 use crate::ingest::EventMetadata;
 use crate::ingest::storage::{
@@ -64,9 +64,9 @@ pub(crate) struct PreparedEvent {
     /// The raw `platform`, for the project's platform inference.
     pub event_platform: Option<String>,
     pub feedback: Option<Feedback>,
-    /// An N+1 occurrence ([`crate::digest::performance`]): its issue is a
-    /// performance issue.
-    pub performance: bool,
+    /// The kind of issue the server raised it for
+    /// ([`crate::digest::occurrence`]).
+    pub occurrence: Option<&'static Kind>,
     pub attachments: Vec<NewAttachment>,
     /// Bytes of `data` plus attachments.
     pub data_bytes: usize,
@@ -497,7 +497,7 @@ impl ErrorProcessor {
             facts_environment: None,
             event_platform: None,
             feedback: None,
-            performance: like.performance,
+            occurrence: like.occurrence,
             attachments: Vec::new(),
             data_bytes: 0,
         };
@@ -1010,8 +1010,8 @@ impl ErrorProcessor {
                 AppError::Validation("feedback dropped: turned off for this project".to_string()),
             );
         }
-        // An N+1 found in a transaction, spooled by the performance stage.
-        let occurrence = performance::Occurrence::from_event(&event_data);
+        // An issue the server found in a transaction or a replay.
+        let occurrence = Occurrence::from_event(&event_data);
         let max_in_past = check!(self.events_retention(pool, project_id).await);
         normalize_timestamps(
             &mut event_data,
@@ -1081,7 +1081,7 @@ impl ErrorProcessor {
         // that decides a race. An event already stored is a replay, not a
         // new event: it goes on to the transaction, which finds it. An N+1
         // occurrence is not counted: its transaction was not either.
-        if occurrence.is_none()
+        if occurrence.as_ref().is_none_or(|o| o.kind.counted)
             && RateLimitService::check_quota(
                 &installation_quota,
                 &project,
@@ -1098,8 +1098,8 @@ impl ErrorProcessor {
         }
 
         // Calculate grouping key and hash. Every feedback is its own issue:
-        // Sentry gives each one a random fingerprint. An N+1 groups by its
-        // fingerprint.
+        // Sentry gives each one a random fingerprint. An issue the
+        // server raised groups by its fingerprint.
         let grouping_key = match (&feedback, &occurrence) {
             (Some(_), _) => format!("feedback:{}", event_id.simple()),
             (None, Some(occurrence)) => occurrence.grouping_key.clone(),
@@ -1128,10 +1128,10 @@ impl ErrorProcessor {
             denormalized.culprit = "user".to_string();
         }
         if let Some(occurrence) = &occurrence {
-            // Sentry's occurrence: title "N+1 Query", the query as its
-            // subtitle; the culprit stays the transaction.
-            denormalized.calculated_type = performance::TITLE.to_string();
-            denormalized.calculated_value = occurrence.query.clone();
+            // Sentry's occurrence: its title and subtitle; the culprit stays
+            // the transaction or the page.
+            denormalized.calculated_type = occurrence.kind.title.to_string();
+            denormalized.calculated_value = occurrence.subtitle.clone();
         }
         let facts = event_facts(&event_data);
         let level = event_data.get("level").and_then(relay_level);
@@ -1174,7 +1174,7 @@ impl ErrorProcessor {
             denormalized,
             row,
             feedback,
-            performance: occurrence.is_some(),
+            occurrence: occurrence.map(|o| o.kind),
             attachments,
             data_bytes,
             r,

@@ -28,6 +28,7 @@
 
 use crate::config::NPlusOneConfig;
 use crate::db::DbPool;
+use crate::digest::occurrence::N_PLUS_ONE;
 use crate::digest::processors::Processors;
 use crate::ingest::EventMetadata;
 use crate::services::n_plus_one::{self, Problem, Trace};
@@ -39,20 +40,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
-/// The `issue_type` of an N+1 issue. `issues.issue_type` is a VARCHAR(20),
-/// too short for Sentry's slug ([`SENTRY_ISSUE_TYPE`]).
-pub const ISSUE_TYPE: &str = "n_plus_one_db";
-/// The `issue_category` of every performance issue.
-pub const CATEGORY: &str = "performance";
 /// Sentry's slug for this issue type (`PerformanceNPlusOneGroupType`), what
 /// the Sentry-compatible API reports.
 pub const SENTRY_ISSUE_TYPE: &str = "performance_n_plus_one_db_queries";
 /// Sentry's category for this issue type (`GroupCategory.DB_QUERY`), which
 /// replaced `performance` there.
 pub const SENTRY_CATEGORY: &str = "db_query";
-/// The issue's title, before the query.
-pub const TITLE: &str = "N+1 Query";
-
 /// Transactions waiting to be looked at. Past it, a transaction is stored
 /// and not looked at.
 const QUEUE_CAPACITY: usize = 256;
@@ -275,7 +268,7 @@ impl PerformanceIssues {
 /// The grouping key of an N+1 issue: one issue per
 /// [`Problem::fingerprint`].
 pub fn grouping_key(fingerprint: &str) -> String {
-    format!("{ISSUE_TYPE}:{fingerprint}")
+    N_PLUS_ONE.grouping_key(fingerprint)
 }
 
 /// The id of the occurrence of `key` in the transaction `event_id`: the same
@@ -304,13 +297,13 @@ fn occurrence_event(detection: &Detection, problem: &Problem, event_id: Uuid) ->
     evidence["transaction_event_id"] = json!(detection.event_id.simple().to_string());
     evidence["transaction_duration_ms"] = json!(detection.duration_ms);
     let mut event = json!({
-        "type": "transaction",
+        "type": N_PLUS_ONE.event_type,
         "event_id": event_id.simple().to_string(),
         "timestamp": detection.timestamp.to_rfc3339(),
         "level": "info",
         "transaction": detection.transaction,
         "culprit": detection.transaction,
-        "message": format!("{TITLE}: {}", problem.query),
+        "message": format!("{}: {}", N_PLUS_ONE.title, problem.query),
         "contexts": {
             "trace": {
                 "trace_id": detection.trace_id,
@@ -319,9 +312,9 @@ fn occurrence_event(detection: &Detection, problem: &Problem, event_id: Uuid) ->
             }
         },
         "occurrence": {
-            "type": ISSUE_TYPE,
+            "type": N_PLUS_ONE.issue_type,
             "fingerprint": [problem.fingerprint],
-            "title": TITLE,
+            "title": N_PLUS_ONE.title,
             "subtitle": problem.query,
             "evidence": evidence,
         },
@@ -336,28 +329,6 @@ fn occurrence_event(detection: &Detection, problem: &Problem, event_id: Uuid) ->
         }
     }
     event
-}
-
-/// What the digest reads of an occurrence event.
-pub struct Occurrence {
-    pub grouping_key: String,
-    pub query: String,
-}
-
-impl Occurrence {
-    /// The occurrence `event` carries, if it is one. Only this stage writes
-    /// one: ingest takes it out of an SDK's event.
-    pub fn from_event(event: &Value) -> Option<Self> {
-        let occurrence = event.get("occurrence")?;
-        if occurrence.get("type")?.as_str()? != ISSUE_TYPE {
-            return None;
-        }
-        let fingerprint = occurrence.get("fingerprint")?.get(0)?.as_str()?;
-        Some(Self {
-            grouping_key: grouping_key(fingerprint),
-            query: occurrence.get("subtitle")?.as_str()?.to_string(),
-        })
-    }
 }
 
 #[cfg(test)]

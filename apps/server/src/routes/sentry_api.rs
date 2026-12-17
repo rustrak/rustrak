@@ -22,6 +22,7 @@ use uuid::Uuid;
 use crate::auth::ApiActor;
 use crate::config::Config;
 use crate::db::DbPool;
+use crate::digest::occurrence::N_PLUS_ONE;
 use crate::digest::performance;
 use crate::error::{AppError, AppResult};
 use crate::models::rbac::{Action, ProjectScope, Resource};
@@ -296,11 +297,11 @@ impl SentryIssue {
             metadata,
             // Sentry's slug, longer than the column holds.
             issue_type: match issue.issue_type.as_str() {
-                performance::ISSUE_TYPE => performance::SENTRY_ISSUE_TYPE.to_string(),
+                t if t == N_PLUS_ONE.issue_type => performance::SENTRY_ISSUE_TYPE.to_string(),
                 other => other.to_string(),
             },
             issue_category: match issue.issue_category.as_str() {
-                performance::CATEGORY => performance::SENTRY_CATEGORY.to_string(),
+                c if c == N_PLUS_ONE.category => performance::SENTRY_CATEGORY.to_string(),
                 other => other.to_string(),
             },
             priority: issue.priority.clone(),
@@ -393,6 +394,7 @@ fn parse_search(query: Option<&str>) -> AppResult<Search> {
                 "error" => IssueCategory::Error,
                 "feedback" => IssueCategory::Feedback,
                 performance::SENTRY_CATEGORY => IssueCategory::Performance,
+                "frontend" => IssueCategory::Frontend,
                 other => {
                     return Err(AppError::Validation(format!(
                         "Error parsing search query: unsupported issue.category:{other}"

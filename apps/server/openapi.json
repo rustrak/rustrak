@@ -3789,7 +3789,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Issue category: error (default), feedback or performance",
+            "description": "Issue category: error (default), feedback, performance or frontend",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/IssueCategory"
@@ -7661,7 +7661,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Issue category: error (default), feedback or performance",
+            "description": "Issue category: error (default), feedback, performance or frontend",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/IssueCategory"
@@ -25823,7 +25823,8 @@
         "enum": [
           "error",
           "feedback",
-          "performance"
+          "performance",
+          "frontend"
         ]
       },
       "IssueFilter": {
