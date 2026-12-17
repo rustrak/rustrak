@@ -31,6 +31,7 @@ describe('playableCss', () => {
       '[title=":hover"]{content:"\\":focus"}',
       "i::after{content:'it is :hover'}",
       'b{background:url(/icon:hover.svg)}',
+      "b{background:url(it\\'s:hover.svg)}",
       "/* don't touch a:hover */",
     ].join('');
     expect(playableCss(css)).toBe(css);

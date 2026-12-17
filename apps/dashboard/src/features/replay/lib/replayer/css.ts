@@ -15,7 +15,7 @@ export const STATE_ATTRIBUTE = {
  * and comments read as they are. `@media (hover:hover)` is no state either.
  */
 const TOKEN =
-  /\\[\s\S]|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|url\([^"')]*|\/\*[\s\S]*?(?:\*\/|$)|(?<!\((?:any-)?hover\s*):(hover|focus-within|focus-visible|focus)(?![\w-])|(?<=\(\s*)(min|max)-device-(width|height)\b/gi;
+  /\\[\s\S]|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|url\((?:\\[\s\S]|[^"'()\\])*|\/\*[\s\S]*?(?:\*\/|$)|(?<!\((?:any-)?hover\s*):(hover|focus-within|focus-visible|focus)(?![\w-])|(?<=\(\s*)(min|max)-device-(width|height)\b/gi;
 
 /** A recorded stylesheet, as it has to read inside the player. */
 export function playableCss(css: string): string {

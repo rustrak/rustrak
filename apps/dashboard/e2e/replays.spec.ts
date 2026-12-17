@@ -919,6 +919,43 @@ test('the timeline and the activity beside it are the same events', async ({
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
 });
 
+test('a mark leads back to its row as often as it is chosen', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const events: object[] = recording('Long form');
+  const start = (events[0] as { timestamp: number }).timestamp;
+  const crumb = (ms: number, category: string, message: string) => ({
+    type: 5,
+    timestamp: start + ms,
+    data: {
+      tag: 'breadcrumb',
+      payload: { timestamp: (start + ms) / 1000, category, message },
+    },
+  });
+  events.splice(
+    2,
+    0,
+    crumb(100, 'ui.click', 'button#start'),
+    ...Array.from({ length: 80 }, (_, i) =>
+      crumb(200 + i * 10, 'ui.input', `input#field-${i}`),
+    ),
+  );
+  const replayId = await sendReplay(request, project.dsn, events);
+  await page.goto(`/projects/${project.id}/replays/${replayId}`);
+  const activity = page.getByRole('list', { name: 'Activity' });
+  const row = activity.getByRole('button', { name: /button#start/ });
+  const mark = page.getByRole('button', { name: 'Click: button#start' });
+
+  await mark.click();
+  await expect(row).toBeInViewport();
+  await activity.getByText('input#field-79').scrollIntoViewIfNeeded();
+  await expect(row).not.toBeInViewport();
+  await mark.click();
+  await expect(row).toBeInViewport();
+});
+
 test('someone who may see replays but not issues or performance still plays one', async ({
   browser,
   request,

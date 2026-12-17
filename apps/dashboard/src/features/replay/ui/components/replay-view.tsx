@@ -51,10 +51,10 @@ export function ReplayView({
   const { copy } = useCopy();
   const [tab, setTab] = useState<RailTab>('activity');
   const [filter, setFilter] = useState<ActivityFilter>(NO_FILTER);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState<{ key: string }>();
 
   const select = (item: ActivityItem | undefined) => {
-    setSelected(item?.key);
+    setSelected(item && { key: item.key });
     if (item) player.seek(item.at - player.start);
   };
   // From the timeline, the row may be behind the other tab or a filter.
@@ -65,7 +65,7 @@ export function ReplayView({
         ? now
         : NO_FILTER,
     );
-    setSelected(item.key);
+    setSelected({ key: item.key });
   };
   const copyLink = () => {
     const url = new URL(window.location.href);

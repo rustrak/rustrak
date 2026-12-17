@@ -62,8 +62,8 @@ export function ReplayActivity({
   playing: boolean;
   filter: ActivityFilter;
   onFilter: (filter: ActivityFilter) => void;
-  /** The open row, by its item's key. */
-  selected?: string;
+  /** The open row, by its item's key: a new object each time it is chosen. */
+  selected?: { key: string };
   onSelect: (item: ActivityItem | undefined) => void;
   onSeek: (offset: number) => void;
 }) {
@@ -99,7 +99,7 @@ export function ReplayActivity({
   useEffect(() => {
     if (!selected) return;
     list.current
-      ?.querySelector(`[data-key="${CSS.escape(selected)}"]`)
+      ?.querySelector(`[data-key="${CSS.escape(selected.key)}"]`)
       ?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
 
@@ -164,7 +164,7 @@ export function ReplayActivity({
               <Row
                 row={row}
                 at={formatClock(Math.max(0, row.at - start) / 1000)}
-                open={row.key === selected || unfolded.has(row.key)}
+                open={row.key === selected?.key || unfolded.has(row.key)}
                 projectId={projectId}
                 onSelect={onSelect}
                 onSeek={() => onSeek(row.at - start)}
