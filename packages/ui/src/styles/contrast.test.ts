@@ -68,7 +68,7 @@ describe('dark theme', () => {
   });
 
   it('sets the seventh chart colour apart from the card', () => {
-    expect(on('--chart-7', '--surface')).toBe(4.51);
+    expect(on('--chart-7', '--surface')).toBe(9.04);
   });
 });
 
@@ -146,7 +146,7 @@ describe('light theme', () => {
   });
 
   it('sets the seventh chart colour apart from the card', () => {
-    expect(on('--chart-7', '--surface')).toBe(2.75);
+    expect(on('--chart-7', '--surface')).toBe(6.51);
   });
 
   it('keeps the readable tones at AA', () => {

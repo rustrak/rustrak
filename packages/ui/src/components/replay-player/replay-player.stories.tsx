@@ -206,8 +206,95 @@ export const PointAtAMark: Story = {
     await userEvent.hover(
       await canvas.findByRole('button', { name: 'POST 422: /api/discount' }),
     );
-    await expect(canvas.getByText('/api/discount')).toBeInTheDocument();
-    await expect(canvas.getByText('/checkout')).toBeInTheDocument();
+    // In the card's own ink: the page's is unreadable on it in the light theme.
+    const ink = getComputedStyle(
+      canvas.getByText('/checkout').closest('.bg-surface-tooltip') as Element,
+    ).color;
+    for (const text of ['POST 422', '/api/discount', '/checkout']) {
+      await expect(getComputedStyle(canvas.getByText(text)).color).toBe(ink);
+    }
+  },
+};
+
+/** A larger font in the browser widens the card, which stays on the timeline. */
+export const LargerFont: Story = {
+  render: () => (
+    <div className="w-100">
+      <Harness
+        marks={[{ id: 'end', at: 88_000, icon: ClickIcon, detail: 'a#end' }]}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const root = document.documentElement;
+    root.style.fontSize = '20px';
+    try {
+      const mark = await canvas.findByRole('button', { name: 'a#end' });
+      await userEvent.hover(mark);
+      const card = canvas
+        .getByText('a#end')
+        .closest('.bg-surface-tooltip') as HTMLElement;
+      const timeline = card.parentElement as HTMLElement;
+      await expect(card.getBoundingClientRect().right).toBeLessThanOrEqual(
+        timeline.getBoundingClientRect().right + 0.5,
+      );
+    } finally {
+      root.style.fontSize = '';
+    }
+  },
+};
+
+/** An event with nothing to say is still named, by its moment. */
+export const UnnamedMark: Story = {
+  render: () => (
+    <Harness
+      marks={[{ id: 'log', at: 9_000, icon: ErrorIcon, label: '', detail: '' }]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByRole('button', { name: '0:09' }),
+    ).toBeInTheDocument();
+  },
+};
+
+/** Marks group by the room there is; the list open stays the one opened. */
+export const ResizedWithAListOpen: Story = {
+  render: () => (
+    <div data-testid="room" style={{ width: 234 }}>
+      <Harness
+        total={1_000}
+        pages={[]}
+        marks={[0, 70, 400, 410, 800, 810].map((at) => ({
+          id: String(at),
+          at,
+          icon: ClickIcon,
+          detail: `a#${at}`,
+        }))}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const lane = within(await canvas.findByRole('group', { name: 'Events' }));
+    await expect(lane.getAllByRole('button')).toHaveLength(4);
+    await userEvent.click(lane.getAllByRole('button')[2] as HTMLElement);
+    const body = within(document.body);
+    await expect(
+      await body.findByRole('button', { name: /a#400/ }),
+    ).toBeInTheDocument();
+
+    canvas.getByTestId('room').style.width = '134px';
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-mark]')).toHaveLength(3),
+    );
+    await waitFor(() =>
+      expect(body.getByRole('button', { name: /a#400/ })).toBeVisible(),
+    );
+    await expect(
+      body.queryByRole('button', { name: /a#800/ }),
+    ).not.toBeInTheDocument();
   },
 };
 
@@ -219,6 +306,8 @@ export const Pages: Story = {
     const address = canvas.getByRole('button', { name: 'Pages visited' });
     await expect(address).toHaveTextContent('1 / 4');
     await userEvent.click(address);
+    // Sunk for as long as it holds the menu open, as every trigger.
+    await waitFor(() => expect(getComputedStyle(address).scale).toBe('0.97'));
     await userEvent.click(
       await within(document.body).findByRole('menuitem', { name: /\/cart/ }),
     );
@@ -341,7 +430,7 @@ export const ToTheVeryEnd: Story = {
 
 /** It fills the window, and gives it back with the button or Escape. */
 export const FullScreen: Story = {
-  render: () => <Harness />,
+  render: () => <Harness className="h-120 w-80 max-w-lg" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const player = canvasElement.querySelector<HTMLElement>(
@@ -358,12 +447,53 @@ export const FullScreen: Story = {
     await waitFor(() =>
       expect(player?.getBoundingClientRect().height).toBe(window.innerHeight),
     );
+    await expect(player?.getBoundingClientRect().width).toBe(
+      document.documentElement.clientWidth,
+    );
     await userEvent.click(leave);
     await waitFor(() => expect(player?.clientHeight).toBe(height));
 
     await userEvent.click(canvas.getByRole('button', { name: 'Full screen' }));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(player?.clientHeight).toBe(height));
+  },
+};
+
+/** Left before the browser got there, the browser is taken back out too. */
+export const LeftWhileEntering: Story = {
+  render: () => <Harness />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = document.documentElement;
+    let enter = () => {};
+    const exit = fn(async () => {});
+    page.requestFullscreen = () =>
+      new Promise((resolve) => {
+        enter = () => {
+          Object.defineProperty(document, 'fullscreenElement', {
+            configurable: true,
+            value: page,
+          });
+          resolve();
+        };
+      });
+    document.exitFullscreen = exit;
+    try {
+      await userEvent.click(
+        canvas.getByRole('button', { name: 'Full screen' }),
+      );
+      await userEvent.click(
+        await canvas.findByRole('button', { name: 'Exit full screen' }),
+      );
+      await expect(exit).not.toHaveBeenCalled();
+      enter();
+      await waitFor(() => expect(exit).toHaveBeenCalledOnce());
+    } finally {
+      // Back to the prototype's own.
+      Reflect.deleteProperty(page, 'requestFullscreen');
+      Reflect.deleteProperty(document, 'exitFullscreen');
+      Reflect.deleteProperty(document, 'fullscreenElement');
+    }
   },
 };
 

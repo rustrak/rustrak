@@ -29,8 +29,6 @@ import {
 const MARK_GAP = 12;
 /** How many of a mark's events its card names before counting the rest. */
 const CARD_MARKS = 4;
-/** Half the card's width, which keeps it inside the timeline's ends. */
-const CARD_HALF = 128;
 /** The slider moves by tenths of a second. */
 const STEP_MS = 100;
 /** What separates a page's piece of the rail from the next. */
@@ -77,13 +75,13 @@ const timeline = tv({
       interactiveTransition,
     ],
     card: [
-      'pointer-events-none absolute bottom-full z-20 mb-1 flex w-64 flex-col',
+      'pointer-events-none absolute bottom-full z-20 mb-1 flex w-64 max-w-full flex-col',
       'rounded-md border border-border-tooltip bg-surface-tooltip px-2.5 py-2',
       'text-fg-on-tooltip text-meta shadow-tooltip',
     ],
     cardHead: 'flex items-baseline gap-2',
     cardTime: 'font-mono text-mono tabular-nums',
-    cardPage: 'min-w-0 truncate text-fg-subtle',
+    cardPage: 'min-w-0 truncate',
     cardLine: 'mt-1.5 flex items-center gap-1.5',
     option: [
       'flex h-control-md w-full items-center gap-2 rounded-sm px-2',
@@ -103,7 +101,13 @@ const timeline = tv({
       warning: { dot: 'h-2.5 bg-sev-warning', icon: 'text-sev-warning-fg' },
     },
     several: { true: { dot: 'w-2' }, false: { dot: 'w-1' } },
+    /* The card is dark in both themes: its text and icons keep to it. */
+    onCard: { true: { label: 'text-inherit', detail: 'text-inherit' } },
   },
+  compoundVariants: [
+    { onCard: true, tone: 'error', class: { icon: 'text-sev-error' } },
+    { onCard: true, tone: 'warning', class: { icon: 'text-sev-warning' } },
+  ],
 });
 
 const styles = timeline();
@@ -139,7 +143,8 @@ export function ReplayTimeline({
   const [track, width] = useWidth();
   // Where the pointer or the focus is, in pixels, and the mark under it.
   const [pointed, setPointed] = useState<{ x: number; cluster?: number }>();
-  const [opened, setOpened] = useState<number>();
+  // By its first mark: the marks group anew when the timeline is resized.
+  const [opened, setOpened] = useState<string>();
   // The one mark Tab reaches; the arrows move it along.
   const [stop, setStop] = useState(0);
 
@@ -238,8 +243,10 @@ export function ReplayTimeline({
               labels={labels}
               // A narrower timeline may have fewer marks than it had.
               tabStop={i === Math.min(stop, clusters.length - 1)}
-              open={opened === i}
-              onOpenChange={(open) => setOpened(open ? i : undefined)}
+              open={opened !== undefined && opened === own.marks[0]?.id}
+              onOpenChange={(open) =>
+                setOpened(open ? own.marks[0]?.id : undefined)
+              }
               onSelect={(mark) => {
                 setOpened(undefined);
                 setPointed(undefined);
@@ -253,7 +260,6 @@ export function ReplayTimeline({
       {pointed && opened === undefined && width > 0 ? (
         <Card
           x={cluster?.x ?? pointed.x}
-          width={width}
           at={cluster?.marks[0]?.at ?? (pointed.x / width) * total}
           pages={pages}
           marks={cluster?.marks ?? []}
@@ -371,7 +377,8 @@ function Mark({
       aria-label={
         several
           ? labels.events(marks.length)
-          : [only.label, only.detail].filter(Boolean).join(': ')
+          : [only.label, only.detail].filter(Boolean).join(': ') ||
+            formatClock(only.at / 1000)
       }
       className={styles.mark()}
       style={{ left: x }}
@@ -414,23 +421,24 @@ function Mark({
 /** What was going on at the moment pointed at. */
 function Card({
   x,
-  width,
   at,
   pages,
   marks,
   labels,
 }: {
   x: number;
-  width: number;
   at: number;
   pages: readonly ReplayPage[];
   marks: readonly ReplayMark[];
   labels: ReplayPlayerLabels;
 }) {
-  // Centred on the moment, without leaving the timeline at either end.
-  const left = Math.max(0, Math.min(x - CARD_HALF, width - CARD_HALF * 2));
   return (
-    <div className={styles.card()} style={{ left }}>
+    <div
+      className={styles.card()}
+      // Centred on the moment, without leaving the timeline at either end: the
+      // card is 16rem wide, whatever the browser's font makes of it.
+      style={{ left: `clamp(0px, ${x}px - 8rem, 100% - 16rem)` }}
+    >
       <span className={styles.cardHead()}>
         <span className={styles.cardTime()}>
           {formatClock(Math.max(0, at) / 1000)}
@@ -441,7 +449,7 @@ function Card({
       </span>
       {marks.slice(0, CARD_MARKS).map((mark) => (
         <span key={mark.id} className={styles.cardLine()}>
-          <MarkLine mark={mark} />
+          <MarkLine mark={mark} onCard />
         </span>
       ))}
       {marks.length > CARD_MARKS ? (
@@ -453,12 +461,17 @@ function Card({
   );
 }
 
-function MarkLine({ mark }: { mark: ReplayMark }) {
+function MarkLine({ mark, onCard }: { mark: ReplayMark; onCard?: boolean }) {
   return (
     <>
-      <mark.icon size="lg" className={styles.icon({ tone: mark.tone })} />
-      {mark.label ? <span className={styles.label()}>{mark.label}</span> : null}
-      <span className={styles.detail()}>{mark.detail}</span>
+      <mark.icon
+        size="lg"
+        className={styles.icon({ tone: mark.tone, onCard })}
+      />
+      {mark.label ? (
+        <span className={styles.label({ onCard })}>{mark.label}</span>
+      ) : null}
+      <span className={styles.detail({ onCard })}>{mark.detail}</span>
     </>
   );
 }

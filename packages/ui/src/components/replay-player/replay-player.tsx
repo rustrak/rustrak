@@ -1,7 +1,7 @@
 import { type ReactNode, useRef } from 'react';
 import { cn } from '../../lib/cn';
 import { focusRingInset } from '../../lib/focus';
-import { interactiveTransition } from '../../lib/motion';
+import { interactiveTransition, pressScaleTrigger } from '../../lib/motion';
 import { tv } from '../../lib/tv';
 import { Button } from '../button/button';
 import type { IconComponent } from '../icon/icon';
@@ -58,6 +58,7 @@ const player = tv({
     addressMenu: [
       'cursor-pointer hover:bg-surface-hover',
       interactiveTransition,
+      pressScaleTrigger,
       focusRingInset,
     ],
     stage: 'group/stage relative min-h-56 flex-1 overflow-hidden bg-canvas',
@@ -86,7 +87,10 @@ const player = tv({
 const styles = player();
 
 /** Over the caller's own size, whatever breakpoint it was given at. */
-const FULL = 'fixed inset-0 z-40 h-dvh! rounded-none border-0';
+const FULL = [
+  'fixed inset-0 z-40 rounded-none border-0',
+  'h-dvh! max-h-none! w-auto! max-w-none!',
+];
 
 export interface ReplayPlayerProps {
   /** What plays. It is given the whole stage. */

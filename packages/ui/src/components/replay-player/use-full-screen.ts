@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Full screen, as the document's and not the player's element: menus and
@@ -8,20 +8,31 @@ import { useEffect, useState } from 'react';
  */
 export function useFullScreen() {
   const [full, setFull] = useState(false);
+  const wanted = useRef(false);
 
   useEffect(() => {
     if (!full) return;
+    wanted.current = true;
     // Escape is the browser's while it is in full screen: this hears of it.
     const onChange = () => {
       if (!document.fullscreenElement) setFull(false);
     };
     document.addEventListener('fullscreenchange', onChange);
-    document.documentElement.requestFullscreen?.().catch(() => {});
+    document.documentElement
+      .requestFullscreen?.()
+      // Left before the browser got there: it has to leave as well.
+      .then(() => wanted.current || leave())
+      .catch(() => {});
     return () => {
+      wanted.current = false;
       document.removeEventListener('fullscreenchange', onChange);
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      leave();
     };
   }, [full]);
 
   return [full, setFull] as const;
+}
+
+function leave() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
