@@ -42,6 +42,18 @@ describe('pointerTrack', () => {
   });
 });
 
+describe('pointerTrack of a broken batch', () => {
+  it('skips the positions that say nothing and keeps the rest', () => {
+    const batch = move(1000, [-100]);
+    batch.data.positions.unshift(
+      null as never,
+      {} as never,
+      { x: 1, y: 1, id: 9 } as never,
+    );
+    expect(pointerTrack([batch]).map((p) => p.at)).toEqual([900]);
+  });
+});
+
 describe('focusTrack', () => {
   it('is what had the focus from each moment on, if anything did', () => {
     const track = focusTrack([

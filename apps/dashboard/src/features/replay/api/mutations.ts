@@ -12,8 +12,15 @@ export const replayMutations = {
             path: { project_id: projectId, replay_id: replayId },
           }),
         ),
-      // Its own reads are left alone: the page still showing it would ask
-      // again and get a 404. What lists it is read afresh.
+      // Nothing of it stays in the browser either. An address may write its id
+      // without dashes, and its reads are kept under the id they were asked by.
+      onSuccess: (_data, _variables, _result, { client }) =>
+        client.removeQueries({
+          queryKey: replayQueries.all(projectId),
+          predicate: ({ queryKey }) =>
+            String(queryKey.at(-1)).replaceAll('-', '') ===
+            replayId.replaceAll('-', ''),
+        }),
       meta: {
         invalidates: ['list', 'selectors', 'facets'].map((read) => [
           ...replayQueries.all(projectId),

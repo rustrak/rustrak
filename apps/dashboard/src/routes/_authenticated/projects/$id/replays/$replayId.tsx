@@ -81,6 +81,7 @@ function PlayedReplay({ errors }: { errors: ReplayError[] }) {
   return (
     <ReplayScreen project={project} replay={replay}>
       <ReplayView
+        key={replay.id}
         projectId={projectId}
         replay={replay}
         events={events}

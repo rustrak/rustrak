@@ -1,6 +1,6 @@
 import type { DataTableQuery } from '@rustrak/ui';
 import { describe, expect, it } from 'vitest';
-import { replayListParams, withServerSort } from './replay-table';
+import { replayListParams, withServerQuery } from './replay-table';
 
 const base: DataTableQuery = {
   sorting: [],
@@ -62,10 +62,33 @@ describe('replayListParams', () => {
   });
 });
 
-describe('withServerSort', () => {
+describe('withServerQuery', () => {
   it('drops a sort the API does not know', () => {
     const known = { id: 'activity', desc: true };
     const sorting = [{ id: 'toString', desc: true }, known];
-    expect(withServerSort({ ...base, sorting }).sorting).toEqual([known]);
+    expect(withServerQuery({ ...base, sorting }).sorting).toEqual([known]);
+  });
+
+  const filtered = (id: string, value: unknown) =>
+    withServerQuery({ ...base, filters: [{ id, value }] }).filters;
+
+  it('rounds a range to the whole numbers inside it', () => {
+    expect(filtered('errors', [1.5, 3.5])).toEqual([
+      { id: 'errors', value: [2, 3] },
+    ]);
+    expect(filtered('duration', [0, null])).toEqual([
+      { id: 'duration', value: [0, null] },
+    ]);
+    expect(filtered('rage', [Number.POSITIVE_INFINITY, null])).toEqual([]);
+  });
+
+  it('keeps only what `has` can ask for', () => {
+    expect(filtered('has', ['rage_clicks', 'bogus'])).toEqual([
+      { id: 'has', value: ['rage_clicks'] },
+    ]);
+    expect(filtered('has', ['bogus'])).toEqual([]);
+    expect(filtered('os', ['Android'])).toEqual([
+      { id: 'os', value: ['Android'] },
+    ]);
   });
 });

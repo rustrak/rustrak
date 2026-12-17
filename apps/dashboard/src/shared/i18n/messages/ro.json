@@ -1731,7 +1731,7 @@
     "emptyPage": "Nicio reluare pe această pagină",
     "empty": {
       "title": "Încă nu există reluări",
-      "description": "Adaugă <code>replayIntegration()</code> în SDK-ul de browser și sesiunile vor ajunge aici. Aplicațiile mobile le trimit pe ale lor după activarea Session Replay în SDK-ul Android sau iOS."
+      "description": "Adaugă <code>replayIntegration()</code> în SDK-ul de browser, setează <code>replaysSessionSampleRate</code> sau <code>replaysOnErrorSampleRate</code> peste 0 și sesiunile vor ajunge aici. Aplicațiile mobile le trimit pe ale lor după activarea Session Replay în SDK-ul Android sau iOS."
     },
     "columns": {
       "replay": "Reluare",

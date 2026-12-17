@@ -1731,7 +1731,7 @@
     "emptyPage": "No replays on this page",
     "empty": {
       "title": "No replays yet",
-      "description": "Add <code>replayIntegration()</code> to the browser SDK and sessions start arriving here. Mobile apps send theirs once Session Replay is on in the Android or iOS SDK."
+      "description": "Add <code>replayIntegration()</code> to the browser SDK, set <code>replaysSessionSampleRate</code> or <code>replaysOnErrorSampleRate</code> above 0, and sessions start arriving here. Mobile apps send theirs once Session Replay is on in the Android or iOS SDK."
     },
     "columns": {
       "replay": "Replay",

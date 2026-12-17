@@ -47,15 +47,18 @@ export function pointerTrack(events: RecordedEvent[]): Pointer[] {
 function moves({ source, positions }: PointerData, batchAt: number): Pointer[] {
   if (!Array.isArray(positions)) return [];
   const touch = source === SOURCE.touchMove;
-  return positions.map(({ x, y, id, timeOffset }) => ({
-    at: batchAt + timeOffset,
-    x,
-    y,
-    id,
-    touch,
-    click: false,
-    gone: false,
-  }));
+  // One that does not say where or when is skipped.
+  return positions
+    .filter((p) => [p?.x, p?.y, p?.timeOffset].every(Number.isFinite))
+    .map(({ x, y, id, timeOffset }) => ({
+      at: batchAt + timeOffset,
+      x,
+      y,
+      id,
+      touch,
+      click: false,
+      gone: false,
+    }));
 }
 
 function interaction(

@@ -56,9 +56,9 @@ export function useReplayer({
   const [speed, setSpeedState] = useState(1);
   const [skipInactive, setSkipState] = useState(true);
   const mobile = useMemo(() => videoSegments(events).length > 0, [events]);
-  // Read by the effect only when it builds the player; changing it later
-  // must not rebuild one.
-  const initial = useRef({ startAt, skipInactive });
+  // What a player is built with: how this one opens and, once the recording
+  // grew and needs another, how the one before was left.
+  const opening = useRef({ startAt, playing, speed, skipInactive });
   const start = events[0]?.timestamp ?? 0;
   const total = (recordingEnd(events) ?? 0) - start;
 
@@ -77,7 +77,7 @@ export function useReplayer({
     const root = box.current;
     if (!root || events.length < 2) return;
     const replayer = new Replayer(root, events, {
-      ...initial.current,
+      ...opening.current,
       videoUrl: (segmentId) =>
         `/api/projects/${projectId}/replays/${replayId}/videos/${segmentId}`,
       // Up, not down: a seek to a row lands on it, not on the one before.
@@ -86,6 +86,7 @@ export function useReplayer({
     });
     player.current = replayer;
     return () => {
+      opening.current = replayer.state();
       replayer.destroy();
       player.current = null;
     };

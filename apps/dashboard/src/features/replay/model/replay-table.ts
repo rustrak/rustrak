@@ -30,12 +30,6 @@ const SORTS: Record<string, NonNullable<ListQuery['sort']>> = {
   activity: 'activity',
 };
 
-/** The one sort the API applies: any other would stay in the address unread. */
-export function withServerSort(query: DataTableQuery): DataTableQuery {
-  const sort = query.sorting.find((s) => Object.hasOwn(SORTS, s.id));
-  return { ...query, sorting: sort ? [sort] : [] };
-}
-
 /** Filter id to its request parameters' name, for those that differ. */
 const RANGES = {
   duration: 'duration',
@@ -44,6 +38,38 @@ const RANGES = {
   rage: 'rage_clicks',
 } as const;
 const LISTS = ['has', 'browser', 'os', 'release', 'environment'] as const;
+const HAS = ['errors', 'dead_clicks', 'rage_clicks'];
+
+/** A bound as the API takes it: these count things, so none is a fraction. */
+function whole(bound: unknown, round: (n: number) => number): number | null {
+  const n = typeof bound === 'number' ? round(bound) : Number.NaN;
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+function serverFilter(filter: DataTableQuery['filters'][number]) {
+  const { id, value } = filter;
+  if (!Array.isArray(value)) return [];
+  if (Object.hasOwn(RANGES, id)) {
+    const range = [whole(value[0], Math.ceil), whole(value[1], Math.floor)];
+    return range.some((n) => n !== null) ? [{ id, value: range }] : [];
+  }
+  if (id !== 'has') return [filter];
+  const known = value.filter((kind) => HAS.includes(kind));
+  return known.length ? [{ id, value: known }] : [];
+}
+
+/**
+ * A query as the API can answer it: its one sort, and the filters it reads.
+ * Anything else would stay in the address unread.
+ */
+export function withServerQuery(query: DataTableQuery): DataTableQuery {
+  const sort = query.sorting.find((s) => Object.hasOwn(SORTS, s.id));
+  return {
+    ...query,
+    sorting: sort ? [sort] : [],
+    filters: query.filters.flatMap(serverFilter),
+  };
+}
 
 function range(name: string, [min, max]: unknown[]) {
   return {
@@ -67,7 +93,7 @@ export function replayListParams(query: DataTableQuery): ListQuery {
     const list = LISTS.find((name) => name === id);
     if (list && value.length) params[list] = value.join(',');
   }
-  const [sort] = withServerSort(query).sorting;
+  const [sort] = withServerQuery(query).sorting;
   if (sort) {
     params.sort = SORTS[sort.id];
     params.order = sort.desc ? 'desc' : 'asc';

@@ -91,8 +91,8 @@ export const replayQueries = {
         ),
     }),
   /**
-   * What the player plays. A replay still recording grows, but one already
-   * read does not need asking again while it is on screen.
+   * What the player plays. A replay still recording grows: a later visit asks
+   * again, but coming back to the tab does not download it whole.
    */
   recording: (projectId: number, replayId: string) =>
     queryOptions({
@@ -104,6 +104,7 @@ export const replayQueries = {
             signal,
           }),
         ),
-      staleTime: Number.POSITIVE_INFINITY,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     }),
 };

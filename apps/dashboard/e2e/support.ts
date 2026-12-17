@@ -207,22 +207,29 @@ export async function sendReplay(
   request: APIRequestContext,
   dsn: string,
   events: object[],
-  /** More of the replay event, such as its `tags` or `trace_ids`. */
-  fields: object = {},
+  /**
+   * More of the replay event, such as its `tags` or `trace_ids`; with a
+   * `replay_id` and a `segment_id`, the next segment of one already sent.
+   */
+  fields: {
+    replay_id?: string;
+    segment_id?: number;
+    [key: string]: unknown;
+  } = {},
 ): Promise<string> {
-  const replayId = hex(16);
+  const { replay_id: replayId = hex(16), segment_id: segment = 0 } = fields;
   const { username: key, pathname, origin } = new URL(dsn);
   const at = (i: number) => (events.at(i) as { timestamp: number }).timestamp;
   // Started at the first event recorded, sent at the last, as the SDK does.
   const event = JSON.stringify({
     type: 'replay_event',
     replay_id: replayId,
-    segment_id: 0,
+    segment_id: segment,
     replay_start_timestamp: at(0) / 1000,
     timestamp: at(-1) / 1000,
     ...fields,
   });
-  const recording = `{"segment_id":0}\n${JSON.stringify(events)}`;
+  const recording = `{"segment_id":${segment}}\n${JSON.stringify(events)}`;
   const body = [
     JSON.stringify({ event_id: replayId }),
     JSON.stringify({ type: 'replay_event' }),

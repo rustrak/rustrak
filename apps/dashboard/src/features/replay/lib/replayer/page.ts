@@ -466,15 +466,20 @@ export class RecordedPage {
         const held = waiting.get(id);
         if (!held) continue;
         waiting.delete(id);
-        queue.push(...held);
+        for (const add of held) queue.push(add);
       }
       this.placed = [];
     };
     const drain = () => {
       for (let add = queue.pop(); add; add = queue.pop()) {
         const missing = this.missing(add);
-        if (missing === undefined) place(add);
-        else waiting.set(missing, [...(waiting.get(missing) ?? []), add]);
+        if (missing === undefined) {
+          place(add);
+          continue;
+        }
+        const held = waiting.get(missing);
+        if (held) held.push(add);
+        else waiting.set(missing, [add]);
       }
     };
 
@@ -728,6 +733,8 @@ function cue(
   playing: boolean,
 ) {
   const position = positionOf(playback, now);
+  // A recording can hold any number, and a browser throws at this one.
+  if (!Number.isFinite(position)) return;
   // Muted: no browser plays sound nobody on this page asked for.
   media.muted = true;
   if (Math.abs(media.currentTime - position) > 0.5) {

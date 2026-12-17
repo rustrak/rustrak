@@ -20,7 +20,7 @@ import { replayQueries } from '@/features/replay/api/queries';
 import {
   REPLAY_FILTER_VARIANTS,
   replayListParams,
-  withServerSort,
+  withServerQuery,
 } from '@/features/replay/model/replay-table';
 import { ReplaysTable } from '@/features/replay/ui/components/replays-table';
 import { SelectorsTable } from '@/features/replay/ui/components/selectors-table';
@@ -37,7 +37,7 @@ import { PageLoading } from '@/shared/ui/components/page-loading';
 const table = tableSearch({
   variants: REPLAY_FILTER_VARIANTS,
   pageSize: 25,
-  normalise: withServerSort,
+  normalise: withServerQuery,
   defaultSort: { id: 'replay', desc: true },
 });
 
@@ -107,6 +107,9 @@ function SelectorsPage() {
   const { data: selectors } = useSuspenseQuery(
     selectorsList(projectId, search),
   );
+  if (search === live && beyondEnd(search, selectors) !== false) {
+    return <LastPage of={selectors} />;
+  }
   return (
     <ReplaysScreen
       project={project}
@@ -123,23 +126,33 @@ function ReplaysListPage() {
   const { data: project } = useSuspenseQuery(projectQueries.detail(projectId));
   const { data: page } = useSuspenseQuery(replaysList(projectId, search));
 
-  const last = pageBeyondEnd(
-    table.read(search).pagination.pageIndex + 1,
-    page.total_pages,
-  );
-  if (search === live && last !== false) {
-    return (
-      <Navigate
-        to="/projects/$id/replays"
-        params={{ id: projectId }}
-        search={{ ...search, page: last }}
-        replace
-      />
-    );
+  if (search === live && beyondEnd(search, page) !== false) {
+    return <LastPage of={page} />;
   }
 
   return (
     <ReplaysScreen project={project} page={page} loading={search !== live} />
+  );
+}
+
+/** The last page there is, when the address names a later one. */
+function beyondEnd(search: ReplaysSearch, of: { total_pages: number }) {
+  return pageBeyondEnd(
+    table.read(search).pagination.pageIndex + 1,
+    of.total_pages,
+  );
+}
+
+function LastPage({ of }: { of: { total_pages: number } }) {
+  const { id: projectId } = Route.useParams();
+  const search = Route.useSearch();
+  return (
+    <Navigate
+      to="/projects/$id/replays"
+      params={{ id: projectId }}
+      search={{ ...search, page: beyondEnd(search, of) || undefined }}
+      replace
+    />
   );
 }
 

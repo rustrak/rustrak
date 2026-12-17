@@ -23,5 +23,17 @@ describe('playableCss', () => {
     expect(playableCss('@media (max-device-width: 600px){}')).toBe(
       '@media (max-width: 600px){}',
     );
+    expect(playableCss('.max-device-width{}')).toBe('.max-device-width{}');
+  });
+
+  it('leaves strings, addresses, comments and escapes as they were', () => {
+    const css = [
+      '[title=":hover"]{content:"\\":focus"}',
+      "i::after{content:'it is :hover'}",
+      'b{background:url(/icon:hover.svg)}',
+      "/* don't touch a:hover */",
+    ].join('');
+    expect(playableCss(css)).toBe(css);
+    expect(playableCss(`${css}a:hover{}`)).toBe(`${css}a[data-replay-hover]{}`);
   });
 });

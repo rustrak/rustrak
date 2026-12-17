@@ -10,16 +10,19 @@ export const STATE_ATTRIBUTE = {
   'focus-visible': 'data-replay-focus-visible',
 } as const;
 
-// Not an escaped class name (`.hover\:x`), nor `@media (hover:hover)`.
-const STATE =
-  /(?<!\\|\((?:any-)?hover\s*):(hover|focus-within|focus-visible|focus)(?![\w-])/g;
+/**
+ * What to rewrite, or to step over: escapes (`.hover\:x`), strings, addresses
+ * and comments read as they are. `@media (hover:hover)` is no state either.
+ */
+const TOKEN =
+  /\\[\s\S]|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|url\([^"')]*|\/\*[\s\S]*?(?:\*\/|$)|(?<!\((?:any-)?hover\s*):(hover|focus-within|focus-visible|focus)(?![\w-])|(?<=\(\s*)(min|max)-device-(width|height)\b/gi;
 
 /** A recorded stylesheet, as it has to read inside the player. */
 export function playableCss(css: string): string {
-  return css
-    .replace(
-      STATE,
-      (_, state: keyof typeof STATE_ATTRIBUTE) => `[${STATE_ATTRIBUTE[state]}]`,
-    )
-    .replace(/\b(min|max)-device-(width|height)\b/g, '$1-$2');
+  return css.replace(TOKEN, (text, state?: string, bound?: string, side?) => {
+    if (bound) return `${bound}-${side}`;
+    if (!state) return text;
+    const name = state.toLowerCase() as keyof typeof STATE_ATTRIBUTE;
+    return `[${STATE_ATTRIBUTE[name]}]`;
+  });
 }

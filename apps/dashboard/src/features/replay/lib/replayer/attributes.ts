@@ -21,21 +21,24 @@ export function setAttributes(
       block(element as HTMLElement, name.slice(3), String(value));
     } else if (typeof value === 'object' && value) {
       setStyle(element as HTMLElement, value);
-    } else if (describes(element, name)) setAttribute(element, name, value);
+    } else if (describes(element, name, attributes)) {
+      setAttribute(element, name, value);
+    }
   }
 }
 
 /** Whether an attribute is the page's own, and only says what it looks like. */
-function describes(element: Element, name: string): boolean {
+function describes(
+  element: Element,
+  name: string,
+  { rel = element.getAttribute('rel') }: Record<string, AttributeValue>,
+): boolean {
   if (name.startsWith('rr_') || name === '_cssText') return false;
   if (FIELD.test(name) || ACTS.test(name)) return false;
   if (!ADDRESS.test(name)) return true;
   if (EMBEDS.test(element.localName)) return false;
   // A link is followed only for a stylesheet: the rest fetch to no effect.
-  return (
-    element.localName !== 'link' ||
-    /\bstylesheet\b/i.test(element.getAttribute('rel') ?? '')
-  );
+  return element.localName !== 'link' || /\bstylesheet\b/i.test(String(rel));
 }
 
 function setAttribute(

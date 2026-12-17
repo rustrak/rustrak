@@ -204,3 +204,16 @@ describe('activityRows', () => {
     ]);
   });
 });
+
+describe('a visit of very many things', () => {
+  it('is listed whole', () => {
+    const console = Array.from({ length: 200_000 }, (_, i) => ({
+      at: i,
+      level: 'info',
+      message: 'tick',
+    }));
+    const items = activityItems(frames({ console }), []);
+    const visits = [{ at: 0, url: '/' }];
+    expect(activityRows(items, visits, 'all', '')).toHaveLength(200_001);
+  });
+});

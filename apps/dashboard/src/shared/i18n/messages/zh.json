@@ -1731,7 +1731,7 @@
     "emptyPage": "此页没有回放",
     "empty": {
       "title": "还没有回放",
-      "description": "在浏览器 SDK 中添加 <code>replayIntegration()</code>，会话就会出现在这里。移动应用在 Android 或 iOS SDK 中启用 Session Replay 后即会发送。"
+      "description": "在浏览器 SDK 中添加 <code>replayIntegration()</code>，并将 <code>replaysSessionSampleRate</code> 或 <code>replaysOnErrorSampleRate</code> 设置为大于 0，会话就会出现在这里。移动应用在 Android 或 iOS SDK 中启用 Session Replay 后即会发送。"
     },
     "columns": {
       "replay": "回放",

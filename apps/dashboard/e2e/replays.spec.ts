@@ -126,6 +126,12 @@ test('a button clicked five times to no effect is ranked in Selectors and leads 
   // The list keeps only the replays that had one.
   await page.goto(`/projects/${project.id}/replays?q=has:rage_clicks`);
   await expect(page.getByText('1–1 of 1')).toBeVisible();
+
+  // A page of selectors past the last one leads to the last.
+  await page.goto(`/projects/${project.id}/replays?view=selectors&page=5`);
+  await expect(
+    page.getByRole('row').filter({ hasText: 'button#pay' }),
+  ).toBeVisible();
 });
 
 test('a replay deleted from its page is gone, recording and all', async ({
@@ -146,6 +152,10 @@ test('a replay deleted from its page is gone, recording and all', async ({
   ).toBeVisible();
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const missed: string[] = [];
+  page.on('response', (r) => {
+    if (r.status() === 404) missed.push(r.url());
+  });
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Delete' })
@@ -155,10 +165,104 @@ test('a replay deleted from its page is gone, recording and all', async ({
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/replays$`));
   await expect(page.getByText('Replay deleted')).toBeVisible();
   await expect(page.getByText('1–1 of 1')).toBeVisible();
+  // The page it was on did not ask for it again on the way out.
+  expect(missed).toEqual([]);
   const gone = await page.request.get(
     `/api/projects/${project.id}/replays/${replayId}/recording`,
   );
   expect(gone.status()).toBe(404);
+
+  // Nor is it played from what the browser still had of it.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/replays/${replayId}$`));
+  await expect.poll(() => missed.length).toBeGreaterThan(0);
+  await expect(page.locator('iframe')).toHaveCount(0);
+});
+
+test('a replay still being recorded goes on playing as it grows, and is whole on the next visit', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const first = recording('First minute');
+  const start = first[0].timestamp - 120_000;
+  first[0].timestamp = start;
+  first[1].timestamp = start;
+  first[2].timestamp = start + 60_000;
+  const replayId = await sendReplay(request, project.dsn, first);
+
+  await page.clock.install();
+  await page.goto(`/projects/${project.id}/replays`);
+  await page.getByRole('row').filter({ hasText: '1:00' }).click();
+  await expect(page.getByText('0:00 / 1:00')).toBeVisible();
+  const position = page.getByRole('slider', { name: 'Position' });
+  await position.fill('20000');
+  await page.getByRole('button', { name: 'Play' }).click();
+
+  await sendReplay(
+    request,
+    project.dsn,
+    [
+      {
+        type: 3,
+        timestamp: start + 70_000,
+        data: { source: 0, texts: [{ id: 4, value: 'Second minute' }] },
+      },
+      { type: 5, timestamp: start + 90_000, data: {} },
+    ],
+    { replay_id: replayId, segment_id: 1 },
+  );
+  // Back on the tab once what it shows is stale: it asks again.
+  await page.clock.fastForward(31_000);
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('visibilitychange')),
+  );
+  await expect(page.getByText(/ \/ 1:30$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  const at = async () => Number(await position.inputValue());
+  const then = await at();
+  expect(then).toBeGreaterThanOrEqual(20_000);
+  await expect.poll(at).toBeGreaterThan(then);
+
+  await page.goBack();
+  await expect(page.getByRole('row').filter({ hasText: '1:30' })).toBeVisible();
+  await page.clock.fastForward(31_000);
+  await page.getByRole('row').filter({ hasText: '1:30' }).click();
+  await position.fill('80000');
+  await expect(
+    page.frameLocator('iframe').getByText('Second minute'),
+  ).toBeVisible();
+});
+
+test('going straight from one replay to another starts the other from its own beginning', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const lasting = (seconds: number, text: string) => {
+    const events = recording(text);
+    events[2].timestamp = events[0].timestamp + seconds * 1000;
+    return events;
+  };
+  await sendReplay(request, project.dsn, lasting(40, 'Page one'));
+  await sendReplay(request, project.dsn, lasting(50, 'Page two'));
+  const open = (length: string) =>
+    page.getByRole('row').filter({ hasText: length }).click();
+
+  await page.goto(`/projects/${project.id}/replays`);
+  await open('0:40');
+  await expect(page.getByText('0:00 / 0:40')).toBeVisible();
+  await page.getByRole('link', { name: 'Replays' }).first().click();
+  await open('0:50');
+  await page.getByRole('slider', { name: 'Position' }).fill('20000');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+
+  await page.evaluate(() => history.go(-2));
+  await expect(page.getByText('0:00 / 0:40')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Play', exact: true }),
+  ).toBeVisible();
 });
 
 test('a request opens to what it sent and what came back, and memory is charted', async ({
@@ -464,6 +568,12 @@ test('a hostile recording runs nothing, and a broken one still plays', async ({
     element('iframe', { srcdoc: `<script>${attack}</script>` }),
     element('object', { data: `data:text/html,<script>${attack}</script>` }),
     element('meta', { 'http-equiv': 'refresh', content: '0;url=/login' }),
+    element('link', { href: 'data:text/css,body{}', rel: 'stylesheet' }),
+    element('link', { href: 'data:text/css,body{}', rel: 'preload' }),
+    element('video', {
+      rr_mediaState: 'paused',
+      rr_mediaCurrentTime: '1e400',
+    }),
     element('not a tag', { 'not an attribute': 'x' }),
     null as unknown as object,
   ]);
@@ -478,6 +588,7 @@ test('a hostile recording runs nothing, and a broken one still plays', async ({
     },
     { type: 3, timestamp: start + 100, data: null },
     { type: 3, timestamp: start + 200, data: { source: 1, positions: 7 } },
+    { type: 3, timestamp: start + 250, data: { source: 1, positions: [null] } },
     { type: 3, timestamp: start + 300, data: { source: 0, adds: [null] } },
     {
       type: 3,
@@ -498,6 +609,8 @@ test('a hostile recording runs nothing, and a broken one still plays', async ({
   await expect(page.getByText('0:02 / 0:02')).toBeVisible();
 
   expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
+  // Of its links, only the stylesheet is followed, whatever it names first.
+  await expect(frame.locator('link[href]')).toHaveCount(1);
   await expect(page.locator('iframe').first()).toHaveAttribute(
     'sandbox',
     'allow-same-origin',
@@ -634,7 +747,9 @@ for (const paints of ['no picture', 'another picture']) {
       ],
     );
 
-    await page.goto(`/projects/${project.id}/replays/${replayId}`);
+    await page.goto(`/projects/${project.id}/replays`);
+    await page.getByRole('row').filter({ hasText: '0:04' }).click();
+    await expect(page).toHaveURL(new RegExp(replayId.slice(0, 8)));
     await expect.poll(() => colour(page)).toBe('red');
     const position = page.getByRole('slider', { name: 'Position' });
     const at = () =>
@@ -658,6 +773,28 @@ for (const paints of ['no picture', 'another picture']) {
       timeout: 10_000,
     });
     expect(await colour(page)).toBe('green');
+
+    // Left while a moved video is still being checked, nothing goes on.
+    await position.fill('500');
+    await expect.poll(() => colour(page)).toBe('red');
+    await page.evaluate(() => {
+      const video = document.querySelector('video') as HTMLVideoElement;
+      const frames = window.requestAnimationFrame;
+      Object.assign(window, { settled: 0 });
+      video.addEventListener('seeked', () => history.back(), { once: true });
+      window.requestAnimationFrame = (step) => {
+        if (!video.isConnected) (window as { settled?: number }).settled! += 1;
+        return frames.call(window, step);
+      };
+    });
+    await position.fill('3000');
+    await expect(page.locator('video')).toHaveCount(0);
+    await page.waitForTimeout(500);
+    const settled = () =>
+      page.evaluate(() => (window as { settled?: number }).settled ?? 0);
+    const before = await settled();
+    await page.waitForTimeout(500);
+    expect((await settled()) - before).toBeLessThan(5);
   });
 }
 
@@ -682,6 +819,8 @@ test('the list is sorted by a column and searched by what a replay says', async 
 
   await page.goto(`/projects/${project.id}/replays`);
   const users = page.getByRole('row').getByText(/@example\.com/);
+  // A menu opened on the skeleton's header would go with it.
+  await expect(users).toHaveCount(3);
   await page.getByRole('button', { name: 'Duration' }).click();
   await page.getByRole('button', { name: 'Highest first' }).click();
   await expect(users).toHaveText([

@@ -20,6 +20,8 @@ import { RecordedScreen } from './video';
 export interface ReplayerOptions {
   /** Where it opens, in milliseconds from the start. */
   startAt: number;
+  playing: boolean;
+  speed: number;
   skipInactive: boolean;
   /** Where the video of a segment is, for a phone's replay. */
   videoUrl: (segmentId: number) => string;
@@ -49,7 +51,7 @@ export class Replayer {
   readonly total: number;
   private time = 0;
   private playing = false;
-  private speed = 1;
+  private speed: number;
   private skipInactive: boolean;
   /** How many events the page already shows. */
   private applied = 0;
@@ -75,6 +77,7 @@ export class Replayer {
   ) {
     this.start = events[0]?.timestamp ?? 0;
     this.total = (recordingEnd(events) ?? 0) - this.start;
+    this.speed = options.speed;
     this.skipInactive = options.skipInactive;
     this.snapshots = events.flatMap((event, index) =>
       event.type === EVENT.snapshot ? [{ at: event.timestamp, index }] : [],
@@ -109,7 +112,9 @@ export class Replayer {
 
     this.observer = new ResizeObserver(() => this.fit());
     this.observer.observe(root);
+    this.setSpeed(options.speed);
     this.seek(options.startAt);
+    if (options.playing) this.play();
   }
 
   play() {
@@ -139,6 +144,12 @@ export class Replayer {
 
   setSkipInactive(skip: boolean) {
     this.skipInactive = skip;
+  }
+
+  /** What another player needs to go on from here. */
+  state() {
+    const { time: startAt, playing, speed, skipInactive } = this;
+    return { startAt, playing, speed, skipInactive };
   }
 
   destroy() {

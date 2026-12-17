@@ -164,10 +164,11 @@ export class RecordedScreen {
     video.style.cssText =
       'position:absolute;inset:0;width:100%;height:100%;visibility:hidden';
     // Paused, nothing else would show a frame that came late.
+    // Its events can arrive once it was unloaded, or loaded again as another.
+    const isCurrent = () =>
+      index === this.current && this.loaded.get(index) === video;
     const again = () => {
-      if (index === this.current) {
-        this.settle(this.asked.now, this.asked.playing);
-      }
+      if (isCurrent()) this.settle(this.asked.now, this.asked.playing);
     };
     video.addEventListener('loadeddata', again);
     let check: ReturnType<typeof setTimeout> | undefined;
@@ -175,7 +176,7 @@ export class RecordedScreen {
       again();
       clearTimeout(check);
       check = setTimeout(() => {
-        if (index === this.current && !this.catching && this.astray(video)) {
+        if (isCurrent() && !this.catching && this.astray(video)) {
           this.catchUp(video);
         }
       }, GRACE);

@@ -182,7 +182,9 @@ export function activityRows(
     if (narrowed && next === first) return;
     rows.push({ type: 'page', key: `page-${i}`, at: visit.at, visit });
     const own = shown.slice(first, next);
-    rows.push(...(narrowed ? own.map(itemRow) : foldRequests(own)));
+    for (const row of narrowed ? own.map(itemRow) : foldRequests(own)) {
+      rows.push(row);
+    }
   });
   return rows;
 }

@@ -1731,7 +1731,7 @@
     "emptyPage": "このページにリプレイはありません",
     "empty": {
       "title": "リプレイはまだありません",
-      "description": "ブラウザ SDK に <code>replayIntegration()</code> を追加すると、セッションがここに届きます。モバイルアプリは、Android または iOS の SDK で Session Replay を有効にすると送信されます。"
+      "description": "ブラウザ SDK に <code>replayIntegration()</code> を追加し、<code>replaysSessionSampleRate</code> または <code>replaysOnErrorSampleRate</code> を 0 より大きい値に設定すると、セッションがここに届きます。モバイルアプリは、Android または iOS の SDK で Session Replay を有効にすると送信されます。"
     },
     "columns": {
       "replay": "リプレイ",
