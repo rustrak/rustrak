@@ -231,6 +231,8 @@ pub enum IssueCategory {
     Feedback,
     /// Performance issues found in transactions: N+1 queries
     Performance,
+    /// Issues found in session replays: rage clicks and hydration errors
+    Frontend,
 }
 
 impl IssueCategory {
@@ -240,6 +242,7 @@ impl IssueCategory {
             Self::Error => "error",
             Self::Feedback => "feedback",
             Self::Performance => "performance",
+            Self::Frontend => "frontend",
         }
     }
 }

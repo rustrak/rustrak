@@ -857,7 +857,8 @@ export const zIntervalUnit = z.enum([
 export const zIssueCategory = z.enum([
     'error',
     'feedback',
-    'performance'
+    'performance',
+    'frontend'
 ]);
 
 /**

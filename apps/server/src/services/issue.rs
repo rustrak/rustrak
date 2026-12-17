@@ -539,6 +539,7 @@ impl IssueService {
             level,
             platform,
             (category, category),
+            None,
         )
         .await
     }
@@ -546,7 +547,8 @@ impl IssueService {
     /// Creates an issue for its first event on the caller's connection, so
     /// the digest creates it in the transaction that groups the event. The
     /// caller serialises writers per project: `digest_order` is the next one.
-    /// `kind` is the issue's `(issue_category, issue_type)`.
+    /// `priority` is what its type starts at; without one, the level says.
+    #[allow(clippy::too_many_arguments)]
     pub async fn create_in(
         conn: &mut <Db as sqlx::Database>::Connection,
         project_id: i32,
@@ -555,6 +557,7 @@ impl IssueService {
         level: Option<&str>,
         platform: Option<&str>,
         (category, issue_type): (&str, &str),
+        priority: Option<&str>,
     ) -> AppResult<Issue> {
         let max_order: Option<i32> =
             sqlx::query_scalar("SELECT MAX(digest_order) FROM issues WHERE project_id = $1")
@@ -590,7 +593,7 @@ impl IssueService {
         .bind(&denormalized.last_frame_function)
         .bind(level)
         .bind(platform)
-        .bind(derive_priority(level))
+        .bind(priority.unwrap_or_else(|| derive_priority(level)))
         .bind(&denormalized.culprit)
         .bind(&denormalized.logger)
         .bind(&denormalized.release)
@@ -739,7 +742,7 @@ impl IssueService {
                 "UPDATE issues SET status = 'resolved', substatus = NULL, status_details = '{{}}' \
                  WHERE status = 'unresolved' AND {} AND id IN (SELECT id FROM issues \
                      WHERE project_id = $1 AND status = 'unresolved' \
-                     AND issue_category IN ('error', 'performance') \
+                     AND issue_category IN ('error', 'performance', 'frontend') \
                      AND issue_type <> 'uptime_domain_failure' \
                      AND EXISTS (SELECT 1 FROM projects p WHERE p.id = $1 AND p.deleted_at IS NULL \
                          AND p.resolve_age = $4) \
