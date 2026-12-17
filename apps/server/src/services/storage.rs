@@ -1186,13 +1186,16 @@ impl StorageService {
                 }
             }
 
-            // Their files go in the replay file sweep.
+            // Their files go in the replay file sweep. The cutoff again outside:
+            // Postgres looks only there at a row it waited for, which a segment
+            // may have brought up to date.
             if filter.include_replays {
                 loop {
                     let replays = sqlx::query(
                         "DELETE FROM replays WHERE project_id = $1 AND id IN ( \
                              SELECT id FROM replays \
-                             WHERE project_id = $1 AND last_segment_at < $2 LIMIT $3)",
+                             WHERE project_id = $1 AND last_segment_at < $2 LIMIT $3) \
+                         AND last_segment_at < $2",
                     )
                     .bind(project_id)
                     .bind(cutoff)

@@ -3212,6 +3212,7 @@ export class Replays extends HeyApiClient {
     
     /**
      * Lists the errors sent while a replay was recording, each with its issue.
+     * Needs `issues:read` too.
      */
     public errors<ThrowOnError extends boolean = false>(options: Options<ReplaysErrorsData, ThrowOnError>): RequestResult<ReplaysErrorsResponses, ReplaysErrorsErrors, ThrowOnError> {
         return (options.client ?? this.client).get<ReplaysErrorsResponses, ReplaysErrorsErrors, ThrowOnError>({
@@ -3265,6 +3266,7 @@ export class Replays extends HeyApiClient {
     
     /**
      * Lists the transactions of the traces a replay recorded, oldest first.
+     * Needs `performance:read` too.
      */
     public traces<ThrowOnError extends boolean = false>(options: Options<ReplaysTracesData, ThrowOnError>): RequestResult<ReplaysTracesResponses, ReplaysTracesErrors, ThrowOnError> {
         return (options.client ?? this.client).get<ReplaysTracesResponses, ReplaysTracesErrors, ThrowOnError>({

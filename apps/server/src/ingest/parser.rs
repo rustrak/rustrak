@@ -200,7 +200,6 @@ impl EnvelopeParser {
         let headers: ItemHeaders = serde_json::from_slice(&header_line)
             .map_err(|e| AppError::Validation(format!("Invalid item headers JSON: {}", e)))?;
 
-        let is_attachment = headers.item_type == "attachment";
         let limit = SizeLimit::of(&headers);
         let max_size = limit.total;
 
@@ -229,8 +228,9 @@ impl EnvelopeParser {
                 headers.item_type, limit.per_item
             )));
         }
-        // Every item type is JSON except attachments, which are raw bytes.
-        let payload = match is_attachment {
+        // Every item type is JSON except these, which are raw bytes.
+        let binary = ["attachment", "replay_video", "replay_recording"];
+        let payload = match binary.contains(&&*headers.item_type) {
             true => payload,
             false => match strip_nul_escapes(&payload) {
                 std::borrow::Cow::Borrowed(_) => payload,

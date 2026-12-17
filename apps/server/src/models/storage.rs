@@ -71,7 +71,16 @@ impl CleanupRequest {
 
     /// The data-category selection this request describes.
     pub fn filter(&self) -> CleanupFilter {
-        let everything = self.include_events && self.include_transactions && self.include_logs;
+        let newer = [
+            self.include_metrics,
+            self.include_uptime,
+            self.include_crons,
+            self.include_replays,
+        ];
+        let everything = self.include_events
+            && self.include_transactions
+            && self.include_logs
+            && !newer.contains(&Some(false));
         CleanupFilter {
             include_events: self.include_events,
             include_transactions: self.include_transactions,

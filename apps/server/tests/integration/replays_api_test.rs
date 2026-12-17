@@ -872,3 +872,137 @@ async fn a_replay_lists_the_transactions_of_its_traces() {
     );
     assert_eq!(traces[0]["duration_ms"], 500.0);
 }
+
+/// Errors and transactions belong to Issues and Performance: seeing a replay
+/// does not show them to who cannot see those.
+#[actix_web::test]
+async fn a_replays_errors_and_traces_need_their_own_permission() {
+    use rustrak::models::{
+        Permission,
+        rbac::{Action, Resource},
+    };
+    use rustrak::services::RoleService;
+
+    let s = setup().await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let id = Uuid::new_v4();
+    test::call_service(&app, post_envelope(&s, segment(id, 0, SNAPSHOT))).await;
+
+    for (name, also, statuses) in [
+        ("none", None, [200, 403, 403]),
+        ("issues", Some(Resource::Issues), [200, 200, 403]),
+        ("performance", Some(Resource::Performance), [200, 403, 200]),
+    ] {
+        let user = crate::common::seed_user(
+            &s.db.pool,
+            &format!("{name}@example.com"),
+            rustrak::models::UserRole::Member,
+        )
+        .await;
+        let permissions = [Some(Resource::Replays), also]
+            .into_iter()
+            .flatten()
+            .map(|resource| Permission {
+                resource,
+                action: Action::Read,
+            })
+            .collect();
+        let role = RoleService::create(&s.db.pool, name, "", permissions, vec![])
+            .await
+            .unwrap();
+        RoleService::assign(&s.db.pool, user.id, role.id, Some(s.project_id))
+            .await
+            .unwrap();
+        let token = crate::common::token_for(&s.db.pool, user.id).await;
+        let mut got = Vec::new();
+        for path in ["", "/errors", "/traces"] {
+            let uri = format!("/api/projects/{}/replays/{id}{path}", s.project_id);
+            got.push(
+                test::call_service(&app, get(&uri, &token))
+                    .await
+                    .status()
+                    .as_u16(),
+            );
+        }
+        assert_eq!(got, statuses, "{name}");
+    }
+}
+
+#[actix_web::test]
+async fn a_replay_that_does_not_exist_has_no_parts() {
+    let s = setup().await;
+    let token = create_test_token(&s.db.pool).await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    for path in ["errors", "tags", "traces", "recording"] {
+        let uri = format!(
+            "/api/projects/{}/replays/{}/{path}",
+            s.project_id,
+            Uuid::new_v4()
+        );
+        let status = test::call_service(&app, get(&uri, &token)).await.status();
+        assert_eq!(status, 404, "{path}");
+    }
+}
+
+#[actix_web::test]
+async fn a_list_stands_any_page_and_a_filter_given_many_times() {
+    let s = setup().await;
+    let token = create_test_token(&s.db.pool).await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let base = format!("/api/projects/{}/replays", s.project_id);
+    test::call_service(
+        &app,
+        post_envelope(&s, segment(Uuid::new_v4(), 0, SNAPSHOT)),
+    )
+    .await;
+
+    for path in ["", "/selectors"] {
+        let uri = format!("{base}{path}?page=4611686018427387905&per_page=4");
+        let resp = test::call_service(&app, get(&uri, &token)).await;
+        assert_eq!(resp.status(), 200, "{path}");
+        let body: Value = test::read_body_json(resp).await;
+        assert_eq!(body["items"], serde_json::json!([]), "{path}");
+    }
+    let uri = format!("{base}?has={}", "errors,".repeat(1100));
+    let status = test::call_service(&app, get(&uri, &token)).await.status();
+    assert_eq!(status, 200);
+}
+
+/// A phone with no signal keeps its replay and its transactions, and sends
+/// them hours after they happened.
+#[actix_web::test]
+async fn transactions_sent_late_are_still_the_replays() {
+    let s = setup().await;
+    let token = create_test_token(&s.db.pool).await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let id = Uuid::new_v4();
+    let trace = Uuid::new_v4().simple().to_string();
+    let then = chrono::Utc::now().timestamp() as f64 - 6.0 * 3600.0;
+    let fields = serde_json::json!({
+        "trace_ids": [trace],
+        "replay_start_timestamp": then - 5.0,
+        "timestamp": then,
+    });
+    test::call_service(
+        &app,
+        post_envelope(&s, segment_with(id, 0, SNAPSHOT, fields)),
+    )
+    .await;
+    let event_id = Uuid::new_v4().simple();
+    let txn = serde_json::json!({
+        "event_id": event_id.to_string(), "type": "transaction", "transaction": "/pay",
+        "start_timestamp": then - 2.0, "timestamp": then - 1.0, "spans": [],
+        "contexts": {"trace": {"trace_id": trace, "span_id": "aaaaaaaaaaaaaaaa", "op": "ui.load"}},
+    })
+    .to_string();
+    let body = format!(
+        "{{\"event_id\":\"{event_id}\"}}\n{{\"type\":\"transaction\",\"length\":{}}}\n{txn}",
+        txn.len()
+    );
+    test::call_service(&app, post_envelope(&s, body.into_bytes())).await;
+
+    let uri = format!("/api/projects/{}/replays/{id}/traces", s.project_id);
+    let traces: Value =
+        test::read_body_json(test::call_service(&app, get(&uri, &token)).await).await;
+    assert_eq!(traces[0]["transaction_name"], "/pay", "{traces}");
+}

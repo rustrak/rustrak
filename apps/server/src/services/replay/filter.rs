@@ -55,7 +55,9 @@ impl ReplayFilter {
     pub(super) fn push_where(&self, sql: &mut sqlx::QueryBuilder<Db>, project_id: i32) {
         sql.push(" WHERE project_id = ").push_bind(project_id);
         if let Some(issue_id) = self.issue_id {
-            sql.push(" AND id IN (SELECT replay_id FROM replay_errors WHERE issue_id = ")
+            sql.push(" AND id IN (SELECT replay_id FROM replay_errors WHERE project_id = ")
+                .push_bind(project_id)
+                .push(" AND issue_id = ")
                 .push_bind(issue_id)
                 .push(")");
         }
@@ -67,16 +69,15 @@ impl ReplayFilter {
                 .push(")");
         }
         // Any of them, as the values of one filter combine.
-        let had: Vec<&str> = self
-            .has
-            .iter()
-            .filter_map(|has| match has.as_str() {
-                "errors" => Some("id IN (SELECT replay_id FROM replay_errors WHERE project_id = replays.project_id AND is_error)"),
-                "dead_clicks" => Some("id IN (SELECT replay_id FROM replay_clicks WHERE project_id = replays.project_id)"),
-                "rage_clicks" => Some("id IN (SELECT replay_id FROM replay_clicks WHERE project_id = replays.project_id AND is_rage)"),
-                _ => None,
-            })
-            .collect();
+        let had: Vec<&str> = [
+            ("errors", "id IN (SELECT replay_id FROM replay_errors WHERE project_id = replays.project_id AND is_error)"),
+            ("dead_clicks", "id IN (SELECT replay_id FROM replay_clicks WHERE project_id = replays.project_id)"),
+            ("rage_clicks", "id IN (SELECT replay_id FROM replay_clicks WHERE project_id = replays.project_id AND is_rage)"),
+        ]
+        .into_iter()
+        .filter(|(kind, _)| self.has.iter().any(|has| has == kind))
+        .map(|(_, condition)| condition)
+        .collect();
         if !had.is_empty() {
             sql.push(format!(" AND ({})", had.join(" OR ")));
         }

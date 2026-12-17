@@ -11727,6 +11727,10 @@ export type ReplaysListErrors = {
      */
     401: ErrorResponse;
     /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -11812,6 +11816,10 @@ export type ReplaysFacetsErrors = {
      */
     401: ErrorResponse;
     /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -11854,6 +11862,10 @@ export type ReplaysSelectorsErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */
@@ -11948,6 +11960,10 @@ export type ReplaysGetErrors = {
      */
     401: ErrorResponse;
     /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -11985,6 +12001,10 @@ export type ReplaysErrorsErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */
@@ -12024,6 +12044,10 @@ export type ReplaysRecordingErrors = {
      */
     401: ErrorResponse;
     /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -12062,6 +12086,10 @@ export type ReplaysTagsErrors = {
      */
     401: ErrorResponse;
     /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -12099,6 +12127,10 @@ export type ReplaysTracesErrors = {
      * Unauthorized
      */
     401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
     /**
      * Not found
      */
@@ -12142,6 +12174,10 @@ export type ReplaysVideoErrors = {
      */
     401: ErrorResponse;
     /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
      * Not found
      */
     404: ErrorResponse;
@@ -12151,9 +12187,13 @@ export type ReplaysVideoError = ReplaysVideoErrors[keyof ReplaysVideoErrors];
 
 export type ReplaysVideoResponses = {
     /**
-     * The MP4 of the screen during the segment; a range of it when asked for one
+     * The MP4 of the screen during the segment
      */
     200: VideoBytes;
+    /**
+     * The range of it asked for
+     */
+    206: VideoBytes;
 };
 
 export type ReplaysVideoResponse = ReplaysVideoResponses[keyof ReplaysVideoResponses];

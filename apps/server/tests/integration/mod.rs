@@ -75,6 +75,7 @@ mod releases_api_test;
 mod replay_ingest_test;
 mod replay_issues_test;
 mod replay_rules_test;
+mod replay_safety_test;
 mod replay_search_test;
 mod replay_store_test;
 mod replay_video_test;

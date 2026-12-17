@@ -67,6 +67,16 @@ impl ReplayService {
         .ok_or_else(|| AppError::NotFound(format!("replay {id}")))
     }
 
+    async fn exists(pool: &DbPool, project_id: i32, id: Uuid) -> AppResult<bool> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM replays WHERE project_id = $1 AND id = $2)",
+        )
+        .bind(project_id)
+        .bind(id)
+        .fetch_one(pool)
+        .await?)
+    }
+
     /// The errors sent while a replay was recording, oldest first.
     pub async fn errors(pool: &DbPool, project_id: i32, id: Uuid) -> AppResult<Vec<ReplayError>> {
         Ok(sqlx::query_as::<_, ReplayError>(
@@ -80,13 +90,15 @@ impl ReplayService {
         .await?)
     }
 
-    /// Deletes a replay: its row, then its file.
+    /// Deletes a replay: its row, then its file. A segment on its way in goes
+    /// before or after both.
     pub async fn delete(
         pool: &DbPool,
         store: &ReplayStore,
         project_id: i32,
         id: Uuid,
     ) -> AppResult<()> {
+        let _replay = store.turn(id).await;
         let deleted = sqlx::query("DELETE FROM replays WHERE project_id = $1 AND id = $2")
             .bind(project_id)
             .bind(id)
@@ -130,7 +142,7 @@ impl ReplayService {
             .push(", started_at DESC, last_segment_at DESC LIMIT ")
             .push_bind(per_page)
             .push(" OFFSET ")
-            .push_bind((page - 1) * per_page);
+            .push_bind(crate::pagination::offset(page, per_page));
         let replays: Vec<Replay> = select.build_query_as().fetch_all(pool).await?;
         Ok((
             replays.into_iter().map(Replay::with_duration).collect(),
@@ -160,7 +172,7 @@ impl ReplayService {
         )
         .bind(project_id)
         .bind(per_page)
-        .bind((page - 1) * per_page)
+        .bind(crate::pagination::offset(page, per_page))
         .fetch_all(pool)
         .await?;
         Ok((selectors, total))
@@ -200,18 +212,22 @@ impl ReplayService {
         .bind(now - IDLE)
         .fetch_all(pool)
         .await?;
+        let mut compacted = 0;
         for (project_id, id, last_segment_at) in &over {
-            match store.compact(*project_id, *id).await {
-                Ok(()) => {}
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            let size = match store.compact(*project_id, *id).await {
+                Ok(()) => store.size(*project_id, *id).await,
+                Err(e) => Err(e),
+            };
+            let size = match size {
+                Ok(size) => size,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
                 Err(e) => {
                     log::error!("Failed to compact replay {id}: {e}");
                     continue;
                 }
-            }
-            let size = store.size(*project_id, *id).await.unwrap_or(0);
+            };
             // A segment received meanwhile leaves it to the next run.
-            sqlx::query(
+            compacted += sqlx::query(
                 "UPDATE replays SET compacted = TRUE, size_bytes = $4 \
                  WHERE project_id = $1 AND id = $2 AND last_segment_at = $3",
             )
@@ -220,9 +236,10 @@ impl ReplayService {
             .bind(last_segment_at)
             .bind(i64::try_from(size).unwrap_or(i64::MAX))
             .execute(pool)
-            .await?;
+            .await?
+            .rows_affected() as usize;
         }
-        Ok(over.len())
+        Ok(compacted)
     }
 
     /// Removes the files whose replay has no row; answers how many.
@@ -267,8 +284,16 @@ impl ReplayService {
                     .into_iter()
                     .collect();
                 for id in chunk.iter().filter(|id| !kept.contains(id)) {
-                    store.remove(project_id, *id).await.map_err(io)?;
-                    removed += 1;
+                    // Looked at again in its turn: a retry may have written
+                    // the row since.
+                    let _replay = store.turn(*id).await;
+                    if Self::exists(pool, project_id, *id).await? {
+                        continue;
+                    }
+                    match store.remove(project_id, *id).await {
+                        Ok(()) => removed += 1,
+                        Err(e) => log::error!("Failed to remove the file of replay {id}: {e}"),
+                    }
                 }
             }
         }
@@ -280,21 +305,24 @@ impl ReplayService {
     /// standalone recording. A malformed segment is a `Validation` error,
     /// which the pipeline drops as Relay does.
     ///
+    /// `raise` is given the events of the issues the segment raises, none for
+    /// an SDK retry of one already stored. Before the row says it is: cut
+    /// short in between, the retry raises them again, under the same ids.
+    ///
     /// `turn` is awaited once the recording is on disk and its output held
     /// while the row is written: SQLite's write turn, which must not wait on
     /// a segment being inflated, compressed or synced.
-    ///
-    /// Returns the events of the issues the segment raises, none for an SDK
-    /// retry of one already stored.
-    pub async fn ingest(
+    #[allow(clippy::too_many_arguments)]
+    pub async fn ingest<R: Future<Output = AppResult<()>>>(
         pool: &DbPool,
         store: &ReplayStore,
         project_id: i32,
         replay_id: Option<&str>,
         segment: ReplaySegment,
         arrival: &Arrival,
+        raise: impl FnOnce(Vec<(Uuid, serde_json::Value)>) -> R,
         turn: impl Future,
-    ) -> AppResult<Vec<(Uuid, serde_json::Value)>> {
+    ) -> AppResult<()> {
         let id = replay_id
             .and_then(|id| Uuid::parse_str(id).ok())
             .ok_or_else(|| AppError::Validation("replay without a valid event_id".into()))?;
@@ -307,16 +335,27 @@ impl ReplayService {
 
         let io = |e: std::io::Error| AppError::Internal(format!("storing replay {id}: {e}"));
         let _replay = store.turn(id).await;
-        let added = store
+        store
             .append(project_id, id, segment.number, segment.rrweb, segment.video)
             .await
             .map_err(io)?;
         drop(in_memory);
-        let in_file = match added {
-            true => None,
-            false => Some(store.count(project_id, id).await.map_err(io)?),
-        };
         let size = store.size(project_id, id).await.map_err(io)?;
+
+        // An SDK retry, unless the first try was cut short before its row.
+        let stored: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM replay_segments \
+             WHERE project_id = $1 AND replay_id = $2 AND segment_id = $3)",
+        )
+        .bind(project_id)
+        .bind(id)
+        .bind(i32::from(segment.number))
+        .fetch_one(pool)
+        .await?;
+        if stored {
+            return Ok(());
+        }
+        raise(segment.raised).await?;
 
         let _turn = turn.await;
 
@@ -340,10 +379,14 @@ impl ReplayService {
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
-        // An SDK retry, unless the first try was cut short before this row.
-        if in_file.is_some_and(|segments| replay.segment_count as usize >= segments) {
-            return Ok(Vec::new());
-        }
+        sqlx::query(
+            "INSERT INTO replay_segments (project_id, replay_id, segment_id) VALUES ($1, $2, $3)",
+        )
+        .bind(project_id)
+        .bind(id)
+        .bind(i32::from(segment.number))
+        .execute(&mut *tx)
+        .await?;
         replay.started_at = replay.started_at.min(segment.started);
         replay.finished_at = replay.finished_at.max(segment.finished);
         replay.segment_count += 1;
@@ -430,18 +473,28 @@ impl ReplayService {
             .await?;
         }
         tx.commit().await?;
-        Ok(segment.raised)
+        Ok(())
     }
 
     /// The transactions of the traces a replay names, oldest first. Looked
-    /// for among those received while it recorded, give or take: the
-    /// project's ingest index narrows them without one on trace ids.
+    /// for among those received from its start to its last segment, give or
+    /// take (a phone can send both hours later): the project's ingest index
+    /// narrows them without one on trace ids.
     pub async fn transactions(
         pool: &DbPool,
         project_id: i32,
         id: Uuid,
     ) -> AppResult<Vec<crate::models::ReplayTransaction>> {
-        let replay = Self::get(pool, project_id, id).await?;
+        let (started, finished, last): (DateTime<Utc>, DateTime<Utc>, DateTime<Utc>) =
+            sqlx::query_as(
+                "SELECT started_at, finished_at, last_segment_at FROM replays \
+                 WHERE project_id = $1 AND id = $2",
+            )
+            .bind(project_id)
+            .bind(id)
+            .fetch_optional(pool)
+            .await?
+            .ok_or_else(|| AppError::NotFound(format!("replay {id}")))?;
         Ok(sqlx::query_as(
             "SELECT id, event_id, trace_id, transaction_name, op, status, \
                     start_timestamp, timestamp, duration_ms \
@@ -454,8 +507,8 @@ impl ReplayService {
         )
         .bind(project_id)
         .bind(id)
-        .bind(replay.started_at - chrono::Duration::minutes(5))
-        .bind(replay.finished_at + chrono::Duration::hours(1))
+        .bind(started - chrono::Duration::minutes(5))
+        .bind(finished.max(last) + chrono::Duration::hours(1))
         .fetch_all(pool)
         .await?)
     }

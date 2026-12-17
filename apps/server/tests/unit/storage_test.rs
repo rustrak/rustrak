@@ -2183,6 +2183,16 @@ fn test_an_omitted_new_flag_follows_the_selection() {
         "older_than_days": 30, "include_events": false, "include_uptime": true
     }));
     assert!(explicit.include_uptime && !explicit.include_crons);
+
+    // Any kind left out is a choice, a newer one too.
+    for left_out in ["include_metrics", "include_uptime", "include_crons"] {
+        let without = filter(serde_json::json!({"older_than_days": 30, left_out: false}));
+        assert!(!without.include_replays, "{left_out}");
+    }
+    let without_replays = filter(serde_json::json!({
+        "older_than_days": 30, "include_replays": false
+    }));
+    assert!(without_replays.include_events && !without_replays.include_crons);
 }
 
 /// A cleanup saved before metrics existed still reads: its counts are not

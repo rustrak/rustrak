@@ -27,6 +27,16 @@ CREATE TABLE replays (
 );
 CREATE INDEX idx_replays_to_compact ON replays(last_segment_at) WHERE NOT compacted;
 
+-- The segments its row counts: an SDK retry of one adds nothing again, and
+-- of one that only got as far as the file, what it is missing.
+CREATE TABLE replay_segments (
+    project_id INTEGER NOT NULL,
+    replay_id UUID NOT NULL,
+    segment_id INTEGER NOT NULL,
+    PRIMARY KEY (project_id, replay_id, segment_id),
+    FOREIGN KEY (project_id, replay_id) REFERENCES replays(project_id, id) ON DELETE CASCADE
+);
+
 -- The clicks in a replay that nothing answered, as Sentry counts them: dead
 -- after 7 s without a change on a link or button, rage when clicked 5 times
 -- or more. Only those are kept, for the replay's counts and the elements

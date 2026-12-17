@@ -111,6 +111,7 @@ impl Server {
             .env("DATABASE_URL", database_url)
             .env("INGEST_DIR", dir.join("ingest"))
             .env("SOURCEMAP_STORAGE_PATH", dir.join("sourcemaps"))
+            .env("REPLAY_STORAGE_PATH", dir.join("replays"))
             .env("HOST", "127.0.0.1")
             .env("PORT", PORT.to_string())
             .env("CREATE_SUPERUSER", format!("{EMAIL}:{PASSWORD}"))

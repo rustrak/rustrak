@@ -122,6 +122,7 @@ fn list(values: &Option<String>) -> Vec<String> {
     responses(
         (status = 200, description = "Paginated replay list", body = inline(OffsetPaginatedResponse<crate::models::Replay>)),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -169,6 +170,7 @@ pub async fn list_replays(
     responses(
         (status = 200, description = "The elements clicks went unanswered on", body = inline(OffsetPaginatedResponse<crate::models::ReplaySelector>)),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -201,6 +203,7 @@ pub async fn replay_selectors(
     responses(
         (status = 200, description = "Every value the replays hold, per filter", body = crate::models::ReplayFacets),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -230,6 +233,7 @@ pub async fn replay_facets(
     responses(
         (status = 200, description = "The replay", body = crate::models::Replay),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -259,6 +263,7 @@ pub async fn get_replay(
     responses(
         (status = 200, description = "The rrweb events of each segment, in segment order", body = Vec<Vec<serde_json::Value>>),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -315,8 +320,10 @@ pub struct VideoBytes(#[allow(dead_code)] Vec<u8>);
         ("segment_id" = u16, Path, description = "Segment ID, from 0"),
     ),
     responses(
-        (status = 200, description = "The MP4 of the screen during the segment; a range of it when asked for one", body = VideoBytes, content_type = "video/mp4"),
+        (status = 200, description = "The MP4 of the screen during the segment", body = VideoBytes, content_type = "video/mp4"),
+        (status = 206, description = "The range of it asked for", body = VideoBytes, content_type = "video/mp4"),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -366,11 +373,13 @@ pub async fn get_replay_video(
     responses(
         (status = 200, description = "The replay's errors, oldest first", body = Vec<crate::models::ReplayError>),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
 ))]
 /// Lists the errors sent while a replay was recording, each with its issue.
+/// Needs `issues:read` too.
 pub async fn list_replay_errors(
     pool: web::Data<DbPool>,
     path: web::Path<(i32, String)>,
@@ -378,7 +387,10 @@ pub async fn list_replay_errors(
 ) -> AppResult<HttpResponse> {
     let (project_id, replay_id) = path.into_inner();
     actor.require(Resource::Replays, Action::Read, Some(project_id))?;
+    // They are issues' events: whoever sees the replay may not see those.
+    actor.require(Resource::Issues, Action::Read, Some(project_id))?;
     let replay_id = parse_id(&replay_id)?;
+    ReplayService::get(pool.get_ref(), project_id, replay_id).await?;
     let errors = ReplayService::errors(pool.get_ref(), project_id, replay_id).await?;
     Ok(HttpResponse::Ok().json(errors))
 }
@@ -395,11 +407,13 @@ pub async fn list_replay_errors(
     responses(
         (status = 200, description = "The transactions of the replay's traces, oldest first", body = Vec<crate::models::ReplayTransaction>),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
 ))]
 /// Lists the transactions of the traces a replay recorded, oldest first.
+/// Needs `performance:read` too.
 pub async fn list_replay_traces(
     pool: web::Data<DbPool>,
     path: web::Path<(i32, String)>,
@@ -407,6 +421,7 @@ pub async fn list_replay_traces(
 ) -> AppResult<HttpResponse> {
     let (project_id, replay_id) = path.into_inner();
     actor.require(Resource::Replays, Action::Read, Some(project_id))?;
+    actor.require(Resource::Performance, Action::Read, Some(project_id))?;
     let replay_id = parse_id(&replay_id)?;
     let transactions = ReplayService::transactions(pool.get_ref(), project_id, replay_id).await?;
     Ok(HttpResponse::Ok().json(transactions))
@@ -424,6 +439,7 @@ pub async fn list_replay_traces(
     responses(
         (status = 200, description = "The replay's tags, by key", body = Vec<crate::models::ReplayTag>),
         (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
         (status = 404, description = "Not found", body = crate::error::ErrorResponse),
     ),
     security(("bearer_auth" = [])),
@@ -438,6 +454,7 @@ pub async fn list_replay_tags(
     let (project_id, replay_id) = path.into_inner();
     actor.require(Resource::Replays, Action::Read, Some(project_id))?;
     let replay_id = parse_id(&replay_id)?;
+    ReplayService::get(pool.get_ref(), project_id, replay_id).await?;
     let tags = ReplayService::tags(pool.get_ref(), project_id, replay_id).await?;
     Ok(HttpResponse::Ok().json(tags))
 }

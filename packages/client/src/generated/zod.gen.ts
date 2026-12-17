@@ -5753,7 +5753,7 @@ export const zReplaysVideoPath = z.object({
 });
 
 /**
- * The MP4 of the screen during the segment; a range of it when asked for one
+ * The MP4 of the screen during the segment
  */
 export const zReplaysVideoResponse = zVideoBytes;
 

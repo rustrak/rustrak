@@ -290,6 +290,7 @@ async fn seed(db: &TestDb) -> (Seed, String) {
             video: None,
         },
         &crate::integration::replay_ingest_test::arrived(now),
+        async |_| Ok(()),
         async {},
     )
     .await

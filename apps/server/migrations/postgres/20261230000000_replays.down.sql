@@ -4,4 +4,5 @@ DROP TABLE IF EXISTS replay_urls;
 DROP TABLE IF EXISTS replay_traces;
 DROP TABLE IF EXISTS replay_tags;
 DROP TABLE IF EXISTS replay_clicks;
+DROP TABLE IF EXISTS replay_segments;
 DROP TABLE IF EXISTS replays;

@@ -4,8 +4,11 @@
 //! error of a project is one issue.
 
 use crate::digest::occurrence::{HYDRATION_ERROR, Kind, RAGE_CLICK};
+use crate::ingest::parser::strip_nul_escapes;
 use crate::protocol::clamp;
+use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 const SLOW_CLICK: &str = "ui.slowClickDetected";
@@ -15,23 +18,32 @@ const HYDRATE_ERROR: &str = "replay.hydrate-error";
 /// click takes seven; more than this is not a person clicking.
 const MAX_PER_SEGMENT: usize = 100;
 
+/// The longest an rrweb event is read as a breadcrumb. One is a few KB; a
+/// page's snapshot, tens of MB, only mentions what it looks like.
+const MAX_CRUMB: usize = 1024 * 1024;
+
 /// The breadcrumbs in a segment that count as clicks nothing answered or as
 /// hydration errors.
 pub fn breadcrumbs(rrweb: &[u8]) -> Vec<Value> {
-    let holds = |category: &str| {
-        rrweb
-            .windows(category.len())
-            .any(|w| w == category.as_bytes())
+    let holds = |json: &[u8]| {
+        [SLOW_CLICK, HYDRATE_ERROR].iter().any(|category| {
+            json.windows(category.len())
+                .any(|w| w == category.as_bytes())
+        })
     };
-    // Most segments have none: skip parsing those.
-    if !holds(SLOW_CLICK) && !holds(HYDRATE_ERROR) {
+    // Most segments have none, and most events of those that do are others:
+    // a parsed one takes many times its text.
+    if !holds(rrweb) {
         return Vec::new();
     }
-    let Ok(events) = serde_json::from_slice::<Vec<Value>>(rrweb) else {
+    let Ok(events) = serde_json::from_slice::<Vec<&RawValue>>(rrweb) else {
         return Vec::new();
     };
     events
         .into_iter()
+        .map(|event| event.get().as_bytes())
+        .filter(|event| event.len() <= MAX_CRUMB && holds(event))
+        .filter_map(|event| serde_json::from_slice::<Value>(&strip_nul_escapes(event)).ok())
         .filter(|event| event["data"]["tag"] == "breadcrumb")
         .filter_map(|mut event| Some(event.pointer_mut("/data/payload")?.take()))
         .filter(|crumb| crumb["category"] == SLOW_CLICK || crumb["category"] == HYDRATE_ERROR)
@@ -57,12 +69,18 @@ pub fn dead_click(crumb: &Value) -> Option<(&str, bool)> {
     dead.then(|| (selector, data["clickCount"].as_u64() >= Some(5)))
 }
 
-/// The occurrence events `crumbs` raise. `replay_event` describes who was
-/// recorded and where, which each event repeats.
-pub fn occurrences(replay_id: Uuid, replay_event: &Value, crumbs: &[Value]) -> Vec<(Uuid, Value)> {
+/// The occurrence events the `crumbs` of a segment raise. `replay_event`
+/// describes who was recorded and where, which each event repeats.
+pub fn occurrences(
+    replay_id: Uuid,
+    segment: u16,
+    replay_event: &Value,
+    crumbs: &[Value],
+) -> Vec<(Uuid, Value)> {
     crumbs
         .iter()
-        .filter_map(|crumb| {
+        .enumerate()
+        .filter_map(|(at, crumb)| {
             let url = crumb
                 .pointer("/data/url")
                 .and_then(Value::as_str)
@@ -91,12 +109,25 @@ pub fn occurrences(replay_id: Uuid, replay_event: &Value, crumbs: &[Value]) -> V
                 "subtitle": subtitle,
                 "evidence": evidence,
             });
-            let id = Uuid::new_v4();
+            let id = occurrence_id(replay_id, segment, at);
             event["event_id"] = json!(id.simple().to_string());
             Some((id, event))
         })
         .take(MAX_PER_SEGMENT)
         .collect()
+}
+
+/// The id of the event the breadcrumb `at` of a segment raises: the same for
+/// a retry, so it is stored once.
+fn occurrence_id(replay_id: Uuid, segment: u16, at: usize) -> Uuid {
+    let digest = Sha256::new()
+        .chain_update(replay_id.as_bytes())
+        .chain_update(segment.to_le_bytes())
+        .chain_update((at as u64).to_le_bytes())
+        .finalize();
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    Uuid::from_bytes(bytes)
 }
 
 /// An event of `kind` with what the replay says of where it happened.

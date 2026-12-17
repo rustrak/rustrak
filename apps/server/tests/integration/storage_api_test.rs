@@ -1677,6 +1677,7 @@ async fn a_compaction_that_cannot_lock_a_table_fails_and_changes_nothing() {
         "uptime_checks",
         "monitor_checkins",
         "replays",
+        "replay_segments",
         "replay_errors",
         "replay_clicks",
         "replay_traces",

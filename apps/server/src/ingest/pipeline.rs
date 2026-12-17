@@ -343,6 +343,17 @@ pub async fn process_envelope(
                         sent_at,
                         client_ip: remote_addr.clone(),
                     },
+                    |raised| {
+                        raise_replay_issues(
+                            processors,
+                            pool,
+                            project,
+                            raised,
+                            ingested_at,
+                            sent_at,
+                            &remote_addr,
+                        )
+                    },
                     async {
                         #[cfg(feature = "sqlite")]
                         processors.errors.write_turn().await
@@ -352,18 +363,7 @@ pub async fn process_envelope(
             }
         };
         match stored {
-            Ok(raised) => {
-                raise_replay_issues(
-                    processors,
-                    pool,
-                    project,
-                    raised,
-                    ingested_at,
-                    sent_at,
-                    &remote_addr,
-                )
-                .await?
-            }
+            Ok(()) => {}
             Err(e) => drop_malformed_item(Err(e), "replay")?,
         }
     }
@@ -513,8 +513,8 @@ pub async fn process_envelope(
 }
 
 /// Queues the events of the issues a replay segment raised, of the kinds the
-/// project keeps. The replay is stored by now, so a full spool leaves them
-/// out rather than refusing it.
+/// project keeps. A full spool leaves them out rather than refusing the
+/// replay.
 async fn raise_replay_issues(
     processors: &Arc<Processors>,
     pool: &DbPool,

@@ -614,8 +614,13 @@ pub async fn run(args: LabArgs) -> anyhow::Result<()> {
         Scenario::Large => 4 * 1024 * 1024 - 65_536,
         _ => args.event_size,
     };
-    if args.replays && (args.transaction_spans > 0 || matches!(args.scenario, Scenario::Large)) {
-        bail!("--replays is a workload of its own: no --transaction-spans, no --scenario large");
+    if args.replays
+        && (args.transaction_spans > 0
+            || matches!(args.scenario, Scenario::Large | Scenario::Mixed))
+    {
+        bail!(
+            "--replays is a workload of its own: no --transaction-spans, no --scenario large or mixed"
+        );
     }
     let template = Arc::new(match args.transaction_spans {
         _ if args.replays => Template::replay(size, args.groups),

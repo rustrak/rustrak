@@ -304,3 +304,27 @@ async fn an_invalid_mobile_segment_is_dropped() {
         assert!(!videos_of(&s, id).exists(), "{name}");
     }
 }
+
+/// The escape of a null character, which no database text can hold, is taken
+/// out of the event and not out of the package it came in.
+#[actix_web::test]
+async fn a_null_character_in_a_mobile_event_does_not_lose_the_segment() {
+    let s = setup().await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let id = Uuid::new_v4();
+    let (event, _) = items(id, 0, "[]");
+    let mut event: Value = serde_json::from_slice(&event).unwrap();
+    event["urls"] = json!(["Cart\u{0}Activity"]);
+    let rrweb = format!("{{\"segment_id\":0}}\n{}", recording(0, 1797016016162));
+    let payload = msgpack(&[
+        ("replay_event", event.to_string().as_bytes()),
+        ("replay_recording", rrweb.as_bytes()),
+        ("replay_video", MP4),
+    ]);
+    test::call_service(&app, post_envelope(&s, envelope(id, &payload))).await;
+
+    let replay = ReplayService::get(&s.db.pool, s.project_id, id)
+        .await
+        .unwrap();
+    assert_eq!(replay.url.as_deref(), Some("CartActivity"));
+}

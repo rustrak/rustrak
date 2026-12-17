@@ -383,6 +383,7 @@ async fn retention_deletes_replays_past_their_window() {
                 video: None,
             },
             &arrived(at),
+            async |_| Ok(()),
             async {},
         )
         .await

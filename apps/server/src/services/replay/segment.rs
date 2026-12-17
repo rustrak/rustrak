@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use crate::digest::replay_issues;
 use crate::error::{AppError, AppResult};
+use crate::ingest::parser::strip_nul_escapes;
 use crate::models::trace_metric::{Arrival, ip_of};
 use crate::protocol::{clamp, clock_drift, extract_timestamp};
 
@@ -47,7 +48,12 @@ impl ReplaySegment {
         let mut entries = msgpack_bytes_map(payload).ok_or_else(invalid)?;
         let mut take = |key: &[u8]| entries.remove(key).ok_or_else(invalid);
         let segment = Self {
-            event: Some(take(b"replay_event")?),
+            // The parser's own pass leaves what is inside a package alone.
+            event: Some(
+                strip_nul_escapes(&take(b"replay_event")?)
+                    .into_owned()
+                    .into(),
+            ),
             recording: take(b"replay_recording")?,
             video: Some(take(b"replay_video")?),
         };
@@ -114,7 +120,7 @@ impl Segment {
             raised: if event.is_null() {
                 Vec::new()
             } else {
-                replay_issues::occurrences(id, &event, &crumbs)
+                replay_issues::occurrences(id, number, &event, &crumbs)
             },
         })
     }

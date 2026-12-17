@@ -1,7 +1,8 @@
 //! The recordings on disk.
 
 use std::collections::HashMap;
-use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+use std::fs::File;
+use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -12,7 +13,8 @@ use uuid::Uuid;
 /// `{base}/{project_id}/{replay_id}`, a sequence of records. A record is the
 /// number of segments it holds (u16), their ids (u16 each), the length of its
 /// frame (u32) and a zstd frame; integers are little endian. The frame holds,
-/// for each segment in turn, the length of its rrweb JSON (u32) and the JSON.
+/// for each segment in turn, the length of its rrweb JSON (u32) and the JSON,
+/// in the order of their ids.
 ///
 /// A segment arrives as a record of its own. Once the replay is over,
 /// [`ReplayStore::compact`] rewrites the file as one record: rrweb repeats
@@ -63,7 +65,7 @@ const WINDOW_LOG: u32 = 24;
 /// One record's place in a file.
 struct Record {
     ids: Vec<u16>,
-    frame: std::ops::Range<usize>,
+    frame: std::ops::Range<u64>,
 }
 
 impl ReplayStore {
@@ -82,8 +84,8 @@ impl ReplayStore {
         self.slots.acquire().await.ok()
     }
 
-    /// Held from a segment's append to its row, so that a segment in the file
-    /// but not in the row can only be one whose ingest was cut short.
+    /// Held from a segment's append to its row, and while a replay is deleted:
+    /// its row and its file change together.
     pub(super) async fn turn(&self, replay_id: Uuid) -> tokio::sync::MutexGuard<'_, ()> {
         self.turns[stripe(replay_id)].lock().await
     }
@@ -133,12 +135,12 @@ impl ReplayStore {
             if let Some(dir) = path.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            let mut file = std::fs::OpenOptions::new()
+            let mut file = File::options()
                 .create(true)
                 .read(true)
                 .append(true)
                 .open(path)?;
-            let (records, valid) = records(&mut file)?;
+            let (records, valid) = records(&file)?;
             if records.iter().any(|r| r.ids.contains(&segment_id)) {
                 return Ok(false);
             }
@@ -157,7 +159,7 @@ impl ReplayStore {
                 // leaves between them is written over by the SDK's retry.
                 let dir = videos_dir(path);
                 std::fs::create_dir_all(&dir)?;
-                let mut file = std::fs::File::create(dir.join(segment_id.to_string()))?;
+                let mut file = File::create(dir.join(segment_id.to_string()))?;
                 file.write_all(&video)?;
                 file.sync_data()?;
             }
@@ -168,15 +170,6 @@ impl ReplayStore {
             file.write_all(&record)?;
             file.sync_data()?;
             Ok(true)
-        })
-        .await
-    }
-
-    /// How many segments a replay's file holds.
-    pub(super) async fn count(&self, project_id: i32, replay_id: Uuid) -> std::io::Result<usize> {
-        self.with_file(project_id, replay_id, |path| {
-            let (records, _) = records(&mut std::fs::File::open(path)?)?;
-            Ok(records.iter().map(|r| r.ids.len()).sum())
         })
         .await
     }
@@ -261,16 +254,17 @@ impl ReplayStore {
     }
 
     /// Rewrites the replay's file as one record, its frames' contents in one
-    /// long-window frame. Streams: memory holds the window, never the
-    /// replay. A file that is one record already is left as it is.
+    /// long-window frame. Streams: memory holds the windows, never the
+    /// replay, nor its file. A file that is one record already is left as it is.
     pub async fn compact(&self, project_id: i32, replay_id: Uuid) -> std::io::Result<()> {
         self.with_file(project_id, replay_id, |path| {
-            let data = std::fs::read(path)?;
-            let (records, _) = records(&mut Cursor::new(&data))?;
+            let recorded = File::open(path)?;
+            let (records, _) = records(&recorded)?;
             if records.len() < 2 {
                 return Ok(());
             }
-            let ids: Vec<u16> = records.iter().flat_map(|r| r.ids.iter().copied()).collect();
+            let mut ids: Vec<u16> = records.iter().flat_map(|r| r.ids.iter().copied()).collect();
+            ids.sort_unstable();
             let dir = path.parent().unwrap_or(Path::new("."));
             let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
             let file = tmp.as_file_mut();
@@ -287,10 +281,11 @@ impl ReplayStore {
             let mut encoder = zstd::stream::Encoder::new(&mut *file, LEVEL)?;
             encoder.long_distance_matching(true)?;
             encoder.window_log(WINDOW_LOG)?;
-            for record in &records {
-                let mut decoder = zstd::stream::Decoder::new(&data[record.frame.clone()])?;
-                std::io::copy(&mut decoder, &mut encoder)?;
-            }
+            in_order(&recorded, &records, |len, json| {
+                encoder.write_all(&len.to_le_bytes())?;
+                std::io::copy(json, &mut encoder)?;
+                Ok(true)
+            })?;
             encoder.finish()?;
             let end = file.stream_position()?;
             let len = frame_len((end - len_at - 4) as usize)?;
@@ -311,32 +306,42 @@ impl ReplayStore {
     ) -> std::io::Result<Vec<Vec<u8>>> {
         let path = self.path(project_id, replay_id);
         tokio::task::spawn_blocking(move || {
-            let data = std::fs::read(path)?;
-            Ok(sorted_segments(&data)?
-                .into_iter()
-                .map(|(_, json)| json)
-                .collect())
+            let file = File::open(path)?;
+            let mut segments = Vec::new();
+            in_order(&file, &records(&file)?.0, |len, json| {
+                let mut segment = Vec::with_capacity(len as usize);
+                json.read_to_end(&mut segment)?;
+                segments.push(segment);
+                Ok(true)
+            })?;
+            Ok(segments)
         })
         .await
         .map_err(std::io::Error::other)?
     }
 
     /// The recording as the API sends it, `[segment,segment,...]`, a chunk
-    /// per segment as it is decompressed: memory holds the compressed file,
-    /// the zstd window and a few segments, never the whole recording (a 1 h
-    /// replay is tens of MB of JSON). `NotFound` before any chunk when the
-    /// replay has no file.
+    /// per segment as it is decompressed: memory holds the zstd window and a
+    /// few segments, never the whole recording (a 1 h replay is tens of MB of
+    /// JSON). `NotFound` before any chunk when the replay has no file.
     pub async fn recording(
         &self,
         project_id: i32,
         replay_id: Uuid,
-    ) -> std::io::Result<tokio::sync::mpsc::Receiver<std::io::Result<bytes::Bytes>>> {
-        let data = self
-            .with_file(project_id, replay_id, |path| std::fs::read(path))
+    ) -> std::io::Result<tokio::sync::mpsc::Receiver<std::io::Result<Bytes>>> {
+        // What the file holds now, whatever happens to it while it is sent:
+        // an append only adds to it, and a compaction or a deletion leaves
+        // the open one as it is.
+        let (file, records) = self
+            .with_file(project_id, replay_id, |path| {
+                let file = File::open(path)?;
+                let records = records(&file)?.0;
+                Ok((file, records))
+            })
             .await?;
         let (tx, rx) = tokio::sync::mpsc::channel(4);
         tokio::task::spawn_blocking(move || {
-            if let Err(e) = send_recording(&data, &tx) {
+            if let Err(e) = send_recording(&file, &records, &tx) {
                 let _ = tx.blocking_send(Err(e));
             }
         });
@@ -350,7 +355,7 @@ fn frame_len(len: usize) -> std::io::Result<u32> {
 
 /// The whole records of a replay file, and the length they take: anything
 /// past it is a torn append. Reads their headers only, not the frames.
-fn records(file: &mut (impl Read + Seek)) -> std::io::Result<(Vec<Record>, u64)> {
+fn records(mut file: &File) -> std::io::Result<(Vec<Record>, u64)> {
     let end = file.seek(SeekFrom::End(0))?;
     let mut records = Vec::new();
     let mut at = 0;
@@ -377,76 +382,84 @@ fn records(file: &mut (impl Read + Seek)) -> std::io::Result<(Vec<Record>, u64)>
                 .iter()
                 .map(|id| u16::from_le_bytes(*id))
                 .collect(),
-            frame: frame_at as usize..frame_end as usize,
+            frame: frame_at..frame_end,
         });
         at = frame_end;
     }
     Ok((records, at))
 }
 
-/// Every segment of a replay file, decoded, in segment order.
-fn sorted_segments(data: &[u8]) -> std::io::Result<Vec<(u16, Vec<u8>)>> {
-    let mut segments = Vec::new();
-    for record in records(&mut Cursor::new(data))?.0 {
-        let mut decoder = zstd::stream::Decoder::new(&data[record.frame])?;
-        for id in record.ids {
-            segments.push((id, next_segment(&mut decoder, 0)?));
-        }
+/// What is left to read of a record's frame. Several read one file by turns.
+struct Frame<'a> {
+    file: &'a File,
+    left: std::ops::Range<u64>,
+}
+
+impl Read for Frame<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let left = usize::try_from(self.left.end - self.left.start).unwrap_or(usize::MAX);
+        let len = buf.len().min(left);
+        self.file.seek(SeekFrom::Start(self.left.start))?;
+        let read = self.file.read(&mut buf[..len])?;
+        self.left.start += read as u64;
+        Ok(read)
     }
-    segments.sort_by_key(|(id, _)| *id);
-    segments.dedup_by_key(|(id, _)| *id);
-    Ok(segments)
 }
 
-/// The next length-prefixed segment of a decoded record, after `skip` bytes
-/// left free at the start of the buffer for the caller.
-fn next_segment(content: &mut impl Read, skip: usize) -> std::io::Result<Vec<u8>> {
-    let mut len = [0u8; 4];
-    content.read_exact(&mut len)?;
-    let mut json = vec![0; skip + u32::from_le_bytes(len) as usize];
-    content.read_exact(&mut json[skip..])?;
-    Ok(json)
-}
-
-/// Sends a replay file's segments as one JSON array, in segment order. They
-/// are stored in the order they arrived, which is that order unless the SDK
-/// retried one: that rare file is sorted in memory instead.
-fn send_recording(
-    data: &[u8],
-    tx: &tokio::sync::mpsc::Sender<std::io::Result<bytes::Bytes>>,
+/// Gives `visit` the length and the JSON of each segment, in segment order,
+/// until it answers false. They are stored in the order they arrived, which
+/// is that order unless the SDK retried one: a record is opened when its
+/// first segment is due and closed after its last, so memory holds a window
+/// for each compacted record, whatever the order.
+fn in_order(
+    file: &File,
+    records: &[Record],
+    mut visit: impl FnMut(u32, &mut dyn Read) -> std::io::Result<bool>,
 ) -> std::io::Result<()> {
-    let records = records(&mut Cursor::new(data))?.0;
-    let mut first = true;
-    // `false` once nobody reads: the client went away.
-    let mut send = |mut json: Vec<u8>| {
-        json[0] = if std::mem::take(&mut first) {
-            b'['
-        } else {
-            b','
+    let mut due: Vec<(u16, usize)> = records
+        .iter()
+        .enumerate()
+        .flat_map(|(at, record)| record.ids.iter().map(move |id| (*id, at)))
+        .collect();
+    due.sort_unstable();
+    let mut open: HashMap<usize, zstd::stream::Decoder<BufReader<Frame>>> = HashMap::new();
+    for (id, at) in due {
+        let record = &records[at];
+        let mut frame = match open.remove(&at) {
+            Some(frame) => frame,
+            None => zstd::stream::Decoder::new(Frame {
+                file,
+                left: record.frame.clone(),
+            })?,
         };
-        tx.blocking_send(Ok(json.into())).is_ok()
-    };
-    let ids: Vec<u16> = records.iter().flat_map(|r| r.ids.iter().copied()).collect();
-    if ids.windows(2).all(|w| w[0] < w[1]) {
-        for record in records {
-            let mut decoder = zstd::stream::Decoder::new(&data[record.frame])?;
-            for _ in &record.ids {
-                if !send(next_segment(&mut decoder, 1)?) {
-                    return Ok(());
-                }
-            }
+        let mut len = [0; 4];
+        frame.read_exact(&mut len)?;
+        let len = u32::from_le_bytes(len);
+        if !visit(len, &mut frame.by_ref().take(u64::from(len)))? {
+            break;
         }
-    } else {
-        for (_, json) in sorted_segments(data)? {
-            let mut chunk = Vec::with_capacity(json.len() + 1);
-            chunk.push(0);
-            chunk.extend(json);
-            if !send(chunk) {
-                return Ok(());
-            }
+        if record.ids.last() != Some(&id) {
+            open.insert(at, frame);
         }
     }
-    let end: &'static [u8] = if first { b"[]" } else { b"]" };
-    let _ = tx.blocking_send(Ok(bytes::Bytes::from_static(end)));
+    Ok(())
+}
+
+/// Sends a replay file's segments as one JSON array, in segment order.
+fn send_recording(
+    file: &File,
+    records: &[Record],
+    tx: &tokio::sync::mpsc::Sender<std::io::Result<Bytes>>,
+) -> std::io::Result<()> {
+    let mut before = b'[';
+    in_order(file, records, |len, json| {
+        let mut chunk = Vec::with_capacity(1 + len as usize);
+        chunk.push(std::mem::replace(&mut before, b','));
+        json.read_to_end(&mut chunk)?;
+        // False once nobody reads: the client went away.
+        Ok(tx.blocking_send(Ok(chunk.into())).is_ok())
+    })?;
+    let end: &'static [u8] = if before == b'[' { b"[]" } else { b"]" };
+    let _ = tx.blocking_send(Ok(Bytes::from_static(end)));
     Ok(())
 }

@@ -108,3 +108,41 @@ async fn a_torn_append_is_ignored_and_overwritten() {
         vec![b"[0]".to_vec(), b"[1]".to_vec()]
     );
 }
+
+async fn played(store: &ReplayStore, replay: Uuid) -> String {
+    let mut chunks = store.recording(1, replay).await.unwrap();
+    let mut json = Vec::new();
+    while let Some(chunk) = chunks.recv().await {
+        json.extend(chunk.unwrap());
+    }
+    String::from_utf8(json).unwrap()
+}
+
+/// A segment the SDK had to retry arrives after the ones that followed it:
+/// the recording plays in order all the same, compacted or not, and with
+/// more of them after the compaction.
+#[tokio::test]
+async fn segments_that_arrive_out_of_order_play_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ReplayStore::new(dir.path());
+    let replay = Uuid::new_v4();
+    let add = async |id: u16| {
+        let json = format!("[{id}]").into_bytes();
+        assert!(store.append(1, replay, id, json, None).await.unwrap());
+    };
+    for id in [0, 4, 2, 5] {
+        add(id).await;
+    }
+    assert_eq!(played(&store, replay).await, "[[0],[2],[4],[5]]");
+
+    store.compact(1, replay).await.unwrap();
+    assert_eq!(played(&store, replay).await, "[[0],[2],[4],[5]]");
+
+    for id in [6, 1, 3] {
+        add(id).await;
+    }
+    let whole = "[[0],[1],[2],[3],[4],[5],[6]]";
+    assert_eq!(played(&store, replay).await, whole);
+    store.compact(1, replay).await.unwrap();
+    assert_eq!(played(&store, replay).await, whole);
+}
