@@ -1186,6 +1186,29 @@ impl StorageService {
                 }
             }
 
+            // Their files go in the replay file sweep.
+            if filter.include_replays {
+                loop {
+                    let replays = sqlx::query(
+                        "DELETE FROM replays WHERE project_id = $1 AND id IN ( \
+                             SELECT id FROM replays \
+                             WHERE project_id = $1 AND last_segment_at < $2 LIMIT $3)",
+                    )
+                    .bind(project_id)
+                    .bind(cutoff)
+                    .bind(batch_size)
+                    .execute(pool)
+                    .await?
+                    .rows_affected() as i64;
+                    if replays == 0 {
+                        break;
+                    }
+                    counts.replays += replays;
+                    on_batch(counts);
+                    crate::db::maintenance::yield_to_writers().await;
+                }
+            }
+
             // Their files stay until the source-map GC that follows finds
             // nothing else using them: one stored file can serve several.
             if filter.include_debug_files {
@@ -1501,6 +1524,19 @@ impl StorageService {
             spans += standalone;
         }
 
+        let mut replays = 0;
+        if filter.include_replays {
+            replays = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM replays WHERE last_segment_at < $1 \
+                 AND project_id IN (SELECT id FROM projects WHERE $2 IS NULL OR id = $3)",
+            )
+            .bind(cutoff)
+            .bind(project_id)
+            .bind(project_id)
+            .fetch_one(pool)
+            .await?;
+        }
+
         let mut debug_files = 0;
         if filter.include_debug_files {
             debug_files = sqlx::query_scalar(
@@ -1539,6 +1575,7 @@ impl StorageService {
             } else {
                 0
             },
+            replays,
             debug_files,
             debug_files_bytes: 0,
         })
@@ -1612,6 +1649,13 @@ impl StorageService {
         .fetch_all(pool)
         .await?;
 
+        // Exact: each replay row carries its file's size.
+        let replay_bytes: Vec<(i32, i64)> = sqlx::query_as(
+            "SELECT project_id, CAST(SUM(size_bytes) AS BIGINT) FROM replays GROUP BY project_id",
+        )
+        .fetch_all(pool)
+        .await?;
+
         let mut breakdown = Vec::with_capacity(rows.len());
         for (project_id, project_name, source_maps_count) in rows {
             let standalone_spans = standalone
@@ -1631,6 +1675,11 @@ impl StorageService {
             let metrics_count = total(|a| &a.metrics);
             let uptime_checks_count = total(|a| &a.uptime);
             let cron_checkins_count = total(|a| &a.crons);
+            let replays_count = total(|a| &a.replays);
+            let replays_bytes = replay_bytes
+                .iter()
+                .find(|(id, _)| *id == project_id)
+                .map_or(0, |(_, n)| *n);
             let spans_count = standalone_spans
                 + Self::estimate_transaction_spans(
                     pool,
@@ -1674,13 +1723,16 @@ impl StorageService {
                     + logs_bytes
                     + metrics_bytes
                     + uptime_bytes
-                    + crons_bytes,
+                    + crons_bytes
+                    + replays_bytes,
                 events_bytes,
                 transactions_bytes,
                 logs_bytes,
                 metrics_bytes,
                 uptime_bytes,
                 crons_bytes,
+                replays_count,
+                replays_bytes,
             });
         }
         Ok(breakdown)
@@ -1757,6 +1809,7 @@ impl StorageService {
                 metrics: empty_age(),
                 uptime: empty_age(),
                 crons: empty_age(),
+                replays: empty_age(),
             })
             .collect();
         for (table, sql) in [
@@ -1769,6 +1822,7 @@ impl StorageService {
                 "monitor_checkins",
                 age_sql!("monitor_checkins", "date_added"),
             ),
+            ("replays", age_sql!("replays", "last_segment_at")),
         ] {
             // (project, newer than each cut, total, oldest)
             type AgeRow = (
@@ -1805,6 +1859,7 @@ impl StorageService {
                     "logs" => row.logs = age,
                     "trace_metrics" => row.metrics = age,
                     "uptime_checks" => row.uptime = age,
+                    "replays" => row.replays = age,
                     _ => row.crons = age,
                 }
             }

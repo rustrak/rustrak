@@ -186,6 +186,90 @@ impl ScheduledJob for MetricMonitorJob {
     }
 }
 
+/// Compacts the session replays that are over, every five minutes
+/// ([`crate::services::replay::ReplayService::compact_idle`]).
+pub struct ReplayCompactionJob {
+    store: crate::services::replay::ReplayStore,
+}
+
+impl ReplayCompactionJob {
+    pub const KEY: &'static str = "replay_compaction";
+
+    pub fn new(store: crate::services::replay::ReplayStore) -> Self {
+        Self { store }
+    }
+}
+
+#[async_trait]
+impl ScheduledJob for ReplayCompactionJob {
+    fn key(&self) -> &'static str {
+        Self::KEY
+    }
+
+    fn schedule(&self, _settings: &Value) -> Option<(Schedule, Tz)> {
+        Some((
+            Schedule::Interval {
+                value: 5,
+                unit: IntervalUnit::Minute,
+            },
+            Tz::UTC,
+        ))
+    }
+
+    fn misfire(&self) -> Misfire {
+        Misfire::RunOnce
+    }
+
+    async fn run(&self, ctx: JobContext<'_>) -> AppResult<Value> {
+        let compacted =
+            crate::services::replay::ReplayService::compact_idle(ctx.pool, &self.store, ctx.now)
+                .await?;
+        Ok(json!({ "compacted": compacted }))
+    }
+}
+
+/// Deletes the session replay files left without a replay, hourly
+/// ([`crate::services::replay::ReplayService::sweep_files`]).
+pub struct ReplayFileSweepJob {
+    store: crate::services::replay::ReplayStore,
+}
+
+impl ReplayFileSweepJob {
+    pub const KEY: &'static str = "replay_file_sweep";
+
+    pub fn new(store: crate::services::replay::ReplayStore) -> Self {
+        Self { store }
+    }
+}
+
+#[async_trait]
+impl ScheduledJob for ReplayFileSweepJob {
+    fn key(&self) -> &'static str {
+        Self::KEY
+    }
+
+    fn schedule(&self, _settings: &Value) -> Option<(Schedule, Tz)> {
+        Some((
+            Schedule::Interval {
+                value: 1,
+                unit: IntervalUnit::Hour,
+            },
+            Tz::UTC,
+        ))
+    }
+
+    fn misfire(&self) -> Misfire {
+        Misfire::RunOnce
+    }
+
+    async fn run(&self, ctx: JobContext<'_>) -> AppResult<Value> {
+        let removed =
+            crate::services::replay::ReplayService::sweep_files(ctx.pool, &self.store, ctx.now)
+                .await?;
+        Ok(json!({ "removed": removed }))
+    }
+}
+
 /// Deletes the sign-in sessions that expired or went idle, hourly. Expired
 /// rows are already refused; this only keeps the table small.
 pub struct SessionPurgeJob;

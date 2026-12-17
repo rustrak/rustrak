@@ -65,6 +65,10 @@ pub struct LabArgs {
     /// queries, instead of error events. 0: errors.
     #[arg(long, default_value_t = 0)]
     pub transaction_spans: usize,
+    /// Send session replays instead of error events: each request a new
+    /// replay's first segment, its recording `--event-size` bytes inflated.
+    #[arg(long)]
+    pub replays: bool,
     /// Idle phase before the load; idle memory is the median of its last 3 s.
     #[arg(long, default_value_t = 5)]
     pub idle_secs: u64,
@@ -387,7 +391,11 @@ async fn run_once(
     let acked = stats.ok();
     // Transactions are not in the digest counters: with them, drained means
     // the spool is empty, and `leftover` and the digest rates read nothing.
-    let digest_counts = if args.transaction_spans > 0 { 0 } else { acked };
+    let digest_counts = if args.transaction_spans > 0 || args.replays {
+        0
+    } else {
+        acked
+    };
     let max_ms = stats.latency_us.max() as f64 / 1000.0;
     let stalled = max_ms > args.stall_max_ms as f64 || stats.slow > args.stall_slow;
 
@@ -606,7 +614,11 @@ pub async fn run(args: LabArgs) -> anyhow::Result<()> {
         Scenario::Large => 4 * 1024 * 1024 - 65_536,
         _ => args.event_size,
     };
+    if args.replays && (args.transaction_spans > 0 || matches!(args.scenario, Scenario::Large)) {
+        bail!("--replays is a workload of its own: no --transaction-spans, no --scenario large");
+    }
     let template = Arc::new(match args.transaction_spans {
+        _ if args.replays => Template::replay(size, args.groups),
         0 => Template::new(size, 0, 0, args.groups),
         spans => Template::transaction(spans, args.groups),
     });

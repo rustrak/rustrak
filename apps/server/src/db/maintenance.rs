@@ -133,7 +133,7 @@ pub async fn compaction(pool: &DbPool) -> AppResult<Compaction> {
 /// The tables retention deletes from: where the space a cleanup frees is,
 /// and what a compaction rewrites.
 #[cfg(feature = "postgres")]
-const RETAINED_TABLES: [&str; 7] = [
+const RETAINED_TABLES: [&str; 13] = [
     "events",
     "transactions",
     "spans",
@@ -141,6 +141,22 @@ const RETAINED_TABLES: [&str; 7] = [
     "trace_metrics",
     "uptime_checks",
     "monitor_checkins",
+    REPLAY_TABLES[0],
+    REPLAY_TABLES[1],
+    REPLAY_TABLES[2],
+    REPLAY_TABLES[3],
+    REPLAY_TABLES[4],
+    REPLAY_TABLES[5],
+];
+
+/// The tables storing a segment reads or writes.
+pub const REPLAY_TABLES: [&str; 6] = [
+    "replays",
+    "replay_errors",
+    "replay_clicks",
+    "replay_traces",
+    "replay_tags",
+    "replay_urls",
 ];
 
 /// The [`RETAINED_TABLES`], smallest first: each table rewritten gives its

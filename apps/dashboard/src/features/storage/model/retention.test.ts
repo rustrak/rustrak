@@ -30,6 +30,7 @@ const forever = {
   metrics_days: null,
   uptime_days: null,
   crons_days: null,
+  replays_days: null,
   debug_files_days: null,
 };
 
@@ -41,6 +42,7 @@ const settings: RetentionSettings = {
     metrics_days: null,
     uptime_days: null,
     crons_days: null,
+    replays_days: null,
     debug_files_days: null,
   },
   overrides: [
@@ -52,6 +54,7 @@ const settings: RetentionSettings = {
       metrics_days: null,
       uptime_days: null,
       crons_days: null,
+      replays_days: null,
       debug_files_days: null,
     },
   ],
@@ -85,6 +88,8 @@ const project = (patch: Partial<ProjectStorage>): ProjectStorage => ({
   metrics_bytes: 0,
   uptime_bytes: 0,
   crons_bytes: 0,
+  replays_count: 0,
+  replays_bytes: 0,
   ...patch,
 });
 
@@ -122,6 +127,7 @@ const age: StorageAge = {
       metrics: none,
       uptime: none,
       crons: none,
+      replays: none,
     },
     {
       project_id: 2,
@@ -131,6 +137,7 @@ const age: StorageAge = {
       metrics: none,
       uptime: none,
       crons: none,
+      replays: none,
     },
   ],
 };
@@ -145,6 +152,7 @@ describe('windowsFor', () => {
       metrics_days: null,
       uptime_days: null,
       crons_days: null,
+      replays_days: null,
       debug_files_days: null,
     });
     expect(windowsFor(settings, 1)).toEqual(settings.defaults);
@@ -183,6 +191,7 @@ describe('debug files', () => {
       plugin_rows: 0,
       uptime_checks: 0,
       cron_checkins: 0,
+      replays: 0,
       debug_files: 2,
       debug_files_bytes: 0,
     };
@@ -278,6 +287,7 @@ describe('estimateSize', () => {
     plugin_rows: 0,
     uptime_checks: 0,
     cron_checkins: 0,
+    replays: 0,
     debug_files: 0,
     debug_files_bytes: 0,
   };
@@ -309,6 +319,7 @@ describe('estimateBytes', () => {
           plugin_rows: 0,
           uptime_checks: 0,
           cron_checkins: 0,
+          replays: 0,
           debug_files: 0,
           debug_files_bytes: 0,
         },
@@ -331,6 +342,7 @@ describe('removedParts', () => {
       plugin_rows: 0,
       uptime_checks: 0,
       cron_checkins: 0,
+      replays: 0,
       debug_files: 0,
       debug_files_bytes: 0,
     };
@@ -491,6 +503,7 @@ describe('uptime checks', () => {
         metrics: none,
         uptime: { counts: [0, 0, 0, 4, 0, 0, 0], oldest: null },
         crons: none,
+        replays: none,
       },
     ],
   };
@@ -522,6 +535,7 @@ describe('uptime checks', () => {
       plugin_rows: 0,
       uptime_checks: 2,
       cron_checkins: 0,
+      replays: 0,
       debug_files: 0,
       debug_files_bytes: 0,
     };
@@ -554,6 +568,7 @@ describe('cron check-ins', () => {
             metrics: none,
             uptime: none,
             crons: { counts: [0, 0, 0, 0, 2, 0, 0], oldest: null },
+            replays: none,
           },
         ],
       },
@@ -574,10 +589,66 @@ describe('cron check-ins', () => {
       plugin_rows: 0,
       uptime_checks: 0,
       cron_checkins: 1,
+      replays: 0,
       debug_files: 0,
       debug_files_bytes: 0,
     };
     expect(estimateBytes(counts, crons)).toBe(150);
     expect(removedParts(counts, (key) => key)).toEqual(['unit.cronCheckIns']);
+  });
+});
+
+describe('session replays', () => {
+  it('are a kind of their own, priced by their files, aged, deleted and named', () => {
+    const replays = [
+      project({
+        project_id: 5,
+        project_name: 'shop',
+        replays_count: 4,
+        replays_bytes: 800,
+        estimated_bytes: 800,
+      }),
+    ];
+    const s = summarize({
+      projects: replays,
+      age: {
+        bucket_days: [7, 14, 30, 90, 180, 365],
+        projects: [
+          {
+            project_id: 5,
+            events: none,
+            transactions: none,
+            logs: none,
+            metrics: none,
+            uptime: none,
+            crons: none,
+            replays: { counts: [2, 0, 0, 2, 0, 0, 0], oldest: null },
+          },
+        ],
+      },
+      sourceMaps: { files: 0, bytes: 0 },
+      settings: { ...keepAll, defaults: { ...forever, replays_days: 30 } },
+    });
+    expect(s.kinds.replays).toEqual({ bytes: 800, rows: 4 });
+    // The two past 30 days, at 200 bytes each.
+    expect(s.frees).toBe(400);
+
+    const counts: CleanupCounts = {
+      events: 0,
+      transactions: 0,
+      spans: 0,
+      logs: 0,
+      metrics: 0,
+      issues_removed: 0,
+      source_maps: 0,
+      plugin_rows: 0,
+      uptime_checks: 0,
+      cron_checkins: 0,
+      replays: 1,
+      debug_files: 0,
+      debug_files_bytes: 0,
+    };
+    expect(estimateBytes(counts, replays)).toBe(200);
+    expect(removedParts(counts, (key) => key)).toEqual(['unit.replays']);
   });
 });

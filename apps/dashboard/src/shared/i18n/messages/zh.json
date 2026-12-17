@@ -1979,7 +1979,8 @@
       "uptime": "可用性检查",
       "crons": "Cron 签到",
       "sourceMaps": "Source map",
-      "debugFiles": "Source map 和调试文件"
+      "debugFiles": "Source map 和调试文件",
+      "replays": "会话回放"
     },
     "overview": {
       "title": "已用空间",
@@ -2083,7 +2084,8 @@
       "emptyIssues": "{count} 个空 issue",
       "sourceMaps": "{count} 个未使用的 source map",
       "pluginRows": "{count} 行插件数据",
-      "debugFiles": "{count, plural, other {# 个未使用的调试文件}}"
+      "debugFiles": "{count, plural, other {# 个未使用的调试文件}}",
+      "replays": "{count} 个会话回放"
     },
     "deleteAction": "立即删除数据",
     "kindHint": {
@@ -2093,7 +2095,8 @@
       "metrics": "计数器、仪表和分布",
       "uptime": "对受监控 URL 的请求",
       "crons": "定时任务上报的运行记录",
-      "debugFiles": "从最后一次上传或使用起计算：仍在符号化错误的文件会被保留"
+      "debugFiles": "从最后一次上传或使用起计算：仍在符号化错误的文件会被保留",
+      "replays": "浏览器录下的用户所见与操作"
     },
     "delete": {
       "title": "立即删除数据",
@@ -2801,6 +2804,7 @@
         "logs": "来自 SDK 的结构化日志。",
         "metrics": "来自 SDK 的计数器、仪表和分布。",
         "crons": "定时任务的签到。",
+        "replays": "会话回放：用户在浏览器中看到和做的事。",
         "agents": "AI 代理追踪：性能数据中的 gen_ai span。"
       }
     },

@@ -1274,3 +1274,54 @@ async fn an_attachment_that_is_not_an_image_is_described_over_mcp() {
     assert!(content["text"].as_str().unwrap().contains("not an image"));
     assert_eq!(body["result"]["isError"], false);
 }
+
+/// The widget sends the session's replay with the feedback
+/// (`contexts.feedback.replay_id`), and the feedback names it.
+#[actix_web::test]
+async fn feedback_names_the_replay_it_was_sent_from() {
+    let s = setup().await;
+    let app = crate::common::app_with_config(&s.db.pool, config(s.ingest.path())).await;
+    let token = rustrak::services::AuthTokenService::create(
+        &s.db.pool,
+        rustrak::models::CreateAuthToken::default(),
+    )
+    .await
+    .unwrap()
+    .token;
+    let replay_id = new_id();
+    for feedback in [
+        json!({ "message": "With replay", "replay_id": replay_id }),
+        json!({ "message": "Without" }),
+    ] {
+        let id = new_id();
+        let event = feedback_event(&id, feedback);
+        let resp =
+            test::call_service(&app, post_envelope(&s, envelope(&id, "feedback", &event))).await;
+        assert_eq!(resp.status(), 200);
+    }
+    wait_for_issues(&s.db.pool, s.project.id, 2).await;
+
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::get()
+            .uri(&format!("/api/projects/{}/feedback", s.project.id))
+            .insert_header(("Authorization", format!("Bearer {token}")))
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 200);
+    let body: Value = test::read_body_json(resp).await;
+    let replays: std::collections::HashMap<String, Value> = body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            (
+                f["message"].as_str().unwrap().to_string(),
+                f["replay_id"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(replays["With replay"], json!(replay_id));
+    assert_eq!(replays["Without"], Value::Null);
+}

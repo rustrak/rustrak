@@ -36,6 +36,9 @@ pub struct Config {
     pub public_url: Option<String>,
     /// Directory where assembled source map files are stored on disk (CAS layout).
     pub sourcemap_storage_path: String,
+    /// `REPLAY_STORAGE_PATH`: one file per session replay, its recording
+    /// segments. State to back up, like the database.
+    pub replay_storage_path: PathBuf,
     /// `RUSTRAK_PLUGINS_DIR`: installed plugin packages, their compiled code
     /// and each plugin's own SQLite file. State to back up, like the database.
     pub plugins_dir: PathBuf,
@@ -369,6 +372,7 @@ impl Default for Config {
             digest_memory_bytes: 16 * 1024 * 1024,
             public_url: None,
             sourcemap_storage_path: "/data/sourcemaps".to_string(),
+            replay_storage_path: PathBuf::from("/data/replays"),
             plugins_dir: PathBuf::from("./plugin-data"),
             plugin_registry: Some(crate::plugins::registry::OFFICIAL_INDEX.to_string()),
             plugin_registry_keys: crate::plugins::registry::OFFICIAL_KEYS
@@ -432,6 +436,9 @@ impl Config {
             digest_memory_bytes: defaults.digest_memory_bytes,
             sourcemap_storage_path: env::var("SOURCEMAP_STORAGE_PATH")
                 .unwrap_or(defaults.sourcemap_storage_path),
+            replay_storage_path: non_empty("REPLAY_STORAGE_PATH")
+                .map(PathBuf::from)
+                .unwrap_or(defaults.replay_storage_path),
             plugins_dir: non_empty("RUSTRAK_PLUGINS_DIR")
                 .map(PathBuf::from)
                 .unwrap_or(defaults.plugins_dir),

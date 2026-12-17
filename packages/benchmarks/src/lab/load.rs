@@ -195,6 +195,73 @@ impl Template {
         Self::marked(bytes, head, groups)
     }
 
+    /// A browser SDK's first replay segment: the `replay_event` and a
+    /// zlib `replay_recording` whose rrweb full snapshot inflates to about
+    /// `size` bytes. Each request is a replay of its own, so the server
+    /// creates a file and a row for every one.
+    pub fn replay(size: usize, groups: u32) -> Self {
+        use std::io::Write;
+        let start: u64 = 1_700_000_000_000;
+        // A page of rows as rrweb serializes the DOM: nested element nodes,
+        // attributes and masked text, the bulk of a real full snapshot.
+        let mut nodes = Vec::new();
+        let mut id = 10;
+        while serde_json::to_string(&nodes).unwrap().len() < size {
+            id += 3;
+            nodes.push(serde_json::json!({
+                "type": 2, "id": id, "tagName": "tr",
+                "attributes": {"class": format!("athing row-{}", id % 97), "id": id.to_string()},
+                "childNodes": [
+                    {"type": 2, "id": id + 1, "tagName": "td", "attributes": {"class": "title"},
+                     "childNodes": [{"type": 3, "id": id + 2,
+                        "textContent": "*".repeat(20 + id % 40)}]},
+                ],
+            }));
+        }
+        let rrweb = serde_json::json!([
+            {"type": 4, "timestamp": start,
+             "data": {"href": "https://shop.example.com/", "width": 1440, "height": 900}},
+            {"type": 2, "timestamp": start + 8, "data": {"node": {"type": 0, "id": 1, "childNodes": [
+                {"type": 2, "id": 2, "tagName": "html", "attributes": {}, "childNodes": [
+                    {"type": 2, "id": 3, "tagName": "body", "attributes": {}, "childNodes": nodes}]}]},
+                "initialOffset": {"left": 0, "top": 0}}},
+            {"type": 3, "timestamp": start + 900,
+             "data": {"source": 1, "positions": [{"x": 10, "y": 10, "id": 3, "timeOffset": 0}]}},
+        ])
+        .to_string();
+        let mut zlib = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        zlib.write_all(rrweb.as_bytes()).unwrap();
+        let mut recording = b"{\"segment_id\":0}\n".to_vec();
+        recording.extend(zlib.finish().unwrap());
+        let event = serde_json::json!({
+            "type": "replay_event",
+            "replay_id": ID_MARK,
+            "event_id": ID_MARK,
+            "segment_id": 0,
+            "replay_type": "session",
+            "timestamp": (start + 900) as f64 / 1000.0,
+            "replay_start_timestamp": start as f64 / 1000.0,
+            "urls": ["https://shop.example.com/"],
+            "environment": ENV_MARK,
+            "release": format!("shop@1.4.{RELEASE_MARK}"),
+            "request": {"url": "https://shop.example.com/", "headers": {"User-Agent":
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}},
+            "platform": "javascript",
+            "sdk": {"name": "sentry.javascript.browser", "version": "8.0.0"},
+        })
+        .to_string();
+        let mut bytes = format!(
+            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"2024-01-01T00:00:00Z\"}}\n{{\"type\":\"replay_event\",\"length\":{}}}\n{event}\n{{\"type\":\"replay_recording\",\"length\":{}}}\n",
+            event.len(),
+            recording.len()
+        )
+        .into_bytes();
+        let head = bytes.len();
+        bytes.extend(recording);
+        bytes.push(b'\n');
+        Self::marked(bytes, head, groups)
+    }
+
     /// The template, its marks found in the first `head` bytes.
     fn marked(bytes: Vec<u8>, head: usize, groups: u32) -> Self {
         Self {
@@ -462,6 +529,38 @@ mod tests {
         );
         assert!(ENVIRONMENTS.contains(&event["environment"].as_str().unwrap()));
         let (other, _) = parse(&template.render(&mut rng));
+        assert_ne!(other["event_id"], header["event_id"]);
+    }
+
+    #[test]
+    fn a_replay_segment_is_a_replay_of_its_own_with_a_zlib_recording() {
+        use std::io::Read;
+        let template = Template::replay(100_000, 2000);
+        let mut rng = 3;
+        let body = template.render(&mut rng);
+        let mut lines = body.splitn(5, |&b| b == b'\n');
+        let header: serde_json::Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+        lines.next();
+        let event: serde_json::Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+        let item: serde_json::Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+        let recording = lines.next().unwrap();
+        assert_eq!(
+            recording.len(),
+            item["length"].as_u64().unwrap() as usize + 1
+        );
+        let (head, zlib) =
+            recording.split_at(recording.iter().position(|&b| b == b'\n').unwrap() + 1);
+        assert_eq!(head, b"{\"segment_id\":0}\n");
+        let mut rrweb = String::new();
+        flate2::read::ZlibDecoder::new(zlib)
+            .read_to_string(&mut rrweb)
+            .unwrap();
+        assert!(rrweb.len() >= 100_000, "{}", rrweb.len());
+        serde_json::from_str::<serde_json::Value>(&rrweb).unwrap();
+        assert_eq!(event["replay_id"], header["event_id"]);
+        let other = template.render(&mut rng);
+        let other: serde_json::Value =
+            serde_json::from_slice(other.split(|&b| b == b'\n').next().unwrap()).unwrap();
         assert_ne!(other["event_id"], header["event_id"]);
     }
 

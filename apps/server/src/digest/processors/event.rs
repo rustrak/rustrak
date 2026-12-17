@@ -68,6 +68,8 @@ pub(crate) struct PreparedEvent {
     /// ([`crate::digest::occurrence`]).
     pub occurrence: Option<&'static Kind>,
     pub attachments: Vec<NewAttachment>,
+    /// The session replay that was recording, as [`replay_of`] reads it.
+    pub replay_id: Option<Uuid>,
     /// Bytes of `data` plus attachments.
     pub data_bytes: usize,
 }
@@ -499,6 +501,7 @@ impl ErrorProcessor {
             feedback: None,
             occurrence: like.occurrence,
             attachments: Vec::new(),
+            replay_id: None,
             data_bytes: 0,
         };
         let mut committer = self.committer.lock().await;
@@ -1176,6 +1179,7 @@ impl ErrorProcessor {
             feedback,
             occurrence: occurrence.map(|o| o.kind),
             attachments,
+            replay_id: replay_of(&event_data),
             data_bytes,
             r,
         }))
@@ -2089,6 +2093,25 @@ fn after_commit(result: AppResult<()>, event_id: &str) -> AppResult<()> {
         }
         other => other,
     }
+}
+
+/// The session replay an event was sent from: its `contexts.replay`, or the
+/// `replayId` tag, as Sentry stores it (snuba's `errors.rs`). The tag is all
+/// there is when the error itself started the replay
+/// (`replaysOnErrorSampleRate`).
+fn replay_of(event: &serde_json::Value) -> Option<Uuid> {
+    let id = |v: &serde_json::Value| Uuid::parse_str(v.as_str()?).ok();
+    let tag = || match event.get("tags")? {
+        serde_json::Value::Array(pairs) => pairs
+            .iter()
+            .find(|pair| pair.get(0).and_then(|k| k.as_str()) == Some("replayId"))?
+            .get(1),
+        tags => tags.get("replayId"),
+    };
+    event
+        .pointer("/contexts/replay/replay_id")
+        .and_then(id)
+        .or_else(|| tag().and_then(id))
 }
 
 /// How long the live committer waits before retrying a batch the database

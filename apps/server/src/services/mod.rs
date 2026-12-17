@@ -32,6 +32,7 @@ pub mod queries;
 pub mod query_shape;
 pub mod rate_limit;
 pub mod release;
+pub mod replay;
 pub mod resolution;
 pub mod role;
 pub mod saved_view;

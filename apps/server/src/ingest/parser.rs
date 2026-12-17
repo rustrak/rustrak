@@ -535,6 +535,9 @@ mod tests {
                 | EnvelopeItemKind::UserReport(p)
                 | EnvelopeItemKind::Span(p)
                 | EnvelopeItemKind::SpanV2Batch(p)
+                | EnvelopeItemKind::ReplayEvent(p)
+                | EnvelopeItemKind::ReplayRecording(p)
+                | EnvelopeItemKind::ReplayVideo(p)
                 | EnvelopeItemKind::Other(_, p) => p.len(),
                 EnvelopeItemKind::Attachment(a) => a.payload.len(),
                 EnvelopeItemKind::Session(_) | EnvelopeItemKind::Sessions(_) => return None,

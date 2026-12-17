@@ -164,6 +164,7 @@ function cleanupOptions(
     include_metrics: kinds.includes('metrics'),
     include_uptime: kinds.includes('uptime'),
     include_crons: kinds.includes('crons'),
+    include_replays: kinds.includes('replays'),
     include_debug_files: debugFiles,
     plugins,
   };

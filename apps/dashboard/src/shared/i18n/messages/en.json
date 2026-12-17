@@ -1979,7 +1979,8 @@
       "uptime": "Uptime checks",
       "crons": "Cron check-ins",
       "sourceMaps": "Source maps",
-      "debugFiles": "Source maps and debug files"
+      "debugFiles": "Source maps and debug files",
+      "replays": "Session replays"
     },
     "overview": {
       "title": "Storage used",
@@ -2083,7 +2084,8 @@
       "emptyIssues": "{count, plural, =1 {# empty issue} other {# empty issues}}",
       "sourceMaps": "{count, plural, =1 {# unused source map} other {# unused source maps}}",
       "pluginRows": "{count, plural, =1 {# plugin row} other {# plugin rows}}",
-      "debugFiles": "{count, plural, =1 {# unused debug file} other {# unused debug files}}"
+      "debugFiles": "{count, plural, =1 {# unused debug file} other {# unused debug files}}",
+      "replays": "{count, plural, =1 {# session replay} other {# session replays}}"
     },
     "deleteAction": "Delete data now",
     "kindHint": {
@@ -2093,7 +2095,8 @@
       "metrics": "Counters, gauges and distributions",
       "uptime": "Requests to your monitored URLs",
       "crons": "Runs your scheduled jobs reported",
-      "debugFiles": "Counted from their last upload or use: one still symbolicating errors is kept"
+      "debugFiles": "Counted from their last upload or use: one still symbolicating errors is kept",
+      "replays": "What users saw and did, recorded by the browser"
     },
     "delete": {
       "title": "Delete data now",
@@ -2801,6 +2804,7 @@
         "logs": "Structured logs from the SDK.",
         "metrics": "Counters, gauges and distributions from the SDK.",
         "crons": "Check-ins from scheduled jobs.",
+        "replays": "Session replays: what users saw and did in the browser.",
         "agents": "AI agent traces: the gen_ai spans inside performance data."
       }
     },

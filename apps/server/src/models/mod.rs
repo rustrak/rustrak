@@ -116,6 +116,7 @@ pub mod monitor;
 pub mod project;
 pub mod rbac;
 pub mod release;
+pub mod replay;
 pub mod resolution;
 pub mod role;
 pub mod saved_view;
@@ -170,6 +171,7 @@ pub use release::{
     ReleaseProject, ReleaseResponse, ReleaseSummary, UpdateOrgRelease, UpdateRelease,
     is_valid_environment, is_valid_version,
 };
+pub use replay::{Replay, ReplayError, ReplayFacets, ReplaySelector, ReplayTag, ReplayTransaction};
 pub use role::{Permission, PersonalAccess, PluginGrant, Role, RoleAssignment, grants_of};
 pub use span_v2::{SpanV2Entry, parse_span_v2_container};
 pub use stats::{EventTimeseriesPoint, MetricDelta, ProjectStatsSummary};

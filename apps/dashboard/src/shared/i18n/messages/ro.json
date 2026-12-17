@@ -1979,7 +1979,8 @@
       "uptime": "Verificări de disponibilitate",
       "crons": "Check-in-uri cron",
       "sourceMaps": "Source maps",
-      "debugFiles": "Source maps și fișiere de depanare"
+      "debugFiles": "Source maps și fișiere de depanare",
+      "replays": "Session replay-uri"
     },
     "overview": {
       "title": "Spațiu folosit",
@@ -2083,7 +2084,8 @@
       "emptyIssues": "{count, plural, =1 {# issue gol} other {# issues goale}}",
       "sourceMaps": "{count, plural, =1 {# source map nefolosit} other {# source maps nefolosite}}",
       "pluginRows": "{count, plural, =1 {# rând de plugin} few {# rânduri de pluginuri} other {# de rânduri de pluginuri}}",
-      "debugFiles": "{count, plural, =1 {# fișier de depanare nefolosit} few {# fișiere de depanare nefolosite} other {# de fișiere de depanare nefolosite}}"
+      "debugFiles": "{count, plural, =1 {# fișier de depanare nefolosit} few {# fișiere de depanare nefolosite} other {# de fișiere de depanare nefolosite}}",
+      "replays": "{count, plural, one {# session replay} few {# session replay-uri} other {# de session replay-uri}}"
     },
     "deleteAction": "Șterge date acum",
     "kindHint": {
@@ -2093,7 +2095,8 @@
       "metrics": "Contoare, gauge-uri și distribuții",
       "uptime": "Cereri către URL-urile monitorizate",
       "crons": "Rulări raportate de joburile programate",
-      "debugFiles": "De la ultima încărcare sau utilizare: unul care încă simbolizează erori este păstrat"
+      "debugFiles": "De la ultima încărcare sau utilizare: unul care încă simbolizează erori este păstrat",
+      "replays": "Ce au văzut și au făcut utilizatorii, înregistrat de browser"
     },
     "delete": {
       "title": "Șterge date acum",
@@ -2801,6 +2804,7 @@
         "logs": "Loguri structurate din SDK.",
         "metrics": "Contoare, gauge-uri și distribuții trimise de SDK.",
         "crons": "Check-in-uri ale sarcinilor programate.",
+        "replays": "Reluări de sesiune: ce au văzut și au făcut utilizatorii în browser.",
         "agents": "Urme ale agenților AI: span-urile gen_ai din datele de performanță."
       }
     },

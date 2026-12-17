@@ -1979,7 +1979,8 @@
       "uptime": "Vérifications de disponibilité",
       "crons": "Check-ins cron",
       "sourceMaps": "Source maps",
-      "debugFiles": "Source maps et fichiers de débogage"
+      "debugFiles": "Source maps et fichiers de débogage",
+      "replays": "Session replays"
     },
     "overview": {
       "title": "Espace utilisé",
@@ -2083,7 +2084,8 @@
       "emptyIssues": "{count, plural, =1 {# issue vide} other {# issues vides}}",
       "sourceMaps": "{count, plural, =1 {# source map inutilisée} other {# source maps inutilisées}}",
       "pluginRows": "{count, plural, =1 {# ligne de plugin} other {# lignes de plugins}}",
-      "debugFiles": "{count, plural, =1 {# fichier de débogage inutilisé} other {# fichiers de débogage inutilisés}}"
+      "debugFiles": "{count, plural, =1 {# fichier de débogage inutilisé} other {# fichiers de débogage inutilisés}}",
+      "replays": "{count, plural, =1 {# session replay} other {# session replays}}"
     },
     "deleteAction": "Supprimer des données",
     "kindHint": {
@@ -2093,7 +2095,8 @@
       "metrics": "Compteurs, jauges et distributions",
       "uptime": "Requêtes vers vos URL surveillées",
       "crons": "Exécutions signalées par vos tâches planifiées",
-      "debugFiles": "Depuis leur dernier envoi ou usage : un fichier qui symbolise encore des erreurs est conservé"
+      "debugFiles": "Depuis leur dernier envoi ou usage : un fichier qui symbolise encore des erreurs est conservé",
+      "replays": "Ce que les utilisateurs ont vu et fait, enregistré par le navigateur"
     },
     "delete": {
       "title": "Supprimer des données maintenant",
@@ -2801,6 +2804,7 @@
         "logs": "Logs structurés du SDK.",
         "metrics": "Compteurs, jauges et distributions envoyés par le SDK.",
         "crons": "Check-ins des tâches planifiées.",
+        "replays": "Session replays : ce que les utilisateurs ont vu et fait dans le navigateur.",
         "agents": "Traces d’agents IA : les spans gen_ai des données de performance."
       }
     },

@@ -265,20 +265,55 @@ pub fn event_browser(event: &Value) -> Option<String> {
     {
         return Some(name.to_string());
     }
+    browser_name(event_user_agent(event)?).map(str::to_string)
+}
+
+/// The operating system an event was sent from: `contexts.os`, or else the
+/// one its `User-Agent` header names, as Relay fills it in.
+pub fn event_os(event: &Value) -> Option<String> {
+    if let Some(name) = event.pointer("/contexts/os/name").and_then(Value::as_str) {
+        return Some(name.to_string());
+    }
+    os_name(event_user_agent(event)?).map(str::to_string)
+}
+
+/// The `User-Agent` request header an event carries.
+fn event_user_agent(event: &Value) -> Option<&str> {
     fn user_agent<'a>(name: &str, value: &'a Value) -> Option<&'a str> {
         name.eq_ignore_ascii_case("user-agent")
             .then(|| value.as_str())
             .flatten()
     }
     // Headers are an object or a list of pairs.
-    let user_agent = match event.pointer("/request/headers")? {
+    match event.pointer("/request/headers")? {
         Value::Object(headers) => headers.iter().find_map(|(k, v)| user_agent(k, v)),
         Value::Array(pairs) => pairs
             .iter()
             .find_map(|pair| user_agent(pair.get(0)?.as_str()?, pair.get(1)?)),
         _ => None,
-    }?;
-    browser_name(user_agent).map(str::to_string)
+    }
+}
+
+/// The operating system a `User-Agent` names, by ua-parser's names. Only the
+/// systems browsers run on, without their versions.
+pub fn os_name(user_agent: &str) -> Option<&'static str> {
+    let has = |token| user_agent.contains(token);
+    // iOS and Android before the desktop systems their UAs also name.
+    Some(if has("iPhone") || has("iPad") || has("iPod") {
+        "iOS"
+    } else if has("Android") {
+        "Android"
+    } else if has("CrOS") {
+        "Chrome OS"
+    } else if has("Windows") {
+        "Windows"
+    } else if has("Mac OS X") || has("Macintosh") {
+        "Mac OS X"
+    } else if has("Linux") {
+        "Linux"
+    } else {
+        return None;
+    })
 }
 
 /// One vital's place in a profile: its weight in the total, and the two
