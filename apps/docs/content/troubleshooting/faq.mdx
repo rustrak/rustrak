@@ -16,8 +16,9 @@ Any Sentry SDK. Rustrak implements the Sentry protocol, so you can use the offic
 - **[Performance](/usage/performance)**: transactions and spans
 - **[Releases](/usage/releases)**: release health from SDK sessions
 - **[Logs](/usage/logs)**, **[Crons](/usage/crons)**, **[user feedback](/usage/user-feedback)** and **[AI agent](/usage/agents) traces**
+- **[Session Replay](/usage/session-replay)**: what the user saw and did before an error
 
-It does not support session replays or profiling.
+It does not support profiling.
 
 ### How much resources does Rustrak need?
 
@@ -60,13 +61,14 @@ pnpm build --filter=@rustrak/server   # builds the dashboard, then the server
 cd apps/server
 DATABASE_URL=sqlite://./rustrak.db \
   SOURCEMAP_STORAGE_PATH=./data/sourcemaps \
+  REPLAY_STORAGE_PATH=./data/replays \
   ./target/release/rustrak
 ```
 
 This build uses SQLite. Without `DATABASE_URL` the database goes to
 `/data/rustrak.db`, the path the Docker image uses, which a machine without a
-writable `/data` cannot create; set it, and `SOURCEMAP_STORAGE_PATH`, to a
-local path as above. For PostgreSQL, build with
+writable `/data` cannot create; set it, `SOURCEMAP_STORAGE_PATH` and
+`REPLAY_STORAGE_PATH` to local paths as above. For PostgreSQL, build with
 `cargo build --release --no-default-features --features postgres`. A plain
 `cargo build` works too, without Node, and gives a server with no dashboard.
 

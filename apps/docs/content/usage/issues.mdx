@@ -16,7 +16,18 @@ The bar above the table searches the error type, message, transaction and culpri
 
 <InteractiveDemo src="/demos/issues.openshowcase" />
 
+The list shows errors. Two other kinds of issue have a filter of their own: `category:performance` lists the [N+1 queries](/usage/n-plus-one-queries), and `category:frontend` what Rustrak found in [session replays](/usage/session-replay).
+
 Select rows with the checkboxes to resolve, archive, assign or delete several issues at once. Deleting removes the issue and all its events, and cannot be undone.
+
+### Issues from session replays
+
+Rustrak opens an issue for two problems it finds in a replay, as Sentry does:
+
+- **Rage Click**: someone clicked the same link, button or input five times or more and the page did not change for seven seconds. There is one issue per element, and it shows the element, its selector and, when the SDK sends it, its React component.
+- **Hydration Error**: React found that the HTML the server rendered does not match the page. All of a project's are one issue.
+
+Each event plays the replay from just before it happened. These issues fire your [alert rules](/usage/alerts) like an error, and their events count against the project's [rate limits](/configuration/environment#rate-limiting). To stop either kind, turn it off under **Replay issues** in the project's **Data** settings.
 
 ## Every project at once
 
