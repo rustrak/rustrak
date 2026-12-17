@@ -5,6 +5,7 @@ import {
   stackTraceMarkdown,
 } from '@/features/event/lib/event-markdown';
 import type { readEventPayload } from '@/features/event/lib/event-payload';
+import { readEvidence } from '@/features/event/lib/evidence';
 import { readFeedback } from '@/features/event/lib/feedback';
 import { formatStackTraceAsText } from '@/features/event/lib/format-stack-trace';
 import { AttachmentsSection } from '@/features/event/ui/components/attachments-section';
@@ -20,10 +21,13 @@ import { StackTrace } from '@/features/event/ui/components/stack-trace';
 import { ThreadsSection } from '@/features/event/ui/components/threads-section';
 import { issueQueries } from '@/features/issue/api/queries';
 import { UserFeedback } from '@/features/issue/ui/components/user-feedback';
+import { replayIdOf } from '@/features/replay/lib/event-replay';
+import { ReplayClip } from '@/features/replay/ui/components/replay-clip';
 import type { ApiError } from '@/shared/api/query';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { CopyAsDropdown } from '@/shared/ui/components/copy-as-dropdown';
 import { LoadFailure } from '@/shared/ui/components/load-failure';
+import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { Section } from './collapsible-section';
 
 type EventPayload = ReturnType<typeof readEventPayload>;
@@ -57,9 +61,14 @@ export function EventSections({
   const t = useTranslations('projectPages');
   const { breadcrumbs, contexts, tags: safeTags, has } = payload;
   const feedback = readFeedback(eventData);
+  const evidence = readEvidence(eventData);
   const attachmentHref = (attachment: AttachmentInfo) =>
     `/api/projects/${projectId}/attachments/${attachment.id}`;
   const attachments = attachmentsRead.data ?? [];
+  // The replay the error was sent from, for a reader who may watch it.
+  const replayId = usePermissionsLater().can('replays', 'read', projectId)
+    ? replayIdOf(eventData)
+    : undefined;
   // The feedback users sent about the issue, which the loader started.
   const userReportsRead = useInfiniteQuery(
     issueQueries.userReports(projectId, issueId),
@@ -96,6 +105,23 @@ export function EventSections({
         </Section>
       )}
 
+      {evidence.length > 0 && (
+        <Section id="evidence" title={t('event.sectionEvidence')}>
+          <dl className="flex flex-col gap-2">
+            {evidence.map(([key, value]) => (
+              <div key={key} className="flex items-start gap-4">
+                <dt className="w-1/4 shrink-0 text-body text-fg-muted">
+                  {t(`event.evidence.${key}`)}
+                </dt>
+                <dd className="min-w-0 flex-1 break-all font-mono text-fg-secondary text-mono-sm">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+      )}
+
       <Section id="highlights" title={t('event.sectionHighlights')}>
         <EventHighlights
           event={event}
@@ -110,6 +136,19 @@ export function EventSections({
           payload={payload}
           platform={event.platform}
           sourceUrl={sourceUrl}
+        />
+      )}
+
+      {replayId && (
+        <ReplayClip
+          projectId={projectId}
+          replayId={replayId}
+          errorAt={Date.parse(event.timestamp)}
+          frame={(clip) => (
+            <Section id="replay" title={t('event.sectionReplay')}>
+              {clip}
+            </Section>
+          )}
         />
       )}
 

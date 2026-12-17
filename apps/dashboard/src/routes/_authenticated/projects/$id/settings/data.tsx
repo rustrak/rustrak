@@ -11,6 +11,7 @@ import { projectQueries } from '@/features/project/api/queries';
 import { RateLimitSettings } from '@/features/project/ui/components/general-settings-form/rate-limit-settings';
 import { PrivacySettings } from '@/features/project/ui/components/privacy-settings';
 import { ProductsSettings } from '@/features/project/ui/components/products-settings';
+import { ReplayIssuesSettings } from '@/features/project/ui/components/replay-issues-settings';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
@@ -54,6 +55,8 @@ function DataSettingsPage() {
         readOnly={readOnly}
       />
 
+      <ReplayIssuesSettings project={project} readOnly={readOnly} />
+
       <RateLimitSettings
         project={project}
         // A failure here costs only the placeholder, not the page.
@@ -80,6 +83,12 @@ function DataSettingsLoading() {
       <SettingSection
         title={t('products.title')}
         description={t('products.note')}
+      >
+        <SettingsListSkeleton />
+      </SettingSection>
+      <SettingSection
+        title={t('replayIssues.title')}
+        description={t('replayIssues.note')}
       >
         <SettingsListSkeleton />
       </SettingSection>

@@ -640,7 +640,12 @@
         "muted": "Archived",
         "all": "All"
       },
-      "project": "Project"
+      "project": "Project",
+      "category": "Category",
+      "categories": {
+        "performance": "Performance",
+        "frontend": "Frontend"
+      }
     },
     "detail": {
       "linkCopied": "Link copied",
@@ -659,6 +664,7 @@
       "properties": "Properties",
       "tags": "Tags",
       "code": "Code",
+      "replays": "Replays",
       "activity": "Activity",
       "resolvedInNextRelease": "In the next release",
       "resolvedInRelease": "In {version}"
@@ -1763,8 +1769,10 @@
       "copyLink": "Copy link to this moment",
       "linkCopied": "Link copied"
     },
+    "openReplay": "Open replay",
     "allReplays": "All replays",
     "countOfIssue": "{count, plural, =1 {# replay of this issue} other {# replays of this issue}}",
+    "seeAll": "{count, plural, =1 {See the replay} other {See all # replays}}",
     "panels": {
       "console": "Console",
       "network": "Network",
@@ -2635,7 +2643,14 @@
       "sectionAttachments": "Attachments",
       "attachmentDownload": "Download",
       "attachmentsFailed": "Could not load the attachments",
-      "userFeedbackFailed": "Could not load the user feedback"
+      "userFeedbackFailed": "Could not load the user feedback",
+      "sectionReplay": "Session Replay",
+      "sectionEvidence": "Evidence",
+      "evidence": {
+        "clicked_element": "Clicked element",
+        "selector": "Selector path",
+        "component_name": "React component"
+      }
     },
     "feedback": {
       "title": "User Feedback",
@@ -2661,7 +2676,8 @@
       "page": "Page",
       "received": "Received",
       "openIssue": "Open as an issue",
-      "back": "Back to the list"
+      "back": "Back to the list",
+      "replay": "Session Replay"
     },
     "spanCount": "{count, plural, =1 {# span} other {# spans}}",
     "metricDetail": {
@@ -3140,6 +3156,15 @@
         "none": "No integration of the kinds it uses yet",
         "failed": "Could not change the integration"
       }
+    },
+    "replayIssues": {
+      "title": "Replay issues",
+      "note": "Problems found in session replays that open an issue of their own.",
+      "rageClicks": "Rage clicks",
+      "rageClicksNote": "Someone clicked the same link or button five times or more and nothing happened.",
+      "hydrationErrors": "Hydration errors",
+      "hydrationErrorsNote": "React found that the server-rendered HTML does not match the page.",
+      "saveFailed": "Could not save the replay issues"
     }
   },
   "github": {
@@ -3611,7 +3636,8 @@
       "start": "Start",
       "status": "Status",
       "spanId": "Span id",
-      "missingInstrumentation": "missing instrumentation"
+      "missingInstrumentation": "missing instrumentation",
+      "replay": "Session Replay"
     },
     "overview": {
       "title": "Overview",

@@ -640,7 +640,12 @@
         "muted": "Arhivate",
         "all": "Toate"
       },
-      "project": "Proiect"
+      "project": "Proiect",
+      "category": "Categorie",
+      "categories": {
+        "performance": "Performanță",
+        "frontend": "Frontend"
+      }
     },
     "detail": {
       "linkCopied": "Link copiat",
@@ -659,6 +664,7 @@
       "properties": "Proprietăți",
       "tags": "Tag-uri",
       "code": "Cod",
+      "replays": "Reluări",
       "activity": "Activitate",
       "resolvedInNextRelease": "În următoarea versiune",
       "resolvedInRelease": "În {version}"
@@ -1763,8 +1769,10 @@
       "copyLink": "Copiază linkul către acest moment",
       "linkCopied": "Link copiat"
     },
+    "openReplay": "Deschide reluarea",
     "allReplays": "Toate reluările",
     "countOfIssue": "{count, plural, =1 {# reluare a acestei probleme} few {# reluări ale acestei probleme} other {# de reluări ale acestei probleme}}",
+    "seeAll": "{count, plural, =1 {Vezi reluarea} few {Vezi toate cele # reluări} other {Vezi toate cele # de reluări}}",
     "panels": {
       "console": "Consolă",
       "network": "Rețea",
@@ -2635,7 +2643,14 @@
       "sectionAttachments": "Atașamente",
       "attachmentDownload": "Descarcă",
       "attachmentsFailed": "Nu s-au putut încărca atașamentele",
-      "userFeedbackFailed": "Nu s-a putut încărca feedbackul utilizatorilor"
+      "userFeedbackFailed": "Nu s-a putut încărca feedbackul utilizatorilor",
+      "sectionReplay": "Reluare de sesiune",
+      "sectionEvidence": "Dovezi",
+      "evidence": {
+        "clicked_element": "Element apăsat",
+        "selector": "Calea selectorului",
+        "component_name": "Componentă React"
+      }
     },
     "feedback": {
       "title": "Feedback utilizatori",
@@ -2661,7 +2676,8 @@
       "page": "Pagină",
       "received": "Primit",
       "openIssue": "Deschide ca problemă",
-      "back": "Înapoi la listă"
+      "back": "Înapoi la listă",
+      "replay": "Reluare de sesiune"
     },
     "spanCount": "{count, plural, one {# span} few {# span-uri} other {# de span-uri}}",
     "metricDetail": {
@@ -3140,6 +3156,15 @@
         "none": "Încă nicio integrare de tipurile pe care le folosește",
         "failed": "Integrarea nu a putut fi schimbată"
       }
+    },
+    "replayIssues": {
+      "title": "Probleme din reluări",
+      "note": "Ce găsește Rustrak într-o reluare și deschide ca problemă.",
+      "rageClicks": "Clicuri nervoase",
+      "rageClicksNote": "Cineva a apăsat de cel puțin cinci ori același link sau buton și nu s-a întâmplat nimic.",
+      "hydrationErrors": "Erori de hidratare",
+      "hydrationErrorsNote": "React a constatat că HTML-ul generat de server nu corespunde paginii.",
+      "saveFailed": "Setările problemelor din reluări nu au putut fi salvate"
     }
   },
   "github": {
@@ -3611,7 +3636,8 @@
       "start": "Început",
       "status": "Stare",
       "spanId": "Id span",
-      "missingInstrumentation": "instrumentare lipsă"
+      "missingInstrumentation": "instrumentare lipsă",
+      "replay": "Reluare de sesiune"
     },
     "overview": {
       "title": "Prezentare generală",

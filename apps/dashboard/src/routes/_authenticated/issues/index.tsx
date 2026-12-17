@@ -40,6 +40,7 @@ import {
 } from '@/features/issue/ui/components/feedback-mailbox';
 import { IssuesTable } from '@/features/issue/ui/components/issues-table/issues-table';
 import { projectQueries } from '@/features/project/api/queries';
+import { FeedbackReplay } from '@/features/replay/ui/components/feedback-replay';
 import { savedViewQueries } from '@/features/saved-view/api/queries';
 import { SavedViews } from '@/features/saved-view/ui/components/saved-views';
 import { useEntryView } from '@/features/saved-view/ui/hooks/use-entry-view';
@@ -330,6 +331,7 @@ function FeedbackTab({
         isLoading={loading}
         onSearch={onSearch}
         projectNames={new Map(projects.map((p) => [p.id, p.name]))}
+        renderReplay={(feedback) => <FeedbackReplay feedback={feedback} />}
       />
     </IssuesFrame>
   );

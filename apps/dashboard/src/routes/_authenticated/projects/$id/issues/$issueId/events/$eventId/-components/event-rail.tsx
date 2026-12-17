@@ -14,7 +14,10 @@ import {
 } from '@/features/issue/ui/components/issue-properties';
 import { TagDistribution } from '@/features/issue/ui/components/tag-distribution';
 import { pluginQueries } from '@/features/plugin/api/queries';
+import { replayQueries } from '@/features/replay/api/queries';
+import { IssueReplays } from '@/features/replay/ui/components/issue-replays';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 
 /**
  * The rail: everything about the **issue**, beside the event being read.
@@ -52,6 +55,14 @@ export function EventRail({
   // page's widgets.
   const plugins = useQuery(pluginQueries.list()).data;
   const tags = aggregates?.tags ?? [];
+  // Replays that caught one of its errors; a reader who cannot see replays,
+  // or an issue none recorded, gets no block.
+  const seesReplays = usePermissionsLater().can('replays', 'read', projectId);
+  const replayPage = useQuery({
+    ...replayQueries.list(projectId, { issue_id: issueId, per_page: 5 }),
+    enabled: seesReplays,
+  }).data;
+  const replays = replayPage?.items ?? [];
   // A connected repository with nothing to say about this issue gets no
   // block; an unconnected one gets the line that offers to connect it.
   const showCode =
@@ -82,6 +93,17 @@ export function EventRail({
             projectId={projectId}
             code={code}
             connected={connected ?? false}
+          />
+        </RailBlock>
+      ) : null}
+
+      {replays.length > 0 ? (
+        <RailBlock title={t('detail.replays')}>
+          <IssueReplays
+            projectId={projectId}
+            issueId={issueId}
+            replays={replays}
+            total={replayPage?.total_count ?? replays.length}
           />
         </RailBlock>
       ) : null}

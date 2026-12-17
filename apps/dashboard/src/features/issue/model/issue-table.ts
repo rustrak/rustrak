@@ -21,6 +21,7 @@ export const ISSUE_FILTER_VARIANTS: FilterVariants = {
   level: 'options',
   priority: 'options',
   assignee: 'options',
+  category: 'options',
   environment: 'options',
   release: 'options',
   firstSeen: 'options',
@@ -30,6 +31,12 @@ export const ISSUE_FILTER_VARIANTS: FilterVariants = {
 
 /** The windows the seen filters offer; the API reads the same strings. */
 export const SEEN_WINDOWS = ['1h', '24h', '7d', '14d', '30d'] as const;
+
+/**
+ * The issues that are not errors, each a list of its own: without a category
+ * the API lists the errors alone.
+ */
+export const ISSUE_CATEGORIES = ['performance', 'frontend'] as const;
 
 /** Column id to the API's sort name, for the columns the server can sort. */
 const SORTS: Record<string, NonNullable<ListQuery['sort']>> = {
@@ -44,6 +51,7 @@ const SEEN = new Set<string>(SEEN_WINDOWS);
 const FIXED_VALUES: Record<string, ReadonlySet<string>> = {
   firstSeen: SEEN,
   lastSeen: SEEN,
+  category: new Set<string>(ISSUE_CATEGORIES),
 };
 
 /**
@@ -98,6 +106,9 @@ const FILTER_PARAMS: Record<string, Apply> = {
   level: joined('level'),
   priority: joined('priority'),
   assignee: single('assigned'),
+  category: (params, [first]) => {
+    params.category = ISSUE_CATEGORIES.find((category) => category === first);
+  },
   environment: joined('environment'),
   release: joined('release'),
   firstSeen: single('first_seen'),

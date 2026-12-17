@@ -640,7 +640,12 @@
         "muted": "アーカイブ済み",
         "all": "すべて"
       },
-      "project": "プロジェクト"
+      "project": "プロジェクト",
+      "category": "カテゴリー",
+      "categories": {
+        "performance": "パフォーマンス",
+        "frontend": "フロントエンド"
+      }
     },
     "detail": {
       "linkCopied": "リンクをコピーしました",
@@ -659,6 +664,7 @@
       "properties": "プロパティ",
       "tags": "タグ",
       "code": "コード",
+      "replays": "リプレイ",
       "activity": "アクティビティ",
       "resolvedInNextRelease": "次のリリースで",
       "resolvedInRelease": "{version} で"
@@ -1763,8 +1769,10 @@
       "copyLink": "この時点へのリンクをコピー",
       "linkCopied": "リンクをコピーしました"
     },
+    "openReplay": "リプレイを開く",
     "allReplays": "すべてのリプレイ",
     "countOfIssue": "{count, plural, other {この issue のリプレイ # 件}}",
+    "seeAll": "{count, plural, =1 {リプレイを見る} other {# 件のリプレイをすべて見る}}",
     "panels": {
       "console": "コンソール",
       "network": "ネットワーク",
@@ -2635,7 +2643,14 @@
       "sectionAttachments": "添付ファイル",
       "attachmentDownload": "ダウンロード",
       "attachmentsFailed": "添付ファイルを読み込めませんでした",
-      "userFeedbackFailed": "ユーザーフィードバックを読み込めませんでした"
+      "userFeedbackFailed": "ユーザーフィードバックを読み込めませんでした",
+      "sectionReplay": "セッションリプレイ",
+      "sectionEvidence": "証拠",
+      "evidence": {
+        "clicked_element": "クリックされた要素",
+        "selector": "セレクターパス",
+        "component_name": "React コンポーネント"
+      }
     },
     "feedback": {
       "title": "ユーザーフィードバック",
@@ -2661,7 +2676,8 @@
       "page": "ページ",
       "received": "受信日時",
       "openIssue": "イシューとして開く",
-      "back": "一覧に戻る"
+      "back": "一覧に戻る",
+      "replay": "セッションリプレイ"
     },
     "spanCount": "{count} 件のスパン",
     "metricDetail": {
@@ -3140,6 +3156,15 @@
         "none": "使用する種類のインテグレーションはまだありません",
         "failed": "インテグレーションを変更できませんでした"
       }
+    },
+    "replayIssues": {
+      "title": "リプレイのイシュー",
+      "note": "セッションリプレイで見つかり、個別のイシューになる問題です。",
+      "rageClicks": "レイジクリック",
+      "rageClicksNote": "同じリンクやボタンが 5 回以上クリックされても、何も起こりませんでした。",
+      "hydrationErrors": "ハイドレーションエラー",
+      "hydrationErrorsNote": "サーバーが生成した HTML とページが一致しないことを React が検出しました。",
+      "saveFailed": "リプレイのイシュー設定を保存できませんでした"
     }
   },
   "github": {
@@ -3611,7 +3636,8 @@
       "start": "開始",
       "status": "ステータス",
       "spanId": "スパン ID",
-      "missingInstrumentation": "計測が不足しています"
+      "missingInstrumentation": "計測が不足しています",
+      "replay": "セッションリプレイ"
     },
     "overview": {
       "title": "概要",

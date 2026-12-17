@@ -640,7 +640,12 @@
         "muted": "Archivados",
         "all": "Todos"
       },
-      "project": "Proyecto"
+      "project": "Proyecto",
+      "category": "Categoría",
+      "categories": {
+        "performance": "Rendimiento",
+        "frontend": "Frontend"
+      }
     },
     "detail": {
       "linkCopied": "Enlace copiado",
@@ -659,6 +664,7 @@
       "properties": "Propiedades",
       "tags": "Tags",
       "code": "Código",
+      "replays": "Replays",
       "activity": "Actividad",
       "resolvedInNextRelease": "En la próxima release",
       "resolvedInRelease": "En {version}"
@@ -1763,8 +1769,10 @@
       "copyLink": "Copiar enlace a este momento",
       "linkCopied": "Enlace copiado"
     },
+    "openReplay": "Abrir replay",
     "allReplays": "Todos los replays",
     "countOfIssue": "{count, plural, =1 {# replay de esta issue} other {# replays de esta issue}}",
+    "seeAll": "{count, plural, =1 {Ver el replay} other {Ver los # replays}}",
     "panels": {
       "console": "Consola",
       "network": "Red",
@@ -2635,7 +2643,14 @@
       "sectionAttachments": "Adjuntos",
       "attachmentDownload": "Descargar",
       "attachmentsFailed": "No se pudieron cargar los adjuntos",
-      "userFeedbackFailed": "No se pudo cargar el feedback de usuarios"
+      "userFeedbackFailed": "No se pudo cargar el feedback de usuarios",
+      "sectionReplay": "Session Replay",
+      "sectionEvidence": "Evidencia",
+      "evidence": {
+        "clicked_element": "Elemento pulsado",
+        "selector": "Ruta del selector",
+        "component_name": "Componente de React"
+      }
     },
     "feedback": {
       "title": "Feedback de usuarios",
@@ -2661,7 +2676,8 @@
       "page": "Página",
       "received": "Recibido",
       "openIssue": "Abrir como issue",
-      "back": "Volver a la lista"
+      "back": "Volver a la lista",
+      "replay": "Session Replay"
     },
     "spanCount": "{count, plural, =1 {# span} other {# spans}}",
     "metricDetail": {
@@ -3140,6 +3156,15 @@
         "none": "Aún no hay integraciones de los tipos que usa",
         "failed": "No se pudo cambiar la integración"
       }
+    },
+    "replayIssues": {
+      "title": "Problemas en replays",
+      "note": "Lo que Rustrak detecta en un replay y abre como un problema más.",
+      "rageClicks": "Rage clicks",
+      "rageClicksNote": "Alguien hizo clic cinco veces o más en el mismo enlace o botón y no pasó nada.",
+      "hydrationErrors": "Errores de hidratación",
+      "hydrationErrorsNote": "React detectó que el HTML del servidor no coincide con la página.",
+      "saveFailed": "No se pudo guardar el ajuste"
     }
   },
   "github": {
@@ -3611,7 +3636,8 @@
       "start": "Inicio",
       "status": "Estado",
       "spanId": "Id del span",
-      "missingInstrumentation": "instrumentación ausente"
+      "missingInstrumentation": "instrumentación ausente",
+      "replay": "Session Replay"
     },
     "overview": {
       "title": "Resumen",

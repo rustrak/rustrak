@@ -58,6 +58,8 @@ watching that test, and only that test, go red.
 | A phone replay plays its videos one after another, and any moment of them | `replays` | A `replay_video` that is not read or served, or a player stuck at the end of a video |
 | The timeline and the activity beside it are the same events | `replays` | A mark that cannot be picked, one that opens a row a filter hides, or a player the keyboard does not reach |
 | The list is sorted by a column and searched by what a replay says | `replays` | A sort or a search the API does not receive, or an address that loses it |
+| A rage click opens an issue that shows what was clicked and plays the session, until the project turns it off | `replays` | A rage click that raises nothing, an issue without its evidence or replay, or a switch that does not reach ingest |
+| An error sent during a replay shows it on the issue, and opens it with the error listed | `replays` | An event whose replay is not read, or a replay without its errors |
 | A release lists the issues first seen in it | `telemetry` | The release page reading another release |
 | A transaction shows its duration and opens its spans | `telemetry` | Samples filtered away |
 | Jobs narrows the performance figures and endpoints, after a reload too | `telemetry` | The kind not sent to one of the two reads |

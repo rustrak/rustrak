@@ -640,7 +640,12 @@
         "muted": "보관됨",
         "all": "전체"
       },
-      "project": "프로젝트"
+      "project": "프로젝트",
+      "category": "카테고리",
+      "categories": {
+        "performance": "성능",
+        "frontend": "프런트엔드"
+      }
     },
     "detail": {
       "linkCopied": "링크를 복사했습니다",
@@ -659,6 +664,7 @@
       "properties": "속성",
       "tags": "태그",
       "code": "코드",
+      "replays": "리플레이",
       "activity": "활동",
       "resolvedInNextRelease": "다음 릴리스에서",
       "resolvedInRelease": "{version}에서"
@@ -1763,8 +1769,10 @@
       "copyLink": "이 시점의 링크 복사",
       "linkCopied": "링크를 복사했습니다"
     },
+    "openReplay": "리플레이 열기",
     "allReplays": "모든 리플레이",
     "countOfIssue": "{count, plural, other {이 이슈의 리플레이 #개}}",
+    "seeAll": "{count, plural, =1 {리플레이 보기} other {리플레이 #개 모두 보기}}",
     "panels": {
       "console": "콘솔",
       "network": "네트워크",
@@ -2635,7 +2643,14 @@
       "sectionAttachments": "첨부 파일",
       "attachmentDownload": "다운로드",
       "attachmentsFailed": "첨부 파일을 불러오지 못했습니다",
-      "userFeedbackFailed": "사용자 피드백을 불러오지 못했습니다"
+      "userFeedbackFailed": "사용자 피드백을 불러오지 못했습니다",
+      "sectionReplay": "세션 리플레이",
+      "sectionEvidence": "증거",
+      "evidence": {
+        "clicked_element": "클릭한 요소",
+        "selector": "선택자 경로",
+        "component_name": "React 컴포넌트"
+      }
     },
     "feedback": {
       "title": "사용자 피드백",
@@ -2661,7 +2676,8 @@
       "page": "페이지",
       "received": "받은 시각",
       "openIssue": "이슈로 열기",
-      "back": "목록으로 돌아가기"
+      "back": "목록으로 돌아가기",
+      "replay": "세션 리플레이"
     },
     "spanCount": "스팬 {count, number}개",
     "metricDetail": {
@@ -3140,6 +3156,15 @@
         "none": "사용하는 종류의 통합이 아직 없습니다",
         "failed": "통합을 변경하지 못했습니다"
       }
+    },
+    "replayIssues": {
+      "title": "리플레이 이슈",
+      "note": "세션 리플레이에서 발견되어 별도의 이슈가 되는 문제입니다.",
+      "rageClicks": "레이지 클릭",
+      "rageClicksNote": "같은 링크나 버튼을 다섯 번 이상 클릭했지만 아무 일도 일어나지 않았습니다.",
+      "hydrationErrors": "하이드레이션 오류",
+      "hydrationErrorsNote": "서버에서 렌더링한 HTML이 페이지와 일치하지 않는 것을 React가 발견했습니다.",
+      "saveFailed": "리플레이 이슈 설정을 저장하지 못했습니다"
     }
   },
   "github": {
@@ -3611,7 +3636,8 @@
       "start": "시작",
       "status": "상태",
       "spanId": "스팬 ID",
-      "missingInstrumentation": "계측 누락"
+      "missingInstrumentation": "계측 누락",
+      "replay": "세션 리플레이"
     },
     "overview": {
       "title": "개요",

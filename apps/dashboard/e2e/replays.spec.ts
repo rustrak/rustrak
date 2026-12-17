@@ -5,6 +5,8 @@ import {
   createMember,
   createProject,
   expect,
+  sendError,
+  sendFeedback,
   sendMobileReplay,
   sendReplay,
   sendTransaction,
@@ -75,6 +77,37 @@ test('a replay plays back the page the browser recorded', async ({
   await expect(page.getByText('0:02 / 0:02')).toBeVisible();
 });
 
+test('an error sent during a replay opens it from the issue, with the error on its timeline', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const replayId = await sendReplay(
+    request,
+    project.dsn,
+    recording('Basket page'),
+  );
+  const { issueId } = await sendError(request, project.dsn, {
+    type: 'BasketError',
+    value: 'total is NaN',
+    replayId,
+  });
+
+  await page.goto(`/projects/${project.id}/issues/${issueId}`);
+  // The clip beside the event plays the page the user was on.
+  await expect(
+    page.frameLocator('iframe').getByText('Basket page'),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Open replay' }).click();
+
+  // Its mark on the timeline opens it in the list, which leads back to it.
+  await page.getByRole('button', { name: 'BasketError: total is NaN' }).click();
+  await page.getByRole('link', { name: 'Open issue' }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/issues/${issueId}/events/[0-9a-f-]{36}$`),
+  );
+});
+
 test('a button clicked five times to no effect is ranked in Selectors and leads to its replay', async ({
   page,
   request,
@@ -132,6 +165,81 @@ test('a button clicked five times to no effect is ranked in Selectors and leads 
   await expect(
     page.getByRole('row').filter({ hasText: 'button#pay' }),
   ).toBeVisible();
+});
+
+test('a rage click opens an issue that shows what was clicked and plays the session, until the project turns it off', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const rageClick = (selector: string) => {
+    const events = recording('Pay now');
+    const at = events[0].timestamp + 1_000;
+    events.push({
+      type: 5,
+      timestamp: at,
+      data: {
+        tag: 'breadcrumb',
+        payload: {
+          timestamp: at / 1000,
+          type: 'default',
+          category: 'ui.slowClickDetected',
+          message: selector,
+          data: {
+            node: {
+              id: 4,
+              tagName: 'button',
+              textContent: 'Pay now',
+              attributes: {
+                id: 'pay',
+                'data-sentry-component': 'PayButton',
+              },
+            },
+            nodeId: 4,
+            url: 'https://shop.example.com/pay',
+            endReason: 'timeout',
+            timeAfterClickMs: 7000,
+            clickCount: 5,
+          },
+        },
+      },
+    } as never);
+    return events;
+  };
+  await sendReplay(request, project.dsn, rageClick('form > button#pay'));
+  const issues = `/api/projects/${project.id}/issues?category=frontend`;
+  const count = async () =>
+    (await (await request.get(issues)).json()).total_count;
+  await expect.poll(count).toBe(1);
+
+  // Not an error: the list shows it once its category is asked for.
+  await page.goto(`/projects/${project.id}/issues`);
+  await expect(page.getByText('No issues found')).toBeVisible();
+  await expect(page.getByText('Rage Click')).toHaveCount(0);
+  await page.goto(`/projects/${project.id}/issues?q=category:frontend`);
+  await page.getByRole('link', { name: /Rage Click/ }).click();
+
+  const evidence = page.locator('#evidence');
+  await expect(evidence).toContainText('PayButton');
+  await expect(evidence).toContainText('form > button#pay');
+  await expect(
+    page.frameLocator('#replay iframe').getByText('Pay now'),
+  ).toBeVisible();
+
+  await page.goto(`/projects/${project.id}/settings/data`);
+  const rage = page.getByRole('switch', { name: 'Rage clicks' });
+  await expect(rage).toBeChecked();
+  await rage.click();
+  await expect(rage).not.toBeChecked();
+  await expect(rage).toBeEnabled();
+  await page.reload();
+  await expect(rage).not.toBeChecked();
+
+  // The replay is still kept; the click in it opens nothing.
+  await sendReplay(request, project.dsn, rageClick('a.help'));
+  await page.goto(`/projects/${project.id}/replays?q=has:rage_clicks`);
+  await expect(page.getByText('1–2 of 2')).toBeVisible();
+  expect(await count()).toBe(1);
 });
 
 test('a replay deleted from its page is gone, recording and all', async ({
@@ -263,6 +371,84 @@ test('going straight from one replay to another starts the other from its own be
   await expect(
     page.getByRole('button', { name: 'Play', exact: true }),
   ).toBeVisible();
+});
+
+test('a feedback plays the session it was sent from and leads to it', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const replayId = await sendReplay(
+    request,
+    project.dsn,
+    recording('Pay page'),
+  );
+  await sendFeedback(request, project.dsn, {
+    message: 'The pay button does nothing',
+    email: 'ana@example.com',
+    replayId,
+  });
+
+  await page.goto(`/projects/${project.id}/feedback`);
+  await expect(page.frameLocator('iframe').getByText('Pay page')).toBeVisible();
+  await page.getByRole('link', { name: 'Open replay' }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/projects/${project.id}/replays/${replayId}(\\?t=\\d+)?$`),
+  );
+});
+
+test('a transaction recorded during a replay plays it beside its trace', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const replayId = await sendReplay(
+    request,
+    project.dsn,
+    recording('Search page'),
+  );
+  await sendTransaction(request, project.dsn, {
+    name: '/search',
+    durationMs: 120,
+    span: 'GET /api/search',
+    op: 'pageload',
+    replayId,
+  });
+  let txnId = '';
+  await expect
+    .poll(async () => {
+      const { items } = await (
+        await request.get(`/api/projects/${project.id}/transactions`)
+      ).json();
+      txnId = items[0]?.id ?? '';
+      return txnId;
+    })
+    .not.toBe('');
+
+  await page.goto(`/projects/${project.id}/performance/${txnId}`);
+  await expect(
+    page.frameLocator('iframe').getByText('Search page'),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Open replay' }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/projects/${project.id}/replays/${replayId}(\\?t=\\d+)?$`),
+  );
+});
+
+test('a feedback whose replay was not kept shows no replay at all', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await sendFeedback(request, project.dsn, {
+    message: 'Nothing loads',
+    email: 'ana@example.com',
+    replayId: 'f'.repeat(32),
+  });
+
+  await page.goto(`/projects/${project.id}/feedback`);
+  await expect(page.getByText('Nothing loads').first()).toBeVisible();
+  await expect(page.getByText('Session Replay')).toHaveCount(0);
 });
 
 test('a request opens to what it sent and what came back, and memory is charted', async ({
