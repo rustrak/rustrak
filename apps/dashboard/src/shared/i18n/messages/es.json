@@ -192,6 +192,7 @@
     "close": "cerrar",
     "hidePages": "ocultar páginas",
     "cronsDescription": "Tareas programadas y cómo fueron sus ejecuciones.",
+    "replaysDescription": "Lo que los usuarios vieron e hicieron antes de un error.",
     "uptimeDescription": "URL que el servidor consulta y si responden.",
     "feedbackDescription": "Lo que tus usuarios han reportado desde la app.",
     "rolesDescription": "Define qué puede hacer cada rol",
@@ -1722,6 +1723,165 @@
     },
     "search": "Buscar versiones…",
     "environment": "Entorno"
+  },
+  "replays": {
+    "title": "Replays",
+    "count": "{count, plural, =1 {# replay} other {# replays}}",
+    "errorCount": "{count, plural, =0 {sin errores} =1 {# error} other {# errores}}",
+    "emptyPage": "No hay replays en esta página",
+    "empty": {
+      "title": "Aún no hay replays",
+      "description": "Añade <code>replayIntegration()</code> al SDK del navegador y las sesiones empezarán a llegar aquí. Las apps móviles envían las suyas al activar Session Replay en el SDK de Android o iOS."
+    },
+    "columns": {
+      "replay": "Replay",
+      "duration": "Duración",
+      "errors": "Errores",
+      "os": "Sistema",
+      "browser": "Navegador",
+      "deadClicks": "Clics muertos",
+      "rageClicks": "Rage clicks",
+      "element": "Elemento",
+      "activity": "Actividad"
+    },
+    "meta": {
+      "listTitle": "Replays · {project}",
+      "detailTitle": "Replay {replay} · {project}"
+    },
+    "player": {
+      "play": "Reproducir",
+      "pause": "Pausar",
+      "position": "Posición",
+      "speed": "Velocidad",
+      "empty": "Este replay aún no tiene nada que reproducir.",
+      "skipInactive": "Saltar inactividad",
+      "fullscreen": "Pantalla completa",
+      "back10": "Retroceder 10 segundos",
+      "forward10": "Avanzar 10 segundos",
+      "pages": "Páginas visitadas",
+      "exitFullscreen": "Salir de pantalla completa",
+      "copyLink": "Copiar enlace a este momento",
+      "linkCopied": "Enlace copiado"
+    },
+    "allReplays": "Todos los replays",
+    "countOfIssue": "{count, plural, =1 {# replay de esta issue} other {# replays de esta issue}}",
+    "panels": {
+      "console": "Consola",
+      "network": "Red",
+      "errors": "Errores",
+      "error": "Error",
+      "crumb": {
+        "click": "Clic",
+        "input": "Escritura",
+        "deadClick": "Clic muerto",
+        "rageClick": "Rage click",
+        "tap": "Toque",
+        "swipe": "Deslizamiento",
+        "scroll": "Desplazamiento",
+        "foreground": "App en primer plano",
+        "background": "App en segundo plano",
+        "connectivity": "Conectividad",
+        "battery": "Batería",
+        "orientation": "Orientación"
+      },
+      "empty": {
+        "console": "No hay nada en la consola.",
+        "network": "No se registraron peticiones.",
+        "errors": "Sin errores durante este replay."
+      },
+      "trace": "Trace",
+      "tags": "Tags"
+    },
+    "anonymous": "Anónimo",
+    "search": "Buscar por URL, usuario o tag...",
+    "environment": "Entorno",
+    "tabs": {
+      "replays": "Replays",
+      "selectors": "Selectores"
+    },
+    "selectors": {
+      "count": "{count, plural, one {# elemento} other {# elementos}}",
+      "empty": {
+        "title": "Sin clics muertos",
+        "description": "Aquí aparecerán, por elemento, los clics en enlaces y botones que no tuvieron respuesta en 7 segundos."
+      }
+    },
+    "countOfSelector": "{count, plural, one {# replay} other {# replays}} con clics muertos en {selector}",
+    "has": {
+      "label": "Tiene",
+      "errors": "Errores",
+      "deadClicks": "Clics muertos",
+      "rageClicks": "Rage clicks"
+    },
+    "actions": {
+      "more": "Más acciones",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar este replay?",
+      "deleteDescription": "Su grabación se elimina con él. Los errores que capturó se conservan.",
+      "confirmDelete": "Eliminar",
+      "cancel": "Cancelar",
+      "deleted": "Replay eliminado",
+      "deleteFailed": "No se pudo eliminar el replay"
+    },
+    "memory": {
+      "used": "Memoria heap usada"
+    },
+    "network": {
+      "url": "URL",
+      "type": "Tipo",
+      "method": "Método",
+      "status": "Código de estado",
+      "unknown": "desconocido",
+      "requestSize": "Tamaño del body de la request",
+      "responseSize": "Tamaño del body de la response",
+      "duration": "Duración",
+      "requestHeaders": "Headers de la request",
+      "responseHeaders": "Headers de la response",
+      "query": "Parámetros de la query",
+      "requestBody": "Body de la request",
+      "responseBody": "Body de la response",
+      "urlSkipped": "Añade esta URL a networkDetailAllowUrls en replayIntegration() para capturar sus headers y bodies.",
+      "warning": {
+        "MAYBE_JSON_TRUNCATED": "El body era demasiado grande y se recortó.",
+        "TEXT_TRUNCATED": "El body era demasiado grande y se recortó.",
+        "BODY_PARSE_ERROR": "El SDK no pudo leer el body.",
+        "BODY_PARSE_TIMEOUT": "El SDK tardó demasiado en leer el body.",
+        "UNPARSEABLE_BODY_TYPE": "El SDK no puede capturar bodies de este tipo."
+      }
+    },
+    "trace": {
+      "failed": "No se pudieron cargar las trazas"
+    },
+    "tags": {
+      "failed": "No se pudieron cargar los tags"
+    },
+    "release": "Versión",
+    "durationSeconds": "Duración (segundos)",
+    "oldest": "Más antiguos primero",
+    "newest": "Más recientes primero",
+    "rageClickCount": "{count, plural, =1 {# rage click} other {# rage clicks}}",
+    "deadClickCount": "{count, plural, =1 {# clic muerto} other {# clics muertos}}",
+    "activity": {
+      "tab": "Actividad",
+      "all": "Todo",
+      "actions": "Acciones",
+      "search": "Buscar en la actividad...",
+      "filter": "Mostrar",
+      "empty": "No se grabaron clics ni texto escrito.",
+      "noMatch": "Nada coincide con la búsqueda.",
+      "events": "{count, plural, =1 {# evento} other {# eventos}}",
+      "more": "{count, plural, =1 {# más} other {# más}}",
+      "requests": "{count, plural, =1 {# petición} other {# peticiones}}",
+      "openIssue": "Abrir problema"
+    },
+    "details": {
+      "tab": "Detalles",
+      "session": "Sesión",
+      "user": "Usuario",
+      "started": "Inicio",
+      "id": "ID del replay",
+      "sdkOptions": "Opciones del SDK"
+    }
   },
   "transactions": {
     "measurements": {

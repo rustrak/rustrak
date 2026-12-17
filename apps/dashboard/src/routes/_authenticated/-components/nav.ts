@@ -19,6 +19,7 @@ import {
   PerformanceIcon,
   PluginsIcon,
   ReleasesIcon,
+  ReplaysIcon,
   SecurityIcon,
   SettingsIcon,
   StorageIcon,
@@ -355,6 +356,17 @@ export const PROJECT_GROUPS: {
         command: {
           descriptionKey: 'commands.releasesDescription',
           keywords: ['releases', 'deploys', 'versions', 'health', 'sessions'],
+        },
+      },
+      {
+        key: 'replays',
+        icon: ReplaysIcon,
+        href: '/replays',
+        reads: 'replays',
+        product: 'replays',
+        command: {
+          descriptionKey: 'commands.replaysDescription',
+          keywords: ['replays', 'session replay', 'rrweb', 'recording'],
         },
       },
     ],

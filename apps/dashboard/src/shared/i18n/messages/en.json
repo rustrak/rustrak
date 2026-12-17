@@ -192,6 +192,7 @@
     "close": "close",
     "hidePages": "hide pages",
     "cronsDescription": "Scheduled jobs and how their runs went.",
+    "replaysDescription": "What users saw and did before an error.",
     "uptimeDescription": "URLs the server requests and whether they answer.",
     "feedbackDescription": "What your users reported from the app.",
     "rolesDescription": "Define what each role may do",
@@ -1722,6 +1723,165 @@
     },
     "search": "Search versions…",
     "environment": "Environment"
+  },
+  "replays": {
+    "title": "Replays",
+    "count": "{count, plural, =1 {# replay} other {# replays}}",
+    "errorCount": "{count, plural, =0 {no errors} =1 {# error} other {# errors}}",
+    "emptyPage": "No replays on this page",
+    "empty": {
+      "title": "No replays yet",
+      "description": "Add <code>replayIntegration()</code> to the browser SDK and sessions start arriving here. Mobile apps send theirs once Session Replay is on in the Android or iOS SDK."
+    },
+    "columns": {
+      "replay": "Replay",
+      "duration": "Duration",
+      "errors": "Errors",
+      "os": "OS",
+      "browser": "Browser",
+      "deadClicks": "Dead clicks",
+      "rageClicks": "Rage clicks",
+      "element": "Element",
+      "activity": "Activity"
+    },
+    "meta": {
+      "listTitle": "Replays · {project}",
+      "detailTitle": "Replay {replay} · {project}"
+    },
+    "player": {
+      "play": "Play",
+      "pause": "Pause",
+      "position": "Position",
+      "speed": "Speed",
+      "empty": "This replay has nothing to play yet.",
+      "skipInactive": "Skip inactivity",
+      "fullscreen": "Full screen",
+      "back10": "Back 10 seconds",
+      "forward10": "Forward 10 seconds",
+      "pages": "Pages visited",
+      "exitFullscreen": "Exit full screen",
+      "copyLink": "Copy link to this moment",
+      "linkCopied": "Link copied"
+    },
+    "allReplays": "All replays",
+    "countOfIssue": "{count, plural, =1 {# replay of this issue} other {# replays of this issue}}",
+    "panels": {
+      "console": "Console",
+      "network": "Network",
+      "errors": "Errors",
+      "error": "Error",
+      "crumb": {
+        "click": "Click",
+        "input": "Input",
+        "deadClick": "Dead click",
+        "rageClick": "Rage click",
+        "tap": "Tap",
+        "swipe": "Swipe",
+        "scroll": "Scroll",
+        "foreground": "App in foreground",
+        "background": "App in background",
+        "connectivity": "Connectivity",
+        "battery": "Battery",
+        "orientation": "Orientation"
+      },
+      "empty": {
+        "console": "Nothing logged to the console.",
+        "network": "No requests recorded.",
+        "errors": "No errors during this replay."
+      },
+      "trace": "Trace",
+      "tags": "Tags"
+    },
+    "anonymous": "Anonymous",
+    "search": "Search by URL, user or tag...",
+    "environment": "Environment",
+    "tabs": {
+      "replays": "Replays",
+      "selectors": "Selectors"
+    },
+    "selectors": {
+      "count": "{count, plural, one {# element} other {# elements}}",
+      "empty": {
+        "title": "No dead clicks",
+        "description": "Clicks on links and buttons that got no answer for 7 seconds will be listed here, by element."
+      }
+    },
+    "countOfSelector": "{count, plural, one {# replay} other {# replays}} with dead clicks on {selector}",
+    "has": {
+      "label": "Has",
+      "errors": "Errors",
+      "deadClicks": "Dead clicks",
+      "rageClicks": "Rage clicks"
+    },
+    "actions": {
+      "more": "More actions",
+      "delete": "Delete",
+      "deleteTitle": "Delete this replay?",
+      "deleteDescription": "Its recording is deleted with it. The errors it caught stay.",
+      "confirmDelete": "Delete",
+      "cancel": "Cancel",
+      "deleted": "Replay deleted",
+      "deleteFailed": "Could not delete the replay"
+    },
+    "memory": {
+      "used": "Used heap memory"
+    },
+    "network": {
+      "url": "URL",
+      "type": "Type",
+      "method": "Method",
+      "status": "Status code",
+      "unknown": "unknown",
+      "requestSize": "Request body size",
+      "responseSize": "Response body size",
+      "duration": "Duration",
+      "requestHeaders": "Request headers",
+      "responseHeaders": "Response headers",
+      "query": "Query string parameters",
+      "requestBody": "Request body",
+      "responseBody": "Response body",
+      "urlSkipped": "Add this URL to networkDetailAllowUrls in replayIntegration() to capture its headers and bodies.",
+      "warning": {
+        "MAYBE_JSON_TRUNCATED": "The body was too large and was cut short.",
+        "TEXT_TRUNCATED": "The body was too large and was cut short.",
+        "BODY_PARSE_ERROR": "The SDK was unable to parse the body.",
+        "BODY_PARSE_TIMEOUT": "The SDK timed out while parsing the body.",
+        "UNPARSEABLE_BODY_TYPE": "The body is of a type the SDK cannot capture."
+      }
+    },
+    "trace": {
+      "failed": "Could not load the traces"
+    },
+    "tags": {
+      "failed": "Could not load the tags"
+    },
+    "release": "Release",
+    "durationSeconds": "Duration (seconds)",
+    "oldest": "Oldest first",
+    "newest": "Newest first",
+    "rageClickCount": "{count, plural, =1 {# rage click} other {# rage clicks}}",
+    "deadClickCount": "{count, plural, =1 {# dead click} other {# dead clicks}}",
+    "activity": {
+      "tab": "Activity",
+      "all": "All",
+      "actions": "Actions",
+      "search": "Search the activity...",
+      "filter": "Show",
+      "empty": "No clicks or typing recorded.",
+      "noMatch": "Nothing matches the search.",
+      "events": "{count, plural, =1 {# event} other {# events}}",
+      "more": "{count, plural, =1 {# more} other {# more}}",
+      "requests": "{count, plural, =1 {# request} other {# requests}}",
+      "openIssue": "Open issue"
+    },
+    "details": {
+      "tab": "Details",
+      "session": "Session",
+      "user": "User",
+      "started": "Started",
+      "id": "Replay ID",
+      "sdkOptions": "SDK options"
+    }
   },
   "transactions": {
     "measurements": {
