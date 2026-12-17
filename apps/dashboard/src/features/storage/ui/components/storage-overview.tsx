@@ -21,6 +21,7 @@ const SEGMENTS = [
   { key: 'metrics', color: 'bg-chart-6' },
   { key: 'uptime', color: 'bg-chart-5' },
   { key: 'crons', color: 'bg-chart-4' },
+  { key: 'replays', color: 'bg-chart-7' },
   // Not a retention kind: the neutral slot.
   { key: 'sourceMaps', color: 'bg-chart-muted' },
 ] as const;

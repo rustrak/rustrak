@@ -34,6 +34,12 @@ pub fn item(item: EnvelopeItemKind) -> EnvelopeItemKind {
     }
 }
 
+/// A `replay_event`, or the one in a `replay_video`, without it. The
+/// recording is left alone, as Relay leaves it.
+pub fn replay_event(payload: Bytes) -> Bytes {
+    edit(payload, event)
+}
+
 /// `payload` after `remove`, or as it was when it is not JSON (it is
 /// rejected later) or `remove` found nothing.
 fn edit(payload: Bytes, remove: fn(&mut Value) -> bool) -> Bytes {

@@ -62,7 +62,8 @@ impl ProjectService {
                    quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
+                   replay_rage_click_issues, replay_hydration_error_issues
             FROM projects
             WHERE deleted_at IS NULL
             ORDER BY created_at DESC
@@ -172,7 +173,8 @@ impl ProjectService {
                    quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
+                   replay_rage_click_issues, replay_hydration_error_issues
             FROM projects
             WHERE {filter}
             ORDER BY {order_clause}
@@ -207,7 +209,8 @@ impl ProjectService {
                    quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
+                   replay_rage_click_issues, replay_hydration_error_issues
             FROM projects
             WHERE id = $1 AND deleted_at IS NULL
             "#,
@@ -244,6 +247,7 @@ impl ProjectService {
                    p.quota_minute_window, p.quota_minute_count, p.quota_hour_window, p.quota_hour_count,
                    p.rate_limited_event_count, p.rate_limit_per_minute, p.rate_limit_per_hour,
                    p.disabled_products, p.product_order, p.resolve_age, p.forward_dsn, p.forward_enabled, p.scrub_ip_addresses,
+                   p.replay_rage_click_issues, p.replay_hydration_error_issues,
                    i.quota_minute_window AS installation_minute_window,
                    i.quota_minute_count AS installation_minute_count,
                    i.quota_hour_window AS installation_hour_window,
@@ -533,6 +537,8 @@ impl ProjectService {
             && forward_dsn.is_none()
             && input.forward_enabled.is_none()
             && input.scrub_ip_addresses.is_none()
+            && input.replay_rage_click_issues.is_none()
+            && input.replay_hydration_error_issues.is_none()
         {
             // If no fields to update, return project unchanged
             return Self::get_by_id(pool, id).await;
@@ -554,6 +560,9 @@ impl ProjectService {
                 forward_dsn = CASE WHEN $15 THEN $16 ELSE forward_dsn END,
                 forward_enabled = COALESCE($17, forward_enabled),
                 scrub_ip_addresses = COALESCE($18, scrub_ip_addresses),
+                replay_rage_click_issues = COALESCE($19, replay_rage_click_issues),
+                replay_hydration_error_issues =
+                    COALESCE($20, replay_hydration_error_issues),
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = $4
             RETURNING id, name, slug, sentry_key, stored_event_count,
@@ -561,7 +570,8 @@ impl ProjectService {
                       quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
+                   replay_rage_click_issues, replay_hydration_error_issues
             "#,
         )
         .bind(name)
@@ -584,6 +594,8 @@ impl ProjectService {
         .bind(forward_dsn.flatten())
         .bind(input.forward_enabled)
         .bind(input.scrub_ip_addresses)
+        .bind(input.replay_rage_click_issues)
+        .bind(input.replay_hydration_error_issues)
         .fetch_one(pool)
         .await
         .map_err(|e| {
@@ -774,7 +786,8 @@ impl ProjectService {
                       quota_exceeded_until, quota_exceeded_reason, next_quota_check,
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
-                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses
+                   disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
+                   replay_rage_click_issues, replay_hydration_error_issues
         "#;
         // An id the caller chose goes in as `$5`; otherwise the database picks one.
         let insert_sql = match id {

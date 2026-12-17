@@ -105,6 +105,8 @@ pub struct Processors {
     pub spans: SpanProcessor,
     pub spans_v2: SpanV2Processor,
     pub trace_metrics: TraceMetricsProcessor,
+    /// Where session replay recordings are written.
+    pub replays: crate::services::replay::ReplayStore,
     /// N+1 detection on stored transactions, off the request path.
     pub performance: crate::digest::performance::PerformanceIssues,
     /// The commit gate: one permit, which every digest transaction takes
@@ -132,6 +134,7 @@ impl Processors {
             spans: SpanProcessor,
             spans_v2: SpanV2Processor,
             trace_metrics: TraceMetricsProcessor,
+            replays: crate::services::replay::ReplayStore::new(&config.replay_storage_path),
             performance: crate::digest::performance::PerformanceIssues::new(&config.n_plus_one),
             counters: crate::telemetry::Counters::global(),
         }

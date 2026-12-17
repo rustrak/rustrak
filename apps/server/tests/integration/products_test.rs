@@ -201,6 +201,7 @@ async fn a_new_project_has_every_product_on() {
         Product::Logs,
         Product::Metrics,
         Product::Crons,
+        Product::Replays,
     ] {
         assert!(project.keeps(product), "{product:?} is on by default");
     }

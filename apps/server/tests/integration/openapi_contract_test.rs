@@ -62,6 +62,8 @@ const NOT_SEEDED: &[&str] = &[
     "auth.ssoLink",
     // Bytes, not JSON, and the seed has no feedback screenshot.
     "events.downloadAttachment",
+    // Bytes too, of a mobile replay: replay_video_test reads one.
+    "replays.video",
     // No plugin registry configured (plugin_registry_test reads one).
     "plugins.registryReadme",
 ];
@@ -81,6 +83,7 @@ struct Seed {
     uptime_monitor_id: Uuid,
     integration_id: i32,
     metric_monitor_id: Uuid,
+    replay_id: Uuid,
 }
 
 fn test_config() -> Config {
@@ -270,6 +273,29 @@ async fn seed(db: &TestDb) -> (Seed, String) {
     .await
     .unwrap();
 
+    let replay_id = Uuid::new_v4();
+    let (event, recording) = crate::integration::replay_ingest_test::items(
+        replay_id,
+        0,
+        crate::integration::replay_ingest_test::SNAPSHOT,
+    );
+    rustrak::services::replay::ReplayService::ingest(
+        &db.pool,
+        &rustrak::services::replay::ReplayStore::new(test_config().replay_storage_path),
+        project.id,
+        Some(&replay_id.simple().to_string()),
+        rustrak::services::replay::ReplaySegment {
+            event: Some(event.into()),
+            recording: recording.into(),
+            video: None,
+        },
+        &crate::integration::replay_ingest_test::arrived(now),
+        async |_| Ok(()),
+        async {},
+    )
+    .await
+    .unwrap();
+
     let seed = Seed {
         project_id: project.id,
         project_slug: project.slug,
@@ -285,6 +311,7 @@ async fn seed(db: &TestDb) -> (Seed, String) {
         integration_id: 0,
         metric_monitor_id: Uuid::nil(),
         uptime_monitor_id: Uuid::nil(),
+        replay_id,
     };
     (seed, token.token)
 }
@@ -307,6 +334,7 @@ fn param_value(name: &str, path: &str, schema: &Value, seed: &Seed) -> String {
         "span_id" => seed.span_row_id.to_string(),
         "group" => format!("{:016x}", CONTRACT_QUERY_GROUP),
         "log_id" => seed.log_id.to_string(),
+        "replay_id" => seed.replay_id.simple().to_string(),
         "rule_id" => seed.rule_id.to_string(),
         "monitor_id" if path.contains("/metric-monitors/") => seed.metric_monitor_id.to_string(),
         "monitor_id" => seed.uptime_monitor_id.to_string(),

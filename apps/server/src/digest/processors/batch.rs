@@ -741,6 +741,7 @@ async fn write_batch(
     for (i, link) in &links {
         link_feedback(conn, &batch[*i], link.issue_id).await?;
         insert_attachments(conn, &batch[*i], link.id).await?;
+        link_replay(conn, &batch[*i], link.id, link.issue_id).await?;
     }
     for fold in touched.iter().filter(|f| f.regressed) {
         regression_activity(conn, fold.id, regressions.get(&fold.id)).await?;
@@ -1087,6 +1088,31 @@ async fn upsert_environments(conn: &mut DbConn, rows: &[EnvironmentRow<'_>]) -> 
                                   THEN excluded.first_release ELSE issue_environments.first_release END",
     );
     upsert.build().persistent(false).execute(&mut *conn).await?;
+    Ok(())
+}
+
+/// Records the session replay an event happened in, so its issue lists the
+/// replay and the replay counts it, if it is an error.
+async fn link_replay(
+    conn: &mut DbConn,
+    e: &PreparedEvent,
+    row_id: Uuid,
+    issue_id: Uuid,
+) -> AppResult<()> {
+    let Some(replay_id) = e.replay_id.filter(|_| e.feedback.is_none()) else {
+        return Ok(());
+    };
+    sqlx::query(
+        "INSERT INTO replay_errors (event_id, project_id, replay_id, issue_id, is_error) \
+         VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
+    )
+    .bind(row_id)
+    .bind(e.r.project_id)
+    .bind(replay_id)
+    .bind(issue_id)
+    .bind(e.occurrence.is_none())
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 

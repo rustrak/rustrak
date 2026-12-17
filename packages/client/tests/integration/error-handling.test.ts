@@ -644,6 +644,8 @@ describe('Error Handling', () => {
                 forward_dsn: null,
                 forward_enabled: true,
                 scrub_ip_addresses: false,
+                replay_rage_click_issues: true,
+                replay_hydration_error_issues: true,
                 created_at: 'invalid-date',
                 updated_at: '2026-01-20T10:00:00.000Z',
               },

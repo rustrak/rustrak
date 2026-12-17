@@ -926,6 +926,7 @@
       "metrics": "Métricas",
       "settings": "Configuración",
       "crons": "Crons",
+      "replays": "Replays",
       "uptime": "Uptime",
       "feedback": "Feedback de usuarios",
       "groupTriage": "Triaje",
@@ -1979,7 +1980,8 @@
       "uptime": "Checks de uptime",
       "crons": "Check-ins de cron",
       "sourceMaps": "Source maps",
-      "debugFiles": "Source maps y archivos de depuración"
+      "debugFiles": "Source maps y archivos de depuración",
+      "replays": "Session replays"
     },
     "overview": {
       "title": "Espacio usado",
@@ -2083,7 +2085,8 @@
       "emptyIssues": "{count, plural, =1 {# issue vacía} other {# issues vacías}}",
       "sourceMaps": "{count, plural, =1 {# source map sin usar} other {# source maps sin usar}}",
       "pluginRows": "{count, plural, =1 {# fila de plugins} other {# filas de plugins}}",
-      "debugFiles": "{count, plural, =1 {# archivo de depuración sin usar} other {# archivos de depuración sin usar}}"
+      "debugFiles": "{count, plural, =1 {# archivo de depuración sin usar} other {# archivos de depuración sin usar}}",
+      "replays": "{count, plural, =1 {# session replay} other {# session replays}}"
     },
     "deleteAction": "Borrar datos ahora",
     "kindHint": {
@@ -2093,7 +2096,8 @@
       "metrics": "Contadores, gauges y distribuciones",
       "uptime": "Peticiones a las URL monitorizadas",
       "crons": "Ejecuciones que han reportado tus tareas programadas",
-      "debugFiles": "Desde su última subida o uso: uno que aún simboliza errores se conserva"
+      "debugFiles": "Desde su última subida o uso: uno que aún simboliza errores se conserva",
+      "replays": "Lo que los usuarios vieron e hicieron, grabado por el navegador"
     },
     "delete": {
       "title": "Borrar datos ahora",
@@ -2801,6 +2805,7 @@
         "logs": "Logs estructurados del SDK.",
         "metrics": "Contadores, gauges y distribuciones enviados por el SDK.",
         "crons": "Check-ins de tareas programadas.",
+        "replays": "Session replays: lo que los usuarios vieron e hicieron en el navegador.",
         "agents": "Trazas de agentes de IA: los spans gen_ai dentro del rendimiento."
       }
     },
@@ -3553,6 +3558,7 @@
       "alert-rules": "Reglas de alerta",
       "monitors": "Monitores cron",
       "uptime": "Monitores de uptime",
+      "replays": "Session replays",
       "project": "Ajustes del proyecto",
       "client-keys": "Claves del SDK (DSN)",
       "project-members": "Miembros del proyecto",

@@ -9,6 +9,8 @@ mod bootstrap_file_test;
 mod crash_test;
 #[cfg(feature = "postgres")]
 mod monitor_locks_test;
+#[cfg(feature = "postgres")]
+mod replay_purge_test;
 #[cfg(all(feature = "sqlite", unix))]
 mod sentry_cli_test;
 mod sentry_sdk_test;

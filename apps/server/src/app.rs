@@ -20,7 +20,8 @@ use crate::routes::metrics::MetricsEndpoint;
 use crate::scheduler::engine::Scheduler;
 use crate::scheduler::jobs::{
     AutoResolveJob, EscalatingForecastJob, ExpiredSnoozesJob, MetricMonitorJob, MonitorSweepJob,
-    PayloadDictionaryJob, PluginTasksJob, SessionPurgeJob, StorageCleanupJob, UptimeCheckJob,
+    PayloadDictionaryJob, PluginTasksJob, ReplayCompactionJob, ReplayFileSweepJob, SessionPurgeJob,
+    StorageCleanupJob, UptimeCheckJob,
 };
 use crate::services::oauth::{ClientMetadataSource, HttpClientMetadata};
 use crate::services::sourcemap::{DbSourceMapProvider, SourceMapProvider};
@@ -288,6 +289,8 @@ impl AppState {
             Arc::new(UptimeCheckJob::new(self.processors.clone().into_inner())),
             Arc::new(PluginTasksJob::new(self.plugins.clone().into_inner())),
             Arc::new(SessionPurgeJob),
+            Arc::new(ReplayCompactionJob::new(self.processors.replays.clone())),
+            Arc::new(ReplayFileSweepJob::new(self.processors.replays.clone())),
             Arc::new(PayloadDictionaryJob),
             Arc::new(AutoResolveJob),
             Arc::new(EscalatingForecastJob),

@@ -508,6 +508,7 @@ async fn test_retention_purges_standalone_spans_past_the_transactions_window() {
             metrics_days: None,
             uptime_days: None,
             crons_days: None,
+            replays_days: None,
             debug_files_days: None,
         }],
         ..Default::default()
@@ -898,6 +899,7 @@ async fn test_execute_cleanup_with_only_events_selected_spares_transactions_and_
             include_metrics: false,
             include_uptime: false,
             include_crons: false,
+            include_replays: false,
             include_debug_files: false,
         },
     )
@@ -949,6 +951,7 @@ async fn test_preview_cleanup_respects_filter_without_mutating() {
             include_metrics: false,
             include_uptime: false,
             include_crons: false,
+            include_replays: false,
             include_debug_files: false,
         },
     )
@@ -1005,6 +1008,7 @@ async fn test_execute_cleanup_with_only_logs_selected_spares_events_and_transact
             include_metrics: false,
             include_uptime: false,
             include_crons: false,
+            include_replays: false,
             include_debug_files: false,
         },
     )
@@ -1532,6 +1536,7 @@ async fn test_execute_cleanup_in_small_batches_removes_everything_and_keeps_coun
             plugin_rows: 0,
             uptime_checks: 0,
             cron_checkins: 0,
+            replays: 0,
             debug_files: 0,
             debug_files_bytes: 0,
         }
@@ -2011,6 +2016,7 @@ async fn test_cleanup_counts_and_deletes_old_cron_check_ins() {
 
     let without = CleanupFilter {
         include_crons: false,
+        include_replays: false,
         ..CleanupFilter::all()
     };
     let preview = StorageService::preview_cleanup(&db.pool, 30, None, without)
@@ -2177,6 +2183,16 @@ fn test_an_omitted_new_flag_follows_the_selection() {
         "older_than_days": 30, "include_events": false, "include_uptime": true
     }));
     assert!(explicit.include_uptime && !explicit.include_crons);
+
+    // Any kind left out is a choice, a newer one too.
+    for left_out in ["include_metrics", "include_uptime", "include_crons"] {
+        let without = filter(serde_json::json!({"older_than_days": 30, left_out: false}));
+        assert!(!without.include_replays, "{left_out}");
+    }
+    let without_replays = filter(serde_json::json!({
+        "older_than_days": 30, "include_replays": false
+    }));
+    assert!(without_replays.include_events && !without_replays.include_crons);
 }
 
 /// A cleanup saved before metrics existed still reads: its counts are not
