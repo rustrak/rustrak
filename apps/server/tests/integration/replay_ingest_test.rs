@@ -171,7 +171,7 @@ async fn a_recording_without_its_event_is_kept() {
     let s = setup().await;
     let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
     let replay_id = Uuid::new_v4();
-    let mut recording = b"{\"segment_id\":3}\n".to_vec();
+    let mut recording = b"{\"segment_id\":0}\n".to_vec();
     recording.extend(zlib(SNAPSHOT.as_bytes()));
     let mut body = format!(
         "{{\"event_id\":\"{}\"}}\n{{\"type\":\"replay_recording\",\"length\":{}}}\n",

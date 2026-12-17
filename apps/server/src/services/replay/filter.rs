@@ -53,7 +53,9 @@ pub(super) fn order_by(sort: ReplaySort, order: SortOrder) -> String {
 
 impl ReplayFilter {
     pub(super) fn push_where(&self, sql: &mut sqlx::QueryBuilder<Db>, project_id: i32) {
-        sql.push(" WHERE project_id = ").push_bind(project_id);
+        sql.push(" WHERE project_id = ")
+            .push_bind(project_id)
+            .push(format!(" AND {}", super::HAS_FIRST_SEGMENT));
         if let Some(issue_id) = self.issue_id {
             sql.push(" AND id IN (SELECT replay_id FROM replay_errors WHERE project_id = ")
                 .push_bind(project_id)

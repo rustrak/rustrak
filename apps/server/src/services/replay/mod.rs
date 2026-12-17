@@ -52,12 +52,19 @@ const COLUMNS: &str = "project_id, id, started_at, finished_at, segment_count, \
       WHERE c.project_id = replays.project_id AND c.replay_id = replays.id AND c.is_rage) \
       AS count_rage_clicks";
 
+/// Whether a replay can be shown, as Sentry decides it: with no first
+/// segment there is no page to play the others on. It may be on its way, or
+/// what came after the replay was deleted.
+const HAS_FIRST_SEGMENT: &str = "EXISTS (SELECT 1 FROM replay_segments s \
+     WHERE s.project_id = replays.project_id AND s.replay_id = replays.id AND s.segment_id = 0)";
+
 pub struct ReplayService;
 
 impl ReplayService {
     pub async fn get(pool: &DbPool, project_id: i32, id: Uuid) -> AppResult<Replay> {
         sqlx::query_as::<_, Replay>(sqlx::AssertSqlSafe(format!(
-            "SELECT {COLUMNS} FROM replays WHERE project_id = $1 AND id = $2"
+            "SELECT {COLUMNS} FROM replays \
+             WHERE project_id = $1 AND id = $2 AND {HAS_FIRST_SEGMENT}"
         )))
         .bind(project_id)
         .bind(id)

@@ -109,6 +109,37 @@ async fn a_deleted_replay_is_gone_with_its_recording() {
     );
 }
 
+/// Sentry's rule: a replay with no first segment has no page to play, so it
+/// is not shown. What a browser still recording sends after its replay was
+/// deleted does not bring it back.
+#[actix_web::test]
+async fn a_replay_shows_once_its_first_segment_arrives() {
+    let s = setup().await;
+    let token = create_test_token(&s.db.pool).await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let id = Uuid::new_v4();
+    let list = format!("/api/projects/{}/replays", s.project_id);
+    let shown = async || {
+        let page: Value =
+            test::read_body_json(test::call_service(&app, get(&list, &token)).await).await;
+        let one = test::call_service(&app, get(&format!("{list}/{id}"), &token)).await;
+        (page["total_count"].as_i64().unwrap(), one.status().as_u16())
+    };
+
+    test::call_service(&app, post_envelope(&s, segment(id, 0, SNAPSHOT))).await;
+    assert_eq!(shown().await, (1, 200));
+    let delete = test::TestRequest::delete()
+        .uri(&format!("{list}/{id}"))
+        .insert_header(("Authorization", format!("Bearer {token}")))
+        .to_request();
+    assert_eq!(test::call_service(&app, delete).await.status(), 204);
+    test::call_service(&app, post_envelope(&s, segment(id, 1, "[]"))).await;
+    assert_eq!(shown().await, (0, 404));
+
+    test::call_service(&app, post_envelope(&s, segment(id, 0, SNAPSHOT))).await;
+    assert_eq!(shown().await, (1, 200));
+}
+
 /// An SDK names the replay an error happened in in its envelope's trace
 /// header (the dynamic sampling context); Relay copies it into the event's
 /// `contexts.replay`. The replay then counts the error, and the issue lists
