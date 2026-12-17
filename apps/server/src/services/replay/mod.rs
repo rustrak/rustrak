@@ -53,8 +53,7 @@ const COLUMNS: &str = "project_id, id, started_at, finished_at, segment_count, \
       AS count_rage_clicks";
 
 /// Whether a replay can be shown, as Sentry decides it: with no first
-/// segment there is no page to play the others on. It may be on its way, or
-/// what came after the replay was deleted.
+/// segment, which may be on its way, there is no page to play the others on.
 const HAS_FIRST_SEGMENT: &str = "EXISTS (SELECT 1 FROM replay_segments s \
      WHERE s.project_id = replays.project_id AND s.replay_id = replays.id AND s.segment_id = 0)";
 
@@ -97,8 +96,8 @@ impl ReplayService {
         .await?)
     }
 
-    /// Deletes a replay: its row, then its file. A segment on its way in goes
-    /// before or after both.
+    /// Deletes a replay for good: its row, then its file. A segment on its
+    /// way in goes before both, or after and is not stored.
     pub async fn delete(
         pool: &DbPool,
         store: &ReplayStore,
@@ -106,15 +105,25 @@ impl ReplayService {
         id: Uuid,
     ) -> AppResult<()> {
         let _replay = store.turn(id).await;
+        let mut tx = pool.begin().await?;
         let deleted = sqlx::query("DELETE FROM replays WHERE project_id = $1 AND id = $2")
             .bind(project_id)
             .bind(id)
-            .execute(pool)
+            .execute(&mut *tx)
             .await?
             .rows_affected();
         if deleted == 0 {
             return Err(AppError::NotFound(format!("replay {id}")));
         }
+        sqlx::query(
+            "INSERT INTO deleted_replays (project_id, replay_id) VALUES ($1, $2) \
+             ON CONFLICT (project_id, replay_id) DO NOTHING",
+        )
+        .bind(project_id)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
         // Left to the sweep if this fails: the row is what the API shows.
         if let Err(e) = store.remove(project_id, id).await {
             log::warn!("Failed to remove the file of replay {id}: {e}");
@@ -342,6 +351,19 @@ impl ReplayService {
 
         let io = |e: std::io::Error| AppError::Internal(format!("storing replay {id}: {e}"));
         let _replay = store.turn(id).await;
+        // A browser goes on recording, and sending, after its replay was
+        // deleted.
+        let deleted: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM deleted_replays \
+             WHERE project_id = $1 AND replay_id = $2)",
+        )
+        .bind(project_id)
+        .bind(id)
+        .fetch_one(pool)
+        .await?;
+        if deleted {
+            return Ok(());
+        }
         store
             .append(project_id, id, segment.number, segment.rrweb, segment.video)
             .await
@@ -493,10 +515,10 @@ impl ReplayService {
         id: Uuid,
     ) -> AppResult<Vec<crate::models::ReplayTransaction>> {
         let (started, finished, last): (DateTime<Utc>, DateTime<Utc>, DateTime<Utc>) =
-            sqlx::query_as(
+            sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "SELECT started_at, finished_at, last_segment_at FROM replays \
-                 WHERE project_id = $1 AND id = $2",
-            )
+                 WHERE project_id = $1 AND id = $2 AND {HAS_FIRST_SEGMENT}"
+            )))
             .bind(project_id)
             .bind(id)
             .fetch_optional(pool)

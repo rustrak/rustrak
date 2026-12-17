@@ -37,6 +37,14 @@ CREATE TABLE replay_segments (
     FOREIGN KEY (project_id, replay_id) REFERENCES replays(project_id, id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
+-- The replays someone deleted: what their browser sends afterwards is not
+-- stored.
+CREATE TABLE deleted_replays (
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    replay_id TEXT NOT NULL,
+    PRIMARY KEY (project_id, replay_id)
+) WITHOUT ROWID;
+
 -- The clicks in a replay that nothing answered, as Sentry counts them: dead
 -- after 7 s without a change on a link or button, rage when clicked 5 times
 -- or more. Only those are kept, for the replay's counts and the elements

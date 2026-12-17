@@ -2,6 +2,7 @@
 
 use actix_web::http::header;
 use actix_web::{HttpRequest, HttpResponse, web};
+use futures_util::TryStreamExt;
 
 use crate::auth::ApiActor;
 use crate::db::DbPool;
@@ -290,13 +291,7 @@ pub async fn get_replay_recording(
         })?;
     // The segments are stored as the SDK's JSON: joined, never parsed, and
     // sent as they are decompressed.
-    let body = futures_util::stream::unfold(chunks, move |mut chunks| async move {
-        let chunk = chunks.recv().await?;
-        if let Err(e) = &chunk {
-            log::error!("reading replay {replay_id}: {e}");
-        }
-        Some((chunk, chunks))
-    });
+    let body = chunks.inspect_err(move |e| log::error!("reading replay {replay_id}: {e}"));
     Ok(HttpResponse::Ok()
         .content_type("application/json")
         .streaming(body))

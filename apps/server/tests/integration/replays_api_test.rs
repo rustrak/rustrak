@@ -110,10 +110,32 @@ async fn a_deleted_replay_is_gone_with_its_recording() {
 }
 
 /// Sentry's rule: a replay with no first segment has no page to play, so it
-/// is not shown. What a browser still recording sends after its replay was
-/// deleted does not bring it back.
+/// is not shown.
 #[actix_web::test]
 async fn a_replay_shows_once_its_first_segment_arrives() {
+    let s = setup().await;
+    let token = create_test_token(&s.db.pool).await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let id = Uuid::new_v4();
+    let list = format!("/api/projects/{}/replays", s.project_id);
+
+    for (number, total, status) in [(1, 0, 404), (0, 1, 200)] {
+        test::call_service(&app, post_envelope(&s, segment(id, number, SNAPSHOT))).await;
+        let page: Value =
+            test::read_body_json(test::call_service(&app, get(&list, &token)).await).await;
+        assert_eq!(page["total_count"], total);
+        for part in ["", "/recording", "/errors", "/tags", "/traces"] {
+            let part = format!("{list}/{id}{part}");
+            let answer = test::call_service(&app, get(&part, &token)).await;
+            assert_eq!(answer.status(), status, "{part}");
+        }
+    }
+}
+
+/// Sentry archives a deleted replay for good. A browser still recording goes
+/// on sending it, and may retry what it sent before: none of it is stored.
+#[actix_web::test]
+async fn a_deleted_replay_stays_deleted_whatever_arrives() {
     let s = setup().await;
     let token = create_test_token(&s.db.pool).await;
     let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
@@ -133,11 +155,13 @@ async fn a_replay_shows_once_its_first_segment_arrives() {
         .insert_header(("Authorization", format!("Bearer {token}")))
         .to_request();
     assert_eq!(test::call_service(&app, delete).await.status(), 204);
-    test::call_service(&app, post_envelope(&s, segment(id, 1, "[]"))).await;
-    assert_eq!(shown().await, (0, 404));
-
-    test::call_service(&app, post_envelope(&s, segment(id, 0, SNAPSHOT))).await;
-    assert_eq!(shown().await, (1, 200));
+    for number in [1, 0] {
+        let late = test::call_service(&app, post_envelope(&s, segment(id, number, SNAPSHOT))).await;
+        assert_eq!(late.status(), 200);
+        assert_eq!(shown().await, (0, 404));
+    }
+    let store = rustrak::services::replay::ReplayStore::new(&s.config.replay_storage_path);
+    assert!(store.segments(s.project_id, id).await.is_err(), "no file");
 }
 
 /// An SDK names the replay an error happened in in its envelope's trace

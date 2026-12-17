@@ -1,6 +1,7 @@
 //! The file a session replay's recording is kept in: segments appended as
 //! they arrive, then compacted into one frame once the replay is over.
 
+use futures_util::StreamExt;
 use rustrak::services::replay::ReplayStore;
 use uuid::Uuid;
 
@@ -110,9 +111,9 @@ async fn a_torn_append_is_ignored_and_overwritten() {
 }
 
 async fn played(store: &ReplayStore, replay: Uuid) -> String {
-    let mut chunks = store.recording(1, replay).await.unwrap();
+    let mut chunks = std::pin::pin!(store.recording(1, replay).await.unwrap());
     let mut json = Vec::new();
-    while let Some(chunk) = chunks.recv().await {
+    while let Some(chunk) = chunks.next().await {
         json.extend(chunk.unwrap());
     }
     String::from_utf8(json).unwrap()
@@ -145,4 +146,35 @@ async fn segments_that_arrive_out_of_order_play_in_order() {
     assert_eq!(played(&store, replay).await, whole);
     store.compact(1, replay).await.unwrap();
     assert_eq!(played(&store, replay).await, whole);
+}
+
+/// A browser that stops reading holds its connection, not one of the few
+/// threads the events arriving are written with.
+#[test]
+fn a_stalled_player_holds_no_thread() {
+    let one_thread = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    one_thread.block_on(async {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ReplayStore::new(dir.path());
+        let replay = Uuid::new_v4();
+        for id in 0..10 {
+            let json = format!("[{id}]").into_bytes();
+            store.append(1, replay, id, json, None).await.unwrap();
+        }
+
+        let mut stalled = std::pin::pin!(store.recording(1, replay).await.unwrap());
+        assert!(stalled.next().await.unwrap().is_ok());
+        let wait = std::time::Duration::from_secs(5);
+        tokio::time::timeout(wait, store.append(1, replay, 10, b"[10]".to_vec(), None))
+            .await
+            .expect("no thread left to write with")
+            .unwrap();
+
+        // It ends as it was when it began.
+        assert_eq!(stalled.count().await, 10);
+    });
 }
