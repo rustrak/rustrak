@@ -76,6 +76,7 @@ export const colorTokens = [
   'chart-4',
   'chart-5',
   'chart-6',
+  'chart-7',
   'chart-muted',
   'ring',
   'ring-subtle',

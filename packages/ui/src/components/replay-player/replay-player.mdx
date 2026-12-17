@@ -1,0 +1,111 @@
+import { Canvas, Controls, Meta, Unstyled } from '@storybook/addon-docs/blocks';
+import {
+  Cover,
+  DocPage,
+  Guarantee,
+  Guarantees,
+  P,
+  Place,
+  Rule,
+  Section,
+  UsedIn,
+} from '../../docs/blocks';
+import * as ReplayPlayerStories from './replay-player.stories';
+
+<Meta of={ReplayPlayerStories} />
+
+<Unstyled>
+<DocPage>
+
+<Cover
+  eyebrow="Components"
+  title="ReplayPlayer"
+  lede="A recorded session, played: what the user saw, over a timeline of what happened."
+  note="The reader comes for one moment, the one that broke. Everything on the timeline is a way to get to it."
+/>
+
+<Section
+  n="01"
+  title="The picture, the timeline, one row of controls"
+  intro="The address above says where the user was. The timeline is cut where they changed page, and everything else fits in one line."
+>
+
+<Canvas of={ReplayPlayerStories.Session} sourceState="none" />
+
+<Rule>
+  The player draws the controls, not the session. What plays goes in as
+  children, and whoever plays it owns the clock: the player is told the time
+  and asks for it to be moved.
+</Rule>
+
+</Section>
+
+<Section
+  n="02"
+  title="A mark is a place to go"
+  intro="Red is what broke, amber what nearly did, and the rest stays grey. Pointing at a mark names it; picking it goes to its moment."
+>
+
+<Canvas of={ReplayPlayerStories.PickAMark} sourceState="none" />
+
+<P>Marks closer than 12 px cannot be told apart, so they are drawn as one that opens a list. It takes the colour of the worst event it holds.</P>
+
+<Canvas of={ReplayPlayerStories.PickFromACluster} sourceState="none" />
+
+</Section>
+
+<Section
+  n="03"
+  title="A long session keeps its shape"
+  intro="Ninety minutes with an event every few seconds. The marks group by the room there is, so the timeline never turns into a solid line."
+>
+
+<Canvas of={ReplayPlayerStories.LongSession} sourceState="none" />
+
+</Section>
+
+<Section
+  n="04"
+  title="What a session lacks is not drawn"
+  intro="One screen needs no menu of pages, and a video has no quiet stretches to skip. Neither control is there, rather than there and disabled."
+>
+
+<Canvas of={ReplayPlayerStories.OneScreen} sourceState="none" />
+
+<P>At a narrow width the labels go first, and then the ten second jumps: the timeline does the same under a thumb.</P>
+
+<Canvas of={ReplayPlayerStories.Narrow} sourceState="none" />
+
+</Section>
+
+<Section n="05" title="Where it is used">
+
+<UsedIn>
+  <Place at="Replay">The whole page, with `shortcuts` on, beside the list of everything that happened.</Place>
+  <Place at="Issue detail">A clip that opens a few seconds before the error. The keys stay inside the player.</Place>
+  <Place at="User feedback">What the user did before writing the message.</Place>
+</UsedIn>
+
+</Section>
+
+<Section n="06" title="What it guarantees">
+
+<Guarantees>
+  <Guarantee story="PickAMark">A mark moves the playhead to its moment and reports which one it was, once.</Guarantee>
+  <Guarantee story="KeyboardMarks">The marks are one tab stop however many there are; the arrows walk them, Home and End jump, and Enter picks.</Guarantee>
+  <Guarantee story="Keyboard">Space plays and the arrows move ten seconds, never past either end.</Guarantee>
+  <Guarantee story="ShortcutsOnThePage">With `shortcuts` the keys work anywhere on the page, and a field being typed in keeps its own.</Guarantee>
+  <Guarantee story="FullScreen">Escape leaves full screen, also where the browser has none of its own and the player only fills the window.</Guarantee>
+  <Guarantee story="InTheReadersWords">Every word it says can be replaced, one by one.</Guarantee>
+</Guarantees>
+
+</Section>
+
+<Section n="07" title="Props">
+
+<Controls />
+
+</Section>
+
+</DocPage>
+</Unstyled>

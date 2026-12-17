@@ -183,6 +183,19 @@ export type {
 } from './components/waterfall/waterfall';
 export { Waterfall } from './components/waterfall/waterfall';
 
+/* --- Replay player -------------------------------------------------------- */
+
+export type { ReplayPlayerLabels } from './components/replay-player/labels';
+export type { ReplayPlayerProps } from './components/replay-player/replay-player';
+export { ReplayPlayer } from './components/replay-player/replay-player';
+export type {
+  ReplayMark,
+  ReplayMarkTone,
+  ReplayPage,
+  ReplaySpan,
+} from './components/replay-player/timeline';
+export { formatClock, urlPath } from './components/replay-player/timeline';
+
 /* --- Overlays ------------------------------------------------------------ */
 
 export type {
