@@ -1,0 +1,32 @@
+---
+version: v0.40.0
+title: Session Replay
+description: Watch what a user saw and did before an error, and alerts with several triggers that also tell you when an issue is resolved
+date: 2026-12-18
+tags: [replay, alerts, uptime, ingest, crons]
+---
+
+## Session Replay
+
+Rustrak now receives the replays the Sentry SDKs send. Add `replayIntegration()` to the browser SDK, or turn on replay in React Native, Android, iOS or Flutter, and play the sessions in the project's **Replays**.
+
+- The list filters by URL, user, tag, environment, release, browser, system, duration, errors, dead clicks and rage clicks, and sorts by activity
+- The player follows the session's clicks, pages, console, requests and errors, skips inactivity and can copy a link to a moment
+- An error sent during a recording shows its replay on the event, five seconds before it happened, and the issue lists the sessions that hit it
+- **Selectors** ranks the elements by dead and rage clicks
+- A rage click or a React hydration error opens an issue (`category:frontend`), which can be turned off per project
+- Recordings live on disk under `REPLAY_STORAGE_PATH`; set a retention period for them in **Storage**
+- Replays have their own **Session replays** permission: reading issues does not include it
+
+See [Session Replay](/usage/session-replay/). Thanks to [@ymajoros](https://github.com/ymajoros) for helping build how replays are received and stored.
+
+## Alerts
+
+- One alert rule can have several triggers. An event that matches more than one sends a single alert, and **At most** counts them together
+- A new **Resolved** trigger fires when an issue is resolved, by hand or by Rustrak
+- **New alert** on an uptime monitor opens a rule already set for its outages: down, down again and back up. See [Uptime](/usage/uptime/)
+
+## Improvements
+
+- Error timestamps are normalized as Relay does: a device clock off by 55 minutes or more is corrected, and an event more than 60 seconds ahead is moved to the time it arrived ([@WahidinAji](https://github.com/WahidinAji))
+- On PostgreSQL, cron check-ins and the missed-run sweep lock only their own monitor, so one stalled monitor no longer makes the others answer 503 ([@ysemennikov](https://github.com/ysemennikov))
