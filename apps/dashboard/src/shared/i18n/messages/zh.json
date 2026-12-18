@@ -192,6 +192,7 @@
     "close": "关闭",
     "hidePages": "隐藏页面",
     "cronsDescription": "定时任务及其运行情况。",
+    "replaysDescription": "用户在出错前看到和做的事。",
     "uptimeDescription": "服务器请求的 URL 及其是否响应。",
     "feedbackDescription": "用户在应用中提交的反馈。",
     "rolesDescription": "定义每个角色可以执行的操作",
@@ -1722,6 +1723,165 @@
     },
     "search": "搜索版本…",
     "environment": "环境"
+  },
+  "replays": {
+    "title": "回放",
+    "count": "{count, plural, other {# 个回放}}",
+    "errorCount": "{count, plural, =0 {无错误} other {# 个错误}}",
+    "emptyPage": "此页没有回放",
+    "empty": {
+      "title": "还没有回放",
+      "description": "在浏览器 SDK 中添加 <code>replayIntegration()</code>，并将 <code>replaysSessionSampleRate</code> 或 <code>replaysOnErrorSampleRate</code> 设置为大于 0，会话就会出现在这里。移动应用在 Android 或 iOS SDK 中启用 Session Replay 后即会发送。"
+    },
+    "columns": {
+      "replay": "回放",
+      "duration": "时长",
+      "errors": "错误",
+      "os": "操作系统",
+      "browser": "浏览器",
+      "deadClicks": "无效点击",
+      "rageClicks": "狂点",
+      "element": "元素",
+      "activity": "活跃度"
+    },
+    "meta": {
+      "listTitle": "回放 · {project}",
+      "detailTitle": "回放 {replay} · {project}"
+    },
+    "player": {
+      "play": "播放",
+      "pause": "暂停",
+      "position": "位置",
+      "speed": "速度",
+      "empty": "此回放还没有可播放的内容。",
+      "skipInactive": "跳过无操作",
+      "fullscreen": "全屏",
+      "back10": "后退 10 秒",
+      "forward10": "前进 10 秒",
+      "pages": "访问过的页面",
+      "exitFullscreen": "退出全屏",
+      "copyLink": "复制此刻的链接",
+      "linkCopied": "链接已复制"
+    },
+    "allReplays": "全部回放",
+    "countOfIssue": "{count, plural, other {此问题的 # 个回放}}",
+    "panels": {
+      "console": "控制台",
+      "network": "网络",
+      "errors": "错误",
+      "error": "错误",
+      "crumb": {
+        "click": "点击",
+        "input": "输入",
+        "deadClick": "无效点击",
+        "rageClick": "狂点",
+        "tap": "点按",
+        "swipe": "滑动",
+        "scroll": "滚动",
+        "foreground": "应用进入前台",
+        "background": "应用进入后台",
+        "connectivity": "网络连接",
+        "battery": "电量",
+        "orientation": "屏幕方向"
+      },
+      "empty": {
+        "console": "控制台没有输出。",
+        "network": "没有记录到请求。",
+        "errors": "此回放期间没有错误。"
+      },
+      "trace": "追踪",
+      "tags": "标签"
+    },
+    "anonymous": "匿名",
+    "search": "按 URL、用户或标签搜索...",
+    "environment": "环境",
+    "tabs": {
+      "replays": "回放",
+      "selectors": "选择器"
+    },
+    "selectors": {
+      "count": "{count} 个元素",
+      "empty": {
+        "title": "没有无效点击",
+        "description": "链接和按钮上 7 秒内没有响应的点击将按元素列在这里。"
+      }
+    },
+    "countOfSelector": "{selector} 上有无效点击的回放 {count} 个",
+    "has": {
+      "label": "包含",
+      "errors": "错误",
+      "deadClicks": "无效点击",
+      "rageClicks": "狂点"
+    },
+    "actions": {
+      "more": "更多操作",
+      "delete": "删除",
+      "deleteTitle": "删除此回放?",
+      "deleteDescription": "其录制内容会一并删除。捕获的错误会保留。",
+      "confirmDelete": "删除",
+      "cancel": "取消",
+      "deleted": "回放已删除",
+      "deleteFailed": "无法删除回放"
+    },
+    "memory": {
+      "used": "已用堆内存"
+    },
+    "network": {
+      "url": "URL",
+      "type": "类型",
+      "method": "方法",
+      "status": "状态码",
+      "unknown": "未知",
+      "requestSize": "请求体大小",
+      "responseSize": "响应体大小",
+      "duration": "耗时",
+      "requestHeaders": "请求头",
+      "responseHeaders": "响应头",
+      "query": "查询字符串参数",
+      "requestBody": "请求体",
+      "responseBody": "响应体",
+      "urlSkipped": "在 replayIntegration() 的 networkDetailAllowUrls 中添加此 URL 以记录其请求头和正文。",
+      "warning": {
+        "MAYBE_JSON_TRUNCATED": "正文过大，已被截断。",
+        "TEXT_TRUNCATED": "正文过大，已被截断。",
+        "BODY_PARSE_ERROR": "SDK 无法解析正文。",
+        "BODY_PARSE_TIMEOUT": "SDK 解析正文超时。",
+        "UNPARSEABLE_BODY_TYPE": "SDK 无法记录此类型的正文。"
+      }
+    },
+    "trace": {
+      "failed": "无法加载追踪"
+    },
+    "tags": {
+      "failed": "无法加载标签"
+    },
+    "release": "版本",
+    "durationSeconds": "时长（秒）",
+    "oldest": "最早优先",
+    "newest": "最新优先",
+    "rageClickCount": "{count} 次狂点",
+    "deadClickCount": "{count} 次无效点击",
+    "activity": {
+      "tab": "活动",
+      "all": "全部",
+      "actions": "操作",
+      "search": "搜索活动...",
+      "filter": "显示",
+      "empty": "没有记录到点击或输入。",
+      "noMatch": "没有与搜索匹配的内容。",
+      "events": "{count} 个事件",
+      "more": "还有 {count} 个",
+      "requests": "{count} 个请求",
+      "openIssue": "打开问题"
+    },
+    "details": {
+      "tab": "详情",
+      "session": "会话",
+      "user": "用户",
+      "started": "开始时间",
+      "id": "回放 ID",
+      "sdkOptions": "SDK 选项"
+    }
   },
   "transactions": {
     "measurements": {

@@ -192,6 +192,7 @@
     "close": "閉じる",
     "hidePages": "ページを非表示",
     "cronsDescription": "スケジュールされたジョブとその実行結果。",
+    "replaysDescription": "エラーの前にユーザーが見て操作した内容。",
     "uptimeDescription": "サーバーがリクエストする URL と応答の有無。",
     "feedbackDescription": "ユーザーがアプリから報告した内容。",
     "rolesDescription": "各ロールに許可する操作を定義",
@@ -1722,6 +1723,165 @@
     },
     "search": "バージョンを検索…",
     "environment": "環境"
+  },
+  "replays": {
+    "title": "リプレイ",
+    "count": "{count, plural, other {# 件のリプレイ}}",
+    "errorCount": "{count, plural, =0 {エラーなし} other {# 件のエラー}}",
+    "emptyPage": "このページにリプレイはありません",
+    "empty": {
+      "title": "リプレイはまだありません",
+      "description": "ブラウザ SDK に <code>replayIntegration()</code> を追加し、<code>replaysSessionSampleRate</code> または <code>replaysOnErrorSampleRate</code> を 0 より大きい値に設定すると、セッションがここに届きます。モバイルアプリは、Android または iOS の SDK で Session Replay を有効にすると送信されます。"
+    },
+    "columns": {
+      "replay": "リプレイ",
+      "duration": "長さ",
+      "errors": "エラー",
+      "os": "OS",
+      "browser": "ブラウザ",
+      "deadClicks": "デッドクリック",
+      "rageClicks": "レイジクリック",
+      "element": "要素",
+      "activity": "アクティビティ"
+    },
+    "meta": {
+      "listTitle": "リプレイ · {project}",
+      "detailTitle": "リプレイ {replay} · {project}"
+    },
+    "player": {
+      "play": "再生",
+      "pause": "一時停止",
+      "position": "再生位置",
+      "speed": "速度",
+      "empty": "このリプレイにはまだ再生できる内容がありません。",
+      "skipInactive": "無操作をスキップ",
+      "fullscreen": "全画面",
+      "back10": "10 秒戻る",
+      "forward10": "10 秒進む",
+      "pages": "訪れたページ",
+      "exitFullscreen": "全画面表示を終了",
+      "copyLink": "この時点へのリンクをコピー",
+      "linkCopied": "リンクをコピーしました"
+    },
+    "allReplays": "すべてのリプレイ",
+    "countOfIssue": "{count, plural, other {この issue のリプレイ # 件}}",
+    "panels": {
+      "console": "コンソール",
+      "network": "ネットワーク",
+      "errors": "エラー",
+      "error": "エラー",
+      "crumb": {
+        "click": "クリック",
+        "input": "入力",
+        "deadClick": "デッドクリック",
+        "rageClick": "レイジクリック",
+        "tap": "タップ",
+        "swipe": "スワイプ",
+        "scroll": "スクロール",
+        "foreground": "アプリがフォアグラウンド",
+        "background": "アプリがバックグラウンド",
+        "connectivity": "接続",
+        "battery": "バッテリー",
+        "orientation": "画面の向き"
+      },
+      "empty": {
+        "console": "コンソール出力はありません。",
+        "network": "リクエストは記録されていません。",
+        "errors": "このリプレイ中のエラーはありません。"
+      },
+      "trace": "トレース",
+      "tags": "タグ"
+    },
+    "anonymous": "匿名",
+    "search": "URL、ユーザー、タグで検索...",
+    "environment": "環境",
+    "tabs": {
+      "replays": "リプレイ",
+      "selectors": "セレクター"
+    },
+    "selectors": {
+      "count": "{count} 個の要素",
+      "empty": {
+        "title": "デッドクリックはありません",
+        "description": "7 秒間反応のなかったリンクやボタンのクリックが、要素ごとにここに表示されます。"
+      }
+    },
+    "countOfSelector": "{selector} でデッドクリックがあったリプレイ {count} 件",
+    "has": {
+      "label": "含む",
+      "errors": "エラー",
+      "deadClicks": "デッドクリック",
+      "rageClicks": "レイジクリック"
+    },
+    "actions": {
+      "more": "その他の操作",
+      "delete": "削除",
+      "deleteTitle": "このリプレイを削除しますか?",
+      "deleteDescription": "録画も一緒に削除されます。記録されたエラーは残ります。",
+      "confirmDelete": "削除",
+      "cancel": "キャンセル",
+      "deleted": "リプレイを削除しました",
+      "deleteFailed": "リプレイを削除できませんでした"
+    },
+    "memory": {
+      "used": "使用中のヒープメモリ"
+    },
+    "network": {
+      "url": "URL",
+      "type": "種類",
+      "method": "メソッド",
+      "status": "ステータスコード",
+      "unknown": "不明",
+      "requestSize": "リクエストボディのサイズ",
+      "responseSize": "レスポンスボディのサイズ",
+      "duration": "所要時間",
+      "requestHeaders": "リクエストヘッダー",
+      "responseHeaders": "レスポンスヘッダー",
+      "query": "クエリ文字列パラメータ",
+      "requestBody": "リクエストボディ",
+      "responseBody": "レスポンスボディ",
+      "urlSkipped": "ヘッダーとボディを記録するには、replayIntegration() の networkDetailAllowUrls にこの URL を追加してください。",
+      "warning": {
+        "MAYBE_JSON_TRUNCATED": "ボディが大きすぎるため切り詰められました。",
+        "TEXT_TRUNCATED": "ボディが大きすぎるため切り詰められました。",
+        "BODY_PARSE_ERROR": "SDK はボディを解析できませんでした。",
+        "BODY_PARSE_TIMEOUT": "SDK のボディ解析がタイムアウトしました。",
+        "UNPARSEABLE_BODY_TYPE": "SDK はこの種類のボディを記録できません。"
+      }
+    },
+    "trace": {
+      "failed": "トレースを読み込めませんでした"
+    },
+    "tags": {
+      "failed": "タグを読み込めませんでした"
+    },
+    "release": "リリース",
+    "durationSeconds": "長さ（秒）",
+    "oldest": "古い順",
+    "newest": "新しい順",
+    "rageClickCount": "レイジクリック {count} 件",
+    "deadClickCount": "デッドクリック {count} 件",
+    "activity": {
+      "tab": "アクティビティ",
+      "all": "すべて",
+      "actions": "操作",
+      "search": "アクティビティを検索...",
+      "filter": "表示",
+      "empty": "クリックや入力は記録されていません。",
+      "noMatch": "検索に一致するものはありません。",
+      "events": "{count} 件のイベント",
+      "more": "他 {count} 件",
+      "requests": "{count} 件のリクエスト",
+      "openIssue": "課題を開く"
+    },
+    "details": {
+      "tab": "詳細",
+      "session": "セッション",
+      "user": "ユーザー",
+      "started": "開始",
+      "id": "リプレイ ID",
+      "sdkOptions": "SDK オプション"
+    }
   },
   "transactions": {
     "measurements": {

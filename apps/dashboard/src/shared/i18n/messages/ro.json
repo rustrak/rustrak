@@ -192,6 +192,7 @@
     "close": "închide",
     "hidePages": "ascunde paginile",
     "cronsDescription": "Sarcinile programate și cum au decurs rulările lor.",
+    "replaysDescription": "Ce au văzut și au făcut utilizatorii înaintea unei erori.",
     "uptimeDescription": "URL-urile pe care serverul le interoghează și dacă răspund.",
     "feedbackDescription": "Ce au raportat utilizatorii din aplicație.",
     "rolesDescription": "Definește ce poate face fiecare rol",
@@ -1722,6 +1723,165 @@
     },
     "search": "Caută versiuni…",
     "environment": "Mediu"
+  },
+  "replays": {
+    "title": "Reluări",
+    "count": "{count, plural, =1 {# reluare} few {# reluări} other {# de reluări}}",
+    "errorCount": "{count, plural, =0 {nicio eroare} =1 {# eroare} few {# erori} other {# de erori}}",
+    "emptyPage": "Nicio reluare pe această pagină",
+    "empty": {
+      "title": "Încă nu există reluări",
+      "description": "Adaugă <code>replayIntegration()</code> în SDK-ul de browser, setează <code>replaysSessionSampleRate</code> sau <code>replaysOnErrorSampleRate</code> peste 0 și sesiunile vor ajunge aici. Aplicațiile mobile le trimit pe ale lor după activarea Session Replay în SDK-ul Android sau iOS."
+    },
+    "columns": {
+      "replay": "Reluare",
+      "duration": "Durată",
+      "errors": "Erori",
+      "os": "Sistem",
+      "browser": "Browser",
+      "deadClicks": "Clicuri moarte",
+      "rageClicks": "Clicuri nervoase",
+      "element": "Element",
+      "activity": "Activitate"
+    },
+    "meta": {
+      "listTitle": "Reluări · {project}",
+      "detailTitle": "Reluarea {replay} · {project}"
+    },
+    "player": {
+      "play": "Redă",
+      "pause": "Pauză",
+      "position": "Poziție",
+      "speed": "Viteză",
+      "empty": "Această reluare nu are încă nimic de redat.",
+      "skipInactive": "Sari peste inactivitate",
+      "fullscreen": "Ecran complet",
+      "back10": "Înapoi 10 secunde",
+      "forward10": "Înainte 10 secunde",
+      "pages": "Pagini vizitate",
+      "exitFullscreen": "Ieși din ecran complet",
+      "copyLink": "Copiază linkul către acest moment",
+      "linkCopied": "Link copiat"
+    },
+    "allReplays": "Toate reluările",
+    "countOfIssue": "{count, plural, =1 {# reluare a acestei probleme} few {# reluări ale acestei probleme} other {# de reluări ale acestei probleme}}",
+    "panels": {
+      "console": "Consolă",
+      "network": "Rețea",
+      "errors": "Erori",
+      "error": "Eroare",
+      "crumb": {
+        "click": "Clic",
+        "input": "Scriere",
+        "deadClick": "Clic mort",
+        "rageClick": "Clic nervos",
+        "tap": "Atingere",
+        "swipe": "Glisare",
+        "scroll": "Derulare",
+        "foreground": "Aplicație în prim-plan",
+        "background": "Aplicație în fundal",
+        "connectivity": "Conectivitate",
+        "battery": "Baterie",
+        "orientation": "Orientare"
+      },
+      "empty": {
+        "console": "Nimic în consolă.",
+        "network": "Nu s-au înregistrat cereri.",
+        "errors": "Nicio eroare în timpul acestei reluări."
+      },
+      "trace": "Trace",
+      "tags": "Taguri"
+    },
+    "anonymous": "Anonim",
+    "search": "Caută după URL, utilizator sau etichetă...",
+    "environment": "Mediu",
+    "tabs": {
+      "replays": "Replay-uri",
+      "selectors": "Selectori"
+    },
+    "selectors": {
+      "count": "{count, plural, one {# element} few {# elemente} other {# de elemente}}",
+      "empty": {
+        "title": "Niciun clic mort",
+        "description": "Clicurile pe linkuri și butoane care nu au primit răspuns timp de 7 secunde vor apărea aici, pe elemente."
+      }
+    },
+    "countOfSelector": "{count, plural, one {# replay} few {# replay-uri} other {# de replay-uri}} cu clicuri moarte pe {selector}",
+    "has": {
+      "label": "Are",
+      "errors": "Erori",
+      "deadClicks": "Clicuri moarte",
+      "rageClicks": "Clicuri nervoase"
+    },
+    "actions": {
+      "more": "Mai multe acțiuni",
+      "delete": "Șterge",
+      "deleteTitle": "Ștergi acest replay?",
+      "deleteDescription": "Înregistrarea sa este ștearsă odată cu el. Erorile surprinse rămân.",
+      "confirmDelete": "Șterge",
+      "cancel": "Anulează",
+      "deleted": "Replay șters",
+      "deleteFailed": "Replay-ul nu a putut fi șters"
+    },
+    "memory": {
+      "used": "Memorie heap folosită"
+    },
+    "network": {
+      "url": "URL",
+      "type": "Tip",
+      "method": "Metodă",
+      "status": "Cod de stare",
+      "unknown": "necunoscut",
+      "requestSize": "Dimensiunea corpului cererii",
+      "responseSize": "Dimensiunea corpului răspunsului",
+      "duration": "Durată",
+      "requestHeaders": "Antetele cererii",
+      "responseHeaders": "Antetele răspunsului",
+      "query": "Parametrii query string",
+      "requestBody": "Corpul cererii",
+      "responseBody": "Corpul răspunsului",
+      "urlSkipped": "Adaugă acest URL la networkDetailAllowUrls în replayIntegration() pentru a-i captura antetele și corpurile.",
+      "warning": {
+        "MAYBE_JSON_TRUNCATED": "Corpul era prea mare și a fost trunchiat.",
+        "TEXT_TRUNCATED": "Corpul era prea mare și a fost trunchiat.",
+        "BODY_PARSE_ERROR": "SDK-ul nu a putut citi corpul.",
+        "BODY_PARSE_TIMEOUT": "SDK-ul a depășit timpul la citirea corpului.",
+        "UNPARSEABLE_BODY_TYPE": "SDK-ul nu poate captura acest tip de corp."
+      }
+    },
+    "trace": {
+      "failed": "Trace-urile nu au putut fi încărcate"
+    },
+    "tags": {
+      "failed": "Tagurile nu au putut fi încărcate"
+    },
+    "release": "Versiune",
+    "durationSeconds": "Durată (secunde)",
+    "oldest": "Cele mai vechi întâi",
+    "newest": "Cele mai noi întâi",
+    "rageClickCount": "{count, plural, one {# clic nervos} few {# clicuri nervoase} other {# de clicuri nervoase}}",
+    "deadClickCount": "{count, plural, one {# clic mort} few {# clicuri moarte} other {# de clicuri moarte}}",
+    "activity": {
+      "tab": "Activitate",
+      "all": "Toate",
+      "actions": "Acțiuni",
+      "search": "Caută în activitate...",
+      "filter": "Afișează",
+      "empty": "Nu s-au înregistrat clicuri sau text introdus.",
+      "noMatch": "Nimic nu corespunde căutării.",
+      "events": "{count, plural, one {# eveniment} few {# evenimente} other {# de evenimente}}",
+      "more": "{count, plural, one {încă #} few {încă #} other {încă #}}",
+      "requests": "{count, plural, one {# cerere} few {# cereri} other {# de cereri}}",
+      "openIssue": "Deschide problema"
+    },
+    "details": {
+      "tab": "Detalii",
+      "session": "Sesiune",
+      "user": "Utilizator",
+      "started": "Început",
+      "id": "ID replay",
+      "sdkOptions": "Opțiuni SDK"
+    }
   },
   "transactions": {
     "measurements": {

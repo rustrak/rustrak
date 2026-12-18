@@ -279,6 +279,8 @@ test('a long log attribute opens in full, line breaks kept', async ({
   page,
   request,
 }) => {
+  // The card unfolds as it opens, and a row that moves under a click misses it.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const project = await createProject(request);
   const message =
     `connection to server at "db.internal" (10.0.0.12), port 5432 failed: ${'remaining connection slots are reserved '.repeat(3)}`.trim();
@@ -312,14 +314,18 @@ test('a long log attribute opens in full, line breaks kept', async ({
     ['message', message],
     ['stacktrace', stacktrace],
   ]) {
-    // Forced: the row's button lies over the key, which is the point.
-    await card.getByText(key, { exact: true }).click({ force: true });
+    // Aimed at the key, left of the button whose hit area covers it.
+    const opens = card.getByRole('button', { name: value, exact: true });
+    const at = await opens.boundingBox();
+    const name = await card.getByText(key, { exact: true }).boundingBox();
+    if (!at || !name) throw new Error(`no row for ${key}`);
+    await opens.click({ position: { x: name.x + 5 - at.x, y: 8 } });
     // innerText folds line breaks unless the opened value keeps them.
     await expect(card.getByRole('definition').locator('pre')).toHaveJSProperty(
       'innerText',
       value,
     );
-    await card.getByRole('button', { name: value, exact: true }).click();
+    await opens.click();
     await expect(card.locator('pre')).toHaveCount(0);
   }
   // One that fits is not a control.
