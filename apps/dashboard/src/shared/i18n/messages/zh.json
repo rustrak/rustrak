@@ -192,6 +192,7 @@
     "close": "关闭",
     "hidePages": "隐藏页面",
     "cronsDescription": "定时任务及其运行情况。",
+    "replaysDescription": "用户在出错前看到和做的事。",
     "uptimeDescription": "服务器请求的 URL 及其是否响应。",
     "feedbackDescription": "用户在应用中提交的反馈。",
     "rolesDescription": "定义每个角色可以执行的操作",
@@ -639,7 +640,12 @@
         "muted": "已归档",
         "all": "全部"
       },
-      "project": "项目"
+      "project": "项目",
+      "category": "类别",
+      "categories": {
+        "performance": "性能",
+        "frontend": "前端"
+      }
     },
     "detail": {
       "linkCopied": "已复制链接",
@@ -658,6 +664,7 @@
       "properties": "属性",
       "tags": "标签",
       "code": "代码",
+      "replays": "回放",
       "activity": "动态",
       "resolvedInNextRelease": "在下一个版本中",
       "resolvedInRelease": "在 {version} 中"
@@ -926,6 +933,7 @@
       "metrics": "指标",
       "settings": "设置",
       "crons": "Crons",
+      "replays": "回放",
       "uptime": "可用性",
       "feedback": "用户反馈",
       "groupTriage": "分诊",
@@ -1722,6 +1730,168 @@
     "search": "搜索版本…",
     "environment": "环境"
   },
+  "replays": {
+    "title": "回放",
+    "count": "{count, plural, other {# 个回放}}",
+    "errorCount": "{count, plural, =0 {无错误} other {# 个错误}}",
+    "emptyPage": "此页没有回放",
+    "empty": {
+      "title": "还没有回放",
+      "description": "在浏览器 SDK 中添加 <code>replayIntegration()</code>，并将 <code>replaysSessionSampleRate</code> 或 <code>replaysOnErrorSampleRate</code> 设置为大于 0，会话就会出现在这里。移动应用在 Android 或 iOS SDK 中启用 Session Replay 后即会发送。"
+    },
+    "columns": {
+      "replay": "回放",
+      "duration": "时长",
+      "errors": "错误",
+      "os": "操作系统",
+      "browser": "浏览器",
+      "deadClicks": "无效点击",
+      "rageClicks": "狂点",
+      "element": "元素",
+      "activity": "活跃度"
+    },
+    "meta": {
+      "listTitle": "回放 · {project}",
+      "detailTitle": "回放 {replay} · {project}"
+    },
+    "player": {
+      "play": "播放",
+      "pause": "暂停",
+      "position": "位置",
+      "speed": "速度",
+      "empty": "此回放还没有可播放的内容。",
+      "skipInactive": "跳过无操作",
+      "fullscreen": "全屏",
+      "back10": "后退 10 秒",
+      "forward10": "前进 10 秒",
+      "pages": "访问过的页面",
+      "exitFullscreen": "退出全屏",
+      "copyLink": "复制此刻的链接",
+      "linkCopied": "链接已复制"
+    },
+    "openReplay": "打开回放",
+    "clipFailed": "无法加载回放",
+    "allReplays": "全部回放",
+    "countOfIssue": "{count, plural, other {此问题的 # 个回放}}",
+    "seeAll": "{count, plural, =1 {查看回放} other {查看全部 # 个回放}}",
+    "panels": {
+      "console": "控制台",
+      "network": "网络",
+      "errors": "错误",
+      "error": "错误",
+      "crumb": {
+        "click": "点击",
+        "input": "输入",
+        "deadClick": "无效点击",
+        "rageClick": "狂点",
+        "tap": "点按",
+        "swipe": "滑动",
+        "scroll": "滚动",
+        "foreground": "应用进入前台",
+        "background": "应用进入后台",
+        "connectivity": "网络连接",
+        "battery": "电量",
+        "orientation": "屏幕方向"
+      },
+      "empty": {
+        "console": "控制台没有输出。",
+        "network": "没有记录到请求。",
+        "errors": "此回放期间没有错误。"
+      },
+      "trace": "追踪",
+      "tags": "标签"
+    },
+    "anonymous": "匿名",
+    "search": "按 URL、用户或标签搜索...",
+    "environment": "环境",
+    "tabs": {
+      "replays": "回放",
+      "selectors": "选择器"
+    },
+    "selectors": {
+      "count": "{count} 个元素",
+      "empty": {
+        "title": "没有无效点击",
+        "description": "链接和按钮上 7 秒内没有响应的点击将按元素列在这里。"
+      }
+    },
+    "countOfSelector": "{selector} 上有无效点击的回放 {count} 个",
+    "has": {
+      "label": "包含",
+      "errors": "错误",
+      "deadClicks": "无效点击",
+      "rageClicks": "狂点"
+    },
+    "actions": {
+      "more": "更多操作",
+      "delete": "删除",
+      "deleteTitle": "删除此回放?",
+      "deleteDescription": "其录制内容会一并删除。捕获的错误会保留。",
+      "confirmDelete": "删除",
+      "cancel": "取消",
+      "deleted": "回放已删除",
+      "deleteFailed": "无法删除回放"
+    },
+    "memory": {
+      "used": "已用堆内存"
+    },
+    "network": {
+      "url": "URL",
+      "type": "类型",
+      "method": "方法",
+      "status": "状态码",
+      "unknown": "未知",
+      "requestSize": "请求体大小",
+      "responseSize": "响应体大小",
+      "duration": "耗时",
+      "requestHeaders": "请求头",
+      "responseHeaders": "响应头",
+      "query": "查询字符串参数",
+      "requestBody": "请求体",
+      "responseBody": "响应体",
+      "urlSkipped": "在 replayIntegration() 的 networkDetailAllowUrls 中添加此 URL 以记录其请求头和正文。",
+      "warning": {
+        "MAYBE_JSON_TRUNCATED": "正文过大，已被截断。",
+        "TEXT_TRUNCATED": "正文过大，已被截断。",
+        "BODY_PARSE_ERROR": "SDK 无法解析正文。",
+        "BODY_PARSE_TIMEOUT": "SDK 解析正文超时。",
+        "UNPARSEABLE_BODY_TYPE": "SDK 无法记录此类型的正文。"
+      }
+    },
+    "trace": {
+      "failed": "无法加载追踪"
+    },
+    "tags": {
+      "failed": "无法加载标签"
+    },
+    "release": "版本",
+    "durationSeconds": "时长（秒）",
+    "oldest": "最早优先",
+    "newest": "最新优先",
+    "rageClickCount": "{count} 次狂点",
+    "deadClickCount": "{count} 次无效点击",
+    "activity": {
+      "tab": "活动",
+      "all": "全部",
+      "actions": "操作",
+      "search": "搜索活动...",
+      "filter": "显示",
+      "empty": "没有记录到点击或输入。",
+      "noMatch": "没有与搜索匹配的内容。",
+      "events": "{count} 个事件",
+      "more": "还有 {count} 个",
+      "requests": "{count} 个请求",
+      "openIssue": "打开问题"
+    },
+    "details": {
+      "tab": "详情",
+      "session": "会话",
+      "user": "用户",
+      "started": "开始时间",
+      "id": "回放 ID",
+      "sdkOptions": "SDK 选项"
+    }
+  },
   "transactions": {
     "measurements": {
       "lcp": "LCP",
@@ -1979,7 +2149,8 @@
       "uptime": "可用性检查",
       "crons": "Cron 签到",
       "sourceMaps": "Source map",
-      "debugFiles": "Source map 和调试文件"
+      "debugFiles": "Source map 和调试文件",
+      "replays": "会话回放"
     },
     "overview": {
       "title": "已用空间",
@@ -2083,7 +2254,8 @@
       "emptyIssues": "{count} 个空 issue",
       "sourceMaps": "{count} 个未使用的 source map",
       "pluginRows": "{count} 行插件数据",
-      "debugFiles": "{count, plural, other {# 个未使用的调试文件}}"
+      "debugFiles": "{count, plural, other {# 个未使用的调试文件}}",
+      "replays": "{count} 个会话回放"
     },
     "deleteAction": "立即删除数据",
     "kindHint": {
@@ -2093,7 +2265,8 @@
       "metrics": "计数器、仪表和分布",
       "uptime": "对受监控 URL 的请求",
       "crons": "定时任务上报的运行记录",
-      "debugFiles": "从最后一次上传或使用起计算：仍在符号化错误的文件会被保留"
+      "debugFiles": "从最后一次上传或使用起计算：仍在符号化错误的文件会被保留",
+      "replays": "浏览器录下的用户所见与操作"
     },
     "delete": {
       "title": "立即删除数据",
@@ -2471,7 +2644,14 @@
       "sectionAttachments": "附件",
       "attachmentDownload": "下载",
       "attachmentsFailed": "无法加载附件",
-      "userFeedbackFailed": "无法加载用户反馈"
+      "userFeedbackFailed": "无法加载用户反馈",
+      "sectionReplay": "会话回放",
+      "sectionEvidence": "证据",
+      "evidence": {
+        "clicked_element": "被点击的元素",
+        "selector": "选择器路径",
+        "component_name": "React 组件"
+      }
     },
     "feedback": {
       "title": "用户反馈",
@@ -2497,7 +2677,8 @@
       "page": "页面",
       "received": "收到时间",
       "openIssue": "作为问题打开",
-      "back": "返回列表"
+      "back": "返回列表",
+      "replay": "会话回放"
     },
     "spanCount": "{count} 个跨度",
     "metricDetail": {
@@ -2801,6 +2982,7 @@
         "logs": "来自 SDK 的结构化日志。",
         "metrics": "来自 SDK 的计数器、仪表和分布。",
         "crons": "定时任务的签到。",
+        "replays": "会话回放：用户在浏览器中看到和做的事。",
         "agents": "AI 代理追踪：性能数据中的 gen_ai span。"
       }
     },
@@ -2975,6 +3157,15 @@
         "none": "暂无它所用类型的集成",
         "failed": "无法更改该集成"
       }
+    },
+    "replayIssues": {
+      "title": "回放问题",
+      "note": "在会话回放中发现并单独创建问题的情况。",
+      "rageClicks": "狂点",
+      "rageClicksNote": "有人在同一个链接或按钮上点击了五次或更多次，但没有任何反应。",
+      "hydrationErrors": "水合错误",
+      "hydrationErrorsNote": "React 发现服务器渲染的 HTML 与页面不一致。",
+      "saveFailed": "无法保存回放问题设置"
     }
   },
   "github": {
@@ -3446,7 +3637,8 @@
       "start": "开始",
       "status": "状态",
       "spanId": "Span ID",
-      "missingInstrumentation": "缺少插桩"
+      "missingInstrumentation": "缺少插桩",
+      "replay": "会话回放"
     },
     "overview": {
       "title": "概览",
@@ -3553,6 +3745,7 @@
       "alert-rules": "告警规则",
       "monitors": "Cron 监控",
       "uptime": "可用性监控",
+      "replays": "会话回放",
       "project": "项目设置",
       "client-keys": "SDK 密钥（DSN）",
       "project-members": "项目成员",
@@ -3635,6 +3828,7 @@
       "logs": "项目日志流。",
       "metrics": "应用指标：计数器、仪表和分布。",
       "sessions": "版本健康度：无崩溃会话和用户。",
+      "replays": "会话回放：用户在浏览器中看到和做过的事。",
       "releases": "版本及其提交和部署。",
       "source-maps": "用于显示可读堆栈的 Source Map 和调试文件。",
       "alert-rules": "满足条件时通过 Slack、Webhook 或邮件发送通知的规则。",

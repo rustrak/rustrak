@@ -509,7 +509,7 @@ async fn retention_keeps_everything_forever_by_default() {
     assert_eq!(
         body["settings"],
         json!({
-            "defaults": {"events_days": null, "transactions_days": null, "logs_days": null, "metrics_days": null, "uptime_days": null, "crons_days": null, "debug_files_days": null},
+            "defaults": {"events_days": null, "transactions_days": null, "logs_days": null, "metrics_days": null, "uptime_days": null, "crons_days": null, "replays_days": null, "debug_files_days": null},
             "overrides": [],
             "frequency": "daily",
             "hour": 3,
@@ -548,7 +548,12 @@ async fn retention_settings_are_saved() {
     let body: Value = test::call_and_read_body_json(&app, req).await;
     // A client from before uptime monitors leaves `uptime_days` out: forever.
     let mut saved = settings.clone();
-    for kind in ["uptime_days", "crons_days", "debug_files_days"] {
+    for kind in [
+        "uptime_days",
+        "crons_days",
+        "replays_days",
+        "debug_files_days",
+    ] {
         saved["defaults"][kind] = Value::Null;
         saved["overrides"][0][kind] = Value::Null;
     }
@@ -1671,16 +1676,23 @@ async fn a_compaction_that_cannot_lock_a_table_fails_and_changes_nothing() {
         "trace_metrics",
         "uptime_checks",
         "monitor_checkins",
+        "replays",
+        "replay_segments",
+        "replay_errors",
+        "replay_clicks",
+        "replay_traces",
+        "replay_tags",
+        "replay_urls",
     ];
     let mut before = Vec::new();
     for table in tables {
         before.push(total_size(pool, table).await);
     }
     let mut reader = pool.begin().await.unwrap();
-    sqlx::query(
-        "LOCK TABLE logs, events, transactions, spans, trace_metrics, uptime_checks, \
-         monitor_checkins IN ACCESS SHARE MODE",
-    )
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "LOCK TABLE {} IN ACCESS SHARE MODE",
+        tables.join(", ")
+    )))
     .execute(&mut *reader)
     .await
     .unwrap();

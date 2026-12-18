@@ -5,7 +5,7 @@ use crate::config::SmtpSettings;
 use crate::config::{Config, RateLimitConfig};
 use crate::db::DbPool;
 use crate::db::payload::{Column, Encoder};
-use crate::digest::performance;
+use crate::digest::occurrence::{Kind, Occurrence};
 use crate::error::{AppError, AppResult};
 use crate::ingest::EventMetadata;
 use crate::ingest::storage::{
@@ -64,10 +64,12 @@ pub(crate) struct PreparedEvent {
     /// The raw `platform`, for the project's platform inference.
     pub event_platform: Option<String>,
     pub feedback: Option<Feedback>,
-    /// An N+1 occurrence ([`crate::digest::performance`]): its issue is a
-    /// performance issue.
-    pub performance: bool,
+    /// The kind of issue the server raised it for
+    /// ([`crate::digest::occurrence`]).
+    pub occurrence: Option<&'static Kind>,
     pub attachments: Vec<NewAttachment>,
+    /// The session replay that was recording, as [`replay_of`] reads it.
+    pub replay_id: Option<Uuid>,
     /// Bytes of `data` plus attachments.
     pub data_bytes: usize,
 }
@@ -497,8 +499,9 @@ impl ErrorProcessor {
             facts_environment: None,
             event_platform: None,
             feedback: None,
-            performance: like.performance,
+            occurrence: like.occurrence,
             attachments: Vec::new(),
+            replay_id: None,
             data_bytes: 0,
         };
         let mut committer = self.committer.lock().await;
@@ -1010,8 +1013,8 @@ impl ErrorProcessor {
                 AppError::Validation("feedback dropped: turned off for this project".to_string()),
             );
         }
-        // An N+1 found in a transaction, spooled by the performance stage.
-        let occurrence = performance::Occurrence::from_event(&event_data);
+        // An issue the server found in a transaction or a replay.
+        let occurrence = Occurrence::from_event(&event_data);
         let max_in_past = check!(self.events_retention(pool, project_id).await);
         normalize_timestamps(
             &mut event_data,
@@ -1081,7 +1084,7 @@ impl ErrorProcessor {
         // that decides a race. An event already stored is a replay, not a
         // new event: it goes on to the transaction, which finds it. An N+1
         // occurrence is not counted: its transaction was not either.
-        if occurrence.is_none()
+        if occurrence.as_ref().is_none_or(|o| o.kind.counted)
             && RateLimitService::check_quota(
                 &installation_quota,
                 &project,
@@ -1098,8 +1101,8 @@ impl ErrorProcessor {
         }
 
         // Calculate grouping key and hash. Every feedback is its own issue:
-        // Sentry gives each one a random fingerprint. An N+1 groups by its
-        // fingerprint.
+        // Sentry gives each one a random fingerprint. An issue the
+        // server raised groups by its fingerprint.
         let grouping_key = match (&feedback, &occurrence) {
             (Some(_), _) => format!("feedback:{}", event_id.simple()),
             (None, Some(occurrence)) => occurrence.grouping_key.clone(),
@@ -1128,10 +1131,10 @@ impl ErrorProcessor {
             denormalized.culprit = "user".to_string();
         }
         if let Some(occurrence) = &occurrence {
-            // Sentry's occurrence: title "N+1 Query", the query as its
-            // subtitle; the culprit stays the transaction.
-            denormalized.calculated_type = performance::TITLE.to_string();
-            denormalized.calculated_value = occurrence.query.clone();
+            // Sentry's occurrence: its title and subtitle; the culprit stays
+            // the transaction or the page.
+            denormalized.calculated_type = occurrence.kind.title.to_string();
+            denormalized.calculated_value = occurrence.subtitle.clone();
         }
         let facts = event_facts(&event_data);
         let level = event_data.get("level").and_then(relay_level);
@@ -1174,8 +1177,9 @@ impl ErrorProcessor {
             denormalized,
             row,
             feedback,
-            performance: occurrence.is_some(),
+            occurrence: occurrence.map(|o| o.kind),
             attachments,
+            replay_id: replay_of(&event_data),
             data_bytes,
             r,
         }))
@@ -2089,6 +2093,25 @@ fn after_commit(result: AppResult<()>, event_id: &str) -> AppResult<()> {
         }
         other => other,
     }
+}
+
+/// The session replay an event was sent from: its `contexts.replay`, or the
+/// `replayId` tag, as Sentry stores it (snuba's `errors.rs`). The tag is all
+/// there is when the error itself started the replay
+/// (`replaysOnErrorSampleRate`).
+fn replay_of(event: &serde_json::Value) -> Option<Uuid> {
+    let id = |v: &serde_json::Value| Uuid::parse_str(v.as_str()?).ok();
+    let tag = || match event.get("tags")? {
+        serde_json::Value::Array(pairs) => pairs
+            .iter()
+            .find(|pair| pair.get(0).and_then(|k| k.as_str()) == Some("replayId"))?
+            .get(1),
+        tags => tags.get("replayId"),
+    };
+    event
+        .pointer("/contexts/replay/replay_id")
+        .and_then(id)
+        .or_else(|| tag().and_then(id))
 }
 
 /// How long the live committer waits before retrying a batch the database

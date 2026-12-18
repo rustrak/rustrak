@@ -27,6 +27,7 @@ import { useAssignable } from '@/features/issue/ui/hooks/use-assignable';
 import { pluginQueries } from '@/features/plugin/api/queries';
 import { PluginWidgets } from '@/features/plugin/ui/components/plugin-widgets';
 import { projectQueries } from '@/features/project/api/queries';
+import { issueReplays } from '@/features/replay/api/queries';
 import { userQueries } from '@/features/user/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
 import { useTranslations } from '@/shared/i18n/use-translations';
@@ -85,6 +86,14 @@ export const Route = createFileRoute(
       queryClient,
       (p) => p.can('project-members', 'read', projectId),
       () => void queryClient.query(reads.members).catch(noop),
+    );
+    startIfAllowed(
+      queryClient,
+      (p) => p.can('replays', 'read', projectId),
+      () =>
+        void queryClient
+          .query(issueReplays(projectId, params.issueId))
+          .catch(noop),
     );
   },
   pendingComponent: EventLoading,

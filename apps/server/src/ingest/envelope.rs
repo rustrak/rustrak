@@ -17,6 +17,17 @@ pub struct EnvelopeHeaders {
 
     /// SDK info
     pub sdk: Option<SdkInfo>,
+
+    /// The dynamic sampling context: the trace the envelope belongs to.
+    pub trace: Option<TraceHeader>,
+}
+
+/// The envelope's `trace` header, of which only the session replay matters
+/// here.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TraceHeader {
+    /// The session replay that was recording when the event happened.
+    pub replay_id: Option<String>,
 }
 
 /// SDK information from envelope headers
@@ -102,6 +113,13 @@ pub enum EnvelopeItemKind {
     /// into a feedback the way Sentry's `shim_to_feedback` does.
     UserReport(Bytes),
     Attachment(Attachment),
+    /// A session replay segment's event (Sentry "replay_event").
+    ReplayEvent(Bytes),
+    /// A session replay segment's rrweb recording (Sentry "replay_recording").
+    ReplayRecording(Bytes),
+    /// A mobile replay segment, all in one (Sentry "replay_video"): a
+    /// msgpack map of its event, its recording and the screen's video.
+    ReplayVideo(Bytes),
     Other(String, Bytes),
 }
 
@@ -136,6 +154,9 @@ impl From<(ItemHeaders, Bytes)> for EnvelopeItemKind {
             "check_in" => Self::CheckIn(payload),
             "feedback" => Self::Feedback(payload),
             "user_report" => Self::UserReport(payload),
+            "replay_event" => Self::ReplayEvent(payload),
+            "replay_recording" => Self::ReplayRecording(payload),
+            "replay_video" => Self::ReplayVideo(payload),
             "attachment" => Self::Attachment(Attachment {
                 filename: headers.filename,
                 content_type: headers.content_type,

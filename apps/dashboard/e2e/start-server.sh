@@ -21,6 +21,7 @@ export DATABASE_URL="sqlite://$data/rustrak.db"
 # server's pending events into this database, and they would be lost there.
 export INGEST_DIR="$data/ingest"
 export SOURCEMAP_STORAGE_PATH="$data/sourcemaps"
+export REPLAY_STORAGE_PATH="$data/replays"
 export RUSTRAK_DASHBOARD_DIR="$here/../dist"
 export SESSION_SECRET_KEY="e2e0000000000000000000000000000000000000000000000000000000000000"
 export CREATE_SUPERUSER="admin@e2e.test:e2e-password"

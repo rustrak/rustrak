@@ -18,7 +18,8 @@ export type Kind =
   | 'logs'
   | 'metrics'
   | 'uptime'
-  | 'crons';
+  | 'crons'
+  | 'replays';
 
 export const KINDS: readonly Kind[] = [
   'events',
@@ -27,6 +28,7 @@ export const KINDS: readonly Kind[] = [
   'metrics',
   'uptime',
   'crons',
+  'replays',
 ];
 
 /** The settings field that holds each kind's window. */
@@ -37,6 +39,7 @@ export const WINDOW_FIELD = {
   metrics: 'metrics_days',
   uptime: 'uptime_days',
   crons: 'crons_days',
+  replays: 'replays_days',
 } as const satisfies Record<Kind, keyof RetentionWindows>;
 
 const BYTES_FIELD = {
@@ -46,6 +49,7 @@ const BYTES_FIELD = {
   metrics: 'metrics_bytes',
   uptime: 'uptime_bytes',
   crons: 'crons_bytes',
+  replays: 'replays_bytes',
 } as const satisfies Record<Kind, keyof ProjectStorage>;
 
 const COUNT_FIELD = {
@@ -55,6 +59,7 @@ const COUNT_FIELD = {
   metrics: 'metrics_count',
   uptime: 'uptime_checks_count',
   crons: 'cron_checkins_count',
+  replays: 'replays_count',
 } as const satisfies Record<Kind, keyof ProjectStorage>;
 
 /** The cleanup count of each kind's rows. */
@@ -65,6 +70,7 @@ export const REMOVED_FIELD = {
   metrics: 'metrics',
   uptime: 'uptime_checks',
   crons: 'cron_checkins',
+  replays: 'replays',
 } as const satisfies Record<Kind, keyof CleanupCounts>;
 
 /**
@@ -170,6 +176,7 @@ const zero = (): KindBytes => ({
   metrics: 0,
   uptime: 0,
   crons: 0,
+  replays: 0,
 });
 
 /**
@@ -215,6 +222,7 @@ export function summarize(data: StorageData): Summary {
     metrics: { bytes: 0, rows: 0 },
     uptime: { bytes: 0, rows: 0 },
     crons: { bytes: 0, rows: 0 },
+    replays: { bytes: 0, rows: 0 },
   };
   const projects: ProjectShare[] = data.projects.map((p) => {
     addToBuckets(p, data, buckets);
@@ -323,6 +331,7 @@ export function removedParts(removed: CleanupCounts, t: Translate): string[] {
     [removed.metrics, 'unit.metrics'],
     [removed.uptime_checks, 'unit.uptimeChecks'],
     [removed.cron_checkins, 'unit.cronCheckIns'],
+    [removed.replays, 'unit.replays'],
     [removed.issues_removed, 'unit.emptyIssues'],
     [removed.debug_files, 'unit.debugFiles'],
     [removed.source_maps, 'unit.sourceMaps'],

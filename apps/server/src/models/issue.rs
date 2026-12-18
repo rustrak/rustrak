@@ -160,6 +160,9 @@ pub struct FeedbackResponse {
     /// The SDK id of the error event it is about.
     #[cfg_attr(feature = "openapi", schema(required, value_type = Option<String>))]
     pub associated_event_id: Option<String>,
+    /// The session replay it was sent from.
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub replay_id: Option<String>,
     pub created_at: DateTime<Utc>,
     /// Files sent with it, such as a screenshot.
     pub attachments: Vec<crate::models::AttachmentInfo>,
@@ -179,6 +182,7 @@ impl FeedbackResponse {
                 .to_string()
         };
         let associated = text("associated_event_id");
+        let replay = text("replay_id");
         Self {
             id: issue.id,
             project_id: issue.project_id,
@@ -188,6 +192,7 @@ impl FeedbackResponse {
             contact_email: text("contact_email"),
             url: text("url"),
             associated_event_id: (!associated.is_empty()).then_some(associated),
+            replay_id: (!replay.is_empty()).then_some(replay),
             created_at: issue.first_seen,
             attachments,
         }

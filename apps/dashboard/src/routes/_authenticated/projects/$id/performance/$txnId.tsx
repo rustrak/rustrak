@@ -13,6 +13,8 @@ import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useFormatter, useLocale } from 'use-intl';
+import { replayIdOf } from '@/features/replay/lib/event-replay';
+import { ReplayClip } from '@/features/replay/ui/components/replay-clip';
 import { transactionQueries } from '@/features/transaction/api/queries';
 import {
   type MeasurementRow,
@@ -73,6 +75,7 @@ function TransactionPage() {
 
   const rows = waterfallSpans(payload, name);
   const measurements = readMeasurements(payload.measurements);
+  const replayId = replayIdOf(txn.data as Record<string, unknown>);
 
   return (
     <div className="flex h-full flex-col max-lg:overflow-y-auto">
@@ -89,6 +92,19 @@ function TransactionPage() {
         <DetailMain>
           {measurements.length > 0 ? <Vitals rows={measurements} /> : null}
           <Trace rows={rows} name={name} />
+          {replayId ? (
+            <ReplayClip
+              projectId={projectId}
+              replayId={replayId}
+              errorAt={Date.parse(txn.start_timestamp ?? txn.timestamp)}
+              frame={(clip) => (
+                <section className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border-subtle bg-surface px-5 pt-4 pb-5">
+                  <h2 className="text-card-title text-fg">{t('replay')}</h2>
+                  {clip}
+                </section>
+              )}
+            />
+          ) : null}
         </DetailMain>
         <DetailRail>
           <FactsBlock title={t('request')} data={payload.request} />

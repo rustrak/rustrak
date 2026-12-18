@@ -82,6 +82,24 @@ pub(crate) const MAX_IN_FUTURE: chrono::Duration = chrono::Duration::seconds(60)
 /// Relay's `MINIMUM_CLOCK_DRIFT`: a device clock off by less is trusted.
 pub(crate) const MIN_CLOCK_DRIFT: chrono::Duration = chrono::Duration::minutes(55);
 
+/// How far off the device's clock is, to be added to its timestamps (Relay's
+/// `eap::time::normalize`): what `sent_at` says, or an item's own `timestamp`
+/// when that is ahead; nothing under [`MIN_CLOCK_DRIFT`].
+pub(crate) fn clock_drift(
+    timestamp: DateTime<Utc>,
+    sent_at: Option<DateTime<Utc>>,
+    received: DateTime<Utc>,
+) -> chrono::Duration {
+    let sent = if timestamp > received + MAX_IN_FUTURE {
+        Some(timestamp)
+    } else {
+        sent_at
+    };
+    sent.map(|sent| received - sent)
+        .filter(|drift| drift.abs() >= MIN_CLOCK_DRIFT)
+        .unwrap_or_default()
+}
+
 /// A payload timestamp, as epoch seconds or RFC 3339.
 pub(crate) fn extract_timestamp(data: &serde_json::Value, key: &str) -> Option<DateTime<Utc>> {
     timestamp_from_value(data.get(key)?)

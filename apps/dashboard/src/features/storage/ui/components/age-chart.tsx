@@ -26,6 +26,7 @@ const COLOR: Record<Kind, string> = {
   metrics: 'var(--chart-6)',
   uptime: 'var(--chart-5)',
   crons: 'var(--chart-4)',
+  replays: 'var(--chart-7)',
 };
 
 const HEIGHT = 260;

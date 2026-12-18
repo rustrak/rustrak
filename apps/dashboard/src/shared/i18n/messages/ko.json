@@ -192,6 +192,7 @@
     "close": "닫기",
     "hidePages": "페이지 숨기기",
     "cronsDescription": "예약 작업과 실행 결과.",
+    "replaysDescription": "오류 전에 사용자가 보고 한 일.",
     "uptimeDescription": "서버가 요청하는 URL과 응답 여부.",
     "feedbackDescription": "사용자가 앱에서 보낸 피드백.",
     "rolesDescription": "역할별 권한 정의",
@@ -639,7 +640,12 @@
         "muted": "보관됨",
         "all": "전체"
       },
-      "project": "프로젝트"
+      "project": "프로젝트",
+      "category": "카테고리",
+      "categories": {
+        "performance": "성능",
+        "frontend": "프런트엔드"
+      }
     },
     "detail": {
       "linkCopied": "링크를 복사했습니다",
@@ -658,6 +664,7 @@
       "properties": "속성",
       "tags": "태그",
       "code": "코드",
+      "replays": "리플레이",
       "activity": "활동",
       "resolvedInNextRelease": "다음 릴리스에서",
       "resolvedInRelease": "{version}에서"
@@ -926,6 +933,7 @@
       "metrics": "메트릭",
       "settings": "설정",
       "crons": "크론",
+      "replays": "리플레이",
       "uptime": "업타임",
       "feedback": "사용자 피드백",
       "groupTriage": "분류",
@@ -1722,6 +1730,168 @@
     "search": "버전 검색…",
     "environment": "환경"
   },
+  "replays": {
+    "title": "리플레이",
+    "count": "{count, plural, other {리플레이 #개}}",
+    "errorCount": "{count, plural, =0 {오류 없음} other {오류 #개}}",
+    "emptyPage": "이 페이지에 리플레이가 없습니다",
+    "empty": {
+      "title": "아직 리플레이가 없습니다",
+      "description": "브라우저 SDK에 <code>replayIntegration()</code>을(를) 추가하고 <code>replaysSessionSampleRate</code> 또는 <code>replaysOnErrorSampleRate</code>를 0보다 크게 설정하면 세션이 여기에 도착합니다. 모바일 앱은 Android 또는 iOS SDK에서 Session Replay를 켜면 전송됩니다."
+    },
+    "columns": {
+      "replay": "리플레이",
+      "duration": "길이",
+      "errors": "오류",
+      "os": "OS",
+      "browser": "브라우저",
+      "deadClicks": "데드 클릭",
+      "rageClicks": "레이지 클릭",
+      "element": "요소",
+      "activity": "활동"
+    },
+    "meta": {
+      "listTitle": "리플레이 · {project}",
+      "detailTitle": "리플레이 {replay} · {project}"
+    },
+    "player": {
+      "play": "재생",
+      "pause": "일시 정지",
+      "position": "위치",
+      "speed": "속도",
+      "empty": "이 리플레이에는 아직 재생할 내용이 없습니다.",
+      "skipInactive": "비활성 구간 건너뛰기",
+      "fullscreen": "전체 화면",
+      "back10": "10초 뒤로",
+      "forward10": "10초 앞으로",
+      "pages": "방문한 페이지",
+      "exitFullscreen": "전체 화면 종료",
+      "copyLink": "이 시점의 링크 복사",
+      "linkCopied": "링크를 복사했습니다"
+    },
+    "openReplay": "리플레이 열기",
+    "clipFailed": "리플레이를 불러오지 못했습니다",
+    "allReplays": "모든 리플레이",
+    "countOfIssue": "{count, plural, other {이 이슈의 리플레이 #개}}",
+    "seeAll": "{count, plural, =1 {리플레이 보기} other {리플레이 #개 모두 보기}}",
+    "panels": {
+      "console": "콘솔",
+      "network": "네트워크",
+      "errors": "오류",
+      "error": "오류",
+      "crumb": {
+        "click": "클릭",
+        "input": "입력",
+        "deadClick": "데드 클릭",
+        "rageClick": "레이지 클릭",
+        "tap": "탭",
+        "swipe": "스와이프",
+        "scroll": "스크롤",
+        "foreground": "앱 포그라운드",
+        "background": "앱 백그라운드",
+        "connectivity": "연결 상태",
+        "battery": "배터리",
+        "orientation": "화면 방향"
+      },
+      "empty": {
+        "console": "콘솔에 기록된 내용이 없습니다.",
+        "network": "기록된 요청이 없습니다.",
+        "errors": "이 리플레이 동안 오류가 없었습니다."
+      },
+      "trace": "트레이스",
+      "tags": "태그"
+    },
+    "anonymous": "익명",
+    "search": "URL, 사용자 또는 태그로 검색...",
+    "environment": "환경",
+    "tabs": {
+      "replays": "리플레이",
+      "selectors": "셀렉터"
+    },
+    "selectors": {
+      "count": "요소 {count}개",
+      "empty": {
+        "title": "데드 클릭 없음",
+        "description": "7초 동안 반응이 없었던 링크와 버튼 클릭이 요소별로 여기에 표시됩니다."
+      }
+    },
+    "countOfSelector": "{selector}에서 데드 클릭이 있었던 리플레이 {count}개",
+    "has": {
+      "label": "포함",
+      "errors": "오류",
+      "deadClicks": "데드 클릭",
+      "rageClicks": "레이지 클릭"
+    },
+    "actions": {
+      "more": "추가 작업",
+      "delete": "삭제",
+      "deleteTitle": "이 리플레이를 삭제할까요?",
+      "deleteDescription": "녹화도 함께 삭제됩니다. 포착된 오류는 남습니다.",
+      "confirmDelete": "삭제",
+      "cancel": "취소",
+      "deleted": "리플레이를 삭제했습니다",
+      "deleteFailed": "리플레이를 삭제할 수 없습니다"
+    },
+    "memory": {
+      "used": "사용 중인 힙 메모리"
+    },
+    "network": {
+      "url": "URL",
+      "type": "유형",
+      "method": "메서드",
+      "status": "상태 코드",
+      "unknown": "알 수 없음",
+      "requestSize": "요청 본문 크기",
+      "responseSize": "응답 본문 크기",
+      "duration": "소요 시간",
+      "requestHeaders": "요청 헤더",
+      "responseHeaders": "응답 헤더",
+      "query": "쿼리 문자열 매개변수",
+      "requestBody": "요청 본문",
+      "responseBody": "응답 본문",
+      "urlSkipped": "헤더와 본문을 기록하려면 replayIntegration()의 networkDetailAllowUrls에 이 URL을 추가하세요.",
+      "warning": {
+        "MAYBE_JSON_TRUNCATED": "본문이 너무 커서 잘렸습니다.",
+        "TEXT_TRUNCATED": "본문이 너무 커서 잘렸습니다.",
+        "BODY_PARSE_ERROR": "SDK가 본문을 해석하지 못했습니다.",
+        "BODY_PARSE_TIMEOUT": "SDK의 본문 해석 시간이 초과되었습니다.",
+        "UNPARSEABLE_BODY_TYPE": "SDK가 이 유형의 본문은 기록할 수 없습니다."
+      }
+    },
+    "trace": {
+      "failed": "트레이스를 불러올 수 없습니다"
+    },
+    "tags": {
+      "failed": "태그를 불러올 수 없습니다"
+    },
+    "release": "릴리스",
+    "durationSeconds": "길이(초)",
+    "oldest": "오래된 순",
+    "newest": "최신 순",
+    "rageClickCount": "레이지 클릭 {count}개",
+    "deadClickCount": "데드 클릭 {count}개",
+    "activity": {
+      "tab": "활동",
+      "all": "전체",
+      "actions": "동작",
+      "search": "활동 검색...",
+      "filter": "표시",
+      "empty": "기록된 클릭이나 입력이 없습니다.",
+      "noMatch": "검색과 일치하는 항목이 없습니다.",
+      "events": "이벤트 {count}개",
+      "more": "{count}개 더",
+      "requests": "요청 {count}개",
+      "openIssue": "이슈 열기"
+    },
+    "details": {
+      "tab": "세부 정보",
+      "session": "세션",
+      "user": "사용자",
+      "started": "시작",
+      "id": "리플레이 ID",
+      "sdkOptions": "SDK 옵션"
+    }
+  },
   "transactions": {
     "measurements": {
       "lcp": "LCP",
@@ -1979,7 +2149,8 @@
       "uptime": "업타임 검사",
       "crons": "크론 체크인",
       "sourceMaps": "소스맵",
-      "debugFiles": "소스 맵과 디버그 파일"
+      "debugFiles": "소스 맵과 디버그 파일",
+      "replays": "세션 리플레이"
     },
     "overview": {
       "title": "사용 중인 저장 공간",
@@ -2083,7 +2254,8 @@
       "emptyIssues": "빈 이슈 {count, number}개",
       "sourceMaps": "사용하지 않는 소스맵 {count, number}개",
       "pluginRows": "플러그인 행 {count, number}개",
-      "debugFiles": "{count, plural, other {사용하지 않는 디버그 파일 #개}}"
+      "debugFiles": "{count, plural, other {사용하지 않는 디버그 파일 #개}}",
+      "replays": "세션 리플레이 {count}개"
     },
     "deleteAction": "지금 데이터 삭제",
     "kindHint": {
@@ -2093,7 +2265,8 @@
       "metrics": "카운터, 게이지, 분포",
       "uptime": "모니터링하는 URL로 보낸 요청",
       "crons": "예약 작업이 보고한 실행",
-      "debugFiles": "마지막 업로드 또는 사용 시점부터 계산합니다. 아직 오류를 심볼화하는 파일은 유지됩니다"
+      "debugFiles": "마지막 업로드 또는 사용 시점부터 계산합니다. 아직 오류를 심볼화하는 파일은 유지됩니다",
+      "replays": "브라우저가 기록한 사용자가 보고 한 일"
     },
     "delete": {
       "title": "지금 데이터 삭제",
@@ -2471,7 +2644,14 @@
       "sectionAttachments": "첨부 파일",
       "attachmentDownload": "다운로드",
       "attachmentsFailed": "첨부 파일을 불러오지 못했습니다",
-      "userFeedbackFailed": "사용자 피드백을 불러오지 못했습니다"
+      "userFeedbackFailed": "사용자 피드백을 불러오지 못했습니다",
+      "sectionReplay": "세션 리플레이",
+      "sectionEvidence": "증거",
+      "evidence": {
+        "clicked_element": "클릭한 요소",
+        "selector": "선택자 경로",
+        "component_name": "React 컴포넌트"
+      }
     },
     "feedback": {
       "title": "사용자 피드백",
@@ -2497,7 +2677,8 @@
       "page": "페이지",
       "received": "받은 시각",
       "openIssue": "이슈로 열기",
-      "back": "목록으로 돌아가기"
+      "back": "목록으로 돌아가기",
+      "replay": "세션 리플레이"
     },
     "spanCount": "스팬 {count, number}개",
     "metricDetail": {
@@ -2801,6 +2982,7 @@
         "logs": "SDK에서 보낸 구조화된 로그.",
         "metrics": "SDK에서 보내는 카운터, 게이지, 분포.",
         "crons": "예약 작업의 체크인.",
+        "replays": "세션 리플레이: 사용자가 브라우저에서 보고 한 일.",
         "agents": "AI 에이전트 트레이스: 성능 데이터 안의 gen_ai 스팬."
       }
     },
@@ -2975,6 +3157,15 @@
         "none": "사용하는 종류의 통합이 아직 없습니다",
         "failed": "통합을 변경하지 못했습니다"
       }
+    },
+    "replayIssues": {
+      "title": "리플레이 이슈",
+      "note": "세션 리플레이에서 발견되어 별도의 이슈가 되는 문제입니다.",
+      "rageClicks": "레이지 클릭",
+      "rageClicksNote": "같은 링크나 버튼을 다섯 번 이상 클릭했지만 아무 일도 일어나지 않았습니다.",
+      "hydrationErrors": "하이드레이션 오류",
+      "hydrationErrorsNote": "서버에서 렌더링한 HTML이 페이지와 일치하지 않는 것을 React가 발견했습니다.",
+      "saveFailed": "리플레이 이슈 설정을 저장하지 못했습니다"
     }
   },
   "github": {
@@ -3446,7 +3637,8 @@
       "start": "시작",
       "status": "상태",
       "spanId": "스팬 ID",
-      "missingInstrumentation": "계측 누락"
+      "missingInstrumentation": "계측 누락",
+      "replay": "세션 리플레이"
     },
     "overview": {
       "title": "개요",
@@ -3553,6 +3745,7 @@
       "alert-rules": "알림 규칙",
       "monitors": "크론 모니터",
       "uptime": "업타임 모니터",
+      "replays": "세션 리플레이",
       "project": "프로젝트 설정",
       "client-keys": "SDK 키 (DSN)",
       "project-members": "프로젝트 멤버",
@@ -3635,6 +3828,7 @@
       "logs": "프로젝트 로그 스트림.",
       "metrics": "애플리케이션 메트릭: 카운터, 게이지, 분포.",
       "sessions": "릴리스 상태: 크래시 없는 세션과 사용자.",
+      "replays": "세션 리플레이: 사용자가 브라우저에서 보고 한 것.",
       "releases": "릴리스와 그 커밋 및 배포.",
       "source-maps": "읽기 쉬운 스택 트레이스를 보여 주는 데 쓰는 소스맵과 디버그 파일.",
       "alert-rules": "조건을 만족하면 Slack, 웹훅, 이메일로 알림을 보내는 규칙.",

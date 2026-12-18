@@ -46,6 +46,7 @@ pub fn config() -> Config {
         port: 0,
         rate_limit: rate_limit(),
         sourcemap_storage_path: "/tmp/test_sourcemaps".to_string(),
+        replay_storage_path: std::env::temp_dir().join("rustrak-test-replays"),
         plugins_dir: std::env::temp_dir().join(format!("rustrak-test-plugins-{}", Uuid::new_v4())),
         telemetry: TelemetryConfig {
             enabled: false,

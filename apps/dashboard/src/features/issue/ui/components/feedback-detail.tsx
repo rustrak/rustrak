@@ -39,9 +39,12 @@ export function FeedbackDetail({
   onResolve,
   onSpam,
   onBack,
+  replay,
 }: {
   projectId: number;
   feedback: FeedbackResponse;
+  /** The session it was sent from, played, when it has one. */
+  replay?: ReactNode;
   isPending: boolean;
   onResolve: () => void;
   onSpam: () => void;
@@ -117,6 +120,8 @@ export function FeedbackDetail({
         <blockquote className="whitespace-pre-wrap break-words border-border-strong border-l-2 pl-4 text-body text-fg leading-relaxed">
           {feedback.message}
         </blockquote>
+
+        {replay}
 
         {feedback.attachments.length > 0 ? (
           <section className="flex flex-col gap-2">

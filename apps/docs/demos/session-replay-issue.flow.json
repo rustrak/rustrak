@@ -1,0 +1,48 @@
+{
+  "title": "Replay an error",
+  "url": "http://localhost:8090/projects/1/issues",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    {
+      "action": "wait",
+      "for": {
+        "role": "link",
+        "name": "TypeError: Cannot read properties of undefined (reading 'price')"
+      }
+    },
+    { "action": "wait", "ms": 1500 },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "name": "TypeError: Cannot read properties of undefined (reading 'price')"
+      },
+      "hotspot": false
+    },
+    { "action": "wait", "for": { "role": "button", "name": "Full screen" } },
+    {
+      "action": "scroll",
+      "target": { "role": "button", "name": "Full screen" }
+    },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "Play", "exact": true },
+      "tooltip": "The replay opens five seconds before the error"
+    },
+    {
+      "action": "hover",
+      "target": { "role": "button", "name": "Speed" }
+    },
+    {
+      "action": "hover",
+      "target": { "role": "slider", "name": "Position" }
+    },
+    {
+      "action": "click",
+      "target": { "role": "link", "name": "Open replay" },
+      "tooltip": "Open the whole visit, starting at those same seconds"
+    },
+    { "action": "wait", "for": { "role": "tab", "name": "Details" } },
+    { "action": "wait", "ms": 1500 }
+  ]
+}

@@ -98,12 +98,14 @@ export async function sendEnvelope(
   dsn: string,
   items: [header: object, payload: object][],
   eventId = hex(16),
+  /** More of the envelope's header, such as the DSC's `trace`. */
+  envelope: object = {},
 ) {
   // The DSN's own origin, not the suite's: a DSN naming the wrong server must
   // fail here the way it would fail for an SDK.
   const { username: key, pathname, origin } = new URL(dsn);
   const body = [
-    JSON.stringify({ event_id: eventId }),
+    JSON.stringify({ event_id: eventId, ...envelope }),
     ...items.flatMap(([header, payload]) => [
       JSON.stringify(header),
       JSON.stringify(payload),
@@ -126,6 +128,8 @@ type ErrorEvent = {
   release?: string;
   /** Distinguishes events of one issue from each other. */
   user?: string;
+  /** The replay recording when it was sent, as the browser SDK says. */
+  replayId?: string;
 };
 
 /**
@@ -173,6 +177,9 @@ export async function sendError(
       ],
     ],
     eventId,
+    error.replayId
+      ? { trace: { trace_id: hex(16), replay_id: error.replayId } }
+      : {},
   );
   expect(response.ok()).toBe(true);
 
@@ -191,45 +198,197 @@ export async function sendError(
   return { issueId, projectId, eventId };
 }
 
+/**
+ * Sends one replay segment, as the browser SDK does: its event and its
+ * recording in one envelope, the recording a header line and rrweb's JSON.
+ * Returns the replay's id once its row exists.
+ */
+export async function sendReplay(
+  request: APIRequestContext,
+  dsn: string,
+  events: object[],
+  /**
+   * More of the replay event, such as its `tags` or `trace_ids`; with a
+   * `replay_id` and a `segment_id`, the next segment of one already sent.
+   */
+  fields: {
+    replay_id?: string;
+    segment_id?: number;
+    [key: string]: unknown;
+  } = {},
+): Promise<string> {
+  const { replay_id: replayId = hex(16), segment_id: segment = 0 } = fields;
+  const { username: key, pathname, origin } = new URL(dsn);
+  const at = (i: number) => (events.at(i) as { timestamp: number }).timestamp;
+  // Started at the first event recorded, sent at the last, as the SDK does.
+  const event = JSON.stringify({
+    type: 'replay_event',
+    replay_id: replayId,
+    segment_id: segment,
+    replay_start_timestamp: at(0) / 1000,
+    timestamp: at(-1) / 1000,
+    ...fields,
+  });
+  const recording = `{"segment_id":${segment}}\n${JSON.stringify(events)}`;
+  const body = [
+    JSON.stringify({ event_id: replayId }),
+    JSON.stringify({ type: 'replay_event' }),
+    event,
+    // The recording holds a newline, so its length says where it ends.
+    JSON.stringify({
+      type: 'replay_recording',
+      length: Buffer.byteLength(recording),
+    }),
+    recording,
+  ].join('\n');
+  const response = await request.post(`${origin}/api${pathname}/envelope/`, {
+    headers: {
+      'Content-Type': 'application/x-sentry-envelope',
+      'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${key}`,
+    },
+    data: body,
+  });
+  expect(response.ok()).toBe(true);
+  return replayId;
+}
+
+/** A msgpack map of bytes, written as the Android SDK writes it. */
+function msgpack(entries: Record<string, Buffer>): Buffer {
+  return Buffer.concat([
+    Buffer.from([0x80 | Object.keys(entries).length]),
+    ...Object.entries(entries).flatMap(([key, value]) => {
+      const length = Buffer.alloc(4);
+      length.writeUInt32BE(value.length);
+      return [
+        Buffer.from([0xd9, key.length]),
+        Buffer.from(key),
+        Buffer.from([0xc6]),
+        length,
+        value,
+      ];
+    }),
+  ]);
+}
+
+/**
+ * Sends a phone's replay, as the Android and iOS SDKs do: one envelope per
+ * segment, its event, its recording and the video of the screen in one item.
+ * `events` are what each recording adds to the video it announces.
+ */
+export async function sendMobileReplay(
+  request: APIRequestContext,
+  dsn: string,
+  start: number,
+  segments: { video: Buffer; duration: number; events: object[] }[],
+): Promise<string> {
+  const replayId = hex(16);
+  const { username: key, pathname, origin } = new URL(dsn);
+  const size = { width: 180, height: 320 };
+  let at = start;
+  for (const [segmentId, { video, duration, events }] of segments.entries()) {
+    const event = {
+      type: 'replay_video',
+      replay_id: replayId,
+      segment_id: segmentId,
+      replay_start_timestamp: at / 1000,
+      timestamp: (at + duration) / 1000,
+      urls: ['HomeActivity'],
+      contexts: {
+        os: { name: 'Android', version: '16' },
+        device: { model: 'Pixel 10' },
+      },
+    };
+    const recording = [
+      { type: 4, timestamp: at, data: { href: '', ...size } },
+      {
+        type: 5,
+        timestamp: at,
+        data: {
+          tag: 'video',
+          payload: { segmentId, duration, size: video.length, ...size },
+        },
+      },
+      ...events,
+    ];
+    const item = msgpack({
+      replay_event: Buffer.from(JSON.stringify(event)),
+      replay_recording: Buffer.from(
+        `{"segment_id":${segmentId}}\n${JSON.stringify(recording)}`,
+      ),
+      replay_video: video,
+    });
+    const response = await request.post(`${origin}/api${pathname}/envelope/`, {
+      headers: {
+        'Content-Type': 'application/x-sentry-envelope',
+        'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${key}`,
+      },
+      data: Buffer.concat([
+        Buffer.from(
+          `${JSON.stringify({ event_id: replayId })}\n${JSON.stringify({ type: 'replay_video', length: item.length })}\n`,
+        ),
+        item,
+      ]),
+    });
+    expect(response.ok()).toBe(true);
+    at += duration;
+  }
+  return replayId;
+}
+
 /** A transaction with one span, `durationMs` long, ending now. */
 export async function sendTransaction(
   request: APIRequestContext,
   dsn: string,
-  txn: { name: string; durationMs: number; span: string; op?: string },
+  txn: {
+    name: string;
+    durationMs: number;
+    span: string;
+    op?: string;
+    /** The replay recording when it was sent, as the browser SDK says. */
+    replayId?: string;
+    /** Its trace, when it must be one known beforehand. */
+    trace?: string;
+  },
 ) {
   const end = Date.now() / 1000;
   const start = end - txn.durationMs / 1000;
-  const trace = hex(16);
-  const response = await sendEnvelope(request, dsn, [
+  const trace = txn.trace ?? hex(16);
+  const response = await sendEnvelope(
+    request,
+    dsn,
     [
-      { type: 'transaction' },
-      {
-        event_id: hex(16),
-        type: 'transaction',
-        transaction: txn.name,
-        platform: 'python',
-        start_timestamp: start,
-        timestamp: end,
-        contexts: {
-          trace: {
-            trace_id: trace,
-            span_id: hex(8),
-            op: txn.op ?? 'http.server',
+      [
+        { type: 'transaction' },
+        {
+          event_id: hex(16),
+          type: 'transaction',
+          transaction: txn.name,
+          platform: 'python',
+          start_timestamp: start,
+          timestamp: end,
+          contexts: {
+            trace: {
+              trace_id: trace,
+              span_id: hex(8),
+              op: txn.op ?? 'http.server',
+            },
           },
+          spans: [
+            {
+              span_id: hex(8),
+              trace_id: trace,
+              op: 'db.query',
+              description: txn.span,
+              start_timestamp: start,
+              timestamp: end,
+            },
+          ],
         },
-        spans: [
-          {
-            span_id: hex(8),
-            trace_id: trace,
-            op: 'db.query',
-            description: txn.span,
-            start_timestamp: start,
-            timestamp: end,
-          },
-        ],
-      },
+      ],
     ],
-  ]);
+    undefined,
+    txn.replayId ? { trace: { trace_id: trace, replay_id: txn.replayId } } : {},
+  );
   expect(response.ok()).toBe(true);
 }
 
@@ -308,7 +467,7 @@ export async function sendMetrics(
 export async function sendFeedback(
   request: APIRequestContext,
   dsn: string,
-  feedback: { message: string; email: string },
+  feedback: { message: string; email: string; replayId?: string },
 ) {
   const response = await sendEnvelope(request, dsn, [
     [
@@ -322,6 +481,7 @@ export async function sendFeedback(
           feedback: {
             message: feedback.message,
             contact_email: feedback.email,
+            ...(feedback.replayId ? { replay_id: feedback.replayId } : {}),
           },
         },
       },

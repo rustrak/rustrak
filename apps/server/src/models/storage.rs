@@ -39,6 +39,10 @@ pub struct CleanupRequest {
     /// as `include_uptime` does.
     #[serde(default)]
     pub include_crons: Option<bool>,
+    /// Whether to purge session replays. Left out, it follows the other
+    /// flags as `include_uptime` does.
+    #[serde(default)]
+    pub include_replays: Option<bool>,
     /// Whether to delete source maps and debug files not uploaded or used
     /// within the window, as the scheduled cleanup does. Left out, they
     /// stay: only a caller that names them deletes them.
@@ -67,7 +71,16 @@ impl CleanupRequest {
 
     /// The data-category selection this request describes.
     pub fn filter(&self) -> CleanupFilter {
-        let everything = self.include_events && self.include_transactions && self.include_logs;
+        let newer = [
+            self.include_metrics,
+            self.include_uptime,
+            self.include_crons,
+            self.include_replays,
+        ];
+        let everything = self.include_events
+            && self.include_transactions
+            && self.include_logs
+            && !newer.contains(&Some(false));
         CleanupFilter {
             include_events: self.include_events,
             include_transactions: self.include_transactions,
@@ -75,6 +88,7 @@ impl CleanupRequest {
             include_metrics: self.include_metrics.unwrap_or(everything),
             include_uptime: self.include_uptime.unwrap_or(everything),
             include_crons: self.include_crons.unwrap_or(everything),
+            include_replays: self.include_replays.unwrap_or(everything),
             include_debug_files: self.include_debug_files,
         }
     }
@@ -107,6 +121,8 @@ pub struct CleanupFilter {
     pub include_metrics: bool,
     pub include_uptime: bool,
     pub include_crons: bool,
+    /// Session replays, counted old from their last segment.
+    pub include_replays: bool,
     /// Source maps, native debug files and ProGuard mappings not used
     /// within the window.
     pub include_debug_files: bool,
@@ -122,6 +138,7 @@ impl CleanupFilter {
             include_metrics: true,
             include_uptime: true,
             include_crons: true,
+            include_replays: true,
             include_debug_files: true,
         }
     }
@@ -179,6 +196,9 @@ pub struct CleanupCounts {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(required))]
     pub cron_checkins: i64,
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub replays: i64,
     /// Debug files (source maps, dSYMs, ProGuard mappings) unused past their
     /// window; only a retention cleanup removes them.
     #[serde(default)]
@@ -193,6 +213,7 @@ pub struct CleanupCounts {
 impl std::ops::AddAssign for CleanupCounts {
     fn add_assign(&mut self, other: Self) {
         self.cron_checkins += other.cron_checkins;
+        self.replays += other.replays;
         self.debug_files += other.debug_files;
         self.debug_files_bytes += other.debug_files_bytes;
         self.uptime_checks += other.uptime_checks;
@@ -354,7 +375,7 @@ pub struct ProjectStorage {
     pub uptime_checks_count: i64,
     pub cron_checkins_count: i64,
     pub source_maps_count: i64,
-    /// `events_bytes + transactions_bytes + logs_bytes + metrics_bytes + uptime_bytes + crons_bytes`.
+    /// `events_bytes + transactions_bytes + logs_bytes + metrics_bytes + uptime_bytes + crons_bytes + replays_bytes`.
     pub estimated_bytes: i64,
     /// Events with their attachments.
     pub events_bytes: i64,
@@ -366,6 +387,9 @@ pub struct ProjectStorage {
     pub uptime_bytes: i64,
     /// Cron check-ins, estimated from their rows' columns.
     pub crons_bytes: i64,
+    pub replays_count: i64,
+    /// Session replays' recordings, exact: what their files weigh on disk.
+    pub replays_bytes: i64,
 }
 
 /// Upper bounds, in days, of the age buckets: under 7 days, 7–14, 14–30,
@@ -395,6 +419,8 @@ pub struct ProjectAge {
     pub uptime: KindAge,
     /// Cron check-ins.
     pub crons: KindAge,
+    /// Session replays, by their last segment, as retention counts them.
+    pub replays: KindAge,
 }
 
 /// The age of everything the instance holds, by project and kind, keyed on
@@ -450,6 +476,9 @@ pub struct RetentionWindows {
     #[cfg_attr(feature = "openapi", schema(required))]
     #[schemars(description = "Cron check-ins")]
     pub crons_days: Option<i64>,
+    #[cfg_attr(feature = "openapi", schema(required))]
+    #[schemars(description = "Session replays, from their last segment")]
+    pub replays_days: Option<i64>,
     /// Source maps, native debug files and ProGuard mappings, counted from
     /// their last upload or use: one still symbolicating events never goes.
     #[cfg_attr(feature = "openapi", schema(required))]
@@ -465,6 +494,7 @@ impl RetentionWindows {
             || self.metrics_days.is_some()
             || self.uptime_days.is_some()
             || self.crons_days.is_some()
+            || self.replays_days.is_some()
             || self.debug_files_days.is_some()
     }
 
@@ -478,6 +508,7 @@ impl RetentionWindows {
             include_metrics: false,
             include_uptime: false,
             include_crons: false,
+            include_replays: false,
             include_debug_files: false,
         };
         [
@@ -535,6 +566,15 @@ impl RetentionWindows {
                     },
                 )
             }),
+            self.replays_days.map(|d| {
+                (
+                    d,
+                    CleanupFilter {
+                        include_replays: true,
+                        ..none
+                    },
+                )
+            }),
             self.debug_files_days.map(|d| {
                 (
                     d,
@@ -558,6 +598,7 @@ impl RetentionWindows {
             ("metrics_days", self.metrics_days),
             ("uptime_days", self.uptime_days),
             ("crons_days", self.crons_days),
+            ("replays_days", self.replays_days),
             ("debug_files_days", self.debug_files_days),
         ] {
             if let Some(days) = days {
@@ -593,6 +634,10 @@ pub struct ProjectRetention {
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(required))]
     pub crons_days: Option<i64>,
+    /// Left out by clients from before session replays: kept forever.
+    #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub replays_days: Option<i64>,
     /// Left out by clients from before debug file retention: kept forever.
     #[serde(default)]
     #[cfg_attr(feature = "openapi", schema(required))]
@@ -608,6 +653,7 @@ impl ProjectRetention {
             metrics_days: self.metrics_days,
             uptime_days: self.uptime_days,
             crons_days: self.crons_days,
+            replays_days: self.replays_days,
             debug_files_days: self.debug_files_days,
         }
     }

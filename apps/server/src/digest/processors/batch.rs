@@ -4,7 +4,6 @@
 use super::event::{PreparedEvent, alert_type_for_lifecycle};
 use super::feedback;
 use crate::config::RateLimitConfig;
-use crate::digest::performance;
 use crate::error::{AppError, AppResult};
 use crate::models::Release;
 use crate::models::resolution::{ProjectReleases, ReleaseRef};
@@ -417,7 +416,9 @@ async fn write_batch(
     let mut admitted = Vec::new();
     if !fresh.is_empty() {
         let mut rows = lock_quota_rows(conn, &projects).await?;
-        let counted = fresh.iter().filter(|i| !batch[**i].performance);
+        let counted = fresh
+            .iter()
+            .filter(|i| batch[**i].occurrence.is_none_or(|k| k.counted));
         let mut scopes = admit_batch(
             &mut rows,
             cfg,
@@ -426,7 +427,7 @@ async fn write_batch(
         )
         .into_iter();
         for &i in &fresh {
-            let scope = if batch[i].performance {
+            let scope = if batch[i].occurrence.is_some_and(|k| !k.counted) {
                 if let Some(row) = rows.projects.get_mut(&batch[i].r.project_id) {
                     row.admitted += 1;
                 }
@@ -740,6 +741,7 @@ async fn write_batch(
     for (i, link) in &links {
         link_feedback(conn, &batch[*i], link.issue_id).await?;
         insert_attachments(conn, &batch[*i], link.id).await?;
+        link_replay(conn, &batch[*i], link.id, link.issue_id).await?;
     }
     for fold in touched.iter().filter(|f| f.regressed) {
         regression_activity(conn, fold.id, regressions.get(&fold.id)).await?;
@@ -915,10 +917,10 @@ async fn insert_grouping(
 
 /// A new issue for `e`'s first event and the grouping that leads to it.
 async fn create_group(conn: &mut DbConn, e: &PreparedEvent) -> AppResult<(Issue, Grouping)> {
-    let category = match (&e.feedback, e.performance) {
+    let category = match (&e.feedback, e.occurrence) {
         (Some(_), _) => feedback::CATEGORY,
-        (None, true) => performance::CATEGORY,
-        (None, false) => "error",
+        (None, Some(kind)) => kind.category,
+        (None, None) => "error",
     };
     // An uptime outage's issue keeps its own type, which resolution by age
     // leaves alone (`UPTIME_ISSUE_TYPE`).
@@ -927,8 +929,8 @@ async fn create_group(conn: &mut DbConn, e: &PreparedEvent) -> AppResult<(Issue,
         .starts_with(crate::models::uptime::FINGERPRINT_PREFIX)
     {
         crate::models::uptime::UPTIME_ISSUE_TYPE
-    } else if e.performance {
-        performance::ISSUE_TYPE
+    } else if let Some(kind) = e.occurrence {
+        kind.issue_type
     } else {
         category
     };
@@ -940,6 +942,7 @@ async fn create_group(conn: &mut DbConn, e: &PreparedEvent) -> AppResult<(Issue,
         e.level,
         e.platform.as_deref(),
         (category, issue_type),
+        e.occurrence.map(|kind| kind.priority),
     )
     .await?;
     let grouping = insert_grouping(
@@ -1085,6 +1088,31 @@ async fn upsert_environments(conn: &mut DbConn, rows: &[EnvironmentRow<'_>]) -> 
                                   THEN excluded.first_release ELSE issue_environments.first_release END",
     );
     upsert.build().persistent(false).execute(&mut *conn).await?;
+    Ok(())
+}
+
+/// Records the session replay an event happened in, so its issue lists the
+/// replay and the replay counts it, if it is an error.
+async fn link_replay(
+    conn: &mut DbConn,
+    e: &PreparedEvent,
+    row_id: Uuid,
+    issue_id: Uuid,
+) -> AppResult<()> {
+    let Some(replay_id) = e.replay_id.filter(|_| e.feedback.is_none()) else {
+        return Ok(());
+    };
+    sqlx::query(
+        "INSERT INTO replay_errors (event_id, project_id, replay_id, issue_id, is_error) \
+         VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
+    )
+    .bind(row_id)
+    .bind(e.r.project_id)
+    .bind(replay_id)
+    .bind(issue_id)
+    .bind(e.occurrence.is_none())
+    .execute(&mut *conn)
+    .await?;
     Ok(())
 }
 

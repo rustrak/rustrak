@@ -1,3 +1,4 @@
+import type { Resource } from '@rustrak/client';
 import { projectFiles } from 'archunit';
 import { describe, expect, it } from 'vitest';
 import en from '../../shared/i18n/messages/en.json';
@@ -126,6 +127,12 @@ function* translatedKeys(content: string): Generator<string> {
 }
 
 describe('message dictionaries stay resolvable', () => {
+  it('every permission has a name', () => {
+    // The types are the check: the server's catalog decides the keys.
+    const names: Record<Resource, string> = en.access.resources;
+    expect(Object.values(names).every(Boolean)).toBe(true);
+  });
+
   it('every locale exposes exactly the same keys as en', () => {
     const enKeys = leafKeys(en as Messages);
     for (const [locale, dictionary] of OTHER_LOCALES) {

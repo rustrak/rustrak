@@ -1,0 +1,159 @@
+---
+description: "Watch what a user saw and did before an error: set up Session Replay in the Sentry SDK, play the recording in Rustrak and follow its clicks, requests and errors."
+---
+
+# Session Replay
+
+A session replay is a recording of one person's visit: the pages they saw, what they clicked, the requests the page made and the errors they hit. You play it back in the project's **Replays**, or from an issue, a few seconds before the error.
+
+In the browser it is not a video. The SDK records the page's HTML and every change to it, and Rustrak rebuilds the page from that. The Android and iOS SDKs send a video of the screen.
+
+## Send them
+
+Add `replayIntegration()` to the browser SDK and set how many sessions to record:
+
+```javascript
+Sentry.init({
+  dsn: 'YOUR_DSN',
+  integrations: [Sentry.replayIntegration()],
+  replaysSessionSampleRate: 0.1,
+  replaysOnErrorSampleRate: 1.0,
+});
+```
+
+- `replaysSessionSampleRate` is the share of sessions recorded from start to end. `0.1` is one in ten.
+- `replaysOnErrorSampleRate` applies to the rest. The SDK keeps about the last minute in memory and sends it only if an error happens, then goes on recording.
+
+With `0` and `1.0` you get a replay of every session with an error and none of the others, which is the cheapest way to start. Recording pauses after five minutes without activity, and a replay lasts an hour at most.
+
+If your site sends a Content Security Policy, allow the SDK's compression worker with `worker-src 'self' blob:`.
+
+### Mobile apps
+
+React Native has an integration of its own:
+
+```javascript
+Sentry.init({
+  dsn: 'YOUR_DSN',
+  integrations: [Sentry.mobileReplayIntegration()],
+  replaysSessionSampleRate: 0.1,
+  replaysOnErrorSampleRate: 1.0,
+});
+```
+
+On Android, iOS and Flutter it is part of the SDK and off until you set a rate. In Kotlin:
+
+```kotlin
+options.sessionReplay.sessionSampleRate = 0.1
+options.sessionReplay.onErrorSampleRate = 1.0
+```
+
+## What the SDK hides
+
+The SDK masks before anything leaves the device, so Rustrak never receives what it hid. By default the browser SDK replaces all text and everything typed with asterisks, and swaps images and video for an empty box of the same size. Show what is safe with a selector:
+
+```javascript
+Sentry.replayIntegration({
+  unmask: ['.product-name', 'nav'],
+  unblock: ['.product-photo'],
+});
+```
+
+`maskAllText: false` and `blockAllMedia: false` turn the two defaults off for the whole site. Do that only where no page shows personal data, and cover the exceptions with `mask` and `block`.
+
+Rustrak does not look for personal data inside a recording. Anything the SDK sends unmasked is stored as it came. [Prevent storing IP addresses](/usage/projects#ip-addresses) does apply: the replay is stored without its user's IP.
+
+## The list
+
+**Replays** lists the sessions, newest first, with their duration, errors, system, browser, dead clicks, rage clicks and activity. Sort by any column.
+
+- **Search** finds text in any URL the session visited, in its user or in a tag. A whole replay ID finds that replay.
+- **Has** keeps the replays with errors, dead clicks or rage clicks. Tick two and you get the ones with either.
+- The other filters are environment, release, browser, system, duration in seconds, and how many errors, dead clicks or rage clicks.
+
+**Activity** goes from 1 to 10 and grows with the errors and the pages of the session. Sort by it to skip the visits where nothing happened.
+
+## Watch a replay
+
+Click a row to open it. The player has the page's address on top and the timeline below, with a mark for each click, error and request worth noticing. Space plays and pauses; the left and right arrows jump ten seconds. **Skip inactivity** fast-forwards through the stretches where the user did nothing, and **Speed** goes from 0.5x to 8x. A mobile replay is a video and has no inactivity to skip.
+
+**Activity**, on the right, is the session written down: clicks, typing, pages, console messages, requests and errors in order, following the player. Click a line to jump to it. Narrow it to **Actions**, **Errors**, **Console** or **Network**, or search it. An error links to its issue, and a request opens with its status, sizes and duration.
+
+**Details** has the session (user, browser, release, environment), its traces, the page's memory, the tags and the options the SDK ran with.
+
+To show someone a moment, pause on it and use **Copy link to this moment**. They need access to the project to open it.
+
+<InteractiveDemo src="/demos/session-replay.openshowcase" />
+
+### See request bodies
+
+The SDK records each request's address, method, status and size, not its headers or body. List the addresses whose detail you want:
+
+```javascript
+Sentry.replayIntegration({
+  networkDetailAllowUrls: ['https://api.example.com/cart'],
+});
+```
+
+A string matches any address that contains it; a regular expression works too. Bodies are cut at 150,000 characters. They are stored as sent, so leave out the endpoints that carry passwords or payment data.
+
+## From an error to its replay
+
+An error sent while a session was being recorded shows the replay on its event, under **Session Replay**, open five seconds before it happened. **Open replay** takes you to the full recording at that point. The issue's **Replays** block lists the latest sessions that hit it and links to all of them.
+
+[User feedback](/usage/user-feedback) and [transactions](/usage/performance) sent during a replay show it too.
+
+<InteractiveDemo src="/demos/session-replay-issue.openshowcase" />
+
+## Dead clicks and rage clicks
+
+A **dead click** is a click on a link, button or input after which the page did not change for seven seconds. Five clicks or more on it make a **rage click**. Both usually mean something looks like it works and does not.
+
+The **Selectors** tab ranks your elements by them, so you see which button fails most rather than one session at a time. Click an element for the replays where it happened.
+
+A rage click also opens an issue, and so does a React hydration error. See [Issues from session replays](/usage/issues#issues-from-session-replays) for how they group and how to turn them off.
+
+<InteractiveDemo src="/demos/session-replay-selectors.openshowcase" />
+
+## Storage and retention
+
+Recordings are files on the server's disk, under [`REPLAY_STORAGE_PATH`](/configuration/environment#replay_storage_path), not rows in the database. Back that directory up with the rest of `/data`.
+
+Like everything else, replays are kept forever until you set a period for **Session replays** in [Storage](/usage/storage). It counts from the last thing recorded. You can also delete one from its page: the recording goes with it, and the errors it caught stay.
+
+To stop storing replays, turn **Replays** off in the project's [products](/usage/projects#turn-products-off).
+
+## Limits
+
+- Each part of a recording can be up to 10 MB compressed and 100 MB once inflated. A larger one is dropped with the rest of what the SDK sent alongside it, and a broken one alone. The other parts still play, unless the dropped one was the first: a replay plays from its first part.
+- Images and fonts are not in the recording. The player loads them from your site, so one you have deleted since, or that needs a login, is missing.
+- A `<canvas>` needs the SDK's `replayCanvasIntegration()`.
+- What is inside an `<iframe>` from another site is not recorded.
+
+## Permissions
+
+Replays have a permission of their own, **Session replays**, set per project: `read` to watch them and `delete` to remove them. Being able to read issues does not include it. See [Roles & permissions](/usage/roles).
+
+## API
+
+Read replays with an [API token](/usage/tokens). This lists the ones with errors that lasted a minute or more:
+
+```bash
+curl -H "Authorization: Bearer $RUSTRAK_TOKEN" \
+  "$RUSTRAK_URL/api/projects/1/replays?has=errors&duration_min=60&sort=count_errors"
+```
+
+| Endpoint | What it returns |
+|---|---|
+| `GET /api/projects/{id}/replays` | The list. Takes the dashboard's filters, plus `issue_id` and `selector`. Paginated with `page` and `per_page` |
+| `GET /api/projects/{id}/replays/selectors` | Elements by dead and rage clicks |
+| `GET /api/projects/{id}/replays/facets` | The browsers, systems, environments and releases seen |
+| `GET /api/projects/{id}/replays/{replay_id}` | One replay |
+| `GET /api/projects/{id}/replays/{replay_id}/recording` | The recording, as rrweb events, one array per part |
+| `GET /api/projects/{id}/replays/{replay_id}/errors` | Its errors, each with its issue |
+| `GET /api/projects/{id}/replays/{replay_id}/traces` | Its transactions |
+| `GET /api/projects/{id}/replays/{replay_id}/tags` | Its tags, with every value they took |
+| `GET /api/projects/{id}/replays/{replay_id}/videos/{segment_id}` | One part of a mobile replay, as MP4 |
+| `DELETE /api/projects/{id}/replays/{replay_id}` | Deletes it with its recording |
+
+The [client reference](/sdks/client) lists every parameter.

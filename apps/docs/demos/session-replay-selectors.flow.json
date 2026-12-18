@@ -1,0 +1,32 @@
+{
+  "title": "Find a broken button",
+  "url": "http://localhost:8090/projects/1/replays",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "for": { "text": "ava.r@mail.example" } },
+    {
+      "action": "click",
+      "target": { "role": "tab", "name": "Selectors" },
+      "tooltip": "The buttons and links that did nothing when clicked"
+    },
+    { "action": "wait", "for": { "text": "DiscountCode" } },
+    {
+      "action": "click",
+      "target": { "text": "DiscountCode" },
+      "tooltip": "Three people pressed this one again and again"
+    },
+    { "action": "wait", "for": { "text": "ben.okafor@mail.example" } },
+    {
+      "action": "click",
+      "target": { "text": "ben.okafor@mail.example" },
+      "tooltip": "Open one of the visits where it happened"
+    },
+    { "action": "wait", "for": { "role": "button", "name": "Full screen" } },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "Rage click" },
+      "tooltip": "The customer tries to apply a discount code"
+    },
+    { "action": "wait", "ms": 1500 }
+  ]
+}

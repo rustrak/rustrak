@@ -20,6 +20,9 @@ fn item_type(kind: &EnvelopeItemKind) -> &str {
         EnvelopeItemKind::Feedback(_) => "feedback",
         EnvelopeItemKind::Attachment(_) => "attachment",
         EnvelopeItemKind::UserReport(_) => "user_report",
+        EnvelopeItemKind::ReplayEvent(_) => "replay_event",
+        EnvelopeItemKind::ReplayRecording(_) => "replay_recording",
+        EnvelopeItemKind::ReplayVideo(_) => "replay_video",
         EnvelopeItemKind::Other(t, _) => t,
     }
 }
@@ -35,7 +38,10 @@ fn raw_payload(kind: &EnvelopeItemKind) -> Option<&[u8]> {
         | EnvelopeItemKind::SpanV2Batch(p)
         | EnvelopeItemKind::CheckIn(p)
         | EnvelopeItemKind::Feedback(p)
-        | EnvelopeItemKind::UserReport(p) => Some(p),
+        | EnvelopeItemKind::UserReport(p)
+        | EnvelopeItemKind::ReplayEvent(p)
+        | EnvelopeItemKind::ReplayRecording(p)
+        | EnvelopeItemKind::ReplayVideo(p) => Some(p),
         EnvelopeItemKind::Attachment(a) => Some(&a.payload),
         EnvelopeItemKind::Other(_, p) => Some(p),
         EnvelopeItemKind::Session(_) | EnvelopeItemKind::Sessions(_) => None,

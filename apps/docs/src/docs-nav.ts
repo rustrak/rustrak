@@ -47,6 +47,7 @@ export const TABS: NavTab[] = [
           item('usage/issues', 'Issues'),
           item('usage/saved-views', 'Saved views'),
           item('usage/user-feedback', 'User feedback'),
+          item('usage/session-replay', 'Session Replay'),
           item('usage/releases', 'Releases'),
         ],
       },

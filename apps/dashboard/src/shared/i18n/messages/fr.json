@@ -192,6 +192,7 @@
     "close": "fermer",
     "hidePages": "masquer les pages",
     "cronsDescription": "Les tâches planifiées et le déroulement de leurs exécutions.",
+    "replaysDescription": "Ce que les utilisateurs ont vu et fait avant une erreur.",
     "uptimeDescription": "Les URL que le serveur interroge et si elles répondent.",
     "feedbackDescription": "Ce que vos utilisateurs ont signalé depuis l’app.",
     "rolesDescription": "Définir ce que chaque rôle peut faire",
@@ -639,7 +640,12 @@
         "muted": "Archivés",
         "all": "Tous"
       },
-      "project": "Projet"
+      "project": "Projet",
+      "category": "Catégorie",
+      "categories": {
+        "performance": "Performance",
+        "frontend": "Frontend"
+      }
     },
     "detail": {
       "linkCopied": "Lien copié",
@@ -658,6 +664,7 @@
       "properties": "Propriétés",
       "tags": "Tags",
       "code": "Code",
+      "replays": "Replays",
       "activity": "Activité",
       "resolvedInNextRelease": "Dans la prochaine version",
       "resolvedInRelease": "Dans {version}"
@@ -926,6 +933,7 @@
       "metrics": "Métriques",
       "settings": "Paramètres",
       "crons": "Crons",
+      "replays": "Replays",
       "uptime": "Disponibilité",
       "feedback": "Retours utilisateurs",
       "groupTriage": "Tri",
@@ -1722,6 +1730,168 @@
     "search": "Rechercher des versions…",
     "environment": "Environnement"
   },
+  "replays": {
+    "title": "Replays",
+    "count": "{count, plural, =1 {# replay} other {# replays}}",
+    "errorCount": "{count, plural, =0 {aucune erreur} =1 {# erreur} other {# erreurs}}",
+    "emptyPage": "Aucun replay sur cette page",
+    "empty": {
+      "title": "Aucun replay pour l'instant",
+      "description": "Ajoutez <code>replayIntegration()</code> au SDK navigateur, réglez <code>replaysSessionSampleRate</code> ou <code>replaysOnErrorSampleRate</code> au-dessus de 0 et les sessions arriveront ici. Les apps mobiles envoient les leurs une fois Session Replay activé dans le SDK Android ou iOS."
+    },
+    "columns": {
+      "replay": "Replay",
+      "duration": "Durée",
+      "errors": "Erreurs",
+      "os": "Système",
+      "browser": "Navigateur",
+      "deadClicks": "Clics morts",
+      "rageClicks": "Clics rageurs",
+      "element": "Élément",
+      "activity": "Activité"
+    },
+    "meta": {
+      "listTitle": "Replays · {project}",
+      "detailTitle": "Replay {replay} · {project}"
+    },
+    "player": {
+      "play": "Lire",
+      "pause": "Pause",
+      "position": "Position",
+      "speed": "Vitesse",
+      "empty": "Ce replay n'a encore rien à lire.",
+      "skipInactive": "Passer l'inactivité",
+      "fullscreen": "Plein écran",
+      "back10": "Reculer de 10 secondes",
+      "forward10": "Avancer de 10 secondes",
+      "pages": "Pages visitées",
+      "exitFullscreen": "Quitter le plein écran",
+      "copyLink": "Copier le lien vers ce moment",
+      "linkCopied": "Lien copié"
+    },
+    "openReplay": "Ouvrir le replay",
+    "clipFailed": "Impossible de charger le replay",
+    "allReplays": "Tous les replays",
+    "countOfIssue": "{count, plural, =1 {# replay de cette issue} other {# replays de cette issue}}",
+    "seeAll": "{count, plural, =1 {Voir le replay} other {Voir les # replays}}",
+    "panels": {
+      "console": "Console",
+      "network": "Réseau",
+      "errors": "Erreurs",
+      "error": "Erreur",
+      "crumb": {
+        "click": "Clic",
+        "input": "Saisie",
+        "deadClick": "Clic mort",
+        "rageClick": "Clic rageur",
+        "tap": "Appui",
+        "swipe": "Balayage",
+        "scroll": "Défilement",
+        "foreground": "App au premier plan",
+        "background": "App en arrière-plan",
+        "connectivity": "Connectivité",
+        "battery": "Batterie",
+        "orientation": "Orientation"
+      },
+      "empty": {
+        "console": "Rien dans la console.",
+        "network": "Aucune requête enregistrée.",
+        "errors": "Aucune erreur pendant ce replay."
+      },
+      "trace": "Trace",
+      "tags": "Tags"
+    },
+    "anonymous": "Anonyme",
+    "search": "Rechercher par URL, utilisateur ou tag...",
+    "environment": "Environnement",
+    "tabs": {
+      "replays": "Replays",
+      "selectors": "Sélecteurs"
+    },
+    "selectors": {
+      "count": "{count, plural, one {# élément} other {# éléments}}",
+      "empty": {
+        "title": "Aucun clic mort",
+        "description": "Les clics sur des liens et boutons restés sans réponse pendant 7 secondes apparaîtront ici, par élément."
+      }
+    },
+    "countOfSelector": "{count, plural, one {# replay} other {# replays}} avec des clics morts sur {selector}",
+    "has": {
+      "label": "Contient",
+      "errors": "Erreurs",
+      "deadClicks": "Clics morts",
+      "rageClicks": "Clics rageurs"
+    },
+    "actions": {
+      "more": "Plus d'actions",
+      "delete": "Supprimer",
+      "deleteTitle": "Supprimer ce replay ?",
+      "deleteDescription": "Son enregistrement est supprimé avec lui. Les erreurs qu'il a capturées restent.",
+      "confirmDelete": "Supprimer",
+      "cancel": "Annuler",
+      "deleted": "Replay supprimé",
+      "deleteFailed": "Impossible de supprimer le replay"
+    },
+    "memory": {
+      "used": "Mémoire heap utilisée"
+    },
+    "network": {
+      "url": "URL",
+      "type": "Type",
+      "method": "Méthode",
+      "status": "Code de statut",
+      "unknown": "inconnu",
+      "requestSize": "Taille du corps de la requête",
+      "responseSize": "Taille du corps de la réponse",
+      "duration": "Durée",
+      "requestHeaders": "En-têtes de la requête",
+      "responseHeaders": "En-têtes de la réponse",
+      "query": "Paramètres de la query string",
+      "requestBody": "Corps de la requête",
+      "responseBody": "Corps de la réponse",
+      "urlSkipped": "Ajoutez cette URL à networkDetailAllowUrls dans replayIntegration() pour capturer ses en-têtes et ses corps.",
+      "warning": {
+        "MAYBE_JSON_TRUNCATED": "Le corps était trop volumineux et a été tronqué.",
+        "TEXT_TRUNCATED": "Le corps était trop volumineux et a été tronqué.",
+        "BODY_PARSE_ERROR": "Le SDK n'a pas pu lire le corps.",
+        "BODY_PARSE_TIMEOUT": "Le SDK a mis trop de temps à lire le corps.",
+        "UNPARSEABLE_BODY_TYPE": "Le SDK ne peut pas capturer ce type de corps."
+      }
+    },
+    "trace": {
+      "failed": "Impossible de charger les traces"
+    },
+    "tags": {
+      "failed": "Impossible de charger les tags"
+    },
+    "release": "Version",
+    "durationSeconds": "Durée (secondes)",
+    "oldest": "Plus anciens d’abord",
+    "newest": "Plus récents d’abord",
+    "rageClickCount": "{count, plural, one {# clic rageur} other {# clics rageurs}}",
+    "deadClickCount": "{count, plural, one {# clic mort} other {# clics morts}}",
+    "activity": {
+      "tab": "Activité",
+      "all": "Tout",
+      "actions": "Actions",
+      "search": "Rechercher dans l'activité...",
+      "filter": "Afficher",
+      "empty": "Aucun clic ni saisie enregistrés.",
+      "noMatch": "Rien ne correspond à la recherche.",
+      "events": "{count, plural, one {# événement} other {# événements}}",
+      "more": "{count, plural, one {# de plus} other {# de plus}}",
+      "requests": "{count, plural, one {# requête} other {# requêtes}}",
+      "openIssue": "Ouvrir le problème"
+    },
+    "details": {
+      "tab": "Détails",
+      "session": "Session",
+      "user": "Utilisateur",
+      "started": "Début",
+      "id": "ID du replay",
+      "sdkOptions": "Options du SDK"
+    }
+  },
   "transactions": {
     "measurements": {
       "lcp": "LCP",
@@ -1979,7 +2149,8 @@
       "uptime": "Vérifications de disponibilité",
       "crons": "Check-ins cron",
       "sourceMaps": "Source maps",
-      "debugFiles": "Source maps et fichiers de débogage"
+      "debugFiles": "Source maps et fichiers de débogage",
+      "replays": "Session replays"
     },
     "overview": {
       "title": "Espace utilisé",
@@ -2083,7 +2254,8 @@
       "emptyIssues": "{count, plural, =1 {# issue vide} other {# issues vides}}",
       "sourceMaps": "{count, plural, =1 {# source map inutilisée} other {# source maps inutilisées}}",
       "pluginRows": "{count, plural, =1 {# ligne de plugin} other {# lignes de plugins}}",
-      "debugFiles": "{count, plural, =1 {# fichier de débogage inutilisé} other {# fichiers de débogage inutilisés}}"
+      "debugFiles": "{count, plural, =1 {# fichier de débogage inutilisé} other {# fichiers de débogage inutilisés}}",
+      "replays": "{count, plural, =1 {# session replay} other {# session replays}}"
     },
     "deleteAction": "Supprimer des données",
     "kindHint": {
@@ -2093,7 +2265,8 @@
       "metrics": "Compteurs, jauges et distributions",
       "uptime": "Requêtes vers vos URL surveillées",
       "crons": "Exécutions signalées par vos tâches planifiées",
-      "debugFiles": "Depuis leur dernier envoi ou usage : un fichier qui symbolise encore des erreurs est conservé"
+      "debugFiles": "Depuis leur dernier envoi ou usage : un fichier qui symbolise encore des erreurs est conservé",
+      "replays": "Ce que les utilisateurs ont vu et fait, enregistré par le navigateur"
     },
     "delete": {
       "title": "Supprimer des données maintenant",
@@ -2471,7 +2644,14 @@
       "sectionAttachments": "Pièces jointes",
       "attachmentDownload": "Télécharger",
       "attachmentsFailed": "Impossible de charger les pièces jointes",
-      "userFeedbackFailed": "Impossible de charger les retours des utilisateurs"
+      "userFeedbackFailed": "Impossible de charger les retours des utilisateurs",
+      "sectionReplay": "Session Replay",
+      "sectionEvidence": "Preuves",
+      "evidence": {
+        "clicked_element": "Élément cliqué",
+        "selector": "Chemin du sélecteur",
+        "component_name": "Composant React"
+      }
     },
     "feedback": {
       "title": "Retours utilisateurs",
@@ -2497,7 +2677,8 @@
       "page": "Page",
       "received": "Reçu",
       "openIssue": "Ouvrir comme ticket",
-      "back": "Retour à la liste"
+      "back": "Retour à la liste",
+      "replay": "Session Replay"
     },
     "spanCount": "{count, plural, =1 {# span} other {# spans}}",
     "metricDetail": {
@@ -2801,6 +2982,7 @@
         "logs": "Logs structurés du SDK.",
         "metrics": "Compteurs, jauges et distributions envoyés par le SDK.",
         "crons": "Check-ins des tâches planifiées.",
+        "replays": "Session replays : ce que les utilisateurs ont vu et fait dans le navigateur.",
         "agents": "Traces d’agents IA : les spans gen_ai des données de performance."
       }
     },
@@ -2975,6 +3157,15 @@
         "none": "Aucune intégration des types qu'il utilise pour l'instant",
         "failed": "Impossible de modifier l'intégration"
       }
+    },
+    "replayIssues": {
+      "title": "Problèmes dans les replays",
+      "note": "Ce que Rustrak détecte dans un replay et ouvre comme un problème.",
+      "rageClicks": "Clics rageurs",
+      "rageClicksNote": "Quelqu’un a cliqué au moins cinq fois sur le même lien ou bouton sans que rien ne se passe.",
+      "hydrationErrors": "Erreurs d’hydratation",
+      "hydrationErrorsNote": "React a constaté que le HTML rendu par le serveur ne correspond pas à la page.",
+      "saveFailed": "Impossible d’enregistrer le réglage"
     }
   },
   "github": {
@@ -3446,7 +3637,8 @@
       "start": "Début",
       "status": "Statut",
       "spanId": "Id du span",
-      "missingInstrumentation": "instrumentation manquante"
+      "missingInstrumentation": "instrumentation manquante",
+      "replay": "Session Replay"
     },
     "overview": {
       "title": "Vue d'ensemble",
@@ -3553,6 +3745,7 @@
       "alert-rules": "Règles d'alerte",
       "monitors": "Moniteurs cron",
       "uptime": "Moniteurs de disponibilité",
+      "replays": "Session replays",
       "project": "Paramètres du projet",
       "client-keys": "Clés SDK (DSN)",
       "project-members": "Membres du projet",
@@ -3635,6 +3828,7 @@
       "logs": "Flux de journaux du projet.",
       "metrics": "Métriques applicatives : compteurs, jauges et distributions.",
       "sessions": "Santé des releases : sessions et utilisateurs sans crash.",
+      "replays": "Session replays : ce que les utilisateurs ont vu et fait dans le navigateur.",
       "releases": "Releases, leurs commits et déploiements.",
       "source-maps": "Source maps et fichiers de débogage pour des stack traces lisibles.",
       "alert-rules": "Règles qui envoient des notifications par Slack, webhook ou e-mail lorsque leurs conditions sont remplies.",

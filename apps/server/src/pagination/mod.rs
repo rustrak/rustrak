@@ -167,6 +167,30 @@ pub enum ProjectSort {
     Name,
 }
 
+/// What a replay list sorts by: the figures it shows
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ReplaySort {
+    /// When it started
+    #[default]
+    StartedAt,
+    /// How long it ran
+    Duration,
+    /// Its browser's name
+    Browser,
+    /// Its operating system's name
+    Os,
+    /// Clicks nothing answered
+    CountDeadClicks,
+    /// Clicks nothing answered, clicked 5 times or more
+    CountRageClicks,
+    /// Errors sent while it recorded
+    CountErrors,
+    /// Its errors and the pages it went through, as Sentry weighs them
+    Activity,
+}
+
 /// Sort order direction
 #[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq, schemars::JsonSchema)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -231,6 +255,8 @@ pub enum IssueCategory {
     Feedback,
     /// Performance issues found in transactions: N+1 queries
     Performance,
+    /// Issues found in session replays: rage clicks and hydration errors
+    Frontend,
 }
 
 impl IssueCategory {
@@ -240,6 +266,7 @@ impl IssueCategory {
             Self::Error => "error",
             Self::Feedback => "feedback",
             Self::Performance => "performance",
+            Self::Frontend => "frontend",
         }
     }
 }

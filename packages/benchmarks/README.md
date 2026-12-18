@@ -23,6 +23,7 @@ scripts/lab.sh --scenario backlog --runs 1       # memory per pending event
 scripts/lab.sh --scenario large --runs 1         # 4 MiB events + one ~64 MiB envelope
 scripts/lab.sh --scenario mixed                  # 500 req/s ingest + 4 readers on a 50k-event DB
 scripts/lab.sh --postgres                        # ingest against a postgres:19 container
+scripts/lab.sh --no-baseline -- --replays --event-size 100000   # session replay segments, a new replay each
 scripts/lab.sh --no-baseline --also arena:MALLOC_ARENA_MAX=2   # env A/B on the candidate
 scripts/lab.sh --release                         # shipped profile (fat LTO) for final numbers
 scripts/lab.sh --tmpfs                           # data on tmpfs: CPU-only control, not a headline

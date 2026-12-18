@@ -316,6 +316,7 @@ With `docker run`, the same is `--stop-timeout 30`; in Kubernetes,
 |----------|---------|-------------|
 | `INGEST_DIR` | `/tmp/rustrak/ingest`; `/data/ingest` in the Docker image | Events accepted but not yet digested. Keep it on a persistent volume: the next start digests what is left there |
 | `SOURCEMAP_STORAGE_PATH` | `/data/sourcemaps` | Directory for source map chunk storage |
+| `REPLAY_STORAGE_PATH` | `/data/replays` | Directory for session replay recordings |
 | `SOURCEMAP_CACHE_MB` | `64` | Memory kept for parsed source maps across events |
 | `MAX_CHUNK_SIZE_BYTES` | `10485760` (10 MiB) | Largest single chunk a source map or debug file upload may send |
 | `SESSION_FLUSH_INTERVAL_SECS` | `30` | How often release health counts are written to the database |
@@ -349,6 +350,14 @@ Where Rustrak stores source map chunks uploaded by Sentry SDKs. The default is i
 
 ```bash
 SOURCEMAP_STORAGE_PATH=/var/lib/rustrak/sourcemaps
+```
+
+### REPLAY_STORAGE_PATH
+
+Where Rustrak keeps session replay recordings, one file per replay under `{REPLAY_STORAGE_PATH}/{project_id}/`. The default is inside the `/data` volume, so with `-v rustrak_data:/data` they persist with no setting. Each segment the SDK sends is appended as it arrives, compressed with zstd; 15 minutes after a replay's last segment its file is rewritten as one compressed stream, a fraction of the size. A replay from the Android or iOS SDK is a video instead: its MP4s, one per segment, sit in `{replay_id}.videos/` beside its file, stored as they came because they are compressed already. The database holds no recording, only what the replay list shows and searches. They are deleted after their replay, by the retention set for session replays in **Settings > Storage**: an hourly sweep removes the files, up to about two hours later.
+
+```bash
+REPLAY_STORAGE_PATH=/var/lib/rustrak/replays
 ```
 
 ### SOURCEMAP_CACHE_MB

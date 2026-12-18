@@ -27,6 +27,7 @@ export SESSION_SECRET_KEY="$(openssl rand -hex 32)"
 export CREATE_SUPERUSER="admin@example.com:password123"
 export DATABASE_URL="sqlite://./rustrak.db"
 export SOURCEMAP_STORAGE_PATH="./data/sourcemaps"
+export REPLAY_STORAGE_PATH="./data/replays"
 
 cargo run
 ```
@@ -76,6 +77,7 @@ The database and uploaded source maps live in the `/data` volume. Use the
 | `RUSTRAK_DASHBOARD_DIR` | No | `./static` | Where the compiled dashboard is; skipped when absent |
 | `DASHBOARD_URL` | No | `PUBLIC_URL` | Base of alert links, for a dashboard on another host |
 | `SOURCEMAP_STORAGE_PATH` | No | `/data/sourcemaps` | Where uploaded source maps are stored |
+| `REPLAY_STORAGE_PATH` | No | `/data/replays` | Where session replay recordings are stored |
 | `RUSTRAK_TELEMETRY` | No | `on` | `off` stops the anonymous heartbeat |
 
 The full list is in the [environment reference](https://rustrak.dev/configuration/environment).
