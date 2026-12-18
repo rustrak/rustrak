@@ -536,6 +536,7 @@ async fn a_streamed_query_names_the_transaction_it_ran_in() {
             "attributes": {
                 "sentry.op": text("db"),
                 "db.system": text("postgresql"),
+                "db.query.text": text("SELECT * FROM users WHERE id = $1"),
                 "sentry.segment.id": text(root),
             },
         })
@@ -593,9 +594,8 @@ async fn a_streamed_query_names_the_transaction_it_ran_in() {
 }
 
 /// Streamed span v2 `db.transaction` wrappers never get a query shape, even
-/// when one carries `db.query.text`; the SQL child's shape comes from
-/// `db.query.text`, not from its display name, and falls back to the span
-/// name when `db.query.text` is absent.
+/// when one carries `db.query.text`; a `db.query` child's shape comes only
+/// from `db.query.text`, never from its display name.
 #[tokio::test]
 async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
     use rustrak::digest::processors::SpanV2Processor;
@@ -675,8 +675,23 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
             "sentry.segment.id": text(root),
         },
     });
+    let sql_by_name_only = json!({
+        "trace_id": trace,
+        "span_id": "b000000000000004",
+        "parent_span_id": root,
+        "name": "SELECT * FROM users WHERE id = $1",
+        "start_timestamp": now - 0.7,
+        "end_timestamp": now - 0.5,
+        "is_segment": false,
+        "status": "ok",
+        "attributes": {
+            "sentry.op": text("db.query"),
+            "db.system": text("postgresql"),
+            "sentry.segment.id": text(root),
+        },
+    });
     for items in [
-        json!([wrapper, wrapper_with_text, sql]),
+        json!([wrapper, wrapper_with_text, sql, sql_by_name_only]),
         json!([segment_root]),
     ] {
         let container = json!({ "version": 2, "items": items });
@@ -691,7 +706,8 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
 
     let stored: Vec<(String, Option<i64>)> = sqlx::query_as(
         "SELECT span_id, query_group FROM spans WHERE project_id = $1 \
-         AND span_id IN ('b000000000000001', 'b000000000000002', 'b000000000000003')",
+         AND span_id IN ('b000000000000001', 'b000000000000002', 'b000000000000003', \
+         'b000000000000004')",
     )
     .bind(p)
     .fetch_all(&db.pool)
@@ -706,6 +722,7 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
     };
     assert_eq!(group_of("b000000000000001"), None);
     assert_eq!(group_of("b000000000000003"), None);
+    assert_eq!(group_of("b000000000000004"), None);
     assert!(group_of("b000000000000002").is_some());
 
     let (rows, total) = QueryService::list(&db.pool, p, 1, 25, &last_day())
