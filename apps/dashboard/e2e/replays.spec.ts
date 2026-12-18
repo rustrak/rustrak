@@ -82,10 +82,13 @@ test('an error sent during a replay opens it from the issue, with the error on i
   request,
 }) => {
   const project = await createProject(request);
+  // Nothing changed on the page after its first two seconds, but the session
+  // went on to the error, a minute in.
   const replayId = await sendReplay(
     request,
     project.dsn,
     recording('Basket page'),
+    { timestamp: Date.now() / 1000 },
   );
   const { issueId } = await sendError(request, project.dsn, {
     type: 'BasketError',
@@ -94,10 +97,12 @@ test('an error sent during a replay opens it from the issue, with the error on i
   });
 
   await page.goto(`/projects/${project.id}/issues/${issueId}`);
-  // The clip beside the event plays the page the user was on.
+  // The clip beside the event plays the page the user was on, from just
+  // before the error.
   await expect(
     page.frameLocator('iframe').getByText('Basket page'),
   ).toBeVisible();
+  await expect(page.getByText(/^0:5\d \/ 1:00$/)).toBeVisible();
   await page.getByRole('link', { name: 'Open replay' }).click();
 
   // Its mark on the timeline opens it in the list, which leads back to it.
@@ -449,6 +454,121 @@ test('a feedback whose replay was not kept shows no replay at all', async ({
   await page.goto(`/projects/${project.id}/feedback`);
   await expect(page.getByText('Nothing loads').first()).toBeVisible();
   await expect(page.getByText('Session Replay')).toHaveCount(0);
+});
+
+test('a replay that could not be read says so, and is read again on request', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const replayId = await sendReplay(
+    request,
+    project.dsn,
+    recording('Pay page'),
+  );
+  await sendFeedback(request, project.dsn, {
+    message: 'Slow checkout',
+    email: 'ana@example.com',
+    replayId,
+  });
+  let broken = true;
+  await page.route('**/recording', (route) =>
+    broken
+      ? route.fulfill({ status: 500, json: { detail: 'Internal error' } })
+      : route.fallback(),
+  );
+
+  await page.goto(`/projects/${project.id}/feedback`);
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(page.getByText('Session Replay')).toBeVisible();
+  await expect(page.getByText('Could not load the replay')).toBeVisible({
+    timeout: 20_000,
+  });
+  broken = false;
+  await retry.click();
+  await expect(page.frameLocator('iframe').getByText('Pay page')).toBeVisible();
+});
+
+test('a reader who may not see replays is not shown one, nor asks for it', async ({
+  browser,
+  request,
+}) => {
+  const project = await createProject(request);
+  const replayId = await sendReplay(
+    request,
+    project.dsn,
+    recording('Pay page'),
+  );
+  await sendFeedback(request, project.dsn, {
+    message: 'Slow checkout',
+    email: 'ana@example.com',
+    replayId,
+  });
+  const member = await createMember(request, browser);
+  const granted = await request.put(`/api/users/${member.id}/assignments`, {
+    data: {
+      assignments: [],
+      personal: {
+        permissions: [{ resource: 'issues', action: 'read' }],
+        project_ids: [project.id],
+      },
+    },
+  });
+  expect(granted.ok(), await granted.text()).toBe(true);
+  const asked: string[] = [];
+  member.page.on('request', (r) => {
+    if (r.url().includes('/replays/')) asked.push(r.url());
+  });
+
+  await member.page.goto(`/projects/${project.id}/feedback`);
+  await expect(member.page.getByText('Slow checkout').first()).toBeVisible();
+  await member.page.waitForLoadState('networkidle');
+  await expect(member.page.getByText('Session Replay')).toHaveCount(0);
+  expect(asked).toEqual([]);
+});
+
+test('each transaction of one replay opens its clip on its own moment', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const replayId = await sendReplay(
+    request,
+    project.dsn,
+    recording('Search page'),
+    { timestamp: Date.now() / 1000 },
+  );
+  const send = (name: string, durationMs: number) =>
+    sendTransaction(request, project.dsn, {
+      name,
+      durationMs,
+      span: 'GET /api/search',
+      op: 'pageload',
+      replayId,
+    });
+  // Both end now: the long one started about ten seconds into the replay.
+  await send('/early', 50_000);
+  await send('/late', 1_000);
+  const ids: Record<string, string> = {};
+  await expect
+    .poll(async () => {
+      const { items } = await (
+        await request.get(`/api/projects/${project.id}/transactions`)
+      ).json();
+      for (const item of items) ids[item.transaction_name] = item.id;
+      return Object.keys(ids).length;
+    })
+    .toBe(2);
+
+  await page.goto(`/projects/${project.id}/performance/${ids['/early']}`);
+  await expect(page.getByText(/^0:0\d \/ 1:00$/)).toBeVisible();
+  // The same page, now for the other one, without a reload.
+  await page.evaluate((href) => {
+    history.pushState({}, '', href);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, `/projects/${project.id}/performance/${ids['/late']}`);
+  await expect(page).toHaveURL(new RegExp(ids['/late']));
+  await expect(page.getByText(/^0:5\d \/ 1:00$/)).toBeVisible();
 });
 
 test('a request opens to what it sent and what came back, and memory is charted', async ({

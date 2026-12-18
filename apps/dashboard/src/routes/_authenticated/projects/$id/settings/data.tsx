@@ -55,7 +55,11 @@ function DataSettingsPage() {
         readOnly={readOnly}
       />
 
-      <ReplayIssuesSettings project={project} readOnly={readOnly} />
+      <ReplayIssuesSettings
+        key={project.id}
+        project={project}
+        readOnly={readOnly}
+      />
 
       <RateLimitSettings
         project={project}

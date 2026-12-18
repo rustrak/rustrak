@@ -1770,6 +1770,7 @@
       "linkCopied": "Link copiat"
     },
     "openReplay": "Deschide reluarea",
+    "clipFailed": "Replay-ul nu a putut fi încărcat",
     "allReplays": "Toate reluările",
     "countOfIssue": "{count, plural, =1 {# reluare a acestei probleme} few {# reluări ale acestei probleme} other {# de reluări ale acestei probleme}}",
     "seeAll": "{count, plural, =1 {Vezi reluarea} few {Vezi toate cele # reluări} other {Vezi toate cele # de reluări}}",

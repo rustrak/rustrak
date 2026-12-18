@@ -1770,6 +1770,7 @@
       "linkCopied": "リンクをコピーしました"
     },
     "openReplay": "リプレイを開く",
+    "clipFailed": "リプレイを読み込めませんでした",
     "allReplays": "すべてのリプレイ",
     "countOfIssue": "{count, plural, other {この issue のリプレイ # 件}}",
     "seeAll": "{count, plural, =1 {リプレイを見る} other {# 件のリプレイをすべて見る}}",

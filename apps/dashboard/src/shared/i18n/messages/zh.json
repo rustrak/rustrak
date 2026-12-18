@@ -1770,6 +1770,7 @@
       "linkCopied": "链接已复制"
     },
     "openReplay": "打开回放",
+    "clipFailed": "无法加载回放",
     "allReplays": "全部回放",
     "countOfIssue": "{count, plural, other {此问题的 # 个回放}}",
     "seeAll": "{count, plural, =1 {查看回放} other {查看全部 # 个回放}}",

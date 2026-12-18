@@ -33,6 +33,16 @@ describe('issueListParams', () => {
     expect(issueListParams(base, 'open')).not.toHaveProperty('category');
   });
 
+  it('keeps one category, the only one the API reads', () => {
+    const query = {
+      ...base,
+      filters: [{ id: 'category', value: ['performance', 'frontend'] }],
+    };
+    expect(withServerQuery(query).filters).toEqual([
+      { id: 'category', value: ['performance'] },
+    ]);
+  });
+
   it('drops a category the API does not read', () => {
     const query = {
       ...base,

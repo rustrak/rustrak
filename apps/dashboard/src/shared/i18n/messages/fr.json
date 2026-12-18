@@ -1770,6 +1770,7 @@
       "linkCopied": "Lien copié"
     },
     "openReplay": "Ouvrir le replay",
+    "clipFailed": "Impossible de charger le replay",
     "allReplays": "Tous les replays",
     "countOfIssue": "{count, plural, =1 {# replay de cette issue} other {# replays de cette issue}}",
     "seeAll": "{count, plural, =1 {Voir le replay} other {Voir les # replays}}",

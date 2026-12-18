@@ -14,7 +14,7 @@ import {
 } from '@/features/issue/ui/components/issue-properties';
 import { TagDistribution } from '@/features/issue/ui/components/tag-distribution';
 import { pluginQueries } from '@/features/plugin/api/queries';
-import { replayQueries } from '@/features/replay/api/queries';
+import { issueReplays } from '@/features/replay/api/queries';
 import { IssueReplays } from '@/features/replay/ui/components/issue-replays';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
@@ -59,7 +59,7 @@ export function EventRail({
   // or an issue none recorded, gets no block.
   const seesReplays = usePermissionsLater().can('replays', 'read', projectId);
   const replayPage = useQuery({
-    ...replayQueries.list(projectId, { issue_id: issueId, per_page: 5 }),
+    ...issueReplays(projectId, issueId),
     enabled: seesReplays,
   }).data;
   const replays = replayPage?.items ?? [];

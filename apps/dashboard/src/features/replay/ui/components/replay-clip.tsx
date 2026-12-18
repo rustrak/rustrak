@@ -1,4 +1,4 @@
-import type { ReplayError } from '@rustrak/client';
+import type { Replay, ReplayError } from '@rustrak/client';
 import { Button, ReplaysIcon, Skeleton } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo } from 'react';
@@ -10,40 +10,78 @@ import { useReplayActivity } from '@/features/replay/ui/hooks/use-replay-activit
 import { useReplayer } from '@/features/replay/ui/hooks/use-replayer';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { Link } from '@/shared/ui/components/link';
+import { LoadFailure } from '@/shared/ui/components/load-failure';
+import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { ReplayPlayer } from './replay-player';
 
 /**
  * The replay an error was sent from, opened a few seconds before it, beside
  * the event: what the user did right before it broke. Nothing at all, `frame`
- * included, when the replay was not kept.
+ * included, when the replay was not kept or the reader may not watch it.
  */
-export function ReplayClip({
-  projectId,
-  replayId,
-  errorAt,
-  frame = (clip) => clip,
-}: {
+export function ReplayClip(props: ClipProps) {
+  const can = usePermissionsLater();
+  if (!can.can('replays', 'read', props.projectId)) return null;
+  return (
+    <ReadClip
+      {...props}
+      withErrors={can.can('issues', 'read', props.projectId)}
+    />
+  );
+}
+
+interface ClipProps {
   projectId: number;
   replayId: string;
   /** When the error happened, as a Unix time in milliseconds. */
   errorAt: number;
   /** What the clip sits in: its section and title. */
   frame?: (clip: ReactNode) => ReactNode;
-}) {
+}
+
+function ReadClip({
+  projectId,
+  replayId,
+  errorAt,
+  frame = (clip) => clip,
+  withErrors,
+}: ClipProps & { withErrors: boolean }) {
+  const t = useTranslations('replays');
   const replay = useQuery(replayQueries.detail(projectId, replayId));
   const recording = useQuery(replayQueries.recording(projectId, replayId));
-  const errors = useQuery(replayQueries.errors(projectId, replayId));
-  if (recording.isError || replay.isError) return null;
-  if (!recording.data || !replay.data)
-    return frame(<Skeleton className="h-96" />);
+  // Its errors are issues': only who may see those gets their marks.
+  const errors = useQuery({
+    ...replayQueries.errors(projectId, replayId),
+    enabled: withErrors,
+  });
+  if (replay.data && recording.data) {
+    return frame(
+      // A new moment of the same replay is a new clip, opened there.
+      <Clip
+        key={errorAt}
+        projectId={projectId}
+        replayId={replayId}
+        errorAt={errorAt}
+        replay={replay.data}
+        segments={recording.data}
+        errors={errors.data ?? []}
+      />,
+    );
+  }
+  const failed = [replay, recording].find((read) => read.isError);
+  if (!failed?.error) return frame(<Skeleton className="h-96" />);
+  // Not kept, or not this reader's: nothing to say. Anything else may pass.
+  const { error } = failed.error;
+  if (error.kind === 'not_found' || error.kind === 'forbidden') return null;
   return frame(
-    <Clip
-      projectId={projectId}
-      replayId={replayId}
-      errorAt={errorAt}
-      startedAt={replay.data.started_at}
-      segments={recording.data}
-      errors={errors.data ?? []}
+    <LoadFailure
+      error={error}
+      title={t('clipFailed')}
+      notFoundOnMissing={false}
+      onRetry={() => {
+        void replay.refetch();
+        void recording.refetch();
+      }}
     />,
   );
 }
@@ -52,21 +90,21 @@ function Clip({
   projectId,
   replayId,
   errorAt,
-  startedAt,
+  replay,
   segments,
   errors,
 }: {
   projectId: number;
   replayId: string;
   errorAt: number;
-  startedAt: string;
+  replay: Replay;
   segments: unknown[][];
   errors: ReplayError[];
 }) {
   const t = useTranslations('replays');
   const events = useMemo(
-    () => replayEvents(segments, { started_at: startedAt }),
-    [segments, startedAt],
+    () => replayEvents(segments, replay),
+    [segments, replay],
   );
   const { visits, items } = useReplayActivity(events, errors);
   const first = events[0]?.timestamp ?? errorAt;

@@ -1770,6 +1770,7 @@
       "linkCopied": "링크를 복사했습니다"
     },
     "openReplay": "리플레이 열기",
+    "clipFailed": "리플레이를 불러오지 못했습니다",
     "allReplays": "모든 리플레이",
     "countOfIssue": "{count, plural, other {이 이슈의 리플레이 #개}}",
     "seeAll": "{count, plural, =1 {리플레이 보기} other {리플레이 #개 모두 보기}}",

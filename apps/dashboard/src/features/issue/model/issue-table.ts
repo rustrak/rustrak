@@ -67,6 +67,8 @@ export function withServerQuery(query: DataTableQuery): DataTableQuery {
     const allowed = FIXED_VALUES[filter.id];
     if (!allowed || !Array.isArray(filter.value)) return [filter];
     const value = filter.value.filter((v) => allowed.has(String(v)));
+    // A list is read by its first category alone, so it keeps only that.
+    if (filter.id === 'category') value.splice(1);
     return value.length ? [{ ...filter, value }] : [];
   });
   return {

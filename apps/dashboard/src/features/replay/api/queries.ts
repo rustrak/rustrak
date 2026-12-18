@@ -6,6 +6,11 @@ import { api } from '@/shared/api/rustrak';
 
 type ReplaysListQuery = NonNullable<ReplaysListData['query']>;
 
+/** The latest replays that recorded one of an issue's errors. */
+export function issueReplays(projectId: number, issueId: string) {
+  return replayQueries.list(projectId, { issue_id: issueId, per_page: 5 });
+}
+
 export const replayQueries = {
   all: (projectId: number) => [...projectScope(projectId), 'replays'] as const,
   /** A page of a project's replays, the latest started first. */

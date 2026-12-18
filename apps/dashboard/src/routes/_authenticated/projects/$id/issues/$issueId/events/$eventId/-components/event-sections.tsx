@@ -27,7 +27,6 @@ import type { ApiError } from '@/shared/api/query';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { CopyAsDropdown } from '@/shared/ui/components/copy-as-dropdown';
 import { LoadFailure } from '@/shared/ui/components/load-failure';
-import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { Section } from './collapsible-section';
 
 type EventPayload = ReturnType<typeof readEventPayload>;
@@ -65,10 +64,8 @@ export function EventSections({
   const attachmentHref = (attachment: AttachmentInfo) =>
     `/api/projects/${projectId}/attachments/${attachment.id}`;
   const attachments = attachmentsRead.data ?? [];
-  // The replay the error was sent from, for a reader who may watch it.
-  const replayId = usePermissionsLater().can('replays', 'read', projectId)
-    ? replayIdOf(eventData)
-    : undefined;
+  // The replay the error was sent from; the clip asks whether it may show it.
+  const replayId = replayIdOf(eventData);
   // The feedback users sent about the issue, which the loader started.
   const userReportsRead = useInfiniteQuery(
     issueQueries.userReports(projectId, issueId),
