@@ -1,5 +1,12 @@
 # @rustrak/plugin
 
+## 0.40.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rustrak/ui@0.40.0
+
 ## 0.39.1
 
 ### Patch Changes
