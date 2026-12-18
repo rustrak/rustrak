@@ -3828,6 +3828,7 @@
       "logs": "Fluxul de jurnale al proiectului.",
       "metrics": "Metricile aplicației: contoare, gauge-uri și distribuții.",
       "sessions": "Sănătatea release-urilor: sesiuni și utilizatori fără crash.",
+      "replays": "Session replays: ce au văzut și au făcut utilizatorii în browser.",
       "releases": "Release-uri, commiturile și deploy-urile lor.",
       "source-maps": "Source maps și fișiere de depanare pentru stack trace-uri lizibile.",
       "alert-rules": "Reguli care trimit notificări prin Slack, webhook sau e-mail când condițiile sunt îndeplinite.",

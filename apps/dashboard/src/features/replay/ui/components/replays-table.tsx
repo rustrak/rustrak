@@ -144,6 +144,7 @@ export function ReplaysTable({
             numeric: true,
             width: 104,
             align: 'end',
+            mobile: true,
           },
         }),
         column.accessor('count_dead_clicks', {

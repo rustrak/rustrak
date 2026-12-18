@@ -381,7 +381,8 @@ export class RecordedPage {
     if (typeof image === 'string') {
       if (element.localName === 'canvas') {
         this.drawings.set(id, { src: image, box: [] });
-      } else element.setAttribute('src', image);
+      } else if (element.localName === 'img')
+        element.setAttribute('src', image);
     } else if (element.localName === 'canvas')
       this.resizeCanvas(id, attributes);
     if (x !== undefined || y !== undefined) {

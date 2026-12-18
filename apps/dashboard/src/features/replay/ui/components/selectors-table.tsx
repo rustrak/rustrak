@@ -61,7 +61,12 @@ export function SelectorsTable({
               {getValue()}
             </span>
           ),
-          meta: { label: t('columns.deadClicks'), width: 120, align: 'end' },
+          meta: {
+            label: t('columns.deadClicks'),
+            width: 120,
+            align: 'end',
+            mobile: true,
+          },
         }),
         column.accessor('count_rage_clicks', {
           id: 'rage',

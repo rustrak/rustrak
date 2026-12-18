@@ -3828,6 +3828,7 @@
       "logs": "Flux de journaux du projet.",
       "metrics": "Métriques applicatives : compteurs, jauges et distributions.",
       "sessions": "Santé des releases : sessions et utilisateurs sans crash.",
+      "replays": "Session replays : ce que les utilisateurs ont vu et fait dans le navigateur.",
       "releases": "Releases, leurs commits et déploiements.",
       "source-maps": "Source maps et fichiers de débogage pour des stack traces lisibles.",
       "alert-rules": "Règles qui envoient des notifications par Slack, webhook ou e-mail lorsque leurs conditions sont remplies.",

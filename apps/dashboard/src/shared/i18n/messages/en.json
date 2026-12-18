@@ -3828,6 +3828,7 @@
       "logs": "Project log stream.",
       "metrics": "Application metrics: counters, gauges and distributions.",
       "sessions": "Release health: crash-free sessions and users.",
+      "replays": "Session replays: what users saw and did in the browser.",
       "releases": "Releases, their commits and deploys.",
       "source-maps": "Source maps and debug files used to show readable stack traces.",
       "alert-rules": "Rules that send notifications by Slack, webhook or email when conditions are met.",

@@ -64,7 +64,7 @@ function ReadClip({
         errorAt={errorAt}
         replay={replay.data}
         segments={recording.data}
-        errors={errors.data ?? []}
+        errors={withErrors ? (errors.data ?? []) : []}
       />,
     );
   }

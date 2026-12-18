@@ -73,7 +73,8 @@ export function ReplayTrace({
                         className="absolute inset-y-0 min-w-0.5 rounded-full bg-chart-1"
                         style={{
                           left: `${Math.min(100, (from / span) * 100)}%`,
-                          width: `${Math.min(100, (length / span) * 100)}%`,
+                          // Cut where the replay ends, not past it.
+                          width: `${Math.max(0, Math.min(length, span - from) / span) * 100}%`,
                         }}
                       />
                     </span>

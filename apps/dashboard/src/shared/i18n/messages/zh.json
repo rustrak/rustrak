@@ -3828,6 +3828,7 @@
       "logs": "项目日志流。",
       "metrics": "应用指标：计数器、仪表和分布。",
       "sessions": "版本健康度：无崩溃会话和用户。",
+      "replays": "会话回放：用户在浏览器中看到和做过的事。",
       "releases": "版本及其提交和部署。",
       "source-maps": "用于显示可读堆栈的 Source Map 和调试文件。",
       "alert-rules": "满足条件时通过 Slack、Webhook 或邮件发送通知的规则。",

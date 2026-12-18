@@ -139,13 +139,14 @@ fn event_of(
     timestamp: f64,
 ) -> Value {
     let replay_id = replay_id.simple().to_string();
-    let mut contexts = Map::new();
+    // The SDK's own contexts first, so none takes the place of the replay.
+    let mut contexts = match replay_event.get("contexts") {
+        Some(Value::Object(own)) => own.clone(),
+        _ => Map::new(),
+    };
     contexts.insert("replay".into(), json!({ "replay_id": replay_id }));
     if let Some(trace_id) = replay_event.pointer("/trace_ids/0") {
         contexts.insert("trace".into(), json!({ "trace_id": trace_id }));
-    }
-    if let Some(Value::Object(own)) = replay_event.get("contexts") {
-        contexts.extend(own.clone());
     }
     let mut tags = Map::new();
     tags.insert("replayId".into(), json!(replay_id));

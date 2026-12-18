@@ -125,7 +125,7 @@ To stop storing replays, turn **Replays** off in the project's [products](/usage
 
 ## Limits
 
-- Each part of a recording can be up to 10 MB compressed and 100 MB once inflated. A larger or broken part is dropped, and the rest of the replay still plays.
+- Each part of a recording can be up to 10 MB compressed and 100 MB once inflated. A larger one is dropped with the rest of what the SDK sent alongside it, and a broken one alone. The other parts still play, unless the dropped one was the first: a replay plays from its first part.
 - Images and fonts are not in the recording. The player loads them from your site, so one you have deleted since, or that needs a login, is missing.
 - A `<canvas>` needs the SDK's `replayCanvasIntegration()`.
 - What is inside an `<iframe>` from another site is not recorded.

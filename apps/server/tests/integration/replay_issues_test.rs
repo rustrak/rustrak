@@ -127,6 +127,10 @@ async fn a_rage_click_becomes_an_issue_that_leads_back_to_its_replay() {
             "user": {"email": "jane@example.com"},
             "tags": {"plan": "pro"},
             "trace_ids": ["0123456789abcdef0123456789abcdef"],
+            "contexts": {
+                "browser": {"name": "Firefox"},
+                "replay": {"replay_id": "ffffffffffffffffffffffffffffffff"},
+            },
         })
     );
 
@@ -160,6 +164,12 @@ async fn a_rage_click_becomes_an_issue_that_leads_back_to_its_replay() {
     assert_eq!(data["tags"]["plan"], "pro");
     assert_eq!(data["tags"]["url"], PAY);
     assert_eq!(data["tags"]["replayId"], json!(replay.simple().to_string()));
+    // The SDK's own contexts stay, but never in place of the replay it came from.
+    assert_eq!(data["contexts"]["browser"]["name"], "Firefox");
+    assert_eq!(
+        data["contexts"]["replay"]["replay_id"],
+        json!(replay.simple().to_string())
+    );
     assert_eq!(data["timestamp"].as_f64(), Some(1797016020.5));
     let evidence = &data["occurrence"]["evidence"];
     assert_eq!(evidence["selector"], "button#pay");

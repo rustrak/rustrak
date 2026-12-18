@@ -77,6 +77,38 @@ test('a replay plays back the page the browser recorded', async ({
   await expect(page.getByText('0:02 / 0:02')).toBeVisible();
 });
 
+test('a recorded frame never sends the viewer to an address', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const events = recording('Framed page');
+  // A frame given an image address, which only images and canvases take.
+  const body = (events[1].data as any).node.childNodes[0].childNodes[0];
+  body.childNodes.push({
+    type: 2,
+    id: 5,
+    tagName: 'iframe',
+    attributes: { rr_dataURL: 'https://leak.example.com/frame' },
+    childNodes: [],
+  });
+  await sendReplay(request, project.dsn, events);
+  const asked: string[] = [];
+  await page.route('https://leak.example.com/**', (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ body: 'Leaked' });
+  });
+
+  await page.goto(`/projects/${project.id}/replays`);
+  await page.getByRole('row').filter({ hasText: '0:02' }).click();
+  await expect(
+    page.frameLocator('iframe').getByText('Framed page'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.getByText('0:02 / 0:02')).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
 test('an error sent during a replay opens it from the issue, with the error on its timeline', async ({
   page,
   request,
