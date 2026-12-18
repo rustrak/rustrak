@@ -290,7 +290,8 @@ psql -h localhost -U rustrak rustrak < backup.sql
 **SQLite:** everything lives in the `/data` volume: the database at
 `/data/rustrak.db`, uploaded source maps under `/data/sourcemaps` and session
 replay recordings under `/data/replays`. The
-simplest backup is the whole volume, with the server stopped:
+simplest backup is the whole volume, with the server stopped. If
+`REPLAY_STORAGE_PATH` points outside `/data`, back up that directory too:
 
 ```bash
 docker stop rustrak
@@ -321,7 +322,8 @@ docker run --rm -v rustrak_data:/data -v "$PWD":/backup alpine sh -c \
 ```
 
 **Source maps and session replays with PostgreSQL** live in the server's `/data`
-volume, not in the database. Back up that volume too.
+volume, not in the database. Back up that volume too, and the directory
+`REPLAY_STORAGE_PATH` names if it is elsewhere.
 
 ## Pre-launch checklist
 

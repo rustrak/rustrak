@@ -24,7 +24,7 @@ Select rows with the checkboxes to resolve, archive, assign or delete several is
 
 Rustrak opens an issue for two problems it finds in a replay, as Sentry does:
 
-- **Rage Click**: someone clicked the same link, button or input five times or more and the page did not change for seven seconds. There is one issue per element, and it shows the element, its selector and, when the SDK sends it, its React component.
+- **Rage Click**: someone clicked the same link, button or input five times or more and the page did not change for seven seconds. There is one issue per CSS selector, so two elements with the same selector on different pages share one: check each event's page. It shows the element, its selector and, when the SDK sends it, its React component.
 - **Hydration Error**: React found that the HTML the server rendered does not match the page. All of a project's are one issue.
 
 Each event plays the replay from just before it happened. These issues fire your [alert rules](/usage/alerts) like an error, and their events count against the project's [rate limits](/configuration/environment#rate-limiting). To stop either kind, turn it off under **Replay issues** in the project's **Data** settings.

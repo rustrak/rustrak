@@ -29,7 +29,7 @@ Both say what the next cleanup would delete with your changes before you save. *
 
 What a cleanup does:
 
-- Deletes **events**, **transactions** (their **spans** go with them), **logs**, **metrics**, **uptime checks**, **cron check-ins** and **session replays**, with their recordings, older than each project's period for that kind. Two kinds of cron check-in stay whatever their age: a run still in progress, and the newest 720 of each monitor environment, the most a failure threshold can count.
+- Deletes **events**, **transactions** (their **spans** go with them), **logs**, **metrics**, **uptime checks**, **cron check-ins** and **session replays** older than each project's period for that kind. A replay's recording files go in an hourly sweep, up to about two hours after the cleanup reports it done. Two kinds of cron check-in stay whatever their age: a run still in progress, and the newest 720 of each monitor environment, the most a failure threshold can count.
 - Deletes the **source maps and debug files** not uploaded or used within each project's period for them. Events already stored keep their symbolicated stack traces: Rustrak symbolicates when an event arrives, not when you read it.
 - Removes any **issue** left with zero events, and keeps the event counts on projects and issues in sync.
 - Deletes the **source maps no upload references** any more: the ones the step above left unused, and the ones a deleted project left behind. Referenced files are never touched.
