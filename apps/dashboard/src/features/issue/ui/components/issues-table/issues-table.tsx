@@ -13,6 +13,7 @@ import {
   type DataTableQuery,
   DeleteIcon,
   EnvironmentIcon,
+  IssuesIcon,
   Menu,
   type MenuAction,
   MuteIcon,
@@ -30,7 +31,10 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { issueMutations } from '@/features/issue/api/mutations';
 import { PRIORITIES } from '@/features/issue/model/actions';
 import { archiveActions } from '@/features/issue/model/archive';
-import type { IssueView } from '@/features/issue/model/issue-table';
+import {
+  ISSUE_CATEGORIES,
+  type IssueView,
+} from '@/features/issue/model/issue-table';
 import {
   type ArchiveChange,
   toggleArchive,
@@ -139,6 +143,17 @@ export function IssuesTable({
   const fields = useMemo<QueryField[]>(
     () => [
       ...queryFieldsFromColumns(columns),
+      {
+        key: 'category',
+        label: t('table.category'),
+        icon: IssuesIcon,
+        variant: 'options',
+        multiple: false,
+        options: ISSUE_CATEGORIES.map((value) => ({
+          value,
+          label: t(`table.categories.${value}`),
+        })),
+      },
       {
         key: 'environment',
         label: t('table.environment'),

@@ -25,6 +25,32 @@ describe('issueListParams', () => {
     expect(issueListParams(base, 'all')).toMatchObject({ filter: 'all' });
   });
 
+  it('asks for one category, and for errors when none is picked', () => {
+    const frontend = { id: 'category', value: ['frontend'] };
+    expect(
+      issueListParams({ ...base, filters: [frontend] }, 'open'),
+    ).toMatchObject({ category: 'frontend' });
+    expect(issueListParams(base, 'open')).not.toHaveProperty('category');
+  });
+
+  it('keeps one category, the only one the API reads', () => {
+    const query = {
+      ...base,
+      filters: [{ id: 'category', value: ['performance', 'frontend'] }],
+    };
+    expect(withServerQuery(query).filters).toEqual([
+      { id: 'category', value: ['performance'] },
+    ]);
+  });
+
+  it('drops a category the API does not read', () => {
+    const query = {
+      ...base,
+      filters: [{ id: 'category', value: ['nonsense'] }],
+    };
+    expect(withServerQuery(query).filters).toEqual([]);
+  });
+
   it('sends every filter in the shape the API reads', () => {
     const params = issueListParams(
       {

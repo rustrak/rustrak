@@ -1,4 +1,8 @@
-import type { FeedbackListResponse, IssueStatusUpdate } from '@rustrak/client';
+import type {
+  FeedbackListResponse,
+  FeedbackResponse,
+  IssueStatusUpdate,
+} from '@rustrak/client';
 import {
   cn,
   EmptyState,
@@ -9,6 +13,7 @@ import {
   Tabs,
 } from '@rustrak/ui';
 import { useMutation } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { issueMutations } from '@/features/issue/api/mutations';
 import {
   landingAfter,
@@ -58,6 +63,7 @@ export function FeedbackMailbox({
   isLoading,
   onSearch,
   projectNames,
+  renderReplay,
 }: {
   feedback: FeedbackListResponse;
   search: MailboxSearch;
@@ -66,6 +72,8 @@ export function FeedbackMailbox({
   onSearch: OnSearch;
   /** Across projects, each row names the project it came from. */
   projectNames?: ReadonlyMap<number, string>;
+  /** The session a feedback was sent from, played in its pane. */
+  renderReplay?: (feedback: FeedbackResponse) => ReactNode;
 }) {
   const t = useTranslations('projectPages');
   const tIssues = useTranslations('issues');
@@ -177,6 +185,7 @@ export function FeedbackMailbox({
           onResolve={resolve}
           onSpam={spam}
           onBack={() => select(undefined)}
+          replay={renderReplay?.(current)}
         />
       </div>
     </Page>

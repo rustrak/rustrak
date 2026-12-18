@@ -640,7 +640,12 @@
         "muted": "已归档",
         "all": "全部"
       },
-      "project": "项目"
+      "project": "项目",
+      "category": "类别",
+      "categories": {
+        "performance": "性能",
+        "frontend": "前端"
+      }
     },
     "detail": {
       "linkCopied": "已复制链接",
@@ -659,6 +664,7 @@
       "properties": "属性",
       "tags": "标签",
       "code": "代码",
+      "replays": "回放",
       "activity": "动态",
       "resolvedInNextRelease": "在下一个版本中",
       "resolvedInRelease": "在 {version} 中"
@@ -1763,8 +1769,11 @@
       "copyLink": "复制此刻的链接",
       "linkCopied": "链接已复制"
     },
+    "openReplay": "打开回放",
+    "clipFailed": "无法加载回放",
     "allReplays": "全部回放",
     "countOfIssue": "{count, plural, other {此问题的 # 个回放}}",
+    "seeAll": "{count, plural, =1 {查看回放} other {查看全部 # 个回放}}",
     "panels": {
       "console": "控制台",
       "network": "网络",
@@ -2635,7 +2644,14 @@
       "sectionAttachments": "附件",
       "attachmentDownload": "下载",
       "attachmentsFailed": "无法加载附件",
-      "userFeedbackFailed": "无法加载用户反馈"
+      "userFeedbackFailed": "无法加载用户反馈",
+      "sectionReplay": "会话回放",
+      "sectionEvidence": "证据",
+      "evidence": {
+        "clicked_element": "被点击的元素",
+        "selector": "选择器路径",
+        "component_name": "React 组件"
+      }
     },
     "feedback": {
       "title": "用户反馈",
@@ -2661,7 +2677,8 @@
       "page": "页面",
       "received": "收到时间",
       "openIssue": "作为问题打开",
-      "back": "返回列表"
+      "back": "返回列表",
+      "replay": "会话回放"
     },
     "spanCount": "{count} 个跨度",
     "metricDetail": {
@@ -3140,6 +3157,15 @@
         "none": "暂无它所用类型的集成",
         "failed": "无法更改该集成"
       }
+    },
+    "replayIssues": {
+      "title": "回放问题",
+      "note": "在会话回放中发现并单独创建问题的情况。",
+      "rageClicks": "狂点",
+      "rageClicksNote": "有人在同一个链接或按钮上点击了五次或更多次，但没有任何反应。",
+      "hydrationErrors": "水合错误",
+      "hydrationErrorsNote": "React 发现服务器渲染的 HTML 与页面不一致。",
+      "saveFailed": "无法保存回放问题设置"
     }
   },
   "github": {
@@ -3611,7 +3637,8 @@
       "start": "开始",
       "status": "状态",
       "spanId": "Span ID",
-      "missingInstrumentation": "缺少插桩"
+      "missingInstrumentation": "缺少插桩",
+      "replay": "会话回放"
     },
     "overview": {
       "title": "概览",

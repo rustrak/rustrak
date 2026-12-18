@@ -640,7 +640,12 @@
         "muted": "Archivés",
         "all": "Tous"
       },
-      "project": "Projet"
+      "project": "Projet",
+      "category": "Catégorie",
+      "categories": {
+        "performance": "Performance",
+        "frontend": "Frontend"
+      }
     },
     "detail": {
       "linkCopied": "Lien copié",
@@ -659,6 +664,7 @@
       "properties": "Propriétés",
       "tags": "Tags",
       "code": "Code",
+      "replays": "Replays",
       "activity": "Activité",
       "resolvedInNextRelease": "Dans la prochaine version",
       "resolvedInRelease": "Dans {version}"
@@ -1763,8 +1769,11 @@
       "copyLink": "Copier le lien vers ce moment",
       "linkCopied": "Lien copié"
     },
+    "openReplay": "Ouvrir le replay",
+    "clipFailed": "Impossible de charger le replay",
     "allReplays": "Tous les replays",
     "countOfIssue": "{count, plural, =1 {# replay de cette issue} other {# replays de cette issue}}",
+    "seeAll": "{count, plural, =1 {Voir le replay} other {Voir les # replays}}",
     "panels": {
       "console": "Console",
       "network": "Réseau",
@@ -2635,7 +2644,14 @@
       "sectionAttachments": "Pièces jointes",
       "attachmentDownload": "Télécharger",
       "attachmentsFailed": "Impossible de charger les pièces jointes",
-      "userFeedbackFailed": "Impossible de charger les retours des utilisateurs"
+      "userFeedbackFailed": "Impossible de charger les retours des utilisateurs",
+      "sectionReplay": "Session Replay",
+      "sectionEvidence": "Preuves",
+      "evidence": {
+        "clicked_element": "Élément cliqué",
+        "selector": "Chemin du sélecteur",
+        "component_name": "Composant React"
+      }
     },
     "feedback": {
       "title": "Retours utilisateurs",
@@ -2661,7 +2677,8 @@
       "page": "Page",
       "received": "Reçu",
       "openIssue": "Ouvrir comme ticket",
-      "back": "Retour à la liste"
+      "back": "Retour à la liste",
+      "replay": "Session Replay"
     },
     "spanCount": "{count, plural, =1 {# span} other {# spans}}",
     "metricDetail": {
@@ -3140,6 +3157,15 @@
         "none": "Aucune intégration des types qu'il utilise pour l'instant",
         "failed": "Impossible de modifier l'intégration"
       }
+    },
+    "replayIssues": {
+      "title": "Problèmes dans les replays",
+      "note": "Ce que Rustrak détecte dans un replay et ouvre comme un problème.",
+      "rageClicks": "Clics rageurs",
+      "rageClicksNote": "Quelqu’un a cliqué au moins cinq fois sur le même lien ou bouton sans que rien ne se passe.",
+      "hydrationErrors": "Erreurs d’hydratation",
+      "hydrationErrorsNote": "React a constaté que le HTML rendu par le serveur ne correspond pas à la page.",
+      "saveFailed": "Impossible d’enregistrer le réglage"
     }
   },
   "github": {
@@ -3611,7 +3637,8 @@
       "start": "Début",
       "status": "Statut",
       "spanId": "Id du span",
-      "missingInstrumentation": "instrumentation manquante"
+      "missingInstrumentation": "instrumentation manquante",
+      "replay": "Session Replay"
     },
     "overview": {
       "title": "Vue d'ensemble",

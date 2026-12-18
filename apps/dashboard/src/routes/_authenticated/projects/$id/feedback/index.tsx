@@ -14,6 +14,7 @@ import {
   type OnSearch,
 } from '@/features/issue/ui/components/feedback-mailbox';
 import { projectQueries } from '@/features/project/api/queries';
+import { FeedbackReplay } from '@/features/replay/ui/components/feedback-replay';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import {
   searchOneOf,
@@ -86,6 +87,7 @@ function FeedbackPage() {
         page={page}
         isLoading={mailbox !== liveMailbox || page !== livePage}
         onSearch={onSearch}
+        renderReplay={(feedback) => <FeedbackReplay feedback={feedback} />}
       />
     </FeedbackFrame>
   );
