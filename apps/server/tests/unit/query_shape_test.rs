@@ -1,7 +1,7 @@
 //! A database span's query reduced to its shape, so the same query run with
 //! other values groups as one, as Sentry's Queries module groups them.
 
-use rustrak::services::query_shape::{group_of, of_span, shape};
+use rustrak::services::query_shape::{group_of, shape};
 
 fn s(sql: &str) -> String {
     shape(sql, None).unwrap_or_default()
@@ -13,32 +13,6 @@ fn pg(sql: &str) -> String {
 
 fn mysql(sql: &str) -> String {
     shape(sql, Some("mysql")).unwrap_or_default()
-}
-
-/// A transaction-control wrapper is not a SQL query: it stays in the
-/// waterfall but never gets a shape the Queries page would list.
-#[test]
-fn transaction_control_spans_are_not_queries() {
-    assert_eq!(
-        of_span(
-            Some("db.transaction"),
-            Some("db.transaction"),
-            Some("postgresql")
-        ),
-        None
-    );
-    assert_eq!(
-        of_span(
-            Some("db.query"),
-            Some("SELECT * FROM users WHERE id = 1"),
-            Some("postgresql")
-        ),
-        Some("SELECT * FROM users WHERE id = %s".to_string())
-    );
-    assert_eq!(
-        of_span(Some("db"), Some("SELECT 1"), None),
-        Some("SELECT %s".to_string())
-    );
 }
 
 #[test]

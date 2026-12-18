@@ -255,16 +255,15 @@ pub fn shape(query: &str, db_system: Option<&str>) -> Option<String> {
 }
 
 /// A span's query shape when it is a database query Sentry's Queries
-/// module would list: an op of `db` or `db.*`, and neither a key-value or
-/// document store, whose commands are not SQL, nor the `db.transaction`
-/// op SDKs use for a transaction-control wrapper rather than a query.
+/// module would list: an op of `db` or `db.*`, and not a key-value or
+/// document store, whose commands are not SQL.
 pub fn of_span(
     op: Option<&str>,
     description: Option<&str>,
     db_system: Option<&str>,
 ) -> Option<String> {
     let op = op?;
-    if !(op == "db" || op.starts_with("db.")) || op == "db.transaction" {
+    if !(op == "db" || op.starts_with("db.")) {
         return None;
     }
     let not_sql = ["redis", "mongodb", "memcached", "elasticsearch", "dynamodb"];
