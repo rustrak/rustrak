@@ -1,5 +1,11 @@
 # @rustrak/server
 
+## 0.40.0
+
+### Minor Changes
+
+- [`6d66105`](https://github.com/rustrak/rustrak/commit/6d66105cd613410ebc37fa6e3376ae4e10aceae6) Thanks [@AbianS](https://github.com/AbianS)! - Session Replay: receive, store and play browser and mobile replays from the Sentry SDKs, with a Replays page, a player, replays on issues and events, rage click and hydration error issues, and a Session replays permission (@ymajoros). Alert rules can have several triggers and fire when an issue is resolved, and an uptime monitor creates an alert for its outages in one click. Error timestamps are corrected for device clock drift and clamped when more than 60 seconds ahead, as Relay does (@WahidinAji). Cron check-ins lock only their own monitor on PostgreSQL, so one stalled monitor no longer times out the others (@ysemennikov).
+
 ## 0.39.1
 
 ### Patch Changes

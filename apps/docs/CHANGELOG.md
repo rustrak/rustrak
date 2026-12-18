@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.12
+
+### Patch Changes
+
+- [`6d66105`](https://github.com/rustrak/rustrak/commit/6d66105cd613410ebc37fa6e3376ae4e10aceae6) Thanks [@AbianS](https://github.com/AbianS)! - Document Session Replay, replay issues, resolved and multi-trigger alerts, and uptime alerts.
+- Updated dependencies []:
+  - @rustrak/ui@0.40.0
+
 ## 0.19.11
 
 ### Patch Changes
