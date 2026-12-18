@@ -1,0 +1,48 @@
+{
+  "title": "Watch a replay",
+  "url": "http://localhost:8090/projects/1/replays",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    { "action": "wait", "for": { "text": "ava.r@mail.example" } },
+    {
+      "action": "click",
+      "target": { "text": "ava.r@mail.example" },
+      "tooltip": "Each row is one visit. This one ended in an error"
+    },
+    { "action": "wait", "for": { "role": "button", "name": "Full screen" } },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "Play", "exact": true },
+      "tooltip": "Play the visit as the customer saw it"
+    },
+    {
+      "action": "hover",
+      "target": { "role": "button", "name": "/plants/monstera-deliciosa" }
+    },
+    {
+      "action": "hover",
+      "target": { "role": "button", "name": "POST 200 /api/cart" }
+    },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "button#place-order" },
+      "tooltip": "Jump to any line of the activity. Here they place the order"
+    },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "POST 409 /api/orders" },
+      "tooltip": "The server refused it. Open the request to see why"
+    },
+    { "action": "wait", "for": { "text": "Response body", "exact": true } },
+    {
+      "action": "scroll",
+      "target": { "text": "Response body", "exact": true }
+    },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "TypeError Cannot read" },
+      "tooltip": "The page could not handle that answer and broke"
+    },
+    { "action": "wait", "ms": 1500 }
+  ]
+}
