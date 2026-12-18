@@ -62,7 +62,8 @@ export function EventRail({
     ...issueReplays(projectId, issueId),
     enabled: seesReplays,
   }).data;
-  const replays = replayPage?.items ?? [];
+  // Gated here too: a list read before the permission was taken stays cached.
+  const replays = seesReplays ? (replayPage?.items ?? []) : [];
   // A connected repository with nothing to say about this issue gets no
   // block; an unconnected one gets the line that offers to connect it.
   const showCode =
