@@ -536,7 +536,6 @@ async fn a_streamed_query_names_the_transaction_it_ran_in() {
             "attributes": {
                 "sentry.op": text("db"),
                 "db.system": text("postgresql"),
-                "db.query.text": text("SELECT * FROM users WHERE id = $1"),
                 "sentry.segment.id": text(root),
             },
         })
@@ -593,9 +592,10 @@ async fn a_streamed_query_names_the_transaction_it_ran_in() {
     );
 }
 
-/// A `db.transaction` wrapper streamed as span v2 has no `db.query.text`,
-/// so it gets no query shape from its span name; its SQL child's shape comes
-/// from `db.query.text`, not from its display name.
+/// Streamed span v2 `db.transaction` wrappers never get a query shape, even
+/// when one carries `db.query.text`; the SQL child's shape comes from
+/// `db.query.text`, not from its display name, and falls back to the span
+/// name when `db.query.text` is absent.
 #[tokio::test]
 async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
     use rustrak::digest::processors::SpanV2Processor;
@@ -642,6 +642,23 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
             "sentry.segment.id": text(root),
         },
     });
+    let wrapper_with_text = json!({
+        "trace_id": trace,
+        "span_id": "b000000000000003",
+        "parent_span_id": root,
+        "name": "BEGIN",
+        "start_timestamp": now - 0.8,
+        "end_timestamp": now - 0.2,
+        "is_segment": false,
+        "status": "ok",
+        "attributes": {
+            "sentry.op": text("db.transaction"),
+            "sentry.origin": text("manual"),
+            "db.system": text("postgresql"),
+            "db.query.text": text("BEGIN"),
+            "sentry.segment.id": text(root),
+        },
+    });
     let sql = json!({
         "trace_id": trace,
         "span_id": "b000000000000002",
@@ -658,7 +675,10 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
             "sentry.segment.id": text(root),
         },
     });
-    for items in [json!([wrapper, sql]), json!([segment_root])] {
+    for items in [
+        json!([wrapper, wrapper_with_text, sql]),
+        json!([segment_root]),
+    ] {
         let container = json!({ "version": 2, "items": items });
         SpanV2Processor
             .process(
@@ -670,22 +690,23 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
     }
 
     let stored: Vec<(String, Option<i64>)> = sqlx::query_as(
-        "SELECT description, query_group FROM spans WHERE project_id = $1 \
-         AND description IN ('db.transaction', 'SELECT users')",
+        "SELECT span_id, query_group FROM spans WHERE project_id = $1 \
+         AND span_id IN ('b000000000000001', 'b000000000000002', 'b000000000000003')",
     )
     .bind(p)
     .fetch_all(&db.pool)
     .await
     .unwrap();
-    let group_of = |description: &str| {
+    let group_of = |span_id: &str| {
         stored
             .iter()
-            .find(|(d, _)| d == description)
-            .unwrap_or_else(|| panic!("no span stored as {description}"))
+            .find(|(id, _)| id == span_id)
+            .unwrap_or_else(|| panic!("no span stored as {span_id}"))
             .1
     };
-    assert_eq!(group_of("db.transaction"), None);
-    assert!(group_of("SELECT users").is_some());
+    assert_eq!(group_of("b000000000000001"), None);
+    assert_eq!(group_of("b000000000000003"), None);
+    assert!(group_of("b000000000000002").is_some());
 
     let (rows, total) = QueryService::list(&db.pool, p, 1, 25, &last_day())
         .await

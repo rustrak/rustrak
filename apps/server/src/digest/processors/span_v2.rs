@@ -168,10 +168,16 @@ impl SpanV2Processor {
             }
 
             let op = clamp_opt(op, 128);
-            // Span v2 carries DB query text in `db.query.text`, not in the
-            // span name: a `db.transaction` wrapper with no `db.query.text`
-            // therefore gets no query shape, while its SQL children do.
-            let query_text = flat["db.query.text"].as_str();
+            // Span v2 carries DB query text in `db.query.text`; spans without
+            // it fall back to their name (where older SDKs put SQL). A
+            // `db.transaction` wrapper is never a query shape, even when it
+            // carries query text. The legacy v1 path stays in
+            // `span.rs`/`query_shape.rs`.
+            let query_text = if op.as_deref() == Some("db.transaction") {
+                None
+            } else {
+                flat["db.query.text"].as_str().or(entry.name.as_deref())
+            };
             let query_shape = crate::services::query_shape::of_span(
                 op.as_deref(),
                 query_text,
