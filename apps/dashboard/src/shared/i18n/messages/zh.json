@@ -3135,6 +3135,7 @@
         "description": "此版本请求的比已安装版本更多:",
         "confirm": "批准并安装",
         "host": "调用 {host}",
+        "mcpTool": "公开 MCP 工具 {tool}",
         "hostSetting": "调用其设置 {setting} 中的主机",
         "event": "接收 {event} 事件",
         "integration": "通过 {integration} 发送",

@@ -125,3 +125,30 @@ What the plugin writes as an internal error goes to Rustrak's log under the targ
 [my-plugin] the plugin's storage is full
 ```
 
+
+## MCP tools
+
+A plugin can expose an authenticated JSON POST route as a tool on Rustrak's
+`/mcp` endpoint. Use the usual Rustrak MCP sign-in. Declare the route's plugin
+permission and register a tool with a JSON object schema:
+
+```rust
+rustrak_plugin::mcp_tool!(r#"{"name":"query","description":"Query this project's reports","route":"/query","input_schema":{"type":"object","properties":{"filter":{"type":"string"}},"required":["filter"],"additionalProperties":false},"read_only":true}"#);
+```
+
+For a plugin called `reports`, the tool is named `plugin_reports__query`.
+Project routes automatically get a required numeric `project_id` argument.
+The host takes that argument out of the JSON body and uses it as the route
+project. The remaining arguments are the route body. Instance routes use the
+body as supplied. The host checks the caller's project access, the plugin's
+activation, and the route's permission for each call. The same permission
+filters discovery. The route can return its normal JSON response. As with ordinary HTTP
+requests, the route validates its body. The schema describes the tool to
+clients and does not replace route validation. Use only lowercase ASCII
+letters, digits and dashes in tool names. The complete tool name may be at
+most 64 characters. For project tools, describe the top-level arguments
+directly with object properties and required keys, so the host can insert
+`project_id` without changing the constraints on the plugin's body.
+
+`read_only` is a hint for clients. Pick route permissions to match what the
+tool does. Rustrak asks owners to approve newly exposed tools on an upgrade.

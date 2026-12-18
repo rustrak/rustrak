@@ -36,6 +36,7 @@ mod issues;
 mod logs;
 mod metrics;
 mod monitors;
+mod plugin_tools;
 mod projects;
 mod schedules;
 mod sessions;
@@ -100,11 +101,36 @@ impl ServerHandler for RustrakMcp {
         mut request: rmcp::model::CallToolRequestParams,
         context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
+        if let Some((plugin, _, route)) = self.plugin_tool(&request.name) {
+            return Ok(rmcp::model::CallToolResponse::Complete(
+                reply(self.call_plugin_tool(plugin, route, request.arguments)).await,
+            ));
+        }
         if let Some(arguments) = request.arguments.as_mut() {
             arguments.retain(|_, value| !value.is_null());
         }
         let context = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
         TOOLS.clone().call(context).await
+    }
+
+    async fn list_tools(
+        &self,
+        _request: Option<rmcp::model::PaginatedRequestParams>,
+        _context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::ListToolsResult, rmcp::ErrorData> {
+        let mut tools = TOOLS.list_all();
+        tools.extend(self.available_plugin_tools().await.map_err(|error| {
+            log::error!("MCP plugin discovery failed: {error}");
+            rmcp::ErrorData::internal_error(INTERNAL_ERROR_MESSAGE, None)
+        })?);
+        Ok(rmcp::model::ListToolsResult::with_all_items(tools))
+    }
+
+    fn get_tool(&self, name: &str) -> Option<rmcp::model::Tool> {
+        TOOLS
+            .get(name)
+            .cloned()
+            .or_else(|| self.plugin_tool_definition(name))
     }
 
     fn get_info(&self) -> ServerConfig {

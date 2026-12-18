@@ -51,6 +51,8 @@ export function PluginAsks({ asks }: { asks: Ask[] }) {
         return t('plugins.approve.integration', {
           integration: integrationLabel(ask.value),
         });
+      case 'mcpTool':
+        return t('plugins.approve.mcpTool', { tool: ask.value });
       case 'direct':
         return t('plugins.approve.direct', {
           integration: integrationLabel(ask.value),

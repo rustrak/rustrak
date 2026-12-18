@@ -36,8 +36,10 @@ fn routes_are_read_from_every_file_of_the_code() {
             "method:POST,path:/fetch,auth:user,scope:instance,requires:null",
             "method:POST,path:/hit,auth:public,scope:project,requires:null",
             "method:POST,path:/hits,auth:user,scope:project,requires:null",
+            "method:POST,path:/instance-echo,auth:user,scope:instance,requires:instance-echo:read",
             "method:POST,path:/integrations,auth:user,scope:project,requires:null",
             "method:POST,path:/later,auth:user,scope:project,requires:null",
+            "method:POST,path:/mcp-echo,auth:user,scope:project,requires:stats:read",
         ]
     );
 }

@@ -10,6 +10,7 @@ export default defineConfig({
   github: true,
   permissions: {
     stats: { scope: 'project', actions: ['read'] },
+    'instance-echo': { scope: 'instance', actions: ['read'] },
     hits: { scope: 'project', actions: ['read', 'delete'] },
   },
   settings: {

@@ -22,9 +22,9 @@ use crate::plugins::runtime::{CallError, Request};
 use crate::services::ProjectService;
 
 /// CPU budget of one request.
-const BUDGET: Duration = Duration::from_secs(2);
+pub(crate) const BUDGET: Duration = Duration::from_secs(2);
 /// Largest request body a plugin is handed.
-const MAX_BODY: usize = 1024 * 1024;
+pub(crate) const MAX_BODY: usize = 1024 * 1024;
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.route("/api/plugins", web::get().to(list_plugins))
@@ -745,19 +745,17 @@ async fn project_route(
     let person = match route.auth {
         Auth::Public => {
             check_key(pool.get_ref(), &req, project_id).await?;
+            if !PluginHost::active_in(pool.get_ref(), &plugin, project_id).await? {
+                return Err(not_found(&plugin));
+            }
             None
         }
         Auth::User => {
             let actor = ApiActor::extract(&req).await?;
-            // Seeing the project is the floor; a 404 hides that it exists.
-            actor.require(Resource::Project, Action::Read, Some(project_id))?;
-            check_requires(&actor, &installed, &route, Some(project_id))?;
+            check_project_route(pool.get_ref(), &actor, &installed, &route, project_id).await?;
             Some((actor.user, actor.access))
         }
     };
-    if !PluginHost::active_in(pool.get_ref(), &plugin, project_id).await? {
-        return Err(not_found(&plugin));
-    }
     let call = request(&req, &route, body, Some(project_id as u64));
     respond(
         host.call_http(pool.get_ref(), installed, call, BUDGET, person)
@@ -765,9 +763,27 @@ async fn project_route(
     )
 }
 
+/// The same project authorization and activation check for HTTP and MCP.
+pub(crate) async fn check_project_route(
+    pool: &DbPool,
+    actor: &ApiActor,
+    plugin: &Installed,
+    route: &Route,
+    project_id: i32,
+) -> AppResult<()> {
+    // Seeing the project is the floor; a 404 hides that it exists.
+    actor.require(Resource::Project, Action::Read, Some(project_id))?;
+    check_requires(actor, plugin, route, Some(project_id))?;
+    let id = &plugin.manifest.plugin.id;
+    if !PluginHost::active_in(pool, id, project_id).await? {
+        return Err(not_found(id));
+    }
+    Ok(())
+}
+
 /// The route's `requires`, a permission its plugin declares, checked like
 /// Rustrak's own: through the caller's roles, where the manifest scopes it.
-fn check_requires(
+pub(crate) fn check_requires(
     actor: &ApiActor,
     plugin: &Installed,
     route: &Route,
@@ -853,7 +869,7 @@ const REFUSED: &[&str] = &[
     "connection",
 ];
 
-fn respond(
+pub(crate) fn respond(
     result: Result<crate::plugins::runtime::Response, CallError>,
 ) -> AppResult<HttpResponse> {
     match result {

@@ -243,7 +243,14 @@ export function catalog(
 
 /** One thing an update asks for beyond its installed version. */
 export interface Ask {
-  kind: 'core' | 'host' | 'hostSetting' | 'event' | 'integration' | 'direct';
+  kind:
+    | 'core'
+    | 'host'
+    | 'hostSetting'
+    | 'event'
+    | 'integration'
+    | 'direct'
+    | 'mcpTool';
   value: string;
 }
 
@@ -254,6 +261,7 @@ const ASK_FIELDS: Record<string, Ask['kind']> = {
   events: 'event',
   'capabilities.integrations': 'integration',
   'capabilities.direct_integrations': 'direct',
+  mcp_tools: 'mcpTool',
 };
 
 /**

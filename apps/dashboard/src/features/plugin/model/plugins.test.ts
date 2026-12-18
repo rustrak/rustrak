@@ -309,6 +309,7 @@ describe('asksOf', () => {
             code: 'custom',
             message: 'email',
           },
+          { field: 'mcp_tools', code: 'custom', message: 'query' },
           { field: 'plugin.version', code: 'custom', message: '0.2.0' },
         ],
       }),
@@ -319,6 +320,7 @@ describe('asksOf', () => {
       { kind: 'event', value: 'issue.created' },
       { kind: 'integration', value: 'slack' },
       { kind: 'direct', value: 'email' },
+      { kind: 'mcpTool', value: 'query' },
     ]);
   });
 

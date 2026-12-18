@@ -3135,6 +3135,7 @@
         "description": "Cette version demande plus que celle installée :",
         "confirm": "Approuver et installer",
         "host": "Appeler {host}",
+        "mcpTool": "Exposer l’outil MCP {tool}",
         "hostSetting": "Appeler les hôtes de son réglage {setting}",
         "event": "Recevoir l’événement {event}",
         "integration": "Envoyer via {integration}",
