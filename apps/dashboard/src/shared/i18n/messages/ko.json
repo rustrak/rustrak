@@ -3135,6 +3135,7 @@
         "description": "이 버전은 설치된 버전보다 더 많은 것을 요청합니다:",
         "confirm": "승인하고 설치",
         "host": "{host} 호출",
+        "mcpTool": "MCP 도구 {tool} 공개",
         "hostSetting": "설정 {setting}의 호스트 호출",
         "event": "{event} 이벤트 수신",
         "integration": "{integration}(으)로 전송",

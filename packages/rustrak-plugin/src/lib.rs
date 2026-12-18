@@ -192,3 +192,20 @@ pub mod __private {
         }
     }
 }
+
+/// Registers an MCP tool backed by a permission-protected POST route.
+///
+/// The descriptor is a single JSON object with `name`, `description`, `route`,
+/// `input_schema` and optional `read_only` fields.
+#[macro_export]
+macro_rules! mcp_tool {
+    ($descriptor:literal) => {
+        const _: () = {
+            const PARTS: &[&str] = &[$descriptor, "\n"];
+            const LEN: usize = $crate::__private::joined_len(PARTS);
+            #[used]
+            #[unsafe(link_section = "rustrak:mcp-tools")]
+            static DESCRIPTOR: [u8; LEN] = $crate::__private::joined::<LEN>(PARTS);
+        };
+    };
+}

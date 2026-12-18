@@ -7,7 +7,7 @@
 
 use wasmparser::{Parser, Payload};
 
-use super::manifest::{EventSpec, JobSpec, Route, Task};
+use super::manifest::{EventSpec, JobSpec, McpTool, Route, Task};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -16,6 +16,7 @@ pub struct InspectError(String);
 /// What the code declares.
 #[derive(Debug, Default)]
 pub struct Code {
+    pub mcp_tools: Vec<McpTool>,
     pub routes: Vec<Route>,
     pub tasks: Vec<Task>,
     pub jobs: Vec<JobSpec>,
@@ -47,6 +48,10 @@ pub fn inspect(wasm: &[u8]) -> Result<Code, InspectError> {
             }
             Payload::CustomSection(section) if section.name() == "rustrak:events" => {
                 code.events.extend(lines(section.name(), section.data())?);
+            }
+            Payload::CustomSection(section) if section.name() == "rustrak:mcp-tools" => {
+                code.mcp_tools
+                    .extend(lines(section.name(), section.data())?);
             }
             Payload::ComponentImportSection(imports) => {
                 for import in imports {

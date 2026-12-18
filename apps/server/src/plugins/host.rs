@@ -834,6 +834,7 @@ impl PluginHost {
     pub async fn active_in(pool: &DbPool, id: &str, project_id: i32) -> AppResult<bool> {
         let active: Option<bool> = sqlx::query_scalar(
             "SELECT p.all_projects OR pp.project_id IS NOT NULL FROM plugins p \
+             JOIN projects project ON project.id = $2 AND project.deleted_at IS NULL \
              LEFT JOIN plugin_projects pp ON pp.plugin_id = p.id AND pp.project_id = $2 \
              WHERE p.id = $1 AND p.state = 'enabled'",
         )
@@ -1195,11 +1196,19 @@ impl PluginHost {
         let core =
             person.map(|p| super::core_api::source(self.core_caller(pool, &plugin, Some(p))));
         let started = Instant::now();
-        let result = run_call(&CALLS, QUEUE_WAIT, move || match core {
-            Some(core) => runtime.handle_http_as(&call.loaded, req, budget, settings, Some(core)),
-            None => runtime.handle_http(&call.loaded, req, budget, settings),
+        let result = run_call(&CALLS, QUEUE_WAIT, move || {
+            if call.retired.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(not_found(&call.manifest.plugin.id));
+            }
+            Ok(match core {
+                Some(core) => {
+                    runtime.handle_http_as(&call.loaded, req, budget, settings, Some(core))
+                }
+                None => runtime.handle_http(&call.loaded, req, budget, settings),
+            })
         })
-        .await;
+        .await
+        .and_then(|result| result);
         let counters = Counters::global();
         let key = if plugin.verified {
             plugin.manifest.plugin.id.as_str()

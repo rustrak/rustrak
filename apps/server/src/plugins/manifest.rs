@@ -37,6 +37,9 @@ pub struct Manifest {
     /// Not in the TOML: the events its `#[on_event]` handlers take.
     #[serde(skip)]
     pub events: Vec<EventSpec>,
+    /// Not in the TOML: read from the code, like its routes.
+    #[serde(skip)]
+    pub mcp_tools: Vec<McpTool>,
     #[serde(default)]
     pub permissions: Vec<PermissionSpec>,
     /// What the admin can change; Rustrak draws the form.
@@ -238,6 +241,90 @@ pub struct Route {
     pub requires: Option<String>,
 }
 
+/// Exposes one authenticated JSON POST route on Rustrak's MCP server.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpTool {
+    pub name: String,
+    pub description: String,
+    pub route: String,
+    pub input_schema: serde_json::Map<String, serde_json::Value>,
+    #[serde(default)]
+    pub read_only: bool,
+}
+
+impl McpTool {
+    pub fn schema(
+        &self,
+        scope: Scope,
+    ) -> Result<serde_json::Map<String, serde_json::Value>, &'static str> {
+        let schema = self.input_schema.clone();
+        if schema.get("type").and_then(serde_json::Value::as_str) != Some("object")
+            || !schema.get("properties").is_none_or(|value| {
+                value.as_object().is_some_and(|props| {
+                    props
+                        .values()
+                        .all(|schema| schema.is_object() || schema.is_boolean())
+                })
+            })
+            || !schema
+                .get("additionalProperties")
+                .is_none_or(|value| value.is_boolean() || value.is_object())
+            || !schema.get("required").is_none_or(|value| {
+                value.as_array().is_some_and(|names| {
+                    let mut seen = HashSet::new();
+                    names
+                        .iter()
+                        .all(|name| name.as_str().is_some_and(|name| seen.insert(name)))
+                })
+            })
+        {
+            return Err("input schema must describe an object with properties and required keys");
+        }
+        if scope == Scope::Project
+            && schema.keys().any(|key| {
+                matches!(
+                    key.as_str(),
+                    "allOf"
+                        | "anyOf"
+                        | "oneOf"
+                        | "not"
+                        | "const"
+                        | "enum"
+                        | "if"
+                        | "then"
+                        | "else"
+                        | "$ref"
+                        | "$dynamicRef"
+                        | "dependentRequired"
+                        | "dependentSchemas"
+                        | "dependencies"
+                        | "propertyNames"
+                        | "patternProperties"
+                        | "minProperties"
+                        | "maxProperties"
+                        | "unevaluatedProperties"
+                )
+            })
+        {
+            return Err("project tool schemas must describe their arguments directly");
+        }
+        if scope == Scope::Project
+            && (schema
+                .get("properties")
+                .and_then(serde_json::Value::as_object)
+                .is_some_and(|props| props.contains_key("project_id"))
+                || schema
+                    .get("required")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|keys| keys.iter().any(|key| key == "project_id")))
+        {
+            return Err("project_id is supplied by the host for project tools");
+        }
+        Ok(schema)
+    }
+}
+
 /// A scheduled task: the function the SDK's `#[task]` names, and when it
 /// runs, a five-field crontab read in UTC: written in the code, or the value
 /// of one of the plugin's instance text settings, which the admin changes.
@@ -404,6 +491,49 @@ impl Manifest {
                     .map_err(|e| ManifestError(format!("route {key}: {e}")))?;
             }
         }
+        let mut tool_names = HashSet::new();
+        if code.mcp_tools.len() > 32 {
+            return fail("a plugin may register at most 32 MCP tools");
+        }
+        for tool in &code.mcp_tools {
+            if self.plugin.id.len() + tool.name.len() + "plugin_".len() + "__".len() > 64
+                || tool.name.is_empty()
+                || !tool
+                    .name
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                || !tool_names.insert(&tool.name)
+            {
+                return fail(format!("invalid or duplicate MCP tool name {}", tool.name));
+            }
+            if tool.description.trim().is_empty()
+                || tool.description.len() > 8192
+                || serde_json::Value::Object(tool.input_schema.clone())
+                    .to_string()
+                    .len()
+                    > 16384
+            {
+                return fail(format!(
+                    "MCP tool {} needs a description and a bounded input schema",
+                    tool.name
+                ));
+            }
+
+            let route = code
+                .routes
+                .iter()
+                .find(|route| route.method == Method::Post && route.path == tool.route);
+            let Some(route) =
+                route.filter(|route| route.auth == Auth::User && route.requires.is_some())
+            else {
+                return fail(format!(
+                    "MCP tool {} needs an authenticated POST route with a permission",
+                    tool.name
+                ));
+            };
+            tool.schema(route.scope)
+                .map_err(|error| ManifestError(format!("MCP tool {}: {error}", tool.name)))?;
+        }
         let mut tasks = HashSet::new();
         for task in &code.tasks {
             if !tasks.insert(task.name.as_str()) {
@@ -454,6 +584,7 @@ impl Manifest {
                 ));
             }
         }
+        self.mcp_tools = code.mcp_tools;
         self.routes = code.routes;
         self.tasks = code.tasks;
         self.jobs = code.jobs;
@@ -632,6 +763,27 @@ impl Manifest {
                     .map(|h| ("capabilities.allowed_hosts", h)),
             )
             .chain(self.events.iter().map(|e| ("events", e.kind.clone())))
+            .chain(self.mcp_tools.iter().filter_map(|tool| {
+                let route = self
+                    .routes
+                    .iter()
+                    .find(|r| r.method == Method::Post && r.path == tool.route)?;
+                Some((
+                    "mcp_tools",
+                    format!(
+                        "{} ({}; {:?}; {}; {})",
+                        tool.name,
+                        route.path,
+                        route.scope,
+                        route.requires.as_deref().unwrap_or_default(),
+                        if tool.read_only {
+                            "read-only"
+                        } else {
+                            "write-capable"
+                        }
+                    ),
+                ))
+            }))
             .collect()
     }
 
@@ -664,5 +816,114 @@ impl Manifest {
                 "requires {req} is not among the plugin's [[permissions]]"
             ))
         }
+    }
+}
+
+#[cfg(test)]
+mod mcp_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn manifest() -> Manifest {
+        Manifest::parse(
+            r#"
+[plugin]
+id = "reports"
+name = "Reports"
+version = "1.0.0"
+rustrak = ">=0.39.1"
+world = "0.1.4"
+
+[[permissions]]
+resource = "report"
+scope = "project"
+actions = ["read"]
+"#,
+        )
+        .unwrap()
+    }
+
+    fn code(auth: Auth, requires: Option<&str>) -> super::super::inspect::Code {
+        super::super::inspect::Code {
+            routes: vec![Route {
+                method: Method::Post,
+                path: "/query".into(),
+                auth,
+                scope: Scope::Project,
+                requires: requires.map(str::to_owned),
+            }],
+            mcp_tools: vec![McpTool {
+                name: "query".into(),
+                description: "Read the report".into(),
+                route: "/query".into(),
+                input_schema: json!({"type": "object"}).as_object().unwrap().clone(),
+                read_only: true,
+            }],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn tools_require_an_authenticated_route_with_a_permission() {
+        assert!(
+            manifest()
+                .read_code(code(Auth::User, Some("report:read")))
+                .is_ok()
+        );
+        assert!(manifest().read_code(code(Auth::User, None)).is_err());
+        assert!(manifest().read_code(code(Auth::Public, None)).is_err());
+    }
+
+    #[test]
+    fn tools_cannot_claim_the_host_project_argument() {
+        let mut code = code(Auth::User, Some("report:read"));
+        code.mcp_tools[0].input_schema.insert(
+            "properties".into(),
+            json!({"project_id": {"type": "string"}}),
+        );
+        assert!(manifest().read_code(code).is_err());
+    }
+    #[test]
+    fn invalid_tool_names_and_schemas_are_refused() {
+        let valid = || code(Auth::User, Some("report:read"));
+        let mut duplicate = valid();
+        duplicate.mcp_tools.push(duplicate.mcp_tools[0].clone());
+        assert!(manifest().read_code(duplicate).is_err());
+        let mut long = valid();
+        long.mcp_tools[0].name = "x".repeat(64);
+        assert!(manifest().read_code(long).is_err());
+        let mut invalid = valid();
+        invalid.mcp_tools[0]
+            .input_schema
+            .insert("required".into(), json!(["a", "a"]));
+        assert!(manifest().read_code(invalid).is_err());
+        let mut composed = valid();
+        composed.mcp_tools[0]
+            .input_schema
+            .insert("maxProperties".into(), json!(1));
+        assert!(manifest().read_code(composed).is_err());
+    }
+
+    #[test]
+    fn exposing_a_tool_or_changing_its_access_requires_upgrade_approval() {
+        let original = manifest().asks();
+        let mut installed = manifest();
+        let mut tool_code = code(Auth::User, Some("report:read"));
+        installed
+            .read_code(code(Auth::User, Some("report:read")))
+            .unwrap();
+        let read = installed.asks();
+        assert!(
+            read.difference(&original)
+                .any(|(field, _)| *field == "mcp_tools")
+        );
+        tool_code.mcp_tools[0].read_only = false;
+        installed.read_code(tool_code).unwrap();
+        assert!(
+            installed
+                .asks()
+                .difference(&read)
+                .any(|(field, _)| *field == "mcp_tools")
+        );
     }
 }
