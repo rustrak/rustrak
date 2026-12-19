@@ -593,9 +593,10 @@ async fn a_streamed_query_names_the_transaction_it_ran_in() {
     );
 }
 
-/// Streamed span v2 `db.transaction` wrappers never get a query shape, even
-/// when one carries `db.query.text`; a `db.query` child's shape comes only
-/// from `db.query.text`, never from its display name.
+/// A streamed span v2's query is its `db.query.text`, or else its
+/// `sentry.description` attribute, never its name, as Relay normalizes it.
+/// A `db.transaction` wrapper with neither is no query; one carrying
+/// `BEGIN` is, as Sentry's Queries page lists it.
 #[tokio::test]
 async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
     use rustrak::digest::processors::SpanV2Processor;
@@ -690,8 +691,30 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
             "sentry.segment.id": text(root),
         },
     });
+    let sql_by_description = json!({
+        "trace_id": trace,
+        "span_id": "b000000000000005",
+        "parent_span_id": root,
+        "name": "load orders",
+        "start_timestamp": now - 0.5,
+        "end_timestamp": now - 0.4,
+        "is_segment": false,
+        "status": "ok",
+        "attributes": {
+            "sentry.op": text("db"),
+            "db.system": text("postgresql"),
+            "sentry.description": text("SELECT * FROM orders WHERE id = 7"),
+            "sentry.segment.id": text(root),
+        },
+    });
     for items in [
-        json!([wrapper, wrapper_with_text, sql, sql_by_name_only]),
+        json!([
+            wrapper,
+            wrapper_with_text,
+            sql,
+            sql_by_name_only,
+            sql_by_description
+        ]),
         json!([segment_root]),
     ] {
         let container = json!({ "version": 2, "items": items });
@@ -707,7 +730,7 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
     let stored: Vec<(String, Option<i64>)> = sqlx::query_as(
         "SELECT span_id, query_group FROM spans WHERE project_id = $1 \
          AND span_id IN ('b000000000000001', 'b000000000000002', 'b000000000000003', \
-         'b000000000000004')",
+         'b000000000000004', 'b000000000000005')",
     )
     .bind(p)
     .fetch_all(&db.pool)
@@ -721,18 +744,27 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
             .1
     };
     assert_eq!(group_of("b000000000000001"), None);
-    assert_eq!(group_of("b000000000000003"), None);
     assert_eq!(group_of("b000000000000004"), None);
-    assert!(group_of("b000000000000002").is_some());
 
     let (rows, total) = QueryService::list(&db.pool, p, 1, 25, &last_day())
         .await
         .unwrap();
-    assert_eq!(total, 1);
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].shape, "SELECT * FROM users WHERE id = %s");
-    assert_eq!(rows[0].count, 1);
-    let detail = QueryService::detail(&db.pool, p, &rows[0].group, &last_day())
+    assert_eq!(total, 3);
+    let mut shapes: Vec<(&str, i64)> = rows.iter().map(|r| (r.shape.as_str(), r.count)).collect();
+    shapes.sort();
+    assert_eq!(
+        shapes,
+        [
+            ("BEGIN", 1),
+            ("SELECT * FROM orders WHERE id = %s", 1),
+            ("SELECT * FROM users WHERE id = %s", 1),
+        ]
+    );
+    let users = rows
+        .iter()
+        .find(|r| r.shape == "SELECT * FROM users WHERE id = %s")
+        .unwrap();
+    let detail = QueryService::detail(&db.pool, p, &users.group, &last_day())
         .await
         .unwrap()
         .unwrap();
