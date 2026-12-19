@@ -11,12 +11,25 @@ fn echo(body: Json<Echo>) -> Json<Echo> {
     body
 }
 
+// Written over several lines, as an author formats it; the body is echoed
+// whole, so the host's `project_id` must not be in it.
 rustrak_plugin::mcp_tool!(
-    r#"{"name":"echo","description":"Echo the given message","route":"/mcp-echo","input_schema":{"type":"object","properties":{"message":{"type":"string"}},"required":["message"],"additionalProperties":false},"read_only":true}"#
+    r#"{
+        "name": "echo",
+        "description": "Echo the given message",
+        "route": "/mcp-echo",
+        "input_schema": {
+            "type": "object",
+            "properties": {"message": {"type": "string"}},
+            "required": ["message"],
+            "additionalProperties": false
+        },
+        "read_only": true
+    }"#
 );
 
 #[post("/mcp-echo", requires = crate::Perm::Stats.read())]
-fn mcp_echo(body: Json<Echo>) -> Json<Echo> {
+fn mcp_echo(body: Json<serde_json::Value>) -> Json<serde_json::Value> {
     body
 }
 

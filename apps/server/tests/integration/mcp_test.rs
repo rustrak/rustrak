@@ -921,6 +921,26 @@ async fn plugin_tools_use_the_registered_route_and_its_permissions() {
             .any(|tool| tool["name"] == "plugin_hello__echo")
     );
 
+    // The permission where the plugin is off, and a project it runs in
+    // without it: no project the tool can be called in, so it is not listed.
+    let (split, split_token) = seed_member_token(&db.pool, "plugin-split@example.com").await;
+    crate::common::grant_project_role(&db.pool, visible, split, "Viewer")
+        .await
+        .unwrap();
+    rustrak::services::RoleService::assign(&db.pool, split, role.id, Some(inactive))
+        .await
+        .unwrap();
+    let tools: Value =
+        test::call_and_read_body_json(&app, list_tools(&split_token).to_request()).await;
+    assert!(
+        tools["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|tool| tool["name"] != "plugin_hello__echo"),
+        "{tools}"
+    );
+
     for (token, project, error) in [
         (&admin, visible, false),
         (&admin, inactive, true),

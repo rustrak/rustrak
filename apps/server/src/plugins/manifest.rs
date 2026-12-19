@@ -306,6 +306,9 @@ impl McpTool {
                         | "unevaluatedProperties"
                 )
             })
+            // A reference anywhere could point back at the root, which gains
+            // `project_id`.
+            || schema.values().any(refers)
         {
             return Err("project tool schemas must describe their arguments directly");
         }
@@ -322,6 +325,17 @@ impl McpTool {
             return Err("project_id is supplied by the host for project tools");
         }
         Ok(schema)
+    }
+}
+
+/// Whether a schema holds a `$ref` or `$dynamicRef` at any depth.
+fn refers(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .any(|(key, value)| key == "$ref" || key == "$dynamicRef" || refers(value)),
+        serde_json::Value::Array(items) => items.iter().any(refers),
+        _ => false,
     }
 }
 
@@ -883,6 +897,18 @@ actions = ["read"]
         );
         assert!(manifest().read_code(code).is_err());
     }
+
+    #[test]
+    fn a_project_tool_cannot_refer_back_to_the_schema_the_host_changes() {
+        for reference in ["$ref", "$dynamicRef"] {
+            let mut code = code(Auth::User, Some("report:read"));
+            code.mcp_tools[0]
+                .input_schema
+                .insert("properties".into(), json!({"child": {reference: "#"}}));
+            assert!(manifest().read_code(code).is_err(), "{reference}");
+        }
+    }
+
     #[test]
     fn invalid_tool_names_and_schemas_are_refused() {
         let valid = || code(Auth::User, Some("report:read"));

@@ -200,6 +200,9 @@ pub mod __private {
 #[macro_export]
 macro_rules! mcp_tool {
     ($descriptor:literal) => {
+        // The component's section alone: a native build (the plugin's own
+        // tests) has no use for it, and Mach-O refuses its name.
+        #[cfg(target_arch = "wasm32")]
         const _: () = {
             const PARTS: &[&str] = &[$descriptor, "\n"];
             const LEN: usize = $crate::__private::joined_len(PARTS);

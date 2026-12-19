@@ -77,13 +77,29 @@ pub fn inspect(wasm: &[u8]) -> Result<Code, InspectError> {
     Ok(code)
 }
 
-/// A section of one JSON object per line, as the SDK's macros write them.
+/// A section of JSON values one after another, as the SDK's macros write
+/// them: one per line, or an author's own descriptor over several.
 fn lines<T: serde::de::DeserializeOwned>(name: &str, data: &[u8]) -> Result<Vec<T>, InspectError> {
-    let text = std::str::from_utf8(data).map_err(|e| InspectError(format!("{name}: {e}")))?;
-    text.lines()
-        .filter(|l| !l.is_empty())
-        .map(|line| {
-            serde_json::from_str(line).map_err(|e| InspectError(format!("{name}: {e}: {line}")))
-        })
-        .collect()
+    serde_json::Deserializer::from_slice(data)
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .map_err(|e| InspectError(format!("{name}: {e}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_descriptor_written_over_several_lines_is_one_value() {
+        let section = b"{\n  \"name\": \"a\"\n}\n{\"name\":\"b\"}\n";
+        let read: Vec<serde_json::Value> = lines("rustrak:mcp-tools", section).unwrap();
+        assert_eq!(
+            read,
+            [
+                serde_json::json!({"name": "a"}),
+                serde_json::json!({"name": "b"})
+            ]
+        );
+    }
 }
