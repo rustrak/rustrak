@@ -536,6 +536,7 @@ async fn a_streamed_query_names_the_transaction_it_ran_in() {
             "attributes": {
                 "sentry.op": text("db"),
                 "db.system": text("postgresql"),
+                "db.query.text": text("SELECT * FROM users WHERE id = $1"),
                 "sentry.segment.id": text(root),
             },
         })
@@ -589,5 +590,191 @@ async fn a_streamed_query_names_the_transaction_it_ran_in() {
             .map(|call| call.transaction_name.as_deref())
             .collect::<Vec<_>>(),
         [Some("GET /users"), Some("GET /users")]
+    );
+}
+
+/// A streamed span v2's query is its `db.query.text`, or else its
+/// `sentry.description` attribute, never its name, as Relay normalizes it.
+/// A `db.transaction` wrapper with neither is no query; one carrying
+/// `BEGIN` is, as Sentry's Queries page lists it.
+#[tokio::test]
+async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
+    use rustrak::digest::processors::SpanV2Processor;
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    let ctx = ProcessorCtx {
+        pool: db.pool.clone(),
+        project_id: p,
+        event_id: Uuid::new_v4(),
+        ingested_at: Utc::now(),
+        remote_addr: None,
+        keep_ai_spans: true,
+    };
+    let now = Utc::now().timestamp_millis() as f64 / 1000.0;
+    let trace = "0123456789abcdef0123456789abcdef";
+    let root = "a1b2c3d4e5f60718";
+    let text = |value: &str| json!({ "type": "string", "value": value });
+    let segment_root = json!({
+        "trace_id": trace,
+        "span_id": root,
+        "name": "GET /users",
+        "start_timestamp": now - 1.0,
+        "end_timestamp": now,
+        "is_segment": true,
+        "status": "ok",
+        "attributes": {
+            "sentry.op": text("http.server"),
+            "sentry.segment.id": text(root),
+        },
+    });
+    let wrapper = json!({
+        "trace_id": trace,
+        "span_id": "b000000000000001",
+        "parent_span_id": root,
+        "name": "db.transaction",
+        "start_timestamp": now - 0.8,
+        "end_timestamp": now - 0.2,
+        "is_segment": false,
+        "status": "ok",
+        "attributes": {
+            "sentry.op": text("db.transaction"),
+            "sentry.origin": text("manual"),
+            "db.system": text("postgresql"),
+            "sentry.segment.id": text(root),
+        },
+    });
+    let wrapper_with_text = json!({
+        "trace_id": trace,
+        "span_id": "b000000000000003",
+        "parent_span_id": root,
+        "name": "BEGIN",
+        "start_timestamp": now - 0.8,
+        "end_timestamp": now - 0.2,
+        "is_segment": false,
+        "status": "ok",
+        "attributes": {
+            "sentry.op": text("db.transaction"),
+            "sentry.origin": text("manual"),
+            "db.system": text("postgresql"),
+            "db.query.text": text("BEGIN"),
+            "sentry.segment.id": text(root),
+        },
+    });
+    let sql = json!({
+        "trace_id": trace,
+        "span_id": "b000000000000002",
+        "parent_span_id": root,
+        "name": "SELECT users",
+        "start_timestamp": now - 0.7,
+        "end_timestamp": now - 0.3,
+        "is_segment": false,
+        "status": "ok",
+        "attributes": {
+            "sentry.op": text("db.query"),
+            "db.system": text("postgresql"),
+            "db.query.text": text("SELECT * FROM users WHERE id = $1"),
+            "sentry.segment.id": text(root),
+        },
+    });
+    let sql_by_name_only = json!({
+        "trace_id": trace,
+        "span_id": "b000000000000004",
+        "parent_span_id": root,
+        "name": "SELECT * FROM users WHERE id = $1",
+        "start_timestamp": now - 0.7,
+        "end_timestamp": now - 0.5,
+        "is_segment": false,
+        "status": "ok",
+        "attributes": {
+            "sentry.op": text("db.query"),
+            "db.system": text("postgresql"),
+            "sentry.segment.id": text(root),
+        },
+    });
+    let sql_by_description = json!({
+        "trace_id": trace,
+        "span_id": "b000000000000005",
+        "parent_span_id": root,
+        "name": "load orders",
+        "start_timestamp": now - 0.5,
+        "end_timestamp": now - 0.4,
+        "is_segment": false,
+        "status": "ok",
+        "attributes": {
+            "sentry.op": text("db"),
+            "db.system": text("postgresql"),
+            "sentry.description": text("SELECT * FROM orders WHERE id = 7"),
+            "sentry.segment.id": text(root),
+        },
+    });
+    for items in [
+        json!([
+            wrapper,
+            wrapper_with_text,
+            sql,
+            sql_by_name_only,
+            sql_by_description
+        ]),
+        json!([segment_root]),
+    ] {
+        let container = json!({ "version": 2, "items": items });
+        SpanV2Processor
+            .process(
+                bytes::Bytes::from(serde_json::to_vec(&container).unwrap()),
+                &ctx,
+            )
+            .await
+            .unwrap();
+    }
+
+    let stored: Vec<(String, Option<i64>)> = sqlx::query_as(
+        "SELECT span_id, query_group FROM spans WHERE project_id = $1 \
+         AND span_id IN ('b000000000000001', 'b000000000000002', 'b000000000000003', \
+         'b000000000000004', 'b000000000000005')",
+    )
+    .bind(p)
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    let group_of = |span_id: &str| {
+        stored
+            .iter()
+            .find(|(id, _)| id == span_id)
+            .unwrap_or_else(|| panic!("no span stored as {span_id}"))
+            .1
+    };
+    assert_eq!(group_of("b000000000000001"), None);
+    assert_eq!(group_of("b000000000000004"), None);
+
+    let (rows, total) = QueryService::list(&db.pool, p, 1, 25, &last_day())
+        .await
+        .unwrap();
+    assert_eq!(total, 3);
+    let mut shapes: Vec<(&str, i64)> = rows.iter().map(|r| (r.shape.as_str(), r.count)).collect();
+    shapes.sort();
+    assert_eq!(
+        shapes,
+        [
+            ("BEGIN", 1),
+            ("SELECT * FROM orders WHERE id = %s", 1),
+            ("SELECT * FROM users WHERE id = %s", 1),
+        ]
+    );
+    let users = rows
+        .iter()
+        .find(|r| r.shape == "SELECT * FROM users WHERE id = %s")
+        .unwrap();
+    let detail = QueryService::detail(&db.pool, p, &users.group, &last_day())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detail.count, 1);
+    assert_eq!(
+        detail
+            .transactions
+            .iter()
+            .map(|t| (t.transaction_name.as_str(), t.count))
+            .collect::<Vec<_>>(),
+        [("GET /users", 1)]
     );
 }

@@ -168,9 +168,15 @@ impl SpanV2Processor {
             }
 
             let op = clamp_opt(op, 128);
+            // A span v2's query is `db.query.text`, or else the
+            // `sentry.description` attribute, never the span name, as Relay's
+            // `normalize_db_attributes` reads it.
+            let query_text = flat["db.query.text"]
+                .as_str()
+                .or_else(|| flat["sentry.description"].as_str());
             let query_shape = crate::services::query_shape::of_span(
                 op.as_deref(),
-                entry.name.as_deref(),
+                query_text,
                 flat["db.system"]
                     .as_str()
                     .or_else(|| flat["db.system.name"].as_str()),
