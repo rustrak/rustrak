@@ -2,12 +2,7 @@ import type { MonitorStatsBucket } from '@rustrak/client';
 
 /** What one tick of a timeline shows. */
 export type TickStatus =
-  | 'error'
-  | 'timeout'
-  | 'missed'
-  | 'in_progress'
-  | 'ok'
-  | 'empty';
+  'error' | 'timeout' | 'missed' | 'in_progress' | 'ok' | 'empty';
 
 /** Worst first: a bucket shows the worst thing that happened in it. */
 const ORDER = ['error', 'timeout', 'missed', 'in_progress', 'ok'] as const;

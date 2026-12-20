@@ -5,11 +5,7 @@ export type EventJumpFlags = ReturnType<typeof readEventPayload>['has'];
 
 /** An anchor the "jump to" strip can offer. */
 export type EventJumpTarget =
-  | 'highlights'
-  | 'stacktrace'
-  | 'breadcrumbs'
-  | 'tags'
-  | 'context';
+  'highlights' | 'stacktrace' | 'breadcrumbs' | 'tags' | 'context';
 
 /**
  * The sections this event actually has, in render order.

@@ -127,9 +127,7 @@ function quoted(value: string): string {
  * deserves, in one visible place rather than by omission.
  */
 type ParsedValue =
-  | { kind: 'filter'; value: unknown }
-  | { kind: 'text' }
-  | { kind: 'drop' };
+  { kind: 'filter'; value: unknown } | { kind: 'text' } | { kind: 'drop' };
 
 /** A {@link ParsedValue} once the key it belongs to is known. */
 type ParsedToken =

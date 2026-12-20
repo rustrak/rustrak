@@ -1,6 +1,5 @@
 export type ParsedRateLimit =
-  | { ok: true; value: number | null }
-  | { ok: false; tooHigh?: true };
+  { ok: true; value: number | null } | { ok: false; tooHigh?: true };
 
 /**
  * A rate-limit field as the API reads it: empty means the project follows the

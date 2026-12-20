@@ -60,12 +60,7 @@ export function defaultView(views: SavedView[]): SavedView | undefined {
 }
 
 export type ViewMenuAction =
-  | 'save'
-  | 'saveAs'
-  | 'reset'
-  | 'myDefault'
-  | 'projectDefault'
-  | 'delete';
+  'save' | 'saveAs' | 'reset' | 'myDefault' | 'projectDefault' | 'delete';
 
 export interface ViewMenu {
   /** The view on screen, or the one being edited. */
