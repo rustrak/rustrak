@@ -191,11 +191,12 @@ pub mod __private {
     // Any JSON at all.
     schema!("": serde_json::Value);
 
-    /// An argument an MCP call fills: it reads the request's body, which
-    /// holds the tool's arguments. A query string never comes.
+    /// An argument an MCP call fills: the `Json<T>` body, which holds the
+    /// tool's arguments and gives their schema. A query string never comes,
+    /// and a raw `Body` beside it would leave the schema unclear.
     #[diagnostic::on_unimplemented(
         message = "an MCP tool's arguments arrive as its body: `{Self}` is never filled",
-        label = "take `Json<T>`, `Body` or `&Ctx` here"
+        label = "take `Json<T>` or `&Ctx` here"
     )]
     pub trait McpArg {
         /// The tool's arguments, when this argument reads them.
@@ -203,9 +204,6 @@ pub mod __private {
     }
     impl<T: crate::ToolInput> McpArg for crate::Json<T> {
         const SCHEMA: &'static str = T::SCHEMA;
-    }
-    impl McpArg for crate::Body {
-        const SCHEMA: &'static str = r#""type":"object","properties":{}"#;
     }
 
     /// What goes between a description and `schema`.

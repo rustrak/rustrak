@@ -293,6 +293,11 @@ impl McpTool {
         {
             return Err("input schema must describe an object with properties and required keys");
         }
+        // A reference could point back at the root, which gains `project_id`.
+        // `#[derive(ToolInput)]` writes none.
+        if scope == Scope::Project && schema.values().any(refers) {
+            return Err("project tool schemas cannot use $ref");
+        }
         if scope == Scope::Project
             && (schema
                 .get("properties")
@@ -306,6 +311,17 @@ impl McpTool {
             return Err("project_id is supplied by the host for project tools");
         }
         Ok(schema)
+    }
+}
+
+/// Whether a schema holds a `$ref` or `$dynamicRef` at any depth.
+fn refers(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(map) => map
+            .iter()
+            .any(|(key, value)| key == "$ref" || key == "$dynamicRef" || refers(value)),
+        serde_json::Value::Array(items) => items.iter().any(refers),
+        _ => false,
     }
 }
 
@@ -906,6 +922,13 @@ actions = ["read", "update"]
     fn tools_cannot_claim_the_host_project_argument() {
         let claims = json!({"mcp": {"input_schema": {"properties": {"project_id": {}}}}});
         assert!(tool(claims).is_err());
+    }
+
+    #[test]
+    fn a_project_tool_cannot_refer_back_to_the_schema_the_host_changes() {
+        let nested =
+            json!({"mcp": {"input_schema": {"properties": {"child": {"items": {"$ref": "#"}}}}}});
+        assert!(tool(nested).is_err());
     }
 
     #[test]

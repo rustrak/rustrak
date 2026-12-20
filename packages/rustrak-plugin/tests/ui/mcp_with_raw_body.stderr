@@ -1,0 +1,30 @@
+error[E0277]: an MCP tool's arguments arrive as its body: `rustrak_plugin::Body` is never filled
+  --> tests/ui/mcp_with_raw_body.rs:10:16
+   |
+10 | fn search(raw: Body, input: Json<Search>) -> NoContent {
+   |                ^^^^ take `Json<T>` or `&Ctx` here
+   |
+   = help: the trait `rustrak_plugin::__private::McpArg` is not implemented for `rustrak_plugin::Body`
+help: the trait `rustrak_plugin::__private::McpArg` is implemented for `rustrak_plugin::Json<T>`
+  --> src/lib.rs
+   |
+   |     impl<T: crate::ToolInput> McpArg for crate::Json<T> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `_::reads_the_body`
+  --> tests/ui/mcp_with_raw_body.rs:10:16
+   |
+10 | fn search(raw: Body, input: Json<Search>) -> NoContent {
+   |                ^^^^ required by this bound in `reads_the_body`
+
+error[E0277]: an MCP tool's arguments arrive as its body: `rustrak_plugin::Body` is never filled
+  --> tests/ui/mcp_with_raw_body.rs:10:16
+   |
+10 | fn search(raw: Body, input: Json<Search>) -> NoContent {
+   |                ^^^^ take `Json<T>` or `&Ctx` here
+   |
+   = help: the trait `rustrak_plugin::__private::McpArg` is not implemented for `rustrak_plugin::Body`
+help: the trait `rustrak_plugin::__private::McpArg` is implemented for `rustrak_plugin::Json<T>`
+  --> src/lib.rs
+   |
+   |     impl<T: crate::ToolInput> McpArg for crate::Json<T> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
