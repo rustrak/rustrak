@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.14
+
+### Patch Changes
+
+- [`eabfe2f`](https://github.com/rustrak/rustrak/commit/eabfe2fbd95dde19668a444c288aa8658a484ae7) Thanks [@AbianS](https://github.com/AbianS)! - Document that an invited account confirms its password before SSO links it, even with `OIDC_LINK_EXISTING_ACCOUNTS` on.
+- Updated dependencies []:
+  - @rustrak/ui@0.40.2
+
 ## 0.19.13
 
 ### Patch Changes

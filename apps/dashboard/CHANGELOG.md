@@ -1,5 +1,14 @@
 # @rustrak/dashboard
 
+## 0.40.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rustrak/client@0.40.2
+  - @rustrak/plugin@0.40.2
+  - @rustrak/ui@0.40.2
+
 ## 0.40.1
 
 ### Patch Changes
