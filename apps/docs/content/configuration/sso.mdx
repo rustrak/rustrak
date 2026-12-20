@@ -341,8 +341,9 @@ Invitations keep working next to
 [accounts created ahead](#accounts-created-ahead-of-the-first-sign-in). Accepting one creates the account with the
 invitation's role but does not sign the browser in: the invitee then signs in
 through the provider. The password they chose is what confirms the link
-between their SSO identity and that account, unless
-`OIDC_LINK_EXISTING_ACCOUNTS` links it on the provider's word.
+between their SSO identity and that account, even with
+`OIDC_LINK_EXISTING_ACCOUNTS` on: whoever sent the invitation holds its link
+too, so accepting it does not prove who owns the email.
 
 Rustrak refuses to start when the switch is on without `OIDC_ISSUER_URL`,
 because that combination could not sign anyone in at all.

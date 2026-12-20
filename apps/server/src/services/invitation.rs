@@ -195,6 +195,13 @@ impl InvitationService {
             role,
         )
         .await?;
+        // Whoever sent the invitation holds its token too, so accepting it
+        // does not prove who owns the email: SSO asks this account for its
+        // password before linking, whatever OIDC_LINK_EXISTING_ACCOUNTS says.
+        sqlx::query("UPDATE users SET email_verified = FALSE WHERE id = $1")
+            .bind(user.id)
+            .execute(&mut *tx)
+            .await?;
 
         if let Some(role_id) = invitation.role_id {
             sqlx::query(

@@ -2116,3 +2116,143 @@ async fn test_a_subject_is_stored_exactly_as_given() {
     let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
     assert_ne!(location(&resp), "/", "`sub-1` is not ` sub-1 `");
 }
+
+/// Whoever sends an invitation holds its token too, so accepting one proves
+/// nothing about who owns the email: the inviter can accept it himself, with
+/// a password he keeps. The provider's word alone must not link a person into
+/// such an account, or they would share it, and its SSO role, with him.
+#[actix_web::test]
+async fn test_sso_does_not_link_an_invited_account_on_the_providers_word() {
+    let db = db_with_owner().await;
+    sqlx::query(
+        "INSERT INTO invitations (token, email, role, status, expires_at) VALUES ($1, $2, 'member', 'pending', $3)",
+    )
+    .bind("held-by-the-inviter")
+    .bind("newhire@example.com")
+    .bind(chrono::Utc::now() + chrono::Duration::days(1))
+    .execute(&db.pool)
+    .await
+    .unwrap();
+
+    let provider = FakeProvider::start(person_in_groups(
+        "sub-newhire",
+        "newhire@example.com",
+        &["rustrak-admins"],
+    ))
+    .await;
+    let mut config = provider.config_with_admin_group("rustrak-admins");
+    config.link_existing_accounts = true;
+    let app = rustrak_app(&db.pool, Some(OidcService::discover(config).await.unwrap())).await;
+
+    let accepted = test::call_service(
+        &app,
+        test::TestRequest::post()
+            .uri("/auth/accept-invitation")
+            .set_json(serde_json::json!({
+                "token": "held-by-the-inviter",
+                "password": "the-inviter-chose-it",
+            }))
+            .to_request(),
+    )
+    .await;
+    assert_eq!(accepted.status(), 201);
+
+    let login = start_login(&app).await;
+    let resp = browser_callback(&app, login.cookie, &login.callback_query).await;
+    assert_eq!(
+        location(&resp),
+        "/link-account",
+        "the account's password is asked for"
+    );
+    let cookie = session_cookie(&resp).expect("the pending link lives in the session");
+    assert!(current_user(&app, cookie).await.is_none());
+
+    let role: String = sqlx::query_scalar("SELECT role FROM users WHERE email = $1")
+        .bind("newhire@example.com")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(role, "member", "the provider's groups reached nobody");
+}
+
+/// Accounts that came from an invitation before accepting one stopped
+/// counting as proof of the email lose that mark too: one the inviter
+/// accepted himself must not be waiting for its person's first SSO login.
+#[cfg(feature = "sqlite")]
+#[actix_web::test]
+async fn the_migration_unverifies_accounts_that_came_from_an_invitation() {
+    use sqlx::migrate::Migrator;
+    use std::borrow::Cow;
+
+    const VERSION: i64 = 20261231000001;
+    let dir = tempfile::tempdir().unwrap();
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            sqlx::sqlite::SqliteConnectOptions::new()
+                .filename(dir.path().join("m.sqlite"))
+                .create_if_missing(true),
+        )
+        .await
+        .unwrap();
+    let all = sqlx::migrate!("./migrations/sqlite");
+    let mut before = Migrator::new(std::path::Path::new("./migrations/sqlite"))
+        .await
+        .unwrap();
+    before.migrations = Cow::Owned(
+        all.migrations
+            .iter()
+            .filter(|m| m.version < VERSION)
+            .cloned()
+            .collect(),
+    );
+    before.run(&pool).await.unwrap();
+
+    for email in [
+        "invited@example.com",
+        "legacy-case@example.com",
+        "direct@example.com",
+        "not-yet@example.com",
+    ] {
+        sqlx::query("INSERT INTO users (email, password_hash, role) VALUES ($1, 'hash', 'member')")
+            .bind(email)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    for (token, email, status) in [
+        ("a", "invited@example.com", "accepted"),
+        // Stored before emails were normalized.
+        ("b", "Legacy-Case@Example.com", "accepted"),
+        // Revoked: the account with this email did not come from it.
+        ("c", "not-yet@example.com", "revoked"),
+    ] {
+        sqlx::query(
+            "INSERT INTO invitations (id, token, email, role, status, expires_at) \
+             VALUES ($1, $1, $2, 'member', $3, datetime('now'))",
+        )
+        .bind(token)
+        .bind(email)
+        .bind(status)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    all.run(&pool).await.unwrap();
+
+    let verified: Vec<(String, bool)> =
+        sqlx::query_as("SELECT email, email_verified FROM users ORDER BY email")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        verified,
+        [
+            ("direct@example.com".to_string(), true),
+            ("invited@example.com".to_string(), false),
+            ("legacy-case@example.com".to_string(), false),
+            ("not-yet@example.com".to_string(), true),
+        ]
+    );
+}
