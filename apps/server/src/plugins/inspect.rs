@@ -7,7 +7,7 @@
 
 use wasmparser::{Parser, Payload};
 
-use super::manifest::{EventSpec, JobSpec, McpTool, Route, Task};
+use super::manifest::{EventSpec, JobSpec, Route, Task};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -16,7 +16,6 @@ pub struct InspectError(String);
 /// What the code declares.
 #[derive(Debug, Default)]
 pub struct Code {
-    pub mcp_tools: Vec<McpTool>,
     pub routes: Vec<Route>,
     pub tasks: Vec<Task>,
     pub jobs: Vec<JobSpec>,
@@ -49,10 +48,6 @@ pub fn inspect(wasm: &[u8]) -> Result<Code, InspectError> {
             Payload::CustomSection(section) if section.name() == "rustrak:events" => {
                 code.events.extend(lines(section.name(), section.data())?);
             }
-            Payload::CustomSection(section) if section.name() == "rustrak:mcp-tools" => {
-                code.mcp_tools
-                    .extend(lines(section.name(), section.data())?);
-            }
             Payload::ComponentImportSection(imports) => {
                 for import in imports {
                     let import =
@@ -77,29 +72,13 @@ pub fn inspect(wasm: &[u8]) -> Result<Code, InspectError> {
     Ok(code)
 }
 
-/// A section of JSON values one after another, as the SDK's macros write
-/// them: one per line, or an author's own descriptor over several.
+/// A section of one JSON object per line, as the SDK's macros write them.
 fn lines<T: serde::de::DeserializeOwned>(name: &str, data: &[u8]) -> Result<Vec<T>, InspectError> {
-    serde_json::Deserializer::from_slice(data)
-        .into_iter()
-        .collect::<Result<_, _>>()
-        .map_err(|e| InspectError(format!("{name}: {e}")))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_descriptor_written_over_several_lines_is_one_value() {
-        let section = b"{\n  \"name\": \"a\"\n}\n{\"name\":\"b\"}\n";
-        let read: Vec<serde_json::Value> = lines("rustrak:mcp-tools", section).unwrap();
-        assert_eq!(
-            read,
-            [
-                serde_json::json!({"name": "a"}),
-                serde_json::json!({"name": "b"})
-            ]
-        );
-    }
+    let text = std::str::from_utf8(data).map_err(|e| InspectError(format!("{name}: {e}")))?;
+    text.lines()
+        .filter(|l| !l.is_empty())
+        .map(|line| {
+            serde_json::from_str(line).map_err(|e| InspectError(format!("{name}: {e}: {line}")))
+        })
+        .collect()
 }

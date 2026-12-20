@@ -1,0 +1,5 @@
+error: an MCP tool is a POST route that requires a permission
+ --> tests/ui/mcp_on_get.rs:3:48
+  |
+3 | #[get("/stats", requires = "stats:read", mcp = "Read the stats")]
+  |                                                ^^^^^^^^^^^^^^^^

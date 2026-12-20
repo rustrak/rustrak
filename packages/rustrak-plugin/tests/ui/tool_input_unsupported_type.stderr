@@ -1,0 +1,13 @@
+error[E0277]: the trait bound `(String, String): rustrak_plugin::__private::Schema` is not satisfied
+ --> tests/ui/tool_input_unsupported_type.rs:5:11
+  |
+5 |     pair: (String, String),
+  |           ^^^^^^^^^^^^^^^^ the trait `ToolInput` is not implemented for `(String, String)`
+  |
+help: the trait `ToolInput` is implemented for `Search`
+ --> tests/ui/tool_input_unsupported_type.rs:3:30
+  |
+3 | #[derive(serde::Deserialize, ToolInput)]
+  |                              ^^^^^^^^^
+  = note: required for `(String, String)` to implement `rustrak_plugin::__private::Schema`
+  = note: this error originates in the derive macro `ToolInput` (in Nightly builds, run with -Z macro-backtrace for more info)

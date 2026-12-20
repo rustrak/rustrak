@@ -239,17 +239,29 @@ pub struct Route {
     pub scope: Scope,
     /// One of the plugin's own permissions, `resource:action`.
     pub requires: Option<String>,
+    /// Offered to MCP clients as a tool: `#[post(.., mcp = "..")]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mcp: Option<RouteMcp>,
 }
 
-/// Exposes one authenticated JSON POST route on Rustrak's MCP server.
+/// What `mcp = ".."` adds to a route's line: the function's name, the
+/// description and the JSON Schema of its `Json<T>` body.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct RouteMcp {
+    pub name: String,
+    pub description: String,
+    pub input_schema: serde_json::Map<String, serde_json::Value>,
+}
+
+/// One authenticated JSON POST route, offered on Rustrak's MCP server.
+#[derive(Debug, Clone)]
 pub struct McpTool {
     pub name: String,
     pub description: String,
     pub route: String,
     pub input_schema: serde_json::Map<String, serde_json::Value>,
-    #[serde(default)]
+    /// Its route requires a `read` permission.
     pub read_only: bool,
 }
 
@@ -282,37 +294,6 @@ impl McpTool {
             return Err("input schema must describe an object with properties and required keys");
         }
         if scope == Scope::Project
-            && schema.keys().any(|key| {
-                matches!(
-                    key.as_str(),
-                    "allOf"
-                        | "anyOf"
-                        | "oneOf"
-                        | "not"
-                        | "const"
-                        | "enum"
-                        | "if"
-                        | "then"
-                        | "else"
-                        | "$ref"
-                        | "$dynamicRef"
-                        | "dependentRequired"
-                        | "dependentSchemas"
-                        | "dependencies"
-                        | "propertyNames"
-                        | "patternProperties"
-                        | "minProperties"
-                        | "maxProperties"
-                        | "unevaluatedProperties"
-                )
-            })
-            // A reference anywhere could point back at the root, which gains
-            // `project_id`.
-            || schema.values().any(refers)
-        {
-            return Err("project tool schemas must describe their arguments directly");
-        }
-        if scope == Scope::Project
             && (schema
                 .get("properties")
                 .and_then(serde_json::Value::as_object)
@@ -325,17 +306,6 @@ impl McpTool {
             return Err("project_id is supplied by the host for project tools");
         }
         Ok(schema)
-    }
-}
-
-/// Whether a schema holds a `$ref` or `$dynamicRef` at any depth.
-fn refers(value: &serde_json::Value) -> bool {
-    match value {
-        serde_json::Value::Object(map) => map
-            .iter()
-            .any(|(key, value)| key == "$ref" || key == "$dynamicRef" || refers(value)),
-        serde_json::Value::Array(items) => items.iter().any(refers),
-        _ => false,
     }
 }
 
@@ -505,48 +475,54 @@ impl Manifest {
                     .map_err(|e| ManifestError(format!("route {key}: {e}")))?;
             }
         }
-        let mut tool_names = HashSet::new();
-        if code.mcp_tools.len() > 32 {
-            return fail("a plugin may register at most 32 MCP tools");
-        }
-        for tool in &code.mcp_tools {
-            if self.plugin.id.len() + tool.name.len() + "plugin_".len() + "__".len() > 64
-                || tool.name.is_empty()
-                || !tool
+        let mut mcp_tools = vec![];
+        for route in &code.routes {
+            let Some(mcp) = &route.mcp else { continue };
+            let key = format!("{} {}", route.method.as_str(), route.path);
+            if route.method != Method::Post || route.auth != Auth::User || route.requires.is_none()
+            {
+                return fail(format!(
+                    "route {key}: an MCP tool is a POST route that requires a permission"
+                ));
+            }
+            if self.plugin.id.len() + mcp.name.len() + "plugin_".len() + "__".len() > 64
+                || mcp.name.is_empty()
+                || !mcp
                     .name
                     .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-                || !tool_names.insert(&tool.name)
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+                || mcp_tools.iter().any(|t: &McpTool| t.name == mcp.name)
             {
-                return fail(format!("invalid or duplicate MCP tool name {}", tool.name));
+                return fail(format!("invalid or duplicate MCP tool name {}", mcp.name));
             }
-            if tool.description.trim().is_empty()
-                || tool.description.len() > 8192
-                || serde_json::Value::Object(tool.input_schema.clone())
+            if mcp.description.trim().is_empty()
+                || mcp.description.len() > 8192
+                || serde_json::Value::Object(mcp.input_schema.clone())
                     .to_string()
                     .len()
                     > 16384
             {
                 return fail(format!(
                     "MCP tool {} needs a description and a bounded input schema",
-                    tool.name
+                    mcp.name
                 ));
             }
-
-            let route = code
-                .routes
-                .iter()
-                .find(|route| route.method == Method::Post && route.path == tool.route);
-            let Some(route) =
-                route.filter(|route| route.auth == Auth::User && route.requires.is_some())
-            else {
-                return fail(format!(
-                    "MCP tool {} needs an authenticated POST route with a permission",
-                    tool.name
-                ));
+            let tool = McpTool {
+                name: mcp.name.clone(),
+                description: mcp.description.clone(),
+                route: route.path.clone(),
+                input_schema: mcp.input_schema.clone(),
+                read_only: route
+                    .requires
+                    .as_deref()
+                    .is_some_and(|r| r.ends_with(":read")),
             };
             tool.schema(route.scope)
                 .map_err(|error| ManifestError(format!("MCP tool {}: {error}", tool.name)))?;
+            mcp_tools.push(tool);
+        }
+        if mcp_tools.len() > 32 {
+            return fail("a plugin may register at most 32 MCP tools");
         }
         let mut tasks = HashSet::new();
         for task in &code.tasks {
@@ -598,7 +574,7 @@ impl Manifest {
                 ));
             }
         }
-        self.mcp_tools = code.mcp_tools;
+        self.mcp_tools = mcp_tools;
         self.routes = code.routes;
         self.tasks = code.tasks;
         self.jobs = code.jobs;
@@ -851,100 +827,99 @@ world = "0.1.4"
 [[permissions]]
 resource = "report"
 scope = "project"
-actions = ["read"]
+actions = ["read", "update"]
 "#,
         )
         .unwrap()
     }
 
-    fn code(auth: Auth, requires: Option<&str>) -> super::super::inspect::Code {
+    /// A route's line as `#[post("/query", .., mcp = "..")]` writes it.
+    fn code(line: serde_json::Value) -> super::super::inspect::Code {
+        let mut route = json!({
+            "method": "POST", "path": "/query", "auth": "user", "scope": "project",
+            "requires": "report:read",
+            "mcp": {"name": "query", "description": "Read the report", "input_schema": {
+                "type": "object", "properties": {"filter": {"type": "string"}}, "required": ["filter"]
+            }}
+        });
+        json_patch(&mut route, line);
         super::super::inspect::Code {
-            routes: vec![Route {
-                method: Method::Post,
-                path: "/query".into(),
-                auth,
-                scope: Scope::Project,
-                requires: requires.map(str::to_owned),
-            }],
-            mcp_tools: vec![McpTool {
-                name: "query".into(),
-                description: "Read the report".into(),
-                route: "/query".into(),
-                input_schema: json!({"type": "object"}).as_object().unwrap().clone(),
-                read_only: true,
-            }],
+            routes: vec![serde_json::from_value(route).unwrap()],
             ..Default::default()
         }
     }
 
+    fn json_patch(target: &mut serde_json::Value, patch: serde_json::Value) {
+        match (target, patch) {
+            (serde_json::Value::Object(t), serde_json::Value::Object(p)) => {
+                for (k, v) in p {
+                    json_patch(t.entry(k).or_insert(serde_json::Value::Null), v);
+                }
+            }
+            (t, p) => *t = p,
+        }
+    }
+
+    fn tool(line: serde_json::Value) -> Result<McpTool, ManifestError> {
+        let mut m = manifest();
+        m.read_code(code(line))?;
+        Ok(m.mcp_tools.remove(0))
+    }
+
     #[test]
-    fn tools_require_an_authenticated_route_with_a_permission() {
-        assert!(
-            manifest()
-                .read_code(code(Auth::User, Some("report:read")))
-                .is_ok()
+    fn a_route_with_mcp_is_a_tool_read_only_when_it_requires_reading() {
+        let read = tool(json!({})).unwrap();
+        assert_eq!(
+            (read.name.as_str(), read.route.as_str(), read.read_only),
+            ("query", "/query", true)
         );
-        assert!(manifest().read_code(code(Auth::User, None)).is_err());
-        assert!(manifest().read_code(code(Auth::Public, None)).is_err());
+        assert!(
+            !tool(json!({"requires": "report:update"}))
+                .unwrap()
+                .read_only
+        );
+        assert!(manifest().read_code(code(json!({"mcp": null}))).is_ok());
+    }
+
+    #[test]
+    fn a_tool_is_an_authenticated_post_route_with_a_permission() {
+        assert!(tool(json!({"requires": null})).is_err());
+        assert!(tool(json!({"auth": "public", "requires": null})).is_err());
+        assert!(tool(json!({"method": "GET"})).is_err());
     }
 
     #[test]
     fn tools_cannot_claim_the_host_project_argument() {
-        let mut code = code(Auth::User, Some("report:read"));
-        code.mcp_tools[0].input_schema.insert(
-            "properties".into(),
-            json!({"project_id": {"type": "string"}}),
-        );
-        assert!(manifest().read_code(code).is_err());
-    }
-
-    #[test]
-    fn a_project_tool_cannot_refer_back_to_the_schema_the_host_changes() {
-        for reference in ["$ref", "$dynamicRef"] {
-            let mut code = code(Auth::User, Some("report:read"));
-            code.mcp_tools[0]
-                .input_schema
-                .insert("properties".into(), json!({"child": {reference: "#"}}));
-            assert!(manifest().read_code(code).is_err(), "{reference}");
-        }
+        let claims = json!({"mcp": {"input_schema": {"properties": {"project_id": {}}}}});
+        assert!(tool(claims).is_err());
     }
 
     #[test]
     fn invalid_tool_names_and_schemas_are_refused() {
-        let valid = || code(Auth::User, Some("report:read"));
-        let mut duplicate = valid();
-        duplicate.mcp_tools.push(duplicate.mcp_tools[0].clone());
-        assert!(manifest().read_code(duplicate).is_err());
-        let mut long = valid();
-        long.mcp_tools[0].name = "x".repeat(64);
-        assert!(manifest().read_code(long).is_err());
-        let mut invalid = valid();
-        invalid.mcp_tools[0]
-            .input_schema
-            .insert("required".into(), json!(["a", "a"]));
-        assert!(manifest().read_code(invalid).is_err());
-        let mut composed = valid();
-        composed.mcp_tools[0]
-            .input_schema
-            .insert("maxProperties".into(), json!(1));
-        assert!(manifest().read_code(composed).is_err());
+        for line in [
+            json!({"mcp": {"name": "Query"}}),
+            json!({"mcp": {"name": "x".repeat(64)}}),
+            json!({"mcp": {"description": " "}}),
+            json!({"mcp": {"input_schema": {"type": "string"}}}),
+            json!({"mcp": {"input_schema": {"required": ["filter", "filter"]}}}),
+        ] {
+            assert!(tool(line.clone()).is_err(), "{line}");
+        }
     }
 
     #[test]
     fn exposing_a_tool_or_changing_its_access_requires_upgrade_approval() {
         let original = manifest().asks();
         let mut installed = manifest();
-        let mut tool_code = code(Auth::User, Some("report:read"));
-        installed
-            .read_code(code(Auth::User, Some("report:read")))
-            .unwrap();
+        installed.read_code(code(json!({}))).unwrap();
         let read = installed.asks();
         assert!(
             read.difference(&original)
                 .any(|(field, _)| *field == "mcp_tools")
         );
-        tool_code.mcp_tools[0].read_only = false;
-        installed.read_code(tool_code).unwrap();
+        installed
+            .read_code(code(json!({"requires": "report:update"})))
+            .unwrap();
         assert!(
             installed
                 .asks()

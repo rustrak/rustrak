@@ -1,0 +1,5 @@
+error: ToolInput reads serde's rename, rename_all, default and deny_unknown_fields, nothing else
+ --> tests/ui/tool_input_serde_attribute.rs:5:13
+  |
+5 |     #[serde(flatten)]
+  |             ^^^^^^^

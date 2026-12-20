@@ -1028,13 +1028,13 @@ async fn instance_plugin_tools_use_the_instance_permission_and_keep_the_body() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|tool| tool["name"] == "plugin_hello__instance-echo");
+            .any(|tool| tool["name"] == "plugin_hello__instance_echo");
         assert_eq!(listed, allowed);
         let result: Value = test::call_and_read_body_json(
             &app,
             call_tool(
                 Some(token),
-                "plugin_hello__instance-echo",
+                "plugin_hello__instance_echo",
                 json!({"project_id": "body value"}),
             )
             .to_request(),

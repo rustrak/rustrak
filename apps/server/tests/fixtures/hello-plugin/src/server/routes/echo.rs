@@ -1,43 +1,32 @@
 use rustrak_plugin::prelude::*;
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, ToolInput)]
+#[serde(deny_unknown_fields)]
 struct Echo {
+    /// What to send back.
     message: String,
 }
 
 #[post("/echo")]
+fn plain_echo(body: Json<Echo>) -> Json<Echo> {
+    body
+}
+
+// Its body refuses unknown fields, so the host's `project_id` must not
+// reach it.
+#[post("/mcp-echo", requires = crate::Perm::Stats.read(), mcp = "Echo the given message")]
 fn echo(body: Json<Echo>) -> Json<Echo> {
     body
 }
 
-// Written over several lines, as an author formats it; the body is echoed
-// whole, so the host's `project_id` must not be in it.
-rustrak_plugin::mcp_tool!(
-    r#"{
-        "name": "echo",
-        "description": "Echo the given message",
-        "route": "/mcp-echo",
-        "input_schema": {
-            "type": "object",
-            "properties": {"message": {"type": "string"}},
-            "required": ["message"],
-            "additionalProperties": false
-        },
-        "read_only": true
-    }"#
-);
-
-#[post("/mcp-echo", requires = crate::Perm::Stats.read())]
-fn mcp_echo(body: Json<serde_json::Value>) -> Json<serde_json::Value> {
-    body
+#[derive(Deserialize, Serialize, ToolInput)]
+struct InstanceEcho {
+    project_id: String,
 }
 
-rustrak_plugin::mcp_tool!(
-    r#"{"name":"instance-echo","description":"Echo an instance request","route":"/instance-echo","input_schema":{"type":"object","properties":{"project_id":{"type":"string"}}},"read_only":true}"#
-);
-
-#[post("/instance-echo", instance, requires = crate::Perm::InstanceEcho.read())]
-fn instance_echo(body: Json<serde_json::Value>) -> Json<serde_json::Value> {
+// An instance tool's `project_id` is the plugin's own argument, kept whole.
+#[post("/instance-echo", instance, requires = crate::Perm::InstanceEcho.read(), mcp = "Echo an instance request")]
+fn instance_echo(body: Json<InstanceEcho>) -> Json<InstanceEcho> {
     body
 }
