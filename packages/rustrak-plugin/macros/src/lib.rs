@@ -209,8 +209,8 @@ fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
         Some(e) => quote! { "\"", #e, "\"" },
         None => quote! { "null" },
     };
-    let mcp = match args.pair("mcp") {
-        None => quote! {},
+    let (mcp, mcp_args) = match args.pair("mcp") {
+        None => (quote! {}, quote! {}),
         Some(e) => mcp(method, public, args.pair("requires").is_some(), e, func)?,
     };
     let head = format!(
@@ -230,6 +230,7 @@ fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
             #(#extract)*
             ::rustrak_plugin::IntoResponse::into_response(#name(#(#call),*))
         }
+        #mcp_args
         ::rustrak_plugin::__private::inventory::submit! {
             ::rustrak_plugin::__private::RouteDef {
                 method: #method,
@@ -255,7 +256,13 @@ fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
 
 /// The parts of the route's line that make it an MCP tool: its name is the
 /// function's, its arguments the `Json<T>` body's fields.
-fn mcp(method: &str, public: bool, requires: bool, e: &Expr, func: &ItemFn) -> syn::Result<Tokens> {
+fn mcp(
+    method: &str,
+    public: bool,
+    requires: bool,
+    e: &Expr,
+    func: &ItemFn,
+) -> syn::Result<(Tokens, Tokens)> {
     let description = match e {
         Expr::Lit(syn::ExprLit {
             lit: syn::Lit::Str(s),
@@ -274,21 +281,26 @@ fn mcp(method: &str, public: bool, requires: bool, e: &Expr, func: &ItemFn) -> s
             "an MCP tool is a POST route that requires a permission",
         ));
     }
-    // The tool's arguments arrive as the body; a query string never does.
-    if let Some(arg) = func.sig.inputs.iter().find(|input| {
-        matches!(input, FnArg::Typed(arg) if matches!(&*arg.ty, Type::Path(p)
-            if p.path.segments.last().is_some_and(|s| s.ident == "Query")))
-    }) {
-        return Err(syn::Error::new_spanned(
-            arg,
-            "an MCP tool's arguments are its Json body: it has no query string",
-        ));
-    }
+    // The tool's arguments arrive as the body, so each argument but `&Ctx`
+    // must read it: checked by type, whatever name it is imported under.
+    let checks = func.sig.inputs.iter().filter_map(|input| match input {
+        FnArg::Typed(arg) if !is_ctx(&arg.ty) => {
+            let ty = &arg.ty;
+            Some(quote::quote_spanned! { syn::spanned::Spanned::span(ty) =>
+                const _: () = {
+                    fn reads_the_body<T: ::rustrak_plugin::__private::McpArg>() {}
+                    let _ = reads_the_body::<#ty>;
+                };
+            })
+        }
+        _ => None,
+    });
+    let checks = quote! { #(#checks)* };
     let schema = match func.sig.inputs.iter().find_map(|input| match input {
-        FnArg::Typed(arg) => json_body(&arg.ty),
+        FnArg::Typed(arg) if !is_ctx(&arg.ty) => Some(&arg.ty),
         _ => None,
     }) {
-        Some(ty) => quote! { <#ty as ::rustrak_plugin::ToolInput>::SCHEMA },
+        Some(ty) => quote! { <#ty as ::rustrak_plugin::__private::McpArg>::SCHEMA },
         None => quote! { "\"type\":\"object\",\"properties\":{}" },
     };
     let head = format!(
@@ -296,23 +308,7 @@ fn mcp(method: &str, public: bool, requires: bool, e: &Expr, func: &ItemFn) -> s
         func.sig.ident,
         json_string(&description),
     );
-    Ok(quote! { #head, #schema, "}}", })
-}
-
-/// `T` of a `Json<T>` argument.
-fn json_body(ty: &Type) -> Option<&Type> {
-    let Type::Path(p) = ty else { return None };
-    let last = p.path.segments.last()?;
-    if last.ident != "Json" {
-        return None;
-    }
-    match &last.arguments {
-        syn::PathArguments::AngleBracketed(a) => a.args.iter().find_map(|a| match a {
-            syn::GenericArgument::Type(t) => Some(t),
-            _ => None,
-        }),
-        _ => None,
-    }
+    Ok((quote! { #head, #schema, "}}", }, checks))
 }
 
 /// `s` as a JSON string, quotes included.

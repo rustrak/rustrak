@@ -1,5 +1,36 @@
-error: an MCP tool's arguments are its Json body: it has no query string
- --> tests/ui/mcp_with_query.rs:9:10
-  |
-9 | fn stats(page: Query<Page>) -> NoContent {
-  |          ^^^^^^^^^^^^^^^^^
+error[E0277]: an MCP tool's arguments arrive as its body: `Query<Page>` is never filled
+  --> tests/ui/mcp_with_query.rs:11:16
+   |
+11 | fn stats(page: Params<Page>) -> NoContent {
+   |                ^^^^^^^^^^^^ take `Json<T>`, `Body` or `&Ctx` here
+   |
+   = help: the trait `rustrak_plugin::__private::McpArg` is not implemented for `Query<Page>`
+help: the following other types implement trait `rustrak_plugin::__private::McpArg`
+  --> src/lib.rs
+   |
+   |     impl<T: crate::ToolInput> McpArg for crate::Json<T> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Json<T>`
+...
+   |     impl McpArg for crate::Body {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Body`
+note: required by a bound in `reads_the_body`
+  --> tests/ui/mcp_with_query.rs:11:16
+   |
+11 | fn stats(page: Params<Page>) -> NoContent {
+   |                ^^^^^^ required by this bound in `reads_the_body`
+
+error[E0277]: an MCP tool's arguments arrive as its body: `Query<Page>` is never filled
+  --> tests/ui/mcp_with_query.rs:11:16
+   |
+11 | fn stats(page: Params<Page>) -> NoContent {
+   |                ^^^^^^^^^^^^ take `Json<T>`, `Body` or `&Ctx` here
+   |
+   = help: the trait `rustrak_plugin::__private::McpArg` is not implemented for `Query<Page>`
+help: the following other types implement trait `rustrak_plugin::__private::McpArg`
+  --> src/lib.rs
+   |
+   |     impl<T: crate::ToolInput> McpArg for crate::Json<T> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Json<T>`
+...
+   |     impl McpArg for crate::Body {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Body`

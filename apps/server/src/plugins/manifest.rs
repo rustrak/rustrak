@@ -758,14 +758,28 @@ impl Manifest {
                     .routes
                     .iter()
                     .find(|r| r.method == Method::Post && r.path == tool.route)?;
+                let requires = route.requires.as_deref().unwrap_or_default();
+                // The permission's own scope too: an upgrade can keep its
+                // name and move it from each project to the whole instance.
+                let reach = self
+                    .permissions
+                    .iter()
+                    .find(|p| {
+                        requires
+                            .split_once(':')
+                            .is_some_and(|(r, _)| r == p.resource)
+                    })
+                    .map(|p| format!(" ({:?})", p.scope))
+                    .unwrap_or_default();
                 Some((
                     "mcp_tools",
                     format!(
-                        "{} ({}; {:?}; {}; {})",
+                        "{} ({}; {:?}; {}{}; {})",
                         tool.name,
                         route.path,
                         route.scope,
-                        route.requires.as_deref().unwrap_or_default(),
+                        requires,
+                        reach,
                         if tool.read_only {
                             "read-only"
                         } else {
@@ -924,6 +938,35 @@ actions = ["read", "update"]
             installed
                 .asks()
                 .difference(&read)
+                .any(|(field, _)| *field == "mcp_tools")
+        );
+    }
+
+    #[test]
+    fn a_tool_whose_permission_changes_scope_asks_again() {
+        let mut project = manifest();
+        project.read_code(code(json!({}))).unwrap();
+        let mut instance = Manifest::parse(
+            r#"
+[plugin]
+id = "reports"
+name = "Reports"
+version = "1.0.0"
+rustrak = ">=0.39.1"
+world = "0.1.4"
+
+[[permissions]]
+resource = "report"
+scope = "instance"
+actions = ["read", "update"]
+"#,
+        )
+        .unwrap();
+        instance.read_code(code(json!({}))).unwrap();
+        assert!(
+            instance
+                .asks()
+                .difference(&project.asks())
                 .any(|(field, _)| *field == "mcp_tools")
         );
     }

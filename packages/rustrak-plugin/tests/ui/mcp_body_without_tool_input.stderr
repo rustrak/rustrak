@@ -1,0 +1,44 @@
+error[E0277]: the trait bound `Search: ToolInput` is not satisfied
+  --> tests/ui/mcp_body_without_tool_input.rs:11:17
+   |
+11 | fn search(body: Body<Search>) -> NoContent {
+   |                 ^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `ToolInput` is not implemented for `Search`
+  --> tests/ui/mcp_body_without_tool_input.rs:6:1
+   |
+ 6 | struct Search {
+   | ^^^^^^^^^^^^^
+help: the trait `rustrak_plugin::__private::McpArg` is conditionally implemented for `Json<T>`
+  --> src/lib.rs
+   |
+   |     impl<T: crate::ToolInput> McpArg for crate::Json<T> {
+   |     ^^^^^^^^----------------^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |             |
+   |             unsatisfied requirement introduced here: `Search: ToolInput`
+   = note: required for `Json<Search>` to implement `rustrak_plugin::__private::McpArg`
+note: required by a bound in `reads_the_body`
+  --> tests/ui/mcp_body_without_tool_input.rs:11:17
+   |
+11 | fn search(body: Body<Search>) -> NoContent {
+   |                 ^^^^ required by this bound in `reads_the_body`
+
+error[E0277]: the trait bound `Search: ToolInput` is not satisfied
+  --> tests/ui/mcp_body_without_tool_input.rs:11:17
+   |
+11 | fn search(body: Body<Search>) -> NoContent {
+   |                 ^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `ToolInput` is not implemented for `Search`
+  --> tests/ui/mcp_body_without_tool_input.rs:6:1
+   |
+ 6 | struct Search {
+   | ^^^^^^^^^^^^^
+help: the trait `rustrak_plugin::__private::McpArg` is conditionally implemented for `Json<T>`
+  --> src/lib.rs
+   |
+   |     impl<T: crate::ToolInput> McpArg for crate::Json<T> {
+   |     ^^^^^^^^----------------^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |             |
+   |             unsatisfied requirement introduced here: `Search: ToolInput`
+   = note: required for `Json<Search>` to implement `rustrak_plugin::__private::McpArg`
