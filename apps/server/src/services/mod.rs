@@ -3,6 +3,7 @@ pub mod attachment;
 pub mod auth_session;
 pub mod auth_token;
 pub mod debug_file;
+pub mod egress;
 pub mod escalation;
 pub mod event;
 pub mod event_trim;

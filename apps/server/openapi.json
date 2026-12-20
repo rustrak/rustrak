@@ -34307,7 +34307,7 @@
                 }
               ]
             },
-            "description": "Extra request headers as `[name, value]` pairs. A value sent back as\n`****` keeps the stored one, unless the URL moved to another scheme,\nhost or port or the number of headers of that name changed: then the\nvalues must be sent again. `host`, `content-length`,\n`transfer-encoding` and `sentry-trace` are refused."
+            "description": "Extra request headers as `[name, value]` pairs. A value sent back as\n`****` keeps the stored one, unless the URL moved to another scheme,\nhost or port or the number of headers of that name changed: then the\nvalues must be sent again. `connection`, `host`, `content-length`,\n`transfer-encoding` and `sentry-trace` are refused."
           },
           "interval_seconds": {
             "type": [

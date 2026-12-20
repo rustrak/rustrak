@@ -1405,15 +1405,20 @@ pub async fn run_uptime_checks(
     pool: &DbPool,
     now: chrono::DateTime<Utc>,
 ) -> AppResult<(usize, usize)> {
-    crate::services::uptime::UptimeService::run_due(pool, now, |f| {
-        report_failure_events(
-            processors,
-            pool,
-            std::iter::once((f.project_id, f.monitor_id.to_string(), move |id| {
-                f.to_event(id)
-            })),
-        )
-    })
+    crate::services::uptime::UptimeService::run_due(
+        pool,
+        now,
+        processors.uptime_allow_private_networks,
+        |f| {
+            report_failure_events(
+                processors,
+                pool,
+                std::iter::once((f.project_id, f.monitor_id.to_string(), move |id| {
+                    f.to_event(id)
+                })),
+            )
+        },
+    )
     .await
 }
 

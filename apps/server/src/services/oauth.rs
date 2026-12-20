@@ -239,27 +239,11 @@ pub fn is_public(ip: IpAddr) -> bool {
                 || a >= 240)
         }
         IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return is_public(IpAddr::V4(v4));
+            // As public as the IPv4 address it carries.
+            if let Some(v4) = embedded_v4(v6) {
+                return is_public(v4.into());
             }
             let s = v6.segments();
-            let embedded = |hi: u16, lo: u16| {
-                let [a, b] = hi.to_be_bytes();
-                let [c, d] = lo.to_be_bytes();
-                IpAddr::V4(std::net::Ipv4Addr::new(a, b, c, d))
-            };
-            // Addresses that carry an IPv4 one are as public as it is: NAT64
-            // (64:ff9b::/96, which DNS64 also hands out for public hosts on an
-            // IPv6-only network), IPv4-compatible (::a.b.c.d) and 6to4.
-            if s[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
-                return is_public(embedded(s[6], s[7]));
-            }
-            if s[..6] == [0; 6] && !v6.is_loopback() && !v6.is_unspecified() {
-                return is_public(embedded(s[6], s[7]));
-            }
-            if s[0] == 0x2002 {
-                return is_public(embedded(s[1], s[2]));
-            }
             // Teredo and local-use NAT64 hide or vary where they lead.
             if (s[0] == 0x2001 && s[1] == 0) || (s[0] == 0x64 && s[1] == 0xff9b && s[2] == 1) {
                 return false;
@@ -272,6 +256,27 @@ pub fn is_public(ip: IpAddr) -> bool {
                 || (first & 0xffc0) == 0xfe80
                 || first == 0x2001 && v6.segments()[1] == 0x0db8)
         }
+    }
+}
+
+/// The IPv4 address an IPv6 one carries: IPv4-mapped (::ffff:a.b.c.d),
+/// IPv4-translated (::ffff:0:a.b.c.d), NAT64 (64:ff9b::/96, which DNS64 also
+/// hands out for public hosts on an IPv6-only network), IPv4-compatible
+/// (::a.b.c.d) and 6to4.
+pub(crate) fn embedded_v4(v6: std::net::Ipv6Addr) -> Option<std::net::Ipv4Addr> {
+    let s = v6.segments();
+    let join = |hi: u16, lo: u16| {
+        let [a, b] = hi.to_be_bytes();
+        let [c, d] = lo.to_be_bytes();
+        Some(std::net::Ipv4Addr::new(a, b, c, d))
+    };
+    match s {
+        [0, 0, 0, 0, 0, 0xffff, hi, lo]
+        | [0, 0, 0, 0, 0xffff, 0, hi, lo]
+        | [0x64, 0xff9b, 0, 0, 0, 0, hi, lo] => join(hi, lo),
+        [0, 0, 0, 0, 0, 0, hi, lo] if !v6.is_loopback() && !v6.is_unspecified() => join(hi, lo),
+        [0x2002, hi, lo, ..] => join(hi, lo),
+        _ => None,
     }
 }
 
@@ -585,6 +590,7 @@ mod tests {
             "64:ff9b::a00:1",
             "2002:a00:1::1",
             "::10.0.0.1",
+            "::ffff:0:10.0.0.1",
             // Teredo and local-use NAT64 hide or vary where they lead.
             "2001:0:4136:e378::1",
             "64:ff9b:1::a00:1",

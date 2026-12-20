@@ -73,7 +73,7 @@ fn allowed(hosts: &[String], host_settings: &[String], settings: &str) -> Vec<St
 
 /// A client that follows a redirect only to one of `hosts`.
 fn client(hosts: Vec<String>) -> reqwest::Result<reqwest::Client> {
-    reqwest::Client::builder()
+    crate::services::egress::client_builder()
         .redirect(reqwest::redirect::Policy::custom(move |attempt| {
             let host = attempt.url().host_str().unwrap_or_default().to_string();
             if !host_allowed(&hosts, &host) {

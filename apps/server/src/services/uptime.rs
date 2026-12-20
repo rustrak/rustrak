@@ -15,7 +15,7 @@ use crate::models::uptime::{
     Assertion, CreateUptimeMonitor, UpdateUptimeMonitor, UptimeCheckResponse, UptimeConfig,
     UptimeFailure, UptimeMonitorResponse, UptimeMonitorStatus, UptimeStatus,
 };
-use crate::services::hash_grouping_key;
+use crate::services::{egress, hash_grouping_key};
 
 type Tx<'a> = sqlx::Transaction<'a, Db>;
 
@@ -52,49 +52,49 @@ fn origin(url: &url::Url) -> (&str, Option<&str>, Option<u16>) {
     (url.scheme(), url.host_str(), url.port_or_known_default())
 }
 
-/// The clients every check goes through. Private and loopback addresses are
-/// allowed, unlike alerts (#504): watching the services on its own network is
-/// what a self-hosted monitor is for, only who may create a monitor
-/// (`uptime:create`) chooses the URL, and a check keeps no response body.
+/// The clients every check goes through. `private` lets them reach loopback
+/// and private networks, unlike alerts (#504): watching the services on its
+/// own network is what a self-hosted monitor is for. Cloud metadata is never
+/// reached, and no part of an answer is kept beyond its status.
 ///
 /// Redirects are followed, up to ten. A check with configured headers
 /// (often credentials) stops at a redirect to another origin instead:
 /// reqwest drops only the standard sensitive headers there, not custom ones.
-fn http_client(same_origin_only: bool) -> &'static reqwest::Client {
-    static ANY: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
-    static SAME: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
-    let build = |policy| {
-        reqwest::Client::builder()
+fn http_client(same_origin_only: bool, private: bool) -> &'static reqwest::Client {
+    static CLIENTS: [std::sync::OnceLock<reqwest::Client>; 4] =
+        [const { std::sync::OnceLock::new() }; 4];
+    CLIENTS[usize::from(same_origin_only) * 2 + usize::from(private)].get_or_init(|| {
+        egress::client_builder()
             .user_agent(USER_AGENT)
-            .redirect(policy)
-            .no_proxy()
-            .build()
-            .expect("the uptime HTTP client could not be built")
-    };
-    if same_origin_only {
-        SAME.get_or_init(|| {
-            build(reqwest::redirect::Policy::custom(|attempt| {
+            .dns_resolver(std::sync::Arc::new(egress::Resolver(if private {
+                || true
+            } else {
+                || false
+            })))
+            .redirect(reqwest::redirect::Policy::custom(move |attempt| {
                 let first = attempt.previous().first().map(origin);
                 // `previous` holds the original URL too: ten redirects make
                 // it eleven long, as `Policy::limited(10)` counts.
                 if attempt.previous().len() > MAX_REDIRECTS {
                     attempt.error("Too many redirects")
-                } else if first != Some(origin(attempt.url())) {
+                } else if same_origin_only && first != Some(origin(attempt.url())) {
                     attempt.error(CrossOrigin)
+                } else if let Err(refused) = egress::check_url(attempt.url(), private) {
+                    attempt.error(refused)
                 } else {
                     attempt.follow()
                 }
             }))
-        })
-    } else {
-        ANY.get_or_init(|| build(reqwest::redirect::Policy::limited(MAX_REDIRECTS)))
-    }
+            .no_proxy()
+            .build()
+            .expect("the uptime HTTP client could not be built")
+    })
 }
 
 /// Requests the URL once, as Sentry's `uptime-checker` does: the configured
 /// method, headers and body, a `sentry-trace` header, and a 2xx answer within
 /// the timeout counts as up.
-async fn perform(config: &UptimeConfig) -> CheckOutcome {
+async fn perform(config: &UptimeConfig, private: bool) -> CheckOutcome {
     let trace_id = Uuid::new_v4().simple().to_string();
     let span_id = &Uuid::new_v4().simple().to_string()[..16];
     let sampled = if config.trace_sampling { 1 } else { 0 };
@@ -110,7 +110,10 @@ async fn perform(config: &UptimeConfig) -> CheckOutcome {
         Ok(url) => url,
         Err(e) => return outcome(Some(("failure", e.to_string())), None),
     };
-    let mut request = http_client(!config.headers.is_empty())
+    if let Err(refused) = egress::check_url(&url, private) {
+        return outcome(Some(("connection_error", refused.to_string())), None);
+    }
+    let mut request = http_client(!config.headers.is_empty(), private)
         .request(config.method.as_reqwest(), url)
         .timeout(std::time::Duration::from_millis(config.timeout_ms as u64))
         .header("sentry-trace", format!("{trace_id}-{span_id}-{sampled}"));
@@ -173,6 +176,9 @@ async fn assert(
 
 /// Sentry's `CheckStatusReasonType` for a request that got no answer.
 fn classify(e: &reqwest::Error) -> (&'static str, String) {
+    if let Some(refused) = egress::Refused::find(e) {
+        return ("connection_error", refused.to_string());
+    }
     let mut source = std::error::Error::source(e);
     while let Some(err) = source {
         if err.is::<CrossOrigin>() {
@@ -404,10 +410,12 @@ impl UptimeService {
     /// Runs every check due at `now`, at most [`MAX_CONCURRENT_CHECKS`] at
     /// once, handing each failure to `report` as soon as its check is
     /// recorded rather than after the whole batch. Returns how many checks
-    /// ran and how many failures were reported.
+    /// ran and how many failures were reported. `private` is
+    /// `Config::uptime_allow_private_networks`.
     pub async fn run_due<F, Fut>(
         pool: &DbPool,
         now: DateTime<Utc>,
+        private: bool,
         mut report: F,
     ) -> AppResult<(usize, usize)>
     where
@@ -451,7 +459,7 @@ impl UptimeService {
                             }
                         };
                         let outcome = match still_active {
-                            true => Some(perform(&monitor.config.0).await),
+                            true => Some(perform(&monitor.config.0, private).await),
                             false => None,
                         };
                         (monitor, outcome)

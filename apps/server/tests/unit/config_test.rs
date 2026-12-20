@@ -885,6 +885,21 @@ fn alerts_reach_private_networks_only_when_switched_on() {
 }
 
 #[test]
+fn uptime_checks_reach_private_networks_unless_switched_off() {
+    for (value, expected) in [(None, true), (Some("true"), true), (Some("false"), false)] {
+        let mut env = EnvGuard::new();
+        env.set("DATABASE_URL", "postgres://test:test@localhost/test")
+            .set_opt("RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS", value);
+
+        let config = Config::from_env().expect("Config::from_env() should succeed");
+        assert_eq!(
+            config.uptime_allow_private_networks, expected,
+            "RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS={value:?}"
+        );
+    }
+}
+
+#[test]
 fn ip_addresses_are_stored_unless_switched_off() {
     for (value, expected) in [(None, false), (Some("true"), true), (Some("false"), false)] {
         let mut env = EnvGuard::new();

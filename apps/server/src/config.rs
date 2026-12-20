@@ -64,6 +64,11 @@ pub struct Config {
     /// private addresses. Off, since whoever configures an integration picks
     /// the URL the server calls (#504).
     pub alerts_allow_private_networks: bool,
+    /// `RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS`: uptime checks may reach
+    /// loopback and private addresses. On, since that is where a self-hosted
+    /// install has the services it watches; off for one whose members must
+    /// not make the server call its own network.
+    pub uptime_allow_private_networks: bool,
     /// `RUSTRAK_SCRUB_IP_ADDRESSES`: no project stores the client's IP
     /// address (Sentry's organization-wide "Prevent Storing of IP
     /// Addresses"). Off, each project decides.
@@ -394,6 +399,7 @@ impl Default for Config {
             },
             metrics_enabled: false,
             alerts_allow_private_networks: false,
+            uptime_allow_private_networks: true,
             scrub_ip_addresses: false,
             smtp: SmtpSettings::default(),
             n_plus_one: NPlusOneConfig::default(),
@@ -486,6 +492,7 @@ impl Config {
                 "RUSTRAK_ALERTS_ALLOW_PRIVATE_NETWORKS",
                 false,
             )?,
+            uptime_allow_private_networks: env_bool("RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS", true)?,
             scrub_ip_addresses: env_bool("RUSTRAK_SCRUB_IP_ADDRESSES", false)?,
             smtp: SmtpSettings::from_env()?,
             n_plus_one: NPlusOneConfig::from_env()?,

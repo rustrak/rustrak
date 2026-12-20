@@ -7,7 +7,8 @@
 //! client writes. And since the operator's own browser connects from a
 //! trusted address, nothing a web page can make that browser send is trusted:
 //! a request from another origin (CORS lets any origin read the API) or
-//! naming a host that is not this server (DNS rebinding) must sign in.
+//! naming a host that is not this server (DNS rebinding) must sign in. Nor is
+//! a request this server itself sent for a user, such as an uptime check.
 
 use actix_web::{HttpRequest, web};
 use std::net::IpAddr;
@@ -17,7 +18,7 @@ use crate::auth::extractors::{foreign_origin, pool};
 use crate::config::Config;
 use crate::error::AppResult;
 use crate::models::User;
-use crate::services::UsersService;
+use crate::services::{UsersService, egress};
 
 /// An address and prefix length, like `10.0.0.0/8`. A bare address is
 /// itself alone.
@@ -84,7 +85,10 @@ pub async fn trusted_owner(req: &HttpRequest) -> AppResult<Option<User>> {
             .iter()
             .any(|n| n.contains(peer.ip()))
     });
-    if !trusted || foreign_origin(req) || !own_host(req, config) {
+    // A monitor, an alert or a plugin pointed at this server comes from a
+    // trusted address too, sent by whoever may configure one.
+    let own = req.headers().contains_key(egress::OUTBOUND_HEADER);
+    if !trusted || own || foreign_origin(req) || !own_host(req, config) {
         return Ok(None);
     }
     let pool = pool(req)?;

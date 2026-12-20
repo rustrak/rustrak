@@ -18,7 +18,7 @@ Open a project, go to **Uptime** and press **New monitor**. Give it a name and t
 |---|---|---|
 | URL | | An `http` or `https` URL, at most 255 characters |
 | Method | `GET` | `GET`, `POST`, `HEAD`, `PUT`, `DELETE`, `PATCH` or `OPTIONS` |
-| Headers | none | Sent with every request, except `sentry-trace`, which Rustrak sets. Their values never come back from the API or the dashboard: they show as `****`, and saving a form that still shows `****` keeps the stored value. When the URL moves to another scheme, host or port, or you add or remove a header with the same name as a stored one, the stored values are not carried over: send them again |
+| Headers | none | Sent with every request, except `sentry-trace`, which Rustrak sets, and `Connection`. Their values never come back from the API or the dashboard: they show as `****`, and saving a form that still shows `****` keeps the stored value. When the URL moves to another scheme, host or port, or you add or remove a header with the same name as a stored one, the stored values are not carried over: send them again |
 | Body | none | Sent as is with every request |
 | Interval | Every minute | Every minute, 5, 10, 20 or 30 minutes, or every hour |
 | Timeout | `5000` ms | How long a request may take before it fails, from 1,000 to 60,000 ms |
@@ -44,11 +44,16 @@ Each check is one request. It counts as up when the answer has a `2xx` status wi
 | `connection_error` | The connection was refused or dropped |
 | `redirect_error` | More than ten redirects, or a redirect to another origin for a monitor with headers |
 
+Checks can reach private networks, so you can watch services that are not on the internet. [`RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS=off`](/configuration/environment#uptime) limits them to public addresses. Cloud metadata addresses, such as `169.254.169.254`, are always refused. A refused address fails the check with `connection_error` and "Destination not allowed".
+
+The reason never quotes the answer: an assertion that cannot compare a value says what kind of value it found, not the value.
+
 Every request carries these headers, so a firewall or a bot filter in front of the URL can let it through. The `User-Agent` is the default: a monitor can set its own in **Headers**, and then that one is sent.
 
 ```http
 User-Agent: RustrakUptimeBot/1.0 (+https://rustrak.dev)
 sentry-trace: 4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-0
+x-rustrak-outbound: 1
 ```
 
 If the app behind the URL runs a Sentry SDK, `sentry-trace` makes its transaction part of the check's trace. With **Sample traces** on, the header asks the app to keep it.

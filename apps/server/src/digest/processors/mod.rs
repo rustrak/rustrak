@@ -113,6 +113,8 @@ pub struct Processors {
     /// for its batch. Taking it pauses the digest. Lives here, not in a
     /// static, so every app instance (each test server) gets its own.
     pub processing_slot: Arc<tokio::sync::Semaphore>,
+    /// `Config::uptime_allow_private_networks`, for the uptime checks.
+    pub uptime_allow_private_networks: bool,
     /// Where digest outcomes are counted for the anonymous telemetry. The
     /// process-wide set unless a test hands in its own.
     counters: &'static crate::telemetry::Counters,
@@ -136,6 +138,7 @@ impl Processors {
             trace_metrics: TraceMetricsProcessor,
             replays: crate::services::replay::ReplayStore::new(&config.replay_storage_path),
             performance: crate::digest::performance::PerformanceIssues::new(&config.n_plus_one),
+            uptime_allow_private_networks: config.uptime_allow_private_networks,
             counters: crate::telemetry::Counters::global(),
         }
     }

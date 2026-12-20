@@ -151,6 +151,20 @@ impl AssertionOp {
     }
 }
 
+/// What a value is, for an error. Never the value: the error is stored and
+/// shown to whoever reads the checks, who may not read the server checked.
+fn kind(v: &serde_json::Value) -> &'static str {
+    use serde_json::Value::*;
+    match v {
+        Null => "null",
+        Bool(_) => "a boolean",
+        Number(_) => "a number",
+        String(_) => "a string",
+        Array(_) => "an array",
+        Object(_) => "an object",
+    }
+}
+
 /// The checker's `cmp_coerce_json`: the literal is read as the JSON value's
 /// type (a number, then a boolean), else both compare as strings. Anything
 /// else (an object, an array, null) cannot be compared.
@@ -164,13 +178,13 @@ fn compare_json(v: &serde_json::Value, literal: &str, op: Comparison) -> Result<
     if let Some(v) = v.as_str() {
         return Ok(ordered(Some(v.cmp(literal)), op));
     }
-    Err(format!("cannot compare {v} with {literal:?}"))
+    Err(format!("cannot compare {} with {literal:?}", kind(v)))
 }
 
 /// The checker's header `Value`: a literal that reads as a number or a
 /// boolean compares the header's value as one, which must then parse.
 fn compare_header(header: &str, literal: &str, op: Comparison) -> Result<bool, String> {
-    let not = |kind: &str| format!("header value {header:?} is not a {kind}");
+    let not = |kind: &str| format!("the header's value is not a {kind}");
     if let Ok(l) = literal.parse::<f64>() {
         let h: f64 = header.parse().map_err(|_| not("number"))?;
         return Ok(ordered(h.partial_cmp(&l), op));
@@ -471,7 +485,7 @@ impl JsonPathOperand {
             Self::Literal { value } => compare_json(v, value, Comparison::Equals),
             Self::Glob { .. } => match v.as_str() {
                 Some(s) => Ok(glob.is_some_and(|re| re.is_match(s))),
-                None => Err(format!("a glob cannot match {v}")),
+                None => Err(format!("a glob cannot match {}", kind(v))),
             },
         };
         match (op, self) {

@@ -23,6 +23,8 @@ use crate::common::{
 struct Target {
     base: String,
     hits: Arc<AtomicUsize>,
+    /// Requests marked as sent by Rustrak, which never act as the owner.
+    marked: Arc<AtomicUsize>,
 }
 
 impl Target {
@@ -31,14 +33,20 @@ impl Target {
         let base = format!("http://{}", listener.local_addr().unwrap());
         let hits = Arc::new(AtomicUsize::new(0));
         let counted = hits.clone();
+        let marked = Arc::new(AtomicUsize::new(0));
+        let seen_marked = marked.clone();
         tokio::spawn(async move {
             loop {
                 let Ok((mut socket, _)) = listener.accept().await else {
                     return;
                 };
                 counted.fetch_add(1, Ordering::SeqCst);
+                let marked = seen_marked.clone();
                 tokio::spawn(async move {
                     let (head, body) = read_request(&mut socket).await;
+                    if head.to_ascii_lowercase().contains("x-rustrak-outbound: ") {
+                        marked.fetch_add(1, Ordering::SeqCst);
+                    }
                     let target = head.split_whitespace().nth(1).unwrap_or("/").to_string();
                     let method = head.split_whitespace().next().unwrap_or("").to_string();
                     let plugin = head
@@ -69,7 +77,7 @@ impl Target {
                 });
             }
         });
-        Self { base, hits }
+        Self { base, hits, marked }
     }
 
     fn hits(&self) -> usize {
@@ -156,6 +164,7 @@ async fn a_plugin_calls_a_host_it_allows() {
     // Its method, its headers and its body reached the server; the status,
     // a header and the body came back.
     assert_eq!(body, "200 POST/hello ping");
+    assert_eq!(target.marked.load(Ordering::SeqCst), 1);
 }
 
 #[actix_web::test]

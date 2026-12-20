@@ -10,7 +10,7 @@ use crate::config::{SmtpSettings, SmtpTls};
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::EmailConfig;
-use crate::services::{notification, oauth};
+use crate::services::{egress, notification, oauth};
 
 /// How long a send may take. lettre's own timeout is per SMTP command.
 const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
@@ -132,7 +132,7 @@ pub async fn build_transport(
             .map_err(|e| format!("Invalid SMTP host: {e}"))?
             .collect();
         if addrs.is_empty() || !addrs.iter().all(|a| oauth::is_public(a.ip())) {
-            return Err(notification::NotPublic.to_string());
+            return Err(egress::Refused::NotPublic.to_string());
         }
         first_reachable(&addrs).await.ip().to_string()
     } else {

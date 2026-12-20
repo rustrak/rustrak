@@ -147,6 +147,7 @@ The value is a comma-separated list of IP addresses and CIDR networks. A bare ad
 - Rustrak checks the address of the connection itself. It ignores `X-Forwarded-For`, so a client cannot claim a trusted address.
 - Behind a reverse proxy, every request comes from the proxy's address. Trusting it trusts everyone the proxy lets through.
 - A browser request sent from another site still has to sign in, and so does one whose `Host` is not an IP address, `localhost`, or the host of `PUBLIC_URL` or `DASHBOARD_URL`. That stops a page you visit from using your trusted browser to read or change Rustrak.
+- Requests Rustrak itself sends for a user (uptime checks, alerts, plugins) never act as the owner, even when they reach Rustrak from a trusted address.
 - Ingestion is unchanged: SDKs still need the DSN key.
 - Two-factor sign-in is not asked for, and everything done this way is recorded as the owner.
 - If you sign in as someone else, that session wins. **Sign out** works, but the next page load puts you back in as the owner.
@@ -443,6 +444,22 @@ If your chat server or automation tool runs on your own network, for example an 
 ```bash
 RUSTRAK_ALERTS_ALLOW_PRIVATE_NETWORKS=on
 ```
+
+Link-local and cloud metadata addresses stay refused either way.
+
+## Uptime
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS` | `on` | `off` keeps uptime checks on the public internet |
+
+[Uptime checks](/usage/uptime) leave from the Rustrak server and can reach services on its own network, which is what a self-hosted monitor is usually for. Anyone who may create a monitor picks the URL, the method and the body, so if you give that permission to people who should not reach your network, turn this off:
+
+```bash
+RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS=off
+```
+
+A check of a private address then fails with "Destination not allowed". Link-local and cloud metadata addresses, such as `169.254.169.254`, are refused whatever this is set to.
 
 ## N+1 queries
 

@@ -12,6 +12,7 @@ use async_trait::async_trait;
 use crate::config::SmtpSettings;
 use crate::error::AppResult;
 use crate::models::{AlertIntegration, AlertPayload, ProviderType};
+use crate::services::egress;
 
 pub use custom_webhook::CustomWebhookNotifier;
 pub use email::EmailNotifier;
@@ -78,12 +79,11 @@ pub(crate) async fn deliver(
     let (client, request) = request.build_split();
     let request =
         request.map_err(|e| NotificationResult::failure(format!("Invalid request: {e}"), None))?;
-    if !destination_allowed(request.url()) {
-        return Err(NotificationResult::failure(NotPublic.to_string(), None));
-    }
+    egress::check_url(request.url(), private_destinations_allowed())
+        .map_err(|refused| NotificationResult::failure(refused.to_string(), None))?;
     let mut response = client.execute(request).await.map_err(|e| {
-        let message = if refused_as_not_public(&e) {
-            NotPublic.to_string()
+        let message = if let Some(refused) = egress::Refused::find(&e) {
+            refused.to_string()
         } else if e.is_timeout() {
             "Request timed out".to_string()
         } else if e.is_connect() {
@@ -134,65 +134,13 @@ pub(crate) fn private_destinations_allowed() -> bool {
     PRIVATE_DESTINATIONS_ALLOWED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// An alert destination that is not on the public internet (#504). Whoever
-/// configures an integration picks the URL, so without this the server would
-/// reach, and echo back, anything on its own network.
-#[derive(Debug)]
-pub(crate) struct NotPublic;
-
-impl std::fmt::Display for NotPublic {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Destination not allowed: it is not on the public internet")
-    }
-}
-
-impl std::error::Error for NotPublic {}
-
-fn refused_as_not_public(e: &reqwest::Error) -> bool {
-    let mut source = std::error::Error::source(e);
-    while let Some(err) = source {
-        if err.is::<NotPublic>() {
-            return true;
-        }
-        source = err.source();
-    }
-    false
-}
-
 /// Whether a URL whose host is an IP literal may be reached: the public
-/// internet, or anywhere with [`allow_private_destinations`]. Names are
-/// checked by [`PublicOnly`] instead: an IP literal never reaches the resolver.
+/// internet, or private networks too with [`allow_private_destinations`]
+/// (#504). Whoever configures an integration picks the URL, so without this
+/// the server would reach, and echo back, anything on its own network. Names
+/// are checked by [`egress::Resolver`] instead.
 pub(crate) fn destination_allowed(url: &url::Url) -> bool {
-    if private_destinations_allowed() {
-        return true;
-    }
-    match url.host() {
-        Some(url::Host::Ipv4(ip)) => crate::services::oauth::is_public(ip.into()),
-        Some(url::Host::Ipv6(ip)) => crate::services::oauth::is_public(ip.into()),
-        _ => true,
-    }
-}
-
-/// Resolves a name and hands the client only its public addresses. The
-/// addresses checked are the ones connected to, so a rebinding DNS answer
-/// cannot slip a private one in between a check and the connection.
-struct PublicOnly;
-
-impl reqwest::dns::Resolve for PublicOnly {
-    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
-        Box::pin(async move {
-            let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((name.as_str(), 0))
-                .await?
-                .filter(|a| {
-                    private_destinations_allowed() || crate::services::oauth::is_public(a.ip())
-                })
-                .collect();
-            if addrs.is_empty() {
-                return Err(Box::new(NotPublic) as Box<dyn std::error::Error + Send + Sync>);
-            }
-            Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
-        })
-    }
+    egress::check_url(url, private_destinations_allowed()).is_ok()
 }
 
 /// A plain HTTP answer: 2xx is a delivery whatever the body says (the body is
@@ -214,19 +162,21 @@ pub(crate) fn http_result(status: u16, body: String) -> NotificationResult {
 /// fresh client per notification — `create_dispatcher` runs once per alert, so
 /// a per-notifier client meant a new pool and a new TLS handshake every time.
 /// Construction only fails on untenable TLS config. It fails closed: a client
-/// without [`PublicOnly`] would reach private networks (#504), and
+/// without [`egress::Resolver`] would reach private networks (#504), and
 /// `reqwest::Client::new()` panics on the same TLS failure anyway. Startup
 /// builds it through [`allow_private_destinations`], so a failure stops the
 /// server at boot rather than on an alert.
 pub(crate) fn shared_http_client() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
+        egress::client_builder()
             .timeout(std::time::Duration::from_secs(30))
-            .dns_resolver(std::sync::Arc::new(PublicOnly))
+            .dns_resolver(std::sync::Arc::new(egress::Resolver(
+                private_destinations_allowed,
+            )))
             // A redirect is a second destination nobody checked.
             .redirect(reqwest::redirect::Policy::none())
-            // A proxy resolves the host itself, out of PublicOnly's reach, and
+            // A proxy resolves the host itself, out of the resolver's reach, and
             // reqwest reads HTTP(S)_PROXY / ALL_PROXY even without default
             // features. Alerts connect directly.
             .no_proxy()
@@ -321,5 +271,32 @@ mod tests {
 
         assert_eq!(result.map(|(status, _)| status).ok(), Some(302));
         assert!(!reached.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    /// Even with private networks allowed, and marked so that one pointed at
+    /// this server never acts as the owner.
+    #[tokio::test]
+    async fn a_delivery_is_marked_and_never_reaches_cloud_metadata() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        allow_private_destinations(true);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let head = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 4096];
+            let n = socket.read(&mut buf).await.unwrap();
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+                .await;
+            String::from_utf8_lossy(&buf[..n]).to_lowercase()
+        });
+        assert!(deliver(shared_http_client().post(url)).await.is_ok());
+        assert!(head.await.unwrap().contains(egress::OUTBOUND_HEADER));
+
+        let refused = deliver(shared_http_client().post("http://169.254.169.254/")).await;
+        assert!(refused.is_err_and(|e| {
+            e.error_message
+                .is_some_and(|m| m.starts_with("Destination not allowed"))
+        }));
     }
 }

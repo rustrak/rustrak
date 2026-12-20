@@ -16,7 +16,9 @@ pub const MIN_TIMEOUT_MS: u32 = 1_000;
 pub const MAX_TIMEOUT_MS: u32 = 60_000;
 pub const MAX_URL_LENGTH: usize = 255;
 /// Headers a monitor may not set.
-const RESERVED_HEADERS: [&str; 4] = [
+const RESERVED_HEADERS: [&str; 5] = [
+    // Could name the headers a proxy on the way must drop.
+    "connection",
     "host",
     "content-length",
     "transfer-encoding",
@@ -123,7 +125,7 @@ pub struct UptimeConfigInput {
     /// Extra request headers as `[name, value]` pairs. A value sent back as
     /// `****` keeps the stored one, unless the URL moved to another scheme,
     /// host or port or the number of headers of that name changed: then the
-    /// values must be sent again. `host`, `content-length`,
+    /// values must be sent again. `connection`, `host`, `content-length`,
     /// `transfer-encoding` and `sentry-trace` are refused.
     #[schemars(
         description = "Extra request headers as [name, value] pairs. A value sent as **** keeps the stored one, unless the URL moves to another scheme, host or port or the number of headers of that name changes: then send the values again. Left out, the headers stay; [] removes them all"
