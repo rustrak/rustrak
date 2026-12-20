@@ -1,5 +1,11 @@
 # @rustrak/server
 
+## 0.40.1
+
+### Patch Changes
+
+- [`f6932c1`](https://github.com/rustrak/rustrak/commit/f6932c11f3be51e4368401ad4989ef2b645268c0) Thanks [@AbianS](https://github.com/AbianS)! - Security fix for uptime monitoring (GHSA-9447-8gg6-5rhc, reported by Qedix, @qedix): checks and alert deliveries never reach link-local or cloud metadata addresses, a check's reason no longer quotes the response, and a request the server makes for a user never gets the trust of `RUSTRAK_AUTH_TRUSTED_NETWORKS`. `RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS=off` closes private networks to checks. Plugins can offer permission-protected routes as MCP tools (@HassanHeydariNasab), and queries from v2 spans are read from `db.query.text` (@simpros).
+
 ## 0.40.0
 
 ### Minor Changes
