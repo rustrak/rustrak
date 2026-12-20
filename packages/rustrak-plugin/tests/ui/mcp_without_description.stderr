@@ -1,0 +1,5 @@
+error: what the tool does, for the model: mcp = "Search this project's reports"
+ --> tests/ui/mcp_without_description.rs:3:49
+  |
+3 | #[post("/stats", requires = "stats:read", mcp = " ")]
+  |                                                 ^^^

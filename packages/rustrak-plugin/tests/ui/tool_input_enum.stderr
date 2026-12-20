@@ -1,0 +1,5 @@
+error: ToolInput is a struct with named fields and no generics
+ --> tests/ui/tool_input_enum.rs:4:6
+  |
+4 | enum Search {
+  |      ^^^^^^

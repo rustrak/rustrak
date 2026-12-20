@@ -172,7 +172,7 @@ fn route(method: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
 
 fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
     placed("route", "routes")?;
-    args.only(&["public", "instance"], &["requires"])?;
+    args.only(&["public", "instance"], &["requires", "mcp"])?;
     let path = args.path.as_ref().ok_or_else(|| {
         syn::Error::new(
             Span::call_site(),
@@ -209,6 +209,10 @@ fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
         Some(e) => quote! { "\"", #e, "\"" },
         None => quote! { "null" },
     };
+    let (mcp, mcp_args) = match args.pair("mcp") {
+        None => (quote! {}, quote! {}),
+        Some(e) => mcp(method, public, args.pair("requires").is_some(), e, func)?,
+    };
     let head = format!(
         "{{\"method\":\"{method}\",\"path\":\"{p}\",\"auth\":\"{}\",\"scope\":\"{}\",\"requires\":",
         if public { "public" } else { "user" },
@@ -226,6 +230,7 @@ fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
             #(#extract)*
             ::rustrak_plugin::IntoResponse::into_response(#name(#(#call),*))
         }
+        #mcp_args
         ::rustrak_plugin::__private::inventory::submit! {
             ::rustrak_plugin::__private::RouteDef {
                 method: #method,
@@ -237,7 +242,7 @@ fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
             // Evaluated in every build, so `requires` is checked (and its
             // `Perm` used) in the plugin's native unit tests too.
             #[allow(dead_code)]
-            const PARTS: &[&str] = &[#head, #requires, "}\n"];
+            const PARTS: &[&str] = &[#head, #requires, #mcp "}\n"];
             #[allow(dead_code)]
             const LEN: usize = ::rustrak_plugin::__private::joined_len(PARTS);
             // The section is the component's: a native build has none.
@@ -249,8 +254,277 @@ fn route_impl(method: &str, args: &Args, func: &ItemFn) -> syn::Result<Tokens> {
     })
 }
 
+/// The parts of the route's line that make it an MCP tool: its name is the
+/// function's, its arguments the `Json<T>` body's fields.
+fn mcp(
+    method: &str,
+    public: bool,
+    requires: bool,
+    e: &Expr,
+    func: &ItemFn,
+) -> syn::Result<(Tokens, Tokens)> {
+    let description = match e {
+        Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(s),
+            ..
+        }) if !s.value().trim().is_empty() => s.value(),
+        _ => {
+            return Err(syn::Error::new_spanned(
+                e,
+                "what the tool does, for the model: mcp = \"Search this project's reports\"",
+            ));
+        }
+    };
+    if method != "POST" || public || !requires {
+        return Err(syn::Error::new_spanned(
+            e,
+            "an MCP tool is a POST route that requires a permission",
+        ));
+    }
+    // The tool's arguments arrive as the body, so each argument but `&Ctx`
+    // must read it: checked by type, whatever name it is imported under.
+    let checks = func.sig.inputs.iter().filter_map(|input| match input {
+        FnArg::Typed(arg) if !is_ctx(&arg.ty) => {
+            let ty = &arg.ty;
+            Some(quote::quote_spanned! { syn::spanned::Spanned::span(ty) =>
+                const _: () = {
+                    fn reads_the_body<T: ::rustrak_plugin::__private::McpArg>() {}
+                    let _ = reads_the_body::<#ty>;
+                };
+            })
+        }
+        _ => None,
+    });
+    let checks = quote! { #(#checks)* };
+    let schema = match func.sig.inputs.iter().find_map(|input| match input {
+        FnArg::Typed(arg) if !is_ctx(&arg.ty) => Some(&arg.ty),
+        _ => None,
+    }) {
+        Some(ty) => quote! { <#ty as ::rustrak_plugin::__private::McpArg>::SCHEMA },
+        None => quote! { "\"type\":\"object\",\"properties\":{}" },
+    };
+    let head = format!(
+        ",\"mcp\":{{\"name\":\"{}\",\"description\":{},\"input_schema\":{{",
+        func.sig.ident,
+        json_string(&description),
+    );
+    Ok((quote! { #head, #schema, "}}", }, checks))
+}
+
+/// `s` as a JSON string, quotes included.
+fn json_string(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// The type inside `Option<T>` or `Vec<T>`, by the name it is written with.
+fn inner<'a>(ty: &'a Type, name: &str) -> Option<&'a Type> {
+    let Type::Path(p) = ty else { return None };
+    let last = p.path.segments.last()?;
+    if last.ident != name {
+        return None;
+    }
+    match &last.arguments {
+        syn::PathArguments::AngleBracketed(a) if a.args.len() == 1 => match &a.args[0] {
+            syn::GenericArgument::Type(t) => Some(t),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A field's schema, as parts to join: `Option` and `Vec` unwrapped here,
+/// since a generic impl cannot join strings in a const.
+fn field_schema(ty: &Type) -> Tokens {
+    // An `Option` field is one left out; anywhere else, such as an array's
+    // item, it is a value that may be null.
+    if let Some(t) = inner(ty, "Option") {
+        let schema = field_schema(t);
+        return quote! { "\"anyOf\":[{", #schema "},{\"type\":\"null\"}]", };
+    }
+    if let Some(t) = inner(ty, "Vec") {
+        let items = field_schema(t);
+        return quote! { "\"type\":\"array\",\"items\":{", #items "}", };
+    }
+    quote! { <#ty as ::rustrak_plugin::__private::Schema>::SCHEMA, }
+}
+
+/// The text of the `///` comments in `attrs`, one line of it.
+fn doc(attrs: &[syn::Attribute]) -> Option<String> {
+    let lines: Vec<String> = attrs
+        .iter()
+        .filter(|a| a.path().is_ident("doc"))
+        .filter_map(|a| match &a.meta {
+            syn::Meta::NameValue(syn::MetaNameValue {
+                value:
+                    Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Str(s),
+                        ..
+                    }),
+                ..
+            }) => Some(s.value().trim().to_string()),
+            _ => None,
+        })
+        .filter(|l| !l.is_empty())
+        .collect();
+    (!lines.is_empty()).then(|| lines.join(" "))
+}
+
+/// Calls `each` with every `#[serde(..)]` option in `attrs`.
+fn serde_options(
+    attrs: &[syn::Attribute],
+    mut each: impl FnMut(&syn::meta::ParseNestedMeta) -> syn::Result<()>,
+) -> syn::Result<()> {
+    for attr in attrs.iter().filter(|a| a.path().is_ident("serde")) {
+        attr.parse_nested_meta(|meta| each(&meta))?;
+    }
+    Ok(())
+}
+
+fn unsupported(meta: &syn::meta::ParseNestedMeta) -> syn::Error {
+    meta.error(
+        "ToolInput reads serde's rename, rename_all, default and deny_unknown_fields, nothing else",
+    )
+}
+
+/// `#[derive(ToolInput)]`, beside `Deserialize`: the struct becomes the
+/// arguments of the MCP tool whose route takes it as `Json<T>`.
+#[proc_macro_derive(ToolInput)]
+pub fn tool_input(item: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(item as syn::DeriveInput);
+    expand(tool_input_impl(&input))
+}
+
+fn tool_input_impl(input: &syn::DeriveInput) -> syn::Result<Tokens> {
+    let shape = "ToolInput is a struct with named fields and no generics";
+    let syn::Data::Struct(data) = &input.data else {
+        return Err(syn::Error::new_spanned(&input.ident, shape));
+    };
+    let syn::Fields::Named(fields) = &data.fields else {
+        return Err(syn::Error::new_spanned(&input.ident, shape));
+    };
+    if !input.generics.params.is_empty() {
+        return Err(syn::Error::new_spanned(&input.generics, shape));
+    }
+    let (mut camel, mut closed) = (false, false);
+    serde_options(&input.attrs, |meta| {
+        if meta.path.is_ident("deny_unknown_fields") {
+            closed = true;
+        } else if meta.path.is_ident("rename_all") {
+            let case: LitStr = meta.value()?.parse()?;
+            match case.value().as_str() {
+                "camelCase" => camel = true,
+                "snake_case" => {}
+                _ => {
+                    return Err(
+                        meta.error("ToolInput knows rename_all = \"camelCase\" or \"snake_case\"")
+                    );
+                }
+            }
+        } else if !meta.path.is_ident("crate") {
+            return Err(unsupported(meta));
+        } else {
+            let _: LitStr = meta.value()?.parse()?;
+        }
+        Ok(())
+    })?;
+    let mut properties = vec![];
+    let mut required = vec![];
+    for field in &fields.named {
+        let ident = field.ident.as_ref().expect("named");
+        let mut name = ident.to_string().trim_start_matches("r#").to_string();
+        if camel {
+            // As serde does it: PascalCase, then the first letter lowered.
+            let mut up = true;
+            let pascal: String = name
+                .chars()
+                .filter_map(|c| match c {
+                    '_' => {
+                        up = true;
+                        None
+                    }
+                    c if up => {
+                        up = false;
+                        Some(c.to_ascii_uppercase())
+                    }
+                    c => Some(c),
+                })
+                .collect();
+            let mut chars = pascal.chars();
+            name = chars
+                .next()
+                .map(|c| c.to_ascii_lowercase().to_string() + chars.as_str())
+                .unwrap_or_default();
+        }
+        let mut optional = inner(&field.ty, "Option").is_some();
+        serde_options(&field.attrs, |meta| {
+            if meta.path.is_ident("rename") {
+                name = meta.value()?.parse::<LitStr>()?.value();
+            } else if meta.path.is_ident("default") {
+                optional = true;
+                if meta.input.peek(Token![=]) {
+                    let _: LitStr = meta.value()?.parse()?;
+                }
+            } else {
+                return Err(unsupported(meta));
+            }
+            Ok(())
+        })?;
+        let schema = field_schema(inner(&field.ty, "Option").unwrap_or(&field.ty));
+        let open = format!(
+            "{}{}:{{",
+            if properties.is_empty() { "" } else { "," },
+            json_string(&name)
+        );
+        properties.push(match doc(&field.attrs) {
+            Some(d) => {
+                let d = format!("\"description\":{}", json_string(&d));
+                quote! {
+                    #open, #d,
+                    ::rustrak_plugin::__private::sep(::rustrak_plugin::__joined_str!(#schema)),
+                    #schema "}",
+                }
+            }
+            None => quote! { #open, #schema "}", },
+        });
+        if !optional {
+            required.push(json_string(&name));
+        }
+    }
+    let tail = format!(
+        "}},\"required\":[{}]{}",
+        required.join(","),
+        if closed {
+            ",\"additionalProperties\":false"
+        } else {
+            ""
+        }
+    );
+    let ident = &input.ident;
+    Ok(quote! {
+        impl ::rustrak_plugin::ToolInput for #ident {
+            const SCHEMA: &'static str = ::rustrak_plugin::__joined_str!(
+                "\"type\":\"object\",\"properties\":{",
+                #(#properties)*
+                #tail
+            );
+        }
+    })
+}
+
 /// `#[get("/path")]`, with `public` (by the project's DSN key), `instance`
-/// (not tied to a project) or `requires = Perm::X.read()`.
+/// (not tied to a project) or `requires = Perm::X.read()`. `#[post]` also
+/// takes `mcp = "What it does"`, which offers the route to MCP clients as a
+/// tool: see `ToolInput`.
 #[proc_macro_attribute]
 pub fn get(attr: TokenStream, item: TokenStream) -> TokenStream {
     route("GET", attr, item)

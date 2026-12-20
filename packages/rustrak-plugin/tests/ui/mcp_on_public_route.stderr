@@ -1,0 +1,5 @@
+error: an MCP tool is a POST route that requires a permission
+ --> tests/ui/mcp_on_public_route.rs:3:30
+  |
+3 | #[post("/hit", public, mcp = "Record a hit")]
+  |                              ^^^^^^^^^^^^^^

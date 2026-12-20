@@ -3135,6 +3135,7 @@
         "description": "このバージョンはインストール済みのものより多くを要求しています:",
         "confirm": "承認してインストール",
         "host": "{host} を呼び出す",
+        "mcpTool": "MCP ツール {tool} を公開する",
         "hostSetting": "設定 {setting} のホストを呼び出す",
         "event": "{event} イベントを受け取る",
         "integration": "{integration} 経由で送信",

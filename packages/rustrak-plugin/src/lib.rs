@@ -46,7 +46,17 @@ pub use ctx::Ctx;
 pub use db::{Db, DbError, ToValue, Value};
 pub use fetch::{Fetch, FetchError, Response};
 pub use http::{Body, Created, Error, IntoResponse, Json, NoContent, Query, Result};
-pub use rustrak_plugin_macros::{delete, get, job, on_event, patch, post, put, task};
+pub use rustrak_plugin_macros::{ToolInput, delete, get, job, on_event, patch, post, put, task};
+
+/// A route's JSON body that an MCP client can fill in: the arguments of
+/// the tool `#[post(.., mcp = "..")]` makes of it. Derive it beside
+/// `Deserialize`; it writes the body's JSON Schema at compile time, from the
+/// fields, their doc comments and serde's `rename`, `rename_all`, `default`
+/// and `deny_unknown_fields`.
+pub trait ToolInput {
+    /// The schema's members, without the braces around them.
+    const SCHEMA: &'static str;
+}
 
 /// The plugin's `Settings` and `Perm`, generated from `rustrak.config.ts` by
 /// `rustrak-plugin build` into `.rustrak/plugin.rs`. One line in `lib.rs`.
@@ -70,8 +80,8 @@ macro_rules! params {
 
 pub mod prelude {
     pub use crate::{
-        Body, Created, Ctx, Error, IntoResponse, Json, NoContent, Query, Result, delete, get, job,
-        on_event, params, patch, post, put, task,
+        Body, Created, Ctx, Error, IntoResponse, Json, NoContent, Query, Result, ToolInput, delete,
+        get, job, on_event, params, patch, post, put, task,
     };
 }
 
@@ -140,6 +150,66 @@ pub mod __private {
     }
 
     inventory::collect!(RouteDef);
+
+    /// `parts` joined, at compile time, as a `str`.
+    #[macro_export]
+    #[doc(hidden)]
+    macro_rules! __joined_str {
+        ($($part:expr),* $(,)?) => {{
+            const PARTS: &[&str] = &[$($part),*];
+            const LEN: usize = $crate::__private::joined_len(PARTS);
+            const BYTES: [u8; LEN] = $crate::__private::joined::<LEN>(PARTS);
+            match ::core::str::from_utf8(&BYTES) {
+                ::core::result::Result::Ok(s) => s,
+                ::core::result::Result::Err(_) => panic!("a schema is UTF-8"),
+            }
+        }};
+    }
+
+    /// What a field of a `ToolInput` can hold, and its JSON Schema's members.
+    /// `Option` and `Vec` the derive unwraps itself.
+    pub trait Schema {
+        const SCHEMA: &'static str;
+    }
+
+    impl<T: crate::ToolInput> Schema for T {
+        const SCHEMA: &'static str = T::SCHEMA;
+    }
+
+    macro_rules! schema {
+        ($schema:literal: $($ty:ty),*) => {
+            $(impl Schema for $ty {
+                const SCHEMA: &'static str = $schema;
+            })*
+        };
+    }
+    schema!(r#""type":"string""#: String);
+    schema!(r#""type":"boolean""#: bool);
+    schema!(r#""type":"number""#: f32, f64);
+    schema!(r#""type":"integer""#: i8, i16, i32, i64, isize);
+    schema!(r#""type":"integer","minimum":0"#: u8, u16, u32, u64, usize);
+    // Any JSON at all.
+    schema!("": serde_json::Value);
+
+    /// An argument an MCP call fills: the `Json<T>` body, which holds the
+    /// tool's arguments and gives their schema. A query string never comes,
+    /// and a raw `Body` beside it would leave the schema unclear.
+    #[diagnostic::on_unimplemented(
+        message = "an MCP tool's arguments arrive as its body: `{Self}` is never filled",
+        label = "take `Json<T>` or `&Ctx` here"
+    )]
+    pub trait McpArg {
+        /// The tool's arguments, when this argument reads them.
+        const SCHEMA: &'static str;
+    }
+    impl<T: crate::ToolInput> McpArg for crate::Json<T> {
+        const SCHEMA: &'static str = T::SCHEMA;
+    }
+
+    /// What goes between a description and `schema`.
+    pub const fn sep(schema: &str) -> &'static str {
+        if schema.is_empty() { "" } else { "," }
+    }
 
     /// A scheduled task, as `run-task` finds it by name. Its crontab is in
     /// the `rustrak:tasks` custom section the macro writes beside it.
