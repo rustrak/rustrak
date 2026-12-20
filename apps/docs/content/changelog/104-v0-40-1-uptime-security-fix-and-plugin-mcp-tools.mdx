@@ -1,0 +1,39 @@
+---
+version: v0.40.1
+title: Uptime Security Fix and Plugin MCP Tools
+description: A security fix for uptime monitoring that every instance from 0.38.0 should install, and plugin routes as MCP tools
+date: 2026-12-20
+tags: [security, uptime, plugins, mcp]
+---
+
+## Security Fix for Uptime Monitoring
+
+This release fixes a vulnerability in uptime monitoring, [GHSA-9447-8gg6-5rhc](https://github.com/rustrak/rustrak/security/advisories/GHSA-9447-8gg6-5rhc). It affects every version from 0.38.0 to 0.40.0. Upgrade to 0.40.1, above all if people you do not fully trust can create monitors.
+
+A user allowed to create monitors could point one at an address on the server's own network, cloud metadata included, and read part of the answer in the reason of a failed check. On an instance with `RUSTRAK_AUTH_TRUSTED_NETWORKS` set, a monitor pointed at Rustrak itself could act as the owner.
+
+What changes:
+
+- Uptime checks and alert deliveries never reach link-local or cloud metadata addresses, whether directly, through a redirect or through a name that resolves to one
+- The reason of a failed assertion says what kind of value it found and no longer quotes the response. Reasons already stored are rewritten when the server starts
+- Every request the server makes for a user carries `x-rustrak-outbound: 1`, and a request with that header never gets the trust of `RUSTRAK_AUTH_TRUSTED_NETWORKS`
+- `RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS=off` stops checks from reaching private networks at all. It is on by default, so monitors of internal services keep working. See [Uptime](/configuration/environment/#uptime)
+- A monitor can no longer send a `Connection` header
+
+Issues that a monitor opened before the upgrade keep the reason they were opened with. Delete them if people you do not trust could create monitors on your instance.
+
+Thanks to Qedix ([@qedix](https://github.com/qedix)) for reporting this privately and in detail.
+
+## MCP Tools from Plugins
+
+A plugin can offer one of its routes as a tool on Rustrak's `/mcp` endpoint: `mcp = "..."` on a `#[post]` route that requires a permission, with the arguments taken from the fields of its `Json<T>` body ([@HassanHeydariNasab](https://github.com/HassanHeydariNasab)).
+
+- Each call goes through the route's usual checks, and only callers who hold the permission see the tool
+- Owners approve new tools, and tools whose permission changes, when they upgrade the plugin
+
+See [MCP tools](/plugins/server/#mcp-tools).
+
+## Improvements
+
+- The query of a v2 span is read from `db.query.text`, or else from `sentry.description`, and never from the span's name, so Queries groups them by their SQL ([@simpros](https://github.com/simpros))
+- Dependencies updated
