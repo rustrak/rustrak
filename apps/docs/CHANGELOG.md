@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.13
+
+### Patch Changes
+
+- [`f6932c1`](https://github.com/rustrak/rustrak/commit/f6932c11f3be51e4368401ad4989ef2b645268c0) Thanks [@AbianS](https://github.com/AbianS)! - Document where uptime checks may reach, the `RUSTRAK_UPTIME_ALLOW_PRIVATE_NETWORKS` variable and MCP tools in plugins.
+- Updated dependencies []:
+  - @rustrak/ui@0.40.1
+
 ## 0.19.12
 
 ### Patch Changes
