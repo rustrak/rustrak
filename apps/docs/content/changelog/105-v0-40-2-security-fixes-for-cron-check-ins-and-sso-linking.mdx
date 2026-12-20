@@ -1,0 +1,35 @@
+---
+version: v0.40.2
+title: Security Fixes for Cron Check-ins and SSO Linking
+description: Two security fixes, one that every instance from 0.18.0 should install and one for instances that link SSO to existing accounts
+date: 2026-12-20
+tags: [security, crons, sso]
+---
+
+## Security Fix for Cron Check-ins
+
+This release fixes a denial of service in the HTTP cron check-in endpoint, [GHSA-q943-xpvh-m49v](https://github.com/rustrak/rustrak/security/advisories/GHSA-q943-xpvh-m49v). It affects every version from 0.18.0 to 0.40.1. Upgrade to 0.40.2, above all if a project's DSN is public, as it is in any browser app.
+
+Anyone holding a project's DSN could send one compressed request of about 100 KB that the server expanded to 100 MiB and then to gigabytes of memory, enough to get the process killed. It worked with cron monitoring turned off for the project.
+
+What changes:
+
+- `/api/{project_id}/cron/{monitor_slug}/` refuses a body past 100 KiB once decoded with `413`, the same limit a `check_in` item has in an envelope
+- A check-in is far below that size, so jobs that check in with `curl` or an SDK notice nothing
+
+Thanks to [@boy00720](https://github.com/boy00720) for reporting this privately and in detail.
+
+## Security Fix for SSO Linking of Invited Accounts
+
+This release also fixes a privilege escalation, [GHSA-mww7-2jq3-3v5p](https://github.com/rustrak/rustrak/security/advisories/GHSA-mww7-2jq3-3v5p). It affects versions 0.33.0 to 0.40.1, and only instances with `OIDC_LINK_EXISTING_ACCOUNTS=true` and password login left on.
+
+Someone allowed to invite could invite a colleague who had not signed in yet, accept the invitation himself with a password of his own, and keep that password after the colleague's first SSO login was linked into the account, along with any role `OIDC_ADMIN_GROUPS` or `OIDC_GROUP_ROLES` gave it.
+
+What changes:
+
+- An account created by accepting an invitation is never linked on the provider's word. SSO asks for its password once, whatever `OIDC_LINK_EXISTING_ACCOUNTS` says. See [Single sign-on](/configuration/sso/)
+- The upgrade applies the same to accounts already created from an invitation. Their own logins keep working
+
+If you run with `OIDC_LINK_EXISTING_ACCOUNTS=true`, review the accounts that came from invitations someone other than an owner sent, and reset the password of any whose owner cannot confirm it.
+
+Thanks to Adam Palmer of [CWA Security](https://cwasec.com) ([@adam-palmer1](https://github.com/adam-palmer1)) for reporting this privately and in detail.
