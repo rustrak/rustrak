@@ -216,14 +216,7 @@ function endOf(span: WaterfallSpan): number {
 
 /** The kinds time divides into, plus the one that broke. */
 type SpanKind =
-  | 'db'
-  | 'http'
-  | 'internal'
-  | 'agent'
-  | 'llm'
-  | 'tool'
-  | 'handoff'
-  | 'error';
+  'db' | 'http' | 'internal' | 'agent' | 'llm' | 'tool' | 'handoff' | 'error';
 
 /*
  * A static map, never `bg-${kind}`: Tailwind extracts class names from the
@@ -388,8 +381,7 @@ function advance(frontier: number | null, ...ends: number[]): number {
  */
 /** One sibling, or a run of them folded into an autogroup. */
 type SiblingUnit =
-  | { unit: 'node'; node: TreeNode }
-  | { unit: 'run'; nodes: TreeNode[] };
+  { unit: 'node'; node: TreeNode } | { unit: 'run'; nodes: TreeNode[] };
 
 /**
  * Splits a sibling list into single nodes and autogroupable runs.

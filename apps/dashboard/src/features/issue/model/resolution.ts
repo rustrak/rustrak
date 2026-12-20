@@ -7,8 +7,7 @@ import { resolveAgeDuration } from '@/shared/lib/resolve-age';
  * until the next release is known, then `inRelease`. A plain resolve has none.
  */
 export type Resolution =
-  | { kind: 'nextRelease' }
-  | { kind: 'release'; version: string };
+  { kind: 'nextRelease' } | { kind: 'release'; version: string };
 
 export function resolutionOf(
   issue: Pick<IssueResponse, 'status' | 'status_details'>,

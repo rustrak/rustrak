@@ -47,17 +47,17 @@
     "@vitejs/plugin-react": "6.3.1",
     "fflate": "0.8.4",
     "tailwindcss": "4.3.5",
-    "vite": "8.4.2"
+    "vite": "8.4.4"
   },
   "devDependencies": {
     "@rustrak/ui": "workspace:*",
-    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-query": "5.108.9",
     "@types/node": "26.6.12",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tsdown": "0.23.10",
+    "tsdown": "0.23.11",
     "typescript": "6.0.3",
     "use-intl": "4.16.2",
     "vitest": "5.1.2"

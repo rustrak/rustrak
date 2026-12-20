@@ -17,14 +17,14 @@
     "format:check": "biome format ."
   },
   "dependencies": {
-    "@sentry/node": "11.27.0"
+    "@sentry/node": "11.28.0"
   },
   "devDependencies": {
-    "@sentry/esbuild-plugin": "11.27.0",
+    "@sentry/esbuild-plugin": "11.28.0",
     "@types/node": "26.6.12",
-    "ai": "7.1.4",
+    "ai": "7.1.15",
     "esbuild": "0.28.2",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "zod": "4.6.7"
   }
