@@ -274,6 +274,16 @@ fn mcp(method: &str, public: bool, requires: bool, e: &Expr, func: &ItemFn) -> s
             "an MCP tool is a POST route that requires a permission",
         ));
     }
+    // The tool's arguments arrive as the body; a query string never does.
+    if let Some(arg) = func.sig.inputs.iter().find(|input| {
+        matches!(input, FnArg::Typed(arg) if matches!(&*arg.ty, Type::Path(p)
+            if p.path.segments.last().is_some_and(|s| s.ident == "Query")))
+    }) {
+        return Err(syn::Error::new_spanned(
+            arg,
+            "an MCP tool's arguments are its Json body: it has no query string",
+        ));
+    }
     let schema = match func.sig.inputs.iter().find_map(|input| match input {
         FnArg::Typed(arg) => json_body(&arg.ty),
         _ => None,
@@ -339,8 +349,11 @@ fn inner<'a>(ty: &'a Type, name: &str) -> Option<&'a Type> {
 /// A field's schema, as parts to join: `Option` and `Vec` unwrapped here,
 /// since a generic impl cannot join strings in a const.
 fn field_schema(ty: &Type) -> Tokens {
+    // An `Option` field is one left out; anywhere else, such as an array's
+    // item, it is a value that may be null.
     if let Some(t) = inner(ty, "Option") {
-        return field_schema(t);
+        let schema = field_schema(t);
+        return quote! { "\"anyOf\":[{", #schema "},{\"type\":\"null\"}]", };
     }
     if let Some(t) = inner(ty, "Vec") {
         let items = field_schema(t);
@@ -434,14 +447,27 @@ fn tool_input_impl(input: &syn::DeriveInput) -> syn::Result<Tokens> {
         let ident = field.ident.as_ref().expect("named");
         let mut name = ident.to_string().trim_start_matches("r#").to_string();
         if camel {
-            name = name
-                .split('_')
-                .enumerate()
-                .map(|(i, w)| match (i, w.chars().next()) {
-                    (0, _) | (_, None) => w.to_string(),
-                    (_, Some(c)) => c.to_uppercase().chain(w.chars().skip(1)).collect(),
+            // As serde does it: PascalCase, then the first letter lowered.
+            let mut up = true;
+            let pascal: String = name
+                .chars()
+                .filter_map(|c| match c {
+                    '_' => {
+                        up = true;
+                        None
+                    }
+                    c if up => {
+                        up = false;
+                        Some(c.to_ascii_uppercase())
+                    }
+                    c => Some(c),
                 })
                 .collect();
+            let mut chars = pascal.chars();
+            name = chars
+                .next()
+                .map(|c| c.to_ascii_lowercase().to_string() + chars.as_str())
+                .unwrap_or_default();
         }
         let mut optional = inner(&field.ty, "Option").is_some();
         serde_options(&field.attrs, |meta| {
@@ -457,7 +483,7 @@ fn tool_input_impl(input: &syn::DeriveInput) -> syn::Result<Tokens> {
             }
             Ok(())
         })?;
-        let schema = field_schema(&field.ty);
+        let schema = field_schema(inner(&field.ty, "Option").unwrap_or(&field.ty));
         let open = format!(
             "{}{}:{{",
             if properties.is_empty() { "" } else { "," },

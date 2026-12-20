@@ -88,3 +88,31 @@ fn a_struct_with_no_fields_takes_any_object() {
         json!({"type": "object", "properties": {}, "required": []})
     );
 }
+
+#[allow(dead_code)]
+#[derive(Deserialize, ToolInput)]
+#[serde(rename_all = "camelCase")]
+struct Edges {
+    _leading_underscore: String,
+    /// Each one may be null.
+    slots: Vec<Option<u32>>,
+}
+
+#[test]
+fn names_follow_serde_and_null_items_stay_null() {
+    assert_eq!(
+        schema::<Edges>(),
+        json!({
+            "type": "object",
+            "properties": {
+                "leadingUnderscore": {"type": "string"},
+                "slots": {
+                    "description": "Each one may be null.",
+                    "type": "array",
+                    "items": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]}
+                }
+            },
+            "required": ["leadingUnderscore", "slots"]
+        })
+    );
+}

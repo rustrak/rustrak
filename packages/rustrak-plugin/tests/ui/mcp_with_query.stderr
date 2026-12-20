@@ -1,0 +1,5 @@
+error: an MCP tool's arguments are its Json body: it has no query string
+ --> tests/ui/mcp_with_query.rs:9:10
+  |
+9 | fn stats(page: Query<Page>) -> NoContent {
+  |          ^^^^^^^^^^^^^^^^^
