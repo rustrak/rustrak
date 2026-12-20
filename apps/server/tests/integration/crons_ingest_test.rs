@@ -336,3 +336,51 @@ async fn an_ok_check_in_resolves_an_issue_left_open_on_a_healthy_monitor() {
     test::call_service(&app, post_envelope(&s, envelope(ok))).await;
     assert_eq!(issue_status(&s.db.pool, s.project_id).await, ["resolved"]);
 }
+
+/// A valid check-in padded past the `check_in` item's 100 KiB ceiling.
+fn oversized_check_in() -> Vec<u8> {
+    let padding = "0,".repeat(60 * 1024);
+    format!(
+        r#"{{"status":"ok","monitor_config":{{"schedule":{{"type":"interval","value":2,"unit":"hour"}}}},"extra":[{padding}0]}}"#
+    )
+    .into_bytes()
+}
+
+/// The envelope's `check_in` item is held to 100 KiB, as Relay's
+/// `max_check_in_size`: the HTTP endpoint is the same check-in.
+#[actix_web::test]
+async fn http_check_in_over_the_item_limit_is_refused() {
+    let s = setup().await;
+    let app = crate::common::app_with_config(&s.db.pool, config(s._ingest.path())).await;
+
+    let req = test::TestRequest::post()
+        .uri(&format!("/api/{}/cron/huge/{}/", s.project_id, s.key))
+        .insert_header(("Content-Type", "application/json"))
+        .set_payload(oversized_check_in())
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), 413);
+}
+
+/// The limit is on the decoded body: a few hundred compressed bytes must not
+/// be inflated past it.
+#[actix_web::test]
+async fn http_check_in_that_decodes_over_the_item_limit_is_refused() {
+    use std::io::Write as _;
+    let s = setup().await;
+    let app = crate::common::app_with_config(&s.db.pool, config(s._ingest.path())).await;
+
+    let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    gzip.write_all(&oversized_check_in()).unwrap();
+    let body = gzip.finish().unwrap();
+    assert!(body.len() < 4096, "the bomb is small on the wire");
+
+    let req = test::TestRequest::post()
+        .uri(&format!("/api/{}/cron/huge/{}/", s.project_id, s.key))
+        .insert_header(("Content-Type", "application/json"))
+        .insert_header(("Content-Encoding", "gzip"))
+        .set_payload(body)
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), 413);
+}

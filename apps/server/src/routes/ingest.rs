@@ -104,7 +104,13 @@ async fn ingest(
     };
     // Held until the envelope is parsed: see `LARGE_BODY_SLOTS`.
     let read = async {
-        let (body, large_body) = read_body(auth.project.id, &req, payload).await?;
+        let (body, large_body) = read_body(
+            auth.project.id,
+            &req,
+            payload,
+            decompression::MAX_DECOMPRESSED_SIZE,
+        )
+        .await?;
         let body = if is_event {
             event_envelope(body)?
         } else {
@@ -259,9 +265,15 @@ pub async fn cron_check_in(
             .counts(auth.project.id)
             .installation,
     )?;
-    // The envelope endpoint's reader: the same size caps, and a body that
-    // stops arriving is refused instead of holding the request open.
-    let (body, large_body) = read_body(auth.project.id, &req, payload).await?;
+    // The envelope endpoint's reader, held to the `check_in` item's size: a
+    // body that stops arriving is refused instead of holding the request open.
+    let (body, large_body) = read_body(
+        auth.project.id,
+        &req,
+        payload,
+        crate::ingest::parser::MAX_CHECK_IN_SIZE,
+    )
+    .await?;
     let slug = req.match_info().get("monitor_slug").unwrap_or_default();
     let is_json = req
         .headers()
@@ -270,12 +282,7 @@ pub async fn cron_check_in(
         .is_some_and(|v| v.starts_with("application/json"));
 
     let check_in = if is_json {
-        let mut payload: serde_json::Value = serde_json::from_slice(&body)
-            .map_err(|e| AppError::Validation(format!("Invalid check-in JSON: {e}")))?;
-        if let Some(object) = payload.as_object_mut() {
-            object.insert("monitor_slug".to_string(), slug.into());
-        }
-        CheckIn::parse(payload.to_string().as_bytes())?
+        CheckIn::parse_as(&body, Some(slug))?
     } else {
         let query = web::Query::<CronQuery>::from_query(req.query_string())
             .map_err(|e| AppError::Validation(format!("Invalid check-in query: {e}")))?

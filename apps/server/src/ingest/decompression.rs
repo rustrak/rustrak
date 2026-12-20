@@ -90,7 +90,8 @@ const BODY_TIMEOUTS: BodyTimeouts = BodyTimeouts {
     slot_wait: BODY_IDLE_TIMEOUT,
 };
 
-/// Reads the raw request body and decodes its `Content-Encoding` once.
+/// Reads the raw request body and decodes its `Content-Encoding` once,
+/// refusing one past `limit` bytes on the wire or decoded.
 ///
 /// Takes [`web::Payload`], never `Bytes`: actix's `Bytes` extractor decodes
 /// the body itself and caps the decoded size, not the bytes on the wire.
@@ -98,6 +99,7 @@ pub async fn read_body(
     project: i32,
     req: &HttpRequest,
     payload: web::Payload,
+    limit: usize,
 ) -> AppResult<(Bytes, LargeBodySlot)> {
     let coding = content_encoding(req)?;
     // HTTP framing holds the body to it, so it sizes the buffer; the caps
@@ -110,7 +112,7 @@ pub async fn read_body(
         project,
         payload,
         declared,
-        MAX_COMPRESSED_SIZE,
+        limit.min(MAX_COMPRESSED_SIZE),
         BODY_TIMEOUTS,
         &LARGE_BODIES,
     )
@@ -120,6 +122,7 @@ pub async fn read_body(
         project,
         raw,
         coding,
+        limit,
         slot,
         BODY_TIMEOUTS.slot_wait,
         &LARGE_BODIES,
@@ -127,13 +130,14 @@ pub async fn read_body(
     .await
 }
 
-/// Decodes `raw`, taking a slot from `large` first if the output passes
-/// [`LARGE_BODY_BYTES`]: without one, it is decoded up to that size, and
+/// Decodes `raw` up to `limit` bytes, taking a slot from `large` first if the
+/// output passes [`LARGE_BODY_BYTES`]: without one, it is decoded up to that size, and
 /// decoded again in full once a slot is free.
 async fn decode_body(
     project: i32,
     raw: Bytes,
     coding: Option<String>,
+    limit: usize,
     mut slot: LargeBodySlot,
     slot_wait: std::time::Duration,
     large: &'static LargeBodies,
@@ -143,8 +147,9 @@ async fn decode_body(
     }
     if slot.is_none() {
         let inline = raw.len() <= INLINE_DECODE_LIMIT;
-        match run_decode(raw.clone(), coding.clone(), LARGE_BODY_BYTES, inline).await {
-            Err(AppError::PayloadTooLarge(_)) => {
+        let small = limit.min(LARGE_BODY_BYTES);
+        match run_decode(raw.clone(), coding.clone(), small, inline).await {
+            Err(AppError::PayloadTooLarge(_)) if limit > small => {
                 slot = Some(acquire(large, project, slot_wait).await?)
             }
             small => return Ok((small?, None)),
@@ -152,10 +157,7 @@ async fn decode_body(
     }
     // Up to 100 MB of output: off the worker thread, which serves every
     // other request on it meanwhile.
-    Ok((
-        run_decode(raw, coding, MAX_DECOMPRESSED_SIZE, false).await?,
-        slot,
-    ))
+    Ok((run_decode(raw, coding, limit, false).await?, slot))
 }
 
 async fn run_decode(
@@ -493,6 +495,7 @@ mod tests {
             1,
             gzip,
             Some("gzip".to_string()),
+            MAX_DECOMPRESSED_SIZE,
             None,
             Duration::from_millis(50),
             large,
@@ -602,6 +605,7 @@ mod tests {
                 1,
                 raw.clone(),
                 Some("gzip".to_string()),
+                MAX_DECOMPRESSED_SIZE,
                 None,
                 Duration::from_secs(1),
                 none,
@@ -614,6 +618,7 @@ mod tests {
             1,
             raw,
             Some("gzip".to_string()),
+            MAX_DECOMPRESSED_SIZE,
             None,
             Duration::from_secs(1),
             slots(1),

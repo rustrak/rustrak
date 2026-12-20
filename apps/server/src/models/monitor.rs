@@ -244,11 +244,17 @@ struct TraceContext {
 impl CheckIn {
     /// Parses and normalizes a `check_in` item body.
     pub fn parse(body: &[u8]) -> AppResult<Self> {
+        Self::parse_as(body, None)
+    }
+
+    /// [`parse`](Self::parse), as a check-in of `slug` when one is given,
+    /// whatever the body names.
+    pub fn parse_as(body: &[u8], slug: Option<&str>) -> AppResult<Self> {
         let payload: CheckInPayload = serde_json::from_slice(body)
             .map_err(|e| AppError::Validation(format!("Invalid check-in JSON: {e}")))?;
         Self::new(
             payload.check_in_id.unwrap_or_default(),
-            &payload.monitor_slug,
+            slug.unwrap_or(&payload.monitor_slug),
             payload.status,
             payload.environment,
             payload.duration,
