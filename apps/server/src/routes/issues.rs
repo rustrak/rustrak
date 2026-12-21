@@ -269,7 +269,8 @@ async fn issue_page(
         _ => None,
     };
     let (issues, total_count) = match hit {
-        Some(issue) => (vec![issue], 1),
+        // The whole answer is on the first page.
+        Some(issue) => (if query.page == 1 { vec![issue] } else { vec![] }, 1),
         None => {
             IssueService::list_offset(
                 pool,

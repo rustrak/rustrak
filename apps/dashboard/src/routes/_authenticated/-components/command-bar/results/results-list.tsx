@@ -151,6 +151,9 @@ export function ResultsList({
         <Section heading={t('commands.resultsHeading')}>
           {issue ? (
             <CommandRow
+              // cmdk reads keywords only when a row's value changes, so a new
+              // query remounts it.
+              key={`${issue.id}:${query}`}
               value={issueRow(issue.id)}
               text={issue.short_id}
               // What was typed named it (`API-007` for `API-7`), so it matches.
