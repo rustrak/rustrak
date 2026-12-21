@@ -4498,3 +4498,81 @@ async fn a_new_event_rule_fires_for_every_event_of_an_existing_issue() {
         );
     }
 }
+
+#[actix_web::test]
+async fn test_list_offset_search_finds_an_issue_by_its_short_id() {
+    // Sentry's issue search resolves a short id (`PROJECT-123`) to its issue
+    // across every project the reader sees, case-insensitively, and the
+    // slug may itself hold hyphens.
+    use rustrak::pagination::{IssueFilter, IssueSort, SortOrder};
+    use rustrak::services::grouping::get_denormalized_fields;
+    let db = TestDb::new().await;
+    let api = create_test_project(&db.pool, "My Api").await;
+    let web = create_test_project(&db.pool, "Web").await;
+
+    let mut second_in_api = None;
+    for (i, project) in [api.id, api.id, web.id, web.id].into_iter().enumerate() {
+        let fields = get_denormalized_fields(
+            &json!({"exception":{"values":[{"type":"Error","value":format!("boom {i}")}]}}),
+        );
+        let issue = IssueService::create(
+            &db.pool,
+            project,
+            Utc::now(),
+            &fields,
+            Some("error"),
+            Some("rust"),
+        )
+        .await
+        .unwrap();
+        if i == 1 {
+            second_in_api = Some(issue.id);
+        }
+    }
+
+    let search = |q: String| {
+        let pool = db.pool.clone();
+        async move {
+            IssueService::list_offset(
+                &pool,
+                &rustrak::models::rbac::ProjectScope::All,
+                IssueSort::DigestOrder,
+                SortOrder::Desc,
+                IssueFilter::All,
+                rustrak::pagination::IssueCategory::Error,
+                1,
+                50,
+                Some(&q),
+                Scope::default(),
+                &rustrak::services::issue::IssueFilters::default(),
+            )
+            .await
+            .unwrap()
+        }
+    };
+
+    let (hits, total) = search(format!("{}-2", api.slug.to_uppercase())).await;
+    assert_eq!(total, 1);
+    assert_eq!(hits[0].id, second_in_api.unwrap());
+
+    let (hits, _) = search(format!(" {}-2 ", api.slug)).await;
+    assert_eq!(hits.len(), 1, "case and surrounding spaces do not matter");
+    assert_eq!(hits[0].id, second_in_api.unwrap());
+
+    // Sentry's `parse_short_id` also takes `issue:`, and a space or `_`
+    // before the number.
+    for q in [
+        format!("issue:{}-2", api.slug),
+        format!("{} 2", api.slug),
+        format!("{}_2", api.slug),
+    ] {
+        let (hits, _) = search(q.clone()).await;
+        assert_eq!(hits.len(), 1, "{q}");
+        assert_eq!(hits[0].id, second_in_api.unwrap(), "{q}");
+    }
+    let (_, total) = search(format!("{}-+2", api.slug)).await;
+    assert_eq!(total, 0, "only digits after the separator");
+
+    let (_, total) = search("NOPE-2".into()).await;
+    assert_eq!(total, 0, "an unknown project matches nothing");
+}

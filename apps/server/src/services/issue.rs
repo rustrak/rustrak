@@ -298,12 +298,7 @@ impl IssueService {
         scope: Scope<'_>,
         filters: &IssueFilters,
     ) -> AppResult<(Vec<Issue>, i64)> {
-        if page < 1 {
-            return Err(AppError::Validation(format!(
-                "page must be >= 1, got {}",
-                page
-            )));
-        }
+        crate::pagination::page(page)?;
         crate::pagination::per_page(per_page)?;
         let offset = crate::pagination::offset(page, per_page);
 
@@ -397,6 +392,20 @@ impl IssueService {
                 .replace('_', "\\_");
             format!("%{}%", escaped)
         });
+        // A short id (`MY-API-12`, see `Issue::short_id`) also finds its
+        // issue, as Sentry's issue search does. The number is parsed, so it
+        // is inlined; the slug is bound.
+        let short_id = search
+            .and_then(parse_short_id)
+            .map(|(slug, n)| {
+                binds.push(slug);
+                format!(
+                    "OR (digest_order = {n} AND project_id IN \
+                     (SELECT id FROM projects WHERE LOWER(slug) = ${}))",
+                    binds.len()
+                )
+            })
+            .unwrap_or_default();
         let search_clause = match pattern {
             Some(pattern) => {
                 binds.push(pattern);
@@ -410,6 +419,7 @@ impl IssueService {
                 OR LOWER(last_frame_filename) LIKE ${n} ESCAPE '\'
                 OR LOWER(last_frame_module) LIKE ${n} ESCAPE '\'
                 OR LOWER(last_frame_function) LIKE ${n} ESCAPE '\'
+                {short_id}
             )"#
                 )
             }
@@ -497,6 +507,28 @@ impl IssueService {
             .ok_or_else(|| AppError::NotFound(format!("Issue {} not found", id)))?;
 
         Ok(issue)
+    }
+
+    /// The issue a short id (`MY-API-12`) names in `projects`, whatever its
+    /// category or status: Sentry's `by_qualified_short_id`.
+    pub async fn get_by_short_id(
+        pool: &DbPool,
+        projects: &ProjectScope,
+        short_id: &str,
+    ) -> AppResult<Option<Issue>> {
+        let Some((slug, n)) = parse_short_id(short_id) else {
+            return Ok(None);
+        };
+        let query = format!(
+            "SELECT * FROM issues WHERE digest_order = $1 AND project_id IN \
+             (SELECT id FROM projects WHERE LOWER(slug) = $2) AND {}",
+            project_clause("project_id", projects)
+        );
+        Ok(sqlx::query_as::<_, Issue>(sqlx::AssertSqlSafe(&*query))
+            .bind(n)
+            .bind(slug)
+            .fetch_optional(pool)
+            .await?)
     }
 
     /// The issue, if it belongs to `project_id`. Another project's issue is
@@ -1817,6 +1849,20 @@ const ENV_SCOPED_COLUMNS: &str = "i.id, i.project_id, i.digest_order, i.numeric_
     i.last_frame_module, i.last_frame_function, i.level, i.platform, i.status, i.substatus, \
     i.priority, i.priority_locked_at, i.culprit, i.logger, i.status_details, i.assigned_to, \
     i.assignee_type, i.issue_type, i.issue_category, i.first_release, i.last_release";
+
+/// A short id read as Sentry's `parse_short_id` (`models/group.py`) reads
+/// one: an optional `issue:`, the slug, a space, `_` or `-`, and the number,
+/// split at the last separator. The number is decimal here, where Sentry's
+/// is base32, because `Issue::short_id` writes it in decimal.
+fn parse_short_id(search: &str) -> Option<(String, i32)> {
+    let search = search.trim();
+    let search = search.strip_prefix("issue:").unwrap_or(search);
+    let (slug, n) = search.rsplit_once(|c: char| c.is_whitespace() || c == '_' || c == '-')?;
+    if slug.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some((slug.to_lowercase(), n.parse().ok()?))
+}
 
 /// The `AND ...` for the table's own filters. Text values are bound, in
 /// order after whatever `binds` already holds; numbers are inlined, which is

@@ -25,16 +25,25 @@ import {
   UnresolveIcon,
   useDataTable,
 } from '@rustrak/ui';
-import { useMutation } from '@tanstack/react-query';
+import { noop, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Row } from '@tanstack/react-table';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { issueMutations } from '@/features/issue/api/mutations';
+import { issueQueries } from '@/features/issue/api/queries';
 import { PRIORITIES } from '@/features/issue/model/actions';
 import { archiveActions } from '@/features/issue/model/archive';
 import {
   ISSUE_CATEGORIES,
   type IssueView,
 } from '@/features/issue/model/issue-table';
+import { asShortId } from '@/features/issue/model/short-id';
 import {
   type ArchiveChange,
   toggleArchive,
@@ -121,6 +130,16 @@ export function IssuesTable({
   const toastFailure = useToastFailure();
   const format = useStableFormatter();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  // Each search sent, and leaving the list, makes any short id lookup still
+  // on its way stale: only the latest one may open its issue.
+  const lookup = useRef(0);
+  useEffect(
+    () => () => {
+      lookup.current++;
+    },
+    [],
+  );
   const [deleting, setDeleting] = useState<IssueResponse[] | null>(null);
   const permissions = usePermissionsLater();
   // Across projects, a row's own project decides its menu, and the batch
@@ -250,14 +269,35 @@ export function IssuesTable({
           fields={fields}
           filters={query.filters}
           search={query.search}
-          onChange={(next) =>
+          onChange={(next) => {
             onQueryChange((previous) => ({
               ...previous,
               filters: next.filters,
               search: next.search,
               pagination: { ...previous.pagination, pageIndex: 0 },
-            }))
-          }
+            }));
+            // A short id sent as the search opens its issue, in any project,
+            // as Sentry's direct hit does. Only when sent, never on load, so
+            // going back to the list does not bounce to the issue again; sent
+            // again unchanged, it opens it again, but a chip toggled beside
+            // it does not.
+            const ticket = ++lookup.current;
+            const sent =
+              next.search !== query.search ||
+              JSON.stringify(next.filters) === JSON.stringify(query.filters);
+            const shortId = sent && asShortId(next.search);
+            if (!shortId) return;
+            void queryClient
+              // Sent again, asked again: an issue that has just landed opens.
+              .query({ ...issueQueries.byShortId(shortId), staleTime: 0 })
+              .then((issue) => {
+                if (issue && ticket === lookup.current)
+                  router.push(
+                    `/projects/${issue.project_id}/issues/${issue.id}`,
+                  );
+              })
+              .catch(noop);
+          }}
         />
         <DataTableColumnsButton table={table} />
       </div>

@@ -196,3 +196,67 @@ async fn feedback_from_every_project_in_one_inbox() {
     assert_eq!(one["total_count"], 1);
     assert_eq!(one["items"][0]["project_id"], api.id);
 }
+
+#[actix_web::test]
+async fn short_id_lookup_answers_with_only_the_issue_it_names() {
+    // Sentry's `shortIdLookup`: the issue a short id names, whatever its
+    // category or status, instead of the text search's pages, where issues
+    // that merely mention the id could push it off the first one.
+    let db = TestDb::new().await;
+    let token = create_test_token(&db.pool).await;
+    let api = create_test_project(&db.pool, "Api").await;
+    seed_issue(&db.pool, api.id, "First").await;
+    let feedback = seed_feedback(&db.pool, api.id, "second").await;
+    let id = format!("{}-2", api.slug.to_uppercase());
+    for _ in 0..3 {
+        seed_issue(&db.pool, api.id, &id).await;
+    }
+
+    // Leading zeros read as Sentry's `parse_short_id` reads them.
+    let (status, body) = get(
+        &db.pool,
+        &token,
+        &format!(
+            "/api/issues?q={}-002&short_id_lookup=true&per_page=1",
+            api.slug
+        ),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["total_count"], 1);
+    assert_eq!(body["items"][0]["id"], feedback.id.to_string());
+
+    // Without it, the search reads as text.
+    let (_, body) = get(&db.pool, &token, &format!("/api/issues?q={id}")).await;
+    assert_eq!(body["total_count"], 3);
+
+    // A short id that names nothing falls back to the search.
+    let (_, body) = get(
+        &db.pool,
+        &token,
+        &format!("/api/issues?q={}-9&short_id_lookup=true", api.slug),
+    )
+    .await;
+    assert_eq!(body["total_count"], 0);
+
+    // A hit is the whole answer: the page after it is empty.
+    let (_, body) = get(
+        &db.pool,
+        &token,
+        &format!("/api/issues?q={id}&short_id_lookup=true&page=2"),
+    )
+    .await;
+    assert_eq!(body["total_count"], 1);
+    assert_eq!(body["items"].as_array().unwrap().len(), 0);
+
+    // A hit is still a page: one the list would refuse is refused.
+    for bad in ["page=0", "per_page=101"] {
+        let (status, _) = get(
+            &db.pool,
+            &token,
+            &format!("/api/issues?q={id}&short_id_lookup=true&{bad}"),
+        )
+        .await;
+        assert_eq!(status, 400, "{bad}");
+    }
+}

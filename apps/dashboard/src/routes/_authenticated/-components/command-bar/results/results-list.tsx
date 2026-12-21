@@ -1,4 +1,5 @@
-import { Kbd } from '@rustrak/ui';
+import type { IssueResponse } from '@rustrak/client';
+import { IssuesIcon, Kbd } from '@rustrak/ui';
 import { PlatformIcon } from 'platformicons';
 import { type Ref, useMemo } from 'react';
 import { useTranslations } from '@/shared/i18n/use-translations';
@@ -9,6 +10,7 @@ import {
   type CommandProject,
   commandRow,
   generalCommands,
+  issueRow,
   projectCommands,
   projectRow,
   settingsCommands,
@@ -37,6 +39,7 @@ export function ResultsList({
   ref,
   projects,
   query,
+  issue,
   onNavigate,
   onHighlight,
 }: {
@@ -47,6 +50,8 @@ export function ResultsList({
   ref: Ref<HTMLDivElement>;
   projects: CommandProject[];
   query: string;
+  /** The issue the query names by its short id, when it names one. */
+  issue: IssueResponse | null;
   onNavigate: (href: string) => void;
   /** Moves cmdk's selection to a hovered row, when the palette wants it moved. */
   onHighlight: (value: string) => void;
@@ -144,6 +149,24 @@ export function ResultsList({
         // heading on every match, which for a query that hits one page per
         // project is three headings for three rows.
         <Section heading={t('commands.resultsHeading')}>
+          {issue ? (
+            <CommandRow
+              // cmdk reads keywords only when a row's value changes, so a new
+              // query remounts it.
+              key={`${issue.id}:${query}`}
+              value={issueRow(issue.id)}
+              text={issue.short_id}
+              // What was typed named it (`API-007` for `API-7`), so it matches.
+              keywords={[issue.title, query]}
+              label={issue.short_id}
+              description={issue.title}
+              media={<IssuesIcon className={ROW_ICON} />}
+              onSelect={() =>
+                onNavigate(`/projects/${issue.project_id}/issues/${issue.id}`)
+              }
+              onHover={() => onHighlight(issueRow(issue.id))}
+            />
+          ) : null}
           {matches.map(({ project, page, text }) =>
             pageRow(project, page, text),
           )}

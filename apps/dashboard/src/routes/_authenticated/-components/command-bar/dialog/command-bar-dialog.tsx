@@ -1,7 +1,10 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { Dialog, Kbd, SearchIcon, useMobileBreakpoint } from '@rustrak/ui';
+import { useQuery } from '@tanstack/react-query';
 import { Command as CommandPrimitive } from 'cmdk';
 import { useMemo, useRef, useState } from 'react';
+import { issueQueries } from '@/features/issue/api/queries';
+import { asShortId } from '@/features/issue/model/short-id';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useRouter } from '@/shared/ui/hooks/use-router';
@@ -9,6 +12,7 @@ import { filterCommand } from '../command-score';
 import {
   type CommandProject,
   commandRow,
+  issueRow,
   projectCommands,
   projectRow,
   rowProject,
@@ -54,6 +58,20 @@ export function CommandBarDialog({
   const [selected, setSelected] = useState(() =>
     projects[0] ? projectRow(projects[0].id) : commandRow('/projects'),
   );
+
+  // A short id typed in finds its issue in any project, and its row takes the
+  // selection when it lands, so Enter opens it (Sentry's command palette).
+  const shortId = asShortId(query);
+  const { data: issue } = useQuery({
+    ...issueQueries.byShortId(shortId ?? ''),
+    enabled: shortId !== null,
+  });
+  const hit = shortId ? (issue ?? null) : null;
+  const [landed, setLanded] = useState<string | null>(null);
+  if ((hit?.id ?? null) !== landed) {
+    setLanded(hit?.id ?? null);
+    if (hit) setSelected(issueRow(hit.id));
+  }
 
   // Only a project row can be previewed, resolved by id: names are not unique.
   const selectedProject = rowProject(projects, selected);
@@ -257,6 +275,7 @@ export function CommandBarDialog({
             ref={listRef}
             projects={projects}
             query={query}
+            issue={hit}
             onNavigate={go}
             onHighlight={highlight}
           />

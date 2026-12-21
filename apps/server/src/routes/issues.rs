@@ -83,6 +83,12 @@ pub struct ListIssuesQuery {
     #[serde(default)]
     pub q: Option<String>,
 
+    /// With a short id as `q` (`MY-API-12`), only the issue it names,
+    /// whatever its category, status, environment, release or other
+    /// filter, when there is one: Sentry's `shortIdLookup`.
+    #[serde(default)]
+    pub short_id_lookup: bool,
+
     /// Only issues seen in one of these environments, comma-separated, with
     /// their first and last seen, event count, users and trend there (added
     /// up across them).
@@ -253,20 +259,35 @@ async fn issue_page(
         environment: query.environment.as_deref(),
         release: query.release.as_deref(),
     };
-    let (issues, total_count) = IssueService::list_offset(
-        pool,
-        projects,
-        query.sort,
-        query.order,
-        query.filter,
-        query.category,
-        query.page,
-        query.per_page,
-        query.q.as_deref(),
-        scope,
-        &query.issue_filters(),
-    )
-    .await?;
+    // A hit is still a page: one the list would refuse is refused.
+    crate::pagination::page(query.page)?;
+    crate::pagination::per_page(query.per_page)?;
+    let hit = match query.q.as_deref() {
+        Some(q) if query.short_id_lookup => {
+            IssueService::get_by_short_id(pool, projects, q).await?
+        }
+        _ => None,
+    };
+    let (issues, total_count) = match hit {
+        // The whole answer is on the first page.
+        Some(issue) => (if query.page == 1 { vec![issue] } else { vec![] }, 1),
+        None => {
+            IssueService::list_offset(
+                pool,
+                projects,
+                query.sort,
+                query.order,
+                query.filter,
+                query.category,
+                query.page,
+                query.per_page,
+                query.q.as_deref(),
+                scope,
+                &query.issue_filters(),
+            )
+            .await?
+        }
+    };
 
     // Bulk-compute per-issue user_count/trend for this page in one request
     // (avoids the list UI firing one aggregates/stats call per visible row).

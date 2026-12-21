@@ -134,6 +134,26 @@ export const issueQueries = {
       queryKey: [...issueQueries.everyProject(), query],
       queryFn: ({ signal }) => orThrow(api().issues.listAll({ query, signal })),
     }),
+  /**
+   * The issue a short id (`asShortId`) names, in any project the reader can
+   * read, whatever its category or status; `null` when none does. Sentry's
+   * direct hit.
+   */
+  byShortId: (shortId: string) =>
+    queryOptions({
+      queryKey: [...issueQueries.everyProject(), 'short-id', shortId],
+      queryFn: async ({ signal }) => {
+        const page = await orThrow(
+          api().issues.listAll({
+            // Only the issue it names, in any category, when there is one;
+            // the text search otherwise, which the match below sets aside.
+            query: { q: shortId, short_id_lookup: true, per_page: 1 },
+            signal,
+          }),
+        );
+        return page.items.find((issue) => issue.short_id === shortId) ?? null;
+      },
+    }),
   /** The feedback of every project the reader can read, as one mailbox. */
   feedbackAll: (query: FeedbackListAllQuery = {}) =>
     queryOptions({
