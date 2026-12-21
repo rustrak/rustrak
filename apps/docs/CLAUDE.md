@@ -12,8 +12,9 @@ pnpm --filter docs test      # node --test src/lib/*.test.ts
 
 ## Rules
 
-- **Zero JavaScript by default.** Pages are `.astro`. React exists for two
-  islands only: the interactive demo player (`client:visible`) and the Scalar
+- **Zero JavaScript by default.** Pages are `.astro`. React exists for three
+  islands only: the interactive demo player (`client:visible`), the landing's
+  looping session replay (`replay-demo.tsx`, `client:visible`) and the Scalar
   API reference (`client:only`). `@rustrak/ui` components render at build
   time and ship nothing.
 - **Motion is CSS.** `data-reveal` elements animate when an

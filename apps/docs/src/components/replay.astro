@@ -1,0 +1,64 @@
+---
+import { ArrowRightIcon } from '@rustrak/ui';
+import { CONTAINER } from '../site';
+import { ReplayDemo } from './replay-demo';
+import Reveal from './reveal.astro';
+import SectionHead from './section-head.astro';
+import Showcase from './showcase.astro';
+
+const POINTS = [
+  {
+    title: 'Next to the error',
+    body: 'An issue shows the replays that caught it, open five seconds before it broke.',
+  },
+  {
+    title: 'Dead and rage clicks',
+    body: 'Buttons that did nothing are counted on every replay, and a rage click opens an issue.',
+  },
+  {
+    title: 'Console and network',
+    body: 'Every log line and request beside the picture, with status, size and timing.',
+  },
+  {
+    title: 'On your disk',
+    body: 'Recordings are compressed files on your server, kept as long as you choose.',
+  },
+];
+---
+
+<!-- Session Replay: a recorded visit, looping in the dashboard's real player. -->
+<section class="py-16 sm:py-24">
+  <div class={CONTAINER}>
+    <div class="grid items-end gap-6 lg:grid-cols-2 lg:gap-14">
+      <SectionHead eyebrow="Session Replay" title="Watch the error happen." />
+      <Reveal delay={0.35} class="flex flex-col gap-4 lg:pb-1">
+        <p class="text-pretty text-fg-subtle text-lead">
+          What the user saw and did before it broke, played back beside the error.
+          The SDK records the page and every change to it, and Rustrak rebuilds it.
+        </p>
+        <a
+          href="/usage/session-replay"
+          class="group inline-flex items-center gap-1.5 self-start text-control text-fg transition-colors hover:text-fg-brand"
+        >
+          Read the docs
+          <ArrowRightIcon className="size-3.5 transition-[translate] group-hover:translate-x-0.5" />
+        </a>
+      </Reveal>
+    </div>
+
+    <Showcase designWidth={1440} fit class="mt-12 aspect-[16/9]">
+      <ReplayDemo client:visible />
+    </Showcase>
+
+    <div class="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        POINTS.map((point, i) => (
+          <Reveal delay={i * 0.08} class="flex flex-col gap-1.5 border-border-subtle border-t pt-5">
+            <h3 class="text-fg text-section">{point.title}</h3>
+            <p class="text-fg-subtle text-value">{point.body}</p>
+          </Reveal>
+        ))
+      }
+    </div>
+  </div>
+</section>

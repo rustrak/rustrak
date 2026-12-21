@@ -40,6 +40,7 @@ import {
   QueryBar,
   ReleaseIcon,
   ReleasesIcon,
+  ReplaysIcon,
   ResolveIcon,
   SegmentedControl,
   SegmentedItem,
@@ -118,13 +119,14 @@ function ProjectLogo() {
   );
 }
 
-type Section = 'overview' | 'issues' | 'performance' | 'alerts';
+type Section = 'overview' | 'issues' | 'performance' | 'alerts' | 'replays';
 
 const SECTION_LABEL: Record<Section, string> = {
   overview: 'Overview',
   issues: 'Issues',
   performance: 'Performance',
   alerts: 'Alerts',
+  replays: 'Replays',
 };
 
 /** The application around a screen: the project sidebar and the trail. */
@@ -202,6 +204,7 @@ export function AppFrame({
           <SidebarGroup label="Monitor">
             {item('performance', PerformanceIcon, 'Performance')}
             {item('other', LogsIcon, 'Logs')}
+            {item('replays', ReplaysIcon, 'Replays')}
             {item('other', CronsIcon, 'Crons')}
             {item('alerts', NotificationIcon, 'Alerts')}
             {item('other', AgentsIcon, 'Agents')}
