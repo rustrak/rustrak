@@ -7,6 +7,11 @@ describe('asShortId', () => {
     expect(asShortId('MY-API-7')).toBe('MY-API-7');
   });
 
+  it('reads the number in decimal, as the server does, so leading zeros go', () => {
+    expect(asShortId('API-007')).toBe('API-7');
+    expect(asShortId('API-0')).toBe('API-0');
+  });
+
   it('is null for text that is not a short id', () => {
     for (const text of [
       '',

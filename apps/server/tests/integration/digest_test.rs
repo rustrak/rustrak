@@ -4557,6 +4557,7 @@ async fn test_list_offset_search_finds_an_issue_by_its_short_id() {
 
     let (hits, _) = search(format!(" {}-2 ", api.slug)).await;
     assert_eq!(hits.len(), 1, "case and surrounding spaces do not matter");
+    assert_eq!(hits[0].id, second_in_api.unwrap());
 
     // Sentry's `parse_short_id` also takes `issue:`, and a space or `_`
     // before the number.
@@ -4567,6 +4568,7 @@ async fn test_list_offset_search_finds_an_issue_by_its_short_id() {
     ] {
         let (hits, _) = search(q.clone()).await;
         assert_eq!(hits.len(), 1, "{q}");
+        assert_eq!(hits[0].id, second_in_api.unwrap(), "{q}");
     }
     let (_, total) = search(format!("{}-+2", api.slug)).await;
     assert_eq!(total, 0, "only digits after the separator");

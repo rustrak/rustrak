@@ -7031,6 +7031,12 @@ export type IssuesListAllData = {
          */
         q?: string | null;
         /**
+         * With a short id as `q` (`MY-API-12`), only the issue it names,
+         * whatever its category or status, when there is one: Sentry's
+         * `shortIdLookup`.
+         */
+        short_id_lookup?: boolean;
+        /**
          * Only issues seen in one of these environments, comma-separated, with
          * their first and last seen, event count, users and trend there (added
          * up across them).
@@ -8942,6 +8948,12 @@ export type IssuesListData = {
          * Free-text search across type, value, transaction, and culprit.
          */
         q?: string | null;
+        /**
+         * With a short id as `q` (`MY-API-12`), only the issue it names,
+         * whatever its category or status, when there is one: Sentry's
+         * `shortIdLookup`.
+         */
+        short_id_lookup?: boolean;
         /**
          * Only issues seen in one of these environments, comma-separated, with
          * their first and last seen, event count, users and trend there (added

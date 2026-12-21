@@ -514,6 +514,28 @@ impl IssueService {
         Ok(issue)
     }
 
+    /// The issue a short id (`MY-API-12`) names in `projects`, whatever its
+    /// category or status: Sentry's `by_qualified_short_id`.
+    pub async fn get_by_short_id(
+        pool: &DbPool,
+        projects: &ProjectScope,
+        short_id: &str,
+    ) -> AppResult<Option<Issue>> {
+        let Some((slug, n)) = parse_short_id(short_id) else {
+            return Ok(None);
+        };
+        let query = format!(
+            "SELECT * FROM issues WHERE digest_order = $1 AND project_id IN \
+             (SELECT id FROM projects WHERE LOWER(slug) = $2) AND {}",
+            project_clause("project_id", projects)
+        );
+        Ok(sqlx::query_as::<_, Issue>(sqlx::AssertSqlSafe(&*query))
+            .bind(n)
+            .bind(slug)
+            .fetch_optional(pool)
+            .await?)
+    }
+
     /// The issue, if it belongs to `project_id`. Another project's issue is
     /// the same 404 as a missing one, so ids cannot be probed across projects.
     pub async fn get_in_project(pool: &DbPool, project_id: i32, id: Uuid) -> AppResult<Issue> {
@@ -1825,6 +1847,14 @@ impl IssueService {
 /// An issue's columns with first/last seen and count taken from its rows in
 /// `issue_environments` (`e`) instead of its own (`i`): the earliest, the
 /// latest and the sum over the environments asked for, grouped by `i.id`.
+const ENV_SCOPED_COLUMNS: &str = "i.id, i.project_id, i.digest_order, i.numeric_id, \
+    MIN(e.first_seen) AS first_seen, MAX(e.last_seen) AS last_seen, \
+    CAST(SUM(e.event_count) AS INTEGER) AS digested_event_count, i.stored_event_count, \
+    i.calculated_type, i.calculated_value, i.\"transaction\", i.last_frame_filename, \
+    i.last_frame_module, i.last_frame_function, i.level, i.platform, i.status, i.substatus, \
+    i.priority, i.priority_locked_at, i.culprit, i.logger, i.status_details, i.assigned_to, \
+    i.assignee_type, i.issue_type, i.issue_category, i.first_release, i.last_release";
+
 /// A short id read as Sentry's `parse_short_id` (`models/group.py`) reads
 /// one: an optional `issue:`, the slug, a space, `_` or `-`, and the number,
 /// split at the last separator. The number is decimal here, where Sentry's
@@ -1838,14 +1868,6 @@ fn parse_short_id(search: &str) -> Option<(String, i32)> {
     }
     Some((slug.to_lowercase(), n.parse().ok()?))
 }
-
-const ENV_SCOPED_COLUMNS: &str = "i.id, i.project_id, i.digest_order, i.numeric_id, \
-    MIN(e.first_seen) AS first_seen, MAX(e.last_seen) AS last_seen, \
-    CAST(SUM(e.event_count) AS INTEGER) AS digested_event_count, i.stored_event_count, \
-    i.calculated_type, i.calculated_value, i.\"transaction\", i.last_frame_filename, \
-    i.last_frame_module, i.last_frame_function, i.level, i.platform, i.status, i.substatus, \
-    i.priority, i.priority_locked_at, i.culprit, i.logger, i.status_details, i.assigned_to, \
-    i.assignee_type, i.issue_type, i.issue_category, i.first_release, i.last_release";
 
 /// The `AND ...` for the table's own filters. Text values are bound, in
 /// order after whatever `binds` already holds; numbers are inlined, which is

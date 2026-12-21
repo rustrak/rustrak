@@ -5,5 +5,7 @@
  */
 export function asShortId(text: string): string | null {
   const id = text.trim().toUpperCase();
-  return /^[A-Z0-9][A-Z0-9-]*-\d+$/.test(id) ? id : null;
+  if (!/^[A-Z0-9][A-Z0-9-]*-\d+$/.test(id)) return null;
+  // `API-007` names `API-7`: the server reads the number as a number.
+  return id.replace(/-0*(\d+)$/, '-$1');
 }

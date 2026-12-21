@@ -558,6 +558,7 @@ fn list_query(q: wit::IssueQuery) -> issues::ListIssuesQuery {
             Some(wit::IssueCategory::Performance) => IssueCategory::Performance,
         },
         q: q.text,
+        short_id_lookup: false,
         environment: joined(q.environments),
         release: joined(q.releases),
         level: joined(q.levels),

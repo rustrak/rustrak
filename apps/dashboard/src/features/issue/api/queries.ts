@@ -136,7 +136,8 @@ export const issueQueries = {
     }),
   /**
    * The issue a short id (`asShortId`) names, in any project the reader can
-   * read, whatever its status; `null` when none does. Sentry's direct hit.
+   * read, whatever its category or status; `null` when none does. Sentry's
+   * direct hit.
    */
   byShortId: (shortId: string) =>
     queryOptions({
@@ -144,7 +145,9 @@ export const issueQueries = {
       queryFn: async ({ signal }) => {
         const page = await orThrow(
           api().issues.listAll({
-            query: { q: shortId, filter: 'all', per_page: 100 },
+            // Only the issue it names, in any category, when there is one;
+            // the text search otherwise, which the match below sets aside.
+            query: { q: shortId, short_id_lookup: true, per_page: 1 },
             signal,
           }),
         );

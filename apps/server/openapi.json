@@ -3816,6 +3816,15 @@
             }
           },
           {
+            "name": "short_id_lookup",
+            "in": "query",
+            "description": "With a short id as `q` (`MY-API-12`), only the issue it names,\nwhatever its category or status, when there is one: Sentry's\n`shortIdLookup`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "environment",
             "in": "query",
             "description": "Only issues seen in one of these environments, comma-separated, with\ntheir first and last seen, event count, users and trend there (added\nup across them).",
@@ -7703,6 +7712,15 @@
                 "string",
                 "null"
               ]
+            }
+          },
+          {
+            "name": "short_id_lookup",
+            "in": "query",
+            "description": "With a short id as `q` (`MY-API-12`), only the issue it names,\nwhatever its category or status, when there is one: Sentry's\n`shortIdLookup`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
