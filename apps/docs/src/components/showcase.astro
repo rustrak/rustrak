@@ -15,11 +15,14 @@ interface Props {
   designWidth?: number;
   /** Leave the UI usable (the install command's tabs and copy button). */
   interactive?: boolean;
+  /** Fit the whole screen in the frame instead of cutting it off at the bottom. */
+  fit?: boolean;
   class?: string;
 }
 const {
   designWidth = 1040,
   interactive = false,
+  fit = false,
   class: className,
 } = Astro.props;
 ---
@@ -51,7 +54,7 @@ const {
     style="--x:48px;--y:48px;--blur:0px;--duration:1.5s;--delay:0.25s"
     class="shot absolute top-[9%] right-0 bottom-0 left-[7%] overflow-hidden rounded-tl-2xl border-white/15 border-t border-l bg-panel shadow-dialog"
   >
-    <Scaled width={designWidth} cropped class="size-full">
+    <Scaled width={designWidth} cropped={!fit} class="size-full">
       <slot />
     </Scaled>
   </div>

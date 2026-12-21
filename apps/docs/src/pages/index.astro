@@ -5,6 +5,7 @@ import Deploy from '../components/deploy.astro';
 import Features from '../components/features.astro';
 import Flow from '../components/flow.astro';
 import Hero from '../components/hero.astro';
+import Replay from '../components/replay.astro';
 import Sdks from '../components/sdks.astro';
 import Page from '../layouts/page.astro';
 import { DEFINITION, jsonLd } from '../seo';
@@ -63,15 +64,16 @@ const structuredData = {
 ---
 
 <!--
-  The landing: the product on a real desk, the apps that report to it, five
-  features shown on abstract photographs, how it compares, how to run it, and
-  the way in. Everything enters once, as it scrolls in.
+  The landing: the product on a real desk, the apps that report to it, a
+  session replay to play, five features shown on abstract photographs, how it
+  compares, how to run it, and the way in. Everything enters once, as it scrolls in.
 -->
 <Page title={title} description={description}>
   <script slot="head" type="application/ld+json" set:html={jsonLd(structuredData)} />
   <Hero />
   <Sdks />
   <Flow />
+  <Replay />
   <Features />
   <Compare />
   <Deploy />
