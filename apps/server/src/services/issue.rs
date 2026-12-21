@@ -397,6 +397,20 @@ impl IssueService {
                 .replace('_', "\\_");
             format!("%{}%", escaped)
         });
+        // A short id (`MY-API-12`, see `Issue::short_id`) also finds its
+        // issue, as Sentry's issue search does. The number is parsed, so it
+        // is inlined; the slug is bound.
+        let short_id = search
+            .and_then(parse_short_id)
+            .map(|(slug, n)| {
+                binds.push(slug);
+                format!(
+                    "OR (digest_order = {n} AND project_id IN \
+                     (SELECT id FROM projects WHERE LOWER(slug) = ${}))",
+                    binds.len()
+                )
+            })
+            .unwrap_or_default();
         let search_clause = match pattern {
             Some(pattern) => {
                 binds.push(pattern);
@@ -410,6 +424,7 @@ impl IssueService {
                 OR LOWER(last_frame_filename) LIKE ${n} ESCAPE '\'
                 OR LOWER(last_frame_module) LIKE ${n} ESCAPE '\'
                 OR LOWER(last_frame_function) LIKE ${n} ESCAPE '\'
+                {short_id}
             )"#
                 )
             }
@@ -1810,6 +1825,20 @@ impl IssueService {
 /// An issue's columns with first/last seen and count taken from its rows in
 /// `issue_environments` (`e`) instead of its own (`i`): the earliest, the
 /// latest and the sum over the environments asked for, grouped by `i.id`.
+/// A short id read as Sentry's `parse_short_id` (`models/group.py`) reads
+/// one: an optional `issue:`, the slug, a space, `_` or `-`, and the number,
+/// split at the last separator. The number is decimal here, where Sentry's
+/// is base32, because `Issue::short_id` writes it in decimal.
+fn parse_short_id(search: &str) -> Option<(String, i32)> {
+    let search = search.trim();
+    let search = search.strip_prefix("issue:").unwrap_or(search);
+    let (slug, n) = search.rsplit_once(|c: char| c.is_whitespace() || c == '_' || c == '-')?;
+    if slug.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some((slug.to_lowercase(), n.parse().ok()?))
+}
+
 const ENV_SCOPED_COLUMNS: &str = "i.id, i.project_id, i.digest_order, i.numeric_id, \
     MIN(e.first_seen) AS first_seen, MAX(e.last_seen) AS last_seen, \
     CAST(SUM(e.event_count) AS INTEGER) AS digested_event_count, i.stored_event_count, \

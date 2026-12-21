@@ -134,6 +134,23 @@ export const issueQueries = {
       queryKey: [...issueQueries.everyProject(), query],
       queryFn: ({ signal }) => orThrow(api().issues.listAll({ query, signal })),
     }),
+  /**
+   * The issue a short id (`asShortId`) names, in any project the reader can
+   * read, whatever its status; `null` when none does. Sentry's direct hit.
+   */
+  byShortId: (shortId: string) =>
+    queryOptions({
+      queryKey: [...issueQueries.everyProject(), 'short-id', shortId],
+      queryFn: async ({ signal }) => {
+        const page = await orThrow(
+          api().issues.listAll({
+            query: { q: shortId, filter: 'all', per_page: 100 },
+            signal,
+          }),
+        );
+        return page.items.find((issue) => issue.short_id === shortId) ?? null;
+      },
+    }),
   /** The feedback of every project the reader can read, as one mailbox. */
   feedbackAll: (query: FeedbackListAllQuery = {}) =>
     queryOptions({

@@ -25,16 +25,18 @@ import {
   UnresolveIcon,
   useDataTable,
 } from '@rustrak/ui';
-import { useMutation } from '@tanstack/react-query';
+import { noop, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Row } from '@tanstack/react-table';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { issueMutations } from '@/features/issue/api/mutations';
+import { issueQueries } from '@/features/issue/api/queries';
 import { PRIORITIES } from '@/features/issue/model/actions';
 import { archiveActions } from '@/features/issue/model/archive';
 import {
   ISSUE_CATEGORIES,
   type IssueView,
 } from '@/features/issue/model/issue-table';
+import { asShortId } from '@/features/issue/model/short-id';
 import {
   type ArchiveChange,
   toggleArchive,
@@ -121,6 +123,7 @@ export function IssuesTable({
   const toastFailure = useToastFailure();
   const format = useStableFormatter();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState<IssueResponse[] | null>(null);
   const permissions = usePermissionsLater();
   // Across projects, a row's own project decides its menu, and the batch
@@ -250,14 +253,29 @@ export function IssuesTable({
           fields={fields}
           filters={query.filters}
           search={query.search}
-          onChange={(next) =>
+          onChange={(next) => {
             onQueryChange((previous) => ({
               ...previous,
               filters: next.filters,
               search: next.search,
               pagination: { ...previous.pagination, pageIndex: 0 },
-            }))
-          }
+            }));
+            // A short id sent as the search opens its issue, in any project,
+            // as Sentry's direct hit does. Only when sent, never on load, so
+            // going back to the list does not bounce to the issue again.
+            const shortId =
+              next.search !== query.search && asShortId(next.search);
+            if (!shortId) return;
+            void queryClient
+              .query(issueQueries.byShortId(shortId))
+              .then((issue) => {
+                if (issue)
+                  router.push(
+                    `/projects/${issue.project_id}/issues/${issue.id}`,
+                  );
+              })
+              .catch(noop);
+          }}
         />
         <DataTableColumnsButton table={table} />
       </div>

@@ -32,6 +32,7 @@ export type CommandProject = Pick<
  */
 export const projectRow = (id: number) => `project:${id}`;
 export const commandRow = (href: string) => `command:${href}`;
+export const issueRow = (id: string) => `issue:${id}`;
 
 /** The project a row value names, or `null` for any other row. */
 export function rowProject<P extends CommandProject>(
