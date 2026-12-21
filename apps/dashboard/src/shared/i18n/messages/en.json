@@ -1045,10 +1045,36 @@
     },
     "privacy": {
       "title": "Privacy",
-      "label": "Prevent storing IP addresses",
-      "description": "Events, transactions, logs, spans and metrics are stored without the address they came from or the IP address fields the SDK sends. Applies to what arrives from now on.",
-      "enabled": "IP addresses are no longer stored",
-      "disabled": "Turned off for this project",
+      "scrub_data": {
+        "label": "Data scrubber",
+        "description": "Personal data such as passwords, tokens and card numbers is filtered out of events, logs, spans and replays before it is stored. Applies to what arrives from now on.",
+        "enabled": "Personal data is filtered from now on",
+        "disabled": "The data scrubber is off for this project"
+      },
+      "scrub_defaults": {
+        "label": "Use default scrubbers",
+        "description": "Filter what the built-in rules recognise: passwords, secrets, tokens, card numbers, IBANs, private keys and passwords in URLs.",
+        "enabled": "The default scrubbers are on",
+        "disabled": "Only your sensitive fields are filtered"
+      },
+      "sensitive_fields": {
+        "label": "Sensitive fields",
+        "description": "Keys whose values are always filtered, separated by commas. A key matches in any case and as part of a longer key.",
+        "placeholder": "pin, card_holder",
+        "saved": "Sensitive fields saved"
+      },
+      "safe_fields": {
+        "label": "Safe fields",
+        "description": "Keys never filtered, separated by commas. A path such as extra.order.** keeps everything under it.",
+        "placeholder": "order_id, extra.order.**",
+        "saved": "Safe fields saved"
+      },
+      "scrub_ip_addresses": {
+        "label": "Prevent storing IP addresses",
+        "description": "Events, transactions, logs, spans and metrics are stored without the address they came from or the IP address fields the SDK sends. Applies to what arrives from now on.",
+        "enabled": "IP addresses are no longer stored",
+        "disabled": "Turned off for this project"
+      },
       "saveFailed": "Could not save the privacy setting"
     }
   },

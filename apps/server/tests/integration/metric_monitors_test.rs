@@ -106,6 +106,7 @@ async fn store_at(pool: &DbPool, project_id: i32, items: Value, received: DateTi
         ingested_at: received,
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let body = serde_json::to_vec(&json!({ "items": items })).unwrap();
     TraceMetricsProcessor

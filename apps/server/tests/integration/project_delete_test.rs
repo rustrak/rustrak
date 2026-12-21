@@ -21,6 +21,7 @@ async fn fill(pool: &DbPool, project_id: i32) {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let now = Utc::now().timestamp() as f64;
     let span = |span_id: &str| {

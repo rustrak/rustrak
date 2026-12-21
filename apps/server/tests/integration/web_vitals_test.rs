@@ -24,6 +24,7 @@ fn ctx(pool: &DbPool, project_id: i32) -> ProcessorCtx {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     }
 }
 

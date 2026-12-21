@@ -1045,10 +1045,36 @@
     },
     "privacy": {
       "title": "隐私",
-      "label": "不存储 IP 地址",
-      "description": "事件、事务、日志、span 和指标在存储时不包含其来源地址，也不包含 SDK 发送的 IP 地址字段。仅适用于今后到达的数据。",
-      "enabled": "已不再存储 IP 地址",
-      "disabled": "已为此项目关闭",
+      "scrub_data": {
+        "label": "数据清理",
+        "description": "在存储之前，从事件、日志、Span 和回放中过滤密码、令牌和卡号等个人数据。对之后收到的数据生效。",
+        "enabled": "从现在起将过滤个人数据",
+        "disabled": "此项目已关闭数据清理"
+      },
+      "scrub_defaults": {
+        "label": "使用默认清理规则",
+        "description": "过滤内置规则能识别的内容：密码、密钥、令牌、卡号、IBAN、私钥以及 URL 中的密码。",
+        "enabled": "默认清理规则已开启",
+        "disabled": "只过滤你的敏感字段"
+      },
+      "sensitive_fields": {
+        "label": "敏感字段",
+        "description": "其值始终被过滤的键，用逗号分隔。匹配时不区分大小写，也会匹配更长键的一部分。",
+        "placeholder": "pin, card_holder",
+        "saved": "敏感字段已保存"
+      },
+      "safe_fields": {
+        "label": "安全字段",
+        "description": "从不过滤的键，用逗号分隔。像 extra.order.** 这样的路径会保留其下的全部内容。",
+        "placeholder": "order_id, extra.order.**",
+        "saved": "安全字段已保存"
+      },
+      "scrub_ip_addresses": {
+        "label": "不存储 IP 地址",
+        "description": "事件、事务、日志、span 和指标在存储时不包含其来源地址，也不包含 SDK 发送的 IP 地址字段。仅适用于今后到达的数据。",
+        "enabled": "已不再存储 IP 地址",
+        "disabled": "已为此项目关闭"
+      },
       "saveFailed": "无法保存隐私设置"
     }
   },

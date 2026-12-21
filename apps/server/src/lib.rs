@@ -46,6 +46,7 @@ pub mod models;
 #[cfg(feature = "openapi")]
 pub mod openapi;
 pub mod pagination;
+pub mod pii;
 pub mod plugins;
 pub mod protocol;
 pub mod routes;

@@ -1045,10 +1045,36 @@
     },
     "privacy": {
       "title": "Confidentialité",
-      "label": "Ne pas enregistrer les adresses IP",
-      "description": "Les événements, transactions, logs, spans et métriques sont enregistrés sans l'adresse d'où ils viennent ni les champs d'adresse IP envoyés par le SDK. S'applique à ce qui arrive à partir de maintenant.",
-      "enabled": "Les adresses IP ne sont plus enregistrées",
-      "disabled": "Désactivé pour ce projet",
+      "scrub_data": {
+        "label": "Nettoyage des données",
+        "description": "Les données personnelles comme les mots de passe, les jetons et les numéros de carte sont filtrées des événements, logs, spans et replays avant d'être enregistrées. S'applique à ce qui arrive désormais.",
+        "enabled": "Les données personnelles sont filtrées désormais",
+        "disabled": "Le nettoyage des données est désactivé pour ce projet"
+      },
+      "scrub_defaults": {
+        "label": "Utiliser les règles par défaut",
+        "description": "Filtre ce que reconnaissent les règles intégrées : mots de passe, secrets, jetons, numéros de carte, IBAN, clés privées et mots de passe dans les URL.",
+        "enabled": "Les règles par défaut sont activées",
+        "disabled": "Seuls vos champs sensibles sont filtrés"
+      },
+      "sensitive_fields": {
+        "label": "Champs sensibles",
+        "description": "Clés dont les valeurs sont toujours filtrées, séparées par des virgules. Une clé correspond sans tenir compte de la casse et comme partie d'une clé plus longue.",
+        "placeholder": "pin, card_holder",
+        "saved": "Champs sensibles enregistrés"
+      },
+      "safe_fields": {
+        "label": "Champs sûrs",
+        "description": "Clés jamais filtrées, séparées par des virgules. Un chemin comme extra.order.** conserve tout ce qu'il contient.",
+        "placeholder": "order_id, extra.order.**",
+        "saved": "Champs sûrs enregistrés"
+      },
+      "scrub_ip_addresses": {
+        "label": "Ne pas enregistrer les adresses IP",
+        "description": "Les événements, transactions, logs, spans et métriques sont enregistrés sans l'adresse d'où ils viennent ni les champs d'adresse IP envoyés par le SDK. S'applique à ce qui arrive à partir de maintenant.",
+        "enabled": "Les adresses IP ne sont plus enregistrées",
+        "disabled": "Désactivé pour ce projet"
+      },
       "saveFailed": "Impossible d'enregistrer le réglage de confidentialité"
     }
   },

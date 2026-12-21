@@ -1045,10 +1045,36 @@
     },
     "privacy": {
       "title": "Privacidad",
-      "label": "No guardar direcciones IP",
-      "description": "Los eventos, transacciones, logs, spans y métricas se guardan sin la dirección desde la que llegan ni los campos de dirección IP que envía el SDK. Se aplica a lo que llegue a partir de ahora.",
-      "enabled": "Las direcciones IP ya no se guardan",
-      "disabled": "Desactivado para este proyecto",
+      "scrub_data": {
+        "label": "Limpieza de datos",
+        "description": "Los datos personales como contraseñas, tokens y números de tarjeta se filtran de eventos, logs, spans y replays antes de guardarse. Se aplica a lo que llegue a partir de ahora.",
+        "enabled": "Los datos personales se filtran a partir de ahora",
+        "disabled": "La limpieza de datos está desactivada en este proyecto"
+      },
+      "scrub_defaults": {
+        "label": "Usar las reglas por defecto",
+        "description": "Filtra lo que reconocen las reglas incluidas: contraseñas, secretos, tokens, números de tarjeta, IBAN, claves privadas y contraseñas en URLs.",
+        "enabled": "Las reglas por defecto están activadas",
+        "disabled": "Solo se filtran tus campos sensibles"
+      },
+      "sensitive_fields": {
+        "label": "Campos sensibles",
+        "description": "Claves cuyos valores se filtran siempre, separadas por comas. Una clave coincide sin importar mayúsculas y como parte de una clave más larga.",
+        "placeholder": "pin, card_holder",
+        "saved": "Campos sensibles guardados"
+      },
+      "safe_fields": {
+        "label": "Campos seguros",
+        "description": "Claves que nunca se filtran, separadas por comas. Una ruta como extra.order.** conserva todo lo que contiene.",
+        "placeholder": "order_id, extra.order.**",
+        "saved": "Campos seguros guardados"
+      },
+      "scrub_ip_addresses": {
+        "label": "No guardar direcciones IP",
+        "description": "Los eventos, transacciones, logs, spans y métricas se guardan sin la dirección desde la que llegan ni los campos de dirección IP que envía el SDK. Se aplica a lo que llegue a partir de ahora.",
+        "enabled": "Las direcciones IP ya no se guardan",
+        "disabled": "Desactivado para este proyecto"
+      },
       "saveFailed": "No se pudo guardar el ajuste de privacidad"
     }
   },

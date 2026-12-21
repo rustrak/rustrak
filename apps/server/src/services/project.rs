@@ -63,7 +63,8 @@ impl ProjectService {
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
                    disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
-                   replay_rage_click_issues, replay_hydration_error_issues
+                   replay_rage_click_issues, replay_hydration_error_issues,
+                   scrub_data, scrub_defaults, sensitive_fields, safe_fields
             FROM projects
             WHERE deleted_at IS NULL
             ORDER BY created_at DESC
@@ -174,7 +175,8 @@ impl ProjectService {
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
                    disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
-                   replay_rage_click_issues, replay_hydration_error_issues
+                   replay_rage_click_issues, replay_hydration_error_issues,
+                   scrub_data, scrub_defaults, sensitive_fields, safe_fields
             FROM projects
             WHERE {filter}
             ORDER BY {order_clause}
@@ -210,7 +212,8 @@ impl ProjectService {
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
                    disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
-                   replay_rage_click_issues, replay_hydration_error_issues
+                   replay_rage_click_issues, replay_hydration_error_issues,
+                   scrub_data, scrub_defaults, sensitive_fields, safe_fields
             FROM projects
             WHERE id = $1 AND deleted_at IS NULL
             "#,
@@ -248,6 +251,7 @@ impl ProjectService {
                    p.rate_limited_event_count, p.rate_limit_per_minute, p.rate_limit_per_hour,
                    p.disabled_products, p.product_order, p.resolve_age, p.forward_dsn, p.forward_enabled, p.scrub_ip_addresses,
                    p.replay_rage_click_issues, p.replay_hydration_error_issues,
+                   p.scrub_data, p.scrub_defaults, p.sensitive_fields, p.safe_fields,
                    i.quota_minute_window AS installation_minute_window,
                    i.quota_minute_count AS installation_minute_count,
                    i.quota_hour_window AS installation_hour_window,
@@ -539,6 +543,10 @@ impl ProjectService {
             && input.scrub_ip_addresses.is_none()
             && input.replay_rage_click_issues.is_none()
             && input.replay_hydration_error_issues.is_none()
+            && input.scrub_data.is_none()
+            && input.scrub_defaults.is_none()
+            && input.sensitive_fields.is_none()
+            && input.safe_fields.is_none()
         {
             // If no fields to update, return project unchanged
             return Self::get_by_id(pool, id).await;
@@ -563,6 +571,10 @@ impl ProjectService {
                 replay_rage_click_issues = COALESCE($19, replay_rage_click_issues),
                 replay_hydration_error_issues =
                     COALESCE($20, replay_hydration_error_issues),
+                scrub_data = COALESCE($21, scrub_data),
+                scrub_defaults = COALESCE($22, scrub_defaults),
+                sensitive_fields = CASE WHEN $23 THEN $24 ELSE sensitive_fields END,
+                safe_fields = CASE WHEN $25 THEN $26 ELSE safe_fields END,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = $4
             RETURNING id, name, slug, sentry_key, stored_event_count,
@@ -571,7 +583,8 @@ impl ProjectService {
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
                    disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
-                   replay_rage_click_issues, replay_hydration_error_issues
+                   replay_rage_click_issues, replay_hydration_error_issues,
+                   scrub_data, scrub_defaults, sensitive_fields, safe_fields
             "#,
         )
         .bind(name)
@@ -596,6 +609,12 @@ impl ProjectService {
         .bind(input.scrub_ip_addresses)
         .bind(input.replay_rage_click_issues)
         .bind(input.replay_hydration_error_issues)
+        .bind(input.scrub_data)
+        .bind(input.scrub_defaults)
+        .bind(input.sensitive_fields.is_some())
+        .bind(sqlx::types::Json(fields(input.sensitive_fields)))
+        .bind(input.safe_fields.is_some())
+        .bind(sqlx::types::Json(fields(input.safe_fields)))
         .fetch_one(pool)
         .await
         .map_err(|e| {
@@ -787,7 +806,8 @@ impl ProjectService {
                    quota_minute_window, quota_minute_count, quota_hour_window, quota_hour_count,
                    rate_limited_event_count, rate_limit_per_minute, rate_limit_per_hour,
                    disabled_products, product_order, resolve_age, forward_dsn, forward_enabled, scrub_ip_addresses,
-                   replay_rage_click_issues, replay_hydration_error_issues
+                   replay_rage_click_issues, replay_hydration_error_issues,
+                   scrub_data, scrub_defaults, sensitive_fields, safe_fields
         "#;
         // An id the caller chose goes in as `$5`; otherwise the database picks one.
         let insert_sql = match id {
@@ -944,4 +964,14 @@ fn check_slug_len(slug: &str) -> AppResult<()> {
 /// produces ASCII, so any byte offset is a char boundary.
 fn fit(slug: &str, max: usize) -> &str {
     slug[..slug.len().min(max)].trim_end_matches('-')
+}
+
+/// Field names as a person typed them, without blanks.
+fn fields(fields: Option<Vec<String>>) -> Vec<String> {
+    fields
+        .unwrap_or_default()
+        .into_iter()
+        .map(|f| f.trim().to_string())
+        .filter(|f| !f.is_empty())
+        .collect()
 }

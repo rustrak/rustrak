@@ -259,6 +259,15 @@ pub struct Project {
     /// Whether a React hydration error in a replay does (Sentry's
     /// `sentry:replay_hydration_error_issues`).
     pub replay_hydration_error_issues: bool,
+    /// Sentry's "Data Scrubber": personal data is filtered at ingest.
+    pub scrub_data: bool,
+    /// Sentry's "Use Default Scrubbers": passwords, card numbers, tokens
+    /// and the rest the built-in rules know.
+    pub scrub_defaults: bool,
+    /// Keys whose values are always filtered (Sentry's `sensitiveFields`).
+    pub sensitive_fields: sqlx::types::Json<Vec<String>>,
+    /// Keys never filtered (Sentry's `safeFields`).
+    pub safe_fields: sqlx::types::Json<Vec<String>>,
 }
 
 /// The longest auto-resolve age, in hours: Sentry's settings slider stops at
@@ -344,6 +353,18 @@ pub struct UpdateProject {
     /// Whether a React hydration error in a replay does (Sentry's
     /// `sentry:replay_hydration_error_issues`).
     pub replay_hydration_error_issues: Option<bool>,
+    /// Filters personal data at ingest (Sentry's "Data Scrubber"). Applies
+    /// to what arrives from then on.
+    pub scrub_data: Option<bool>,
+    /// Uses the built-in rules, which filter passwords, card numbers,
+    /// tokens and the like (Sentry's "Use Default Scrubbers").
+    pub scrub_defaults: Option<bool>,
+    /// Keys whose values are always filtered, matched in any case and as
+    /// part of a key. Blank entries are dropped.
+    pub sensitive_fields: Option<Vec<String>>,
+    /// Keys, or selectors such as `extra.order.**`, never filtered. Blank
+    /// entries are dropped.
+    pub safe_fields: Option<Vec<String>>,
 }
 
 /// Keeps a missing key (`None`) apart from an explicit `null` (`Some(None)`),
@@ -418,9 +439,35 @@ pub struct ProjectResponse {
     /// Whether a React hydration error in a replay does (Sentry's
     /// `sentry:replay_hydration_error_issues`).
     pub replay_hydration_error_issues: bool,
+    /// Whether personal data is filtered at ingest (Sentry's "Data
+    /// Scrubber").
+    pub scrub_data: bool,
+    /// Whether the built-in rules run (Sentry's "Use Default Scrubbers").
+    pub scrub_defaults: bool,
+    /// Keys whose values are always filtered.
+    pub sensitive_fields: Vec<String>,
+    /// Keys, or selectors, never filtered.
+    pub safe_fields: Vec<String>,
 }
 
 impl Project {
+    /// What this project scrubs, the instance's settings added: on when
+    /// either turns it on, with both lists of fields (Sentry merges an
+    /// organization's settings into a project's the same way).
+    pub fn data_scrubbing(
+        &self,
+        instance: &crate::pii::DataScrubbing,
+    ) -> crate::pii::DataScrubbing {
+        let both = |a: &[String], b: &[String]| a.iter().chain(b).cloned().collect();
+        crate::pii::DataScrubbing {
+            scrub_data: self.scrub_data || instance.scrub_data,
+            scrub_defaults: self.scrub_defaults || instance.scrub_defaults,
+            scrub_ip_addresses: self.scrub_ip_addresses || instance.scrub_ip_addresses,
+            sensitive_fields: both(&instance.sensitive_fields, &self.sensitive_fields),
+            safe_fields: both(&instance.safe_fields, &self.safe_fields),
+        }
+    }
+
     /// Builds the DSN for this project
     pub fn dsn(&self, base_url: &str) -> String {
         let key = self.sentry_key.simple().to_string();
@@ -459,6 +506,10 @@ impl Project {
             scrub_ip_addresses: self.scrub_ip_addresses,
             replay_rage_click_issues: self.replay_rage_click_issues,
             replay_hydration_error_issues: self.replay_hydration_error_issues,
+            scrub_data: self.scrub_data,
+            scrub_defaults: self.scrub_defaults,
+            sensitive_fields: self.sensitive_fields.0.clone(),
+            safe_fields: self.safe_fields.0.clone(),
             stats: None,
         }
     }
@@ -507,6 +558,10 @@ mod tests {
             scrub_ip_addresses: false,
             replay_rage_click_issues: true,
             replay_hydration_error_issues: true,
+            scrub_data: true,
+            scrub_defaults: true,
+            sensitive_fields: Default::default(),
+            safe_fields: Default::default(),
         }
     }
 

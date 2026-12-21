@@ -25,6 +25,7 @@ mod native_function_name_test;
 mod native_test;
 mod notification_test;
 mod payload_test;
+mod pii_test;
 mod plugin_manifest_test;
 mod plugin_package_test;
 mod plugin_settings_test;

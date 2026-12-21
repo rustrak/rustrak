@@ -56,6 +56,7 @@ async fn a_transaction_sent_without_ops_reads_back_as_default_everywhere() {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     TransactionProcessor
         .process(
@@ -157,6 +158,7 @@ async fn spans_kept_in_the_transaction_payload_get_the_default_op_too() {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let mut payload = nextjs_transaction();
     payload["spans"].as_array_mut().unwrap().push(Value::Null);

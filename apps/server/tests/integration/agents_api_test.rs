@@ -19,6 +19,7 @@ async fn store_agent_run_with_llm_call(pool: &rustrak::db::DbPool, project_id: i
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let agent = serde_json::to_vec(&json!({
         "span_id": "1111111111111111", "trace_id": "agent-trace",
@@ -240,6 +241,7 @@ async fn store_failing_staging_trace(pool: &rustrak::db::DbPool, project_id: i32
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
 
     let agent = serde_json::to_vec(&json!({
@@ -592,6 +594,7 @@ async fn test_agent_runs_carry_failed_runs_per_bucket() {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let failed = serde_json::to_vec(&json!({
         "span_id": "7777777777777777", "trace_id": "failed-trace",
@@ -628,6 +631,7 @@ async fn store_conversation(pool: &rustrak::db::DbPool, project_id: i32) {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let spans = [
         json!({"span_id": "c100000000000000", "trace_id": "turn-1", "start_timestamp": 10.0, "timestamp": 14.0,
@@ -764,6 +768,7 @@ async fn test_agent_conversations_agree_with_their_filters_and_count() {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let spans = [
         // One conversation, a turn in each environment, by different agents.

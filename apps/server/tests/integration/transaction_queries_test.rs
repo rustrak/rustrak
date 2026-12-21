@@ -83,6 +83,7 @@ async fn send_in(
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     TransactionProcessor
         .process(
@@ -232,6 +233,7 @@ async fn send_with_data(pool: &DbPool, project_id: i32, data: serde_json::Value,
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     TransactionProcessor
         .process(
@@ -518,6 +520,7 @@ async fn a_streamed_query_names_the_transaction_it_ran_in() {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let now = Utc::now().timestamp_millis() as f64 / 1000.0;
     let trace = "0123456789abcdef0123456789abcdef";
@@ -609,6 +612,7 @@ async fn a_streamed_v2_query_shape_comes_from_db_query_text() {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let now = Utc::now().timestamp_millis() as f64 / 1000.0;
     let trace = "0123456789abcdef0123456789abcdef";

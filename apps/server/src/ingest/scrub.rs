@@ -1,11 +1,15 @@
-//! Sentry's "Prevent Storing of IP Addresses": the fields Relay removes with
-//! `scrubIpAddresses` (`relay-pii` `KNOWN_IP_FIELDS`), taken out of an item
-//! before anything stores it.
+//! Personal data taken out of an item before anything stores it: the data
+//! scrubber ([`crate::pii`]), and with "Prevent Storing of IP Addresses"
+//! the fields Relay removes with `scrubIpAddresses` (`relay-pii`
+//! `KNOWN_IP_FIELDS`).
+
+use std::sync::Arc;
 
 use bytes::Bytes;
 use serde_json::Value;
 
 use super::EnvelopeItemKind;
+use crate::pii::{DataScrubbing, Item, Scrubber};
 
 /// Where an event holds an address: the object, and its key.
 const EVENT_FIELDS: [(&str, &str); 3] = [
@@ -19,37 +23,72 @@ const EVENT_FIELDS: [(&str, &str); 3] = [
 /// in span data; until that runs here (#662), they are removed by name.
 const ATTRIBUTES: [&str; 2] = ["client.address", "user.ip_address"];
 
-/// `item` without the client's IP address.
-pub fn item(item: EnvelopeItemKind) -> EnvelopeItemKind {
-    use EnvelopeItemKind::*;
-    match item {
-        Event(p) => Event(edit(p, event)),
-        Transaction(p) => Transaction(edit(p, event)),
-        Feedback(p) => Feedback(edit(p, event)),
-        Log(p) => Log(edit(p, container)),
-        TraceMetric(p) => TraceMetric(edit(p, container)),
-        SpanV2Batch(p) => SpanV2Batch(edit(p, container)),
-        Span(p) => Span(edit(p, span)),
-        other => other,
-    }
+/// What is taken out of an item before it is stored: the data scrubber's
+/// work and, with `scrub_ip_addresses`, the client's address.
+#[derive(Clone, Default)]
+pub struct Scrub {
+    scrub_ip: bool,
+    scrubber: Option<Arc<Scrubber>>,
 }
 
-/// A `replay_event`, or the one in a `replay_video`, without it. The
-/// recording is left alone, as Relay leaves it.
-pub fn replay_event(payload: Bytes) -> Bytes {
-    edit(payload, event)
-}
-
-/// `payload` after `remove`, or as it was when it is not JSON (it is
-/// rejected later) or `remove` found nothing.
-fn edit(payload: Bytes, remove: fn(&mut Value) -> bool) -> Bytes {
-    let Ok(mut json) = serde_json::from_slice::<Value>(&payload) else {
-        return payload;
-    };
-    if !remove(&mut json) {
-        return payload;
+impl Scrub {
+    pub fn new(settings: &DataScrubbing) -> Self {
+        Self {
+            scrub_ip: settings.scrub_ip_addresses,
+            scrubber: Scrubber::cached(settings),
+        }
     }
-    serde_json::to_vec(&json).map_or(payload, Bytes::from)
+
+    /// Scrubs `json`, an item of kind `item`, where it is parsed anyway:
+    /// errors in the digest, transactions and spans where they are stored.
+    /// Says whether anything changed.
+    pub fn value(&self, item: Item, json: &mut Value) -> bool {
+        let removed = self.scrub_ip
+            && match item {
+                Item::Event | Item::Replay => event(json),
+                Item::Span => span(json),
+                Item::Logs | Item::Spans | Item::TraceMetrics => container(json),
+            };
+        let scrubbed = self
+            .scrubber
+            .as_deref()
+            .is_some_and(|s| s.scrub(item, json));
+        removed || scrubbed
+    }
+
+    /// `item` scrubbed, for the kinds whose processors read typed structs
+    /// rather than JSON: logs, metrics and v2 spans. The others are
+    /// scrubbed with [`Self::value`] where they are parsed.
+    pub fn item(&self, item: EnvelopeItemKind) -> EnvelopeItemKind {
+        use EnvelopeItemKind::*;
+        match item {
+            Log(p) => Log(self.edit(p, Item::Logs)),
+            TraceMetric(p) => TraceMetric(self.edit(p, Item::TraceMetrics)),
+            SpanV2Batch(p) => SpanV2Batch(self.edit(p, Item::Spans)),
+            other => other,
+        }
+    }
+
+    /// A `replay_event`, or the one in a `replay_video`, scrubbed. The
+    /// recording is left alone, as Relay leaves it.
+    pub fn replay_event(&self, payload: Bytes) -> Bytes {
+        self.edit(payload, Item::Replay)
+    }
+
+    /// `payload` scrubbed as `item`, or as it was when there is nothing to
+    /// do, it is not JSON (it is rejected later) or nothing changed.
+    fn edit(&self, payload: Bytes, item: Item) -> Bytes {
+        if !self.scrub_ip && self.scrubber.is_none() {
+            return payload;
+        }
+        let Ok(mut json) = serde_json::from_slice::<Value>(&payload) else {
+            return payload;
+        };
+        if !self.value(item, &mut json) {
+            return payload;
+        }
+        serde_json::to_vec(&json).map_or(payload, Bytes::from)
+    }
 }
 
 fn event(event: &mut Value) -> bool {

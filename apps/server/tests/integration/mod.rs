@@ -13,6 +13,7 @@ mod bootstrap_test;
 mod concurrency_test;
 mod crons_ingest_test;
 mod dashboard_test;
+mod data_scrubbing_test;
 mod dead_letter_test;
 mod debug_files_api_test;
 mod declarative_bootstrap_test;

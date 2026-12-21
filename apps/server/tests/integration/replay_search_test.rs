@@ -263,11 +263,11 @@ async fn a_tag_or_selector_too_long_to_index_is_cut() {
         json!({
             "urls": [format!("https://shop.example.com/{long}")],
             "trace_ids": [long],
-            "tags": {"token": long},
+            "tags": {"plan": long},
         })
     );
     assert_eq!(list!(app, s, token, names, "rage_clicks_min=1"), ["one"]);
-    let value: String = sqlx::query_scalar("SELECT value FROM replay_tags WHERE key = 'token'")
+    let value: String = sqlx::query_scalar("SELECT value FROM replay_tags WHERE key = 'plan'")
         .fetch_one(&s.db.pool)
         .await
         .unwrap();

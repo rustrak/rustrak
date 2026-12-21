@@ -295,9 +295,13 @@ const SPAN_BATCH_CHUNK: usize = 64;
 impl SpanProcessor {
     /// Parses and validates one standalone span payload (Relay's legacy
     /// "span" schema — one flat span object per envelope item).
-    fn parse_item(work: &[u8]) -> AppResult<(SpanRow, Option<PageVitals>)> {
+    fn parse_item(
+        work: &[u8],
+        scrub: &crate::ingest::scrub::Scrub,
+    ) -> AppResult<(SpanRow, Option<PageVitals>)> {
         let mut data: serde_json::Value = serde_json::from_slice(work)
             .map_err(|e| AppError::Validation(format!("Invalid span JSON: {e}")))?;
+        scrub.value(crate::pii::Item::Span, &mut data);
 
         // span_id and trace_id are required for a standalone span to be
         // accepted.
@@ -414,7 +418,7 @@ impl SpanProcessor {
     pub async fn process_batch(&self, items: Vec<Bytes>, ctx: &ProcessorCtx) -> AppResult<()> {
         let mut chunk = Vec::with_capacity(SPAN_BATCH_CHUNK);
         for work in items {
-            match Self::parse_item(&work) {
+            match Self::parse_item(&work, &ctx.scrub) {
                 Ok(item) => {
                     chunk.push(item);
                     if chunk.len() == SPAN_BATCH_CHUNK {
@@ -437,7 +441,7 @@ impl SpanProcessor {
     /// column extraction so both producers write a consistent row shape.
     /// Single items share the batched write path.
     pub async fn process(&self, work: Bytes, ctx: &ProcessorCtx) -> AppResult<()> {
-        let item = Self::parse_item(&work)?;
+        let item = Self::parse_item(&work, &ctx.scrub)?;
         self.insert_all(ctx, vec![item]).await
     }
 }
@@ -448,10 +452,11 @@ mod tests {
 
     #[test]
     fn parse_item_validates_shape() {
-        assert!(SpanProcessor::parse_item(br#"{}"#).is_err());
+        assert!(SpanProcessor::parse_item(br#"{}"#, &Default::default()).is_err());
         assert!(
             SpanProcessor::parse_item(
-                br#"{"span_id":"s","trace_id":"t","start_timestamp":1.0,"timestamp":2.0}"#
+                br#"{"span_id":"s","trace_id":"t","start_timestamp":1.0,"timestamp":2.0}"#,
+                &Default::default()
             )
             .is_ok()
         );
@@ -463,7 +468,10 @@ mod tests {
             let item = format!(
                 r#"{{"span_id":"s","trace_id":"t","start_timestamp":1.0,"timestamp":2.0,"tags":{tags}}}"#
             );
-            SpanProcessor::parse_item(item.as_bytes()).unwrap().0.tags
+            SpanProcessor::parse_item(item.as_bytes(), &Default::default())
+                .unwrap()
+                .0
+                .tags
         };
         assert_eq!(span(r#"[["k","v"]]"#), None);
         assert_eq!(span(r#"{"k":"v"}"#), Some(serde_json::json!({"k": "v"})));

@@ -422,13 +422,26 @@ curl http://localhost:8080/metrics
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `RUSTRAK_SCRUB_IP_ADDRESSES` | `off` | `on` stores no client IP address, in any project |
+| `RUSTRAK_SCRUB_DATA` | `off` | `on` runs the data scrubber in every project, whatever its own setting |
+| `RUSTRAK_SCRUB_DEFAULTS` | `off` | `on` runs the default scrubbers in every project |
+| `RUSTRAK_SENSITIVE_FIELDS` | none | Comma separated keys every project filters, besides its own |
+| `RUSTRAK_SAFE_FIELDS` | none | Comma separated keys no project filters, besides its own |
 
-By default each event, transaction and span keeps the address it was sent from, as Sentry does. With this on, nothing that arrives afterwards keeps it: the address is not stored, and neither are the IP fields an SDK sends (`user.ip_address`, `request.env.REMOTE_ADDR`, `sdk.client_ip`, and the `client.address` and `user.ip_address` attributes of logs, spans and metrics). An address anywhere else in the payload, such as a request header or a message, is still stored. The access log writes `-` in place of the client. Rate limits still use the address in memory.
+By default each event, transaction and span keeps the address it was sent from, as Sentry does. With this on, nothing that arrives afterwards keeps it: the address is not stored, and neither are the IP fields an SDK sends (`user.ip_address`, `request.env.REMOTE_ADDR`, `sdk.client_ip`, and the `client.address` and `user.ip_address` attributes of logs, spans and metrics). An address in a field that can hold personal data, such as a breadcrumb, `extra` or a log attribute, is replaced with `[ip]`. The access log writes `-` in place of the client. Rate limits still use the address in memory.
 
 Each project can also turn this on for itself, under [**Settings → Data → Prevent storing IP addresses**](/usage/projects#ip-addresses). This variable applies it to every project, whatever their own setting says.
 
 ```bash
 RUSTRAK_SCRUB_IP_ADDRESSES=on
+```
+
+The data scrubber is on in every new project, with its default scrubbers. The other variables make a setting apply to all projects at once: a project can add to them but not turn them off. See [Data scrubbing](/usage/projects#data-scrubbing) for what each one filters.
+
+```bash
+RUSTRAK_SCRUB_DATA=on
+RUSTRAK_SCRUB_DEFAULTS=on
+RUSTRAK_SENSITIVE_FIELDS=pin,card_holder
+RUSTRAK_SAFE_FIELDS=order_id
 ```
 
 ## Alerts

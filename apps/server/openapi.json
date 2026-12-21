@@ -4583,7 +4583,11 @@
                           "forward_enabled",
                           "scrub_ip_addresses",
                           "replay_rage_click_issues",
-                          "replay_hydration_error_issues"
+                          "replay_hydration_error_issues",
+                          "scrub_data",
+                          "scrub_defaults",
+                          "sensitive_fields",
+                          "safe_fields"
                         ],
                         "properties": {
                           "created_at": {
@@ -4674,9 +4678,31 @@
                             "format": "int64",
                             "description": "Hours without events after which an unresolved issue is resolved, or\n`null` when auto resolve is off."
                           },
+                          "safe_fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Keys, or selectors, never filtered."
+                          },
+                          "scrub_data": {
+                            "type": "boolean",
+                            "description": "Whether personal data is filtered at ingest (Sentry's \"Data\nScrubber\")."
+                          },
+                          "scrub_defaults": {
+                            "type": "boolean",
+                            "description": "Whether the built-in rules run (Sentry's \"Use Default Scrubbers\")."
+                          },
                           "scrub_ip_addresses": {
                             "type": "boolean",
                             "description": "Whether the client's IP address is left out of what is stored."
+                          },
+                          "sensitive_fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Keys whose values are always filtered."
                           },
                           "sentry_key": {
                             "type": [
@@ -29761,7 +29787,11 @@
           "forward_enabled",
           "scrub_ip_addresses",
           "replay_rage_click_issues",
-          "replay_hydration_error_issues"
+          "replay_hydration_error_issues",
+          "scrub_data",
+          "scrub_defaults",
+          "sensitive_fields",
+          "safe_fields"
         ],
         "properties": {
           "created_at": {
@@ -29852,9 +29882,31 @@
             "format": "int64",
             "description": "Hours without events after which an unresolved issue is resolved, or\n`null` when auto resolve is off."
           },
+          "safe_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Keys, or selectors, never filtered."
+          },
+          "scrub_data": {
+            "type": "boolean",
+            "description": "Whether personal data is filtered at ingest (Sentry's \"Data\nScrubber\")."
+          },
+          "scrub_defaults": {
+            "type": "boolean",
+            "description": "Whether the built-in rules run (Sentry's \"Use Default Scrubbers\")."
+          },
           "scrub_ip_addresses": {
             "type": "boolean",
             "description": "Whether the client's IP address is left out of what is stored."
+          },
+          "sensitive_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Keys whose values are always filtered."
           },
           "sentry_key": {
             "type": [
@@ -33920,12 +33972,46 @@
             "format": "int64",
             "description": "Resolve an unresolved issue once it has gone this many hours without\nan event, from 1 to 720 (Sentry's `resolveAge`). Any later event\nreopens it as regressed. Absent leaves it as it is; `null` turns it\noff."
           },
+          "safe_fields": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Keys, or selectors such as `extra.order.**`, never filtered. Blank\nentries are dropped."
+          },
+          "scrub_data": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Filters personal data at ingest (Sentry's \"Data Scrubber\"). Applies\nto what arrives from then on."
+          },
+          "scrub_defaults": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Uses the built-in rules, which filter passwords, card numbers,\ntokens and the like (Sentry's \"Use Default Scrubbers\")."
+          },
           "scrub_ip_addresses": {
             "type": [
               "boolean",
               "null"
             ],
             "description": "Stops storing the client's IP address: the address an event came\nfrom and the IP fields of its payload (Sentry's \"Prevent Storing of\nIP Addresses\"). Applies to what arrives from then on."
+          },
+          "sensitive_fields": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Keys whose values are always filtered, matched in any case and as\npart of a key. Blank entries are dropped."
           },
           "slug": {
             "type": [
