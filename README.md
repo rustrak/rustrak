@@ -152,7 +152,7 @@ are a **rage click**, and a rage click opens an issue. The Selectors tab ranks
 your elements by both, so you see which button fails most rather than one
 session at a time.
 
-<img width="2000" height="1000" alt="Rustrak session replay" src="TODO-upload-wp-replay" />
+<img width="2000" height="1000" alt="Rustrak session replay" src="https://github.com/user-attachments/assets/117f31aa-b04d-4957-a45a-b7c1e0bfa66a" />
 
 The SDK masks all text and blocks media before anything leaves the browser, so
 Rustrak never receives what it hid. Recordings are compressed files on your
