@@ -279,7 +279,7 @@ async fn a_replay_is_turned_away_while_its_tables_are_compacted() {
         &project,
         segment_with(id, 0, SNAPSHOT, json!({})).into(),
         None,
-        false,
+        &Default::default(),
         Utc::now(),
         (),
         rustrak::ingest::pipeline::shed_by("replays"),
@@ -315,7 +315,7 @@ async fn a_segments_file_is_written_without_the_write_turn() {
                 &project,
                 envelope.into(),
                 None,
-                false,
+                &Default::default(),
                 Utc::now(),
                 (),
                 &[],
@@ -374,4 +374,18 @@ async fn a_segment_waits_while_others_are_in_memory() {
 
     reading.pop();
     waiting.await.unwrap().unwrap();
+}
+
+/// A replay's event goes through the data scrubber, on for a new project.
+#[actix_web::test]
+async fn a_replays_event_is_scrubbed() {
+    let s = setup().await;
+    let id = Uuid::new_v4();
+    let fields = json!({"platform": "javascript", "user": {"username": "my_password"}});
+    send(&s, segment_with(id, 0, SNAPSHOT, fields)).await;
+    let label = ReplayService::get(&s.db.pool, s.project_id, id)
+        .await
+        .unwrap()
+        .user_label;
+    assert_eq!(label.as_deref(), Some("[Filtered]"));
 }

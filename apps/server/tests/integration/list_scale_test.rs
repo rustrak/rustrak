@@ -32,6 +32,7 @@ async fn spans(pool: &DbPool, project_id: i32, count: usize, newest: DateTime<Ut
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let newest = newest.timestamp() as f64;
     let items = (0..count)

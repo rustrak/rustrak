@@ -1045,10 +1045,36 @@
     },
     "privacy": {
       "title": "개인정보",
-      "label": "IP 주소 저장 안 함",
-      "description": "이벤트, 트랜잭션, 로그, 스팬, 메트릭을 보낸 주소와 SDK가 보내는 IP 주소 필드 없이 저장합니다. 지금부터 들어오는 데이터에 적용됩니다.",
-      "enabled": "이제 IP 주소를 저장하지 않습니다",
-      "disabled": "이 프로젝트에서 사용 중지했습니다",
+      "scrub_data": {
+        "label": "데이터 스크러버",
+        "description": "비밀번호, 토큰, 카드 번호 같은 개인 데이터를 저장하기 전에 이벤트, 로그, 스팬, 리플레이에서 걸러냅니다. 지금부터 들어오는 데이터에 적용됩니다.",
+        "enabled": "지금부터 개인 데이터를 걸러냅니다",
+        "disabled": "이 프로젝트에서 데이터 스크러버가 꺼져 있습니다"
+      },
+      "scrub_defaults": {
+        "label": "기본 스크러버 사용",
+        "description": "기본 규칙이 인식하는 비밀번호, 시크릿, 토큰, 카드 번호, IBAN, 개인 키, URL 속 비밀번호를 걸러냅니다.",
+        "enabled": "기본 스크러버가 켜져 있습니다",
+        "disabled": "민감한 필드만 걸러냅니다"
+      },
+      "sensitive_fields": {
+        "label": "민감한 필드",
+        "description": "값을 항상 걸러낼 키를 쉼표로 구분해 입력합니다. 대소문자와 관계없이, 더 긴 키의 일부로도 일치합니다.",
+        "placeholder": "pin, card_holder",
+        "saved": "민감한 필드를 저장했습니다"
+      },
+      "safe_fields": {
+        "label": "안전한 필드",
+        "description": "걸러내지 않을 키를 쉼표로 구분해 입력합니다. extra.order.** 같은 경로는 그 아래를 모두 유지합니다.",
+        "placeholder": "order_id, extra.order.**",
+        "saved": "안전한 필드를 저장했습니다"
+      },
+      "scrub_ip_addresses": {
+        "label": "IP 주소 저장 안 함",
+        "description": "이벤트, 트랜잭션, 로그, 스팬, 메트릭을 보낸 주소와 SDK가 보내는 IP 주소 필드 없이 저장합니다. 지금부터 들어오는 데이터에 적용됩니다.",
+        "enabled": "이제 IP 주소를 저장하지 않습니다",
+        "disabled": "이 프로젝트에서 사용 중지했습니다"
+      },
       "saveFailed": "개인정보 설정을 저장하지 못했습니다"
     }
   },

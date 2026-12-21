@@ -1,0 +1,277 @@
+//! Data scrubbing: what Sentry calls the "Data Scrubber", taken out of a
+//! payload before anything stores it.
+
+mod conventions;
+mod conventions_table;
+mod graphql;
+mod pairs;
+mod redact;
+mod rules;
+mod schema;
+mod selector;
+mod walk;
+
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex};
+
+use serde_json::Value;
+
+use schema::{Pii, Shape, Types};
+use selector::{Item as Step, Selector, parse_path};
+use walk::Application;
+
+/// A project's data scrubbing settings (Sentry's `datascrubbingSettings`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct DataScrubbing {
+    /// `dataScrubber`: the rules below run at all.
+    pub scrub_data: bool,
+    /// `dataScrubberDefaults`: the built-in rules run too.
+    pub scrub_defaults: bool,
+    /// `scrubIPAddresses`.
+    pub scrub_ip_addresses: bool,
+    /// `sensitiveFields`: keys whose values are always filtered.
+    pub sensitive_fields: Vec<String>,
+    /// `safeFields`: keys never filtered.
+    pub safe_fields: Vec<String>,
+}
+
+/// A new project's settings, as in Sentry: scrubbing with the defaults.
+impl Default for DataScrubbing {
+    fn default() -> Self {
+        Self {
+            scrub_data: true,
+            scrub_defaults: true,
+            scrub_ip_addresses: false,
+            sensitive_fields: Vec::new(),
+            safe_fields: Vec::new(),
+        }
+    }
+}
+
+/// The kind of payload, which says where its personal data can be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Item {
+    /// An event, a transaction or a feedback.
+    Event,
+    /// A span sent alone (`span`).
+    Span,
+    /// A `log` container: `{"items": [...]}`.
+    Logs,
+    /// A `span` container of the v2 protocol.
+    Spans,
+    /// A `trace_metric` container.
+    TraceMetrics,
+    /// A `replay_event`.
+    Replay,
+}
+
+/// What the legacy rules never touch, whatever the settings.
+const NEVER_SCRUBBED: [&str; 4] = [
+    "debug_meta.**",
+    "$logentry.formatted",
+    "$error.value",
+    "$request.headers.user-agent",
+];
+
+/// Any value but those [`NEVER_SCRUBBED`] and the safe fields. A safe field
+/// that is not a selector is taken as a key, as Relay does.
+fn generic_selector(safe_fields: &[String]) -> Selector {
+    let any_value = Selector::Path(vec![Step::Type(
+        Types::STRING
+            .with(Types::NUMBER)
+            .with(Types::ARRAY)
+            .with(Types::OBJECT),
+    )]);
+    let never = NEVER_SCRUBBED
+        .iter()
+        .map(|selector| path(selector))
+        .collect();
+    let mut all = vec![any_value, Selector::Not(Box::new(Selector::Or(never)))];
+    for field in safe_fields
+        .iter()
+        .map(|f| f.trim())
+        .filter(|f| !f.is_empty())
+    {
+        let safe =
+            parse_path(field).unwrap_or_else(|| Selector::Path(vec![Step::Key(field.to_string())]));
+        all.push(Selector::Not(Box::new(safe)));
+    }
+    Selector::And(all)
+}
+
+/// The fields too important to the product for the defaults to destroy:
+/// they only get [`rules::replace_only`].
+const REPLACE_ONLY: [&str; 40] = [
+    "$logentry.formatted",
+    "$log.body",
+    "$span.data.'gen_ai.input.messages'",
+    "attributes.'gen_ai.input.messages'",
+    "$span.data.'gen_ai.prompt'",
+    "attributes.'gen_ai.prompt'",
+    "$span.data.'gen_ai.system_instructions'",
+    "attributes.'gen_ai.system_instructions'",
+    "$span.data.'ai.preamble'",
+    "attributes.'ai.preamble'",
+    "$span.data.'gen_ai.system.message'",
+    "attributes.'gen_ai.system.message'",
+    "$span.data.'gen_ai.request.messages'",
+    "attributes.'gen_ai.request.messages'",
+    "$span.data.'gen_ai.tool.call.arguments'",
+    "attributes.'gen_ai.tool.call.arguments'",
+    "$span.data.'gen_ai.tool.input'",
+    "attributes.'gen_ai.tool.input'",
+    "$span.data.'gen_ai.tool.call.result'",
+    "attributes.'gen_ai.tool.call.result'",
+    "$span.data.'gen_ai.tool.output'",
+    "attributes.'gen_ai.tool.output'",
+    "$span.data.'gen_ai.output.messages'",
+    "attributes.'gen_ai.output.messages'",
+    "$span.data.'gen_ai.response.tool_calls'",
+    "attributes.'gen_ai.response.tool_calls'",
+    "$span.data.'gen_ai.response.text'",
+    "attributes.'gen_ai.response.text'",
+    "$span.data.'gen_ai.response.object'",
+    "attributes.'gen_ai.response.object'",
+    "$span.data.'gen_ai.tool.definitions'",
+    "attributes.'gen_ai.tool.definitions'",
+    "$span.data.'gen_ai.request.available_tools'",
+    "attributes.'gen_ai.request.available_tools'",
+    "$span.data.'gen_ai.tool.name'",
+    "attributes.'gen_ai.tool.name'",
+    "$span.data.'mcp.prompt.result'",
+    "attributes.'mcp.prompt.result'",
+    "$span.data.'mcp.tool.result.content'",
+    "attributes.'mcp.tool.result.content'",
+];
+
+fn path(selector: &str) -> Selector {
+    parse_path(selector).expect("a valid selector")
+}
+
+/// Session cookies, wherever they are, and the headers that carry cookies
+/// as span data or attributes.
+fn cookie_applications() -> [Application; 2] {
+    let mut sensitive = Vec::new();
+    for name in rules::SENSITIVE_COOKIES {
+        let quoted = |key: String| format!("'{}'", key.replace('\'', "''"));
+        sensitive.push(Selector::Path(vec![
+            Step::Wildcard,
+            Step::Key("cookies".into()),
+            Step::Key(name.into()),
+        ]));
+        for header in [
+            "http.request.header.cookie",
+            "http.response.header.set-cookie",
+        ] {
+            sensitive.push(path(&format!("*.{}", quoted(format!("{header}.{name}")))));
+        }
+    }
+    let bulk = [
+        "*.'http.request.header.cookie'.*",
+        "*.'http.request.header.cookie'",
+        "*.'http.response.header.set-cookie'.*",
+        "*.'http.response.header.set-cookie'",
+    ];
+    [
+        Application::new(Selector::any(sensitive), vec![rules::anything_filter()]),
+        Application::new(
+            Selector::Or(bulk.iter().map(|s| path(s)).collect()),
+            vec![rules::cookies_filter()],
+        ),
+    ]
+}
+
+/// [`DataScrubbing`], ready to apply.
+pub struct Scrubber {
+    apps: Vec<Application>,
+    /// `dataScrubber`, which also filters GraphQL variables.
+    graphql: bool,
+}
+
+/// Scrubbers already built, by their settings: building one parses a
+/// hundred selectors, too slow to do for every envelope.
+static BUILT: LazyLock<Mutex<HashMap<DataScrubbing, Option<Arc<Scrubber>>>>> =
+    LazyLock::new(Default::default);
+
+/// More distinct settings than any instance has projects: past it the
+/// cache starts over rather than grow.
+const MAX_BUILT: usize = 1024;
+
+impl Scrubber {
+    /// [`Scrubber::new`], built once for the same settings.
+    pub fn cached(settings: &DataScrubbing) -> Option<Arc<Scrubber>> {
+        let mut built = BUILT.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(scrubber) = built.get(settings) {
+            return scrubber.clone();
+        }
+        if built.len() >= MAX_BUILT {
+            built.clear();
+        }
+        let scrubber = Scrubber::new(settings).map(Arc::new);
+        built.insert(settings.clone(), scrubber.clone());
+        scrubber
+    }
+
+    /// `None` when the settings scrub nothing.
+    pub fn new(settings: &DataScrubbing) -> Option<Self> {
+        let mut generic = Vec::new();
+        if settings.scrub_data && settings.scrub_defaults {
+            generic.extend(rules::defaults());
+        }
+        if settings.scrub_ip_addresses {
+            generic.push(rules::ip_replace());
+        }
+        if settings.scrub_data {
+            generic.extend(rules::sensitive_fields(&settings.sensitive_fields));
+        }
+        if generic.is_empty() && !settings.scrub_data {
+            return None;
+        }
+        generic.sort_by_key(|rule| rule.id);
+        let mut apps = Vec::new();
+        if !generic.is_empty() {
+            apps.push(Application::new(
+                generic_selector(&settings.safe_fields),
+                generic,
+            ));
+        }
+        if settings.scrub_data && settings.scrub_defaults {
+            apps.push(Application::new(
+                Selector::any(REPLACE_ONLY.iter().map(|s| path(s)).collect()),
+                rules::replace_only(),
+            ));
+            apps.extend(cookie_applications());
+        }
+        Some(Self {
+            apps,
+            graphql: settings.scrub_data,
+        })
+    }
+
+    /// Scrubs `payload` in place; says whether anything changed.
+    pub fn scrub(&self, item: Item, payload: &mut Value) -> bool {
+        match item {
+            Item::Event => {
+                let graphql = self.graphql && graphql::scrub(payload);
+                walk::children(&self.apps, payload, Shape::Event, Pii::False, None) || graphql
+            }
+            Item::Replay => walk::children(&self.apps, payload, Shape::Replay, Pii::False, None),
+            Item::Span => walk::item(&self.apps, payload, Shape::Span),
+            Item::Logs => self.items(payload, Shape::Log),
+            Item::Spans => self.items(payload, Shape::SpanV2),
+            Item::TraceMetrics => self.items(payload, Shape::TraceMetric),
+        }
+    }
+
+    /// The items of a `{"items": [...]}` container.
+    fn items(&self, payload: &mut Value, shape: Shape) -> bool {
+        let Some(items) = payload.get_mut("items").and_then(Value::as_array_mut) else {
+            return false;
+        };
+        let mut changed = false;
+        for item in items {
+            changed |= walk::item(&self.apps, item, shape);
+        }
+        changed
+    }
+}

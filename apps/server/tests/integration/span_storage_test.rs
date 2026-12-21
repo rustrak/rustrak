@@ -107,6 +107,7 @@ async fn store_as(
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans,
+        scrub: Default::default(),
     };
     TransactionProcessor
         .process(
@@ -482,6 +483,7 @@ async fn a_commit_while_a_digest_waits_for_the_write_lock_does_not_fail_it() {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let body = bytes::Bytes::from(serde_json::to_vec(&transaction_payload()).unwrap());
     let digest = tokio::spawn(async move { TransactionProcessor.process(body, &ctx).await });
@@ -594,6 +596,7 @@ async fn a_v2_attribute_named_like_the_marker_is_returned_as_sent() {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let item = json!({ "version": 2, "items": [{
         "trace_id": TRACE, "span_id": "7000000000000000", "name": "GET /rates",

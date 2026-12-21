@@ -143,6 +143,9 @@ pub(crate) struct Committed {
 /// lives in the durable temp store and is read inside [`Self::process`].
 pub struct ErrorProcessor {
     ingest_dir: PathBuf,
+    /// What every project scrubs (the instance's settings), added to each
+    /// project's own when its events are digested.
+    scrubbing: crate::pii::DataScrubbing,
     rate_limit_config: RateLimitConfig,
     sourcemap_provider: Arc<dyn SourceMapProvider>,
     in_flight: Arc<InFlightDigests>,
@@ -251,6 +254,7 @@ impl ErrorProcessor {
         #[cfg(feature = "sqlite")]
         let write_slot = Arc::new(tokio::sync::Mutex::new(()));
         Self {
+            scrubbing: config.data_scrubbing(),
             committer: tokio::sync::Mutex::new(None),
             committer_closed: Default::default(),
             ingest_dir,
@@ -1000,6 +1004,17 @@ impl ErrorProcessor {
         }
         drop_stale_breadcrumbs(&mut event_data);
         move_custom_user_keys_into_data(&mut event_data);
+        // Scrubbed here, where the event is parsed anyway, rather than at
+        // ingest: the spool holds it as sent until now, as Relay's buffer
+        // holds an envelope until it is processed. Not an issue the server
+        // raised itself (`occurrence`, which ingest takes out of an SDK's
+        // event, so one that is not a valid issue of ours is an SDK's): it
+        // is made of a transaction or replay already scrubbed, and Sentry's
+        // occurrences skip Relay too.
+        if Occurrence::from_event(&event_data).is_none() {
+            crate::ingest::scrub::Scrub::new(&project.data_scrubbing(&self.scrubbing))
+                .value(crate::pii::Item::Event, &mut event_data);
+        }
         // Taken out of every event so they are never stored in its data.
         let attachments = feedback::take_attachments(&mut event_data);
         // A feedback Sentry would filter is dropped here, like an invalid event.

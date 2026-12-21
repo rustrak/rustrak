@@ -175,6 +175,8 @@ pub struct ProcessorCtx {
     /// False when the project has turned agents off: AI spans are then left
     /// out wherever spans are stored, and the rest of the trace is kept.
     pub keep_ai_spans: bool,
+    /// What to take out of a transaction or span where it is parsed.
+    pub scrub: crate::ingest::scrub::Scrub,
 }
 
 #[cfg(test)]

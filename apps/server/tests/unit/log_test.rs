@@ -72,6 +72,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
 
         let body = bytes::Bytes::from(body);
@@ -135,6 +136,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
 
         LogsProcessor.process(body.clone(), &ctx).await.unwrap();
@@ -183,6 +185,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         LogsProcessor
             .process(bytes::Bytes::from(body), &ctx)

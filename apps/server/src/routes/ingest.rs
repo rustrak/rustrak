@@ -152,7 +152,7 @@ async fn ingest(
         &auth.project,
         body,
         remote_addr,
-        config.scrub_ip_addresses || auth.project.scrub_ip_addresses,
+        &auth.project.data_scrubbing(&config.data_scrubbing()),
         ingested_at,
         large_body,
         shed,

@@ -1,0 +1,338 @@
+//! Sentry's "Data Scrubber" at ingest: on for a new project, per project
+//! (`scrub_data`, `scrub_defaults`, `sensitive_fields`, `safe_fields`) and
+//! for the whole instance (`RUSTRAK_SCRUB_DATA` and the rest).
+
+use actix_web::dev::{Service, ServiceResponse};
+use actix_web::http::StatusCode;
+use actix_web::test;
+use serde_json::{Value, json};
+
+use crate::common::{TestDb, create_ingest_project, create_test_token};
+
+struct Project {
+    id: i32,
+    key: String,
+    token: String,
+}
+
+async fn project(db: &TestDb) -> Project {
+    let (id, key) = create_ingest_project(&db.pool, "Private").await;
+    Project {
+        id,
+        key,
+        token: create_test_token(&db.pool).await,
+    }
+}
+
+async fn patch<S>(app: &S, project: &Project, body: Value) -> (StatusCode, Value)
+where
+    S: Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error>,
+{
+    let req = test::TestRequest::patch()
+        .uri(&format!("/api/projects/{}", project.id))
+        .insert_header(("Authorization", format!("Bearer {}", project.token)))
+        .set_json(body)
+        .to_request();
+    let resp = test::call_service(app, req).await;
+    (resp.status(), test::read_body_json(resp).await)
+}
+
+async fn send<S>(app: &S, project: &Project, item_type: &str, item: &Value)
+where
+    S: Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error>,
+{
+    let body = item.to_string();
+    let header = json!({ "type": item_type, "length": body.len() });
+    let event_id = uuid::Uuid::new_v4().simple().to_string();
+    let envelope = format!("{}\n{header}\n{body}", json!({ "event_id": event_id }));
+    let req = test::TestRequest::post()
+        .uri(&format!(
+            "/api/{}/envelope/?sentry_key={}&sentry_version=7",
+            project.id, project.key
+        ))
+        .set_payload(envelope)
+        .to_request();
+    let resp = test::call_service(app, req).await;
+    assert_eq!(resp.status(), 200);
+}
+
+fn error_event(extra: Value) -> Value {
+    json!({
+        "event_id": uuid::Uuid::new_v4().simple().to_string(),
+        "timestamp": chrono::Utc::now().timestamp() as f64,
+        "platform": "python",
+        "level": "error",
+        "exception": { "values": [{ "type": "ValueError", "value": "password hunter2 rejected" }] },
+        "extra": extra,
+    })
+}
+
+async fn stored_event(db: &TestDb, project: &Project) -> Value {
+    let id: uuid::Uuid = crate::common::eventually(|| async {
+        sqlx::query_scalar("SELECT id FROM events WHERE project_id = $1")
+            .bind(project.id)
+            .fetch_optional(&db.pool)
+            .await
+            .unwrap()
+    })
+    .await;
+    crate::common::stored_json(&db.pool, "events", id).await
+}
+
+#[actix_web::test]
+async fn a_new_project_scrubs_with_the_defaults() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let (status, body) = patch(&app, &project, json!({})).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["scrub_data"], true);
+    assert_eq!(body["scrub_defaults"], true);
+    assert_eq!(body["sensitive_fields"], json!([]));
+    assert_eq!(body["safe_fields"], json!([]));
+
+    send(
+        &app,
+        &project,
+        "event",
+        &error_event(json!({ "password": "hunter2", "plan": "pro" })),
+    )
+    .await;
+    let event = stored_event(&db, &project).await;
+    assert_eq!(
+        event["extra"],
+        json!({ "password": "[Filtered]", "plan": "pro" })
+    );
+    assert_eq!(
+        event["exception"]["values"][0]["value"],
+        "password hunter2 rejected"
+    );
+}
+
+#[actix_web::test]
+async fn a_project_sets_its_scrubbing() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let settings = json!({
+        "scrub_defaults": false,
+        "sensitive_fields": ["pin", " ", "plan"],
+        "safe_fields": ["plan"],
+    });
+    let (status, body) = patch(&app, &project, settings).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["scrub_defaults"], false);
+    assert_eq!(body["sensitive_fields"], json!(["pin", "plan"]));
+    assert_eq!(body["safe_fields"], json!(["plan"]));
+
+    let extra = json!({ "password": "hunter2", "pin": "1234", "plan": "pro" });
+    send(&app, &project, "event", &error_event(extra)).await;
+    let event = stored_event(&db, &project).await;
+    assert_eq!(
+        event["extra"],
+        json!({ "password": "hunter2", "pin": "[Filtered]", "plan": "pro" })
+    );
+}
+
+#[actix_web::test]
+async fn a_project_can_stop_scrubbing() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+    let (status, body) = patch(&app, &project, json!({ "scrub_data": false })).await;
+    assert_eq!(status, 200, "{body}");
+
+    send(
+        &app,
+        &project,
+        "event",
+        &error_event(json!({ "password": "hunter2" })),
+    )
+    .await;
+    assert_eq!(
+        stored_event(&db, &project).await["extra"]["password"],
+        "hunter2"
+    );
+}
+
+/// The instance's settings add to every project's, as an organization's do
+/// in Sentry: a project cannot turn off what the instance requires.
+#[actix_web::test]
+async fn the_instance_s_settings_apply_to_every_project() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let config = rustrak::config::Config {
+        scrub_data: true,
+        scrub_defaults: true,
+        sensitive_fields: vec!["pin".into()],
+        safe_fields: vec!["plan_password".into()],
+        ..crate::common::config()
+    };
+    let app = crate::common::app_with_config(&db.pool, config).await;
+    let (status, body) = patch(&app, &project, json!({ "scrub_data": false })).await;
+    assert_eq!(status, 200, "{body}");
+
+    let extra = json!({ "password": "x", "pin": "1234", "plan_password": "kept" });
+    send(&app, &project, "event", &error_event(extra)).await;
+    assert_eq!(
+        stored_event(&db, &project).await["extra"],
+        json!({ "password": "[Filtered]", "pin": "[Filtered]", "plan_password": "kept" })
+    );
+}
+
+#[actix_web::test]
+async fn a_log_s_attributes_are_scrubbed() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+    let logs = json!({ "items": [{
+        "timestamp": chrono::Utc::now().timestamp() as f64,
+        "trace_id": "5b8efff798038103d269b633813fc60c",
+        "level": "info",
+        "body": "reset sent to jane@example.com",
+        "attributes": {
+            "auth_token": { "type": "string", "value": "abc" },
+            "queue": { "type": "string", "value": "emails" },
+        },
+    }] });
+
+    send(&app, &project, "log", &logs).await;
+
+    let (body, attributes): (String, String) = crate::common::eventually(|| async {
+        sqlx::query_as("SELECT body, CAST(attributes AS TEXT) FROM logs WHERE project_id = $1")
+            .bind(project.id)
+            .fetch_optional(&db.pool)
+            .await
+            .unwrap()
+    })
+    .await;
+    assert_eq!(body, "reset sent to [email]");
+    assert_eq!(
+        serde_json::from_str::<Value>(&attributes).unwrap(),
+        json!({
+            "auth_token": { "type": "string", "value": "[Filtered]" },
+            "queue": { "type": "string", "value": "emails" },
+        })
+    );
+}
+
+async fn stored_rows(db: &TestDb, project: &Project, table: &str) -> Vec<Value> {
+    let ids: Vec<uuid::Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT id FROM {table} WHERE project_id = $1"
+    )))
+    .bind(project.id)
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    let mut rows = Vec::new();
+    for id in ids {
+        rows.push(crate::common::stored_json(&db.pool, table, id).await);
+    }
+    rows
+}
+
+#[actix_web::test]
+async fn a_transaction_and_its_spans_are_scrubbed() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+    let now = chrono::Utc::now().timestamp() as f64;
+    let transaction = json!({
+        "type": "transaction",
+        "event_id": uuid::Uuid::new_v4().simple().to_string(),
+        "transaction": "GET /checkout",
+        "start_timestamp": now - 1.0,
+        "timestamp": now,
+        "contexts": { "trace": {
+            "trace_id": "5b8efff798038103d269b633813fc60c",
+            "span_id": "b0e6f15b45c36b12",
+            "op": "http.server",
+        } },
+        "extra": { "password": "hunter2" },
+        "spans": [{
+            "op": "db",
+            "span_id": "a0e6f15b45c36b13",
+            "parent_span_id": "b0e6f15b45c36b12",
+            "trace_id": "5b8efff798038103d269b633813fc60c",
+            "start_timestamp": now - 0.5,
+            "timestamp": now,
+            "data": { "auth_token": "abc", "db.system": "postgresql" },
+        }],
+    });
+
+    send(&app, &project, "transaction", &transaction).await;
+
+    let stored = stored_rows(&db, &project, "transactions").await;
+    assert_eq!(stored.len(), 1);
+    assert_eq!(
+        stored[0]["extra"]["password"], "[Filtered]",
+        "{}",
+        stored[0]
+    );
+    let spans = stored_rows(&db, &project, "spans").await;
+    let text = Value::from(spans.clone()).to_string();
+    assert!(!text.contains("abc"), "{text}");
+    assert!(text.contains("postgresql"), "{text}");
+}
+
+#[actix_web::test]
+async fn a_span_sent_alone_is_scrubbed() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+    let now = chrono::Utc::now().timestamp() as f64;
+    let span = json!({
+        "op": "http.client",
+        "span_id": "b0e6f15b45c36b12",
+        "trace_id": "5b8efff798038103d269b633813fc60c",
+        "start_timestamp": now - 1.0,
+        "timestamp": now,
+        "data": { "auth_token": "abc", "queue": "emails" },
+    });
+
+    send(&app, &project, "span", &span).await;
+
+    let text = Value::from(stored_rows(&db, &project, "spans").await).to_string();
+    assert!(text.contains("emails"), "{text}");
+    assert!(!text.contains("abc"), "{text}");
+}
+
+#[actix_web::test]
+async fn a_feedback_is_scrubbed() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+    let feedback = json!({
+        "type": "feedback",
+        "event_id": uuid::Uuid::new_v4().simple().to_string(),
+        "timestamp": chrono::Utc::now().timestamp() as f64,
+        "platform": "javascript",
+        "contexts": { "feedback": { "message": "The checkout button does nothing" } },
+        "extra": { "password": "hunter2" },
+    });
+
+    send(&app, &project, "feedback", &feedback).await;
+
+    assert_eq!(
+        stored_event(&db, &project).await["extra"]["password"],
+        "[Filtered]"
+    );
+}
+
+/// Only an issue the server raised skips the scrubber: an SDK's event that
+/// names an `occurrence`, even a null one, is scrubbed like any other.
+#[actix_web::test]
+async fn an_event_naming_a_null_occurrence_is_scrubbed() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let mut event = error_event(json!({ "password": "hunter2" }));
+    event["occurrence"] = Value::Null;
+    send(&app, &project, "event", &event).await;
+
+    let stored = stored_event(&db, &project).await;
+    assert_eq!(stored["extra"]["password"], "[Filtered]");
+}

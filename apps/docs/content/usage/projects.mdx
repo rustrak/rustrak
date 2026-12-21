@@ -31,7 +31,7 @@ Open a project's settings from **Settings** at the bottom of its sidebar.
 | **General** | Name, slug and platform, and **Remove Project** |
 | **Members** | Who can see the project, and with which role. See [Team & access](/usage/team) |
 | **SDK** | The DSN, the setup snippet and [Forward to Sentry](/getting-started/forward-to-sentry) |
-| **Data** | Which products the project keeps, its event limits, whether it stores IP addresses, and which [session replay problems](/usage/issues#issues-from-session-replays) open an issue |
+| **Data** | Which products the project keeps, its event limits, what personal data it filters, and which [session replay problems](/usage/issues#issues-from-session-replays) open an issue |
 | **Repository** | The [GitHub](/configuration/github) repository linked to the project |
 | **Alerts** | The project's [alerts](/usage/alerts) |
 
@@ -49,9 +49,32 @@ Drag the products, or use the arrows, to set the order the sidebar lists them in
 
 **Settings → Data → Event limits** caps how many events the project stores per minute and per hour. Past a limit, Rustrak answers `429` and the SDK waits before sending more. Leave a field empty to use the server's limit, set in **Settings → Instance**; a project's limit can only be lower than the server's. The page also counts the events dropped by a limit.
 
+## Data scrubbing
+
+Rustrak filters personal data out of errors, transactions, spans, logs, metrics and session replay events before it stores them, as Sentry's data scrubber does. A replay's recording is stored as the SDK sent it, so mask it in the SDK. It is on in every new project, under **Settings → Data → Privacy**, and applies to what arrives from then on.
+
+- **Data scrubber** turns the whole thing on or off.
+- **Use default scrubbers** filters what the built-in rules recognise: values under keys such as `password`, `secret`, `api_key`, `auth` or `token`, and anywhere they appear, card numbers, IBANs, US social security numbers, JWTs, bearer tokens, private keys and the password in a URL. Session and CSRF cookies are filtered too. The value becomes `[Filtered]`.
+- **Sensitive fields** are keys whose values are always filtered. `pin` matches `PIN`, `user_pin` and `pin_code`.
+- **Safe fields** are keys never filtered. A path such as `extra.order.**` keeps everything under it.
+
+Only fields that can hold personal data are scrubbed: `extra`, the request's body, headers, cookies and query string, the user, breadcrumbs, stack frame variables, unknown contexts and attributes. The message, the exception's value and fields such as the release or the transaction name are kept, so issues still group and read the same. In the message and a log's body, the default scrubbers only replace what they recognise (`[email]`, `[creditcard]` and the like) and leave the rest.
+
+```json
+{ "extra": { "password": "hunter2", "plan": "pro" } }
+```
+
+is stored as
+
+```json
+{ "extra": { "password": "[Filtered]", "plan": "pro" } }
+```
+
+To apply a setting to every project, see [`RUSTRAK_SCRUB_DATA`](/configuration/environment#privacy) and the variables next to it.
+
 ## IP addresses
 
-By default each event keeps the IP address it was sent from, and the IP fields the SDK sends, such as `user.ip_address`. Turn on **Settings → Data → Prevent storing IP addresses** and the project stores neither, for errors, transactions, spans, logs, metrics and session replays alike. The fields removed are listed under [`RUSTRAK_SCRUB_IP_ADDRESSES`](/configuration/environment#privacy); an address anywhere else, such as in a request header or a message, is still stored. It applies to what arrives from then on: events already stored keep their address.
+By default each event keeps the IP address it was sent from, and the IP fields the SDK sends, such as `user.ip_address`. Turn on **Settings → Data → Prevent storing IP addresses** and the project stores neither, for errors, transactions, spans, logs, metrics and session replays alike. The fields removed are listed under [`RUSTRAK_SCRUB_IP_ADDRESSES`](/configuration/environment#privacy); an address in a field that can hold personal data, such as a breadcrumb or `extra`, is replaced with `[ip]`. It applies to what arrives from then on: events already stored keep their address.
 
 To do this for every project at once, set [`RUSTRAK_SCRUB_IP_ADDRESSES`](/configuration/environment#privacy) on the server. A project then stores no address, whatever its own switch says.
 

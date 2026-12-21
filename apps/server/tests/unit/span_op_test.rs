@@ -29,6 +29,7 @@ async fn project(db: &TestDb) -> ProcessorCtx {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     }
 }
 

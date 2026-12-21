@@ -64,6 +64,7 @@ async fn send(pool: &DbPool, project_id: i32, ms: f64, spans: &[(&str, f64, f64)
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     TransactionProcessor
         .process(

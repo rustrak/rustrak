@@ -914,6 +914,29 @@ fn ip_addresses_are_stored_unless_switched_off() {
     }
 }
 
+/// Off by default: each project decides, and a new one scrubs.
+#[test]
+fn the_instance_requires_no_data_scrubbing_until_told() {
+    let mut env = EnvGuard::new();
+    env.set("DATABASE_URL", "postgres://test:test@localhost/test");
+    env.remove("RUSTRAK_SCRUB_DATA");
+    env.remove("RUSTRAK_SCRUB_DEFAULTS");
+    env.remove("RUSTRAK_SENSITIVE_FIELDS");
+    env.remove("RUSTRAK_SAFE_FIELDS");
+    let config = Config::from_env().expect("Config::from_env() should succeed");
+    assert!(!config.scrub_data && !config.scrub_defaults);
+    assert!(config.sensitive_fields.is_empty() && config.safe_fields.is_empty());
+
+    env.set("RUSTRAK_SCRUB_DATA", "on")
+        .set("RUSTRAK_SCRUB_DEFAULTS", "true")
+        .set("RUSTRAK_SENSITIVE_FIELDS", " pin, ,card_holder ")
+        .set("RUSTRAK_SAFE_FIELDS", "order_id");
+    let config = Config::from_env().expect("Config::from_env() should succeed");
+    assert!(config.scrub_data && config.scrub_defaults);
+    assert_eq!(config.sensitive_fields, ["pin", "card_holder"]);
+    assert_eq!(config.safe_fields, ["order_id"]);
+}
+
 /// `RUSTRAK_CONFIG` names the declarative bootstrap file; unset or blank, there is none.
 #[test]
 fn rustrak_config_names_the_bootstrap_file() {

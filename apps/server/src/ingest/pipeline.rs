@@ -119,8 +119,9 @@ fn drop_malformed_item(result: AppResult<()>, item_type: &str) -> AppResult<()> 
 /// `shed` names the categories a compaction turns away (see [`shed_by`]);
 /// the second value says whether any item was.
 ///
-/// `scrub_ip` stores no IP address of the client: neither `remote_addr` nor
-/// the ones the items carry (see [`scrub`](super::scrub)).
+/// `scrubbing` says what is filtered out of the items before they are
+/// stored (see [`scrub`](super::scrub)); with `scrub_ip_addresses` no IP
+/// address of the client is: neither `remote_addr` nor the items' own.
 ///
 /// [`LARGE_BODY_SLOTS`]: crate::ingest::decompression::LARGE_BODY_SLOTS
 #[allow(clippy::too_many_arguments)]
@@ -130,12 +131,14 @@ pub async fn process_envelope(
     project: &Project,
     body: Bytes,
     remote_addr: Option<String>,
-    scrub_ip: bool,
+    scrubbing: &crate::pii::DataScrubbing,
     ingested_at: chrono::DateTime<Utc>,
     _large_body: impl Send,
     shed: &[&str],
 ) -> AppResult<(Option<String>, bool)> {
+    let scrub_ip = scrubbing.scrub_ip_addresses;
     let remote_addr = remote_addr.filter(|_| !scrub_ip);
+    let scrub = super::scrub::Scrub::new(scrubbing);
     let mut parser = EnvelopeParser::new(body);
     let mut turned_away = false;
     let envelope = parser.parse()?;
@@ -168,11 +171,7 @@ pub async fn process_envelope(
         envelope.headers.sent_at.as_deref(),
     );
     for item_kind in envelope.items {
-        let item_kind = if scrub_ip {
-            super::scrub::item(item_kind)
-        } else {
-            item_kind
-        };
+        let item_kind = scrub.item(item_kind);
         if item_kind.requires_event() {
             requires_event_id = true;
         }
@@ -228,7 +227,14 @@ pub async fn process_envelope(
             EnvelopeItemKind::Log(payload) => {
                 // Logs are processed inline (parse container + store): the work is
                 // bounded and storing before responding keeps the batch durable.
-                let ctx = item_ctx(pool, project, delivery_id, ingested_at, &remote_addr);
+                let ctx = item_ctx(
+                    pool,
+                    project,
+                    delivery_id,
+                    ingested_at,
+                    &remote_addr,
+                    &scrub,
+                );
                 // Every inline write takes its turn with the digests: see
                 // `ErrorProcessor::write_turn`.
                 #[cfg(feature = "sqlite")]
@@ -290,7 +296,14 @@ pub async fn process_envelope(
     // the whole set is dropped with it.
     match <[Bytes; 1]>::try_from(trace_metric_items) {
         Ok([payload]) => {
-            let ctx = item_ctx(pool, project, delivery_id, ingested_at, &remote_addr);
+            let ctx = item_ctx(
+                pool,
+                project,
+                delivery_id,
+                ingested_at,
+                &remote_addr,
+                &scrub,
+            );
             #[cfg(feature = "sqlite")]
             let _turn = processors.errors.write_turn().await;
             drop_malformed_item(
@@ -329,9 +342,7 @@ pub async fn process_envelope(
         let stored = match segment {
             Err(e) => Err(e),
             Ok(mut segment) => {
-                if scrub_ip {
-                    segment.event = segment.event.map(super::scrub::replay_event);
-                }
+                segment.event = segment.event.map(|event| scrub.replay_event(event));
                 ReplayService::ingest(
                     pool,
                     &processors.replays,
@@ -414,7 +425,7 @@ pub async fn process_envelope(
             None => txn_payload,
         };
         let event_id = event_uuid.unwrap_or(delivery_id);
-        let ctx = item_ctx(pool, project, event_id, ingested_at, &remote_addr);
+        let ctx = item_ctx(pool, project, event_id, ingested_at, &remote_addr, &scrub);
         let detect = processors.performance.enabled();
         let stored = {
             #[cfg(feature = "sqlite")]
@@ -436,7 +447,14 @@ pub async fn process_envelope(
 
     // Persist standalone spans inline; they have no grouping or issue path.
     if !span_items.is_empty() {
-        let ctx = item_ctx(pool, project, uuid::Uuid::nil(), ingested_at, &remote_addr);
+        let ctx = item_ctx(
+            pool,
+            project,
+            uuid::Uuid::nil(),
+            ingested_at,
+            &remote_addr,
+            &scrub,
+        );
         // One transaction for the whole span batch: per-item autocommit
         // INSERTs would each be their own SQLite transaction.
         #[cfg(feature = "sqlite")]
@@ -449,7 +467,14 @@ pub async fn process_envelope(
 
     // Persist v2 span batches inline for the same reason.
     if !span_v2_items.is_empty() {
-        let ctx = item_ctx(pool, project, uuid::Uuid::nil(), ingested_at, &remote_addr);
+        let ctx = item_ctx(
+            pool,
+            project,
+            uuid::Uuid::nil(),
+            ingested_at,
+            &remote_addr,
+            &scrub,
+        );
         for batch_payload in span_v2_items {
             #[cfg(feature = "sqlite")]
             let _turn = processors.errors.write_turn().await;
@@ -1307,8 +1332,10 @@ fn item_ctx(
     event_id: uuid::Uuid,
     ingested_at: chrono::DateTime<Utc>,
     remote_addr: &Option<String>,
+    scrub: &super::scrub::Scrub,
 ) -> ProcessorCtx {
     ProcessorCtx {
+        scrub: scrub.clone(),
         pool: pool.clone(),
         project_id: project.id,
         event_id,

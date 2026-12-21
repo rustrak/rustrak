@@ -1,0 +1,246 @@
+//! Selectors: which values a rule applies to, matched against a value's path
+//! from its end, as Relay's selectors are.
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+
+use super::schema::{Pii, Types};
+
+/// The path to a value, from the value up: each step and the one above.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Path<'a> {
+    pub parent: Option<&'a Path<'a>>,
+    /// The key the value was entered by; `None` for an array index.
+    pub key: Option<&'a str>,
+    pub index: Option<usize>,
+    /// The schema types of the value at this step.
+    pub types: Types,
+    /// How many steps there are, this one included.
+    pub depth: usize,
+}
+
+impl<'a> Path<'a> {
+    pub fn new(
+        parent: Option<&'a Path<'a>>,
+        key: Option<&'a str>,
+        index: Option<usize>,
+        types: Types,
+    ) -> Self {
+        Self {
+            parent,
+            key,
+            index,
+            types,
+            depth: parent.map_or(1, |p| p.depth + 1),
+        }
+    }
+
+    /// This step, then each one above it.
+    pub fn steps(&'a self) -> impl Iterator<Item = &'a Path<'a>> + Clone {
+        std::iter::successors(Some(self), |step| step.parent)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Selector {
+    And(Vec<Selector>),
+    Or(Vec<Selector>),
+    Not(Box<Selector>),
+    Path(Vec<Item>),
+    /// Paths that each end in a key, by that key in lower case: a value is
+    /// only tried against the few that end in its own.
+    ByKey(HashMap<String, Vec<Vec<Item>>>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Item {
+    Type(Types),
+    Index(usize),
+    Key(String),
+    /// `*`
+    Wildcard,
+    /// `**`
+    DeepWildcard,
+}
+
+impl Item {
+    /// Whether this item, at position `i` of its selector, matches `step`
+    /// of a value whose pii is `pii` (never `False`).
+    fn matches(&self, pii: Pii, i: usize, step: &Path) -> bool {
+        match self {
+            Item::Wildcard => true,
+            // Too sweeping to select a field that is only maybe personal.
+            Item::DeepWildcard => pii == Pii::True,
+            Item::Type(ty) => {
+                step.types.intersects(*ty) && (pii == Pii::True || (ty.is_schema_type() && i == 0))
+            }
+            Item::Index(index) => step.index == Some(*index),
+            Item::Key(key) => step.key.is_some_and(|k| k.eq_ignore_ascii_case(key)),
+        }
+    }
+}
+
+impl Selector {
+    /// Whether the selector selects the value at the end of `path`.
+    pub fn matches(&self, path: &Path, pii: Pii) -> bool {
+        if pii == Pii::False {
+            return false;
+        }
+        match self {
+            Selector::And(all) => all.iter().all(|s| s.matches(path, pii)),
+            Selector::Or(any) => any.iter().any(|s| s.matches(path, pii)),
+            Selector::Not(inner) => !inner.matches(path, pii),
+            Selector::Path(items) => path_matches(items, path, pii),
+            Selector::ByKey(paths) => {
+                let Some(key) = path.key else {
+                    return false;
+                };
+                let key = if key.bytes().any(|b| b.is_ascii_uppercase()) {
+                    Cow::Owned(key.to_ascii_lowercase())
+                } else {
+                    Cow::Borrowed(key)
+                };
+                paths
+                    .get(key.as_ref())
+                    .is_some_and(|paths| paths.iter().any(|items| path_matches(items, path, pii)))
+            }
+        }
+    }
+
+    /// Any of `selectors`, indexed by their last key when all are paths
+    /// that end in one.
+    pub fn any(selectors: Vec<Selector>) -> Selector {
+        let by_key = |s: &Selector| match s {
+            Selector::Path(items) => match items.last() {
+                Some(Item::Key(key)) => Some(key.to_ascii_lowercase()),
+                _ => None,
+            },
+            _ => None,
+        };
+        if !selectors.iter().all(|s| by_key(s).is_some()) {
+            return Selector::Or(selectors);
+        }
+        let mut paths: HashMap<String, Vec<Vec<Item>>> = HashMap::new();
+        for selector in selectors {
+            let key = by_key(&selector).expect("checked above");
+            if let Selector::Path(items) = selector {
+                paths.entry(key).or_default().push(items);
+            }
+        }
+        Selector::ByKey(paths)
+    }
+}
+
+/// Matches `items` against the end of `path`. A `**` stands for one or more
+/// steps; everything before it must then match, in order, further up.
+fn path_matches(items: &[Item], path: &Path, pii: Pii) -> bool {
+    if items.len() > path.depth {
+        return false;
+    }
+    let mut steps = path.steps();
+    let mut rest = items.iter().enumerate().rev();
+    loop {
+        let Some((i, item)) = rest.next() else {
+            return true;
+        };
+        let Some(step) = steps.next() else {
+            return true;
+        };
+        if !item.matches(pii, i, step) {
+            return false;
+        }
+        if *item == Item::DeepWildcard {
+            break;
+        }
+    }
+    // Above a `**`: skip steps up to the first that matches the item before
+    // it, then the rest must match one to one, and all of the selector be used.
+    let mut rest = rest.rev();
+    let Some((first_i, first)) = rest.next() else {
+        return steps.next().is_some();
+    };
+    // Most values have no step above that the first item matches: known
+    // without collecting the steps.
+    if !steps.clone().any(|step| first.matches(pii, first_i, step)) {
+        return false;
+    }
+    let remaining: Vec<&Path> = steps.collect();
+    let mut up = remaining
+        .iter()
+        .rev()
+        .skip_while(|step| !first.matches(pii, first_i, step));
+    if up.next().is_none() {
+        return false;
+    }
+    up.zip(&mut rest)
+        .all(|(step, (i, item))| item.matches(pii, i, step))
+        && rest.next().is_none()
+}
+
+/// Parses a path selector, such as `extra.'do_not_scrub.dot'.**` or
+/// `$user.id`: items joined by dots. `None` when it is not one.
+pub(super) fn parse_path(text: &str) -> Option<Selector> {
+    let mut items = Vec::new();
+    let mut rest = text.trim_matches(' ');
+    loop {
+        let (item, after) = parse_item(rest)?;
+        items.push(item);
+        rest = after.trim_start_matches(' ');
+        if rest.is_empty() {
+            break;
+        }
+        rest = rest.strip_prefix('.')?.trim_start_matches(' ');
+    }
+    let deep = items.iter().filter(|i| **i == Item::DeepWildcard).count();
+    let lone_wildcard = items.len() == 1 && matches!(items[0], Item::Wildcard | Item::DeepWildcard);
+    if deep > 1 || lone_wildcard {
+        return None;
+    }
+    Some(Selector::Path(items))
+}
+
+/// One item at the start of `text`, and what follows it.
+fn parse_item(text: &str) -> Option<(Item, &str)> {
+    if let Some(rest) = text.strip_prefix("**") {
+        return Some((Item::DeepWildcard, rest));
+    }
+    if let Some(rest) = text.strip_prefix('*') {
+        return Some((Item::Wildcard, rest));
+    }
+    if let Some(rest) = text.strip_prefix('$') {
+        let end = rest
+            .find(|c: char| !(c.is_ascii_lowercase() || c == '_'))
+            .unwrap_or(rest.len());
+        let ty = Types::named(&rest[..end])?;
+        return Some((Item::Type(ty), &rest[end..]));
+    }
+    if let Some(rest) = text.strip_prefix('\'') {
+        let mut key = String::new();
+        let mut chars = rest.char_indices();
+        while let Some((i, c)) = chars.next() {
+            if c != '\'' {
+                key.push(c);
+            } else if rest[i + 1..].starts_with('\'') {
+                key.push('\'');
+                chars.next();
+            } else {
+                return (!key.is_empty()).then(|| (Item::Key(key), &rest[i + 1..]));
+            }
+        }
+        return None;
+    }
+    let first = text.chars().next()?;
+    if first.is_ascii_digit() {
+        let end = text
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(text.len());
+        return Some((Item::Index(text[..end].parse().ok()?), &text[end..]));
+    }
+    if first.is_ascii_alphabetic() || first == '_' {
+        let end = text
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+            .unwrap_or(text.len());
+        return Some((Item::Key(text[..end].to_string()), &text[end..]));
+    }
+    None
+}

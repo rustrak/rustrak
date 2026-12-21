@@ -556,6 +556,7 @@ async fn list_agent_traces_narrows_and_ranks() {
         ingested_at: chrono::Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     for (span, trace, tool, tokens) in [
         ("a1", "small", "search", 10),

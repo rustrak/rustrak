@@ -27,6 +27,7 @@ fn ctx(pool: &DbPool, project_id: i32) -> ProcessorCtx {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     }
 }
 
@@ -392,6 +393,7 @@ async fn a_project_with_agents_off_stores_no_description_of_an_ai_span() {
     );
     let off = ProcessorCtx {
         keep_ai_spans: false,
+        scrub: Default::default(),
         ..ctx(&db.pool, project.id)
     };
     for n in 0..3 {

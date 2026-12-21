@@ -111,6 +111,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
 
         TransactionProcessor
@@ -188,6 +189,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
 
         TransactionProcessor
@@ -250,6 +252,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -295,6 +298,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -354,6 +358,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -424,6 +429,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
 
         // Binary garbage some misconfigured SDKs send — not valid JSON.
@@ -468,6 +474,7 @@ mod level2 {
                 ingested_at: ts,
                 remote_addr: None,
                 keep_ai_spans: true,
+                scrub: Default::default(),
             };
             let payload = serde_json::to_vec(&json!({
                 "type": "transaction", "transaction": "/x",
@@ -527,6 +534,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
 
         TransactionProcessor
@@ -586,6 +594,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
 
         // Drive the trait into existence: dispatch through the Processor contract.
@@ -782,6 +791,7 @@ mod level2 {
                 ingested_at: Utc::now(),
                 remote_addr: None,
                 keep_ai_spans: true,
+                scrub: Default::default(),
             };
             let payload = serde_json::to_vec(&json!({
                 "type": "transaction", "transaction": "/x", "timestamp": 2.0,
@@ -835,6 +845,7 @@ mod level2 {
                 ingested_at: Utc::now(),
                 remote_addr: None,
                 keep_ai_spans: true,
+                scrub: Default::default(),
             };
             let payload = serde_json::to_vec(&json!({
                 "type": "transaction", "transaction": name, "timestamp": 2.0,
@@ -891,6 +902,7 @@ mod level2 {
                 ingested_at: Utc::now(),
                 remote_addr: None,
                 keep_ai_spans: true,
+                scrub: Default::default(),
             };
             let payload = serde_json::to_vec(&json!({
                 "type": "transaction", "transaction": name,
@@ -949,6 +961,7 @@ mod level2 {
                 ingested_at: Utc::now(),
                 remote_addr: None,
                 keep_ai_spans: true,
+                scrub: Default::default(),
             };
             let payload = serde_json::to_vec(&json!({
                 "type": "transaction", "transaction": format!("/g{i}"),
@@ -1024,6 +1037,7 @@ mod level2 {
                 ingested_at: Utc::now(),
                 remote_addr: None,
                 keep_ai_spans: true,
+                scrub: Default::default(),
             };
             let payload = serde_json::to_vec(&json!({
                 "type": "transaction", "transaction": name,
@@ -1089,6 +1103,7 @@ mod level2 {
                 ingested_at: Utc::now(),
                 remote_addr: None,
                 keep_ai_spans: true,
+                scrub: Default::default(),
             };
             let payload = serde_json::to_vec(&json!({
                 "type": "transaction", "transaction": "/x",
@@ -1146,6 +1161,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
 
         TransactionProcessor
@@ -1212,6 +1228,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -1290,6 +1307,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -1391,6 +1409,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -1452,6 +1471,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -1522,6 +1542,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -1573,6 +1594,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -1644,6 +1666,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -1714,6 +1737,7 @@ mod level2 {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         TransactionProcessor
             .process(bytes::Bytes::from(payload), &ctx)

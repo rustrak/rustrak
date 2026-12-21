@@ -29,6 +29,7 @@ async fn store(pool: &rustrak::db::DbPool, project_id: i32, mut items: Value) {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let body = serde_json::to_vec(&json!({ "items": items })).unwrap();
     TraceMetricsProcessor

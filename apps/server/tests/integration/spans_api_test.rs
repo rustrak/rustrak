@@ -35,6 +35,7 @@ async fn store_sample_spans(pool: &rustrak::db::DbPool, project_id: i32) {
             ingested_at: Utc::now(),
             remote_addr: None,
             keep_ai_spans: true,
+            scrub: Default::default(),
         };
         SpanProcessor
             .process(bytes::Bytes::from(payload), &ctx)
@@ -240,6 +241,7 @@ async fn store_v2_ai_span(pool: &rustrak::db::DbPool, project_id: i32) -> Uuid {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     SpanV2Processor
         .process(
@@ -323,6 +325,7 @@ async fn store_legacy_ai_span(pool: &rustrak::db::DbPool, project_id: i32) -> Uu
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     SpanProcessor
         .process(bytes::Bytes::from(payload), &ctx)

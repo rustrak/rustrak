@@ -2823,9 +2823,26 @@ export type ProjectResponse = {
      */
     resolve_age: number | null;
     /**
+     * Keys, or selectors, never filtered.
+     */
+    safe_fields: Array<string>;
+    /**
+     * Whether personal data is filtered at ingest (Sentry's "Data
+     * Scrubber").
+     */
+    scrub_data: boolean;
+    /**
+     * Whether the built-in rules run (Sentry's "Use Default Scrubbers").
+     */
+    scrub_defaults: boolean;
+    /**
      * Whether the client's IP address is left out of what is stored.
      */
     scrub_ip_addresses: boolean;
+    /**
+     * Keys whose values are always filtered.
+     */
+    sensitive_fields: Array<string>;
     /**
      * The DSN's public key: its 32 hex digits in hyphenated UUID form
      * (8-4-4-4-12), not necessarily an RFC 4122 UUID. The DSN carries the
@@ -4578,11 +4595,31 @@ export type UpdateProject = {
      */
     resolve_age?: number | null;
     /**
+     * Keys, or selectors such as `extra.order.**`, never filtered. Blank
+     * entries are dropped.
+     */
+    safe_fields?: Array<string> | null;
+    /**
+     * Filters personal data at ingest (Sentry's "Data Scrubber"). Applies
+     * to what arrives from then on.
+     */
+    scrub_data?: boolean | null;
+    /**
+     * Uses the built-in rules, which filter passwords, card numbers,
+     * tokens and the like (Sentry's "Use Default Scrubbers").
+     */
+    scrub_defaults?: boolean | null;
+    /**
      * Stops storing the client's IP address: the address an event came
      * from and the IP fields of its payload (Sentry's "Prevent Storing of
      * IP Addresses"). Applies to what arrives from then on.
      */
     scrub_ip_addresses?: boolean | null;
+    /**
+     * Keys whose values are always filtered, matched in any case and as
+     * part of a key. Blank entries are dropped.
+     */
+    sensitive_fields?: Array<string> | null;
     /**
      * New slug, slugified before storing.
      *
@@ -7410,9 +7447,26 @@ export type ProjectsListResponses = {
              */
             resolve_age: number | null;
             /**
+             * Keys, or selectors, never filtered.
+             */
+            safe_fields: Array<string>;
+            /**
+             * Whether personal data is filtered at ingest (Sentry's "Data
+             * Scrubber").
+             */
+            scrub_data: boolean;
+            /**
+             * Whether the built-in rules run (Sentry's "Use Default Scrubbers").
+             */
+            scrub_defaults: boolean;
+            /**
              * Whether the client's IP address is left out of what is stored.
              */
             scrub_ip_addresses: boolean;
+            /**
+             * Keys whose values are always filtered.
+             */
+            sensitive_fields: Array<string>;
             /**
              * The DSN's public key: its 32 hex digits in hyphenated UUID form
              * (8-4-4-4-12), not necessarily an RFC 4122 UUID. The DSN carries the

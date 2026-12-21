@@ -25,6 +25,7 @@ async fn store_sample_logs(pool: &rustrak::db::DbPool, project_id: i32) {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     LogsProcessor
         .process(bytes::Bytes::from(body), &ctx)
@@ -121,6 +122,7 @@ async fn store_logs(pool: &rustrak::db::DbPool, project_id: i32, mut items: Valu
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let body = serde_json::to_vec(&serde_json::json!({ "items": items })).unwrap();
     LogsProcessor

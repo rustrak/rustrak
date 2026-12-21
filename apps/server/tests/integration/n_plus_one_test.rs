@@ -299,6 +299,7 @@ async fn hand_over(s: &Setup, payload: &Value) {
         ingested_at: Utc::now(),
         remote_addr: None,
         keep_ai_spans: true,
+        scrub: Default::default(),
     };
     let detection = s
         .state
@@ -881,6 +882,7 @@ async fn a_streamed_segment_marks_its_n_plus_one() {
                 ingested_at: Utc::now(),
                 remote_addr: None,
                 keep_ai_spans: true,
+                scrub: Default::default(),
             },
         )
         .await
