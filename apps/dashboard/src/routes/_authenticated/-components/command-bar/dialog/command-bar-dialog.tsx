@@ -2,7 +2,7 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { Dialog, Kbd, SearchIcon, useMobileBreakpoint } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Command as CommandPrimitive } from 'cmdk';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { issueQueries } from '@/features/issue/api/queries';
 import { asShortId } from '@/features/issue/model/short-id';
 import { useTranslations } from '@/shared/i18n/use-translations';
@@ -67,9 +67,11 @@ export function CommandBarDialog({
     enabled: shortId !== null,
   });
   const hit = shortId ? (issue ?? null) : null;
-  useEffect(() => {
+  const [landed, setLanded] = useState<string | null>(null);
+  if ((hit?.id ?? null) !== landed) {
+    setLanded(hit?.id ?? null);
     if (hit) setSelected(issueRow(hit.id));
-  }, [hit]);
+  }
 
   // Only a project row can be previewed, resolved by id: names are not unique.
   const selectedProject = rowProject(projects, selected);

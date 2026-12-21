@@ -298,12 +298,7 @@ impl IssueService {
         scope: Scope<'_>,
         filters: &IssueFilters,
     ) -> AppResult<(Vec<Issue>, i64)> {
-        if page < 1 {
-            return Err(AppError::Validation(format!(
-                "page must be >= 1, got {}",
-                page
-            )));
-        }
+        crate::pagination::page(page)?;
         crate::pagination::per_page(per_page)?;
         let offset = crate::pagination::offset(page, per_page);
 

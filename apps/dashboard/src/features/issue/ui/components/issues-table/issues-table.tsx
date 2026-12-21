@@ -288,7 +288,8 @@ export function IssuesTable({
             const shortId = sent && asShortId(next.search);
             if (!shortId) return;
             void queryClient
-              .query(issueQueries.byShortId(shortId))
+              // Sent again, asked again: an issue that has just landed opens.
+              .query({ ...issueQueries.byShortId(shortId), staleTime: 0 })
               .then((issue) => {
                 if (issue && ticket === lookup.current)
                   router.push(

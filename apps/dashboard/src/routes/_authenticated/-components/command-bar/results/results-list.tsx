@@ -153,7 +153,8 @@ export function ResultsList({
             <CommandRow
               value={issueRow(issue.id)}
               text={issue.short_id}
-              keywords={[issue.title]}
+              // What was typed named it (`API-007` for `API-7`), so it matches.
+              keywords={[issue.title, query]}
               label={issue.short_id}
               description={issue.title}
               media={<IssuesIcon className={ROW_ICON} />}

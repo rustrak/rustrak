@@ -3818,7 +3818,7 @@
           {
             "name": "short_id_lookup",
             "in": "query",
-            "description": "With a short id as `q` (`MY-API-12`), only the issue it names,\nwhatever its category or status, when there is one: Sentry's\n`shortIdLookup`.",
+            "description": "With a short id as `q` (`MY-API-12`), only the issue it names,\nwhatever its category, status, environment, release or other\nfilter, when there is one: Sentry's `shortIdLookup`.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -7717,7 +7717,7 @@
           {
             "name": "short_id_lookup",
             "in": "query",
-            "description": "With a short id as `q` (`MY-API-12`), only the issue it names,\nwhatever its category or status, when there is one: Sentry's\n`shortIdLookup`.",
+            "description": "With a short id as `q` (`MY-API-12`), only the issue it names,\nwhatever its category, status, environment, release or other\nfilter, when there is one: Sentry's `shortIdLookup`.",
             "required": false,
             "schema": {
               "type": "boolean"

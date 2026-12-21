@@ -84,8 +84,8 @@ pub struct ListIssuesQuery {
     pub q: Option<String>,
 
     /// With a short id as `q` (`MY-API-12`), only the issue it names,
-    /// whatever its category or status, when there is one: Sentry's
-    /// `shortIdLookup`.
+    /// whatever its category, status, environment, release or other
+    /// filter, when there is one: Sentry's `shortIdLookup`.
     #[serde(default)]
     pub short_id_lookup: bool,
 
@@ -259,6 +259,9 @@ async fn issue_page(
         environment: query.environment.as_deref(),
         release: query.release.as_deref(),
     };
+    // A hit is still a page: one the list would refuse is refused.
+    crate::pagination::page(query.page)?;
+    crate::pagination::per_page(query.per_page)?;
     let hit = match query.q.as_deref() {
         Some(q) if query.short_id_lookup => {
             IssueService::get_by_short_id(pool, projects, q).await?

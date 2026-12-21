@@ -7032,8 +7032,8 @@ export type IssuesListAllData = {
         q?: string | null;
         /**
          * With a short id as `q` (`MY-API-12`), only the issue it names,
-         * whatever its category or status, when there is one: Sentry's
-         * `shortIdLookup`.
+         * whatever its category, status, environment, release or other
+         * filter, when there is one: Sentry's `shortIdLookup`.
          */
         short_id_lookup?: boolean;
         /**
@@ -8950,8 +8950,8 @@ export type IssuesListData = {
         q?: string | null;
         /**
          * With a short id as `q` (`MY-API-12`), only the issue it names,
-         * whatever its category or status, when there is one: Sentry's
-         * `shortIdLookup`.
+         * whatever its category, status, environment, release or other
+         * filter, when there is one: Sentry's `shortIdLookup`.
          */
         short_id_lookup?: boolean;
         /**

@@ -28,6 +28,17 @@ pub fn per_page(requested: i64) -> crate::error::AppResult<i64> {
     }
 }
 
+/// A requested 1-indexed page, refused below 1.
+pub fn page(requested: i64) -> crate::error::AppResult<i64> {
+    if requested >= 1 {
+        Ok(requested)
+    } else {
+        Err(crate::error::AppError::Validation(format!(
+            "page must be >= 1, got {requested}"
+        )))
+    }
+}
+
 /// The rows before a 1-indexed `page`. `page` comes from the query string, so
 /// a page below 1 is the first and one past any offset saturates: an empty
 /// page rather than an overflow or a negative `OFFSET`.

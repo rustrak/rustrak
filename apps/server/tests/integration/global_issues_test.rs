@@ -238,4 +238,15 @@ async fn short_id_lookup_answers_with_only_the_issue_it_names() {
     )
     .await;
     assert_eq!(body["total_count"], 0);
+
+    // A hit is still a page: one the list would refuse is refused.
+    for bad in ["page=0", "per_page=101"] {
+        let (status, _) = get(
+            &db.pool,
+            &token,
+            &format!("/api/issues?q={id}&short_id_lookup=true&{bad}"),
+        )
+        .await;
+        assert_eq!(status, 400, "{bad}");
+    }
 }
