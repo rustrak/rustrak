@@ -51,7 +51,7 @@ Drag the products, or use the arrows, to set the order the sidebar lists them in
 
 ## Data scrubbing
 
-Rustrak filters personal data out of errors, transactions, spans, logs, metrics and session replays before it stores them, as Sentry's data scrubber does. It is on in every new project, under **Settings → Data → Privacy**, and applies to what arrives from then on.
+Rustrak filters personal data out of errors, transactions, spans, logs, metrics and session replay events before it stores them, as Sentry's data scrubber does. A replay's recording is stored as the SDK sent it, so mask it in the SDK. It is on in every new project, under **Settings → Data → Privacy**, and applies to what arrives from then on.
 
 - **Data scrubber** turns the whole thing on or off.
 - **Use default scrubbers** filters what the built-in rules recognise: values under keys such as `password`, `secret`, `api_key`, `auth` or `token`, and anywhere they appear, card numbers, IBANs, US social security numbers, JWTs, bearer tokens, private keys and the password in a URL. Session and CSRF cookies are filtered too. The value becomes `[Filtered]`.

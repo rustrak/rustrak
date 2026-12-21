@@ -320,3 +320,19 @@ async fn a_feedback_is_scrubbed() {
         "[Filtered]"
     );
 }
+
+/// Only an issue the server raised skips the scrubber: an SDK's event that
+/// names an `occurrence`, even a null one, is scrubbed like any other.
+#[actix_web::test]
+async fn an_event_naming_a_null_occurrence_is_scrubbed() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let mut event = error_event(json!({ "password": "hunter2" }));
+    event["occurrence"] = Value::Null;
+    send(&app, &project, "event", &event).await;
+
+    let stored = stored_event(&db, &project).await;
+    assert_eq!(stored["extra"]["password"], "[Filtered]");
+}

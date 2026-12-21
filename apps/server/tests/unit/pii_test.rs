@@ -1062,3 +1062,15 @@ fn a_scrubber_is_built_once_for_the_same_settings() {
     };
     assert!(Scrubber::cached(&off).is_none());
 }
+
+/// Relay moves a response's `Set-Cookie` header into its `cookies`, so a
+/// session cookie the server set is filtered like one the browser sent.
+#[test]
+fn a_set_cookie_header_is_scrubbed_cookie_by_cookie() {
+    let out = event(json!({ "contexts": { "response": { "type": "response",
+        "headers": { "Set-Cookie": "sessionid=abc; Path=/; HttpOnly" } } } }));
+    assert_eq!(
+        out["contexts"]["response"]["headers"]["Set-Cookie"],
+        "sessionid=[Filtered]; Path=/; HttpOnly"
+    );
+}

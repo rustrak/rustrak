@@ -295,10 +295,16 @@ impl Shape {
                 _ => free(Pii::False),
             },
             Shape::Request => request(key),
-            Shape::Headers if key.eq_ignore_ascii_case("cookie") => Field {
-                shape: Shape::CookieHeader,
-                pii: None,
-            },
+            // A response's `Set-Cookie` too: Relay moves it into the
+            // response's `cookies`.
+            Shape::Headers
+                if key.eq_ignore_ascii_case("cookie") || key.eq_ignore_ascii_case("set-cookie") =>
+            {
+                Field {
+                    shape: Shape::CookieHeader,
+                    pii: None,
+                }
+            }
             Shape::Headers => FREE,
             Shape::LogEntry => match key {
                 "message" => free(Pii::False),

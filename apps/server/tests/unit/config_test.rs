@@ -919,6 +919,10 @@ fn ip_addresses_are_stored_unless_switched_off() {
 fn the_instance_requires_no_data_scrubbing_until_told() {
     let mut env = EnvGuard::new();
     env.set("DATABASE_URL", "postgres://test:test@localhost/test");
+    env.remove("RUSTRAK_SCRUB_DATA");
+    env.remove("RUSTRAK_SCRUB_DEFAULTS");
+    env.remove("RUSTRAK_SENSITIVE_FIELDS");
+    env.remove("RUSTRAK_SAFE_FIELDS");
     let config = Config::from_env().expect("Config::from_env() should succeed");
     assert!(!config.scrub_data && !config.scrub_defaults);
     assert!(config.sensitive_fields.is_empty() && config.safe_fields.is_empty());

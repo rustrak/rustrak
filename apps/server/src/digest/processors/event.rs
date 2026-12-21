@@ -1008,9 +1008,10 @@ impl ErrorProcessor {
         // ingest: the spool holds it as sent until now, as Relay's buffer
         // holds an envelope until it is processed. Not an issue the server
         // raised itself (`occurrence`, which ingest takes out of an SDK's
-        // event): it is made of a transaction or replay already scrubbed,
-        // and Sentry's occurrences skip Relay too.
-        if event_data.get("occurrence").is_none() {
+        // event, so one that is not a valid issue of ours is an SDK's): it
+        // is made of a transaction or replay already scrubbed, and Sentry's
+        // occurrences skip Relay too.
+        if Occurrence::from_event(&event_data).is_none() {
             crate::ingest::scrub::Scrub::new(&project.data_scrubbing(&self.scrubbing))
                 .value(crate::pii::Item::Event, &mut event_data);
         }
