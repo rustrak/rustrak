@@ -307,7 +307,8 @@ function Day({
   );
 }
 
-function Reserve({ t }: { t: number }) {
+/** The booking at `t`: the days picked, the one under the pointer, the button. */
+function stayAt(t: number) {
   const [x, y] = handAt(t);
   const from = t >= V.from;
   const to = t >= V.to;
@@ -316,10 +317,22 @@ function Reserve({ t }: { t: number }) {
   const row = Math.floor((y - 128) / 46);
   const over =
     col >= 0 && col < 7 && row >= 0 && row < 4 ? row * 7 + col + 1 : 0;
-  const end = to ? 18 : from && over > 15 ? over : 0;
-  const nights = end ? end - 15 : 0;
-  const hot = x > 852 && x < 1228 && y > 548 && y < 612;
-  const busy = t >= V.reserve + 0.05;
+  let end = 0;
+  if (to) end = 18;
+  else if (from && over > 15) end = over;
+  return {
+    from,
+    to,
+    over,
+    end,
+    nights: end ? end - 15 : 0,
+    hot: x > 852 && x < 1228 && y > 548 && y < 612,
+    busy: t >= V.reserve + 0.05,
+  };
+}
+
+function Reserve({ t }: { t: number }) {
+  const { from, to, over, end, nights, hot, busy } = stayAt(t);
   const total = `€${(nights * 380).toLocaleString('en-US')}`;
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#1c2733' }}>

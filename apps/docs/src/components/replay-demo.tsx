@@ -158,16 +158,26 @@ export function ReplayDemo() {
 function Replay() {
   const root = useRef<HTMLDivElement>(null);
   const [time, setTime] = useState(0);
+  const [still, setStill] = useState(false);
 
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setStill(motion.matches);
+    sync();
+    motion.addEventListener('change', sync);
+    return () => motion.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (still) {
       setTime(V.crash * 1000);
       return;
     }
     let frame = 0;
     let last = 0;
     const tick = (now: number) => {
-      const step = last ? now - last : 0;
+      // A hidden tab stops the frames: its time away is not played.
+      const step = last ? Math.min(now - last, 100) : 0;
       last = now;
       setTime((at) => (at + step >= TOTAL + REST * 1000 ? 0 : at + step));
       frame = requestAnimationFrame(tick);
@@ -182,7 +192,7 @@ function Replay() {
       watch.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [still]);
 
   const shown = Math.min(time, TOTAL);
   return (
@@ -213,7 +223,7 @@ function Replay() {
       </header>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_25rem]">
         <ReplayPlayer
-          playing={time < TOTAL}
+          playing={!still && time < TOTAL}
           time={shown}
           total={TOTAL}
           speed={1}
