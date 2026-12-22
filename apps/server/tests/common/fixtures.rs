@@ -276,3 +276,42 @@ pub mod events {
             .build()
     }
 }
+
+/// The source map of a small bundle, `src/cart.ts` and the `list-kit` package
+/// it uses, built with `esbuild --bundle --minify --sourcemap --format=iife`.
+pub const SHOP_MAP: &str = include_str!("../fixtures/shop/cart.min.js.map");
+
+/// What `@sentry/browser` sends when that bundle runs: `priceOf` throws for an
+/// item without a price. The frames are V8's, the outermost first.
+pub fn shop_event() -> serde_json::Value {
+    let frame = |function: &str, colno: u32| {
+        serde_json::json!({
+            "filename": "https://shop.example/cart.min.js",
+            "function": function,
+            "lineno": 1,
+            "colno": colno,
+            "in_app": true
+        })
+    };
+    serde_json::json!({
+        "platform": "javascript",
+        "debug_meta": { "images": [{
+            "type": "sourcemap",
+            "code_file": "https://shop.example/cart.min.js",
+            "debug_id": "0b1f7c62-52f5-4c5e-9f0b-8a3f6a1d2e47"
+        }]},
+        "exception": { "values": [{
+            "type": "TypeError",
+            "value": "Cannot read properties of undefined (reading 'cents')",
+            "stacktrace": { "frames": [
+                frame("?", 827),
+                frame("v", 794),
+                frame("Object.checkout", 763),
+                frame("a.total", 700),
+                frame("r.eachItem", 592),
+                frame("?", 719),
+                frame("b", 629)
+            ]}
+        }]}
+    })
+}

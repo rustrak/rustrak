@@ -229,6 +229,32 @@ pub fn null_sourcemap_provider() -> Arc<dyn SourceMapProvider> {
     Arc::new(NullSourceMapProvider)
 }
 
+/// Serves one source map for every debug ID.
+pub struct BuildFiles {
+    pub source_map: String,
+}
+
+#[async_trait::async_trait]
+impl SourceMapProvider for BuildFiles {
+    async fn fetch_sourcemap(
+        &self,
+        _project_id: i32,
+        _debug_id: &str,
+        file_type: &str,
+    ) -> AppResult<Option<SourceMapEntry>> {
+        Ok((file_type == "source_map").then(|| SourceMapEntry {
+            data: self.source_map.clone().into(),
+        }))
+    }
+}
+
+/// The files of the build that sends [`fixtures::shop_event`].
+pub fn shop_files() -> BuildFiles {
+    BuildFiles {
+        source_map: fixtures::SHOP_MAP.to_string(),
+    }
+}
+
 /// The role named `name`, created on first use: the install ships none, so the
 /// suite keeps the sets existing memberships migrate to, plus a workspace admin.
 pub async fn ensure_role(pool: &DbPool, name: &str) -> i32 {

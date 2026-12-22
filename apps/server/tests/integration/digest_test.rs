@@ -4,6 +4,7 @@
 
 use crate::common::TestDb;
 use crate::common::create_test_project;
+use crate::common::fixtures::shop_event;
 use crate::common::process_error_event;
 use chrono::Utc;
 use rustrak::config::RateLimitConfig;
@@ -4575,4 +4576,81 @@ async fn test_list_offset_search_finds_an_issue_by_its_short_id() {
 
     let (_, total) = search("NOPE-2".into()).await;
     assert_eq!(total, 0, "an unknown project matches nothing");
+}
+
+/// The key 0.40 gave the [`shop_event`]: every frame in-app, the package's too.
+const SHOP_KEY_0_40: &str = "TypeError \
+    ⋄ cart.ts ⋄ openShop(); \
+    ⋄ cart.ts ⋄ const label = handlers.checkout(new Cart()); \
+    ⋄ cart.ts ⋄ return \"Total: \" + cart.total(); \
+    ⋄ cart.ts ⋄ eachItem(this.items, (item) => { \
+    ⋄ index.js ⋄ for (var i = 0; i < items.length; i++) visit(items[i]); \
+    ⋄ cart.ts ⋄ sum += priceOf(item); \
+    ⋄ cart.ts ⋄ const priceOf = (item) => item.price.cents;";
+
+/// Digests the [`shop_event`] of a project whose source maps are stored, and
+/// returns the stored event.
+async fn digest_shop_event(
+    pool: &rustrak::db::DbPool,
+    dir: &std::path::Path,
+    project_id: i32,
+) -> rustrak::models::Event {
+    let mut event = shop_event();
+    let event_id = Uuid::new_v4().simple().to_string();
+    event["event_id"] = json!(&event_id);
+    crate::common::store_event(
+        dir,
+        project_id,
+        &event_id,
+        &serde_json::to_vec(&event).unwrap(),
+    )
+    .await
+    .unwrap();
+    process_error_event(
+        pool,
+        &EventMetadata {
+            event_id: event_id.clone(),
+            project_id,
+            ingested_at: Utc::now(),
+            remote_addr: None,
+            sent_at: None,
+        },
+        dir,
+        &RateLimitConfig::default(),
+        std::sync::Arc::new(crate::common::shop_files()),
+    )
+    .await
+    .unwrap();
+    EventService::get_by_event_id(pool, project_id, event_id.parse().unwrap())
+        .await
+        .unwrap()
+}
+
+/// Correcting a package frame's `in_app` changes the key of every issue that
+/// has one, and an issue opened before that still gets its events.
+#[actix_web::test]
+async fn events_find_the_issue_opened_before_package_frames_left_the_app() {
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Package Frames Upgrade").await;
+    let temp_dir = TempDir::new().unwrap();
+    let dir = temp_dir.path();
+    let key = SHOP_KEY_0_40.to_string();
+    let old = create_issue_under_key(&db.pool, dir, project.id, shop_event(), key).await;
+
+    digest_shop_event(&db.pool, dir, project.id).await;
+    let event = digest_shop_event(&db.pool, dir, project.id).await;
+
+    let issue = only_issue(&db.pool, project.id).await;
+    assert_eq!(issue.id, old.id, "an event opened a second issue");
+    let keys: Vec<String> =
+        sqlx::query_scalar("SELECT grouping_key FROM groupings WHERE issue_id = $1 ORDER BY id")
+            .bind(old.id)
+            .fetch_all(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(keys.len(), 2, "the old key and the current one: {keys:?}");
+    assert!(!keys[1].contains("visit(items[i])"), "{}", keys[1]);
+    // Computing the old key leaves no trace in the stored event.
+    let frames = &event.data["exception"]["values"][0]["stacktrace"]["frames"];
+    assert_eq!(frames[4]["in_app"], false);
 }

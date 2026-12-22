@@ -1,3 +1,5 @@
+use crate::common::fixtures::shop_event;
+use crate::common::{BuildFiles, shop_files};
 use async_trait::async_trait;
 use bytes::Bytes;
 use rustrak::error::AppResult;
@@ -792,4 +794,70 @@ async fn test_rewrite_asks_once_per_event_for_a_missing_sourcemap() {
     );
     let f = &event["exception"]["values"][0]["stacktrace"]["frames"][4];
     assert_eq!(f["filename"], "app.js", "frames stay untouched on a miss");
+}
+
+// ---------------------------------------------------------------------------
+// in_app
+// ---------------------------------------------------------------------------
+
+/// Sentry's `is_in_app` (sentry/lang/javascript/processing.py): the SDK can
+/// only tell the bundle's URL, which its packages share.
+#[rstest::rstest]
+#[case::exception("exception")]
+#[case::thread("threads")]
+#[tokio::test]
+async fn a_frame_mapped_into_a_package_is_not_in_app(#[case] root: &str) {
+    let mut event = shop_event();
+    event[root] = event["exception"].take();
+
+    rewrite_frames(&shop_files(), 1, &mut event).await.unwrap();
+
+    let frames = &event[root]["values"][0]["stacktrace"]["frames"];
+    let in_app: Vec<_> = frames
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            (
+                f["filename"].as_str().unwrap(),
+                f["in_app"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        in_app,
+        [
+            ("src/cart.ts", true),
+            ("src/cart.ts", true),
+            ("src/cart.ts", true),
+            ("src/cart.ts", true),
+            ("node_modules/list-kit/index.js", false),
+            ("src/cart.ts", true),
+            ("src/cart.ts", true),
+        ]
+    );
+}
+
+#[rstest::rstest]
+#[case("../../node_modules/list-kit/index.js", false)]
+#[case("webpack://shop/./node_modules/list-kit/index.js", false)]
+#[case("webpack:///./src/cart.ts", true)]
+#[case("src/my_node_modules/cart.ts", true)]
+#[case("src/node_modules", true)]
+#[case("node_modules/list-kit/index.js", false)]
+#[tokio::test]
+async fn only_a_node_modules_directory_makes_a_package(#[case] source: &str, #[case] in_app: bool) {
+    let files = BuildFiles {
+        source_map: json!({"version": 3, "sources": [source], "mappings": "AAAA"}).to_string(),
+    };
+    let mut event = make_event("bundle.js", "abc123", 1, 0);
+    event["exception"]["values"][0]["stacktrace"]["frames"][0]["in_app"] = json!(true);
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(
+        (&frame["filename"], &frame["in_app"]),
+        (&json!(source), &json!(in_app))
+    );
 }

@@ -906,11 +906,16 @@ fn manifest_files(manifest: &serde_json::Value) -> serde_json::Map<String, serde
 /// shape, so the same walk works under either root key.
 ///
 /// Frame-rewriting errors are non-fatal: we `warn!` and continue.
+///
+/// Returns what the release before would have stored where that groups
+/// differently, for
+/// [`calculate_grouping_key_v3`](crate::services::calculate_grouping_key_v3).
 pub async fn rewrite_frames(
     provider: &dyn SourceMapProvider,
     project_id: i32,
     event_data: &mut serde_json::Value,
-) -> AppResult<()> {
+) -> AppResult<FieldsBefore> {
+    let mut before = FieldsBefore::new();
     // Build code_file → debug_id_str map from debug_meta.images
     let images_map: HashMap<String, String> = event_data
         .get("debug_meta")
@@ -929,7 +934,7 @@ pub async fn rewrite_frames(
         .unwrap_or_default();
 
     if images_map.is_empty() {
-        return Ok(());
+        return Ok(before);
     }
 
     // Parsed maps live for the whole event: one fetch and one parse per
@@ -943,6 +948,7 @@ pub async fn rewrite_frames(
         "exception",
         &images_map,
         &mut parsed,
+        &mut before,
     )
     .await?;
     rewrite_frames_under(
@@ -952,10 +958,18 @@ pub async fn rewrite_frames(
         "threads",
         &images_map,
         &mut parsed,
+        &mut before,
     )
     .await?;
 
-    Ok(())
+    Ok(before)
+}
+
+/// Whether a source belongs to an installed package rather than to the app:
+/// the `node_modules` rule of Sentry's `is_in_app`
+/// (sentry/lang/javascript/processing.py, ce55242).
+fn is_package(source: &str) -> bool {
+    source.starts_with("node_modules/") || source.contains("/node_modules/")
 }
 
 /// The map and 0-indexed position a frame lookup should use. An index map
@@ -986,6 +1000,10 @@ fn section_for(
 /// records a miss so the next frame does not ask the provider again.
 type ParsedMaps = HashMap<String, Option<Arc<sourcemap::DecodedMap>>>;
 
+/// JSON pointers into an event, each with the value the release before had
+/// there.
+pub type FieldsBefore = Vec<(String, serde_json::Value)>;
+
 async fn load_decoded_map(
     provider: &dyn SourceMapProvider,
     project_id: i32,
@@ -1009,6 +1027,7 @@ async fn rewrite_frames_under(
     root_key: &str,
     images_map: &HashMap<String, String>,
     parsed: &mut ParsedMaps,
+    before: &mut FieldsBefore,
 ) -> AppResult<()> {
     // Iterate by index to avoid holding a &mut borrow across .await points.
     let value_count = event_data[root_key]["values"]
@@ -1166,6 +1185,15 @@ async fn rewrite_frames_under(
             // A None/empty source (malformed map) must not corrupt the original filename.
             // Reference: getsentry/symbolicator symbolication.rs L246-273 (e282ec0)
             if !original_file.is_empty() {
+                // The SDK sees only the bundle's URL, which its packages share.
+                if is_package(&original_file) {
+                    let in_app = std::mem::replace(&mut frame["in_app"], false.into());
+                    if in_app == true {
+                        let frame =
+                            format!("{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}");
+                        before.push((format!("/{frame}/in_app"), in_app));
+                    }
+                }
                 frame["filename"] = original_file.into();
                 frame["abs_path"] = serde_json::Value::Null;
             }

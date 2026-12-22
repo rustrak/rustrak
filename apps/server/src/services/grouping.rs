@@ -2,6 +2,7 @@ use std::borrow::Cow;
 
 use crate::protocol::clamp;
 use crate::services::normalize_message_for_grouping;
+use crate::services::sourcemap::FieldsBefore;
 use crate::services::stacktrace_grouping::{Variant, stacktrace_values};
 use std::collections::{HashMap, HashSet};
 
@@ -26,6 +27,22 @@ pub fn calculate_grouping_key(event_data: &Value) -> String {
         event_data,
         grouping_components(event_data).join(GROUPING_SEPARATOR),
     )
+}
+
+/// The key as Rustrak computed it before source maps corrected a frame's
+/// `in_app`: with the fields `rewrite_frames` returned as they were.
+pub fn calculate_grouping_key_v3(event_data: &mut Value, before: &mut FieldsBefore) -> String {
+    let mut swap = |event_data: &mut Value| {
+        for (pointer, value) in before.iter_mut() {
+            if let Some(field) = event_data.pointer_mut(pointer) {
+                std::mem::swap(field, value);
+            }
+        }
+    };
+    swap(event_data);
+    let key = calculate_grouping_key(event_data);
+    swap(event_data);
+    key
 }
 
 /// The key as Rustrak computed it before stack traces counted (GH #740):
