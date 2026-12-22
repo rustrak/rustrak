@@ -380,6 +380,12 @@ describe('hasCaptureGroups', () => {
     expect(hasCaptureGroups('[)](\\d+)')).toBe(true);
   });
 
+  it('reads a class inside a class as part of it', () => {
+    expect(hasCaptureGroups('[x[y]()]')).toBe(false);
+    expect(hasCaptureGroups('[x[y]]()')).toBe(true);
+    expect(hasCaptureGroups('[]()]')).toBe(false);
+  });
+
   it('reads a class that holds an escaped bracket as one class', () => {
     expect(hasCaptureGroups('[\\[]([0-9]+)')).toBe(true);
   });
@@ -445,5 +451,20 @@ describe('ruleFromForm', () => {
     expect(
       ruleFromForm({ ...form, placeholder: 'Y' }, original).ruleId,
     ).toBeUndefined();
+  });
+
+  it('keeps the own text of a built-in when only where it applies changes', () => {
+    const original = config({ applications: { $string: ['@email:replace'] } });
+    const [stored] = readRules(original);
+    const moved = ruleFromForm(
+      { ...(stored as EditableRule), source: 'extra.mail' },
+      stored as EditableRule,
+    );
+    expect(JSON.parse(writeRules([moved], original))).toEqual({
+      rules: {
+        0: { type: 'email', redaction: { method: 'replace', text: '[email]' } },
+      },
+      applications: { 'extra.mail': ['0'] },
+    });
   });
 });

@@ -89,6 +89,21 @@ const BUILT_IN_TYPES: Record<string, string> = {
   usssn: 'us_ssn',
 };
 
+/** What each built-in that replaces puts in place, as Relay's do. */
+const BUILT_IN_TEXTS: Record<string, string> = {
+  ip: '[ip]',
+  imei: '[imei]',
+  mac: '[mac]',
+  uuid: '[uuid]',
+  email: '[email]',
+  creditcard: '[creditcard]',
+  pemkey: '[pemkey]',
+  urlauth: '[auth]',
+  usssn: '[us-ssn]',
+  userpath: '[user]',
+  password: '[password]',
+};
+
 /** A built-in rule such as `@email:mask`, applied at `source`. */
 function readBuiltIn(source: string, ruleId: string): ScrubbingRule {
   const [name = '', method] = ruleId.slice(1).split(':');
@@ -96,7 +111,10 @@ function readBuiltIn(source: string, ruleId: string): ScrubbingRule {
   if (!isType(type) || type === 'pattern' || !isMethod(method)) {
     return { kind: 'kept', source, ruleId };
   }
-  return { kind: 'editable', source, type, method, ruleId };
+  const rule: EditableRule = { kind: 'editable', source, type, method, ruleId };
+  const text = own(BUILT_IN_TEXTS, name);
+  if (method === 'replace' && text) rule.placeholder = text;
+  return rule;
 }
 
 /**
@@ -306,10 +324,23 @@ export function eventIdOf(text: string): string | undefined {
  * `(?:secret)` would leave the secret where it was.
  */
 export function hasCaptureGroups(pattern: string): boolean {
-  // Escapes become an inert character first, so `[\[]` stays one class;
-  // then classes go, where `]` right after `[` or `[^` is
-  // the character.
-  const bare = pattern.replace(/\\./g, '_').replace(/\[\^?\]?[^\]]*\]/g, '');
+  // Escapes become an inert character, so `[\[]` stays one class.
+  const inert = pattern.replace(/\\./g, '_');
+  let bare = '';
+  let depth = 0;
+  for (let i = 0; i < inert.length; i += 1) {
+    const c = inert[i];
+    if (c === '[') {
+      // A class may hold another; `]` first in one, after an optional `^`,
+      // is the character.
+      depth += 1;
+      i += inert.slice(i + 1).match(/^\^?\]?/)?.[0].length ?? 0;
+    } else if (c === ']' && depth > 0) {
+      depth -= 1;
+    } else if (depth === 0) {
+      bare += c;
+    }
+  }
   return /\((?!\?)|\(\?P?<(?![=!])/.test(bare);
 }
 
