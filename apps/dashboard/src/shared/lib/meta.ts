@@ -1,0 +1,102 @@
+/**
+ * An event's `_meta`: what the server scrubbed in it, by which rule and how,
+ * laid out as Relay lays it out. A value's own annotation sits under `""`
+ * at the value's path.
+ */
+
+/** `[rule, kind]`, or `[rule, kind, start, end]` with byte offsets. */
+export type Remark = [string, string, number?, number?];
+
+export interface MetaNode {
+  rem?: Remark[];
+  len?: number;
+}
+
+export interface Chunk {
+  text: string;
+  remark?: { rule: string; kind: string };
+}
+
+/** A value's annotations and those of everything in it: `_meta`, or a part. */
+export type MetaTree = Record<string, unknown>;
+
+/**
+ * Where an item read off an event (an exception, a frame, a crumb) keeps
+ * its part of `_meta`: a symbol, so copying the item as JSON leaves it out.
+ */
+export const META = Symbol('meta');
+
+/** The part of `tree` for the value at `path` under it. */
+export function metaTreeAt(
+  tree: unknown,
+  path: (string | number)[],
+): MetaTree | undefined {
+  let node = tree;
+  for (const key of path) {
+    if (node === null || typeof node !== 'object') return undefined;
+    node = (node as MetaTree)[String(key)];
+  }
+  return node !== null && typeof node === 'object'
+    ? (node as MetaTree)
+    : undefined;
+}
+
+/** The annotation of the value `tree` is for, if it has one. */
+export function nodeOf(tree: MetaTree | undefined): MetaNode | undefined {
+  return tree?.[''] as MetaNode | undefined;
+}
+
+/** The annotation of the value at `path` in `event`, if it has one. */
+export function metaAt(
+  event: Record<string, unknown>,
+  path: (string | number)[],
+): MetaNode | undefined {
+  return nodeOf(metaTreeAt(event._meta, path));
+}
+
+/**
+ * `text` cut where its remarks say a rule redacted it, as Sentry's chunks
+ * cut it. A remark without a range covers the whole value.
+ */
+export function chunksOf(text: string, meta: MetaNode | undefined): Chunk[] {
+  const remarks = meta?.rem ?? [];
+  const whole = remarks.find((r) => r[2] === undefined);
+  if (whole) return [{ text, remark: { rule: whole[0], kind: whole[1] } }];
+  const bytes = new TextEncoder().encode(text);
+  const decode = (from: number, to: number) =>
+    new TextDecoder().decode(bytes.slice(from, to));
+  const chunks: Chunk[] = [];
+  let pos = 0;
+  for (const [rule, kind, start = 0, end = 0] of remarks) {
+    if (start < pos || end > bytes.length) break;
+    if (start > pos) chunks.push({ text: decode(pos, start) });
+    chunks.push({ text: decode(start, end), remark: { rule, kind } });
+    pos = end;
+  }
+  if (pos < bytes.length || chunks.length === 0) {
+    chunks.push({ text: decode(pos, bytes.length) });
+  }
+  return chunks;
+}
+
+const METHODS: Record<string, string> = {
+  a: 'annotated',
+  x: 'removed',
+  s: 'replaced',
+  m: 'masked',
+  p: 'pseudonymized',
+  e: 'encrypted',
+};
+
+/**
+ * How a remark's rule changed the value and where it was set: the
+ * instance's rules are named `organization:`, as Sentry names an
+ * organization's; every other one, built-in ones included, is the
+ * project's, as Sentry reads them.
+ */
+export function remarkOf(remark: { rule: string; kind: string }) {
+  return {
+    method: METHODS[remark.kind] ?? 'annotated',
+    source: remark.rule.startsWith('organization:') ? 'instance' : 'project',
+  } as const;
+}

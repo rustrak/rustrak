@@ -492,7 +492,7 @@ fn fields_that_carry_no_personal_data_are_kept() {
 #[test]
 fn an_unknown_top_level_field_is_scrubbed() {
     let out = event(json!({ "my_field": { "password": "x" } }));
-    assert_eq!(out, json!({ "my_field": { "password": "[Filtered]" } }));
+    assert_eq!(out["my_field"], json!({ "password": "[Filtered]" }));
 }
 
 /// `exception` and `breadcrumbs` come as a list or as `{"values": [...]}`.
@@ -693,10 +693,8 @@ fn extra_and_the_server_name_are_scrubbed() {
         Item::Event,
         json!({ "server_name": "db-7.internal", "extra": { "a": "db-7" } }),
     );
-    assert_eq!(
-        out,
-        json!({ "server_name": "[Filtered]", "extra": { "a": "[Filtered]" } })
-    );
+    assert_eq!(out["server_name"], "[Filtered]");
+    assert_eq!(out["extra"], json!({ "a": "[Filtered]" }));
 }
 
 /// A context Relay does not know is scrubbed like `extra`; the known ones
@@ -1645,4 +1643,244 @@ fn a_refused_config_says_which_part_is_at_fault() {
     let selector = json!({ "applications": { "extra.(": ["@ip"] } });
     let error = validate_pii_config(&selector.to_string()).unwrap_err();
     assert!(error.starts_with("invalid selector: "), "{error}");
+}
+
+// `_meta`: what was scrubbed, where and by which rule, as Relay records it.
+
+#[test]
+fn a_filtered_value_is_annotated_with_its_rule_and_range() {
+    let event = scrubbed(Item::Event, json!({ "extra": { "password": "hello" } }));
+    assert_eq!(
+        event["_meta"],
+        json!({ "extra": { "password": { "": {
+            "rem": [["@password:filter", "s", 0, 10]],
+            "len": 5
+        } } } })
+    );
+}
+
+#[test]
+fn a_value_taken_out_is_annotated_without_a_range() {
+    let event = scrubbed(Item::Event, json!({ "extra": { "a_password_number": 42 } }));
+    assert_eq!(event["extra"]["a_password_number"], Value::Null);
+    assert_eq!(
+        event["_meta"]["extra"]["a_password_number"],
+        json!({ "": { "rem": [["@password:filter", "x"]] } })
+    );
+}
+
+/// A project's rule is named as Sentry names it, `project:<id>`, and each
+/// redaction holds its range in the scrubbed text.
+#[test]
+fn a_custom_rule_annotates_each_part_it_redacts() {
+    let settings = with_config(json!({
+        "rules": { "0": {
+            "type": "pattern", "pattern": "[0-9]+",
+            "redaction": { "method": "mask" },
+        } },
+        "applications": { "extra.order": ["0"] },
+    }));
+    let event = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "order": "ab12cd345" } }),
+    );
+    assert_eq!(event["extra"]["order"], "ab**cd***");
+    assert_eq!(
+        event["_meta"]["extra"]["order"],
+        json!({ "": {
+            "rem": [["project:0", "m", 2, 4], ["project:0", "m", 6, 9]],
+            "len": 9
+        } })
+    );
+}
+
+/// A rule that hides its inner rules is the one their redactions name,
+/// as Relay names it, so the dashboard points at the rule that was set.
+#[test]
+fn a_rule_that_hides_its_inner_rules_is_the_one_annotated() {
+    let settings = with_config(json!({
+        "rules": {
+            "digits": { "type": "pattern", "pattern": "[0-9]+", "redaction": { "method": "remove" } },
+            "all": {
+                "type": "multiple", "rules": ["digits"], "hideInner": true,
+                "redaction": { "method": "replace", "text": "#" },
+            },
+            "shown": { "type": "alias", "rule": "@email", "redaction": { "method": "mask" } },
+        },
+        "applications": { "extra.a": ["all"], "extra.b": ["shown"] },
+    }));
+    let event = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "a": "x1", "b": "me@x.io" } }),
+    );
+    assert_eq!(
+        event["_meta"]["extra"]["a"][""]["rem"],
+        json!([["project:all", "s", 1, 2]])
+    );
+    assert_eq!(event["_meta"]["extra"]["b"][""]["rem"][0][0], "@email");
+}
+
+/// `_meta` already in the event is not the event's data: it is kept as it
+/// came, and what scrubbing records is added to it.
+#[test]
+fn the_meta_an_event_brings_is_kept() {
+    let sent = json!({ "": { "err": ["invalid_data"] } });
+    let event = scrubbed(
+        Item::Event,
+        json!({
+            "extra": { "password": "x" },
+            "_meta": { "extra": { "other": sent }, "user": { "password": sent } },
+        }),
+    );
+    assert_eq!(event["_meta"]["extra"]["other"], sent);
+    assert_eq!(event["_meta"]["user"]["password"], sent);
+    assert_eq!(
+        event["_meta"]["extra"]["password"][""]["rem"][0][0],
+        "@password:filter"
+    );
+}
+
+/// A header is annotated where Relay annotates it, as the value of its
+/// pair; text scrubbed part by part (a query string, a body) keeps its
+/// form, so its remarks are the whole value's, without ranges.
+#[test]
+fn headers_and_text_scrubbed_in_parts_are_annotated() {
+    let event = scrubbed(
+        Item::Event,
+        json!({ "request": {
+            "headers": [["Accept", "*/*"], ["Authorization", "Bearer abc"]],
+            "query_string": "a=1&password=secret",
+            "data": "{\"password\":\"x\",\"n\":1}",
+        } }),
+    );
+    let meta = &event["_meta"]["request"];
+    assert_eq!(meta["headers"]["1"]["1"][""]["rem"][0][0], "@bearer:filter");
+    assert!(meta["headers"].get("0").is_none());
+    assert_eq!(
+        meta["query_string"],
+        json!({ "": { "rem": [["@password:filter", "s"]], "len": 19 } })
+    );
+    assert_eq!(
+        meta["data"],
+        json!({ "": { "rem": [["@password:filter", "s"]], "len": 22 } })
+    );
+}
+
+/// A value one rule redacts in part and a later one takes out keeps both
+/// remarks, as Relay keeps them.
+#[test]
+fn a_value_taken_out_after_a_redaction_keeps_both_remarks() {
+    let settings = with_config(json!({
+        "rules": {
+            "a": { "type": "pattern", "pattern": "[0-9]", "redaction": { "method": "replace", "text": "#" } },
+            "b": { "type": "anything", "redaction": { "method": "remove" } },
+        },
+        "applications": { "extra.x": ["a", "b"] },
+    }));
+    let event = scrubbed_with(&settings, Item::Event, json!({ "extra": { "x": "7up" } }));
+    assert_eq!(event["extra"]["x"], Value::Null);
+    assert_eq!(
+        event["_meta"]["extra"]["x"],
+        json!({ "": { "rem": [["project:a", "s", 0, 1], ["project:b", "x"]], "len": 3 } })
+    );
+}
+
+/// Ranges are bytes of the scrubbed text, as Relay counts them; the length
+/// is the original's in characters.
+#[test]
+fn ranges_count_bytes_and_the_length_characters() {
+    let settings = with_config(json!({
+        "rules": { "0": { "type": "pattern", "pattern": "[0-9]+", "redaction": { "method": "mask" } } },
+        "applications": { "extra.note": ["0"] },
+    }));
+    let event = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "note": "café 42" } }),
+    );
+    assert_eq!(event["extra"]["note"], "café **");
+    assert_eq!(
+        event["_meta"]["extra"]["note"],
+        json!({ "": { "rem": [["project:0", "m", 6, 8]], "len": 7 } })
+    );
+}
+
+/// A `_meta` that is not an object holds nothing to keep.
+#[test]
+fn a_meta_that_is_not_an_object_is_replaced() {
+    let event = scrubbed(
+        Item::Event,
+        json!({ "extra": { "password": "x" }, "_meta": "junk" }),
+    );
+    assert_eq!(
+        event["_meta"]["extra"]["password"][""]["rem"][0][0],
+        "@password:filter"
+    );
+}
+
+/// `scrubIPAddresses` takes out the fields that hold the client's address,
+/// as Relay does: each stays, `null`, with what took it out, after the
+/// address `@ip:replace` found in it (Relay's `http_remote_addr_stripped`).
+#[test]
+fn the_client_s_address_is_taken_out_and_annotated() {
+    let event = scrubbed_with(
+        &scrub_ip(),
+        Item::Event,
+        json!({
+            "request": { "env": { "REMOTE_ADDR": "127.0.0.1" } },
+            "user": { "id": "42", "ip_address": "{{auto}}" },
+            "sdk": { "name": "sentry.python", "client_ip": "127.0.0.1" },
+        }),
+    );
+    assert_eq!(event["request"]["env"]["REMOTE_ADDR"], Value::Null);
+    assert_eq!(event["user"], json!({ "id": "42", "ip_address": null }));
+    assert_eq!(event["sdk"]["client_ip"], Value::Null);
+    assert_eq!(
+        event["_meta"]["request"]["env"]["REMOTE_ADDR"],
+        json!({ "": {
+            "rem": [["@ip:replace", "s", 0, 4], ["@anything:remove", "x"]],
+            "len": 9
+        } })
+    );
+    assert_eq!(
+        event["_meta"]["user"]["ip_address"],
+        json!({ "": { "rem": [["@anything:remove", "x"]] } })
+    );
+}
+
+/// Relay runs the applications in the order of their parsed selectors, not
+/// of their text: `$string` (a type) before `$error.value` (a type and a
+/// key), whatever config each came from.
+#[test]
+fn applications_run_in_the_order_relay_sorts_their_selectors() {
+    // A path, and an `||`, which Relay sorts before any path.
+    for first in ["$string", "$string || $number"] {
+        let settings = DataScrubbing {
+        instance_pii_config: Some(
+            json!({
+                "rules": { "tok": { "type": "pattern", "pattern": "tok_[a-z0-9]+", "redaction": { "method": "replace", "text": "<12>" } } },
+                "applications": { first: ["tok"] },
+            })
+            .to_string(),
+        ),
+        ..with_config(json!({
+            "rules": { "digits": { "type": "pattern", "pattern": "[0-9]+", "redaction": { "method": "mask" } } },
+            "applications": { "$error.value": ["digits"] },
+        }))
+    };
+        let event = scrubbed_with(
+            &settings,
+            Item::Event,
+            json!({ "exception": { "values": [{ "type": "E", "value": "for tok_a1 now" }] } }),
+        );
+        // Replaced first; the mask that runs after it finds no digit left, as
+        // Relay leaves what a rule put in alone. The other way round, the mask
+        // would take the `1` and leave `<12>*`.
+        assert_eq!(
+            event["exception"]["values"][0]["value"], "for <12> now",
+            "{first}"
+        );
+    }
 }

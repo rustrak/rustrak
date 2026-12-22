@@ -100,6 +100,7 @@ import * as StructuredDataStories from './structured-data.stories';
   <Guarantee story="Keyboard">It is one tab stop. Down and Up move, Home and End jump, Right opens or enters, Left closes or climbs, Enter and Space toggle.</Guarantee>
   <Guarantee story="Copy">Every row copies its value, and its path from the root, such as `region.zones[0]`. Copying never toggles the row.</Guarantee>
   <Guarantee story="Scalar">A scalar renders as itself, with no tree and no buttons.</Guarantee>
+  <Guarantee story="CustomScalar">`scalar` draws a value its own way, given its keys from the root; a value it leaves `undefined` keeps the tree's own.</Guarantee>
 </Guarantees>
 
 </Section>

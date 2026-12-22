@@ -1,7 +1,8 @@
 //! Personal data taken out of an item before anything stores it: the data
 //! scrubber ([`crate::pii`]), and with "Prevent Storing of IP Addresses"
 //! the fields Relay removes with `scrubIpAddresses` (`relay-pii`
-//! `KNOWN_IP_FIELDS`).
+//! `KNOWN_IP_FIELDS`). An error's or a transaction's are the scrubber's,
+//! which empties them and records it in `_meta`; here go the rest.
 
 use std::sync::Arc;
 
@@ -45,7 +46,10 @@ impl Scrub {
     pub fn value(&self, item: Item, json: &mut Value) -> bool {
         let removed = self.scrub_ip
             && match item {
-                Item::Event | Item::Replay => event(json),
+                // An event's own fields are the data scrubber's, which
+                // leaves them empty and says so in `_meta`, as Relay does.
+                Item::Event => event_spans(json),
+                Item::Replay => event(json),
                 Item::Span => span(json),
                 Item::Logs | Item::Spans | Item::TraceMetrics => container(json),
             };
@@ -98,7 +102,12 @@ fn event(event: &mut Value) -> bool {
             removed |= object.remove(key).is_some();
         }
     }
-    // A transaction's own span and its children.
+    event_spans(event) || removed
+}
+
+/// A transaction's own span and its children.
+fn event_spans(event: &mut Value) -> bool {
+    let mut removed = false;
     removed |= without_attributes(event.pointer_mut("/contexts/trace/data"));
     if let Some(spans) = event.get_mut("spans").and_then(Value::as_array_mut) {
         for child in spans {

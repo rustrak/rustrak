@@ -104,6 +104,11 @@ async fn a_new_project_scrubs_with_the_defaults() {
         event["extra"],
         json!({ "password": "[Filtered]", "plan": "pro" })
     );
+    // What was filtered, kept with the event for the dashboard to show.
+    assert_eq!(
+        event["_meta"]["extra"]["password"][""]["rem"],
+        json!([["@password:filter", "s", 0, 10]])
+    );
     assert_eq!(
         event["exception"]["values"][0]["value"],
         "password hunter2 rejected"

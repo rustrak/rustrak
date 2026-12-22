@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isNonEmpty, readEventPayload } from './event-payload';
+import { META, nodeOf } from '@/shared/lib/meta';
+import { isNonEmpty, keyValueRows, readEventPayload } from './event-payload';
 
 describe('isNonEmpty', () => {
   it('is true for a record with keys', () => {
@@ -112,5 +113,132 @@ describe('context groups', () => {
 
   it('has no groups for an event with none of them', () => {
     expect(readEventPayload({}).contextGroups).toEqual([]);
+  });
+});
+
+const rem = (rule: string) => ({ '': { rem: [[rule, 'x']] } });
+
+describe('readEventPayload with _meta', () => {
+  it('finds what scrubbing recorded for each context and user value', () => {
+    const payload = readEventPayload({
+      user: { id: '1', email: null, data: { token: null } },
+      contexts: { app: { secret: null, name: 'web' } },
+      _meta: {
+        user: {
+          email: rem('@email'),
+          data: { token: rem('@password:filter') },
+        },
+        contexts: { app: { secret: rem('project:0') } },
+      },
+    });
+    const user = payload.contextGroups.find((g) => g.id === 'user');
+    // Taken out, they are still listed, to read `<redacted>`.
+    expect(
+      user?.attributes.map((a) => [a.key, nodeOf(a.meta)?.rem?.[0]?.[0]]),
+    ).toEqual([
+      ['id', undefined],
+      ['email', '@email'],
+      ['data.token', '@password:filter'],
+    ]);
+    const app = payload.contextGroups.find((g) => g.id === 'context:app');
+    expect(
+      nodeOf(app?.attributes.find((a) => a.key === 'secret')?.meta)
+        ?.rem?.[0]?.[0],
+    ).toBe('project:0');
+    expect(app?.attributes.find((a) => a.key === 'name')?.meta).toBeUndefined();
+  });
+});
+
+describe('readEventPayload with _meta, on what is shown in parts', () => {
+  const payload = readEventPayload({
+    exception: {
+      values: [
+        {
+          type: 'E',
+          value: null,
+          stacktrace: {
+            frames: [{ function: 'f', vars: { pw: '[Filtered]' } }],
+          },
+        },
+      ],
+    },
+    threads: {
+      values: [{ id: 1, stacktrace: { frames: [{ vars: { token: 'x' } }] } }],
+    },
+    breadcrumbs: {
+      values: [{ message: 'a' }, { message: 'b' }],
+    },
+    tags: { secret: null, card: 'ab**', env: 'prod', empty: null },
+    _meta: {
+      exception: {
+        values: {
+          0: {
+            value: rem('project:drop'),
+            stacktrace: {
+              frames: { 0: { vars: { pw: rem('@password:filter') } } },
+            },
+          },
+        },
+      },
+      threads: {
+        values: {
+          0: { stacktrace: { frames: { 0: { vars: { token: rem('t') } } } } },
+        },
+      },
+      breadcrumbs: { values: { 1: { message: rem('crumb') } } },
+      tags: { secret: rem('project:drop'), card: rem('project:digits') },
+    },
+  });
+
+  it('gives each exception, frame and crumb what was recorded for it', () => {
+    const exc = payload.exception?.values?.[0];
+    expect(nodeOf(exc?.[META]?.value as never)?.rem?.[0]?.[0]).toBe(
+      'project:drop',
+    );
+    expect(
+      nodeOf(
+        (exc?.stacktrace?.frames?.[0]?.[META]?.vars as Record<string, never>)
+          ?.pw,
+      )?.rem?.[0]?.[0],
+    ).toBe('@password:filter');
+    expect(payload.threads[0]?.stacktrace?.frames?.[0]?.[META]?.vars).toEqual({
+      token: rem('t'),
+    });
+    expect(payload.breadcrumbs.map((c) => c[META])).toEqual([
+      undefined,
+      { message: rem('crumb') },
+    ]);
+  });
+
+  it('leaves it out of what is copied as JSON', () => {
+    expect(JSON.stringify(payload.exception)).not.toContain('rem');
+    expect(JSON.stringify(payload.threads)).not.toContain('rem');
+    expect(JSON.stringify(payload.breadcrumbs)).not.toContain('rem');
+  });
+
+  it('keeps a tag taken out, and only that one', () => {
+    expect(payload.tags).toEqual({ secret: '', card: 'ab**', env: 'prod' });
+    expect(nodeOf(payload.tagsMeta?.secret as never)?.rem?.[0]?.[0]).toBe(
+      'project:drop',
+    );
+  });
+});
+
+describe('keyValueRows', () => {
+  it('reads headers sent as an object or as pairs, each with its place', () => {
+    expect(keyValueRows({ Accept: '*/*' })).toEqual([
+      { key: 'Accept', value: '*/*', at: ['Accept'] },
+    ]);
+    expect(
+      keyValueRows([
+        ['Accept', '*/*'],
+        ['Authorization', '[Filtered]'],
+      ]),
+    ).toEqual([
+      { key: 'Accept', value: '*/*', at: [0, 1] },
+      { key: 'Authorization', value: '[Filtered]', at: [1, 1] },
+    ]);
+    expect(keyValueRows(undefined)).toEqual([]);
+    expect(keyValueRows([['only-a-key'], 'junk'])).toEqual([]);
   });
 });

@@ -135,6 +135,117 @@ test.describe('project settings', () => {
     expect(body).not.toContain('ORD-77');
   });
 
+  test('what was scrubbed is marked on the event, with the rule that did it', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const { issueId } = await sendError(request, project.dsn, {
+      type: 'LoginError',
+      value: 'login failed',
+      extra: {
+        password: 'hunter2',
+        a_password_number: 42,
+        plan: 'pro',
+        nested: { creds: { password: 'x' } },
+      },
+      // Headers as pairs, as Relay stores them.
+      request: {
+        method: 'GET',
+        url: 'https://api.example.com/',
+        headers: [['Authorization', 'Bearer abc']],
+      },
+    });
+
+    await page.goto(`/projects/${project.id}/issues/${issueId}`);
+    const details = page.locator('#details');
+    // The value, the header and the one nested in a tree, each marked.
+    const filtered = details.getByText('[Filtered]', { exact: true });
+    await expect(filtered).toHaveCount(3);
+    for (const each of await filtered.all()) {
+      await expect(each).toHaveClass(/bg-danger-surface/);
+    }
+    // A header row of its own, named by the header, not a tree of the pair.
+    await expect(
+      details.getByText('Authorization', { exact: true }),
+    ).toBeVisible();
+    await filtered.first().hover();
+    await expect(
+      page.getByText(
+        'Replaced by a data scrubbing rule in the project settings',
+      ),
+    ).toBeVisible();
+    // A value taken out reads as one, not as the `null` it became.
+    await expect(details.getByText('<redacted>')).toBeVisible();
+    await expect(details.getByText('pro', { exact: true })).not.toHaveClass(
+      /bg-danger-surface/,
+    );
+  });
+
+  test('what was scrubbed in the trace, the trail, the tags and the user is marked too', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const set = await request.patch(`/api/projects/${project.id}`, {
+      data: {
+        scrub_ip_addresses: true,
+        relay_pii_config: JSON.stringify({
+          rules: {},
+          applications: {
+            'tags.secret': ['@anything:remove'],
+            // The defaults leave an exception's message alone, as Relay's do.
+            '$error.value': ['@creditcard:filter'],
+            // A URL is only scrubbed when a selector names it, as in Relay.
+            'request.url': ['@urlauth:legacy'],
+          },
+        }),
+      },
+    });
+    expect(set.ok()).toBe(true);
+    const { issueId } = await sendError(request, project.dsn, {
+      type: 'LoginError',
+      value: 'declined card 4242424242424242',
+      vars: { password: 'pw', attempts: 3 },
+      request: { url: 'https://jane:hunter2@api.example.com/login' },
+      more: {
+        logentry: { formatted: 'charged 4242424242424242' },
+        breadcrumbs: {
+          values: [{ category: 'auth', message: 'paid with 4242424242424242' }],
+        },
+        tags: { secret: 'shh', team: 'core' },
+        user: { id: '42', ip_address: '198.51.100.1' },
+      },
+    });
+
+    await page.goto(`/projects/${project.id}/issues/${issueId}`);
+    const marked = async (section: string, text: string) => {
+      const found = page
+        .locator(`#${section}`)
+        .getByText(text, { exact: true });
+      await expect(found.first()).toBeVisible();
+      // The tint is on the span around the text (`<redacted>` is in an `<i>`).
+      for (const each of await found.all()) {
+        await expect(
+          each.locator('xpath=ancestor-or-self::span[1]'),
+        ).toHaveClass(/bg-danger-surface/);
+      }
+    };
+    // The exception's value and a variable of the frame.
+    await expect(
+      page.locator('#stacktrace').getByText('[Filtered]', { exact: true }),
+    ).toHaveCount(2);
+    await marked('stacktrace', '[Filtered]');
+    await marked('breadcrumbs', '[Filtered]');
+    await marked('details', '[creditcard]'); // the log entry
+    await marked('tags', '<redacted>');
+    await marked('highlights', '[Filtered]'); // the password in the URL
+    await marked('context', '<redacted>'); // the user's address
+    await expect(
+      page.locator('#tags').getByText('core', { exact: true }),
+    ).not.toHaveClass(/bg-danger-surface/);
+  });
+
   test('a member sees a project only once added to it', async ({
     page,
     browser,

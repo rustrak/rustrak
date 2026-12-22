@@ -2,7 +2,7 @@
 //! selects a value.
 
 use regex::RegexSet;
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 use super::conventions;
 use super::pairs::{self, Pair};
@@ -39,41 +39,68 @@ impl Application {
     }
 }
 
+/// What scrubbing a value records for `_meta`, laid out as Relay lays it
+/// out: the value's own remarks under `""`, its fields' under their keys.
+/// `None` when nothing changed.
+pub(super) type Meta = Option<Map<String, Value>>;
+
+/// The `_meta` of a value with `remarks`, `len` characters long before.
+fn node(remarks: Vec<Value>, len: Option<usize>) -> Meta {
+    let mut own = json!({ "rem": remarks });
+    if let Some(len) = len {
+        own["len"] = len.into();
+    }
+    Some(Map::from_iter([(String::new(), own)]))
+}
+
+/// Records `child`, the `_meta` of the field `key`, in `meta`.
+fn put(meta: &mut Meta, key: impl std::fmt::Display, child: Meta) {
+    if let Some(child) = child {
+        meta.get_or_insert_default()
+            .insert(key.to_string(), Value::Object(child));
+    }
+}
+
 /// Strings no rule touches.
 const PLAIN_WORDS: [&str; 5] = ["", "true", "false", "null", "undefined"];
 
 /// Scrubs the fields of `value`, a value of `shape` at `parent` (the root
-/// when `None`). Says whether anything changed.
+/// when `None`).
 pub(super) fn children(
     apps: &[Application],
     value: &mut Value,
     shape: Shape,
     pii: Pii,
     parent: Option<&Path>,
-) -> bool {
-    let mut changed = false;
+) -> Meta {
+    let mut meta = None;
     match value {
         Value::Object(map) if shape == Shape::Attributes => {
             // Each attribute is its value, entered with the attribute's key.
             for (key, attribute) in map.iter_mut() {
                 if let Some(inner) = attribute.get_mut("value") {
                     let path = Path::new(parent, Some(key), None, Types::of(inner));
-                    changed |= visit(apps, inner, Shape::Free, conventions::span_data(key), &path);
+                    let inner = visit(apps, inner, Shape::Free, conventions::span_data(key), &path);
+                    let inner = inner.map(|inner| Map::from_iter([("value".into(), inner.into())]));
+                    put(&mut meta, key, inner);
                 }
             }
         }
         Value::Object(map) => {
             for (key, child) in map.iter_mut() {
-                changed |= enter(apps, child, shape, pii, parent, key);
+                let child = enter(apps, child, shape, pii, parent, key);
+                put(&mut meta, key, child);
             }
         }
         Value::Array(items) if is_pairs(items) => {
             // `[["key", value], ...]`: each value as the key's.
-            for pair in items.iter_mut() {
+            for (index, pair) in items.iter_mut().enumerate() {
                 if let Value::Array(pair) = pair
                     && let [Value::String(key), child] = &mut pair[..]
                 {
-                    changed |= enter(apps, child, shape, pii, parent, key);
+                    let child = enter(apps, child, shape, pii, parent, key);
+                    let child = child.map(|child| Map::from_iter([("1".into(), child.into())]));
+                    put(&mut meta, index, child);
                 }
             }
         }
@@ -82,17 +109,18 @@ pub(super) fn children(
                 let field = shape.element(child);
                 let pii = field.pii.unwrap_or(pii);
                 let path = Path::new(parent, None, Some(index), field.shape.types(child));
-                changed |= visit(apps, child, field.shape, pii, &path);
+                let child = visit(apps, child, field.shape, pii, &path);
+                put(&mut meta, index, child);
             }
         }
         _ => {}
     }
-    changed
+    meta
 }
 
 /// Scrubs an item of the EAP protocols or a span: Relay enters them as a
 /// field with no name, so `$log.body` selects a log's body.
-pub(super) fn item(apps: &[Application], value: &mut Value, shape: Shape) -> bool {
+pub(super) fn item(apps: &[Application], value: &mut Value, shape: Shape) -> Meta {
     let root = Path::new(None, Some(""), None, shape.types(value));
     children(apps, value, shape, Pii::False, Some(&root))
 }
@@ -105,7 +133,7 @@ fn enter(
     pii: Pii,
     parent: Option<&Path>,
     key: &str,
-) -> bool {
+) -> Meta {
     let field = shape.field(key, child);
     let path = Path::new(parent, Some(key), None, field.shape.types(child));
     visit(apps, child, field.shape, field.pii.unwrap_or(pii), &path)
@@ -120,9 +148,9 @@ pub(super) fn is_pairs(items: &[Value]) -> bool {
 }
 
 /// Scrubs `value`, at the end of `path`, and what it holds.
-fn visit(apps: &[Application], value: &mut Value, shape: Shape, pii: Pii, path: &Path) -> bool {
+fn visit(apps: &[Application], value: &mut Value, shape: Shape, pii: Pii, path: &Path) -> Meta {
     match value {
-        Value::Null | Value::Bool(_) => false,
+        Value::Null | Value::Bool(_) => None,
         Value::String(text) => match shape {
             // Relay parses these first, and scrubs what they hold.
             Shape::Query => text_pairs(apps, value, pii, path, pairs::query),
@@ -149,13 +177,13 @@ fn visit(apps: &[Application], value: &mut Value, shape: Shape, pii: Pii, path: 
                 );
                 string(apps, value, Pii::True, &formatted)
             }
-            _ if PLAIN_WORDS.contains(&text.as_str()) => false,
+            _ if PLAIN_WORDS.contains(&text.as_str()) => None,
             _ => string(apps, value, pii, path),
         },
         _ => {
-            if apply(apps, path, pii, None).is_err() {
+            if let Err(Removed(remark)) = apply(apps, path, pii, None) {
                 *value = Value::Null;
-                return true;
+                return node(vec![remark], None);
             }
             children(apps, value, shape, pii, Some(path))
         }
@@ -163,41 +191,42 @@ fn visit(apps: &[Application], value: &mut Value, shape: Shape, pii: Pii, path: 
 }
 
 /// Applies the rules to `value`, a string.
-fn string(apps: &[Application], value: &mut Value, pii: Pii, path: &Path) -> bool {
+fn string(apps: &[Application], value: &mut Value, pii: Pii, path: &Path) -> Meta {
     let Value::String(string) = value else {
-        return false;
+        return None;
     };
     if PLAIN_WORDS.contains(&string.as_str()) {
-        return false;
+        return None;
     }
     let mut text = Text::new(std::mem::take(string));
-    let removed = apply(apps, path, pii, Some(&mut text)).is_err();
+    let removed = apply(apps, path, pii, Some(&mut text));
     let changed = text.changed();
-    *string = text.into_string();
-    if removed {
+    let (scrubbed, mut remarks, len) = text.into_parts();
+    *string = scrubbed;
+    let len = changed.then_some(len);
+    if let Err(Removed(remark)) = removed {
         *value = Value::Null;
-        return true;
+        remarks.push(remark);
+        return node(remarks, len);
     }
-    changed
+    if changed { node(remarks, len) } else { None }
 }
 
 /// A path, scrubbed without its file name; taken out, the file name is
 /// left. One with no directory is left alone, as Relay leaves it.
-fn image_path(apps: &[Application], value: &mut Value, pii: Pii, path: &Path) -> bool {
+fn image_path(apps: &[Application], value: &mut Value, pii: Pii, path: &Path) -> Meta {
     let Value::String(text) = value else {
-        return false;
+        return None;
     };
-    let Some(at) = text.rfind(['/', '\\']) else {
-        return false;
-    };
+    let at = text.rfind(['/', '\\'])?;
     let file = text.split_off(at);
     let mut directory = Value::String(std::mem::take(text));
-    let changed = string(apps, &mut directory, pii, path);
+    let meta = string(apps, &mut directory, pii, path);
     *value = Value::String(match directory {
         Value::String(directory) => directory + &file,
         _ => file[1..].to_string(),
     });
-    changed
+    meta
 }
 
 /// `value`, text of `name=value` pairs that `parse` reads, scrubbed pair by
@@ -208,9 +237,9 @@ fn text_pairs(
     pii: Pii,
     path: &Path,
     parse: fn(&str) -> Vec<Pair>,
-) -> bool {
+) -> Meta {
     let Value::String(text) = value else {
-        return false;
+        return None;
     };
     let mut found = parse(text);
     scrub_pairs(apps, value, &mut found, pii, path)
@@ -224,45 +253,71 @@ fn scrub_pairs(
     found: &mut [Pair],
     pii: Pii,
     path: &Path,
-) -> bool {
+) -> Meta {
     let container = Path {
         types: Types::OBJECT,
         ..*path
     };
-    if apply(apps, &container, pii, None).is_err() {
+    if let Err(Removed(remark)) = apply(apps, &container, pii, None) {
         *value = Value::Null;
-        return true;
+        return node(vec![remark], None);
     }
-    let mut changed = false;
+    let mut meta = None;
     for pair in found.iter_mut() {
         let step = Path::new(Some(&container), Some(&pair.name), None, Types::STRING);
-        if string(apps, &mut pair.value, pii, &step) {
+        if let Some(scrubbed) = string(apps, &mut pair.value, pii, &step) {
             pair.changed = true;
-            changed = true;
+            put(&mut meta, &pair.name, Some(scrubbed));
         }
     }
-    if changed && let Value::String(text) = value {
-        *text = pairs::rewrite(text, found);
+    let Value::String(text) = value else {
+        return None;
+    };
+    let meta = rewritten(text, meta)?;
+    *text = pairs::rewrite(text, found);
+    Some(meta)
+}
+
+/// The `_meta` of `text`, kept as a string though its parts were
+/// scrubbed one by one, as `inner` records them: the remarks of every
+/// part, without their ranges, which are the parts' own.
+fn rewritten(text: &str, inner: Meta) -> Meta {
+    fn collect(meta: &Map<String, Value>, remarks: &mut Vec<Value>) {
+        for (key, child) in meta {
+            if key.is_empty() {
+                for remark in child["rem"].as_array().into_iter().flatten() {
+                    let remark = json!([remark[0], remark[1]]);
+                    if !remarks.contains(&remark) {
+                        remarks.push(remark);
+                    }
+                }
+            } else if let Value::Object(child) = child {
+                collect(child, remarks);
+            }
+        }
     }
-    changed
+    let mut remarks = Vec::new();
+    collect(&inner?, &mut remarks);
+    node(remarks, Some(text.chars().count()))
 }
 
 /// `request.data` sent as text: JSON or a form is scrubbed by its fields
 /// and written back in its form; other text is one value.
-fn body(apps: &[Application], value: &mut Value, pii: Pii, path: &Path) -> bool {
+fn body(apps: &[Application], value: &mut Value, pii: Pii, path: &Path) -> Meta {
     let Value::String(text) = value else {
-        return false;
+        return None;
     };
     if let Ok(mut parsed) = serde_json::from_str::<Value>(text) {
         let parsed_path = Path {
             types: Types::of(&parsed),
             ..*path
         };
-        if !visit(apps, &mut parsed, Shape::Free, pii, &parsed_path) {
-            return false;
-        }
+        let meta = rewritten(
+            text,
+            visit(apps, &mut parsed, Shape::Free, pii, &parsed_path),
+        )?;
         *value = Value::String(parsed.to_string());
-        return true;
+        return Some(meta);
     }
     if let Some(mut found) = pairs::form(text) {
         return scrub_pairs(apps, value, &mut found, pii, path);

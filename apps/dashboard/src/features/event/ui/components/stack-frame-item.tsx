@@ -6,8 +6,12 @@ import {
   type StackFrame,
 } from '@/features/event/lib/format-stack-trace';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { META, type MetaTree, metaTreeAt, nodeOf } from '@/shared/lib/meta';
 import { cn } from '@/shared/lib/utils';
+import { annotatedScalar } from '@/shared/ui/components/annotated-scalar';
+import { AnnotatedText } from '@/shared/ui/components/annotated-text';
 import { codeTheme } from '@/shared/ui/components/code-theme';
+import { DataTree } from '@/shared/ui/components/data-tree';
 import {
   type SyntaxHighlighter,
   useSyntaxHighlighter,
@@ -124,7 +128,9 @@ export function StackFrameItem({
           language={detectLanguage(frame.filename)}
         />
       )}
-      {isExpanded && vars && <FrameVariables vars={vars} />}
+      {isExpanded && vars && (
+        <FrameVariables vars={vars} meta={metaTreeAt(frame[META], ['vars'])} />
+      )}
     </div>
   );
 }
@@ -197,7 +203,13 @@ function FrameSource({
   );
 }
 
-function FrameVariables({ vars }: { vars: Record<string, unknown> }) {
+function FrameVariables({
+  vars,
+  meta,
+}: {
+  vars: Record<string, unknown>;
+  meta: MetaTree | undefined;
+}) {
   const t = useTranslations('events');
   return (
     <div className="space-y-1.5 border-border-divider border-t px-4 py-3">
@@ -207,7 +219,7 @@ function FrameVariables({ vars }: { vars: Record<string, unknown> }) {
           <div key={key} className="flex gap-2 font-mono text-mono-sm">
             <dt className="shrink-0 text-fg-meta">{key}</dt>
             <dd className="min-w-0 break-all text-fg">
-              {typeof value === 'string' ? value : JSON.stringify(value)}
+              <FrameVariable value={value} meta={metaTreeAt(meta, [key])} />
             </dd>
           </div>
         ))}
@@ -281,4 +293,25 @@ function CodeLine({
       </div>
     </div>
   );
+}
+
+/** A variable's value, with what data scrubbing changed in it marked. */
+function FrameVariable({
+  value,
+  meta,
+}: {
+  value: unknown;
+  meta: MetaTree | undefined;
+}) {
+  const own = nodeOf(meta);
+  if (own?.rem?.length) {
+    return (
+      <AnnotatedText text={value == null ? null : String(value)} meta={own} />
+    );
+  }
+  // What scrubbing changed inside it is marked in a tree.
+  if (meta && value !== null && typeof value === 'object') {
+    return <DataTree value={value} scalar={annotatedScalar(meta)} />;
+  }
+  return <>{typeof value === 'string' ? value : JSON.stringify(value)}</>;
 }

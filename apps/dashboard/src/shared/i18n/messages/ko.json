@@ -54,7 +54,12 @@
     "closeNavigation": "내비게이션 닫기",
     "attributes": "속성",
     "ownAttributes": "사용자 정의",
-    "filterByValue": "이 값으로 필터"
+    "filterByValue": "이 값으로 필터",
+    "scrubbed": {
+      "redacted": "숨김",
+      "project": "{method, select, removed {제거됨} replaced {대체됨} masked {마스킹됨} pseudonymized {가명 처리됨} encrypted {암호화됨} other {주석 처리됨}}: 프로젝트 설정의 데이터 스크러빙 규칙",
+      "instance": "{method, select, removed {제거됨} replaced {대체됨} masked {마스킹됨} pseudonymized {가명 처리됨} encrypted {암호화됨} other {주석 처리됨}}: 서버 구성의 데이터 스크러빙 규칙"
+    }
   },
   "theme": {
     "light": "라이트",

@@ -130,6 +130,12 @@ type ErrorEvent = {
   user?: string;
   /** The replay recording when it was sent, as the browser SDK says. */
   replayId?: string;
+  extra?: Record<string, unknown>;
+  request?: Record<string, unknown>;
+  /** The variables of the frame, which then is the app's own. */
+  vars?: Record<string, unknown>;
+  /** Anything else the event carries, as the SDK sends it. */
+  more?: Record<string, unknown>;
 };
 
 /**
@@ -156,6 +162,9 @@ export async function sendError(
           environment: 'production',
           release: error.release,
           user: error.user ? { id: error.user } : undefined,
+          extra: error.extra,
+          request: error.request,
+          ...error.more,
           exception: {
             values: [
               {
@@ -167,6 +176,7 @@ export async function sendError(
                       filename: 'app.py',
                       function: error.fn ?? 'handler',
                       lineno: 42,
+                      ...(error.vars && { in_app: true, vars: error.vars }),
                     },
                   ],
                 },

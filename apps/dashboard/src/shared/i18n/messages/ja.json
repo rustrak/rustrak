@@ -54,7 +54,12 @@
     "closeNavigation": "ナビゲーションを閉じる",
     "attributes": "属性",
     "ownAttributes": "カスタム",
-    "filterByValue": "この値で絞り込む"
+    "filterByValue": "この値で絞り込む",
+    "scrubbed": {
+      "redacted": "非表示",
+      "project": "{method, select, removed {削除済み} replaced {置換済み} masked {マスク済み} pseudonymized {仮名化済み} encrypted {暗号化済み} other {注釈付き}}：プロジェクト設定のデータスクラビングルール",
+      "instance": "{method, select, removed {削除済み} replaced {置換済み} masked {マスク済み} pseudonymized {仮名化済み} encrypted {暗号化済み} other {注釈付き}}：サーバー設定のデータスクラビングルール"
+    }
   },
   "theme": {
     "light": "ライト",

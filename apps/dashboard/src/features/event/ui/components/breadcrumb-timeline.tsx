@@ -12,7 +12,10 @@ import { useFormatter } from 'use-intl';
 import type { GroupedBreadcrumb } from '@/features/event/lib/breadcrumbs';
 import { levelText } from '@/shared/config/levels';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { META, type MetaNode, metaTreeAt, nodeOf } from '@/shared/lib/meta';
 import { cn } from '@/shared/lib/utils';
+import { annotatedScalar } from '@/shared/ui/components/annotated-scalar';
+import { AnnotatedText } from '@/shared/ui/components/annotated-text';
 import { AnsiText } from '@/shared/ui/components/ansi-text';
 import { DataTree } from '@/shared/ui/components/data-tree';
 
@@ -68,7 +71,10 @@ export function BreadcrumbTimeline({
                 the whole point of the crumb, and a row without data has no
                 expanded state to show the rest in. */}
             <span className="min-w-0 flex-1 break-words text-value text-fg-secondary">
-              {crumb.message ? <AnsiText text={crumb.message} /> : ''}
+              <CrumbMessage
+                message={crumb.message}
+                meta={nodeOf(metaTreeAt(crumb[META], ['message']))}
+              />
             </span>
             {crumb.timestamp ? (
               <time className="shrink-0 font-mono text-mono-sm text-fg-ghost tabular-nums">
@@ -92,6 +98,7 @@ export function BreadcrumbTimeline({
                 </summary>
                 <DataTree
                   value={crumb.data}
+                  scalar={annotatedScalar(metaTreeAt(crumb[META], ['data']))}
                   className="overflow-x-auto border-border-divider border-t bg-panel py-2 pr-3 pl-7"
                 />
               </details>
@@ -103,4 +110,16 @@ export function BreadcrumbTimeline({
       })}
     </ol>
   );
+}
+
+/** What a crumb says, with what data scrubbing changed in it marked. */
+function CrumbMessage({
+  message,
+  meta,
+}: {
+  message: string | undefined;
+  meta: MetaNode | undefined;
+}) {
+  if (meta?.rem?.length) return <AnnotatedText text={message} meta={meta} />;
+  return message ? <AnsiText text={message} /> : null;
 }

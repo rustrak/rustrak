@@ -1,6 +1,8 @@
 import type { EventDetailResponse } from '@rustrak/client';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { type MetaNode, metaTreeAt, nodeOf } from '@/shared/lib/meta';
 import { cn } from '@/shared/lib/utils';
+import { AnnotatedText } from '@/shared/ui/components/annotated-text';
 
 interface EventHighlightsProps {
   event: EventDetailResponse;
@@ -26,6 +28,8 @@ interface Highlight {
   labelKey: string;
   value?: string;
   mono?: boolean;
+  /** What data scrubbing recorded for the value, when it is the event's own. */
+  meta?: MetaNode;
 }
 
 /**
@@ -46,6 +50,7 @@ export function EventHighlights({
   const request = asRecord(eventData.request);
   const runtime = asRecord(contexts?.runtime);
   const trace = asRecord(contexts?.trace);
+  const metaAt = (path: string[]) => nodeOf(metaTreeAt(eventData._meta, path));
 
   const runtimeLabel =
     [str(runtime?.name), str(runtime?.version)].filter(Boolean).join(' ') ||
@@ -61,11 +66,13 @@ export function EventHighlights({
       labelKey: 'highlights.transaction',
       value: str(eventData.transaction) ?? tags.transaction,
       mono: true,
+      meta: metaAt(['transaction']),
     },
     {
       labelKey: 'highlights.url',
       value: str(request?.url) ?? tags.url,
       mono: true,
+      meta: metaAt(['request', 'url']),
     },
     {
       labelKey: 'highlights.environment',
@@ -73,9 +80,19 @@ export function EventHighlights({
     },
     { labelKey: 'highlights.release', value: event.release, mono: true },
     // A release's build per target (Android versionCode, Apple build number).
-    { labelKey: 'highlights.dist', value: str(eventData.dist), mono: true },
+    {
+      labelKey: 'highlights.dist',
+      value: str(eventData.dist),
+      mono: true,
+      meta: metaAt(['dist']),
+    },
     { labelKey: 'highlights.runtime', value: runtimeLabel || undefined },
-    { labelKey: 'highlights.traceId', value: str(trace?.trace_id), mono: true },
+    {
+      labelKey: 'highlights.traceId',
+      value: str(trace?.trace_id),
+      mono: true,
+      meta: metaAt(['contexts', 'trace', 'trace_id']),
+    },
   ].filter((i) => Boolean(i.value));
 
   if (items.length === 0) {
@@ -101,7 +118,7 @@ export function EventHighlights({
                   it.mono && 'font-mono text-xs',
                 )}
               >
-                {it.value}
+                <AnnotatedText text={it.value} meta={it.meta} />
               </dd>
             </div>
           ))}

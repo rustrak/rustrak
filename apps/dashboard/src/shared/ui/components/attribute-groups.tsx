@@ -15,6 +15,9 @@ import {
   attributeGroups,
   attributeText,
 } from '@/shared/lib/attributes';
+import { type MetaTree, nodeOf } from '@/shared/lib/meta';
+import { annotatedScalar } from '@/shared/ui/components/annotated-scalar';
+import { AnnotatedText } from '@/shared/ui/components/annotated-text';
 import { DataTree } from '@/shared/ui/components/data-tree';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 
@@ -80,6 +83,7 @@ export function AttributeCards({
                 name={attribute.key}
                 group={group.name}
                 value={attribute.value}
+                meta={attribute.meta}
                 onFilter={onFilter}
               />
             ))}
@@ -88,6 +92,11 @@ export function AttributeCards({
       ))}
     </div>
   );
+}
+
+/** The text of a value: none for one scrubbing took out, to read `<redacted>`. */
+function shownText(value: unknown, meta: ReturnType<typeof nodeOf>) {
+  return value == null && meta ? null : attributeText(value);
 }
 
 /**
@@ -102,16 +111,21 @@ function Attribute({
   name,
   group,
   value,
+  meta,
   onFilter,
 }: {
   name: string;
   group: string;
   value: unknown;
+  /** What data scrubbing changed in it and in what it holds. */
+  meta?: MetaTree;
   onFilter?: (key: string, value: string) => void;
 }) {
   const t = useTranslations('common');
   const { copied, copy } = useCopy();
   const text = attributeText(value);
+  const own = nodeOf(meta);
+  const shown = <AnnotatedText text={shownText(value, own)} meta={own} />;
   // An object or array opens as a tree, so it always folds.
   const nested = value !== null && typeof value === 'object';
   // Folded onto one line, a value with line breaks loses them even if it fits.
@@ -145,7 +159,7 @@ function Attribute({
                 focusRingInset,
               )}
             >
-              <span className="min-w-0 flex-1 truncate">{text}</span>
+              <span className="min-w-0 flex-1 truncate">{shown}</span>
               <ChevronRightIcon
                 size="sm"
                 className={cn(
@@ -168,7 +182,7 @@ function Attribute({
               }}
               className="min-w-0 flex-1 truncate"
             >
-              {text}
+              {shown}
             </span>
           )}
           {onFilter ? (
@@ -195,6 +209,7 @@ function Attribute({
         {open && nested ? (
           <DataTree
             value={value}
+            scalar={annotatedScalar(meta)}
             className="col-span-2 max-h-96 overflow-auto border-border-divider border-t bg-surface py-2 pr-3 pl-7"
           />
         ) : open ? (

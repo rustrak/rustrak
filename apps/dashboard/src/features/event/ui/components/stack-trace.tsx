@@ -3,6 +3,8 @@ import {
   orderFramesForDisplay,
 } from '@/features/event/lib/format-stack-trace';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { META, type MetaNode, metaTreeAt, nodeOf } from '@/shared/lib/meta';
+import { AnnotatedText } from '@/shared/ui/components/annotated-text';
 import { AnsiText } from '@/shared/ui/components/ansi-text';
 import { type FrameSourceUrl, StackFrameItem } from './stack-frame-item';
 
@@ -46,7 +48,10 @@ export function StackTrace({
                 {exc.type}
               </h3>
               <p className="font-mono text-mono text-fg-secondary">
-                {exc.value ? <AnsiText text={exc.value} /> : null}
+                <ExceptionValue
+                  value={exc.value}
+                  meta={nodeOf(metaTreeAt(exc[META], ['value']))}
+                />
               </p>
             </div>
 
@@ -73,4 +78,16 @@ export function StackTrace({
       })}
     </div>
   );
+}
+
+/** The message, with what data scrubbing changed in it marked. */
+function ExceptionValue({
+  value,
+  meta,
+}: {
+  value: string | undefined;
+  meta: MetaNode | undefined;
+}) {
+  if (meta?.rem?.length) return <AnnotatedText text={value} meta={meta} />;
+  return value ? <AnsiText text={value} /> : null;
 }

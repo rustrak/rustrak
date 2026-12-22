@@ -2,6 +2,7 @@
 //! from its end, as Relay's selectors are.
 
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use super::schema::{Pii, Types};
@@ -338,4 +339,34 @@ fn parse_item(text: &str) -> Option<(Item, &str)> {
         return Some((Item::Key(text[..end].to_string()), &text[end..]));
     }
     None
+}
+
+/// The order Relay sorts selectors in, and so runs their rules in: the
+/// order its `SelectorSpec` derives (`And`, `Or`, `Not`, `Path`, then what
+/// each holds), not the order of their text.
+pub(super) fn relay_order(a: &Selector, b: &Selector) -> Ordering {
+    fn rank(s: &Selector) -> u8 {
+        match s {
+            Selector::And(_) => 0,
+            Selector::Or(_) => 1,
+            Selector::Not(_) => 2,
+            Selector::Path(_) => 3,
+            Selector::ByKey(_) => 4,
+        }
+    }
+    fn list(a: &[Selector], b: &[Selector]) -> Ordering {
+        a.iter()
+            .zip(b)
+            .map(|(a, b)| relay_order(a, b))
+            .find(|o| o.is_ne())
+            .unwrap_or_else(|| a.len().cmp(&b.len()))
+    }
+    match (a, b) {
+        (Selector::And(a), Selector::And(b)) | (Selector::Or(a), Selector::Or(b)) => list(a, b),
+        (Selector::Not(a), Selector::Not(b)) => relay_order(a, b),
+        // Steps compare as Relay's do: a type, an index, a key, then the
+        // wildcards, the basic types before the schema's.
+        (Selector::Path(a), Selector::Path(b)) => a.cmp(b),
+        _ => rank(a).cmp(&rank(b)),
+    }
 }

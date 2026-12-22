@@ -7,21 +7,35 @@ use std::collections::VecDeque;
 use std::ops::Range;
 
 use regex::Regex;
+use serde_json::{Value, json};
 
 use super::rules::{self, Pattern, Redaction, Replace, Rule, Target};
 
-/// The rule took the value out.
-pub(super) struct Removed;
+/// The rule took the value out: the remark that says so.
+pub(super) struct Removed(pub Value);
 
 enum Chunk {
     Plain(String),
-    Redacted(String),
+    /// Text a rule put in, with the rule's id and how it redacted.
+    Redacted(String, String, &'static str),
 }
 
 /// A string being scrubbed.
 pub(super) struct Text {
     chunks: Vec<Chunk>,
     changed: bool,
+    /// The original's length in characters, once a rule changed it.
+    len: usize,
+}
+
+/// What a remark calls each redaction, as Relay writes it.
+fn kind(redaction: &Redaction) -> &'static str {
+    match redaction {
+        Redaction::Remove => "x",
+        Redaction::Replace(_) => "s",
+        Redaction::Mask => "m",
+        Redaction::Hash => "p",
+    }
 }
 
 /// Stands for a [`Chunk::Redacted`] in the text a regex searches.
@@ -32,6 +46,7 @@ impl Text {
         Self {
             chunks: vec![Chunk::Plain(text)],
             changed: false,
+            len: 0,
         }
     }
 
@@ -47,13 +62,22 @@ impl Text {
         self.changed
     }
 
-    pub fn into_string(self) -> String {
-        self.chunks
-            .into_iter()
-            .map(|chunk| match chunk {
-                Chunk::Plain(text) | Chunk::Redacted(text) => text,
-            })
-            .collect()
+    /// The text, its remarks with the byte ranges each redaction holds in
+    /// it, and the original's length in characters.
+    pub fn into_parts(self) -> (String, Vec<Value>, usize) {
+        let mut text = String::new();
+        let mut remarks = Vec::new();
+        for chunk in self.chunks {
+            match chunk {
+                Chunk::Plain(plain) => text.push_str(&plain),
+                Chunk::Redacted(redacted, rule, kind) => {
+                    let start = text.len();
+                    text.push_str(&redacted);
+                    remarks.push(json!([rule, kind, start, text.len()]));
+                }
+            }
+        }
+        (text, remarks, self.len)
     }
 
     /// Redacts what `regex` finds, as `replace` says.
@@ -62,7 +86,7 @@ impl Text {
         regex: &Regex,
         valid: Option<fn(&str, Range<usize>) -> bool>,
         replace: &Replace,
-        redaction: &Redaction,
+        rule: &Rule,
     ) {
         if !self.chunks.iter().any(|c| matches!(c, Chunk::Plain(_))) {
             return;
@@ -83,7 +107,7 @@ impl Text {
                 .iter()
                 .map(|chunk| match chunk {
                     Chunk::Plain(text) => text.replace(HOLE, ""),
-                    Chunk::Redacted(_) => HOLE.to_string(),
+                    Chunk::Redacted(..) => HOLE.to_string(),
                 })
                 .collect(),
         };
@@ -97,10 +121,20 @@ impl Text {
         if found.is_empty() {
             return;
         }
-        self.changed = true;
+        if !self.changed {
+            self.changed = true;
+            self.len = search.chars().count();
+        }
+        let redacted = |found: &str| {
+            Chunk::Redacted(
+                redacted(&rule.redaction, found),
+                rule.id.clone(),
+                kind(&rule.redaction),
+            )
+        };
         let groups = match replace {
             Replace::Value => {
-                self.chunks = vec![Chunk::Redacted(redacted(redaction, &search))];
+                self.chunks = vec![redacted(&search)];
                 return;
             }
             Replace::Group(group) => std::slice::from_ref(group),
@@ -109,7 +143,7 @@ impl Text {
         // The earlier redactions, in order, to put back where the holes are.
         let mut earlier = std::mem::take(&mut self.chunks)
             .into_iter()
-            .filter(|c| matches!(c, Chunk::Redacted(_)))
+            .filter(|c| matches!(c, Chunk::Redacted(..)))
             .collect::<VecDeque<_>>();
         let mut pos = 0;
         for captures in &found {
@@ -126,8 +160,7 @@ impl Text {
                 for _ in search[m.range()].matches(HOLE) {
                     earlier.pop_front();
                 }
-                self.chunks
-                    .push(Chunk::Redacted(redacted(redaction, m.as_str())));
+                self.chunks.push(redacted(m.as_str()));
                 pos = m.end();
             }
         }
@@ -182,7 +215,7 @@ pub(super) fn apply(
     // all of one is what removing takes when the rule matches anything.
     let removes = rule.redaction == Redaction::Remove;
     if rule.anything && (text.is_none() || removes) {
-        return Err(Removed);
+        return Err(removed(rule));
     }
     for Pattern {
         target,
@@ -195,17 +228,19 @@ pub(super) fn apply(
         let on_value = matches!(target, Target::Value | Target::KeyValue);
         if on_key && key.is_some_and(|key| regex.is_match(key)) {
             match text.as_deref_mut() {
-                Some(text) if !removes => {
-                    text.redact(rules::anything(), None, replace, &rule.redaction)
-                }
-                _ => return Err(Removed),
+                Some(text) if !removes => text.redact(rules::anything(), None, replace, rule),
+                _ => return Err(removed(rule)),
             }
         } else if on_value
             && values
             && let Some(text) = text.as_deref_mut()
         {
-            text.redact(regex, *valid, replace, &rule.redaction);
+            text.redact(regex, *valid, replace, rule);
         }
     }
     Ok(())
+}
+
+fn removed(rule: &Rule) -> Removed {
+    Removed(json!([rule.id, "x"]))
 }

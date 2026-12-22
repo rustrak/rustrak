@@ -67,8 +67,17 @@ Only fields that can hold personal data are scrubbed: `extra`, the request's bod
 is stored as
 
 ```json
-{ "extra": { "password": "[Filtered]", "plan": "pro" } }
+{
+  "extra": { "password": "[Filtered]", "plan": "pro" },
+  "_meta": {
+    "extra": {
+      "password": { "": { "rem": [["@password:filter", "s", 0, 10]], "len": 7 } }
+    }
+  }
+}
 ```
+
+`_meta` records what was scrubbed, in Sentry's format: the rule, how it changed the value (`x` removed, `s` replaced, `m` masked, `p` hashed), where in the value the change sits and how long the value was. On the event page a scrubbed value is tinted, and hovering it says how it changed and whether the rule is the project's or the server's. A value taken out reads `<redacted>`. The data itself is never kept.
 
 To apply a setting to every project, see [`RUSTRAK_SCRUB_DATA`](/configuration/environment#privacy) and the variables next to it.
 
@@ -113,7 +122,7 @@ To apply rules to every project, set [`RUSTRAK_PII_CONFIG`](/configuration/envir
 
 ## IP addresses
 
-By default each event keeps the IP address it was sent from, and the IP fields the SDK sends, such as `user.ip_address`. Turn on **Settings → Data → Prevent storing IP addresses** and the project stores neither, for errors, transactions, spans, logs, metrics and session replays alike. The fields removed are listed under [`RUSTRAK_SCRUB_IP_ADDRESSES`](/configuration/environment#privacy); an address in a field that can hold personal data, such as a breadcrumb or `extra`, is replaced with `[ip]`. It applies to what arrives from then on: events already stored keep their address.
+By default each event keeps the IP address it was sent from, and the IP fields the SDK sends, such as `user.ip_address`. Turn on **Settings → Data → Prevent storing IP addresses** and the project stores neither, for errors, transactions, spans, logs, metrics and session replays alike. In an event, `user.ip_address`, `sdk.client_ip` and `request.env.REMOTE_ADDR` stay, emptied, and the event page reads them as redacted; an address in a field that can hold personal data, such as a breadcrumb or `extra`, is replaced with `[ip]`. It applies to what arrives from then on: events already stored keep their address.
 
 To do this for every project at once, set [`RUSTRAK_SCRUB_IP_ADDRESSES`](/configuration/environment#privacy) on the server. A project then stores no address, whatever its own switch says.
 

@@ -1,5 +1,8 @@
 import { stripAnsi } from '@/shared/lib/ansi';
+import { META, type MetaTree } from '@/shared/lib/meta';
 export interface StackFrame {
+  /** What data scrubbing recorded for this frame, from the event's `_meta`. */
+  [META]?: MetaTree;
   filename?: string;
   function?: string;
   module?: string;
@@ -15,6 +18,8 @@ export interface StackFrame {
 }
 
 export interface ExceptionValue {
+  /** What data scrubbing recorded for this exception, from the event's `_meta`. */
+  [META]?: MetaTree;
   type?: string;
   value?: string;
   /** Cross-references a `Thread.id` — links this exception to the thread that raised it. */

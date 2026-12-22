@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useState } from 'react';
 import { focusRingInset } from '../../lib/focus';
 import { chevronExpand } from '../../lib/motion';
 import { tv } from '../../lib/tv';
@@ -72,25 +72,42 @@ export interface StructuredDataProps {
    * page served over plain HTTP does not have: pass the page's own helper.
    */
   copy?: (text: string) => unknown;
+  /**
+   * Draws a value that is not a container, given its keys from the root;
+   * `undefined` leaves it to the tree. The event page marks with it what
+   * data scrubbing changed.
+   */
+  scalar?: (value: unknown, keys: (string | number)[]) => ReactNode;
 }
 
-type Entry = { name: string; path: string; value: unknown };
+type Entry = {
+  name: string;
+  path: string;
+  value: unknown;
+  keys: (string | number)[];
+};
 
 function isContainer(value: unknown): value is object {
   return value !== null && typeof value === 'object';
 }
 
 /** A container's children, each with its path from the root. */
-function entriesOf(value: object, path: string): Entry[] {
+function entriesOf(
+  value: object,
+  path: string,
+  keys: (string | number)[] = [],
+): Entry[] {
   if (Array.isArray(value)) {
     return value.map((item, i) => ({
       name: String(i),
       path: `${path}[${i}]`,
       value: item,
+      keys: [...keys, i],
     }));
   }
   return Object.entries(value).map(([name, item]) => ({
     name,
+    keys: [...keys, name],
     // A key that is not an identifier is quoted at every level, so `a.b`
     // the key and `a.b` the path never meet.
     path: !/^[A-Za-z_$][\w$]*$/.test(name)
@@ -139,6 +156,7 @@ export function StructuredData({
   'aria-label': ariaLabel,
   labels = { copyValue: 'Copy value', copyPath: 'Copy path' },
   copy = (text) => navigator.clipboard.writeText(text),
+  scalar,
 }: StructuredDataProps) {
   const [open, setOpen] = useState(() => new Set(defaultOpen(value)));
   // The row that holds the tree's one tab stop: the last one focused.
@@ -196,6 +214,7 @@ export function StructuredData({
         setActive={setActive}
         labels={labels}
         copy={copy}
+        scalar={scalar}
       />
     </div>
   );
@@ -267,6 +286,7 @@ interface RowsProps {
   setActive: (path: string) => void;
   labels: Labels;
   copy: (text: string) => unknown;
+  scalar?: StructuredDataProps['scalar'];
   /** An array's items are listed without their index. */
   inArray?: boolean;
 }
@@ -283,9 +303,12 @@ function Row({
 }: Omit<RowsProps, 'entries'> & { entry: Entry }) {
   const { level, open, toggle, active, setActive, labels, inArray, copy } =
     props;
+  const own = isContainer(entry.value)
+    ? undefined
+    : props.scalar?.(entry.value, entry.keys);
   const { children, line, text, key, punct, chevron, actions } = structured();
   const entries = isContainer(entry.value)
-    ? entriesOf(entry.value, entry.path)
+    ? entriesOf(entry.value, entry.path, entry.keys)
     : [];
   const folds = entries.length > 0;
   const isOpen = folds && open.has(entry.path);
@@ -313,7 +336,13 @@ function Row({
               <span className={punct()}>: </span>
             </>
           )}
-          <Preview value={entry.value} size={entries.length} isOpen={isOpen} />
+          {own ?? (
+            <Preview
+              value={entry.value}
+              size={entries.length}
+              isOpen={isOpen}
+            />
+          )}
         </span>
         <span className={actions()}>
           <CopyButton

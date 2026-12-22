@@ -1,17 +1,27 @@
 import { Button, CopyIcon, InfoIcon, SelectedIcon } from '@rustrak/ui';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import {
+  type MetaNode,
+  type MetaTree,
+  metaTreeAt,
+  nodeOf,
+} from '@/shared/lib/meta';
+import { AnnotatedText } from '@/shared/ui/components/annotated-text';
 import { useCopy } from '@/shared/ui/hooks/use-copy';
 
 interface EventTagsProps {
   tags: Record<string, string> | undefined;
+  /** What data scrubbing recorded for the tags, from the event's `_meta`. */
+  meta?: MetaTree;
 }
 
 interface TagRowProps {
   tagKey: string;
   tagValue: string;
+  meta: MetaNode | undefined;
 }
 
-function TagRow({ tagKey, tagValue }: TagRowProps) {
+function TagRow({ tagKey, tagValue, meta }: TagRowProps) {
   const t = useTranslations('events');
   const common = useTranslations('common');
   const { copied, copy } = useCopy(t('clipboardValueHint'));
@@ -25,7 +35,7 @@ function TagRow({ tagKey, tagValue }: TagRowProps) {
       </div>
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <span className="truncate font-mono text-mono-sm text-fg-secondary">
-          {tagValue}
+          <AnnotatedText text={tagValue} meta={meta} />
         </span>
         <Button
           variant="ghost"
@@ -40,7 +50,7 @@ function TagRow({ tagKey, tagValue }: TagRowProps) {
   );
 }
 
-export function EventTags({ tags }: EventTagsProps) {
+export function EventTags({ tags, meta }: EventTagsProps) {
   const t = useTranslations('events');
 
   if (!tags || Object.keys(tags).length === 0) {
@@ -125,7 +135,12 @@ export function EventTags({ tags }: EventTagsProps) {
           <h4 className="text-column text-fg-meta">{t(section.labelKey)}</h4>
           <div className="overflow-hidden rounded-xl border border-border-subtle bg-panel">
             {Object.entries(section.tags).map(([key, value]) => (
-              <TagRow key={key} tagKey={key} tagValue={value} />
+              <TagRow
+                key={key}
+                tagKey={key}
+                tagValue={value}
+                meta={nodeOf(metaTreeAt(meta, [key]))}
+              />
             ))}
           </div>
         </div>

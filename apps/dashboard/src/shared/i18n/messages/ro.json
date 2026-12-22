@@ -54,7 +54,12 @@
     "closeNavigation": "Închide navigarea",
     "attributes": "Atribute",
     "ownAttributes": "proprii",
-    "filterByValue": "Filtrează după această valoare"
+    "filterByValue": "Filtrează după această valoare",
+    "scrubbed": {
+      "redacted": "ascuns",
+      "project": "{method, select, removed {Eliminat} replaced {Înlocuit} masked {Mascat} pseudonymized {Pseudonimizat} encrypted {Criptat} other {Adnotat}} de o regulă de curățare a datelor din setările proiectului",
+      "instance": "{method, select, removed {Eliminat} replaced {Înlocuit} masked {Mascat} pseudonymized {Pseudonimizat} encrypted {Criptat} other {Adnotat}} de o regulă de curățare a datelor din configurația serverului"
+    }
   },
   "theme": {
     "light": "Luminos",

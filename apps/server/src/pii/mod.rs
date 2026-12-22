@@ -165,6 +165,15 @@ const REPLACE_ONLY: [&str; 40] = [
     "attributes.'mcp.tool.result.content'",
 ];
 
+/// Where the client's address is, as Relay's `KNOWN_IP_FIELDS` say.
+const KNOWN_IP_FIELDS: [&str; 5] = [
+    "$request.env.REMOTE_ADDR",
+    "$user.ip_address",
+    "$sdk.client_ip",
+    "attributes.'client.address'",
+    "attributes.'user.ip_address'",
+];
+
 fn path(selector: &str) -> Selector {
     parse_path(selector).expect("a valid selector")
 }
@@ -261,6 +270,17 @@ impl Scrubber {
                 generic,
             ));
         }
+        if settings.scrub_ip_addresses {
+            // Relay's `KNOWN_IP_FIELDS`, taken out whatever they hold, after
+            // `@ip:replace` has run on them.
+            apps.push(Application::new(
+                Selector::any(KNOWN_IP_FIELDS.iter().map(|s| path(s)).collect()),
+                vec![rules::anything_rule(
+                    "@anything:remove",
+                    rules::Redaction::Remove,
+                )],
+            ));
+        }
         if settings.scrub_data && settings.scrub_defaults {
             apps.push(Application::new(
                 Selector::any(REPLACE_ONLY.iter().map(|s| path(s)).collect()),
@@ -279,10 +299,18 @@ impl Scrubber {
         match item {
             Item::Event => {
                 let graphql = self.graphql && graphql::scrub(payload);
-                walk::children(&self.apps, payload, Shape::Event, Pii::False, None) || graphql
+                let Some(meta) =
+                    walk::children(&self.apps, payload, Shape::Event, Pii::False, None)
+                else {
+                    return graphql;
+                };
+                annotate(payload, meta);
+                true
             }
-            Item::Replay => walk::children(&self.apps, payload, Shape::Replay, Pii::False, None),
-            Item::Span => walk::item(&self.apps, payload, Shape::Span),
+            Item::Replay => {
+                walk::children(&self.apps, payload, Shape::Replay, Pii::False, None).is_some()
+            }
+            Item::Span => walk::item(&self.apps, payload, Shape::Span).is_some(),
             Item::Logs => self.items(payload, Shape::Log),
             Item::Spans => self.items(payload, Shape::SpanV2),
             Item::TraceMetrics => self.items(payload, Shape::TraceMetric),
@@ -296,8 +324,31 @@ impl Scrubber {
         };
         let mut changed = false;
         for item in items {
-            changed |= walk::item(&self.apps, item, shape);
+            changed |= walk::item(&self.apps, item, shape).is_some();
         }
         changed
+    }
+}
+
+/// Adds `meta`, what scrubbing `event` recorded, to its `_meta`.
+fn annotate(event: &mut Value, meta: serde_json::Map<String, Value>) {
+    fn merge(into: &mut serde_json::Map<String, Value>, from: serde_json::Map<String, Value>) {
+        for (key, value) in from {
+            match (into.get_mut(&key), value) {
+                (Some(Value::Object(into)), Value::Object(from)) => merge(into, from),
+                (_, value) => {
+                    into.insert(key, value);
+                }
+            }
+        }
+    }
+    let Value::Object(event) = event else {
+        return;
+    };
+    match event.get_mut("_meta") {
+        Some(Value::Object(existing)) => merge(existing, meta),
+        _ => {
+            event.insert("_meta".into(), Value::Object(meta));
+        }
     }
 }
