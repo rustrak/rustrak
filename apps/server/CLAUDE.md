@@ -3,27 +3,12 @@
 The Rust API server. Actix-web 4, SQLx against SQLite (default) or PostgreSQL
 (feature `postgres`), Tokio for background work. Root context: `/CLAUDE.md`.
 
-## Layout
+`src/app.rs` is the one assembly of state, app and workers: `main` and the tests
+both serve it. Every environment variable is read in `src/config.rs`.
 
-```
-src/
-├── main.rs, lib.rs, bootstrap.rs   entry and startup (superuser, migrations)
-├── app.rs                          the one assembly: state, app, workers
-├── config.rs, logging.rs           every env read, and env_logger setup
-├── error.rs                        AppError, built on thiserror
-├── openapi.rs                      utoipa spec; bin/gen_openapi.rs writes it out
-├── routes/                         HTTP handlers, one module per resource
-├── services/                       business logic the handlers call
-├── models/                         domain types and their SQLx mappings
-├── db/                             pool, queries and migrations
-├── ingest/                         envelope parsing, temp storage, the pipeline
-├── digest/                         grouping, issue creation and session counts, off the hot path
-├── workers/                        Tokio background tasks
-├── mcp/                            the MCP tools served at /mcp
-├── auth/                           the three extractors
-├── middleware/                     CORS and telemetry (extractors authenticate)
-└── pagination/                     the page contract and the event cursor
-```
+**A migration is written twice**, in `migrations/sqlite` and
+`migrations/postgres`, with the same version and name, each with its `up` and
+`down`.
 
 ## Ingestion is two-phase
 
@@ -41,7 +26,7 @@ same group, always. A change to how keys are built keeps the previous key as a
 fallback (`calculate_grouping_key_v2`, `grouping_v1.rs`) so existing issues
 claim their next event.
 
-## Three ways to authenticate
+## Four ways to authenticate
 
 | Method | Who | How |
 |---|---|---|
@@ -179,8 +164,8 @@ The one rule the fallback must not break: `API_PREFIXES` (`/api`, `/auth`,
 answer with the application shell. An
 unmatched path under one of them is a JSON 404 like any other error, because a
 mistyped endpoint answering `200 text/html` makes `@rustrak/client` report a
-schema failure against itself. `apps/dashboard/vite.config.ts` proxies the same
-prefixes in development; **the two lists must not drift.**
+schema failure against itself. The dashboard keeps copies of this list, and its
+`api-prefixes.test.ts` fails when they disagree.
 
 ## `openapi.json` is a contract
 
@@ -228,7 +213,6 @@ exists in test builds (`test-seams`). A new crash-safety boundary gets a
 
 ## Conventions
 
-- `rustfmt` and `clippy` both clean before a commit.
 - Errors are `AppError` via `thiserror`, never `unwrap` on a request path.
 - Async everywhere; nothing blocking inside a handler.
 - Logging through `log`, configured with `RUST_LOG`.

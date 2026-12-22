@@ -57,22 +57,7 @@ authorization (`unauthenticated`, `forbidden`), and the response status
 retry rule: `isRetryable` reads it, and so does the transport, less a 429 and a
 timeout, whose wait only the caller can choose.
 
-## Layout
-
-```
-src/
-├── index.ts       public API surface
-├── client.ts      RustrakClient: the generated SDK with every method wrapped in toResult
-├── config.ts      ClientConfig
-├── result.ts      Result, Ok, Err, unwrap, unwrapOr, mapResult
-├── errors.ts      the RustrakError union and isRetryable
-├── utils/http.ts  the fetch every request goes through (timeout, retries,
-│                  transport failures) and the status -> RustrakError mapping
-└── generated/     hey-api output, plus binary.gen.ts. Do not edit.
-scripts/
-├── spec.ts        the parsed openapi.json, shared by generator and tests
-└── generate.ts    README/docs API reference and binary.gen.ts
-```
+## The boundary
 
 `toResult` in `client.ts` is the single boundary: only failures it recognises
 become an `Err`; anything else is a bug and is rethrown.

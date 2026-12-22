@@ -11,16 +11,7 @@ pnpm test        -w @rustrak/ui   # unit + component, in real Chromium
 pnpm check-types -w @rustrak/ui
 ```
 
-## Layout
-
-```
-src/
-├── styles/      tokens.css, base.css, token-values.ts, and the contrast test that pins the palette
-├── lib/         cn, tv, tw-merge, tokens.ts, motion, focus, panel, types
-├── docs/        the blocks the documentation pages are written with
-└── components/
-    └── <name>/  <name>.tsx, <name>.stories.tsx, <name>.mdx
-```
+## Components
 
 One folder per component, flat, and each holds three files: the component, its
 stories and its documentation page. There is no `primitives/` versus

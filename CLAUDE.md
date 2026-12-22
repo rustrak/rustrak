@@ -20,25 +20,10 @@ It stays optional, and that is still the point: an image built with no
 dashboard serves the API and nothing else, and `cargo build` works for anyone
 who never installs Node.
 
-## Layout
-
-| Path | What |
-|---|---|
-| `apps/server` | Rust API server. The product. |
-| `apps/dashboard` | `@rustrak/dashboard`, the SPA the server serves |
-| `apps/docs` | Public website: landing, docs, blog, changelog (Astro) |
-| `packages/ui` | `@rustrak/ui`, the design system. Storybook only for now |
-| `packages/client` | `@rustrak/client`, the TypeScript API client |
-| `packages/test-sentry` | CLI to send test events to a DSN |
-| `packages/benchmarks` | Load and throughput benchmarks |
-
 The official plugins (Web Traffic and the rest) and their signed registry live
 in their own public repo, https://github.com/rustrak/plugins. This repo keeps
 the plugin host, the authors' CLI (`packages/plugin`, `packages/rustrak-plugin`)
 and the `hello` fixture the server's tests build.
-
-Each app and package has its own `CLAUDE.md` with its architecture and rules.
-Read that one before working inside it.
 
 ## Commands
 
@@ -55,38 +40,18 @@ pnpm test                         # everything except the Rust side
 pnpm run ci                       # what CI runs: ci:web (turbo) then ci:rust (cargo)
 ```
 
-## CI and releases
+## CI
 
-Speed comes from one runner per concern. `ci.yml` runs `pnpm run ci:web`
-(turbo over the JavaScript packages), `rust-lint` (rustfmt, clippy for both
-backends, and the benchmark crate's lint and tests), `rust-test` (the SQLite suites and the
-OpenAPI drift check) and `postgres-e2e`, four runners in parallel.
-`docker-publish.yml` builds each image once per architecture on a native
-runner and merges the digests into one manifest list.
-
-- **No PR check builds a release binary.** `cargo build --release` with fat
-  LTO and one codegen unit is ten minutes of single-threaded work that no PR
-  check reads. `rust-release` compiles both backends in that profile on every
-  push to `main` and `next`, where nobody waits for it, so a release-only
-  failure shows up before a release is cut; `docker build` compiles it again
-  per image and architecture at release time.
-- **Only compiled dependencies are cached.** The Rust jobs use rust-cache
-  (through `setup-rust-toolchain`), and only pushes to `main` and `next` save
-  it, so every PR reads its base's and no branch writes a cache nothing else
-  can read. Docker builds and turbo cargo tasks cache nothing.
-- **One Rust version, in `rust-toolchain.toml`.** CI, `release.yml` and local
-  builds read it. The server image takes its Rust from the `cargo-chef` tag in
-  `apps/server/Dockerfile`, and `rust-lint` fails when the two disagree.
-- **Turbo never caches a cargo task** (`cache: false` in `turbo.json`), and
-  cargo tasks do not run in parallel under turbo: they queue on the target
-  directory lock. CI runs each crate's package scripts with `pnpm run` on its
-  own runner for that reason, so a command lives in one `package.json`.
+- `ci.yml` and `docker-publish.yml` explain their own jobs and caching in
+  comments. Read those before changing either.
 - **The two crates stay separate.** `apps/server` and `packages/benchmarks`
   cannot share a Cargo workspace: `testcontainers` pins `bollard 0.21` and the
   benchmarks need `bollard 0.22`, and their `bollard-stubs` `=` pins conflict
   in one lockfile.
 
-First run needs a superuser and a session key:
+## First run
+
+It needs a superuser and a session key:
 
 ```bash
 openssl rand -hex 32              # put in .env as SESSION_SECRET_KEY
@@ -95,9 +60,12 @@ CREATE_SUPERUSER="admin@example.com:password" cargo run
 
 ## Conventions
 
-- Rust goes through `rustfmt` and `clippy`. TypeScript through Biome.
 - Commit messages are conventional and in English: `type: description`.
 - Tests come with the change, not after it.
+- Leave changes uncommitted until the maintainer has reviewed them, unless they
+  asked for the commit: they review the whole change at once.
+- Add a changeset only when asked. One that reaches `main` opens a version PR,
+  and when to release is the maintainer's call.
 - `scripts/bundle-dashboard.sh` is the seam between the two build systems: the
   dashboard owns `dist/`, the server owns `static/`, and the script copies one
   to the other. A missing build is not an error anywhere in that chain.
@@ -116,7 +84,7 @@ known-compatible with server `X.Y.Z` without a compatibility matrix.
 
 - A changeset only needs to name `@rustrak/server`; the group propagates it.
 - The group takes the highest bump present.
-- **While on `0.x`, never write a `major` changeset.** Use `minor` for breaking
-  changes. A `major` would push the product to 1.0.0 as a side effect.
+- **While on `0.x`, breaking changes are `minor`.** A `major` would push the
+  product to 1.0.0 as a side effect.
 - `apps/docs` sits outside the group and bumps only when a changeset names it.
 - `scripts/sync-version.sh` copies the version into `Cargo.toml` afterwards.
