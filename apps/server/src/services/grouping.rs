@@ -29,8 +29,8 @@ pub fn calculate_grouping_key(event_data: &Value) -> String {
     )
 }
 
-/// The key as Rustrak computed it before source maps corrected a frame's
-/// `in_app`: with the fields `rewrite_frames` returned as they were.
+/// The key as Rustrak computed it before it corrected the `in_app` of
+/// JavaScript frames: with the fields `rewrite_frames` returned as they were.
 pub fn calculate_grouping_key_v3(event_data: &mut Value, before: &mut FieldsBefore) -> String {
     let mut swap = |event_data: &mut Value| {
         for (pointer, value) in before.iter_mut() {

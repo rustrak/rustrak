@@ -838,26 +838,102 @@ async fn a_frame_mapped_into_a_package_is_not_in_app(#[case] root: &str) {
     );
 }
 
+/// A frame a source map resolves to `source`, in a script at `script`.
 #[rstest::rstest]
-#[case("../../node_modules/list-kit/index.js", false)]
-#[case("webpack://shop/./node_modules/list-kit/index.js", false)]
-#[case("webpack:///./src/cart.ts", true)]
-#[case("src/my_node_modules/cart.ts", true)]
-#[case("src/node_modules", true)]
-#[case("node_modules/list-kit/index.js", false)]
+#[case::relative("../../node_modules/list-kit/index.js", json!(true), false)]
+#[case::bare("node_modules/list-kit/index.js", json!(true), false)]
+#[case::webpack("webpack://shop/./node_modules/list-kit/index.js", json!(true), false)]
+#[case::turbopack("turbopack:///[project]/node_modules/list-kit/index.js", json!(true), false)]
+#[case::webpack_1("webpack:///./~/list-kit/index.js", json!(true), false)]
+#[case::windows("..\\node_modules\\list-kit\\index.js", json!(true), false)]
+#[case::other_case("../Node_Modules/list-kit/index.js", json!(true), false)]
+#[case::webpack_app("webpack:///./src/cart.ts", json!(true), true)]
+#[case::webpack_app_marked_out("webpack:///./src/cart.ts", json!(false), true)]
+#[case::webpack_app_unmarked("webpack:///./src/cart.ts", json!(null), true)]
+#[case::app_keeps_the_sdk_value("../src/cart.ts", json!(false), false)]
+#[case::similar_name("src/my_node_modules/cart.ts", json!(true), true)]
+#[case::a_file("src/node_modules", json!(true), true)]
 #[tokio::test]
-async fn only_a_node_modules_directory_makes_a_package(#[case] source: &str, #[case] in_app: bool) {
-    let files = BuildFiles {
-        source_map: json!({"version": 3, "sources": [source], "mappings": "AAAA"}).to_string(),
-    };
-    let mut event = make_event("bundle.js", "abc123", 1, 0);
-    event["exception"]["values"][0]["stacktrace"]["frames"][0]["in_app"] = json!(true);
-
-    rewrite_frames(&files, 1, &mut event).await.unwrap();
-
-    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+async fn a_mapped_frame_is_in_app_by_its_source(
+    #[case] source: &str,
+    #[case] sdk: serde_json::Value,
+    #[case] in_app: bool,
+) {
+    let frame = mapped_frame("https://shop.example/assets/app.js", source, sdk).await;
     assert_eq!(
         (&frame["filename"], &frame["in_app"]),
         (&json!(source), &json!(in_app))
+    );
+}
+
+/// A relative source belongs where its script is.
+#[rstest::rstest]
+#[case("app:///main.jsbundle", "/shop/src/cart.ts", json!(false), true)]
+#[case("app:///main.jsbundle", "/shop/node_modules/list-kit/index.js", json!(true), false)]
+#[case("https://cdn.example/node_modules/kit/dist/kit.js", "../src/kit.ts", json!(true), false)]
+#[case("https://cdn.example/node_modules/kit/dist/kit.js", "webpack://kit/./src/kit.ts", json!(true), true)]
+#[case("app:///main.jsbundle", "C:\\shop\\src\\cart.ts", json!(false), true)]
+#[case("https://cdn.example/node_modules/kit/dist/kit.js", "~/src/kit.ts", json!(true), true)]
+#[tokio::test]
+async fn a_mapped_frame_is_in_app_by_where_its_script_is(
+    #[case] script: &str,
+    #[case] source: &str,
+    #[case] sdk: serde_json::Value,
+    #[case] in_app: bool,
+) {
+    let frame = mapped_frame(script, source, sdk).await;
+    assert_eq!(frame["in_app"], in_app);
+}
+
+async fn mapped_frame(script: &str, source: &str, in_app: serde_json::Value) -> serde_json::Value {
+    let files = BuildFiles {
+        source_map: json!({"version": 3, "sources": [source], "mappings": "AAAA"}).to_string(),
+    };
+    let mut event = make_event(script, "abc123", 1, 0);
+    event["exception"]["values"][0]["stacktrace"]["frames"][0]["in_app"] = in_app;
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+    event["exception"]["values"][0]["stacktrace"]["frames"][0].take()
+}
+
+/// Without a source map, as a development server's or a native frame is.
+#[rstest::rstest]
+#[case::dev_server(
+    "javascript",
+    "http://localhost:5173/node_modules/.vite/deps/react.js?v=1",
+    true,
+    false
+)]
+#[case::dev_server_app("javascript", "http://localhost:5173/src/cart.ts", true, true)]
+#[case::native("javascript", "[native code]", true, false)]
+#[case::node_builtin("node", "node:internal/timers", true, false)]
+#[case::node_app("node", "/srv/shop/cart.js", true, true)]
+#[case::react_native("javascript", "app:///main.jsbundle", false, true)]
+#[case::not_javascript("python", "/srv/node_modules/tool.py", true, true)]
+#[tokio::test]
+async fn an_unmapped_frame_is_in_app_by_its_path(
+    #[case] platform: &str,
+    #[case] path: &str,
+    #[case] sdk: bool,
+    #[case] in_app: bool,
+) {
+    let mut event = json!({
+        "platform": platform,
+        "exception": { "values": [{ "stacktrace": { "frames": [
+            { "filename": path, "function": "f", "lineno": 3, "in_app": sdk }
+        ]}}]}
+    });
+    let before = rewrite_frames(&shop_files(), 1, &mut event).await.unwrap();
+
+    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(frame["in_app"], in_app);
+    let changed = "/exception/values/0/stacktrace/frames/0/in_app".to_string();
+    let expected = if sdk == in_app {
+        vec![]
+    } else {
+        vec![(changed, json!(sdk))]
+    };
+    assert_eq!(
+        before, expected,
+        "the older grouping key needs the old value"
     );
 }
