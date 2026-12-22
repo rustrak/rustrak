@@ -74,7 +74,9 @@ To apply a setting to every project, see [`RUSTRAK_SCRUB_DATA`](/configuration/e
 
 ## Advanced data scrubbing
 
-For what the settings above do not cover, a project takes rules in the format of Sentry's Advanced Data Scrubbing, so a `relayPiiConfig` copied from Sentry works as it is. There is no editor in the dashboard yet: send them to the [API](/reference/api) as `relay_pii_config`, a string holding the JSON. Save the rules as `rules.json`:
+For what the settings above do not cover, a project takes rules of its own, in the format of Sentry's Advanced Data Scrubbing. Add them under **Settings → Data → Advanced data scrubbing**: each rule is a method, a type of data and a source, the selector saying where it applies. The source field completes selectors as you type, and given the ID of one of the project's events, it offers the fields of that event, with the value each one held.
+
+A `relayPiiConfig` copied from Sentry works as it is: send it to the [API](/reference/api) as `relay_pii_config`, a string holding the JSON. The dashboard lists the rules it cannot show as a method and a type, such as `redact_pair` or `multiple`, keeps them as they are and lets you remove them. Save the rules as `rules.json`:
 
 ```json
 {

@@ -66,6 +66,22 @@ export const projectQueries = {
       queryFn: ({ signal }) =>
         orThrow(api().projects.get({ path: { id }, signal })),
     }),
+  /**
+   * The selectors of one of the project's events, to complete a scrubbing
+   * rule's: none until an event id is given.
+   */
+  selectorSuggestions: (id: number, eventId: string) =>
+    queryOptions({
+      queryKey: [...projectScope(id), 'selector-suggestions', eventId],
+      queryFn: ({ signal }) =>
+        orThrow(
+          api().projects.listSelectorSuggestions({
+            path: { id },
+            query: { event_id: eventId },
+            signal,
+          }),
+        ),
+    }),
   /** The server's per-project limits, which a project without its own follows. */
   rateLimits: () =>
     queryOptions({

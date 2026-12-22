@@ -155,7 +155,8 @@ fn merge(merged: &mut PiiConfig, prefix: &str, config: &PiiConfig) {
 fn compile_applications(config: &PiiConfig, strict: bool) -> Result<Vec<Application>, String> {
     let mut apps = Vec::new();
     for (selector, ids) in &config.applications {
-        let selector = selector_or_old_name(selector)?;
+        let selector =
+            selector_or_old_name(selector).map_err(|e| format!("invalid selector: {e}"))?;
         let mut found = BTreeMap::new();
         let mut seen = BTreeSet::new();
         for id in ids {
@@ -273,7 +274,7 @@ fn compile(pattern: &str) -> Result<Regex, String> {
     RegexBuilder::new(pattern)
         .size_limit(PATTERN_SIZE_LIMIT)
         .build()
-        .map_err(|_| "could not parse pattern".to_string())
+        .map_err(|e| e.to_string())
 }
 
 /// Relay's built-in rules: `@<type>:<method>`, and `@<type>` for its usual

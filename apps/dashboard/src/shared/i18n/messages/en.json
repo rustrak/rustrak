@@ -1076,6 +1076,109 @@
         "disabled": "Turned off for this project"
       },
       "saveFailed": "Could not save the privacy setting"
+    },
+    "scrubbingRules": {
+      "title": "Advanced data scrubbing",
+      "description": "Your own rules: what to remove, mask, hash or replace, and where. They run before the data scrubber, on what arrives from now on.",
+      "add": "Add rule",
+      "edit": "Edit rule",
+      "delete": "Delete rule",
+      "from": "from {source}",
+      "with": "with {placeholder}",
+      "kept": "Rule",
+      "keptHint": "Set through the API: it can only be removed here",
+      "added": "Rule added",
+      "updated": "Rule saved",
+      "deleted": "Rule deleted",
+      "saveFailed": "Could not save the scrubbing rules",
+      "empty": {
+        "title": "No rules yet",
+        "description": "Add one to scrub data the settings above do not recognise, such as an order number in a message."
+      },
+      "deleteDialog": {
+        "title": "Delete this rule?",
+        "description": "Events that arrive afterwards are no longer scrubbed by it.",
+        "confirm": "Delete",
+        "cancel": "Cancel"
+      },
+      "methods": {
+        "mask": {
+          "label": "Mask",
+          "description": "Replace each character with *"
+        },
+        "remove": {
+          "label": "Remove",
+          "description": "Take the value out"
+        },
+        "hash": {
+          "label": "Hash",
+          "description": "Replace with a hash of it"
+        },
+        "replace": {
+          "label": "Replace",
+          "description": "Replace with a placeholder"
+        }
+      },
+      "types": {
+        "pattern": "Regex matches",
+        "creditcard": "Credit card numbers",
+        "password": "Password fields",
+        "ip": "IP addresses",
+        "imei": "IMEI numbers",
+        "email": "Email addresses",
+        "uuid": "UUIDs",
+        "pemkey": "PEM keys",
+        "url_auth": "Auth in URLs",
+        "us_ssn": "US social security numbers",
+        "userpath": "Usernames in file paths",
+        "mac": "MAC addresses",
+        "anything": "Anything"
+      },
+      "selectors": {
+        "allFields": "every field that can hold personal data",
+        "passwordFields": "fields named \"password\"",
+        "errorValue": "the exception's value",
+        "message": "the message",
+        "extraKey": "the key \"MyValue\" in extra",
+        "extraAll": "everything in extra",
+        "header": "the X-Custom-Token HTTP header",
+        "userIp": "the user's IP address",
+        "frameVar": "the local variable \"foo\"",
+        "deviceTimezone": "the time zone in the device context",
+        "tag": "the tag \"server_name\"",
+        "codeFile": "the path of a code module in a native crash",
+        "debugFile": "the path of a debug module in a native crash"
+      },
+      "form": {
+        "addTitle": "Add scrubbing rule",
+        "editTitle": "Edit scrubbing rule",
+        "description": "What to do with which data, and where in the event.",
+        "method": "Method",
+        "type": "Data type",
+        "placeholder": "Placeholder",
+        "placeholderHint": "Optional. [Filtered] when empty.",
+        "pattern": "Regex",
+        "patternHint": "A regular expression, as Rust's regex crate reads it.",
+        "replaceCaptured": "Only replace the first capture group",
+        "noCaptureGroups": "The regex has no capture group",
+        "source": "Source",
+        "sourceHint": "A selector, such as $string, extra.order or $frame.vars.token. Combine them with &&, || and !.",
+        "sourcePlaceholder": "$string",
+        "eventId": "Event ID",
+        "eventHint": "Optional. Complete the source from the fields of one of this project's events.",
+        "eventInvalid": "This is not an event ID: it has 32 hex digits.",
+        "eventNotFound": "No event with this ID in this project.",
+        "eventFailed": "Could not load the event's fields.",
+        "eventLoaded": "Suggestions from this event",
+        "required": "This field is required",
+        "cancel": "Cancel",
+        "save": "Save rule"
+      },
+      "errors": {
+        "source": "The source is not a selector: {reason}",
+        "pattern": "The regex does not parse: {reason}",
+        "patternTooLarge": "The regex is too large once compiled. Simplify it."
+      }
     }
   },
   "alerts": {

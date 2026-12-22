@@ -1076,6 +1076,109 @@
         "disabled": "已为此项目关闭"
       },
       "saveFailed": "无法保存隐私设置"
+    },
+    "scrubbingRules": {
+      "title": "高级数据清理",
+      "description": "你自己的规则：在哪里移除、遮盖、哈希或替换什么。它们在数据清理器之前运行，作用于此后到达的数据。",
+      "add": "添加规则",
+      "edit": "编辑规则",
+      "delete": "删除规则",
+      "from": "位于 {source}",
+      "with": "替换为 {placeholder}",
+      "kept": "规则",
+      "keptHint": "通过 API 设置：此处只能删除",
+      "added": "规则已添加",
+      "updated": "规则已保存",
+      "deleted": "规则已删除",
+      "saveFailed": "无法保存清理规则",
+      "empty": {
+        "title": "暂无规则",
+        "description": "添加规则来清理上方设置无法识别的数据，例如消息中的订单号。"
+      },
+      "deleteDialog": {
+        "title": "删除这条规则？",
+        "description": "此后到达的事件将不再由它清理。",
+        "confirm": "删除",
+        "cancel": "取消"
+      },
+      "methods": {
+        "mask": {
+          "label": "遮盖",
+          "description": "将每个字符替换为 *"
+        },
+        "remove": {
+          "label": "移除",
+          "description": "移除该值"
+        },
+        "hash": {
+          "label": "哈希",
+          "description": "替换为其哈希值"
+        },
+        "replace": {
+          "label": "替换",
+          "description": "替换为占位文本"
+        }
+      },
+      "types": {
+        "pattern": "正则匹配",
+        "creditcard": "信用卡号",
+        "password": "密码字段",
+        "ip": "IP 地址",
+        "imei": "IMEI 号码",
+        "email": "电子邮件地址",
+        "uuid": "UUID",
+        "pemkey": "PEM 密钥",
+        "url_auth": "URL 中的凭据",
+        "us_ssn": "美国社会安全号码",
+        "userpath": "文件路径中的用户名",
+        "mac": "MAC 地址",
+        "anything": "任何内容"
+      },
+      "selectors": {
+        "allFields": "所有可能包含个人数据的字段",
+        "passwordFields": "名为 \"password\" 的字段",
+        "errorValue": "异常的值",
+        "message": "消息",
+        "extraKey": "extra 中的键 \"MyValue\"",
+        "extraAll": "extra 中的所有内容",
+        "header": "HTTP 头 X-Custom-Token",
+        "userIp": "用户的 IP 地址",
+        "frameVar": "局部变量 \"foo\"",
+        "deviceTimezone": "设备上下文中的时区",
+        "tag": "标签 \"server_name\"",
+        "codeFile": "原生崩溃中代码模块的路径",
+        "debugFile": "原生崩溃中调试模块的路径"
+      },
+      "form": {
+        "addTitle": "添加清理规则",
+        "editTitle": "编辑清理规则",
+        "description": "对哪些数据、在事件的何处做什么。",
+        "method": "方法",
+        "type": "数据类型",
+        "placeholder": "占位文本",
+        "placeholderHint": "可选。留空时为 [Filtered]。",
+        "pattern": "正则表达式",
+        "patternHint": "正则表达式，按 Rust regex crate 的语法解析。",
+        "replaceCaptured": "只替换第一个捕获组",
+        "noCaptureGroups": "该正则没有捕获组",
+        "source": "来源",
+        "sourceHint": "一个选择器，例如 $string、extra.order 或 $frame.vars.token。可用 &&、|| 和 ! 组合。",
+        "sourcePlaceholder": "$string",
+        "eventId": "事件 ID",
+        "eventHint": "可选。用本项目某个事件的字段来补全来源。",
+        "eventInvalid": "这不是事件 ID：它由 32 位十六进制数字组成。",
+        "eventNotFound": "本项目中没有此 ID 的事件。",
+        "eventFailed": "无法加载该事件的字段。",
+        "eventLoaded": "来自此事件的建议",
+        "required": "此字段为必填项",
+        "cancel": "取消",
+        "save": "保存规则"
+      },
+      "errors": {
+        "source": "来源不是有效的选择器：{reason}",
+        "pattern": "正则表达式无法解析：{reason}",
+        "patternTooLarge": "正则表达式编译后过大，请简化。"
+      }
     }
   },
   "alerts": {

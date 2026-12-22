@@ -10,6 +10,7 @@ mod redact;
 mod rules;
 mod schema;
 mod selector;
+mod suggest;
 mod walk;
 
 use std::collections::HashMap;
@@ -20,6 +21,8 @@ use serde_json::Value;
 use schema::{Pii, Shape, Types};
 use selector::{Item as Step, Selector, parse_path};
 use walk::Application;
+
+pub use suggest::{SelectorSuggestion, suggestions as selector_suggestions};
 
 /// A project's data scrubbing settings (Sentry's `datascrubbingSettings`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

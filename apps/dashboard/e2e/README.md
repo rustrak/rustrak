@@ -85,6 +85,7 @@ watching that test, and only that test, go red.
 | A deleted project is gone and its DSN refuses events | `settings` | A delete that never reaches the server |
 | A member sees a project only once added to it | `settings` | A member added without a role |
 | A project told not to store IP addresses keeps the choice | `settings` | The switch never saved |
+| A scrubbing rule whose source is picked from an event's fields scrubs the events after it | `settings` | A rule never saved, or an event id that loads no suggestions |
 | An API token works until revoked | `settings` | A revoke that never reaches the server |
 | A changed password replaces the old one | `settings` | The old password kept |
 | The chosen language is kept on the account | `settings` | The language not saved |

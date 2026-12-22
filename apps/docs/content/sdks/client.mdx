@@ -504,6 +504,7 @@ Every method, grouped as it hangs off the client.
 | `projects.get({ path })` | `GET /api/projects/{id}` | Get a project by ID |
 | `projects.getRateLimits()` | `GET /api/rate-limits` | What a project without limits of its own follows |
 | `projects.list({ query? })` | `GET /api/projects` | List projects with pagination. |
+| `projects.listSelectorSuggestions({ path, query? })` | `GET /api/projects/{id}/data-scrubbing-selector-suggestions` | List the selectors a data scrubbing rule can use to name an event's fields, with what they held. |
 | `projects.update({ path, body })` | `PATCH /api/projects/{id}` | Update a project |
 
 ### Releases

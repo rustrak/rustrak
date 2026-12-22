@@ -1076,6 +1076,109 @@
         "disabled": "Dezactivat pentru acest proiect"
       },
       "saveFailed": "Setarea de confidențialitate nu a putut fi salvată"
+    },
+    "scrubbingRules": {
+      "title": "Curățare avansată a datelor",
+      "description": "Regulile tale: ce să elimini, mascezi, transformi în hash sau înlocuiești, și unde. Rulează înaintea curățătorului de date, pe ce sosește de acum înainte.",
+      "add": "Adaugă regulă",
+      "edit": "Editează regula",
+      "delete": "Șterge regula",
+      "from": "din {source}",
+      "with": "cu {placeholder}",
+      "kept": "Regula",
+      "keptHint": "Setată prin API: aici poate fi doar ștearsă",
+      "added": "Regulă adăugată",
+      "updated": "Regulă salvată",
+      "deleted": "Regulă ștearsă",
+      "saveFailed": "Regulile de curățare nu au putut fi salvate",
+      "empty": {
+        "title": "Nicio regulă încă",
+        "description": "Adaugă una pentru a curăța date pe care setările de mai sus nu le recunosc, cum ar fi un număr de comandă dintr-un mesaj."
+      },
+      "deleteDialog": {
+        "title": "Ștergi această regulă?",
+        "description": "Evenimentele care sosesc după aceea nu mai sunt curățate de ea.",
+        "confirm": "Șterge",
+        "cancel": "Anulează"
+      },
+      "methods": {
+        "mask": {
+          "label": "Maschează",
+          "description": "Înlocuiește fiecare caracter cu *"
+        },
+        "remove": {
+          "label": "Elimină",
+          "description": "Scoate valoarea"
+        },
+        "hash": {
+          "label": "Hash",
+          "description": "O înlocuiește cu hash-ul ei"
+        },
+        "replace": {
+          "label": "Înlocuiește",
+          "description": "O înlocuiește cu un text"
+        }
+      },
+      "types": {
+        "pattern": "Potriviri regex",
+        "creditcard": "Numere de card",
+        "password": "Câmpuri de parolă",
+        "ip": "Adrese IP",
+        "imei": "Numere IMEI",
+        "email": "Adrese de email",
+        "uuid": "UUID-uri",
+        "pemkey": "Chei PEM",
+        "url_auth": "Autentificare în URL-uri",
+        "us_ssn": "Numere de asigurare socială din SUA",
+        "userpath": "Nume de utilizator în căi de fișiere",
+        "mac": "Adrese MAC",
+        "anything": "Orice"
+      },
+      "selectors": {
+        "allFields": "toate câmpurile care pot conține date personale",
+        "passwordFields": "câmpurile numite \"password\"",
+        "errorValue": "valoarea excepției",
+        "message": "mesajul",
+        "extraKey": "cheia \"MyValue\" din extra",
+        "extraAll": "tot ce este în extra",
+        "header": "antetul HTTP X-Custom-Token",
+        "userIp": "adresa IP a utilizatorului",
+        "frameVar": "variabila locală \"foo\"",
+        "deviceTimezone": "fusul orar din contextul dispozitivului",
+        "tag": "tag-ul \"server_name\"",
+        "codeFile": "calea unui modul de cod într-un crash nativ",
+        "debugFile": "calea unui modul de depanare într-un crash nativ"
+      },
+      "form": {
+        "addTitle": "Adaugă regulă de curățare",
+        "editTitle": "Editează regula de curățare",
+        "description": "Ce să faci, cu ce date și unde în eveniment.",
+        "method": "Metodă",
+        "type": "Tip de date",
+        "placeholder": "Text de înlocuire",
+        "placeholderHint": "Opțional. [Filtered] dacă e gol.",
+        "pattern": "Regex",
+        "patternHint": "O expresie regulată, așa cum o citește crate-ul regex din Rust.",
+        "replaceCaptured": "Înlocuiește doar primul grup de captură",
+        "noCaptureGroups": "Regex-ul nu are grup de captură",
+        "source": "Sursă",
+        "sourceHint": "Un selector, cum ar fi $string, extra.order sau $frame.vars.token. Combină-le cu &&, || și !.",
+        "sourcePlaceholder": "$string",
+        "eventId": "ID eveniment",
+        "eventHint": "Opțional. Completează sursa din câmpurile unui eveniment al acestui proiect.",
+        "eventInvalid": "Nu este un ID de eveniment: are 32 de cifre hexazecimale.",
+        "eventNotFound": "Niciun eveniment cu acest ID în acest proiect.",
+        "eventFailed": "Câmpurile evenimentului nu au putut fi încărcate.",
+        "eventLoaded": "Sugestii din acest eveniment",
+        "required": "Acest câmp este obligatoriu",
+        "cancel": "Anulează",
+        "save": "Salvează regula"
+      },
+      "errors": {
+        "source": "Sursa nu este un selector: {reason}",
+        "pattern": "Regex-ul nu este valid: {reason}",
+        "patternTooLarge": "Regex-ul este prea mare după compilare. Simplifică-l."
+      }
     }
   },
   "alerts": {

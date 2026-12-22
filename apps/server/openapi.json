@@ -5061,6 +5061,86 @@
         ]
       }
     },
+    "/api/projects/{id}/data-scrubbing-selector-suggestions": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "List the selectors a data scrubbing rule can use to name an event's fields, with what they held.",
+        "operationId": "projects.listSelectorSuggestions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Project ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "description": "The Sentry ID of one of the project's events, 32 hex digits.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Selectors, none without an event that is found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectorSuggestionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/api/projects/{project_id}/agents/conversations": {
       "get": {
         "tags": [
@@ -31698,6 +31778,53 @@
         "properties": {
           "has_seen": {
             "type": "boolean"
+          }
+        }
+      },
+      "SelectorSuggestion": {
+        "type": "object",
+        "description": "A selector for a data scrubbing rule, with the values it named.",
+        "required": [
+          "type",
+          "value",
+          "examples"
+        ],
+        "properties": {
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it named in the event, when that was a string."
+          },
+          "type": {
+            "$ref": "#/components/schemas/SelectorSuggestionType",
+            "description": "Always `value`: a selector, not an operator."
+          },
+          "value": {
+            "type": "string",
+            "description": "The selector, such as `extra.order` or `$frame.vars.foo`."
+          }
+        }
+      },
+      "SelectorSuggestionType": {
+        "type": "string",
+        "enum": [
+          "value"
+        ]
+      },
+      "SelectorSuggestionsResponse": {
+        "type": "object",
+        "description": "The selectors of an event's fields.",
+        "required": [
+          "suggestions"
+        ],
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SelectorSuggestion"
+            }
           }
         }
       },

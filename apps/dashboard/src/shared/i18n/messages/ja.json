@@ -1076,6 +1076,109 @@
         "disabled": "このプロジェクトでは無効にしました"
       },
       "saveFailed": "プライバシー設定を保存できませんでした"
+    },
+    "scrubbingRules": {
+      "title": "高度なデータスクラブ",
+      "description": "独自のルール：どこで何を削除、マスク、ハッシュ化、置換するか。データスクラバーより先に、今後届くデータに適用されます。",
+      "add": "ルールを追加",
+      "edit": "ルールを編集",
+      "delete": "ルールを削除",
+      "from": "対象: {source}",
+      "with": "置換: {placeholder}",
+      "kept": "ルール",
+      "keptHint": "API で設定されたルールです。ここでは削除のみできます",
+      "added": "ルールを追加しました",
+      "updated": "ルールを保存しました",
+      "deleted": "ルールを削除しました",
+      "saveFailed": "スクラブルールを保存できませんでした",
+      "empty": {
+        "title": "ルールはまだありません",
+        "description": "上の設定で認識されないデータ（メッセージ内の注文番号など）をスクラブするには、ルールを追加します。"
+      },
+      "deleteDialog": {
+        "title": "このルールを削除しますか？",
+        "description": "以降に届くイベントには、このルールが適用されなくなります。",
+        "confirm": "削除",
+        "cancel": "キャンセル"
+      },
+      "methods": {
+        "mask": {
+          "label": "マスク",
+          "description": "各文字を * に置き換えます"
+        },
+        "remove": {
+          "label": "削除",
+          "description": "値を取り除きます"
+        },
+        "hash": {
+          "label": "ハッシュ",
+          "description": "ハッシュ値に置き換えます"
+        },
+        "replace": {
+          "label": "置換",
+          "description": "プレースホルダーに置き換えます"
+        }
+      },
+      "types": {
+        "pattern": "正規表現の一致",
+        "creditcard": "クレジットカード番号",
+        "password": "パスワード項目",
+        "ip": "IP アドレス",
+        "imei": "IMEI 番号",
+        "email": "メールアドレス",
+        "uuid": "UUID",
+        "pemkey": "PEM キー",
+        "url_auth": "URL 内の認証情報",
+        "us_ssn": "米国社会保障番号",
+        "userpath": "ファイルパス内のユーザー名",
+        "mac": "MAC アドレス",
+        "anything": "すべて"
+      },
+      "selectors": {
+        "allFields": "個人データを含みうるすべての項目",
+        "passwordFields": "\"password\" という名前の項目",
+        "errorValue": "例外の値",
+        "message": "メッセージ",
+        "extraKey": "extra のキー \"MyValue\"",
+        "extraAll": "extra のすべて",
+        "header": "HTTP ヘッダー X-Custom-Token",
+        "userIp": "ユーザーの IP アドレス",
+        "frameVar": "ローカル変数 \"foo\"",
+        "deviceTimezone": "デバイスコンテキストのタイムゾーン",
+        "tag": "タグ \"server_name\"",
+        "codeFile": "ネイティブクラッシュのコードモジュールのパス",
+        "debugFile": "ネイティブクラッシュのデバッグモジュールのパス"
+      },
+      "form": {
+        "addTitle": "スクラブルールを追加",
+        "editTitle": "スクラブルールを編集",
+        "description": "どのデータに、イベントのどこで、何をするか。",
+        "method": "方法",
+        "type": "データの種類",
+        "placeholder": "プレースホルダー",
+        "placeholderHint": "任意。空の場合は [Filtered]。",
+        "pattern": "正規表現",
+        "patternHint": "Rust の regex クレートの構文による正規表現です。",
+        "replaceCaptured": "最初のキャプチャグループだけを置換",
+        "noCaptureGroups": "この正規表現にはキャプチャグループがありません",
+        "source": "ソース",
+        "sourceHint": "$string、extra.order、$frame.vars.token などのセレクター。&&、||、! で組み合わせられます。",
+        "sourcePlaceholder": "$string",
+        "eventId": "イベント ID",
+        "eventHint": "任意。このプロジェクトのイベントの項目からソースを補完します。",
+        "eventInvalid": "イベント ID ではありません。16 進数 32 桁です。",
+        "eventNotFound": "このプロジェクトにこの ID のイベントはありません。",
+        "eventFailed": "イベントの項目を読み込めませんでした。",
+        "eventLoaded": "このイベントからの候補",
+        "required": "この項目は必須です",
+        "cancel": "キャンセル",
+        "save": "ルールを保存"
+      },
+      "errors": {
+        "source": "ソースがセレクターではありません: {reason}",
+        "pattern": "正規表現を解析できません: {reason}",
+        "patternTooLarge": "コンパイル後の正規表現が大きすぎます。簡単にしてください。"
+      }
     }
   },
   "alerts": {
