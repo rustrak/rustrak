@@ -306,9 +306,10 @@ export function eventIdOf(text: string): string | undefined {
  * `(?:secret)` would leave the secret where it was.
  */
 export function hasCaptureGroups(pattern: string): boolean {
-  // Escapes go first, then classes, where `]` right after `[` or `[^` is
+  // Escapes become an inert character first, so `[\[]` stays one class;
+  // then classes go, where `]` right after `[` or `[^` is
   // the character.
-  const bare = pattern.replace(/\\./g, '').replace(/\[\^?\]?[^\]]*\]/g, '');
+  const bare = pattern.replace(/\\./g, '_').replace(/\[\^?\]?[^\]]*\]/g, '');
   return /\((?!\?)|\(\?P?<(?![=!])/.test(bare);
 }
 
@@ -336,8 +337,15 @@ export const COMMON_SELECTORS = [
 /** What the editor's form holds. */
 export type RuleForm = Omit<EditableRule, 'kind'>;
 
-/** The rule `form` describes, without what its type and method leave out. */
-export function ruleFromForm(form: RuleForm): EditableRule {
+/**
+ * The rule `form` describes, without what its type and method leave out.
+ * Saved with no change to `original`, it keeps `original`'s id, so it runs
+ * where it ran.
+ */
+export function ruleFromForm(
+  form: RuleForm,
+  original?: EditableRule,
+): EditableRule {
   const rule: EditableRule = {
     kind: 'editable',
     method: form.method,
@@ -351,6 +359,12 @@ export function ruleFromForm(form: RuleForm): EditableRule {
   }
   if (form.method === 'replace' && form.placeholder) {
     rule.placeholder = form.placeholder;
+  }
+  if (
+    original?.ruleId !== undefined &&
+    JSON.stringify(rule) === JSON.stringify(ruleFromForm(original))
+  ) {
+    rule.ruleId = original.ruleId;
   }
   return rule;
 }

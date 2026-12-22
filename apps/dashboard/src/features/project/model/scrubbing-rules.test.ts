@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyCompletion,
   completions,
+  type EditableRule,
   eventIdOf,
   faultOf,
   hasCaptureGroups,
@@ -379,6 +380,10 @@ describe('hasCaptureGroups', () => {
     expect(hasCaptureGroups('[)](\\d+)')).toBe(true);
   });
 
+  it('reads a class that holds an escaped bracket as one class', () => {
+    expect(hasCaptureGroups('[\\[]([0-9]+)')).toBe(true);
+  });
+
   it('sees a group in parentheses, as Sentry does', () => {
     expect(hasCaptureGroups('ORD-(\\d+)')).toBe(true);
     expect(hasCaptureGroups('ORD-\\d+')).toBe(false);
@@ -418,5 +423,27 @@ describe('ruleFromForm', () => {
       replaceCaptured: false,
       placeholder: 'left over',
     });
+  });
+
+  it('keeps the id of a rule saved without a change, and only then', () => {
+    const [stored] = readRules(
+      config({
+        rules: {
+          z: {
+            type: 'pattern',
+            pattern: 'a(b)',
+            replaceGroups: [1],
+            redaction: { method: 'replace', text: 'Z' },
+          },
+        },
+        applications: { $string: ['z'] },
+      }),
+    );
+    const original = stored as EditableRule;
+    const form = { ...original, source: ' $string ' };
+    expect(ruleFromForm(form, original).ruleId).toBe('z');
+    expect(
+      ruleFromForm({ ...form, placeholder: 'Y' }, original).ruleId,
+    ).toBeUndefined();
   });
 });

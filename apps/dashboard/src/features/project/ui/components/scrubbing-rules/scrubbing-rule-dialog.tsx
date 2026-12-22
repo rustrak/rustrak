@@ -83,7 +83,7 @@ export function ScrubbingRuleDialog({
     validationLogic: revalidateLogic(),
     validators: { onDynamic: schema },
     onSubmit: async ({ value }) => {
-      const fault = await onSave(ruleFromForm(value));
+      const fault = await onSave(ruleFromForm(value, rule));
       if (typeof fault === 'string') setServerErrors(form, { form: fault });
       else if (fault) {
         setServerErrors(form, {
