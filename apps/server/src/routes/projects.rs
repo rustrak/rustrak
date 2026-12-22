@@ -452,24 +452,24 @@ pub async fn list_selector_suggestions(
         None => None,
     };
     // One entry per selector, its examples in Relay's order, as Sentry's.
+    // They come sorted by selector, so a selector's are next to each other.
     let mut suggestions: Vec<SelectorSuggestion> = Vec::new();
     for found in event
         .iter()
         .flat_map(|e| crate::pii::selector_suggestions(&e.data))
     {
-        let at = match suggestions.iter().position(|s| s.value == found.path) {
-            Some(at) => at,
-            None => {
-                suggestions.push(SelectorSuggestion {
-                    kind: "value",
-                    value: found.path,
-                    examples: Vec::new(),
-                });
-                suggestions.len() - 1
-            }
-        };
-        if let Some(example) = found.value.filter(|v| !v.is_empty()) {
-            suggestions[at].examples.push(example);
+        if suggestions.last().is_none_or(|s| s.value != found.path) {
+            suggestions.push(SelectorSuggestion {
+                kind: "value",
+                value: found.path,
+                examples: Vec::new(),
+            });
+        }
+        if let (Some(example), Some(last)) = (
+            found.value.filter(|v| !v.is_empty()),
+            suggestions.last_mut(),
+        ) {
+            last.examples.push(example);
         }
     }
     Ok(HttpResponse::Ok().json(SelectorSuggestionsResponse { suggestions }))

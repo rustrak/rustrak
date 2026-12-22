@@ -533,6 +533,12 @@ async fn an_event_suggests_selectors_for_rules() {
         found.contains(&json!({ "type": "value", "value": "extra.order", "examples": ["ORD-1"] })),
         "{body}"
     );
+    // One entry per selector, every example under it.
+    let mut values: Vec<_> = found.iter().map(|s| s["value"].as_str().unwrap()).collect();
+    let all = values.len();
+    values.sort_unstable();
+    values.dedup();
+    assert_eq!(values.len(), all, "{found:?}");
     let string = found.iter().find(|s| s["value"] == "$string").unwrap();
     assert!(
         string["examples"]

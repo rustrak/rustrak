@@ -96,7 +96,13 @@ export function ScrubbingRulesSettings({
       description={t('description')}
       actions={
         readOnly ? null : (
-          <Button size="sm" icon={NewIcon} onClick={() => setEditing(null)}>
+          <Button
+            size="sm"
+            icon={NewIcon}
+            // A rule added now would be saved over a list still being written.
+            disabled={update.isPending}
+            onClick={() => setEditing(null)}
+          >
             {t('add')}
           </Button>
         )

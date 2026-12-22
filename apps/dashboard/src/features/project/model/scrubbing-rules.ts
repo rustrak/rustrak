@@ -39,6 +39,11 @@ export interface EditableRule {
   replaceCaptured?: boolean;
   /** For `replace`: the text put in place. */
   placeholder?: string;
+  /**
+   * Its id in the config it was read from, written back as it was while the
+   * rule is left alone. A new or changed rule has none.
+   */
+  ruleId?: string;
 }
 
 /** A rule the editor lists but cannot change: written back as it was. */
@@ -66,6 +71,10 @@ interface PiiConfig {
   applications?: Record<string, string[]>;
 }
 
+/** `key` of `record`, never what every object inherits (`constructor`). */
+const own = <T>(record: Record<string, T>, key: string): T | undefined =>
+  Object.hasOwn(record, key) ? record[key] : undefined;
+
 const parse = (config: string | null): PiiConfig =>
   config?.trim() ? (JSON.parse(config) as PiiConfig) : {};
 
@@ -87,7 +96,7 @@ function readBuiltIn(source: string, ruleId: string): ScrubbingRule {
   if (!isType(type) || type === 'pattern' || !isMethod(method)) {
     return { kind: 'kept', source, ruleId };
   }
-  return { kind: 'editable', source, type, method };
+  return { kind: 'editable', source, type, method, ruleId };
 }
 
 /**
@@ -108,7 +117,7 @@ function readRule(
   rules: Record<string, RuleSpec>,
 ): ScrubbingRule {
   const kept: KeptRule = { kind: 'kept', source, ruleId };
-  const spec = rules[ruleId];
+  const spec = own(rules, ruleId);
   if (!spec) return ruleId.startsWith('@') ? readBuiltIn(source, ruleId) : kept;
   const method = spec.redaction?.method;
   if (!isType(spec.type) || !isMethod(method)) return kept;
@@ -117,6 +126,7 @@ function readRule(
     source,
     type: spec.type,
     method,
+    ruleId,
   };
   if (spec.type === 'pattern') {
     const replaceCaptured = replacesCaptured(spec.replaceGroups);
@@ -158,7 +168,7 @@ function dependencies(
   rules: Record<string, RuleSpec>,
   found: Set<string>,
 ): void {
-  const spec = rules[ruleId];
+  const spec = own(rules, ruleId);
   if (!spec || found.has(ruleId)) return;
   found.add(ruleId);
   for (const inner of [spec.rule, ...(spec.rules ?? [])]) {
@@ -167,10 +177,12 @@ function dependencies(
 }
 
 /**
- * `rules` as a `relay_pii_config`, the kept ones taken from `original`; an
- * empty string, which clears the config, when there are none. Each editable
- * rule is its own, numbered as Sentry numbers them, skipping the ids the
- * kept ones hold.
+ * `rules` as a `relay_pii_config`; an empty string, which clears the config,
+ * when there are none. A rule read from `original` and left alone is written
+ * back under its id, as it was: Relay runs a selector's rules in the order of
+ * their ids, so renumbering them could change what each one matches. A new
+ * or changed rule is its own, numbered as Sentry numbers them, skipping the
+ * ids already held.
  */
 export function writeRules(
   rules: ScrubbingRule[],
@@ -180,21 +192,24 @@ export function writeRules(
   const originalRules = parse(original).rules ?? {};
   const kept = new Set<string>();
   for (const rule of rules) {
-    if (rule.kind === 'kept') dependencies(rule.ruleId, originalRules, kept);
+    if (rule.ruleId !== undefined) {
+      dependencies(rule.ruleId, originalRules, kept);
+    }
   }
-  const out: Record<string, RuleSpec> = {};
+  // No prototype: a selector or an id may be `constructor` or `__proto__`.
+  const out: Record<string, RuleSpec> = Object.create(null);
   for (const id of kept) out[id] = originalRules[id] as RuleSpec;
-  const applications: Record<string, string[]> = {};
+  const applications: Record<string, string[]> = Object.create(null);
   let next = 0;
   for (const rule of rules) {
     let id: string;
-    if (rule.kind === 'kept') {
+    if (rule.ruleId !== undefined) {
       id = rule.ruleId;
     } else {
       while (kept.has(String(next))) next += 1;
       id = String(next);
       next += 1;
-      out[id] = writeRule(rule);
+      out[id] = writeRule(rule as EditableRule);
     }
     const ids = (applications[rule.source] ??= []);
     if (!ids.includes(id)) ids.push(id);
@@ -235,6 +250,18 @@ export function faultOf(error: string): Fault | undefined {
 }
 
 const OPERATORS = ['&&', '||'];
+
+/** The words of a selector: split at spaces, not those in a quoted key. */
+function wordsOf(source: string): string[] {
+  const words = [''];
+  let quoted = false;
+  for (const c of source) {
+    if (c === "'") quoted = !quoted;
+    if (c === ' ' && !quoted) words.push('');
+    else words[words.length - 1] += c;
+  }
+  return words;
+}
 const isOperator = (word: string) => /^(&&?|\|\|?)$/.test(word);
 
 /**
@@ -243,7 +270,7 @@ const isOperator = (word: string) => /^(&&?|\|\|?)$/.test(word);
  * otherwise the selectors holding what was typed, and `!` before one.
  */
 export function completions(source: string, values: string[]): string[] {
-  const words = source.split(' ');
+  const words = wordsOf(source);
   const word = words.at(-1) ?? '';
   const before = words.slice(0, -1).filter(Boolean).at(-1);
   if (word === '' && before && !isOperator(before) && before !== '!') {
@@ -257,7 +284,7 @@ export function completions(source: string, values: string[]): string[] {
 
 /** `source` with `choice` in place of its last word. */
 export function applyCompletion(source: string, choice: string): string {
-  const words = source.split(' ');
+  const words = wordsOf(source);
   const word = words.pop() ?? '';
   let next: string;
   if (choice === '!') next = '!';
@@ -272,8 +299,18 @@ export function eventIdOf(text: string): string | undefined {
   return /^[0-9a-f]{32}$/.test(id) ? id : undefined;
 }
 
-/** Whether `pattern` has a group to replace alone, by Sentry's measure. */
-export const hasCaptureGroups = (pattern: string) => /\(.*\)/.test(pattern);
+/**
+ * Whether `pattern` has a group to replace alone: a group that captures, not
+ * `(?:…)`, a flag, a lookaround, an escaped parenthesis or one in a class.
+ * Sentry's looks for any parentheses, and a rule saved to replace group 1 of
+ * `(?:secret)` would leave the secret where it was.
+ */
+export function hasCaptureGroups(pattern: string): boolean {
+  // Escapes go first, then classes, where `]` right after `[` or `[^` is
+  // the character.
+  const bare = pattern.replace(/\\./g, '').replace(/\[\^?\]?[^\]]*\]/g, '');
+  return /\((?!\?)|\(\?P?<(?![=!])/.test(bare);
+}
 
 /**
  * Selectors offered before an event is given, as Sentry offers them, each

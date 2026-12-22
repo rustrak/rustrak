@@ -19,8 +19,20 @@ describe('readRules', () => {
         config({ applications: { $string: ['@email:mask', '@usssn:remove'] } }),
       ),
     ).toEqual([
-      { kind: 'editable', source: '$string', type: 'email', method: 'mask' },
-      { kind: 'editable', source: '$string', type: 'us_ssn', method: 'remove' },
+      {
+        kind: 'editable',
+        source: '$string',
+        type: 'email',
+        method: 'mask',
+        ruleId: '@email:mask',
+      },
+      {
+        kind: 'editable',
+        source: '$string',
+        type: 'us_ssn',
+        method: 'remove',
+        ruleId: '@usssn:remove',
+      },
     ]);
   });
 
@@ -49,8 +61,15 @@ describe('readRules', () => {
         pattern: 'ORD-(\\d+)',
         replaceCaptured: true,
         placeholder: '[order]',
+        ruleId: '0',
       },
-      { kind: 'editable', source: '$string', type: 'ip', method: 'hash' },
+      {
+        kind: 'editable',
+        source: '$string',
+        type: 'ip',
+        method: 'hash',
+        ruleId: '1',
+      },
     ]);
   });
 
@@ -162,6 +181,70 @@ describe('writeRules', () => {
     });
   });
 
+  it('keeps the id of every rule it did not change, so they run in the same order', () => {
+    // Relay runs a selector's rules by id: renumbering `z` and `a` would
+    // swap which of them matches first.
+    const original = config({
+      rules: {
+        z: {
+          type: 'pattern',
+          pattern: 'ab',
+          redaction: { method: 'replace', text: 'Z' },
+        },
+        a: {
+          type: 'pattern',
+          pattern: 'abc',
+          redaction: { method: 'replace', text: 'A' },
+        },
+      },
+      applications: { $string: ['z', 'a'], 'extra.e': ['@email:replace'] },
+    });
+    const rules = readRules(original);
+    rules.push({
+      kind: 'editable',
+      source: 'extra.x',
+      type: 'mac',
+      method: 'mask',
+    });
+    expect(JSON.parse(writeRules(rules, original))).toEqual({
+      rules: {
+        z: {
+          type: 'pattern',
+          pattern: 'ab',
+          redaction: { method: 'replace', text: 'Z' },
+        },
+        a: {
+          type: 'pattern',
+          pattern: 'abc',
+          redaction: { method: 'replace', text: 'A' },
+        },
+        0: { type: 'mac', redaction: { method: 'mask' } },
+      },
+      // A built-in left alone keeps its own text, `[email]`.
+      applications: {
+        $string: ['z', 'a'],
+        'extra.e': ['@email:replace'],
+        'extra.x': ['0'],
+      },
+    });
+  });
+
+  it('takes any selector and any id, those an object already has too', () => {
+    const original =
+      '{"rules":{"__proto__":{"type":"redact_pair","keyPattern":"x"}},' +
+      '"applications":{"$string":["__proto__"]}}';
+    const rules = readRules(original);
+    rules.push({
+      kind: 'editable',
+      source: 'constructor',
+      type: 'ip',
+      method: 'mask',
+    });
+    const written = JSON.parse(writeRules(rules, original));
+    expect(Object.keys(written.rules).sort()).toEqual(['0', '__proto__']);
+    expect(written.applications.constructor).toEqual(['0']);
+  });
+
   it('skips an id a kept rule holds', () => {
     const original = config({
       rules: { 0: { type: 'multiple', rules: ['@ip'] } },
@@ -234,6 +317,16 @@ describe('completions', () => {
     expect(completions('$string |', values)).toEqual(['||']);
   });
 
+  it('reads a quoted key with a space as one word', () => {
+    expect(
+      completions("extra.'My C", ["extra.'My Custom Value'", '$http.cookies']),
+    ).toEqual(["extra.'My Custom Value'"]);
+    expect(completions("extra.'My Custom Value' ", values)).toEqual([
+      '&&',
+      '||',
+    ]);
+  });
+
   it('offers the selectors again after an operator', () => {
     expect(completions('$string && ', values)).toEqual([...values, '!']);
   });
@@ -247,6 +340,12 @@ describe('applyCompletion', () => {
     expect(applyCompletion('$string && !ex', 'extra.order')).toBe(
       '$string && !extra.order',
     );
+  });
+
+  it('replaces a quoted key with a space whole', () => {
+    expect(
+      applyCompletion("$string && extra.'My C", "extra.'My Custom Value'"),
+    ).toBe("$string && extra.'My Custom Value'");
   });
 
   it('leaves room after an operator, and none after `!`', () => {
@@ -269,6 +368,17 @@ describe('eventIdOf', () => {
 });
 
 describe('hasCaptureGroups', () => {
+  it('sees only a group that captures', () => {
+    expect(hasCaptureGroups('ORD-(?:\\d+)')).toBe(false);
+    expect(hasCaptureGroups('(?i)secret')).toBe(false);
+    expect(hasCaptureGroups('a(?=b)(?<!c)')).toBe(false);
+    expect(hasCaptureGroups('\\(\\d+\\)')).toBe(false);
+    expect(hasCaptureGroups('[(]\\d+[)]')).toBe(false);
+    expect(hasCaptureGroups('(?P<id>\\d+)')).toBe(true);
+    expect(hasCaptureGroups('(?<id>\\d+)')).toBe(true);
+    expect(hasCaptureGroups('[)](\\d+)')).toBe(true);
+  });
+
   it('sees a group in parentheses, as Sentry does', () => {
     expect(hasCaptureGroups('ORD-(\\d+)')).toBe(true);
     expect(hasCaptureGroups('ORD-\\d+')).toBe(false);
