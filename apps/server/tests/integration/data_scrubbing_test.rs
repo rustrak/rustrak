@@ -168,17 +168,19 @@ async fn the_instance_s_settings_apply_to_every_project() {
         scrub_defaults: true,
         sensitive_fields: vec!["pin".into()],
         safe_fields: vec!["plan_password".into()],
+        pii_config: Some(json!({ "applications": { "extra.note": ["@ip"] } }).to_string()),
         ..crate::common::config()
     };
     let app = crate::common::app_with_config(&db.pool, config).await;
     let (status, body) = patch(&app, &project, json!({ "scrub_data": false })).await;
     assert_eq!(status, 200, "{body}");
 
-    let extra = json!({ "password": "x", "pin": "1234", "plan_password": "kept" });
+    let extra =
+        json!({ "password": "x", "pin": "1234", "plan_password": "kept", "note": "from 10.0.0.1" });
     send(&app, &project, "event", &error_event(extra)).await;
     assert_eq!(
         stored_event(&db, &project).await["extra"],
-        json!({ "password": "[Filtered]", "pin": "[Filtered]", "plan_password": "kept" })
+        json!({ "password": "[Filtered]", "pin": "[Filtered]", "plan_password": "kept", "note": "from [ip]" })
     );
 }
 
@@ -335,4 +337,152 @@ async fn an_event_naming_a_null_occurrence_is_scrubbed() {
 
     let stored = stored_event(&db, &project).await;
     assert_eq!(stored["extra"]["password"], "[Filtered]");
+}
+
+/// A project's `relay_pii_config` (Sentry's Advanced Data Scrubbing) runs
+/// on what arrives, before the data scrubber, and an empty one clears it.
+#[actix_web::test]
+async fn a_project_s_advanced_rules_scrub_what_arrives() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+
+    let config = json!({
+        "rules": { "0": { "type": "pattern", "pattern": r"ord-\d+", "redaction": { "method": "replace", "text": "[order]" } } },
+        "applications": { "extra.note": ["0"] },
+    })
+    .to_string();
+    let (status, body) = patch(&app, &project, json!({ "relay_pii_config": config })).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["relay_pii_config"], config);
+
+    send(
+        &app,
+        &project,
+        "event",
+        &error_event(json!({ "note": "paid ord-77", "password": "x" })),
+    )
+    .await;
+    let stored = stored_event(&db, &project).await;
+    assert_eq!(stored["extra"]["note"], "paid [order]");
+    assert_eq!(stored["extra"]["password"], "[Filtered]");
+
+    let (status, body) = patch(&app, &project, json!({ "relay_pii_config": "" })).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["relay_pii_config"], Value::Null);
+}
+
+/// What Sentry refuses to save: advanced rules that Relay could not run,
+/// safe fields that are not selectors, too long a list of sensitive fields.
+#[actix_web::test]
+async fn invalid_scrubbing_settings_are_refused() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+
+    for (body, field) in [
+        (json!({ "relay_pii_config": "{" }), "relay_pii_config"),
+        (
+            json!({ "relay_pii_config": json!({ "rules": { "0": { "type": "pattern", "pattern": "(" } }, "applications": { "$string": ["0"] } }).to_string() }),
+            "relay_pii_config",
+        ),
+        (json!({ "safe_fields": ["extra.ok", "*"] }), "safe_fields"),
+        (
+            json!({ "sensitive_fields": ["x".repeat(4001)] }),
+            "sensitive_fields",
+        ),
+    ] {
+        let (status, response) = patch(&app, &project, body.clone()).await;
+        assert_eq!(status, 400, "{body} -> {response}");
+        assert_eq!(response["error"]["fields"][0]["field"], field, "{response}");
+    }
+
+    // Characters, as Sentry counts them, not bytes.
+    let (status, body) = patch(
+        &app,
+        &project,
+        json!({ "sensitive_fields": ["密".repeat(1334)] }),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+}
+
+/// A source map that maps every frame to a file in its author's home.
+struct HomeSourceMap;
+
+#[async_trait::async_trait]
+impl rustrak::services::sourcemap::SourceMapProvider for HomeSourceMap {
+    async fn fetch_sourcemap(
+        &self,
+        _project_id: i32,
+        _debug_id: &str,
+        _file_type: &str,
+    ) -> rustrak::error::AppResult<Option<rustrak::services::sourcemap::SourceMapEntry>> {
+        let map = json!({
+            "version": 3,
+            "sources": ["/Users/jane/shop/src/page.tsx"],
+            "sourcesContent": ["line 1"],
+            "mappings": "AAAA",
+        });
+        Ok(Some(rustrak::services::sourcemap::SourceMapEntry {
+            data: map.to_string().into(),
+        }))
+    }
+}
+
+/// Scrubbed again once source maps have rewritten its frames, as Sentry
+/// scrubs again after symbolication: what they bring in is scrubbed too.
+#[actix_web::test]
+async fn what_symbolication_brings_in_is_scrubbed() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let config = json!({ "applications": { "$frame.filename": ["@userpath"] } }).to_string();
+    sqlx::query("UPDATE projects SET relay_pii_config = $1 WHERE id = $2")
+        .bind(&config)
+        .bind(project.id)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    let event_id = uuid::Uuid::new_v4().simple().to_string();
+    let event = json!({
+        "event_id": event_id,
+        "platform": "javascript",
+        "debug_meta": { "images": [{ "type": "sourcemap", "code_file": "app.min.js",
+            "debug_id": "c941d872-af1f-4f0c-a7ff-ad3d295fe153" }] },
+        "exception": { "values": [{ "type": "TypeError", "value": "x",
+            "stacktrace": { "frames": [{ "filename": "app.min.js", "lineno": 1, "colno": 0 }] } }] },
+    });
+    crate::common::store_event(
+        dir.path(),
+        project.id,
+        &event_id,
+        event.to_string().as_bytes(),
+    )
+    .await
+    .unwrap();
+    let metadata = rustrak::ingest::EventMetadata {
+        event_id: event_id.clone(),
+        project_id: project.id,
+        ingested_at: chrono::Utc::now(),
+        remote_addr: None,
+        sent_at: None,
+    };
+    crate::common::process_error_event(
+        &db.pool,
+        &metadata,
+        dir.path(),
+        &Default::default(),
+        std::sync::Arc::new(HomeSourceMap),
+    )
+    .await
+    .unwrap();
+
+    let stored = stored_event(&db, &project).await;
+    let frame = &stored["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(
+        frame["filename"], "/Users/[user]/shop/src/page.tsx",
+        "{frame}"
+    );
 }

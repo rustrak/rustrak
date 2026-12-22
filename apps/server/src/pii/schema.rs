@@ -118,6 +118,9 @@ impl Types {
 pub(super) enum Shape {
     /// A value of no fixed shape: its children are as personal as it is.
     Free,
+    /// A path whose last part names a file, which is never scrubbed
+    /// (Relay's `NativeImagePath`).
+    ImagePath,
     Event,
     User,
     Geo,
@@ -147,6 +150,12 @@ pub(super) enum Shape {
     Contexts,
     /// A context Relay knows, by its type.
     Context(&'static str),
+    /// `debug_meta`.
+    DebugMeta,
+    /// A native debug image (Mach-O, ELF, PE, Wasm…).
+    NativeImage,
+    /// A source map's debug image.
+    SourceMapImage,
     Span,
     SentryTags,
     /// A span's `data`: each key as `sentry-conventions` says.
@@ -169,6 +178,7 @@ pub(super) enum Of {
     Thread,
     Breadcrumb,
     Span,
+    DebugImage,
 }
 
 impl Of {
@@ -179,6 +189,7 @@ impl Of {
             Of::Thread => Shape::Thread,
             Of::Breadcrumb => Shape::Breadcrumb,
             Of::Span => Shape::Span,
+            Of::DebugImage => Shape::Free,
         }
     }
 }
@@ -267,8 +278,12 @@ impl Shape {
             | Shape::Contexts
             | Shape::Context(_)
             | Shape::SentryTags
-            | Shape::Values(_) => Types::default(),
+            | Shape::Values(_)
+            | Shape::DebugMeta
+            | Shape::NativeImage
+            | Shape::SourceMapImage => Types::default(),
             Shape::Free
+            | Shape::ImagePath
             | Shape::Body
             | Shape::Query
             | Shape::Cookies
@@ -283,7 +298,12 @@ impl Shape {
     /// The field `key`, holding `value`, of a value of this shape.
     pub fn field(self, key: &str, value: &Value) -> Field {
         match self {
-            Shape::Free | Shape::Body | Shape::Query | Shape::Cookies | Shape::CookieHeader => FREE,
+            Shape::Free
+            | Shape::ImagePath
+            | Shape::Body
+            | Shape::Query
+            | Shape::Cookies
+            | Shape::CookieHeader => FREE,
             Shape::Event => event(key),
             Shape::User => match key {
                 "geo" => part(Shape::Geo),
@@ -315,6 +335,18 @@ impl Shape {
                 _ => free(Pii::False),
             },
             Shape::List(of) => part(of.shape()),
+            Shape::DebugMeta => match key {
+                "images" => part(Shape::List(Of::DebugImage)),
+                _ => free(Pii::False),
+            },
+            Shape::NativeImage => match key {
+                "code_file" | "debug_file" => field(Shape::ImagePath, Pii::Maybe),
+                _ => free(Pii::False),
+            },
+            Shape::SourceMapImage => match key {
+                "debug_file" => free(Pii::Maybe),
+                _ => free(Pii::False),
+            },
             Shape::Exception => match key {
                 "value" => free(Pii::True),
                 "stacktrace" | "raw_stacktrace" => part(Shape::Stacktrace),
@@ -331,7 +363,8 @@ impl Shape {
             },
             Shape::Frame => match key {
                 "vars" => free(Pii::True),
-                "filename" | "abs_path" | "module" | "file_revision" => free(Pii::Maybe),
+                "filename" | "abs_path" => field(Shape::ImagePath, Pii::Maybe),
+                "module" | "file_revision" => free(Pii::Maybe),
                 _ => free(Pii::False),
             },
             Shape::Thread => match key {
@@ -405,9 +438,17 @@ impl Shape {
         }
     }
 
-    /// An element of an array of this shape.
-    pub fn element(self) -> Field {
+    /// `value`, an element of an array of this shape.
+    pub fn element(self, value: &Value) -> Field {
         match self {
+            // A debug image: what it holds depends on its `type`.
+            Shape::List(Of::DebugImage) => match value.get("type").and_then(Value::as_str) {
+                Some("symbolic" | "macho" | "elf" | "pe" | "pe_dotnet" | "wasm") => {
+                    part(Shape::NativeImage)
+                }
+                Some("sourcemap") => part(Shape::SourceMapImage),
+                _ => part(Shape::Free),
+            },
             Shape::Values(of) | Shape::List(of) => part(of.shape()),
             _ => FREE,
         }
@@ -464,8 +505,7 @@ fn event(key: &str) -> Field {
         "spans" => part(Shape::List(Of::Span)),
         "extra" | "server_name" => free(Pii::True),
         "tags" | "culprit" => free(Pii::Maybe),
-        // Never scrubbed by the legacy rules, and no field is personal.
-        "debug_meta" => free(Pii::False),
+        "debug_meta" => field(Shape::DebugMeta, Pii::False),
         _ if EVENT_FIELDS.contains(&key) => free(Pii::False),
         _ => free(Pii::True),
     }

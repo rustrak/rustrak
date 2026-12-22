@@ -648,6 +648,7 @@ describe('Error Handling', () => {
                 scrub_defaults: true,
                 sensitive_fields: [],
                 safe_fields: [],
+                relay_pii_config: null,
                 replay_rage_click_issues: true,
                 replay_hydration_error_issues: true,
                 created_at: 'invalid-date',

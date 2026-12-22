@@ -2808,6 +2808,11 @@ export type ProjectResponse = {
      */
     rate_limited_event_count: number;
     /**
+     * Advanced Data Scrubbing's rules, as a JSON string; `null` when there
+     * are none.
+     */
+    relay_pii_config: string | null;
+    /**
      * Whether a React hydration error in a replay does (Sentry's
      * `sentry:replay_hydration_error_issues`).
      */
@@ -4577,6 +4582,12 @@ export type UpdateProject = {
      * Absent leaves it as it is; `null` removes it.
      */
     rate_limit_per_minute?: number | null;
+    /**
+     * Advanced Data Scrubbing (Sentry's `relayPiiConfig`): rules, and the
+     * selectors each applies to, as a JSON string in Relay's format. They
+     * run before the data scrubber's. An empty string removes them.
+     */
+    relay_pii_config?: string | null;
     /**
      * Whether a React hydration error in a replay does (Sentry's
      * `sentry:replay_hydration_error_issues`).
@@ -7431,6 +7442,11 @@ export type ProjectsListResponses = {
              * Events the quota dropped after ingest had accepted them.
              */
             rate_limited_event_count: number;
+            /**
+             * Advanced Data Scrubbing's rules, as a JSON string; `null` when there
+             * are none.
+             */
+            relay_pii_config: string | null;
             /**
              * Whether a React hydration error in a replay does (Sentry's
              * `sentry:replay_hydration_error_issues`).

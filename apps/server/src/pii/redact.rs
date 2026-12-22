@@ -61,7 +61,7 @@ impl Text {
         &mut self,
         regex: &Regex,
         valid: Option<fn(&str, Range<usize>) -> bool>,
-        replace: Replace,
+        replace: &Replace,
         redaction: &Redaction,
     ) {
         if !self.chunks.iter().any(|c| matches!(c, Chunk::Plain(_))) {
@@ -98,9 +98,13 @@ impl Text {
             return;
         }
         self.changed = true;
-        let Replace::Group(group) = replace else {
-            self.chunks = vec![Chunk::Redacted(redacted(redaction, &search))];
-            return;
+        let groups = match replace {
+            Replace::Value => {
+                self.chunks = vec![Chunk::Redacted(redacted(redaction, &search))];
+                return;
+            }
+            Replace::Group(group) => std::slice::from_ref(group),
+            Replace::Groups(groups) => &groups[..],
         };
         // The earlier redactions, in order, to put back where the holes are.
         let mut earlier = std::mem::take(&mut self.chunks)
@@ -109,20 +113,23 @@ impl Text {
             .collect::<VecDeque<_>>();
         let mut pos = 0;
         for captures in &found {
-            let Some(m) = captures.get(group) else {
-                continue;
-            };
-            if m.start() < pos {
-                continue;
+            // Where they are in the text, not by number: a repeated
+            // alternative can find a later group first.
+            let mut matched: Vec<_> = groups.iter().filter_map(|&g| captures.get(g)).collect();
+            matched.sort_by_key(|m| m.start());
+            for m in matched {
+                if m.start() < pos {
+                    continue;
+                }
+                self.plain(&search[pos..m.start()], &mut earlier);
+                // A redaction inside the match goes with it.
+                for _ in search[m.range()].matches(HOLE) {
+                    earlier.pop_front();
+                }
+                self.chunks
+                    .push(Chunk::Redacted(redacted(redaction, m.as_str())));
+                pos = m.end();
             }
-            self.plain(&search[pos..m.start()], &mut earlier);
-            // A redaction inside the match goes with it.
-            for _ in search[m.range()].matches(HOLE) {
-                earlier.pop_front();
-            }
-            self.chunks
-                .push(Chunk::Redacted(redacted(redaction, m.as_str())));
-            pos = m.end();
         }
         self.plain(&search[pos..], &mut earlier);
     }
@@ -147,9 +154,18 @@ impl Text {
     }
 }
 
-fn redacted(redaction: &Redaction, _found: &str) -> String {
+fn redacted(redaction: &Redaction, found: &str) -> String {
+    use hmac::{Hmac, KeyInit, Mac};
     match redaction {
+        Redaction::Remove => String::new(),
         Redaction::Replace(text) => text.clone(),
+        Redaction::Mask => "*".repeat(found.chars().count()),
+        Redaction::Hash => {
+            let mut mac = <Hmac<sha1::Sha1> as KeyInit>::new_from_slice(&[])
+                .expect("HMAC takes a key of any size");
+            mac.update(found.as_bytes());
+            hex::encode_upper(mac.finalize().into_bytes())
+        }
     }
 }
 
@@ -162,7 +178,10 @@ pub(super) fn apply(
     mut text: Option<&mut Text>,
     values: bool,
 ) -> Result<(), Removed> {
-    if rule.anything && text.is_none() {
+    // Removing is all a rule can do to a value that is not a string, and
+    // all of one is what removing takes when the rule matches anything.
+    let removes = rule.redaction == Redaction::Remove;
+    if rule.anything && (text.is_none() || removes) {
         return Err(Removed);
     }
     for Pattern {
@@ -176,14 +195,16 @@ pub(super) fn apply(
         let on_value = matches!(target, Target::Value | Target::KeyValue);
         if on_key && key.is_some_and(|key| regex.is_match(key)) {
             match text.as_deref_mut() {
-                Some(text) => text.redact(rules::anything(), None, *replace, &rule.redaction),
-                None => return Err(Removed),
+                Some(text) if !removes => {
+                    text.redact(rules::anything(), None, replace, &rule.redaction)
+                }
+                _ => return Err(Removed),
             }
         } else if on_value
             && values
             && let Some(text) = text.as_deref_mut()
         {
-            text.redact(regex, *valid, *replace, &rule.redaction);
+            text.redact(regex, *valid, replace, &rule.redaction);
         }
     }
     Ok(())

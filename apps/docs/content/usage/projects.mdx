@@ -72,6 +72,43 @@ is stored as
 
 To apply a setting to every project, see [`RUSTRAK_SCRUB_DATA`](/configuration/environment#privacy) and the variables next to it.
 
+## Advanced data scrubbing
+
+For what the settings above do not cover, a project takes rules in the format of Sentry's Advanced Data Scrubbing, so a `relayPiiConfig` copied from Sentry works as it is. There is no editor in the dashboard yet: send them to the [API](/reference/api) as `relay_pii_config`, a string holding the JSON. Save the rules as `rules.json`:
+
+```json
+{
+  "rules": {
+    "order": {
+      "type": "pattern",
+      "pattern": "ORD-\\d+",
+      "redaction": { "method": "replace", "text": "[order]" }
+    }
+  },
+  "applications": {
+    "extra.note": ["order"],
+    "$frame.abs_path": ["@userpath:replace"]
+  }
+}
+```
+
+and send them:
+
+```bash
+jq -n --rawfile rules rules.json '{relay_pii_config: $rules}' |
+  curl -X PATCH "$RUSTRAK_URL/api/projects/1" \
+    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d @-
+```
+
+- **`applications`** maps a selector to the rules applied there. `extra.note` is one field, `$string` every string that can hold personal data, `$frame.abs_path` the path of every stack frame. Selectors combine with `&&`, `||` and `!`.
+- **`rules`** are your own: a `pattern` with a regular expression, `redact_pair` for a key that matches one, or a built-in type such as `email`, `ip`, `creditcard`, `userpath` or `anything`. `multiple` and `alias` group other rules.
+- **Built-in rules** are named `@type:method`, such as `@email:mask` or `@ip:hash`, and need no entry under `rules`.
+- **Methods** are `remove`, `replace` (with `text`), `mask`, which turns every character into `*`, and `hash`.
+
+These rules run before the data scrubber's. A stack frame's path keeps its file name, so `/Users/jane/shop/page.tsx` becomes `/Users/[user]/shop/page.tsx`. They also apply to what source maps bring in: scrubbing happens after frames are mapped back to the original files. A config that does not parse, a selector that is not one or a pattern that does not compile is refused with a `400`. An empty string removes the rules.
+
+To apply rules to every project, set [`RUSTRAK_PII_CONFIG`](/configuration/environment#privacy). A project runs those and its own.
+
 ## IP addresses
 
 By default each event keeps the IP address it was sent from, and the IP fields the SDK sends, such as `user.ip_address`. Turn on **Settings → Data → Prevent storing IP addresses** and the project stores neither, for errors, transactions, spans, logs, metrics and session replays alike. The fields removed are listed under [`RUSTRAK_SCRUB_IP_ADDRESSES`](/configuration/environment#privacy); an address in a field that can hold personal data, such as a breadcrumb or `extra`, is replaced with `[ip]`. It applies to what arrives from then on: events already stored keep their address.

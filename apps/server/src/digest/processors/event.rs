@@ -1004,9 +1004,42 @@ impl ErrorProcessor {
         }
         drop_stale_breadcrumbs(&mut event_data);
         move_custom_user_keys_into_data(&mut event_data);
+        crate::services::event_trim::cap_stack_frames(&mut event_data);
+        // Rewrite stack frames using source maps (non-fatal)
+        if let Err(e) = crate::services::sourcemap::rewrite_frames(
+            self.sourcemap_provider.as_ref(),
+            project_id,
+            &mut event_data,
+        )
+        .await
+        {
+            log::warn!(
+                "source map rewriting failed for event {}: {:?}",
+                metadata.event_id,
+                e
+            );
+        }
+        // Deobfuscate JVM frames with ProGuard mappings and source
+        // bundles, before grouping as Sentry does (non-fatal).
+        crate::services::jvm::process_event(
+            self.sourcemap_provider.as_ref(),
+            project_id,
+            &mut event_data,
+        )
+        .await;
+        // Symbolicate native (Apple) frames with dSYMs, likewise.
+        crate::services::native::process_event(
+            self.sourcemap_provider.as_ref(),
+            project_id,
+            &mut event_data,
+        )
+        .await;
         // Scrubbed here, where the event is parsed anyway, rather than at
         // ingest: the spool holds it as sent until now, as Relay's buffer
-        // holds an envelope until it is processed. Not an issue the server
+        // holds an envelope until it is processed. After symbolication, so
+        // what it brings in (a path in its author's home) is scrubbed too:
+        // Sentry scrubs again after it, which one pass here does without
+        // hashing or masking anything twice. Not an issue the server
         // raised itself (`occurrence`, which ingest takes out of an SDK's
         // event, so one that is not a valid issue of ours is an SDK's): it
         // is made of a transaction or replay already scrubbed, and Sentry's
@@ -1042,36 +1075,6 @@ impl ErrorProcessor {
         if feedback.is_some() && event_data.get("level").and_then(relay_level).is_none() {
             event_data["level"] = serde_json::json!("info");
         }
-        crate::services::event_trim::cap_stack_frames(&mut event_data);
-        // Rewrite stack frames using source maps (non-fatal)
-        if let Err(e) = crate::services::sourcemap::rewrite_frames(
-            self.sourcemap_provider.as_ref(),
-            project_id,
-            &mut event_data,
-        )
-        .await
-        {
-            log::warn!(
-                "source map rewriting failed for event {}: {:?}",
-                metadata.event_id,
-                e
-            );
-        }
-        // Deobfuscate JVM frames with ProGuard mappings and source
-        // bundles, before grouping as Sentry does (non-fatal).
-        crate::services::jvm::process_event(
-            self.sourcemap_provider.as_ref(),
-            project_id,
-            &mut event_data,
-        )
-        .await;
-        // Symbolicate native (Apple) frames with dSYMs, likewise.
-        crate::services::native::process_event(
-            self.sourcemap_provider.as_ref(),
-            project_id,
-            &mut event_data,
-        )
-        .await;
 
         // Trim oversized fields (deep context windows, frame vars, huge
         // breadcrumb trails) for events whose raw payload came in above the
