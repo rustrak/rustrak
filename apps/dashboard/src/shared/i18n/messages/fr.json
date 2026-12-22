@@ -1076,6 +1076,109 @@
         "disabled": "Désactivé pour ce projet"
       },
       "saveFailed": "Impossible d'enregistrer le réglage de confidentialité"
+    },
+    "scrubbingRules": {
+      "title": "Nettoyage avancé des données",
+      "description": "Vos propres règles : ce qu'il faut retirer, masquer, hacher ou remplacer, et où. Elles passent avant le nettoyeur de données, sur ce qui arrive désormais.",
+      "add": "Ajouter une règle",
+      "edit": "Modifier la règle",
+      "delete": "Supprimer la règle",
+      "from": "dans {source}",
+      "with": "par {placeholder}",
+      "kept": "Règle",
+      "keptHint": "Définie par l'API : elle ne peut être que supprimée ici",
+      "added": "Règle ajoutée",
+      "updated": "Règle enregistrée",
+      "deleted": "Règle supprimée",
+      "saveFailed": "Impossible d'enregistrer les règles de nettoyage",
+      "empty": {
+        "title": "Aucune règle",
+        "description": "Ajoutez-en une pour nettoyer ce que les réglages ci-dessus ne reconnaissent pas, comme un numéro de commande dans un message."
+      },
+      "deleteDialog": {
+        "title": "Supprimer cette règle ?",
+        "description": "Les événements qui arrivent ensuite ne seront plus nettoyés par elle.",
+        "confirm": "Supprimer",
+        "cancel": "Annuler"
+      },
+      "methods": {
+        "mask": {
+          "label": "Masquer",
+          "description": "Remplace chaque caractère par *"
+        },
+        "remove": {
+          "label": "Retirer",
+          "description": "Retire la valeur"
+        },
+        "hash": {
+          "label": "Hacher",
+          "description": "La remplace par son hachage"
+        },
+        "replace": {
+          "label": "Remplacer",
+          "description": "La remplace par un texte"
+        }
+      },
+      "types": {
+        "pattern": "Correspondances de regex",
+        "creditcard": "Numéros de carte bancaire",
+        "password": "Champs de mot de passe",
+        "ip": "Adresses IP",
+        "imei": "Numéros IMEI",
+        "email": "Adresses e-mail",
+        "uuid": "UUID",
+        "pemkey": "Clés PEM",
+        "url_auth": "Identifiants dans les URL",
+        "us_ssn": "Numéros de sécurité sociale américains",
+        "userpath": "Noms d'utilisateur dans les chemins",
+        "mac": "Adresses MAC",
+        "anything": "Tout"
+      },
+      "selectors": {
+        "allFields": "tous les champs pouvant contenir des données personnelles",
+        "passwordFields": "les champs nommés \"password\"",
+        "errorValue": "la valeur de l'exception",
+        "message": "le message",
+        "extraKey": "la clé \"MyValue\" de extra",
+        "extraAll": "tout ce qui est dans extra",
+        "header": "l'en-tête HTTP X-Custom-Token",
+        "userIp": "l'adresse IP de l'utilisateur",
+        "frameVar": "la variable locale \"foo\"",
+        "deviceTimezone": "le fuseau horaire du contexte de l'appareil",
+        "tag": "le tag \"server_name\"",
+        "codeFile": "le chemin d'un module de code dans un crash natif",
+        "debugFile": "le chemin d'un module de débogage dans un crash natif"
+      },
+      "form": {
+        "addTitle": "Ajouter une règle de nettoyage",
+        "editTitle": "Modifier la règle de nettoyage",
+        "description": "Quoi faire, de quelles données, et où dans l'événement.",
+        "method": "Méthode",
+        "type": "Type de données",
+        "placeholder": "Texte de remplacement",
+        "placeholderHint": "Facultatif. [Filtered] si vide.",
+        "pattern": "Regex",
+        "patternHint": "Une expression régulière, telle que la lit la crate regex de Rust.",
+        "replaceCaptured": "Ne remplacer que le premier groupe capturé",
+        "noCaptureGroups": "La regex n'a pas de groupe capturant",
+        "source": "Source",
+        "sourceHint": "Un sélecteur, comme $string, extra.order ou $frame.vars.token. Combinez-les avec &&, || et !.",
+        "sourcePlaceholder": "$string",
+        "eventId": "ID d'événement",
+        "eventHint": "Facultatif. Complète la source avec les champs d'un événement de ce projet.",
+        "eventInvalid": "Ce n'est pas un ID d'événement : il compte 32 chiffres hexadécimaux.",
+        "eventNotFound": "Aucun événement avec cet ID dans ce projet.",
+        "eventFailed": "Impossible de charger les champs de l'événement.",
+        "eventLoaded": "Suggestions de cet événement",
+        "required": "Ce champ est obligatoire",
+        "cancel": "Annuler",
+        "save": "Enregistrer la règle"
+      },
+      "errors": {
+        "source": "La source n'est pas un sélecteur : {reason}",
+        "pattern": "La regex n'est pas valide : {reason}",
+        "patternTooLarge": "La regex est trop grande une fois compilée. Simplifiez-la."
+      }
     }
   },
   "alerts": {

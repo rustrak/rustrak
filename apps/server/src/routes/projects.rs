@@ -375,6 +375,106 @@ pub async fn get_rate_limits(
     }))
 }
 
+/// Query of [`list_selector_suggestions`].
+#[derive(Debug, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::IntoParams))]
+pub struct SelectorSuggestionsQuery {
+    /// The Sentry ID of one of the project's events, 32 hex digits.
+    pub event_id: Option<String>,
+}
+
+/// A selector for a data scrubbing rule, with the values it named.
+#[derive(Debug, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct SelectorSuggestion {
+    /// Always `value`: a selector, not an operator.
+    #[serde(rename = "type")]
+    #[cfg_attr(feature = "openapi", schema(value_type = SelectorSuggestionType))]
+    pub kind: &'static str,
+    /// The selector, such as `extra.order` or `$frame.vars.foo`.
+    pub value: String,
+    /// What it named in the event, when that was a string.
+    pub examples: Vec<String>,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(utoipa::ToSchema)]
+#[schema(rename_all = "lowercase")]
+#[allow(dead_code)]
+pub enum SelectorSuggestionType {
+    Value,
+}
+
+/// The selectors of an event's fields.
+#[derive(Debug, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct SelectorSuggestionsResponse {
+    pub suggestions: Vec<SelectorSuggestion>,
+}
+
+#[cfg_attr(feature = "openapi", utoipa::path(
+    get,
+    path = "/api/projects/{id}/data-scrubbing-selector-suggestions",
+    operation_id = "projects.listSelectorSuggestions",
+    tag = "Projects",
+    params(("id" = i32, Path, description = "Project ID"), SelectorSuggestionsQuery),
+    responses(
+        (status = 200, description = "Selectors, none without an event that is found", body = SelectorSuggestionsResponse),
+        (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+/// List the selectors a data scrubbing rule can use to name an event's fields, with what they held.
+pub async fn list_selector_suggestions(
+    pool: web::Data<DbPool>,
+    path: web::Path<i32>,
+    query: web::Query<SelectorSuggestionsQuery>,
+    actor: ApiActor,
+) -> AppResult<HttpResponse> {
+    let id = path.into_inner();
+    // The examples are the event's own values.
+    actor.require(Resource::Issues, Action::Read, Some(id))?;
+    let event_id = query
+        .event_id
+        .as_deref()
+        .and_then(|e| uuid::Uuid::parse_str(e.trim()).ok());
+    let event = match event_id {
+        Some(event_id) => {
+            match crate::services::EventService::get_by_event_id(pool.get_ref(), id, event_id).await
+            {
+                Ok(event) => Some(event),
+                Err(AppError::NotFound(_)) => None,
+                Err(e) => return Err(e),
+            }
+        }
+        None => None,
+    };
+    // One entry per selector, its examples in Relay's order, as Sentry's.
+    let mut suggestions: Vec<SelectorSuggestion> = Vec::new();
+    for found in event
+        .iter()
+        .flat_map(|e| crate::pii::selector_suggestions(&e.data))
+    {
+        let at = match suggestions.iter().position(|s| s.value == found.path) {
+            Some(at) => at,
+            None => {
+                suggestions.push(SelectorSuggestion {
+                    kind: "value",
+                    value: found.path,
+                    examples: Vec::new(),
+                });
+                suggestions.len() - 1
+            }
+        };
+        if let Some(example) = found.value.filter(|v| !v.is_empty()) {
+            suggestions[at].examples.push(example);
+        }
+    }
+    Ok(HttpResponse::Ok().json(SelectorSuggestionsResponse { suggestions }))
+}
+
 pub fn configure(cfg: &mut web::ServiceConfig) {
     cfg.route("/api/rate-limits", web::get().to(get_rate_limits))
         .route("/api/projects", web::get().to(list_projects))
@@ -384,7 +484,11 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
 pub fn configure_project(cfg: &mut web::ServiceConfig) {
     cfg.route("", web::get().to(get_project))
         .route("", web::patch().to(update_project))
-        .route("", web::delete().to(delete_project));
+        .route("", web::delete().to(delete_project))
+        .route(
+            "/data-scrubbing-selector-suggestions",
+            web::get().to(list_selector_suggestions),
+        );
 }
 
 #[cfg(feature = "openapi")]
@@ -396,11 +500,15 @@ pub fn configure_project(cfg: &mut web::ServiceConfig) {
         create_project,
         update_project,
         delete_project,
-        get_rate_limits
+        get_rate_limits,
+        list_selector_suggestions
     ),
     components(schemas(
         crate::models::ProjectResponse,
         RateLimitsResponse,
+        SelectorSuggestionsResponse,
+        SelectorSuggestion,
+        SelectorSuggestionType,
         crate::models::CreateProject,
         crate::models::UpdateProject,
         crate::error::ErrorResponse,

@@ -2354,6 +2354,24 @@ export const zSeenResponse = z.object({
     has_seen: z.boolean()
 });
 
+export const zSelectorSuggestionType = z.enum(['value']);
+
+/**
+ * A selector for a data scrubbing rule, with the values it named.
+ */
+export const zSelectorSuggestion = z.object({
+    examples: z.array(z.string()),
+    type: zSelectorSuggestionType,
+    value: z.string()
+});
+
+/**
+ * The selectors of an event's fields.
+ */
+export const zSelectorSuggestionsResponse = z.object({
+    suggestions: z.array(zSelectorSuggestion)
+});
+
 /**
  * `GroupProjectResponse` (`api/serializers/models/group.py`).
  */
@@ -4353,6 +4371,19 @@ export const zProjectsUpdatePath = z.object({
  * Project updated
  */
 export const zProjectsUpdateResponse = zProjectResponse;
+
+export const zProjectsListSelectorSuggestionsPath = z.object({
+    id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+export const zProjectsListSelectorSuggestionsQuery = z.object({
+    event_id: z.nullish(z.string())
+});
+
+/**
+ * Selectors, none without an event that is found
+ */
+export const zProjectsListSelectorSuggestionsResponse = zSelectorSuggestionsResponse;
 
 export const zAgentsConversationsPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))

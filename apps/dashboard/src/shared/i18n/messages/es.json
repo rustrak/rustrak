@@ -1076,6 +1076,109 @@
         "disabled": "Desactivado para este proyecto"
       },
       "saveFailed": "No se pudo guardar el ajuste de privacidad"
+    },
+    "scrubbingRules": {
+      "title": "Limpieza avanzada de datos",
+      "description": "Tus propias reglas: qué quitar, enmascarar, cifrar con hash o reemplazar, y dónde. Se aplican antes que el limpiador de datos, a lo que llegue a partir de ahora.",
+      "add": "Añadir regla",
+      "edit": "Editar regla",
+      "delete": "Eliminar regla",
+      "from": "en {source}",
+      "with": "por {placeholder}",
+      "kept": "Regla",
+      "keptHint": "Creada por la API: aquí solo se puede eliminar",
+      "added": "Regla añadida",
+      "updated": "Regla guardada",
+      "deleted": "Regla eliminada",
+      "saveFailed": "No se pudieron guardar las reglas de limpieza",
+      "empty": {
+        "title": "Aún no hay reglas",
+        "description": "Añade una para limpiar datos que los ajustes de arriba no reconocen, como un número de pedido en un mensaje."
+      },
+      "deleteDialog": {
+        "title": "¿Eliminar esta regla?",
+        "description": "Los eventos que lleguen después ya no se limpiarán con ella.",
+        "confirm": "Eliminar",
+        "cancel": "Cancelar"
+      },
+      "methods": {
+        "mask": {
+          "label": "Enmascarar",
+          "description": "Cambia cada carácter por *"
+        },
+        "remove": {
+          "label": "Quitar",
+          "description": "Quita el valor"
+        },
+        "hash": {
+          "label": "Hash",
+          "description": "Lo cambia por su hash"
+        },
+        "replace": {
+          "label": "Reemplazar",
+          "description": "Lo cambia por un texto"
+        }
+      },
+      "types": {
+        "pattern": "Coincidencias de regex",
+        "creditcard": "Números de tarjeta",
+        "password": "Campos de contraseña",
+        "ip": "Direcciones IP",
+        "imei": "Números IMEI",
+        "email": "Direcciones de email",
+        "uuid": "UUIDs",
+        "pemkey": "Claves PEM",
+        "url_auth": "Credenciales en URLs",
+        "us_ssn": "Números de la seguridad social de EE. UU.",
+        "userpath": "Usuarios en rutas de ficheros",
+        "mac": "Direcciones MAC",
+        "anything": "Cualquier cosa"
+      },
+      "selectors": {
+        "allFields": "todos los campos que pueden tener datos personales",
+        "passwordFields": "los campos llamados \"password\"",
+        "errorValue": "el valor de la excepción",
+        "message": "el mensaje",
+        "extraKey": "la clave \"MyValue\" de extra",
+        "extraAll": "todo lo que hay en extra",
+        "header": "la cabecera HTTP X-Custom-Token",
+        "userIp": "la IP del usuario",
+        "frameVar": "la variable local \"foo\"",
+        "deviceTimezone": "la zona horaria del contexto del dispositivo",
+        "tag": "la etiqueta \"server_name\"",
+        "codeFile": "la ruta de un módulo de código en un crash nativo",
+        "debugFile": "la ruta de un módulo de depuración en un crash nativo"
+      },
+      "form": {
+        "addTitle": "Añadir regla de limpieza",
+        "editTitle": "Editar regla de limpieza",
+        "description": "Qué hacer, con qué datos y en qué parte del evento.",
+        "method": "Método",
+        "type": "Tipo de dato",
+        "placeholder": "Texto de reemplazo",
+        "placeholderHint": "Opcional. [Filtered] si se deja vacío.",
+        "pattern": "Regex",
+        "patternHint": "Una expresión regular, tal como la lee el crate regex de Rust.",
+        "replaceCaptured": "Reemplazar solo el primer grupo de captura",
+        "noCaptureGroups": "La regex no tiene grupos de captura",
+        "source": "Origen",
+        "sourceHint": "Un selector, como $string, extra.order o $frame.vars.token. Se combinan con &&, || y !.",
+        "sourcePlaceholder": "$string",
+        "eventId": "ID de evento",
+        "eventHint": "Opcional. Completa el origen con los campos de un evento de este proyecto.",
+        "eventInvalid": "No es un ID de evento: tiene 32 dígitos hexadecimales.",
+        "eventNotFound": "No hay ningún evento con este ID en este proyecto.",
+        "eventFailed": "No se pudieron cargar los campos del evento.",
+        "eventLoaded": "Sugerencias de este evento",
+        "required": "Este campo es obligatorio",
+        "cancel": "Cancelar",
+        "save": "Guardar regla"
+      },
+      "errors": {
+        "source": "El origen no es un selector: {reason}",
+        "pattern": "La regex no es válida: {reason}",
+        "patternTooLarge": "La regex es demasiado grande al compilarla. Simplifícala."
+      }
     }
   },
   "alerts": {

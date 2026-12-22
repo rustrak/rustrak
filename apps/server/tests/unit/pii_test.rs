@@ -1,7 +1,9 @@
 //! Data scrubbing (`rustrak::pii`): Sentry's "Data Scrubber" with its
 //! defaults, sensitive fields and safe fields, as Relay applies them.
 
-use rustrak::pii::{DataScrubbing, Item, Scrubber, validate_pii_config, validate_selector};
+use rustrak::pii::{
+    DataScrubbing, Item, Scrubber, selector_suggestions, validate_pii_config, validate_selector,
+};
 use serde_json::{Value, json};
 
 /// `payload` as an `item` after the default settings of a new project.
@@ -1573,4 +1575,74 @@ fn groups_are_redacted_in_the_order_they_appear() {
         json!({ "extra": { "a": "secret=TOKEN;public=hello;" } }),
     );
     assert_eq!(out["extra"]["a"], "secret=[x];public=[x];");
+}
+
+/// The selectors an event's personal fields can be named by, with their
+/// values, as Relay suggests them (`generate_selectors.rs`, `test_full`).
+#[test]
+fn an_event_suggests_the_selectors_of_its_personal_fields() {
+    let event = json!({
+        "message": "hi",
+        "exception": { "values": [
+            { "type": "ZeroDivisionError", "value": "Divided by zero",
+              "stacktrace": { "frames": [{ "abs_path": "foo/bar/baz", "filename": "baz", "vars": { "foo": "bar" } }] } },
+            { "type": "BrokenException", "value": "Something failed",
+              "stacktrace": { "frames": [{ "vars": { "bam": "bar" } }] } },
+        ] },
+        "extra": { "My Custom Value": "123" },
+        "request": { "headers": { "Authorization": "not really" } },
+    });
+    let found: Vec<(String, Option<String>)> = selector_suggestions(&event)
+        .into_iter()
+        .map(|s| (s.path, s.value))
+        .collect();
+    let expected = [
+        ("$string", Some("123")),
+        ("$string", Some("Divided by zero")),
+        ("$string", Some("Something failed")),
+        ("$string", Some("bar")),
+        ("$string", Some("hi")),
+        ("$string", Some("not really")),
+        ("$error.value", Some("Divided by zero")),
+        ("$error.value", Some("Something failed")),
+        ("$frame.abs_path", Some("foo/bar/baz")),
+        ("$frame.filename", Some("baz")),
+        ("$frame.vars", None),
+        ("$frame.vars.bam", Some("bar")),
+        ("$frame.vars.foo", Some("bar")),
+        ("$http.headers", None),
+        ("$http.headers.Authorization", Some("not really")),
+        ("$message", Some("hi")),
+        ("extra", None),
+        ("extra.'My Custom Value'", Some("123")),
+    ];
+    let expected: Vec<(String, Option<String>)> = expected
+        .iter()
+        .map(|(p, v)| (p.to_string(), v.map(str::to_string)))
+        .collect();
+    assert_eq!(found, expected);
+}
+
+/// An event with nothing personal suggests nothing (Relay's `test_empty`).
+#[test]
+fn an_event_with_nothing_personal_suggests_nothing() {
+    assert!(selector_suggestions(&json!({ "logentry": { "message": "hi" } })).is_empty());
+}
+
+/// Why a config is refused starts as Relay's does, so the editor can put it
+/// on the field at fault, as Sentry's does: `invalid selector: …` for a
+/// selector, the regex crate's own `regex parse error: …` for a pattern.
+#[test]
+fn a_refused_config_says_which_part_is_at_fault() {
+    let pattern = json!({
+        "rules": { "0": { "type": "pattern", "pattern": "(", "redaction": { "method": "mask" } } },
+        "applications": { "$string": ["0"] },
+    });
+    let error = validate_pii_config(&pattern.to_string()).unwrap_err();
+    assert!(error.starts_with("regex parse error:"), "{error}");
+    assert!(error.contains("error: unclosed group"), "{error}");
+
+    let selector = json!({ "applications": { "extra.(": ["@ip"] } });
+    let error = validate_pii_config(&selector.to_string()).unwrap_err();
+    assert!(error.starts_with("invalid selector: "), "{error}");
 }

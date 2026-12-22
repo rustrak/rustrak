@@ -112,7 +112,7 @@ fn enter(
 }
 
 /// Whether `items` is a list of `[key, value]` pairs, as headers often are.
-fn is_pairs(items: &[Value]) -> bool {
+pub(super) fn is_pairs(items: &[Value]) -> bool {
     !items.is_empty()
         && items.iter().all(
             |item| matches!(item, Value::Array(pair) if pair.len() == 2 && pair[0].is_string()),

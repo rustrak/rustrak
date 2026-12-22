@@ -12,6 +12,7 @@ import { RateLimitSettings } from '@/features/project/ui/components/general-sett
 import { PrivacySettings } from '@/features/project/ui/components/privacy-settings';
 import { ProductsSettings } from '@/features/project/ui/components/products-settings';
 import { ReplayIssuesSettings } from '@/features/project/ui/components/replay-issues-settings';
+import { ScrubbingRulesSettings } from '@/features/project/ui/components/scrubbing-rules/scrubbing-rules-settings';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { PageLoading } from '@/shared/ui/components/page-loading';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
@@ -69,6 +70,12 @@ function DataSettingsPage() {
       />
 
       <PrivacySettings key={project.id} project={project} readOnly={readOnly} />
+
+      <ScrubbingRulesSettings
+        key={`rules-${project.id}`}
+        project={project}
+        readOnly={readOnly}
+      />
     </>
   );
 }
@@ -77,6 +84,7 @@ function DataSettingsLoading() {
   const t = useTranslations('settings');
   const tLimits = useTranslations('projects.rateLimits');
   const tPrivacy = useTranslations('projects.privacy');
+  const tRules = useTranslations('projects.scrubbingRules');
   return (
     <PageLoading>
       <title>{`${t('data.title')} | Rustrak`}</title>
@@ -112,13 +120,19 @@ function DataSettingsLoading() {
       </SettingSection>
       <SettingSection title={tPrivacy('title')}>
         <SettingRow
-          title={tPrivacy('label')}
-          description={tPrivacy('description')}
+          title={tPrivacy('scrub_data.label')}
+          description={tPrivacy('scrub_data.description')}
         >
           <div className="flex justify-end">
             <Skeleton className="h-4.5 w-8 rounded-full" />
           </div>
         </SettingRow>
+      </SettingSection>
+      <SettingSection
+        title={tRules('title')}
+        description={tRules('description')}
+      >
+        <SettingsListSkeleton rows={2} />
       </SettingSection>
     </PageLoading>
   );

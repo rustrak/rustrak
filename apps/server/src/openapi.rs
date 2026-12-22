@@ -32,6 +32,7 @@ impl Modify for SecurityAddon {
         crate::routes::projects::update_project,
         crate::routes::projects::delete_project,
         crate::routes::projects::get_rate_limits,
+        crate::routes::projects::list_selector_suggestions,
         crate::routes::issues::list_issues,
         crate::routes::issues::list_all_issues,
         crate::routes::issues::list_environments,

@@ -80,6 +80,61 @@ test.describe('project settings', () => {
     await expect(page.getByRole('switch', { name })).toBeChecked();
   });
 
+  test('a scrubbing rule made from an event scrubs the events after it', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const seen = await sendError(request, project.dsn, {
+      type: 'OrderError',
+      value: 'order ORD-4821 failed',
+    });
+
+    await page.goto(`/projects/${project.id}/settings/data`);
+    await page.getByRole('button', { name: 'Add rule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add scrubbing rule' });
+    await dialog.getByRole('combobox', { name: 'Method' }).click();
+    await page.getByRole('option', { name: 'Replace' }).click();
+    await expect(page.getByRole('listbox')).toBeHidden();
+    await dialog.getByRole('textbox', { name: 'Placeholder' }).fill('[order]');
+    await dialog.getByRole('combobox', { name: 'Data type' }).click();
+    await page.getByRole('option', { name: 'Regex matches' }).click();
+    await expect(page.getByRole('listbox')).toBeHidden();
+    await dialog.getByRole('textbox', { name: 'Regex' }).fill('ORD-\\d+');
+
+    // The source is picked from what the event held, as Sentry offers it.
+    const eventId = dialog.getByRole('textbox', { name: 'Event ID' });
+    await eventId.fill(seen.eventId);
+    await eventId.press('Enter');
+    await expect(
+      dialog.getByLabel('Suggestions from this event'),
+    ).toBeVisible();
+    await dialog.getByRole('combobox', { name: 'Source' }).fill('$error.v');
+    await page.getByRole('option', { name: /\$error\.value/ }).click();
+    await expect(dialog.getByRole('combobox', { name: 'Source' })).toHaveValue(
+      '$error.value',
+    );
+    await dialog.getByRole('button', { name: 'Save rule' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.reload();
+    await expect(
+      page.getByText('[Replace] [ORD-\\d+] with [order]'),
+    ).toBeVisible();
+    await expect(page.getByText('from $error.value')).toBeVisible();
+
+    const next = await sendError(request, project.dsn, {
+      type: 'OrderError',
+      value: 'order ORD-77 failed',
+    });
+    const stored = await request.get(
+      `/api/projects/${project.id}/events/sentry/${next.eventId}`,
+    );
+    const body = JSON.stringify(await stored.json());
+    expect(body).toContain('order [order] failed');
+    expect(body).not.toContain('ORD-77');
+  });
+
   test('a member sees a project only once added to it', async ({
     page,
     browser,

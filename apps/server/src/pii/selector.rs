@@ -52,7 +52,7 @@ pub(super) enum Selector {
     ByKey(HashMap<String, Vec<Vec<Item>>>),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Item {
     Type(Types),
     Index(usize),

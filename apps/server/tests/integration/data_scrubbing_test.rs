@@ -486,3 +486,73 @@ async fn what_symbolication_brings_in_is_scrubbed() {
         "{frame}"
     );
 }
+
+async fn suggestions<S>(app: &S, project: &Project, query: &str) -> (StatusCode, Value)
+where
+    S: Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error>,
+{
+    let req = test::TestRequest::get()
+        .uri(&format!(
+            "/api/projects/{}/data-scrubbing-selector-suggestions{query}",
+            project.id
+        ))
+        .insert_header(("Authorization", format!("Bearer {}", project.token)))
+        .to_request();
+    let resp = test::call_service(app, req).await;
+    (resp.status(), test::read_body_json(resp).await)
+}
+
+/// An event's fields, as selectors with what they held, to complete a rule's
+/// selector, as Sentry's `data-scrubbing-selector-suggestions` does: by the
+/// event's id, from what was stored.
+#[actix_web::test]
+async fn an_event_suggests_selectors_for_rules() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+    send(
+        &app,
+        &project,
+        "event",
+        &error_event(json!({ "order": "ORD-1" })),
+    )
+    .await;
+    stored_event(&db, &project).await;
+    let event_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT event_id FROM events WHERE project_id = $1")
+            .bind(project.id)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+
+    let (status, body) =
+        suggestions(&app, &project, &format!("?event_id={}", event_id.simple())).await;
+    assert_eq!(status, 200, "{body}");
+    let found = body["suggestions"].as_array().unwrap();
+    assert!(
+        found.contains(&json!({ "type": "value", "value": "extra.order", "examples": ["ORD-1"] })),
+        "{body}"
+    );
+    let string = found.iter().find(|s| s["value"] == "$string").unwrap();
+    assert!(
+        string["examples"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("ORD-1")),
+        "{body}"
+    );
+
+    for query in [
+        "",
+        "?event_id=",
+        "?event_id=not-an-id",
+        &format!("?event_id={}", uuid::Uuid::new_v4().simple()),
+    ] {
+        let (status, body) = suggestions(&app, &project, query).await;
+        assert_eq!(
+            (status, body),
+            (StatusCode::OK, json!({ "suggestions": [] })),
+            "{query}"
+        );
+    }
+}

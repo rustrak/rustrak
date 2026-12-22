@@ -19,7 +19,7 @@ pub enum Pii {
 }
 
 /// The types a value has, for `$type` in a selector.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct Types(u32);
 
 impl Types {
@@ -84,6 +84,47 @@ impl Types {
             "stack_memory" => Self::STACK_MEMORY,
             _ => return None,
         })
+    }
+
+    /// The name a selector gives this type, one type alone, as Relay
+    /// writes it.
+    pub fn name(self) -> &'static str {
+        const NAMES: [&str; 26] = [
+            "string",
+            "number",
+            "boolean",
+            "array",
+            "object",
+            "binary",
+            "datetime",
+            "event",
+            "attachments",
+            "replay",
+            "error",
+            "stack",
+            "frame",
+            "http",
+            "user",
+            "logentry",
+            "message",
+            "thread",
+            "breadcrumb",
+            "log",
+            "trace_metric",
+            "span",
+            "sdk",
+            "minidump",
+            "heap_memory",
+            "stack_memory",
+        ];
+        NAMES[self.0.trailing_zeros() as usize]
+    }
+
+    /// Each type, alone, in the order Relay declares them.
+    pub fn each(self) -> impl Iterator<Item = Self> {
+        (0..26)
+            .map(|bit| Self(1 << bit))
+            .filter(move |ty| self.intersects(*ty))
     }
 
     pub fn with(self, other: Self) -> Self {
