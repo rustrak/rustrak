@@ -1,7 +1,7 @@
 //! Data scrubbing (`rustrak::pii`): Sentry's "Data Scrubber" with its
 //! defaults, sensitive fields and safe fields, as Relay applies them.
 
-use rustrak::pii::{DataScrubbing, Item, Scrubber};
+use rustrak::pii::{DataScrubbing, Item, Scrubber, validate_pii_config, validate_selector};
 use serde_json::{Value, json};
 
 /// `payload` as an `item` after the default settings of a new project.
@@ -1072,5 +1072,472 @@ fn a_set_cookie_header_is_scrubbed_cookie_by_cookie() {
     assert_eq!(
         out["contexts"]["response"]["headers"]["Set-Cookie"],
         "sessionid=[Filtered]; Path=/; HttpOnly"
+    );
+}
+
+// Advanced Data Scrubbing: `relayPiiConfig`, the rules and the selectors
+// they apply to, run before the data scrubber's.
+
+fn with_config(config: Value) -> DataScrubbing {
+    DataScrubbing {
+        scrub_data: false,
+        scrub_defaults: false,
+        pii_config: Some(config.to_string()),
+        ..DataScrubbing::default()
+    }
+}
+
+#[test]
+fn a_custom_rule_replaces_the_value_its_selector_names() {
+    let settings = with_config(json!({
+        "rules": { "0": { "type": "anything", "redaction": { "method": "replace", "text": "[x]" } } },
+        "applications": { "extra.order": ["0"] },
+    }));
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "order": "1234", "plan": "pro" } }),
+    );
+    assert_eq!(out["extra"], json!({ "order": "[x]", "plan": "pro" }));
+}
+
+/// Relay's `remove`, also what a rule does with no method: all of a value
+/// for `anything`, only what a pattern finds otherwise.
+#[test]
+fn remove_takes_out_the_value_or_what_a_pattern_finds() {
+    let settings = with_config(json!({
+        "rules": {
+            "all": { "type": "anything", "redaction": { "method": "remove" } },
+            "default": { "type": "anything" },
+            "email": { "type": "email", "redaction": { "method": "remove" } },
+        },
+        "applications": { "extra.a": ["all"], "extra.b": ["default"], "extra.c": ["email"] },
+    }));
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "a": "x", "b": { "deep": 1 }, "c": "mail jane@example.com now" } }),
+    );
+    assert_eq!(
+        out["extra"],
+        json!({ "a": null, "b": null, "c": "mail  now" })
+    );
+}
+
+/// `mask` puts a `*` for each character found; `hash` its HMAC-SHA1
+/// with an empty key, in upper-case hex, as Relay does.
+#[test]
+fn mask_and_hash_redact_what_a_rule_finds() {
+    let settings = with_config(json!({
+        "rules": {
+            "mask": { "type": "email", "redaction": { "method": "mask" } },
+            "hash": { "type": "email", "redaction": { "method": "hash" } },
+        },
+        "applications": { "extra.a": ["mask"], "extra.b": ["hash"] },
+    }));
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "a": "to jane@example.com", "b": "to jane@example.com" } }),
+    );
+    assert_eq!(out["extra"]["a"], "to ****************");
+    assert_eq!(
+        out["extra"]["b"],
+        "to F928C1B59170A978137BB69D2EF993131D4CCDC2"
+    );
+}
+
+/// Each built-in rule, by its id, on the cases Relay's own tests check.
+#[test]
+fn the_built_in_rules_redact_as_relay_s() {
+    let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.SflKxwRJSMeKKF2QT4";
+    let cases = [
+        (
+            "@ip",
+            "before 127.0.0.1 after",
+            "before [ip] after".to_string(),
+        ),
+        (
+            "@ip:hash",
+            "before 127.0.0.1 after",
+            "before AE12FE3B5F129B5CC4CDD2B136B7B7947C4D2741 after".into(),
+        ),
+        (
+            "@ip:replace",
+            "2001:db8::1,::ffff:192.0.2.1,192.0.2.2",
+            "[ip],[ip],[ip]".into(),
+        ),
+        (
+            "@imei",
+            "before 356938035643809 after",
+            "before [imei] after".into(),
+        ),
+        (
+            "@mac",
+            "ether 4a:00:04:10:9b:50",
+            "ether *****************".into(),
+        ),
+        (
+            "@mac:replace",
+            "ether 4a:00:04:10:9b:50",
+            "ether [mac]".into(),
+        ),
+        (
+            "@uuid",
+            "user id ceee0822-ed8f-4622-b2a3-789e73e75cd1",
+            format!("user id {}", "*".repeat(36)),
+        ),
+        (
+            "@uuid:replace",
+            "user id ceee0822-ed8f-4622-b2a3-789e73e75cd1",
+            "user id [uuid]".into(),
+        ),
+        (
+            "@email",
+            "John Appleseed <john@appleseed.com>",
+            "John Appleseed <[email]>".into(),
+        ),
+        (
+            "@email:hash",
+            "John Appleseed <john@appleseed.com>",
+            "John Appleseed <33835528AC0FFF1B46D167C35FEAAA6F08FD3F46>".into(),
+        ),
+        (
+            "@iban",
+            "some iban: DE89370400440532013000!",
+            "some iban: [iban]!".into(),
+        ),
+        (
+            "@creditcard",
+            "John Appleseed 4571234567890112!",
+            "John Appleseed [creditcard]!".into(),
+        ),
+        (
+            "@creditcard",
+            "project 4510944073809921 failed",
+            "project 4510944073809921 failed".into(),
+        ),
+        (
+            "@creditcard:mask",
+            "John Appleseed 4571234567890112!",
+            "John Appleseed ****************!".into(),
+        ),
+        (
+            "@urlauth",
+            "https://username:password@example.com/",
+            "https://[auth]@example.com/".into(),
+        ),
+        (
+            "@urlauth:legacy",
+            "https://username:password@example.com/",
+            "https://username:[Filtered]@example.com/".into(),
+        ),
+        (
+            "@usssn",
+            "my SSN is 078-05-1120",
+            "my SSN is ***********".into(),
+        ),
+        (
+            "@usssn:replace",
+            "my SSN is 078-05-1120",
+            "my SSN is [us-ssn]".into(),
+        ),
+        (
+            "@jwt",
+            &format!("token {jwt} after"),
+            "token [jwt] after".into(),
+        ),
+        (
+            "@jwt:remove",
+            &format!("token {jwt} after"),
+            "token  after".into(),
+        ),
+        (
+            "@bearer",
+            "Authorization: Bearer abc.def",
+            "Authorization: Bearer [token]".into(),
+        ),
+        (
+            "@userpath",
+            r"C:\Users\mitsuhiko\Desktop",
+            r"C:\Users\[user]\Desktop".into(),
+        ),
+        (
+            "@userpath:replace",
+            "File in /Users/mitsuhiko/Development/x",
+            "File in /Users/[user]/Development/x".into(),
+        ),
+        (
+            "@userpath:hash",
+            "File in /Users/mitsuhiko/Development/x",
+            "File in /Users/A8791A1A8D11583E0200CC1B9AB971B4D78B8A69/Development/x".into(),
+        ),
+        ("@anything:mask", "abc", "***".into()),
+        ("@anything:filter", "abc", "[Filtered]".into()),
+    ];
+    for (rule, input, expected) in cases {
+        let settings = with_config(json!({ "applications": { "extra.v": [rule] } }));
+        let out = scrubbed_with(&settings, Item::Event, json!({ "extra": { "v": input } }));
+        assert_eq!(out["extra"]["v"], expected, "{rule} on {input}");
+    }
+}
+
+/// `@password` takes out a value under a password's key; the `pemkey`
+/// rules leave the armour lines.
+#[test]
+fn key_and_group_rules_redact_as_relay_s() {
+    let settings = with_config(json!({ "applications": {
+        "extra.password": ["@password"],
+        "extra.pem": ["@pemkey"],
+        "extra.secret": ["@password:replace"],
+    } }));
+    let pem = "-----BEGIN EC PRIVATE KEY-----\nMIHbAgEB\n-----END EC PRIVATE KEY-----";
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "password": "hunter2", "pem": pem, "secret": "x" } }),
+    );
+    assert_eq!(out["extra"]["password"], Value::Null);
+    assert_eq!(
+        out["extra"]["pem"],
+        "-----BEGIN EC PRIVATE KEY-----\n[pemkey]\n-----END EC PRIVATE KEY-----"
+    );
+    assert_eq!(out["extra"]["secret"], "[password]");
+}
+
+/// What the rules editor writes: a regex and the groups of it to redact,
+/// and a key pattern whose values are redacted whole.
+#[test]
+fn pattern_and_redact_pair_rules_redact_what_they_say() {
+    let settings = with_config(json!({
+        "rules": {
+            "order": {
+                "type": "pattern",
+                "pattern": r"(ord)-(\d+)",
+                "replaceGroups": [2],
+                "redaction": { "method": "replace", "text": "[order]" },
+            },
+            "whole": { "type": "pattern", "pattern": r"\d{4}", "redaction": { "method": "mask" } },
+            "pair": { "type": "redact_pair", "keyPattern": "^api_", "redaction": { "method": "replace", "text": "[key]" } },
+        },
+        "applications": { "extra.note": ["order", "whole"], "extra.*": ["pair"] },
+    }));
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "note": "ord-77 pin 1234", "api_key": "abc", "plan": "pro" } }),
+    );
+    assert_eq!(
+        out["extra"],
+        json!({ "note": "ord-[order] pin ****", "api_key": "[key]", "plan": "pro" })
+    );
+}
+
+/// A `multiple` rule applies the ones it names; one that hides them gives
+/// them its own redaction, as an alias does.
+#[test]
+fn multiple_and_alias_rules_apply_the_rules_they_name() {
+    let settings = with_config(json!({
+        "rules": {
+            "both": { "type": "multiple", "rules": ["@email", "@ip"] },
+            "hidden": {
+                "type": "multiple",
+                "rules": ["@email", "@ip"],
+                "hideInner": true,
+                "redaction": { "method": "replace", "text": "[gone]" },
+            },
+            "same": { "type": "alias", "rule": "@email:mask" },
+        },
+        "applications": { "extra.a": ["both"], "extra.b": ["hidden"], "extra.c": ["same"] },
+    }));
+    let text = "jane@example.com at 10.0.0.1";
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "a": text, "b": text, "c": text } }),
+    );
+    assert_eq!(out["extra"]["a"], "[email] at [ip]");
+    assert_eq!(out["extra"]["b"], "[gone] at [gone]");
+    assert_eq!(out["extra"]["c"], "**************** at 10.0.0.1");
+}
+
+/// Selectors combine paths with `&&`, `||`, `!` and parentheses, and the
+/// one-character spellings Relay also reads (`&`, `|`, `~`).
+#[test]
+fn selectors_combine_with_boolean_operators() {
+    let settings = with_config(json!({
+        "rules": { "x": { "type": "anything", "redaction": { "method": "replace", "text": "x" } } },
+        "applications": {
+            "extra.a || extra.b": ["x"],
+            "extra.nested.* && !extra.nested.keep": ["x"],
+            "(extra.c | extra.d) & ~extra.d": ["x"],
+        },
+    }));
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": {
+            "a": "1", "b": "2", "c": "3", "d": "4", "e": "5",
+            "nested": { "drop": "6", "keep": "7" },
+        } }),
+    );
+    assert_eq!(
+        out["extra"],
+        json!({ "a": "x", "b": "x", "c": "x", "d": "4", "e": "5", "nested": { "drop": "x", "keep": "7" } })
+    );
+}
+
+/// What saving a project refuses, as Sentry does: a config that does not
+/// parse, a pattern that does not compile, a selector that is not one.
+#[test]
+fn an_invalid_config_or_selector_is_refused() {
+    let valid = json!({
+        "rules": { "0": { "type": "pattern", "pattern": "a+", "redaction": { "method": "mask" } } },
+        "applications": { "$string && !extra.keep": ["0", "@ip"] },
+    });
+    assert_eq!(validate_pii_config(&valid.to_string()), Ok(()));
+    for invalid in [
+        "not json".to_string(),
+        json!({ "rules": { "0": { "type": "pattern", "pattern": "(" } }, "applications": { "$string": ["0"] } }).to_string(),
+        json!({ "rules": { "0": { "type": "nope" } } }).to_string(),
+        json!({ "applications": { "extra.(": ["@ip"] } }).to_string(),
+    ] {
+        assert!(validate_pii_config(&invalid).is_err(), "{invalid}");
+    }
+    for selector in [
+        "extra.a",
+        "$frame.abs_path",
+        "**",
+        "extra.'a b'.*",
+        "!(a || b)",
+    ] {
+        assert_eq!(validate_selector(selector), Ok(()), "{selector}");
+    }
+    assert_eq!(
+        validate_selector("*"),
+        Err("wildcard must be part of a path".to_string())
+    );
+    assert_eq!(
+        validate_selector("$frame.**.foo.**"),
+        Err("deep wildcard used more than once".to_string())
+    );
+    for selector in ["", "a.", "a &&", "(a", "$nope", "a b"] {
+        assert!(validate_selector(selector).is_err(), "{selector}");
+    }
+}
+
+/// Relay reads a few old names as selectors in a config's applications.
+#[test]
+fn old_selector_names_are_read_as_types() {
+    let settings = with_config(
+        json!({ "applications": { "freeform": ["@email"], "databag": ["@anything:remove"] } }),
+    );
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "note": "jane@example.com" }, "tags": [["a", "b"]] }),
+    );
+    assert_eq!(out["extra"], Value::Null);
+}
+
+/// A frame's path is scrubbed without its file name, which symbolication
+/// and grouping need: taken out, the file name is what is left.
+#[test]
+fn a_frame_s_path_keeps_its_file_name() {
+    let settings = with_config(json!({ "applications": {
+        "$frame.abs_path": ["@anything:replace"],
+        "$frame.filename": ["@anything:remove"],
+        "$frame.module": ["@userpath"],
+    } }));
+    let frame = json!({
+        "abs_path": "/Users/jane/shop/src/app.js",
+        "filename": r"C:\Users\jane\app.js",
+        "module": "/home/jane/shop/app.js",
+        "function": "/Users/jane/x",
+    });
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "exception": { "values": [{ "stacktrace": { "frames": [frame] } }] } }),
+    );
+    let frame = &out["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(frame["abs_path"], "[Filtered]/app.js");
+    assert_eq!(frame["filename"], "app.js");
+    assert_eq!(frame["module"], "/home/[user]/shop/app.js");
+    assert_eq!(frame["function"], "/Users/jane/x");
+}
+
+/// The instance's advanced rules run with the project's, as Sentry merges
+/// an organization's into a project's: each config's own rules stay its
+/// own, even under the same id, and a selector in both gets both lists.
+#[test]
+fn the_instance_s_advanced_rules_run_with_the_project_s() {
+    let replace = |text: &str| json!({ "type": "anything", "redaction": { "method": "replace", "text": text } });
+    let settings = DataScrubbing {
+        instance_pii_config: Some(
+            json!({
+                "rules": { "0": replace("[instance]"), "both": { "type": "multiple", "rules": ["0"] } },
+                "applications": { "extra.a": ["both"], "extra.c": ["@email"] },
+            })
+            .to_string(),
+        ),
+        pii_config: Some(
+            json!({
+                "rules": { "0": replace("[project]"), "same": { "type": "alias", "rule": "0" } },
+                "applications": { "extra.b": ["same"], "extra.c": ["@ip"] },
+            })
+            .to_string(),
+        ),
+        ..with_config(json!({}))
+    };
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "a": "x", "b": "y", "c": "jane@example.com 10.0.0.1" } }),
+    );
+    assert_eq!(
+        out["extra"],
+        json!({ "a": "[instance]", "b": "[project]", "c": "[email] [ip]" })
+    );
+}
+
+/// Relay runs a selector's rules by id, and Sentry names a project's own
+/// `project:<id>`: after the built-in ones, whatever their own id.
+#[test]
+fn a_project_s_own_rules_run_after_the_built_in_ones() {
+    let settings = with_config(json!({
+        "rules": { "0": { "type": "pattern", "pattern": "@b", "redaction": { "method": "replace", "text": "[own]" } } },
+        "applications": { "extra.a": ["0", "@email"] },
+    }));
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "a": "a@b.co" } }),
+    );
+    assert_eq!(out["extra"]["a"], "[email]");
+}
+
+/// A native image's files keep their names, as a frame's path does, and a
+/// source map's `code_file` is never scrubbed: it has to match the frames'
+/// paths. Relay types them so (`NativeImagePath`, `SourceMapDebugImage`),
+/// and nothing else in `debug_meta` is personal.
+#[test]
+fn a_debug_image_s_files_keep_their_names() {
+    let settings = with_config(json!({
+        "applications": {
+            "debug_meta.images.*.code_file || debug_meta.images.*.debug_file": ["@anything:remove"],
+        },
+    }));
+    let image = |ty: &str| json!({ "type": ty, "code_file": "/Users/jane/app/Shop.dylib", "debug_file": "/Users/jane/app/Shop.dSYM" });
+    let event =
+        json!({ "debug_meta": { "images": [image("macho"), image("sourcemap"), image("jvm")] } });
+    let out = scrubbed_with(&settings, Item::Event, event);
+    assert_eq!(
+        out["debug_meta"]["images"],
+        json!([
+            { "type": "macho", "code_file": "Shop.dylib", "debug_file": "Shop.dSYM" },
+            { "type": "sourcemap", "code_file": "/Users/jane/app/Shop.dylib", "debug_file": null },
+            { "type": "jvm", "code_file": "/Users/jane/app/Shop.dylib", "debug_file": "/Users/jane/app/Shop.dSYM" },
+        ])
     );
 }

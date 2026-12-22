@@ -4596,7 +4596,8 @@
                           "scrub_data",
                           "scrub_defaults",
                           "sensitive_fields",
-                          "safe_fields"
+                          "safe_fields",
+                          "relay_pii_config"
                         ],
                         "properties": {
                           "created_at": {
@@ -4670,6 +4671,13 @@
                             "type": "integer",
                             "format": "int64",
                             "description": "Events the quota dropped after ingest had accepted them."
+                          },
+                          "relay_pii_config": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Advanced Data Scrubbing's rules, as a JSON string; `null` when there\nare none."
                           },
                           "replay_hydration_error_issues": {
                             "type": "boolean",
@@ -29809,7 +29817,8 @@
           "scrub_data",
           "scrub_defaults",
           "sensitive_fields",
-          "safe_fields"
+          "safe_fields",
+          "relay_pii_config"
         ],
         "properties": {
           "created_at": {
@@ -29883,6 +29892,13 @@
             "type": "integer",
             "format": "int64",
             "description": "Events the quota dropped after ingest had accepted them."
+          },
+          "relay_pii_config": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Advanced Data Scrubbing's rules, as a JSON string; `null` when there\nare none."
           },
           "replay_hydration_error_issues": {
             "type": "boolean",
@@ -33967,6 +33983,13 @@
             ],
             "format": "int64",
             "description": "The project's own events-per-minute limit. It can only tighten the\noperator's `MAX_EVENTS_PER_PROJECT_PER_MINUTE`, never raise it.\nAbsent leaves it as it is; `null` removes it."
+          },
+          "relay_pii_config": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Advanced Data Scrubbing (Sentry's `relayPiiConfig`): rules, and the\nselectors each applies to, as a JSON string in Relay's format. They\nrun before the data scrubber's. An empty string removes them."
           },
           "replay_hydration_error_issues": {
             "type": [

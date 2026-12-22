@@ -17,7 +17,8 @@ pub(super) struct Application {
     pub rules: Vec<Rule>,
     /// Every regex the rules run on values, to tell in one pass over a
     /// string that none of them finds anything, as most strings go.
-    values: RegexSet,
+    /// `None` when they do not fit in one: then every string is searched.
+    values: Option<RegexSet>,
 }
 
 impl Application {
@@ -29,7 +30,7 @@ impl Application {
                 .filter(|p| matches!(p.target, Target::Value | Target::KeyValue))
                 .map(|p| p.regex.as_str()),
         )
-        .expect("the rules' regexes compile");
+        .ok();
         Self {
             selector,
             rules,
@@ -77,9 +78,9 @@ pub(super) fn children(
             }
         }
         Value::Array(items) => {
-            let field = shape.element();
-            let pii = field.pii.unwrap_or(pii);
             for (index, child) in items.iter_mut().enumerate() {
+                let field = shape.element(child);
+                let pii = field.pii.unwrap_or(pii);
                 let path = Path::new(parent, None, Some(index), field.shape.types(child));
                 changed |= visit(apps, child, field.shape, pii, &path);
             }
@@ -137,6 +138,7 @@ fn visit(apps: &[Application], value: &mut Value, shape: Shape, pii: Pii, path: 
                 text_pairs(apps, value, Pii::True, &cookies, pairs::cookies)
             }
             Shape::Body => body(apps, value, pii, path),
+            Shape::ImagePath => image_path(apps, value, pii, path),
             // A message sent as text is the `formatted` of a log entry.
             Shape::LogEntry => {
                 let formatted = Path::new(
@@ -176,6 +178,25 @@ fn string(apps: &[Application], value: &mut Value, pii: Pii, path: &Path) -> boo
         *value = Value::Null;
         return true;
     }
+    changed
+}
+
+/// A path, scrubbed without its file name; taken out, the file name is
+/// left. One with no directory is left alone, as Relay leaves it.
+fn image_path(apps: &[Application], value: &mut Value, pii: Pii, path: &Path) -> bool {
+    let Value::String(text) = value else {
+        return false;
+    };
+    let Some(at) = text.rfind(['/', '\\']) else {
+        return false;
+    };
+    let file = text.split_off(at);
+    let mut directory = Value::String(std::mem::take(text));
+    let changed = string(apps, &mut directory, pii, path);
+    *value = Value::String(match directory {
+        Value::String(directory) => directory + &file,
+        _ => file[1..].to_string(),
+    });
     changed
 }
 
@@ -263,7 +284,7 @@ fn apply(
             let values = text
                 .as_deref()
                 .and_then(Text::untouched)
-                .is_none_or(|text| app.values.is_match(text));
+                .is_none_or(|text| app.values.as_ref().is_none_or(|set| set.is_match(text)));
             for rule in &app.rules {
                 redact::apply(rule, path.key, text.as_deref_mut(), values)?;
             }

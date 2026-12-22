@@ -11,8 +11,15 @@ use regex::Regex;
 /// removing, masking and hashing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Redaction {
+    /// Take out what was found: all of the value for a rule that matches
+    /// anything or a key, only the match otherwise.
+    Remove,
     /// Put this text in place of what was found.
     Replace(String),
+    /// A `*` for each character found.
+    Mask,
+    /// The HMAC-SHA1 of what was found, with an empty key, in upper-case hex.
+    Hash,
 }
 
 /// Where a pattern looks.
@@ -27,12 +34,14 @@ pub(super) enum Target {
 }
 
 /// What part of a value's match is redacted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Replace {
     /// The whole value.
     Value,
     /// This capture group of each match.
     Group(usize),
+    /// These capture groups of each match, in ascending order.
+    Groups(Vec<usize>),
 }
 
 pub(super) struct Pattern {
@@ -44,7 +53,7 @@ pub(super) struct Pattern {
 }
 
 pub(super) struct Rule {
-    pub id: &'static str,
+    pub id: String,
     pub patterns: Vec<Pattern>,
     pub redaction: Redaction,
     /// Matches any value: one that is not a string it takes out.
@@ -93,6 +102,22 @@ regex!(
     r"\b((?:[a-z0-9]+:)?//[a-zA-Z0-9%_.-]+:)([a-zA-Z0-9%_.-]+)@"
 );
 regex!(ANYTHING, ".*");
+regex!(IMEI, r"\b(\d{2}-?\d{6}-?\d{6}-?\d{1,2})\b");
+regex!(MAC, r"\b([[:xdigit:]]{2}[:-]){5}[[:xdigit:]]{2}\b");
+regex!(
+    UUID,
+    r"(?i)\b[a-z0-9]{8}-?[a-z0-9]{4}-?[a-z0-9]{4}-?[a-z0-9]{4}-?[a-z0-9]{12}\b"
+);
+// The user's name in a home directory, in group 1.
+regex!(
+    USER_PATH,
+    r"(?i)(?:(?:\b(?:[a-zA-Z]:[\\/])?(?:users|home|documents and settings|[^/\\]+[/\\]profiles)[\\/])|(?:/(?:home|users)/))([^/\\\r\n\x00]+)"
+);
+// `scheme://user:password@`, the user and the password in group 1.
+regex!(
+    URL_AUTH,
+    r"\b(?:(?:[a-z0-9+-]+:)?//([a-zA-Z0-9%_.-]+(?::[a-zA-Z0-9%_.-]+)?))@"
+);
 regex!(
     EMAIL,
     r"\b[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}\b"
@@ -177,7 +202,7 @@ fn filtered() -> Redaction {
     Redaction::Replace("[Filtered]".to_string())
 }
 
-fn value(regex: &Regex, replace: Replace) -> Pattern {
+pub(super) fn value(regex: &Regex, replace: Replace) -> Pattern {
     Pattern {
         target: Target::Value,
         regex: regex.clone(),
@@ -186,9 +211,9 @@ fn value(regex: &Regex, replace: Replace) -> Pattern {
     }
 }
 
-fn rule(id: &'static str, patterns: Vec<Pattern>, redaction: Redaction) -> Rule {
+pub(super) fn rule(id: &str, patterns: Vec<Pattern>, redaction: Redaction) -> Rule {
     Rule {
-        id,
+        id: id.to_string(),
         patterns,
         redaction,
         anything: false,
@@ -227,36 +252,91 @@ fn is_card(text: &str, range: Range<usize>) -> bool {
     luhn(&text[range])
 }
 
-fn credit_card(id: &'static str, redaction: Redaction) -> Rule {
+fn credit_card(id: &str, redaction: Redaction) -> Rule {
     let mut pattern = value(&CREDIT_CARD, Replace::Group(0));
     pattern.valid = Some(is_card);
     rule(id, vec![pattern], redaction)
 }
 
-/// `@password:filter`: values of keys that name a password, a secret or a
-/// token, and values that mention one.
-fn password_filter() -> Rule {
-    rule(
-        "@password:filter",
-        vec![
+/// What a rule looks for, by Relay's rule types.
+pub(super) enum Kind {
+    Anything,
+    /// A regex, and the groups of it to redact.
+    Pattern(Regex, Vec<usize>),
+    /// Values whose key this regex finds.
+    RedactPair(Regex),
+    Imei,
+    Mac,
+    Uuid,
+    Email,
+    Ip,
+    Creditcard,
+    Iban,
+    Userpath,
+    Pemkey,
+    UrlAuth,
+    UsSsn,
+    Bearer,
+    Jwt,
+    /// Values of keys that name a password, a secret or a token, and values
+    /// that mention one.
+    Password,
+    /// The values of the sensitive cookies in a header.
+    Cookies,
+}
+
+/// The rule `id`, of `kind`.
+pub(super) fn of_kind(kind: &Kind, id: &str, redaction: Redaction) -> Rule {
+    let found = |regex: &Regex| vec![value(regex, Replace::Group(0))];
+    let group = |regex: &Regex, group| vec![value(regex, Replace::Group(group))];
+    let patterns = match kind {
+        Kind::Anything => return anything_rule(id, redaction),
+        Kind::Creditcard => return credit_card(id, redaction),
+        Kind::Pattern(regex, groups) => vec![value(regex, Replace::Groups(groups.clone()))],
+        Kind::RedactPair(regex) => vec![Pattern {
+            target: Target::KeyValue,
+            ..value(regex, Replace::Value)
+        }],
+        Kind::Imei => found(&IMEI),
+        Kind::Mac => found(&MAC),
+        Kind::Uuid => found(&UUID),
+        Kind::Email => found(&EMAIL),
+        Kind::Iban => found(&IBAN),
+        Kind::UsSsn => found(&US_SSN),
+        Kind::Bearer => found(&BEARER),
+        Kind::Jwt => found(&JWT),
+        // IPv6 first, so a dotted IPv4 tail goes with the rest.
+        Kind::Ip => vec![
+            value(&IPV6, Replace::Group(1)),
+            value(&IPV4, Replace::Group(0)),
+        ],
+        Kind::Userpath => group(&USER_PATH, 1),
+        Kind::Pemkey => group(&PEM_KEY, 1),
+        Kind::UrlAuth => group(&URL_AUTH, 1),
+        Kind::Password => vec![
             // Bearer tokens have a rule of their own now, but this one has
             // always caught them too.
             value(&BEARER, Replace::Group(0)),
             Pattern {
                 target: Target::Key,
-                regex: TOKEN_KEY.clone(),
-                valid: None,
-                replace: Replace::Value,
+                ..value(&TOKEN_KEY, Replace::Value)
             },
             Pattern {
                 target: Target::KeyValue,
-                regex: PASSWORD_KEY.clone(),
-                valid: None,
-                replace: Replace::Value,
+                ..value(&PASSWORD_KEY, Replace::Value)
             },
         ],
-        filtered(),
-    )
+        Kind::Cookies => vec![Pattern {
+            target: Target::KeyValue,
+            ..value(&COOKIE, Replace::Group(1))
+        }],
+    };
+    rule(id, patterns, redaction)
+}
+
+/// `@urlauth:legacy`: the password in a URL, as `[Filtered]`.
+pub(super) fn url_password(id: &str, redaction: Redaction) -> Rule {
+    rule(id, vec![value(&URL_PASSWORD, Replace::Group(2))], redaction)
 }
 
 /// `@common:filter`, the rules of `dataScrubberDefaults`. Relay lists
@@ -279,7 +359,7 @@ pub(super) fn defaults() -> Vec<Rule> {
             vec![value(&JWT, Replace::Group(0))],
             filtered(),
         ),
-        password_filter(),
+        of_kind(&Kind::Password, "@password:filter", filtered()),
         rule(
             "@pemkey:filter",
             vec![value(&PEM_KEY, Replace::Group(1))],
@@ -346,28 +426,20 @@ pub(super) fn replace_only() -> Vec<Rule> {
 
 /// `@anything:filter`: all of a value.
 pub(super) fn anything_filter() -> Rule {
+    anything_rule("@anything:filter", filtered())
+}
+
+/// A rule of type `anything`: all of a value, whatever it is.
+pub(super) fn anything_rule(id: &str, redaction: Redaction) -> Rule {
     Rule {
         anything: true,
-        ..rule(
-            "@anything:filter",
-            vec![value(&ANYTHING, Replace::Group(0))],
-            filtered(),
-        )
+        ..rule(id, vec![value(&ANYTHING, Replace::Group(0))], redaction)
     }
 }
 
 /// `@cookies:filter`: the values of the sensitive cookies in a header.
 pub(super) fn cookies_filter() -> Rule {
-    rule(
-        "@cookies:filter",
-        vec![Pattern {
-            target: Target::KeyValue,
-            regex: COOKIE.clone(),
-            valid: None,
-            replace: Replace::Group(1),
-        }],
-        filtered(),
-    )
+    of_kind(&Kind::Cookies, "@cookies:filter", filtered())
 }
 
 /// `strip-fields`: the values of the keys listed in `sensitiveFields`,

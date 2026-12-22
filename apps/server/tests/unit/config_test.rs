@@ -923,6 +923,7 @@ fn the_instance_requires_no_data_scrubbing_until_told() {
     env.remove("RUSTRAK_SCRUB_DEFAULTS");
     env.remove("RUSTRAK_SENSITIVE_FIELDS");
     env.remove("RUSTRAK_SAFE_FIELDS");
+    env.remove("RUSTRAK_PII_CONFIG");
     let config = Config::from_env().expect("Config::from_env() should succeed");
     assert!(!config.scrub_data && !config.scrub_defaults);
     assert!(config.sensitive_fields.is_empty() && config.safe_fields.is_empty());
@@ -935,6 +936,39 @@ fn the_instance_requires_no_data_scrubbing_until_told() {
     assert!(config.scrub_data && config.scrub_defaults);
     assert_eq!(config.sensitive_fields, ["pin", "card_holder"]);
     assert_eq!(config.safe_fields, ["order_id"]);
+}
+
+/// `RUSTRAK_PII_CONFIG` holds the instance's advanced rules (an
+/// organization's `relayPiiConfig` in Sentry); one Sentry would refuse
+/// stops startup, since the rules it names would silently not run.
+#[test]
+fn rustrak_pii_config_holds_the_instance_s_advanced_rules() {
+    let mut env = EnvGuard::new();
+    env.set("DATABASE_URL", "postgres://test:test@localhost/test");
+    env.remove("RUSTRAK_PII_CONFIG");
+    assert_eq!(Config::from_env().unwrap().pii_config, None);
+
+    let rules = r#"{"applications": {"$string": ["@ip"]}}"#;
+    env.set("RUSTRAK_PII_CONFIG", rules);
+    assert_eq!(
+        Config::from_env().unwrap().pii_config.as_deref(),
+        Some(rules)
+    );
+    assert_eq!(
+        Config::from_env()
+            .unwrap()
+            .data_scrubbing()
+            .instance_pii_config
+            .as_deref(),
+        Some(rules)
+    );
+
+    env.set("RUSTRAK_PII_CONFIG", r#"{"applications": {"*": ["@ip"]}}"#);
+    let error = Config::from_env().expect_err("a config Sentry refuses must not start the server");
+    assert!(
+        error.to_string().starts_with("RUSTRAK_PII_CONFIG"),
+        "{error}"
+    );
 }
 
 /// `RUSTRAK_CONFIG` names the declarative bootstrap file; unset or blank, there is none.

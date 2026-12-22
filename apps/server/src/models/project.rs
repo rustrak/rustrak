@@ -268,6 +268,9 @@ pub struct Project {
     pub sensitive_fields: sqlx::types::Json<Vec<String>>,
     /// Keys never filtered (Sentry's `safeFields`).
     pub safe_fields: sqlx::types::Json<Vec<String>>,
+    /// Advanced Data Scrubbing's rules, as Relay's JSON (Sentry's
+    /// `relayPiiConfig`).
+    pub relay_pii_config: Option<String>,
 }
 
 /// The longest auto-resolve age, in hours: Sentry's settings slider stops at
@@ -365,6 +368,10 @@ pub struct UpdateProject {
     /// Keys, or selectors such as `extra.order.**`, never filtered. Blank
     /// entries are dropped.
     pub safe_fields: Option<Vec<String>>,
+    /// Advanced Data Scrubbing (Sentry's `relayPiiConfig`): rules, and the
+    /// selectors each applies to, as a JSON string in Relay's format. They
+    /// run before the data scrubber's. An empty string removes them.
+    pub relay_pii_config: Option<String>,
 }
 
 /// Keeps a missing key (`None`) apart from an explicit `null` (`Some(None)`),
@@ -448,6 +455,10 @@ pub struct ProjectResponse {
     pub sensitive_fields: Vec<String>,
     /// Keys, or selectors, never filtered.
     pub safe_fields: Vec<String>,
+    /// Advanced Data Scrubbing's rules, as a JSON string; `null` when there
+    /// are none.
+    #[cfg_attr(feature = "openapi", schema(required))]
+    pub relay_pii_config: Option<String>,
 }
 
 impl Project {
@@ -465,6 +476,8 @@ impl Project {
             scrub_ip_addresses: self.scrub_ip_addresses || instance.scrub_ip_addresses,
             sensitive_fields: both(&instance.sensitive_fields, &self.sensitive_fields),
             safe_fields: both(&instance.safe_fields, &self.safe_fields),
+            instance_pii_config: instance.instance_pii_config.clone(),
+            pii_config: self.relay_pii_config.clone(),
         }
     }
 
@@ -510,6 +523,7 @@ impl Project {
             scrub_defaults: self.scrub_defaults,
             sensitive_fields: self.sensitive_fields.0.clone(),
             safe_fields: self.safe_fields.0.clone(),
+            relay_pii_config: self.relay_pii_config.clone(),
             stats: None,
         }
     }
@@ -562,6 +576,7 @@ mod tests {
             scrub_defaults: true,
             sensitive_fields: Default::default(),
             safe_fields: Default::default(),
+            relay_pii_config: None,
         }
     }
 

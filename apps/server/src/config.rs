@@ -85,6 +85,9 @@ pub struct Config {
     /// `RUSTRAK_SAFE_FIELDS`, comma separated: keys no project filters
     /// ("Global Safe Fields").
     pub safe_fields: Vec<String>,
+    /// `RUSTRAK_PII_CONFIG`: Advanced Data Scrubbing rules every project
+    /// runs with its own (an organization's `relayPiiConfig` in Sentry).
+    pub pii_config: Option<String>,
     /// The global SMTP server alert and invitation emails go through.
     pub smtp: SmtpSettings,
     /// What makes repeated queries in a transaction an N+1 issue.
@@ -417,6 +420,7 @@ impl Default for Config {
             scrub_defaults: false,
             sensitive_fields: Vec::new(),
             safe_fields: Vec::new(),
+            pii_config: None,
             smtp: SmtpSettings::default(),
             n_plus_one: NPlusOneConfig::default(),
             oidc: None,
@@ -514,6 +518,13 @@ impl Config {
             scrub_defaults: env_bool("RUSTRAK_SCRUB_DEFAULTS", false)?,
             sensitive_fields: env_fields("RUSTRAK_SENSITIVE_FIELDS"),
             safe_fields: env_fields("RUSTRAK_SAFE_FIELDS"),
+            pii_config: non_empty("RUSTRAK_PII_CONFIG")
+                .map(|c| {
+                    crate::pii::validate_pii_config(&c)
+                        .map(|_| c)
+                        .map_err(ConfigError::InvalidPiiConfig)
+                })
+                .transpose()?,
             smtp: SmtpSettings::from_env()?,
             n_plus_one: NPlusOneConfig::from_env()?,
             oidc: OidcConfig::from_env()?,
@@ -818,6 +829,7 @@ pub enum ConfigError {
     PasswordLoginDisabledWithoutSso,
     InvalidGroupRole(String),
     InvalidTrustedNetwork(String),
+    InvalidPiiConfig(String),
 }
 
 impl std::fmt::Display for ConfigError {
@@ -855,6 +867,9 @@ impl std::fmt::Display for ConfigError {
             ConfigError::InvalidNumber { name, value } => {
                 write!(f, "{name} must be a number, got \"{value}\"")
             }
+            ConfigError::InvalidPiiConfig(reason) => {
+                write!(f, "RUSTRAK_PII_CONFIG: {reason}")
+            }
             ConfigError::InvalidTrustedNetwork(reason) => {
                 write!(f, "RUSTRAK_AUTH_TRUSTED_NETWORKS: {reason}")
             }
@@ -882,6 +897,8 @@ impl Config {
             scrub_ip_addresses: self.scrub_ip_addresses,
             sensitive_fields: self.sensitive_fields.clone(),
             safe_fields: self.safe_fields.clone(),
+            instance_pii_config: self.pii_config.clone(),
+            pii_config: None,
         }
     }
 }

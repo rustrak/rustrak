@@ -1,6 +1,7 @@
 //! Data scrubbing: what Sentry calls the "Data Scrubber", taken out of a
 //! payload before anything stores it.
 
+mod config;
 mod conventions;
 mod conventions_table;
 mod graphql;
@@ -33,6 +34,11 @@ pub struct DataScrubbing {
     pub sensitive_fields: Vec<String>,
     /// `safeFields`: keys never filtered.
     pub safe_fields: Vec<String>,
+    /// The instance's Advanced Data Scrubbing rules, as JSON (an
+    /// organization's `relayPiiConfig` in Sentry).
+    pub instance_pii_config: Option<String>,
+    /// `relayPiiConfig`: the project's Advanced Data Scrubbing rules, as JSON.
+    pub pii_config: Option<String>,
 }
 
 /// A new project's settings, as in Sentry: scrubbing with the defaults.
@@ -44,8 +50,20 @@ impl Default for DataScrubbing {
             scrub_ip_addresses: false,
             sensitive_fields: Vec::new(),
             safe_fields: Vec::new(),
+            instance_pii_config: None,
+            pii_config: None,
         }
     }
+}
+
+/// Why `config`, a `relayPiiConfig`, is not one Relay would run.
+pub fn validate_pii_config(config: &str) -> Result<(), String> {
+    config::validate(config)
+}
+
+/// Why `selector` is not a selector, as a safe field must be.
+pub fn validate_selector(selector: &str) -> Result<(), String> {
+    selector::parse_selector(selector).map(|_| ())
 }
 
 /// The kind of payload, which says where its personal data can be.
@@ -224,11 +242,16 @@ impl Scrubber {
         if settings.scrub_data {
             generic.extend(rules::sensitive_fields(&settings.sensitive_fields));
         }
-        if generic.is_empty() && !settings.scrub_data {
+        let custom = config::applications(
+            settings.instance_pii_config.as_deref(),
+            settings.pii_config.as_deref(),
+        );
+        if custom.is_empty() && generic.is_empty() && !settings.scrub_data {
             return None;
         }
-        generic.sort_by_key(|rule| rule.id);
-        let mut apps = Vec::new();
+        generic.sort_by(|a, b| a.id.cmp(&b.id));
+        // Relay runs `relayPiiConfig` first, then the data scrubber's.
+        let mut apps = custom;
         if !generic.is_empty() {
             apps.push(Application::new(
                 generic_selector(&settings.safe_fields),
