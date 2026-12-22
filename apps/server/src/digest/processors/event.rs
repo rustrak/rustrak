@@ -1005,6 +1005,9 @@ impl ErrorProcessor {
         drop_stale_breadcrumbs(&mut event_data);
         move_custom_user_keys_into_data(&mut event_data);
         crate::services::event_trim::cap_stack_frames(&mut event_data);
+        // Up to 0.40 a bare array was grouped by its frames as they came.
+        let bare_key =
+            wrap_bare_stack_traces(&mut event_data).then(|| calculate_grouping_key(&event_data));
         // Rewrite stack frames using source maps (non-fatal)
         let mut fields_before = crate::services::sourcemap::rewrite_frames(
             self.sourcemap_provider.as_ref(),
@@ -1133,7 +1136,7 @@ impl ErrorProcessor {
             let key_v3 = (!fields_before.is_empty()).then(|| {
                 crate::services::calculate_grouping_key_v3(&mut event_data, &mut fields_before)
             });
-            for key in key_v3.into_iter().chain([
+            for key in key_v3.into_iter().chain(bare_key).chain([
                 crate::services::calculate_grouping_key_v2(&event_data),
                 crate::services::calculate_grouping_key_v1(&event_data),
             ]) {
@@ -2382,6 +2385,19 @@ fn drop_stale_breadcrumbs(event_data: &mut serde_json::Value) {
     if let Some(crumbs) = crumbs.as_array_mut() {
         crumbs.retain(|crumb| !is_stale(crumb, "timestamp"));
     }
+}
+
+/// Relay's `Values<T>`: a bare array of exceptions or threads is read as
+/// `{ "values": [...] }`, the form symbolication walks. Whether any was one.
+fn wrap_bare_stack_traces(event_data: &mut serde_json::Value) -> bool {
+    let mut wrapped = false;
+    for key in ["exception", "threads"] {
+        if let Some(root) = event_data.get_mut(key).filter(|root| root.is_array()) {
+            *root = serde_json::json!({ "values": root.take() });
+            wrapped = true;
+        }
+    }
+    wrapped
 }
 
 /// Relay's `normalize_user`: a key `user` does not define moves into

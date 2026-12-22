@@ -4588,14 +4588,14 @@ const SHOP_KEY_0_40: &str = "TypeError \
     ⋄ cart.ts ⋄ sum += priceOf(item); \
     ⋄ cart.ts ⋄ const priceOf = (item) => item.price.cents;";
 
-/// Digests the [`shop_event`] of a project whose source maps are stored, and
+/// Digests an event like [`shop_event`], of a project whose source maps are stored, and
 /// returns the stored event.
 async fn digest_shop_event(
     pool: &rustrak::db::DbPool,
     dir: &std::path::Path,
     project_id: i32,
+    mut event: serde_json::Value,
 ) -> rustrak::models::Event {
-    let mut event = shop_event();
     let event_id = Uuid::new_v4().simple().to_string();
     event["event_id"] = json!(&event_id);
     crate::common::store_event(
@@ -4637,8 +4637,8 @@ async fn events_find_the_issue_opened_before_package_frames_left_the_app() {
     let key = SHOP_KEY_0_40.to_string();
     let old = create_issue_under_key(&db.pool, dir, project.id, shop_event(), key).await;
 
-    digest_shop_event(&db.pool, dir, project.id).await;
-    let event = digest_shop_event(&db.pool, dir, project.id).await;
+    digest_shop_event(&db.pool, dir, project.id, shop_event()).await;
+    let event = digest_shop_event(&db.pool, dir, project.id, shop_event()).await;
 
     let issue = only_issue(&db.pool, project.id).await;
     assert_eq!(issue.id, old.id, "an event opened a second issue");
@@ -4653,4 +4653,31 @@ async fn events_find_the_issue_opened_before_package_frames_left_the_app() {
     // Computing the old key leaves no trace in the stored event.
     let frames = &event.data["exception"]["values"][0]["stacktrace"]["frames"];
     assert_eq!(frames[4]["in_app"], false);
+}
+
+/// Relay reads a bare array as `{"values": [...]}`, so its frames are source
+/// mapped too. The issue opened under their minified names keeps its events.
+#[rstest::rstest]
+#[case::exception("exception")]
+#[case::thread("threads")]
+#[actix_web::test]
+async fn a_bare_array_of_stack_traces_is_source_mapped(#[case] root: &str) {
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Bare Array").await;
+    let temp_dir = TempDir::new().unwrap();
+    let dir = temp_dir.path();
+    let mut event = shop_event();
+    event[root] = event["exception"]["values"].take();
+    if root != "exception" {
+        event.as_object_mut().unwrap().remove("exception");
+    }
+    let key = rustrak::services::calculate_grouping_key(&event);
+    let old = create_issue_under_key(&db.pool, dir, project.id, event.clone(), key).await;
+
+    let stored = digest_shop_event(&db.pool, dir, project.id, event).await;
+
+    let frames = &stored.data[root]["values"][0]["stacktrace"]["frames"];
+    assert_eq!(frames[4]["filename"], "node_modules/list-kit/index.js");
+    assert_eq!(frames[4]["in_app"], false);
+    assert_eq!(only_issue(&db.pool, project.id).await.id, old.id);
 }
