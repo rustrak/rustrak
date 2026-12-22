@@ -23,8 +23,9 @@ does: each exception by its type and its stack trace's contributing frames
 an event without an exception by its thread or stack trace, then its message.
 The transaction never takes part. The algorithm is deterministic: same input,
 same group, always. A change to how keys are built keeps the previous key as a
-fallback (`calculate_grouping_key_v2`, `grouping_v1.rs`) so existing issues
-claim their next event.
+fallback (`calculate_grouping_key_v3` and `_v2`, `grouping_v1.rs`) so existing
+issues claim their next event. So does one to the frames they are built from:
+`rewrite_frames` returns the fields it now resolves differently.
 
 ## Four ways to authenticate
 

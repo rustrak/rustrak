@@ -12,6 +12,7 @@ use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::source_file::{AssembleResponse, AssemblyJob, DIF_JOB_KIND, SourceMapFile};
 use crate::services::sourcemap_store::SourceMapStore;
+use crate::services::stacktrace_grouping::is_javascript;
 use crate::workers::sourcemap_assembly::AssemblyQueue;
 
 pub struct SourceMapEntry {
@@ -906,11 +907,18 @@ fn manifest_files(manifest: &serde_json::Value) -> serde_json::Map<String, serde
 /// shape, so the same walk works under either root key.
 ///
 /// Frame-rewriting errors are non-fatal: we `warn!` and continue.
+///
+/// Every JavaScript frame's `in_app` is then decided again, with a source map
+/// or without one.
+///
+/// Returns what the release before would have stored where that groups
+/// differently, for
+/// [`calculate_grouping_key_v3`](crate::services::calculate_grouping_key_v3).
 pub async fn rewrite_frames(
     provider: &dyn SourceMapProvider,
     project_id: i32,
     event_data: &mut serde_json::Value,
-) -> AppResult<()> {
+) -> AppResult<FieldsBefore> {
     // Build code_file → debug_id_str map from debug_meta.images
     let images_map: HashMap<String, String> = event_data
         .get("debug_meta")
@@ -928,34 +936,133 @@ pub async fn rewrite_frames(
         })
         .unwrap_or_default();
 
-    if images_map.is_empty() {
-        return Ok(());
-    }
-
     // Parsed maps live for the whole event: one fetch and one parse per
     // debug_id, shared by every frame under either root key. Symbolicator does
     // the same in `SourceMapLookup::get_module`.
     let mut parsed: ParsedMaps = HashMap::new();
-    rewrite_frames_under(
-        provider,
-        project_id,
-        event_data,
-        "exception",
-        &images_map,
-        &mut parsed,
-    )
-    .await?;
-    rewrite_frames_under(
-        provider,
-        project_id,
-        event_data,
-        "threads",
-        &images_map,
-        &mut parsed,
-    )
-    .await?;
+    let mut sources = SourceUrls::new();
+    if !images_map.is_empty() {
+        for root_key in STACKTRACE_ROOTS {
+            rewrite_frames_under(
+                provider,
+                project_id,
+                event_data,
+                root_key,
+                &images_map,
+                &mut parsed,
+                &mut sources,
+            )
+            .await?;
+        }
+    }
 
-    Ok(())
+    Ok(correct_in_app(event_data, &sources))
+}
+
+/// The event's keys whose `values` carry stack traces.
+const STACKTRACE_ROOTS: [&str; 2] = ["exception", "threads"];
+
+/// The original source's URL of each frame a source map resolved, by root key,
+/// value index and frame index.
+type SourceUrls = HashMap<(&'static str, usize, usize), String>;
+
+/// Sets `in_app` on the JavaScript frames whose location decides it, as
+/// Sentry's `process_js_stacktraces` does. The SDK sees only the URL it runs
+/// from, which a bundle's packages share. Returns the values that changed.
+fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> FieldsBefore {
+    let mut before = FieldsBefore::new();
+    let event_platform = event_data["platform"].as_str().map(str::to_string);
+    for root_key in STACKTRACE_ROOTS {
+        let Some(values) = event_data
+            .get_mut(root_key)
+            .and_then(|root| root.get_mut("values"))
+            .and_then(|values| values.as_array_mut())
+        else {
+            continue;
+        };
+        for (value_idx, value) in values.iter_mut().enumerate() {
+            let Some(frames) = value
+                .pointer_mut("/stacktrace/frames")
+                .and_then(|frames| frames.as_array_mut())
+            else {
+                continue;
+            };
+            for (frame_idx, frame) in frames.iter_mut().enumerate() {
+                let in_app = match sources.get(&(root_key, value_idx, frame_idx)) {
+                    Some(url) => is_in_app(url),
+                    None => unmapped_in_app(frame, event_platform.as_deref()),
+                };
+                let Some(in_app) = in_app else { continue };
+                let old = std::mem::replace(&mut frame["in_app"], in_app.into());
+                if (old == true) != in_app {
+                    before.push((
+                        format!(
+                            "/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}/in_app"
+                        ),
+                        old,
+                    ));
+                }
+            }
+        }
+    }
+    before
+}
+
+/// What the place a frame ran from says about `in_app`, when no source map
+/// resolved it. `None` keeps the SDK's value.
+fn unmapped_in_app(frame: &serde_json::Value, event_platform: Option<&str>) -> Option<bool> {
+    let field = |name: &str| frame.get(name)?.as_str().filter(|s| !s.is_empty());
+    let platform = field("platform").or(event_platform);
+    if !is_javascript(platform) {
+        return None;
+    }
+    // Relay fills an absent `abs_path` with the filename.
+    let path = field("abs_path").or_else(|| field("filename"))?;
+    if matches!(path, "native" | "[native code]")
+        || (platform == Some("node") && is_node_builtin(path))
+    {
+        return Some(false);
+    }
+    frame.get("lineno")?.as_u64().filter(|line| *line > 0)?;
+    is_in_app(path)
+}
+
+/// Sentry's `_is_built_in`: `node:fs` and the like, neither a path nor a URL.
+fn is_node_builtin(path: &str) -> bool {
+    let is_path = path.starts_with('/')
+        || path.split_once(':').is_some_and(|(scheme, _)| {
+            matches!(scheme, "app" | "webpack" | "http" | "https")
+                || (scheme.len() == 1 && scheme.as_bytes()[0].is_ascii_alphabetic())
+        });
+    !is_path
+}
+
+/// Sentry's `is_in_app` (sentry/lang/javascript/processing.py, ce55242) and the
+/// `path:**/node_modules/** -app` rule it applies next, which ignores case and
+/// reads `\\` as `/`. `None` when the location does not tell.
+fn is_in_app(url: &str) -> Option<bool> {
+    let url = url.replace('\\', "/").to_lowercase();
+    let webpack = url.starts_with("webpack:");
+    if url.starts_with("node_modules/")
+        || url.contains("/node_modules/")
+        // How webpack 1 writes node_modules.
+        || (webpack && url.contains("/~/"))
+    {
+        return Some(false);
+    }
+    (webpack || url.starts_with("app:")).then_some(true)
+}
+
+/// A source map's source as a URL, relative to the script it was built into.
+/// As symbolicator's `join_paths`: `~/` is the host's root, and only `://`
+/// makes a source absolute, so a `C:/` one is relative too.
+fn source_url(script: Option<&str>, source: &str) -> String {
+    let source = source.strip_prefix('~').unwrap_or(source);
+    let relative = !source.starts_with('/') && !source.contains("://");
+    let path = format!("{}{source}", if relative { "./" } else { "" });
+    script
+        .and_then(|script| url::Url::parse(script).ok()?.join(&path).ok())
+        .map_or_else(|| source.to_string(), String::from)
 }
 
 /// The map and 0-indexed position a frame lookup should use. An index map
@@ -986,6 +1093,10 @@ fn section_for(
 /// records a miss so the next frame does not ask the provider again.
 type ParsedMaps = HashMap<String, Option<Arc<sourcemap::DecodedMap>>>;
 
+/// JSON pointers into an event, each with the value the release before had
+/// there.
+pub type FieldsBefore = Vec<(String, serde_json::Value)>;
+
 async fn load_decoded_map(
     provider: &dyn SourceMapProvider,
     project_id: i32,
@@ -1006,9 +1117,10 @@ async fn rewrite_frames_under(
     provider: &dyn SourceMapProvider,
     project_id: i32,
     event_data: &mut serde_json::Value,
-    root_key: &str,
+    root_key: &'static str,
     images_map: &HashMap<String, String>,
     parsed: &mut ParsedMaps,
+    sources: &mut SourceUrls,
 ) -> AppResult<()> {
     // Iterate by index to avoid holding a &mut borrow across .await points.
     let value_count = event_data[root_key]["values"]
@@ -1166,6 +1278,10 @@ async fn rewrite_frames_under(
             // A None/empty source (malformed map) must not corrupt the original filename.
             // Reference: getsentry/symbolicator symbolication.rs L246-273 (e282ec0)
             if !original_file.is_empty() {
+                sources.insert(
+                    (root_key, value_idx, frame_idx),
+                    source_url(abs_path.as_deref().or(filename.as_deref()), &original_file),
+                );
                 frame["filename"] = original_file.into();
                 frame["abs_path"] = serde_json::Value::Null;
             }

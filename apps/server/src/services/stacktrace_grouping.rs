@@ -97,7 +97,7 @@ fn frame_values(frame: &Value, platform: Option<&str>) -> Vec<String> {
     values
 }
 
-fn is_javascript(platform: Option<&str>) -> bool {
+pub(crate) fn is_javascript(platform: Option<&str>) -> bool {
     matches!(platform, Some("javascript" | "node"))
 }
 
