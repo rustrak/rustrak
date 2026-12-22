@@ -29,19 +29,22 @@ pub fn calculate_grouping_key(event_data: &Value) -> String {
     )
 }
 
-/// The key as Rustrak computed it before it corrected the `in_app` of
-/// JavaScript frames: with the fields `rewrite_frames` returned as they were.
+/// The key as Rustrak computed it up to 0.40, when source maps resolved frames
+/// differently and the `in_app` of JavaScript frames stayed as sent: with what
+/// `rewrite_frames` returned put back.
 pub fn calculate_grouping_key_v3(event_data: &mut Value, before: &mut FieldsBefore) -> String {
-    let mut swap = |event_data: &mut Value| {
-        for (pointer, value) in before.iter_mut() {
-            if let Some(field) = event_data.pointer_mut(pointer) {
-                std::mem::swap(field, value);
-            }
+    let swap = |event_data: &mut Value, (pointer, value): &mut (String, Value)| {
+        if let Some(field) = event_data.pointer_mut(pointer) {
+            std::mem::swap(field, value);
         }
     };
-    swap(event_data);
+    before.iter_mut().for_each(|field| swap(event_data, field));
     let key = calculate_grouping_key(event_data);
-    swap(event_data);
+    // In reverse, since a field can be inside a frame that was swapped first.
+    before
+        .iter_mut()
+        .rev()
+        .for_each(|field| swap(event_data, field));
     key
 }
 

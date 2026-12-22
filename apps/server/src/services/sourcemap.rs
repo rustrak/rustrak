@@ -324,14 +324,15 @@ fn line_ranges(text: &str) -> Vec<Range<usize>> {
         .collect()
 }
 
-/// Convert 1-indexed Sentry (lineno, colno) to 0-indexed sourcemap (line, col).
+/// Convert 1-indexed Sentry (lineno, colno) to 0-indexed sourcemap (line, col),
+/// as Symbolicator does (symbolicator-js/src/symbolication.rs, 9f8819c).
 ///
 /// Returns `None` when lineno is `None` or `Some(0)` — both mean "unmapped" in
 /// the Sentry protocol. Never uses plain `-1` arithmetic (avoids u32 wraparound).
 pub fn normalize_sentry_position(lineno: Option<u32>, colno: Option<u32>) -> Option<(u32, u32)> {
     match lineno {
         None | Some(0) => None,
-        Some(l) => Some((l.saturating_sub(1), colno.unwrap_or(0))),
+        Some(l) => Some((l.saturating_sub(1), colno.unwrap_or(0).saturating_sub(1))),
     }
 }
 
@@ -941,9 +942,10 @@ pub async fn rewrite_frames(
     // the same in `SourceMapLookup::get_module`.
     let mut parsed: ParsedMaps = HashMap::new();
     let mut sources = SourceUrls::new();
+    let mut before = FieldsBefore::new();
     if !images_map.is_empty() {
         for root_key in STACKTRACE_ROOTS {
-            rewrite_frames_under(
+            let frames_before = rewrite_frames_under(
                 provider,
                 project_id,
                 event_data,
@@ -951,12 +953,13 @@ pub async fn rewrite_frames(
                 &images_map,
                 &mut parsed,
                 &mut sources,
-            )
-            .await?;
+            );
+            before.extend(frames_before.await?);
         }
     }
+    before.extend(correct_in_app(event_data, &sources));
 
-    Ok(correct_in_app(event_data, &sources))
+    Ok(before)
 }
 
 /// The event's keys whose `values` carry stack traces.
@@ -1112,7 +1115,8 @@ async fn load_decoded_map(
 }
 
 /// Rewrites every frame under `event_data[root_key]["values"][*]["stacktrace"]["frames"]`.
-/// `root_key` is `"exception"` or `"threads"` — see [`rewrite_frames`].
+/// `root_key` is `"exception"` or `"threads"` — see [`rewrite_frames`]. Returns
+/// the frames the release before resolved to another token.
 async fn rewrite_frames_under(
     provider: &dyn SourceMapProvider,
     project_id: i32,
@@ -1121,14 +1125,15 @@ async fn rewrite_frames_under(
     images_map: &HashMap<String, String>,
     parsed: &mut ParsedMaps,
     sources: &mut SourceUrls,
-) -> AppResult<()> {
+) -> AppResult<FieldsBefore> {
+    let mut before = FieldsBefore::new();
     // Iterate by index to avoid holding a &mut borrow across .await points.
     let value_count = event_data[root_key]["values"]
         .as_array()
         .map(|a| a.len())
         .unwrap_or(0);
     if value_count == 0 {
-        return Ok(());
+        return Ok(before);
     }
     // Where a source's lines are, found once per map section and file rather
     // than once per frame: its index and each line's byte range in the map's
@@ -1193,15 +1198,25 @@ async fn rewrite_frames_under(
 
             let frame =
                 &mut event_data[root_key]["values"][value_idx]["stacktrace"]["frames"][frame_idx];
-            let source = resolve_frame(
-                frame,
-                &decoded,
-                norm_lineno,
-                norm_colno,
-                &debug_id,
-                &mut source_lines,
-            );
-            if let Some(source) = source {
+            let mut resolve = |frame: &mut serde_json::Value, col| {
+                let lines = &mut source_lines;
+                resolve_frame(frame, &decoded, norm_lineno, col, &debug_id, lines)
+            };
+            // Up to 0.40 frames were looked up one column to the right.
+            let col_before = frame_colno.unwrap_or(0);
+            let token_at = |col| {
+                let (map, line, col) = section_for(&decoded, norm_lineno, col)?;
+                Some((std::ptr::from_ref(map), map.lookup_token(line, col)?))
+            };
+            if token_at(col_before) != token_at(norm_colno) {
+                let mut frame_before = frame.clone();
+                resolve(&mut frame_before, col_before);
+                before.push((
+                    format!("/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}"),
+                    frame_before,
+                ));
+            }
+            if let Some(source) = resolve(frame, norm_colno) {
                 let script = abs_path.as_deref().or(filename.as_deref());
                 let url = source_url(script, &source);
                 sources.insert((root_key, value_idx, frame_idx), url);
@@ -1209,7 +1224,7 @@ async fn rewrite_frames_under(
         }
     }
 
-    Ok(())
+    Ok(before)
 }
 
 /// Rewrites a frame from the token at a 0-indexed position of its file, or
@@ -1272,7 +1287,7 @@ fn resolve_frame(
         .to_string();
 
     let new_lineno = src_line + 1; // back to 1-indexed
-    let new_colno = src_col;
+    let new_colno = src_col.saturating_add(1);
     // Hermes resolves names from x_facebook_sources (line==0, col=bytecode offset).
     // Regular maps return None without a minified SourceView; fall back to token name.
     let new_function = map
@@ -1717,7 +1732,10 @@ mod tests {
             frame["lineno"], 5,
             "lineno should be remapped to original (src_line 4 + 1)"
         );
-        assert_eq!(frame["colno"], 2, "colno should be remapped to original");
+        assert_eq!(
+            frame["colno"], 3,
+            "colno should be remapped to original (src_col 2 + 1)"
+        );
         assert_eq!(
             frame["function"], "originalFunction",
             "function name should be resolved from names table"
