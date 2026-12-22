@@ -993,7 +993,7 @@ fn validate_scrubbing(input: &UpdateProject) -> AppResult<Option<String>> {
         AppError::Validation(message).with_field(field, FieldErrorCode::Invalid)
     };
     if let Some(fields) = &input.sensitive_fields
-        && fields.iter().map(String::len).sum::<usize>() > MAX_SENSITIVE_FIELD_CHARS
+        && fields.iter().map(|f| f.chars().count()).sum::<usize>() > MAX_SENSITIVE_FIELD_CHARS
     {
         return Err(
             AppError::Validation("List of sensitive fields is too long.".into())

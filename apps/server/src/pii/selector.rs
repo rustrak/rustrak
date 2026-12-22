@@ -181,7 +181,10 @@ fn path_matches(items: &[Item], path: &Path, pii: Pii) -> bool {
 /// `$user.id && !$user.email`: paths joined with `&&`, `||` and `!` (or
 /// `&`, `|` and `~`), in parentheses or not. Why not, when it is not one.
 pub(super) fn parse_selector(text: &str) -> Result<Selector, String> {
-    let mut parser = Parser { rest: text };
+    let mut parser = Parser {
+        rest: text,
+        depth: 0,
+    };
     let selector = parser.or()?;
     parser.space();
     if !parser.rest.is_empty() {
@@ -195,8 +198,13 @@ pub(super) fn parse_path(text: &str) -> Option<Selector> {
     parse_selector(text).ok()
 }
 
+/// How deep parentheses may nest, far past what anyone writes, so a
+/// selector cannot recurse until the stack runs out.
+const MAX_NESTING: usize = 64;
+
 struct Parser<'a> {
     rest: &'a str,
+    depth: usize,
 }
 
 impl Parser<'_> {
@@ -243,7 +251,12 @@ impl Parser<'_> {
         if !self.take(&["("]) {
             return self.path();
         }
+        self.depth += 1;
+        if self.depth > MAX_NESTING {
+            return Err("selector nested too deeply".into());
+        }
         let selector = self.or()?;
+        self.depth -= 1;
         if !self.take(&[")"]) {
             return Err("missing ) in selector".into());
         }

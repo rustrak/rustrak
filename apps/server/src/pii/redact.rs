@@ -113,7 +113,11 @@ impl Text {
             .collect::<VecDeque<_>>();
         let mut pos = 0;
         for captures in &found {
-            for m in groups.iter().filter_map(|&group| captures.get(group)) {
+            // Where they are in the text, not by number: a repeated
+            // alternative can find a later group first.
+            let mut matched: Vec<_> = groups.iter().filter_map(|&g| captures.get(g)).collect();
+            matched.sort_by_key(|m| m.start());
+            for m in matched {
                 if m.start() < pos {
                     continue;
                 }

@@ -396,6 +396,15 @@ async fn invalid_scrubbing_settings_are_refused() {
         assert_eq!(status, 400, "{body} -> {response}");
         assert_eq!(response["error"]["fields"][0]["field"], field, "{response}");
     }
+
+    // Characters, as Sentry counts them, not bytes.
+    let (status, body) = patch(
+        &app,
+        &project,
+        json!({ "sensitive_fields": ["密".repeat(1334)] }),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
 }
 
 /// A source map that maps every frame to a file in its author's home.

@@ -1541,3 +1541,36 @@ fn a_debug_image_s_files_keep_their_names() {
         ])
     );
 }
+
+/// A selector nested deeper than anyone writes is refused, not parsed until
+/// the stack runs out.
+#[test]
+fn a_selector_nested_too_deep_is_refused() {
+    let deep = format!("{}extra.a{}", "(".repeat(50_000), ")".repeat(50_000));
+    assert!(validate_selector(&deep).is_err());
+    assert!(validate_selector(&"!".repeat(50_000)).is_err());
+    let config = json!({ "applications": { deep: ["@ip"] } }).to_string();
+    assert!(validate_pii_config(&config).is_err());
+    assert!(validate_selector(&format!("{}extra.a{}", "(".repeat(20), ")".repeat(20))).is_ok());
+}
+
+/// Groups are redacted where they are in the text, whatever their number:
+/// a later group found first is not left behind.
+#[test]
+fn groups_are_redacted_in_the_order_they_appear() {
+    let settings = with_config(json!({
+        "rules": { "0": {
+            "type": "pattern",
+            "pattern": r"(?:public=(\w+);|secret=(\w+);)+",
+            "replaceGroups": [1, 2],
+            "redaction": { "method": "replace", "text": "[x]" },
+        } },
+        "applications": { "extra.a": ["0"] },
+    }));
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "a": "secret=TOKEN;public=hello;" } }),
+    );
+    assert_eq!(out["extra"]["a"], "secret=[x];public=[x];");
+}
