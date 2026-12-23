@@ -10,6 +10,7 @@ use bytes::Bytes;
 use serde_json::Value;
 
 use super::EnvelopeItemKind;
+use super::envelope::Attachment;
 use crate::pii::{DataScrubbing, Item, Scrubber};
 
 /// Where an event holds an address: the object, and its key.
@@ -73,8 +74,26 @@ impl Scrub {
         }
     }
 
-    /// A `replay_event`, or the one in a `replay_video`, scrubbed. The
-    /// recording is left alone, as Relay leaves it.
+    /// `attachment` scrubbed, as Relay scrubs one with Advanced Data
+    /// Scrubbing rules (see [`Scrubber::attachment`]).
+    pub fn attachment(&self, mut attachment: Attachment) -> Attachment {
+        let Some(scrubber) = self.scrubber.as_deref().filter(|s| s.scrubs_attachments()) else {
+            return attachment;
+        };
+        let mut data = attachment.payload.to_vec();
+        let name = attachment.filename.as_deref().unwrap_or_default();
+        if scrubber.attachment(name, attachment.attachment_type.as_deref(), &mut data) {
+            attachment.payload = data.into();
+        }
+        attachment
+    }
+
+    /// What scrubs a replay's recording, which is read where it is stored.
+    pub fn scrubber(&self) -> Option<Arc<Scrubber>> {
+        self.scrubber.clone()
+    }
+
+    /// A `replay_event`, or the one in a `replay_video`, scrubbed.
     pub fn replay_event(&self, payload: Bytes) -> Bytes {
         self.edit(payload, Item::Replay)
     }

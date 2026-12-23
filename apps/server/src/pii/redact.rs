@@ -4,12 +4,11 @@
 //! in, so a later rule neither matches inside a replacement nor across one.
 
 use std::collections::VecDeque;
-use std::ops::Range;
 
 use regex::Regex;
 use serde_json::{Value, json};
 
-use super::rules::{self, Pattern, Redaction, Replace, Rule, Target};
+use super::rules::{self, Pattern, Redaction, Replace, Rule, Target, Valid};
 
 /// The rule took the value out: the remark that says so.
 pub(super) struct Removed(pub Value);
@@ -81,13 +80,7 @@ impl Text {
     }
 
     /// Redacts what `regex` finds, as `replace` says.
-    fn redact(
-        &mut self,
-        regex: &Regex,
-        valid: Option<fn(&str, Range<usize>) -> bool>,
-        replace: &Replace,
-        rule: &Rule,
-    ) {
+    fn redact(&mut self, regex: &Regex, valid: Option<Valid>, replace: &Replace, rule: &Rule) {
         if !self.chunks.iter().any(|c| matches!(c, Chunk::Plain(_))) {
             return;
         }
@@ -115,7 +108,7 @@ impl Text {
             .captures_iter(&search)
             .filter(|c| {
                 let m = c.get(0).expect("group 0 always matches");
-                valid.is_none_or(|valid| valid(&search, m.range()))
+                valid.is_none_or(|valid| valid(search.as_bytes(), m.range()))
             })
             .collect();
         if found.is_empty() {
@@ -188,18 +181,22 @@ impl Text {
 }
 
 fn redacted(redaction: &Redaction, found: &str) -> String {
-    use hmac::{Hmac, KeyInit, Mac};
     match redaction {
         Redaction::Remove => String::new(),
         Redaction::Replace(text) => text.clone(),
         Redaction::Mask => "*".repeat(found.chars().count()),
-        Redaction::Hash => {
-            let mut mac = <Hmac<sha1::Sha1> as KeyInit>::new_from_slice(&[])
-                .expect("HMAC takes a key of any size");
-            mac.update(found.as_bytes());
-            hex::encode_upper(mac.finalize().into_bytes())
-        }
+        Redaction::Hash => hash(found.as_bytes()),
     }
+}
+
+/// What [`Redaction::Hash`] puts in: the HMAC-SHA1 of `found`, with an
+/// empty key, in upper-case hex.
+pub(super) fn hash(found: &[u8]) -> String {
+    use hmac::{Hmac, KeyInit, Mac};
+    let mut mac =
+        <Hmac<sha1::Sha1> as KeyInit>::new_from_slice(&[]).expect("HMAC takes a key of any size");
+    mac.update(found);
+    hex::encode_upper(mac.finalize().into_bytes())
 }
 
 /// Applies `rule` to the value under `key`: `text` when it is a string,

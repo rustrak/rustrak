@@ -1,0 +1,163 @@
+//! Scrubbing a minidump by its parts, as Relay does: the memory it holds,
+//! the Linux environment and command line, and the paths of its modules,
+//! each under a name of its own so a selector can tell them apart.
+
+use std::collections::HashSet;
+use std::ops::Range;
+
+use minidump::{Minidump, MinidumpMemoryList, MinidumpModuleList, MinidumpThreadList};
+
+use super::binary::{self, Compiled, Encodings};
+use super::schema::{Pii, Types};
+use super::selector::Path;
+use super::walk::Application;
+
+const LINUX_CMD_LINE: u32 = 0x4767_0006;
+const LINUX_ENVIRON: u32 = 0x4767_0007;
+/// `RSDS` and `NB10`: the CodeView records of PDB 7.0 and 2.0 files.
+const PDB70: u32 = 0x5344_5352;
+const PDB20: u32 = 0x3031_424e;
+
+/// A part of a minidump, by where its bytes are.
+enum Part {
+    /// The memory of a thread's stack.
+    Stack(Range<usize>),
+    /// Any other memory.
+    Heap(Range<usize>),
+    /// `/proc/<pid>/environ` or `cmdline`.
+    Linux(Range<usize>),
+    /// A module's path, in UTF-16LE.
+    CodeFile(Range<usize>),
+    /// A module's debug file, in UTF-8.
+    DebugFile(Range<usize>),
+}
+
+/// Why a minidump could not be scrubbed by its parts.
+#[derive(Debug)]
+pub(super) struct Unreadable;
+
+impl<E: std::error::Error> From<E> for Unreadable {
+    fn from(_: E) -> Self {
+        Unreadable
+    }
+}
+
+/// The parts of `data` to scrub, read before any is changed.
+fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
+    let dump = Minidump::read(data)?;
+    let at = |slice: &[u8]| {
+        let start = (slice.as_ptr() as usize).checked_sub(data.as_ptr() as usize)?;
+        Some(start..start + slice.len())
+    };
+    let location = |rva: u32, size: u32| -> Result<Range<usize>, Unreadable> {
+        let start = usize::try_from(rva)?;
+        Ok(start..start + usize::try_from(size)?)
+    };
+    let u32_at = |offset: usize| -> Result<u32, Unreadable> {
+        let bytes: [u8; 4] = data.get(offset..offset + 4).ok_or(Unreadable)?.try_into()?;
+        Ok(match dump.endian {
+            minidump::Endian::Little => u32::from_le_bytes(bytes),
+            minidump::Endian::Big => u32::from_be_bytes(bytes),
+        })
+    };
+
+    let mut parts = Vec::new();
+    let threads: MinidumpThreadList = dump.get_stream()?;
+    let stacks: HashSet<u32> = threads
+        .threads
+        .iter()
+        .map(|t| t.raw.stack.memory.rva)
+        .collect();
+    let memory: MinidumpMemoryList = dump.get_stream()?;
+    for region in memory.iter() {
+        let range = location(region.desc.memory.rva, region.desc.memory.data_size)?;
+        parts.push(if stacks.contains(&region.desc.memory.rva) {
+            Part::Stack(range)
+        } else {
+            Part::Heap(range)
+        });
+    }
+    for stream in [LINUX_ENVIRON, LINUX_CMD_LINE] {
+        match dump.get_raw_stream(stream) {
+            Ok(bytes) => parts.push(Part::Linux(at(bytes).ok_or(Unreadable)?)),
+            Err(minidump::Error::StreamNotFound) => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let modules: MinidumpModuleList = dump.get_stream()?;
+    let mut seen = HashSet::new();
+    for module in modules.iter() {
+        let name = usize::try_from(module.raw.module_name_rva)?;
+        if !seen.insert(name) {
+            continue;
+        }
+        let len = usize::try_from(u32_at(name)?)?;
+        parts.push(Part::CodeFile(name + 4..name + 4 + len));
+        let record = location(module.raw.cv_record.rva, module.raw.cv_record.data_size)?;
+        // Past the signature, the GUID and the age; or the offset, the
+        // signature and the age.
+        let skip = match u32_at(record.start)? {
+            PDB70 => 4 + 16 + 4,
+            PDB20 => 4 + 4 + 4 + 4,
+            _ => continue,
+        };
+        parts.push(Part::DebugFile(record.start + skip..record.end));
+    }
+    Ok(parts)
+}
+
+/// Scrubs `data`, the minidump `file` (the path of the file itself),
+/// part by part. Says whether anything changed; an error when it cannot be
+/// read, which may leave it half scrubbed.
+pub(super) fn scrub(
+    apps: &[Application],
+    compiled: &Compiled,
+    file: &Path,
+    data: &mut [u8],
+) -> Result<bool, Unreadable> {
+    let mut changed = false;
+    for part in parts(data)? {
+        let (key, types, pii, range, encodings) = match part {
+            Part::Stack(r) => (
+                "stack_memory",
+                Types::BINARY.with(Types::STACK_MEMORY),
+                Pii::Maybe,
+                r,
+                Encodings::All,
+            ),
+            Part::Heap(r) => (
+                "heap_memory",
+                Types::BINARY.with(Types::HEAP_MEMORY),
+                Pii::True,
+                r,
+                Encodings::All,
+            ),
+            Part::Linux(r) => ("", Types::BINARY, Pii::True, r, Encodings::All),
+            Part::CodeFile(r) => ("code_file", Types::STRING, Pii::True, r, Encodings::Utf16),
+            Part::DebugFile(r) => ("debug_file", Types::STRING, Pii::True, r, Encodings::Utf8),
+        };
+        let path = Path::new(Some(file), Some(key), None, types);
+        let bytes = data.get_mut(range).ok_or(Unreadable)?;
+        changed |= match (key, encodings) {
+            ("code_file", _) => {
+                // Relay reads it as UTF-16 and gives up on what is not.
+                let units: Vec<u16> = bytes
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|u| u16::from_le_bytes(*u))
+                    .collect();
+                if bytes.len() % 2 != 0 || char::decode_utf16(units).any(|c| c.is_err()) {
+                    return Err(Unreadable);
+                }
+                binary::file_path(apps, compiled, &path, bytes, encodings)
+            }
+            ("debug_file", _) => {
+                std::str::from_utf8(bytes)?;
+                binary::file_path(apps, compiled, &path, bytes, encodings)
+            }
+            _ => binary::scrub(apps, compiled, &path, pii, bytes, encodings),
+        };
+    }
+    Ok(changed)
+}

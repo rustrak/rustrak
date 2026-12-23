@@ -38,6 +38,8 @@ pub struct ReplaySegment {
     pub recording: Bytes,
     /// The MP4 of the screen, from a mobile SDK.
     pub video: Option<Bytes>,
+    /// What scrubs the recording before it is stored, if anything does.
+    pub scrubber: Option<std::sync::Arc<crate::pii::Scrubber>>,
 }
 
 impl ReplaySegment {
@@ -56,6 +58,7 @@ impl ReplaySegment {
             ),
             recording: take(b"replay_recording")?,
             video: Some(take(b"replay_video")?),
+            scrubber: None,
         };
         if segment.video.as_ref().is_some_and(|video| video.is_empty()) {
             return Err(AppError::Validation("replay_video without a video".into()));
@@ -85,7 +88,20 @@ impl Segment {
     /// Reads a segment of the replay `id`. CPU work, up to a second for a
     /// large one. A malformed segment is a `Validation` error.
     pub fn read(id: Uuid, sent: ReplaySegment, arrival: &Arrival) -> AppResult<Self> {
-        let (number, rrweb) = recording_json(&sent.recording)?;
+        // The scrubber reads it as a list of events, which tells a broken
+        // one apart too: it is read once, not twice.
+        let (number, mut rrweb) = recording_json(&sent.recording, sent.scrubber.is_none())?;
+        if let Some(scrubber) = &sent.scrubber {
+            match scrubber.recording(&rrweb) {
+                Ok(Some(scrubbed)) => rrweb = scrubbed,
+                Ok(None) => {}
+                Err(e) => {
+                    return Err(AppError::Validation(format!(
+                        "invalid replay_recording: {e}"
+                    )));
+                }
+            }
+        }
         let mut event = match sent.event {
             Some(event) => replay_event(&event)?,
             None => Value::Null,
@@ -150,9 +166,10 @@ fn segment_number(value: &Value) -> Option<u16> {
 
 /// A `replay_recording` payload: the segment's number, from its header line,
 /// and its rrweb JSON, the body inflated when it is zlib (Relay: a body
-/// starting with `[` is plain JSON). One that is not a JSON array would break
-/// the player's reading of every other segment.
-fn recording_json(payload: &[u8]) -> AppResult<(u16, Vec<u8>)> {
+/// starting with `[` is plain JSON). With `validate`, one that is not a JSON
+/// array, which would break the player's reading of every other segment,
+/// is an error.
+fn recording_json(payload: &[u8], validate: bool) -> AppResult<(u16, Vec<u8>)> {
     let invalid = |what: &str| AppError::Validation(format!("invalid replay_recording: {what}"));
     let newline = payload
         .iter()
@@ -178,7 +195,9 @@ fn recording_json(payload: &[u8]) -> AppResult<(u16, Vec<u8>)> {
     if json.len() as u64 > MAX_UNCOMPRESSED {
         return Err(invalid("too large"));
     }
-    serde_json::from_slice::<Vec<IgnoredAny>>(&json).map_err(|e| invalid(&e.to_string()))?;
+    if validate {
+        serde_json::from_slice::<Vec<IgnoredAny>>(&json).map_err(|e| invalid(&e.to_string()))?;
+    }
     Ok((number, json))
 }
 
