@@ -31,6 +31,7 @@ Rustrak forwards before its own quota, [event limits](/usage/projects#event-limi
 Errors, messages, transactions, logs, replays and the rest of what comes through `/envelope/` and `/store/` are forwarded. Not forwarded:
 
 - Minidumps, Unreal crash reports and security reports (CSP), which use their own endpoints.
+- [OpenTelemetry traces](/usage/performance#opentelemetry). An exporter can send to Sentry as well by itself.
 - Requests Rustrak refuses before reading the body: a wrong key, an unsupported encoding, a body over the size limit, or a server shedding load.
 
 ## When Sentry is slow or down

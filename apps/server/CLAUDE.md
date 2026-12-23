@@ -27,6 +27,12 @@ fallback (`calculate_grouping_key_v3` and `_v2`, `grouping_v1.rs`) so existing
 issues claim their next event. So does one to the frames they are built from:
 `rewrite_frames` returns the fields it now resolves differently.
 
+**OpenTelemetry traces** (`ingest/otlp.rs`) are rewritten into an envelope of
+v2 spans and take the same path. An OTLP span names its parent but not its
+segment, which every read finds a transaction's spans by, so
+`digest/processors/segment.rs` works it out as spans are stored. What it keeps
+true: a stored span whose stored parent has a segment has it too.
+
 ## Four ways to authenticate
 
 | Method | Who | How |

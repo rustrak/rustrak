@@ -207,6 +207,9 @@ impl SpanV2Processor {
             });
         }
 
+        // Before a project with agents off loses its AI spans, so that what ran
+        // under one is still linked through it.
+        let links = super::segment::link(&mut rows);
         let rows = encode_span_rows(&ctx.pool, ctx.project_id, ctx.keep_ai_spans, rows).await?;
         let encoder = match roots.is_empty() {
             true => None,
@@ -258,6 +261,8 @@ impl SpanV2Processor {
         for vitals in &vitals {
             vitals.insert(&mut tx, ctx.project_id).await?;
         }
+        // Last: on PostgreSQL it holds a lock until the commit.
+        links.store(&mut tx, ctx.project_id).await?;
         tx.commit().await?;
         Ok(())
     }

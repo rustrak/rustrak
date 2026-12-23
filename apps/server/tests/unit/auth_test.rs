@@ -113,15 +113,13 @@ fn test_parse_sentry_auth_header_value_with_equals() {
     assert_eq!(result.get("sentry_key"), Some(&"abc=def".to_string()));
 }
 
+/// As Relay reads it (`get_auth_header`, relay-server's `request_meta.rs`).
 #[test]
-fn test_parse_sentry_auth_header_case_sensitive_prefix() {
-    // "sentry " (lowercase) should not match
-    let result = parse_sentry_auth_header("sentry sentry_key=abc");
-    assert!(result.is_empty());
-
-    // "SENTRY " (uppercase) should not match
-    let result = parse_sentry_auth_header("SENTRY sentry_key=abc");
-    assert!(result.is_empty());
+fn test_parse_sentry_auth_header_scheme_has_no_case() {
+    for scheme in ["Sentry", "sentry", "SENTRY"] {
+        let result = parse_sentry_auth_header(&format!("{scheme} sentry_key=abc"));
+        assert_eq!(result.get("sentry_key"), Some(&"abc".to_string()));
+    }
 }
 
 #[test]
