@@ -106,16 +106,34 @@ fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
     Ok(parts)
 }
 
+/// A minidump that cannot be read, and whether its parts read before that
+/// were scrubbed: what was scrubbed stays, as Relay keeps it.
+#[derive(Debug)]
+pub(super) struct Halted {
+    pub changed: bool,
+}
+
 /// Scrubs `data`, the minidump `file` (the path of the file itself),
-/// part by part. Says whether anything changed; an error when it cannot be
-/// read, which may leave it half scrubbed.
+/// part by part. Says whether anything changed.
 pub(super) fn scrub(
     apps: &[Application],
     compiled: &Compiled,
     file: &Path,
     data: &mut [u8],
-) -> Result<bool, Unreadable> {
+) -> Result<bool, Halted> {
     let mut changed = false;
+    scrub_parts(apps, compiled, file, data, &mut changed)
+        .map_err(|Unreadable| Halted { changed })?;
+    Ok(changed)
+}
+
+fn scrub_parts(
+    apps: &[Application],
+    compiled: &Compiled,
+    file: &Path,
+    data: &mut [u8],
+    changed: &mut bool,
+) -> Result<(), Unreadable> {
     for part in parts(data)? {
         let (key, types, pii, range, encodings) = match part {
             Part::Stack(r) => (
@@ -138,7 +156,7 @@ pub(super) fn scrub(
         };
         let path = Path::new(Some(file), Some(key), None, types);
         let bytes = data.get_mut(range).ok_or(Unreadable)?;
-        changed |= match (key, encodings) {
+        *changed |= match (key, encodings) {
             ("code_file", _) => {
                 // Relay reads it as UTF-16 and gives up on what is not.
                 let units: Vec<u16> = bytes
@@ -159,5 +177,5 @@ pub(super) fn scrub(
             _ => binary::scrub(apps, compiled, &path, pii, bytes, encodings),
         };
     }
-    Ok(changed)
+    Ok(())
 }

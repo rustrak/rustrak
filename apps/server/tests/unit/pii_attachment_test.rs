@@ -285,3 +285,38 @@ fn a_view_hierarchy_that_is_not_json_is_kept() {
     assert_eq!(out, data);
     assert!(!changed);
 }
+
+#[test]
+fn a_rule_that_takes_the_file_writes_it_once() {
+    // A match for every line: rewriting the whole file for each would
+    // never end.
+    let data = b"password\n".repeat(1_000_000);
+    let out = scrubbed("$attachments.'foo.txt'", "@password", &data);
+    assert_eq!(out, vec![b'*'; data.len()]);
+}
+
+#[test]
+fn many_matches_in_utf_16_text_are_found_in_one_pass() {
+    let data = utf16(&"ip 1.2.3.4 ".repeat(100_000));
+    let out = scrubbed("$attachments.'foo.txt'", "@ip:mask", &data);
+    assert_eq!(out, utf16(&"ip ******* ".repeat(100_000)));
+}
+
+#[test]
+fn which_attachments_a_rule_can_reach() {
+    let fields =
+        Scrubber::new(&settings(json!({ "applications": { "$string": ["@ip"] } }))).unwrap();
+    assert!(!fields.scrubs_attachment(None));
+    assert!(!fields.scrubs_attachment(Some("event.attachment")));
+    assert!(fields.scrubs_attachment(Some("event.minidump")));
+    assert!(fields.scrubs_attachment(Some("event.view_hierarchy")));
+
+    let file = Scrubber::new(&settings(
+        json!({ "applications": { "$attachments.'a.txt'": ["@ip"] } }),
+    ))
+    .unwrap();
+    assert!(file.scrubs_attachment(None));
+
+    let defaults = Scrubber::new(&DataScrubbing::default()).unwrap();
+    assert!(!defaults.scrubs_attachment(Some("event.minidump")));
+}

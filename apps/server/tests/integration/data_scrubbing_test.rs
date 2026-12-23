@@ -644,10 +644,12 @@ async fn the_defaults_store_attachments_as_sent() {
     let app = crate::common::app(&db.pool).await;
 
     send_with_attachments(&app, &project, b"password=hunter2 127.0.0.1").await;
-    let stored = stored_attachments(&db, &project).await;
-    assert!(
-        stored
-            .iter()
-            .all(|(_, data)| data == b"password=hunter2 127.0.0.1")
+    let sent = b"password=hunter2 127.0.0.1".to_vec();
+    assert_eq!(
+        stored_attachments(&db, &project).await,
+        vec![
+            ("notes.txt".to_string(), sent.clone()),
+            ("other.txt".to_string(), sent),
+        ]
     );
 }

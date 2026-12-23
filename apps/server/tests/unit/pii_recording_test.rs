@@ -217,6 +217,8 @@ fn an_event_without_a_type_is_not_a_recording() {
         assert!(scrubber.recording(bad.as_bytes()).is_err(), "{bad}");
     }
     assert!(scrubber.recording(b"{}").is_err());
+    // Valid events, then more: not one JSON array.
+    assert!(scrubber.recording(br#"[{"type":4}] [{"type":4}]"#).is_err());
 }
 
 #[test]
@@ -234,4 +236,18 @@ fn the_plain_words_are_left_alone() {
         json!({ "a": "true", "b": "undefined", "c": "" })
     )]);
     assert_eq!(recording(&settings, &rrweb), None);
+}
+
+#[test]
+fn only_the_scrubbed_event_is_written_again() {
+    let scrubber = Scrubber::new(&defaults()).unwrap();
+    let event = serde_json::to_string(&span("card=4111 1111 1111 1111", json!({}))).unwrap();
+    let rrweb = format!("[ {{\"type\":4,  \"data\":{{}}}} ,\n {event} ,{{\"type\":3}}\n]");
+    let out = String::from_utf8(scrubber.recording(rrweb.as_bytes()).unwrap().unwrap()).unwrap();
+    assert!(
+        out.starts_with("[ {\"type\":4,  \"data\":{}} ,\n {"),
+        "{out}"
+    );
+    assert!(out.ends_with("} ,{\"type\":3}\n]"), "{out}");
+    assert!(out.contains("[Filtered]"), "{out}");
 }

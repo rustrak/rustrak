@@ -342,35 +342,30 @@ impl Scrubber {
     /// mask. `None` when nothing changed; an error when it is not a
     /// recording: an event that is not an object with a `type`.
     pub fn recording(&self, rrweb: &[u8]) -> Result<Option<Vec<u8>>, String> {
-        #[derive(serde::Deserialize)]
-        struct Kind {
-            r#type: u8,
-        }
-        let events: Vec<&serde_json::value::RawValue> =
-            serde_json::from_slice(rrweb).map_err(|e| e.to_string())?;
-        let mut scrubbed = vec![None; events.len()];
-        for (event, out) in events.iter().zip(&mut scrubbed) {
-            let kind: Kind = serde_json::from_str(event.get()).map_err(|e| e.to_string())?;
-            if kind.r#type != 5 {
-                continue;
-            }
-            let mut json: Value = serde_json::from_str(event.get()).map_err(|e| e.to_string())?;
-            if walk::strings(&self.apps, &mut json, None, &recorded_pii) {
-                *out = Some(json.to_string());
-            }
-        }
-        if scrubbed.iter().all(Option::is_none) {
+        let text = std::str::from_utf8(rrweb).map_err(|e| e.to_string())?;
+        let mut de = serde_json::Deserializer::from_str(text);
+        // One event at a time, keeping only the ones that changed: where
+        // they are in `text`, and their new text.
+        let changed = serde::Deserializer::deserialize_seq(
+            &mut de,
+            Events {
+                apps: &self.apps,
+                start: text.as_ptr() as usize,
+            },
+        )
+        .and_then(|changed| de.end().map(|()| changed))
+        .map_err(|e| e.to_string())?;
+        if changed.is_empty() {
             return Ok(None);
         }
         let mut out = Vec::with_capacity(rrweb.len());
-        out.push(b'[');
-        for (i, (event, scrubbed)) in events.iter().zip(&scrubbed).enumerate() {
-            if i > 0 {
-                out.push(b',');
-            }
-            out.extend_from_slice(scrubbed.as_deref().unwrap_or(event.get()).as_bytes());
+        let mut at = 0;
+        for (range, event) in changed {
+            out.extend_from_slice(&rrweb[at..range.start]);
+            out.extend_from_slice(event.as_bytes());
+            at = range.end;
         }
-        out.push(b']');
+        out.extend_from_slice(&rrweb[at..]);
         Ok(Some(out))
     }
 
@@ -407,17 +402,23 @@ impl Scrubber {
                 let dump = selector::Path::new(Some(&root), Some(filename), None, Types::MINIDUMP);
                 // One that cannot be read is scrubbed as any other file.
                 minidump::scrub(apps, compiled, &dump, data)
-                    .unwrap_or_else(|minidump::Unreadable| self.file(filename, data))
+                    .unwrap_or_else(|halted| self.file(filename, data) | halted.changed)
             }
             _ if self.names_a_file => self.file(filename, data),
             _ => false,
         }
     }
 
-    /// Whether any rule can change an attachment: Advanced Data Scrubbing
-    /// has some.
-    pub fn scrubs_attachments(&self) -> bool {
+    /// Whether any rule can change an attachment of `attachment_type`:
+    /// Advanced Data Scrubbing has some, and a plain file is only read once
+    /// a rule names one.
+    pub fn scrubs_attachment(&self, attachment_type: Option<&str>) -> bool {
         self.custom > 0
+            && (self.names_a_file
+                || matches!(
+                    attachment_type,
+                    Some("event.minidump" | "event.view_hierarchy")
+                ))
     }
 
     /// Scrubs `data`, the attachment `filename`, as bytes.
@@ -446,6 +447,43 @@ impl Scrubber {
             changed |= walk::item(&self.apps, item, shape).is_some();
         }
         changed
+    }
+}
+
+/// Reads a recording's events, scrubbing the SDK's own (`type` 5).
+struct Events<'a> {
+    apps: &'a [Application],
+    /// Where the recording's text starts in memory.
+    start: usize,
+}
+
+impl<'de> serde::de::Visitor<'de> for Events<'_> {
+    type Value = Vec<(std::ops::Range<usize>, String)>;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("a list of rrweb events")
+    }
+
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        #[derive(serde::Deserialize)]
+        struct Kind {
+            r#type: u8,
+        }
+        use serde::de::Error;
+        let mut changed = Vec::new();
+        while let Some(event) = seq.next_element::<&'de serde_json::value::RawValue>()? {
+            let raw = event.get();
+            let kind: Kind = serde_json::from_str(raw).map_err(A::Error::custom)?;
+            if kind.r#type != 5 {
+                continue;
+            }
+            let mut json: Value = serde_json::from_str(raw).map_err(A::Error::custom)?;
+            if walk::strings(self.apps, &mut json, None, &recorded_pii) {
+                let at = raw.as_ptr() as usize - self.start;
+                changed.push((at..at + raw.len(), json.to_string()));
+            }
+        }
+        Ok(changed)
     }
 }
 

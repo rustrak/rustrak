@@ -18,6 +18,11 @@ const DEBUG_FILE: &[u8] = b"C:\\Users\\alice\\app.pdb\0";
 /// A minidump with a thread and its stack, more memory, a module and the
 /// Linux environment.
 fn minidump() -> Vec<u8> {
+    minidump_with(DEBUG_FILE)
+}
+
+/// [`minidump`], its module's debug file `debug_file`.
+fn minidump_with(debug_file: &[u8]) -> Vec<u8> {
     let endian = Endian::Little;
     let context = x86_context(endian, 0xabcd1234, 0x1010);
     let stack = Memory::with_section(Section::with_endian(endian).append_bytes(STACK), 0x1000);
@@ -31,7 +36,7 @@ fn minidump() -> Vec<u8> {
         .D16(0xbeef)
         .append_bytes(b"\x01\x02\x03\x04\x05\x06\x07\x08")
         .D32(1)
-        .append_bytes(DEBUG_FILE);
+        .append_bytes(debug_file);
     let module = Module::new(endian, 0x4000, 0x1000, &name, 0, 0, None).cv_record(&cv_record);
     SynthMinidump::with_endian(endian)
         .add_thread(thread)
@@ -139,4 +144,17 @@ fn it_is_scrubbed_with_no_rule_naming_a_file() {
     // Unlike a plain attachment, which Relay reads only once one does.
     let out = scrubbed("$heap_memory", "@ip:mask");
     assert!(!has(&out, HEAP));
+}
+
+#[test]
+fn what_was_scrubbed_before_a_part_failed_is_kept() {
+    // The debug file is not UTF-8: it fails once the memory is scrubbed.
+    let settings = DataScrubbing {
+        pii_config: Some(json!({ "applications": { "$heap_memory": ["@ip:mask"] } }).to_string()),
+        ..DataScrubbing::default()
+    };
+    let scrubber = Scrubber::new(&settings).unwrap();
+    let mut data = minidump_with(b"C:\\app\xff.pdb\0");
+    assert!(scrubber.attachment("crash.dmp", Some("event.minidump"), &mut data));
+    assert!(has(&data, b"heap ********* heap"));
 }

@@ -119,15 +119,17 @@ fn utf8(data: &mut [u8], regex: &BytesRegex, pattern: &Pattern, rule: &Rule) -> 
         {
             continue;
         }
+        if matches!(pattern.replace, Replace::Value) {
+            // The whole file is taken: once is enough.
+            found.clear();
+            found.push(0..data.len());
+            break;
+        }
         for (index, group) in captures.iter().enumerate() {
             let Some(group) = group.filter(|g| !g.is_empty()) else {
                 continue;
             };
             match &pattern.replace {
-                Replace::Value => {
-                    found.push(0..data.len());
-                    break;
-                }
                 Replace::Group(g) if *g == index => found.push(group.range()),
                 Replace::Groups(groups) if groups.contains(&index) => found.push(group.range()),
                 _ => {}
@@ -189,9 +191,10 @@ impl Utf16Text {
     fn encoded(&self, range: Range<usize>) -> Range<usize> {
         let at = |decoded: usize| {
             self.offsets
-                .iter()
-                .find(|(d, _)| *d == decoded)
-                .map_or(self.offsets.last().map_or(0, |o| o.1), |o| o.1)
+                .binary_search_by_key(&decoded, |o| o.0)
+                .map_or(self.offsets.last().map_or(0, |o| o.1), |i| {
+                    self.offsets[i].1
+                })
         };
         at(range.start)..at(range.end)
     }

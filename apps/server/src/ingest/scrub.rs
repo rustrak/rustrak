@@ -77,7 +77,12 @@ impl Scrub {
     /// `attachment` scrubbed, as Relay scrubs one with Advanced Data
     /// Scrubbing rules (see [`Scrubber::attachment`]).
     pub fn attachment(&self, mut attachment: Attachment) -> Attachment {
-        let Some(scrubber) = self.scrubber.as_deref().filter(|s| s.scrubs_attachments()) else {
+        let kind = attachment.attachment_type.as_deref();
+        let Some(scrubber) = self
+            .scrubber
+            .as_deref()
+            .filter(|s| s.scrubs_attachment(kind))
+        else {
             return attachment;
         };
         let mut data = attachment.payload.to_vec();
