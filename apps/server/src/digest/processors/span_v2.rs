@@ -27,8 +27,6 @@ impl SpanV2Processor {
         let mut rows = Vec::with_capacity(entries.len());
         let mut roots = Vec::new();
         let mut vitals = Vec::new();
-        // An OpenTelemetry span: its segment is not on the wire.
-        let mut unlinked = false;
         for entry in entries {
             // Mirrors the legacy SpanProcessor's validation (Relay's
             // DiscardReason::InvalidSpan/Timestamp) — skip only this entry,
@@ -77,7 +75,6 @@ impl SpanV2Processor {
             // columns agree with the stored `data` bag.
             // Each cut to its VARCHAR column, which Postgres enforces.
             let segment_id = clamp_opt(entry.segment_id(&flat), 32);
-            unlinked |= !entry.attributes.contains_key("sentry.segment.id");
             let exclusive_time_ms = SpanV2Entry::exclusive_time_ms(&flat);
             let platform = clamp_opt(SpanV2Entry::platform(&flat), 64);
             let release = clamp_opt(SpanV2Entry::release(&flat), 200);
@@ -210,7 +207,9 @@ impl SpanV2Processor {
             });
         }
 
-        let links = unlinked.then(|| super::segment::link(&mut rows));
+        // Before a project with agents off loses its AI spans, so that what ran
+        // under one is still linked through it.
+        let links = super::segment::link(&mut rows);
         let rows = encode_span_rows(&ctx.pool, ctx.project_id, ctx.keep_ai_spans, rows).await?;
         let encoder = match roots.is_empty() {
             true => None,
@@ -263,9 +262,7 @@ impl SpanV2Processor {
             vitals.insert(&mut tx, ctx.project_id).await?;
         }
         // Last: on PostgreSQL it holds a lock until the commit.
-        if let Some(links) = links {
-            links.store(&mut tx, ctx.project_id).await?;
-        }
+        links.store(&mut tx, ctx.project_id).await?;
         tx.commit().await?;
         Ok(())
     }

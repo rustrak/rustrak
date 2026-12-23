@@ -2,10 +2,11 @@
 //! does (#523). A Sentry SDK writes it on every span (`sentry.segment.id`),
 //! and it is all a read has to find a transaction's spans by.
 //!
-//! What holds after every batch: a stored span whose parent is stored, and
-//! has a segment, has it too. So a batch only looks one step up, for the
-//! parents it came without, and down from what it brought: a root that
-//! arrives last hands its segment to the spans that were waiting for it.
+//! What holds after every batch of v2 spans: a stored span whose parent is
+//! stored, and has a segment, has it too. So a batch only looks one step up,
+//! for the parents it came without, and down from what it brought: a root
+//! that arrives last, a Sentry SDK's as well, hands its segment to the spans
+//! that were waiting for it.
 
 use std::collections::HashMap;
 
@@ -111,13 +112,23 @@ impl Links {
     pub(super) async fn store(self, conn: &mut Conn, project_id: i32) -> AppResult<()> {
         // Two batches of one trace, stored at once, would each miss the
         // other's spans. Held until the commit, so the later one sees them.
+        // A batch with every parent it needs, as a Sentry SDK's is, has
+        // nothing to find in another such batch: those share the lock.
         // SQLite has one writer.
         #[cfg(feature = "postgres")]
-        sqlx::query("SELECT pg_advisory_xact_lock(2, $1)")
-            .bind(project_id)
-            .execute(&mut *conn)
-            .await?;
+        sqlx::query(match self.parents.is_empty() {
+            true => "SELECT pg_advisory_xact_lock_shared(2, $1)",
+            false => "SELECT pg_advisory_xact_lock(2, $1)",
+        })
+        .bind(project_id)
+        .execute(&mut *conn)
+        .await?;
 
+        // This batch's own spans are stored too, so there is nothing to link
+        // in either direction. Usually so where only Sentry SDKs send.
+        if !any_waiting(conn, project_id).await? {
+            return Ok(());
+        }
         let mut linked = self.linked;
         linked.extend(stored_parents(conn, project_id, &self.parents).await?);
         // One generation at a time. Every span is adopted once, since it
@@ -127,6 +138,18 @@ impl Links {
         }
         Ok(())
     }
+}
+
+/// Whether any span of the project waits for a segment.
+async fn any_waiting(conn: &mut Conn, project_id: i32) -> AppResult<bool> {
+    let mut query = QueryBuilder::<Db>::new("SELECT 1 FROM spans ");
+    query.push(WAITING_INDEX);
+    query.push(
+        "WHERE transaction_id IS NULL AND segment_id IS NULL AND segment_id_int IS NULL \
+         AND parent_span_id_int IS NOT NULL AND project_id = ",
+    );
+    query.push_bind(project_id).push(" LIMIT 1");
+    Ok(query.build().fetch_optional(conn).await?.is_some())
 }
 
 /// Those of `parents` that are stored and have a segment.

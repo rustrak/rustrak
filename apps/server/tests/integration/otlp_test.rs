@@ -151,6 +151,16 @@ impl<'a> Project<'a> {
         test::read_body_json(response).await
     }
 
+    async fn disable(&self, product: &str) {
+        let app = crate::common::app(self.pool).await;
+        let request = test::TestRequest::patch()
+            .uri(&format!("/api/projects/{}", self.id))
+            .insert_header(crate::common::bearer(&self.token))
+            .set_json(json!({ "disabled_products": [product] }))
+            .to_request();
+        assert_eq!(test::call_service(&app, request).await.status(), 200);
+    }
+
     /// Every transaction, by name, with its waterfall's span ids in order.
     async fn waterfalls(&self) -> Vec<(String, Vec<String>)> {
         let mut found = Vec::new();
@@ -299,6 +309,93 @@ async fn a_trace_is_whole_in_any_order_its_requests_arrive() {
     }
 }
 
+/// `span` with its segment on it, as a Sentry SDK sends one.
+fn in_segment(segment: u8, span: Span) -> Span {
+    Span {
+        attributes: vec![text("sentry.segment.id", &hex(segment))],
+        ..span
+    }
+}
+
+/// An OpenTelemetry span under one that names its segment, in either order.
+#[actix_web::test]
+async fn a_child_is_linked_to_a_parent_that_names_its_segment() {
+    let db = TestDb::new().await;
+    let parents = || {
+        vec![
+            in_segment(1, span(1, 0, "root")),
+            in_segment(1, span(2, 1, "parent")),
+        ]
+    };
+    let children = || vec![span(4, 3, "grandchild"), span(3, 2, "child")];
+    for (at, requests) in [[parents(), children()], [children(), parents()]]
+        .into_iter()
+        .enumerate()
+    {
+        let project = Project::new(&db.pool, &format!("Named {at}")).await;
+        for spans in requests {
+            project.send(spans).await;
+        }
+        assert_eq!(
+            project.waterfalls().await,
+            [("root".to_string(), vec![hex(2), hex(3), hex(4)])],
+            "{at}"
+        );
+    }
+}
+
+/// A `sentry.segment.id` that is no string names no segment.
+#[actix_web::test]
+async fn a_mistyped_segment_is_found_from_the_parent() {
+    let db = TestDb::new().await;
+    let project = Project::new(&db.pool, "Mistyped").await;
+    let mistyped = |span: Span| Span {
+        attributes: vec![attribute("sentry.segment.id", Any::IntValue(1))],
+        ..span
+    };
+    project
+        .send(vec![
+            mistyped(span(1, 0, "root")),
+            mistyped(span(2, 1, "child")),
+        ])
+        .await;
+    assert_eq!(
+        project.waterfalls().await,
+        [("root".to_string(), vec![hex(2)])]
+    );
+}
+
+/// With agents off an AI span is not stored. What ran under it still is, and
+/// stays in the transaction when it comes with the AI span or before it, as
+/// an exporter sends it.
+#[actix_web::test]
+async fn a_child_of_a_dropped_ai_span_stays_in_its_transaction() {
+    let db = TestDb::new().await;
+    let ai = || Span {
+        attributes: vec![text("gen_ai.operation.name", "chat")],
+        ..span(2, 1, "chat")
+    };
+    let (root, child) = (|| span(1, 0, "root"), || span(3, 2, "child"));
+    for (at, requests) in [
+        vec![vec![child(), ai(), root()]],
+        vec![vec![child()], vec![ai(), root()]],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let project = Project::new(&db.pool, &format!("No agents {at}")).await;
+        project.disable("agents").await;
+        for spans in requests {
+            project.send(spans).await;
+        }
+        assert_eq!(
+            project.waterfalls().await,
+            [("root".to_string(), vec![hex(3)])],
+            "{at}"
+        );
+    }
+}
+
 /// Requests of one trace stored at the same moment: neither sees the other's
 /// spans until it commits.
 #[actix_web::test]
@@ -310,8 +407,13 @@ async fn a_trace_is_whole_when_its_requests_arrive_together() {
         ..span
     };
     for trace in 1..=30 {
+        // Every other root names its segment itself, as a Sentry SDK's does.
+        let root = match trace % 2 {
+            0 => span(1, 0, "root"),
+            _ => in_segment(1, span(1, 0, "root")),
+        };
         let requests = [
-            vec![of_trace(trace, span(1, 0, "root"))],
+            vec![of_trace(trace, root)],
             vec![of_trace(trace, span(2, 1, "child"))],
             vec![of_trace(trace, span(3, 2, "grandchild"))],
             vec![of_trace(trace, span(4, 3, "last"))],
@@ -486,6 +588,12 @@ async fn an_export_that_expands_too_far_is_refused() {
     resource.attributes.push(text("big", &"x".repeat(500_000)));
     let answer = project.post(PROTOBUF, repeated.encode_to_vec()).await;
     assert_eq!(answer.status, 413);
+    // Also when each span has a small value of its own in place of it.
+    for span in &mut repeated.resource_spans[0].scope_spans[0].spans {
+        span.attributes.push(text("resource.big", ""));
+    }
+    let answer = project.post(PROTOBUF, repeated.encode_to_vec()).await;
+    assert_eq!(answer.status, 413);
 }
 
 /// The header as the OpenTelemetry docs and exporters write it.
@@ -503,13 +611,7 @@ async fn the_auth_scheme_is_read_in_any_case() {
 async fn a_project_with_performance_off_stores_nothing() {
     let db = TestDb::new().await;
     let project = Project::new(&db.pool, "Off").await;
-    let app = crate::common::app(&db.pool).await;
-    let request = test::TestRequest::patch()
-        .uri(&format!("/api/projects/{}", project.id))
-        .insert_header(crate::common::bearer(&project.token))
-        .set_json(json!({ "disabled_products": ["performance"] }))
-        .to_request();
-    assert_eq!(test::call_service(&app, request).await.status(), 200);
+    project.disable("performance").await;
     project.send(vec![span(1, 0, "root")]).await;
     let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spans")
         .fetch_one(&db.pool)

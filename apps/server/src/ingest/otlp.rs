@@ -33,8 +33,8 @@ pub const MAX_BODY_SIZE: usize = 12 * 1024 * 1024;
 /// Collector's default batch, 8,192 spans, fits with 29 attributes on each.
 const MAX_MESSAGES: usize = 250_000;
 
-/// The most bytes of spans one request becomes: every span repeats the
-/// attributes of its resource and its scope.
+/// The most bytes of spans one request becomes, and of shared attributes
+/// copied on the way: every span repeats those of its resource and its scope.
 const MAX_EXPANDED_SIZE: usize = 32 * 1024 * 1024;
 
 /// The size at which a container is closed and another begun, with room for
@@ -124,11 +124,28 @@ fn rpc_code(status: StatusCode) -> i32 {
 pub fn envelope(body: &[u8], format: Format) -> AppResult<Bytes> {
     let traces = decode(body, format)?;
     let mut envelope = Containers::new();
+    // Counted apart from the envelope, which a span's own attributes can keep
+    // small by replacing large shared ones.
+    let mut copied = 0;
     for resource_spans in &traces.resource_spans {
-        let resource = resource_spans.resource.as_ref();
+        let resource = resource_attributes(resource_spans.resource.as_ref());
         for scope_spans in &resource_spans.scope_spans {
-            let shared = shared_attributes(resource, scope_spans.scope.as_ref());
-            for span in &scope_spans.spans {
+            let mut spans = scope_spans
+                .spans
+                .iter()
+                .filter(|span| ids(span).is_some())
+                .peekable();
+            // A scope without spans copies nothing, however many there are.
+            if spans.peek().is_none() {
+                continue;
+            }
+            let shared = shared_attributes(&resource, scope_spans.scope.as_ref());
+            let size = json!(shared).to_string().len();
+            for span in spans {
+                copied += size;
+                if copied > MAX_EXPANDED_SIZE {
+                    return Err(expands_too_far());
+                }
                 if let Some(span) = span_v2(span, &shared) {
                     envelope.push(&span)?;
                 }
@@ -136,6 +153,13 @@ pub fn envelope(body: &[u8], format: Format) -> AppResult<Bytes> {
         }
     }
     Ok(envelope.finish())
+}
+
+fn expands_too_far() -> AppError {
+    AppError::PayloadTooLarge(format!(
+        "OTLP request holds over {} MiB of spans",
+        MAX_EXPANDED_SIZE / 1024 / 1024
+    ))
 }
 
 fn decode(body: &[u8], format: Format) -> AppResult<TracesData> {
@@ -287,25 +311,19 @@ fn string(value: &str) -> Value {
     json!({ "type": "string", "value": value })
 }
 
-/// The attributes every span of a resource and scope has.
-fn shared_attributes(
-    resource: Option<&Resource>,
-    scope: Option<&InstrumentationScope>,
-) -> Map<String, Value> {
-    let mut all = Map::new();
-    let resource = resource.map_or(&[][..], |r| &r.attributes);
-    let scoped = scope.map_or(&[][..], |s| &s.attributes);
-    for (prefix, attributes) in [("resource", resource), ("instrumentation", scoped)] {
-        for kv in attributes {
-            if let Some(value) = any(kv).and_then(attribute) {
-                all.insert(format!("{prefix}.{}", kv.key), value);
-            }
+fn insert_all(into: &mut Map<String, Value>, prefix: &str, attributes: &[KeyValue]) {
+    for kv in attributes {
+        if let Some(value) = any(kv).and_then(attribute) {
+            into.insert(format!("{prefix}.{}", kv.key), value);
         }
     }
-    if let Some(scope) = scope {
-        all.insert("instrumentation.name".into(), string(&scope.name));
-        all.insert("instrumentation.version".into(), string(&scope.version));
-    }
+}
+
+/// The attributes every span of a resource has.
+fn resource_attributes(resource: Option<&Resource>) -> Map<String, Value> {
+    let mut all = Map::new();
+    let resource = resource.map_or(&[][..], |r| &r.attributes);
+    insert_all(&mut all, "resource", resource);
     all.insert("sentry.origin".into(), string("auto.otlp.spans"));
     // The names OpenTelemetry and Sentry have for a platform.
     let platform = text(resource, "telemetry.sdk.language").map(|language| match language {
@@ -330,6 +348,30 @@ fn shared_attributes(
     all
 }
 
+/// The attributes every span of a scope has: its resource's and its own.
+fn shared_attributes(
+    resource: &Map<String, Value>,
+    scope: Option<&InstrumentationScope>,
+) -> Map<String, Value> {
+    let mut all = resource.clone();
+    if let Some(scope) = scope {
+        insert_all(&mut all, "instrumentation", &scope.attributes);
+        all.insert("instrumentation.name".into(), string(&scope.name));
+        all.insert("instrumentation.version".into(), string(&scope.version));
+    }
+    all
+}
+
+/// `bytes` in hex, if they are an id of `len`: all zeros are none.
+fn id(bytes: &[u8], len: usize) -> Option<String> {
+    (bytes.len() == len && bytes.iter().any(|b| *b != 0)).then(|| hex::encode(bytes))
+}
+
+/// The trace and span id of a span that has valid ones.
+fn ids(span: &Span) -> Option<(String, String)> {
+    Some((id(&span.trace_id, 16)?, id(&span.span_id, 8)?))
+}
+
 /// `span` as an entry of a v2 container, or `None` for one that names no
 /// valid trace or id, which nothing could find again.
 ///
@@ -337,11 +379,7 @@ fn shared_attributes(
 /// in another process. The segment of any other span is not on the wire, and
 /// is found from its parents once stored (`digest::processors::segment`).
 fn span_v2(span: &Span, shared: &Map<String, Value>) -> Option<Value> {
-    let id = |bytes: &[u8], len: usize| {
-        (bytes.len() == len && bytes.iter().any(|b| *b != 0)).then(|| hex::encode(bytes))
-    };
-    let trace_id = id(&span.trace_id, 16)?;
-    let span_id = id(&span.span_id, 8)?;
+    let (trace_id, span_id) = ids(span)?;
     let parent_span_id = id(&span.parent_span_id, 8);
 
     let mut attributes = shared.clone();
@@ -432,10 +470,7 @@ impl Containers {
             .map_err(|e| AppError::Internal(format!("OTLP span not written: {e}")))?;
         self.count += 1;
         if self.envelope.len() + self.items.len() > MAX_EXPANDED_SIZE {
-            return Err(AppError::PayloadTooLarge(format!(
-                "OTLP request holds over {} MiB of spans",
-                MAX_EXPANDED_SIZE / 1024 / 1024
-            )));
+            return Err(expands_too_far());
         }
         if self.count == MAX_CONTAINER_ITEMS || self.items.len() > CONTAINER_SIZE {
             self.close();
@@ -598,7 +633,7 @@ mod tests {
             ],
             ..Default::default()
         };
-        let shared = shared_attributes(Some(&resource), None);
+        let shared = shared_attributes(&resource_attributes(Some(&resource)), None);
         assert_eq!(shared["sentry.environment"]["value"], "staging");
         assert_eq!(shared["sentry.release"]["value"], "2.0");
         let span = Span {
@@ -608,6 +643,31 @@ mod tests {
         let v2 = span_v2(&span, &shared).unwrap();
         assert_eq!(v2["attributes"]["sentry.environment"]["value"], "mine");
         assert_eq!(v2["attributes"]["sentry.release"]["value"], "2.0");
+    }
+
+    /// 100,000 scopes of a 1 MB resource: a copy for each would be 100 GB.
+    #[test]
+    fn a_scope_without_valid_spans_copies_nothing() {
+        use opentelemetry_proto::tonic::trace::v1::{ResourceSpans, ScopeSpans};
+        let empty = ScopeSpans::default();
+        let invalid = ScopeSpans {
+            spans: vec![Span::default()],
+            ..Default::default()
+        };
+        let traces = TracesData {
+            resource_spans: vec![ResourceSpans {
+                resource: Some(Resource {
+                    attributes: vec![pair("big", Any::StringValue("x".repeat(1_000_000)))],
+                    ..Default::default()
+                }),
+                scope_spans: [vec![empty; 50_000], vec![invalid; 50_000]].concat(),
+                ..Default::default()
+            }],
+        };
+        let start = std::time::Instant::now();
+        let envelope = envelope(&traces.encode_to_vec(), Format::Protobuf).unwrap();
+        assert_eq!(&envelope[..], b"{}\n");
+        assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
     }
 
     #[test]
