@@ -113,9 +113,11 @@ function cut(text: string, meta: MetaNode | undefined): Chunk[] {
   const chunks: Chunk[] = [];
   let pos = 0;
   for (const [rule, kind, start = 0, end = 0] of remarks) {
-    // A range that no longer fits (an SDK's, on the text it sent) or that
-    // overlaps one before it is left out; the rest still count.
+    // A range that no longer fits (an SDK's, on the text it sent), that
+    // overlaps one before it or that cuts a character in two is left out;
+    // the rest still count.
     if (start < pos || end > bytes.length || end < start) continue;
+    if (inside(bytes, start) || inside(bytes, end)) continue;
     if (start > pos) chunks.push({ text: decode(pos, start) });
     chunks.push({ text: decode(start, end), remark: { rule, kind } });
     pos = end;
@@ -146,4 +148,9 @@ export function remarkOf(remark: { rule: string; kind: string }) {
     method: METHODS[remark.kind] ?? 'annotated',
     source: remark.rule.startsWith('organization:') ? 'instance' : 'project',
   } as const;
+}
+
+/** Whether byte `at` falls inside a UTF-8 character rather than at its start. */
+function inside(bytes: Uint8Array, at: number) {
+  return at < bytes.length && (bytes[at] & 0xc0) === 0x80;
 }

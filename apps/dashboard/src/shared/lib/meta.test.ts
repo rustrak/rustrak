@@ -161,6 +161,18 @@ describe('chunksOf with ranges that do not fit', () => {
     ]);
   });
 
+  it('skips a range that cuts a character in two', () => {
+    const meta = {
+      rem: [
+        ['sdk', 's', 0, 1],
+        ['@password:filter', 's', 0, 2],
+      ] as never,
+    };
+    expect(chunksOf('é', meta)).toEqual([
+      { text: 'é', remark: { rule: '@password:filter', kind: 's' } },
+    ]);
+  });
+
   it('leaves the text as it is when cleaning its pieces would garble it', () => {
     // A mask inside a color code: cleaned piece by piece, `**m` would show.
     const text = '\u001b[**mhello\u001b[0m';
