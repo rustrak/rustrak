@@ -78,10 +78,12 @@ impl Scrub {
     /// Scrubbing rules (see [`Scrubber::attachment`]).
     pub fn attachment(&self, mut attachment: Attachment) -> Attachment {
         let kind = attachment.attachment_type.as_deref();
+        // One too large to be kept is dropped later on, unread.
+        let fits = attachment.payload.len() <= super::MAX_ATTACHMENT_SIZE;
         let Some(scrubber) = self
             .scrubber
             .as_deref()
-            .filter(|s| s.scrubs_attachment(kind))
+            .filter(|s| fits && s.scrubs_attachment(kind))
         else {
             return attachment;
         };

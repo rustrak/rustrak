@@ -36,6 +36,18 @@ enum Part {
 #[derive(Debug)]
 pub(super) struct Unreadable;
 
+impl Part {
+    fn range(&self) -> &Range<usize> {
+        match self {
+            Part::Stack(r)
+            | Part::Heap(r)
+            | Part::Linux(r)
+            | Part::CodeFile(r)
+            | Part::DebugFile(r) => r,
+        }
+    }
+}
+
 impl<E: std::error::Error> From<E> for Unreadable {
     fn from(_: E) -> Self {
         Unreadable
@@ -134,7 +146,14 @@ fn scrub_parts(
     data: &mut [u8],
     changed: &mut bool,
 ) -> Result<(), Unreadable> {
-    for part in parts(data)? {
+    let parts = parts(data)?;
+    // Parts read the same bytes again only when they overlap, which no
+    // minidump needs: each would be scanned as many times as it is named.
+    let named: usize = parts.iter().map(|part| part.range().len()).sum();
+    if named > data.len() {
+        return Err(Unreadable);
+    }
+    for part in parts {
         let (key, types, pii, range, encodings) = match part {
             Part::Stack(r) => (
                 "stack_memory",

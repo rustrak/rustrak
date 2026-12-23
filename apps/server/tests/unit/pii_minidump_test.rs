@@ -158,3 +158,33 @@ fn what_was_scrubbed_before_a_part_failed_is_kept() {
     assert!(scrubber.attachment("crash.dmp", Some("event.minidump"), &mut data));
     assert!(has(&data, b"heap ********* heap"));
 }
+
+/// `data` with its memory list replaced by `count` entries, all the same
+/// `size` bytes from the file's second.
+fn overlapping(mut data: Vec<u8>, count: u32, size: u32) -> Vec<u8> {
+    let u32_at = |data: &[u8], at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+    let streams = u32_at(&data, 8) as usize;
+    let directory = u32_at(&data, 12) as usize;
+    let entry = (0..streams)
+        .map(|i| directory + i * 12)
+        .find(|&at| u32_at(&data, at) == 5) // MemoryListStream
+        .expect("a memory list");
+    let list = data.len() as u32;
+    data.extend(count.to_le_bytes());
+    for _ in 0..count {
+        data.extend(0x9000u64.to_le_bytes());
+        data.extend(size.to_le_bytes());
+        data.extend(1u32.to_le_bytes());
+    }
+    data[entry + 4..entry + 8].copy_from_slice(&(4 + count * 16).to_le_bytes());
+    data[entry + 8..entry + 12].copy_from_slice(&list.to_le_bytes());
+    data
+}
+
+#[test]
+fn memory_read_many_times_over_is_scrubbed_once_as_bytes() {
+    // Each entry would have the same megabyte read again.
+    let data = overlapping(minidump(), 200_000, 1024 * 1024);
+    let out = scrubbed_bytes(data, "$binary", "@ip:mask");
+    assert!(has(&out, b"heap ********* heap"));
+}

@@ -320,3 +320,26 @@ fn which_attachments_a_rule_can_reach() {
     let defaults = Scrubber::new(&DataScrubbing::default()).unwrap();
     assert!(!defaults.scrubs_attachment(Some("event.minidump")));
 }
+
+#[test]
+fn an_attachment_too_large_to_be_kept_is_not_read() {
+    use rustrak::ingest::{MAX_ATTACHMENT_SIZE, envelope::Attachment, scrub::Scrub};
+    let scrub = Scrub::new(&settings(
+        json!({ "applications": { "$attachments.'big.txt'": ["@ip:mask"] } }),
+    ));
+    let attachment = |size: usize| {
+        let mut data = b"127.0.0.1 ".to_vec();
+        data.resize(size, b' ');
+        Attachment {
+            filename: Some("big.txt".into()),
+            content_type: None,
+            attachment_type: None,
+            payload: data.into(),
+        }
+    };
+    // It is dropped later on: scrubbing it would be wasted.
+    let large = scrub.attachment(attachment(MAX_ATTACHMENT_SIZE + 1));
+    assert!(large.payload.starts_with(b"127.0.0.1 "));
+    let kept = scrub.attachment(attachment(MAX_ATTACHMENT_SIZE));
+    assert!(kept.payload.starts_with(b"********* "));
+}
