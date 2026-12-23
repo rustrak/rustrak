@@ -1,10 +1,19 @@
 import type { EventDetailResponse } from '@rustrak/client';
 import { Button, CopyIcon, SelectedIcon } from '@rustrak/ui';
 import { useFormatter } from 'use-intl';
-import { isNonEmpty, keyValueRows } from '@/features/event/lib/event-payload';
+import {
+  isNonEmpty,
+  keyValueRows,
+  requestScrubbed,
+} from '@/features/event/lib/event-payload';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { stripAnsi } from '@/shared/lib/ansi';
-import { type MetaTree, metaTreeAt, nodeOf } from '@/shared/lib/meta';
+import {
+  type MetaTree,
+  metaTreeAt,
+  nodeOf,
+  scrubbedIn,
+} from '@/shared/lib/meta';
 import { cn } from '@/shared/lib/utils';
 import { annotatedScalar } from '@/shared/ui/components/annotated-scalar';
 import { AnnotatedText } from '@/shared/ui/components/annotated-text';
@@ -194,7 +203,7 @@ function LogEntry({
   meta: MetaTree | undefined;
 }) {
   const t = useTranslations('events');
-  if (!logentry?.message && !logentry?.formatted && !scrubbed(meta)) {
+  if (!logentry?.message && !logentry?.formatted && !scrubbedIn(meta)) {
     return null;
   }
 
@@ -254,7 +263,9 @@ function RequestInfo({
 }) {
   const t = useTranslations('events');
   const meta = metaTreeAt(data._meta, ['request']);
-  if (!request?.method && !request?.url && !scrubbed(meta)) return null;
+  if (!request?.method && !request?.url && !requestScrubbed(meta)) {
+    return null;
+  }
 
   return (
     <Section title={t('details.request')}>
@@ -353,15 +364,5 @@ function ExtraData({
         );
       })}
     </Section>
-  );
-}
-
-/** Whether scrubbing recorded anything for a value in `tree`, at any depth. */
-function scrubbed(tree: MetaTree | undefined): boolean {
-  if (!tree) return false;
-  return Object.entries(tree).some(([key, child]) =>
-    key === ''
-      ? Boolean(nodeOf(tree)?.rem?.length)
-      : scrubbed(metaTreeAt(child, [])),
   );
 }

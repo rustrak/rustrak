@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { META, nodeOf } from '@/shared/lib/meta';
-import { isNonEmpty, keyValueRows, readEventPayload } from './event-payload';
+import {
+  isNonEmpty,
+  keyValueRows,
+  readEventPayload,
+  requestScrubbed,
+} from './event-payload';
 
 describe('isNonEmpty', () => {
   it('is true for a record with keys', () => {
@@ -240,5 +245,30 @@ describe('keyValueRows', () => {
     ]);
     expect(keyValueRows(undefined)).toEqual([]);
     expect(keyValueRows([['only-a-key'], 'junk'])).toEqual([]);
+  });
+});
+
+describe('what an SDK annotated without scrubbing', () => {
+  it('does not keep a null tag or user field it only reported', () => {
+    const err = { '': { err: ['invalid_data'] } };
+    const payload = readEventPayload({
+      tags: { foo: null, env: 'prod' },
+      user: { id: '1', email: null },
+      _meta: { tags: { foo: err }, user: { email: err } },
+    });
+    expect(payload.tags).toEqual({ env: 'prod' });
+    expect(payload.user.map((a) => a.key)).toEqual(['id']);
+  });
+});
+
+describe('requestScrubbed', () => {
+  const removed = { '': { rem: [['r', 'x']] } };
+  it('counts what the Request section shows, not its body', () => {
+    expect(requestScrubbed({ data: removed })).toBe(false);
+    expect(requestScrubbed({ cookies: removed })).toBe(false);
+    expect(requestScrubbed({ url: removed })).toBe(true);
+    expect(requestScrubbed({ env: { REMOTE_ADDR: removed } })).toBe(true);
+    expect(requestScrubbed({ url: { '': { err: ['x'] } } })).toBe(false);
+    expect(requestScrubbed(undefined)).toBe(false);
   });
 });

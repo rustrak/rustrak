@@ -64,6 +64,16 @@ function isRemark(remark: unknown): remark is Remark {
   );
 }
 
+/** Whether scrubbing changed anything in `tree`, at any depth. */
+export function scrubbedIn(tree: MetaTree | undefined): boolean {
+  if (!tree) return false;
+  return Object.entries(tree).some(([key, child]) =>
+    key === ''
+      ? Boolean(nodeOf(tree)?.rem?.length)
+      : scrubbedIn(metaTreeAt(child, [])),
+  );
+}
+
 /** The annotation of the value at `path` in `event`, if it has one. */
 export function metaAt(
   event: Record<string, unknown>,
@@ -83,9 +93,14 @@ export function chunksOf(
   meta: MetaNode | undefined,
   clean: (text: string) => string = (t) => t,
 ): Chunk[] {
-  return cut(text, meta)
+  const chunks = cut(text, meta);
+  const cleaned = chunks
     .map((chunk) => ({ ...chunk, text: clean(chunk.text) }))
     .filter((chunk, _, all) => chunk.remark || chunk.text || all.length === 1);
+  // A range inside what `clean` takes out (a mask in a color code) would
+  // leave half of it: then the text is shown as it is, as Sentry shows it.
+  const same = cleaned.map((c) => c.text).join('') === clean(text);
+  return same ? cleaned : chunks;
 }
 
 function cut(text: string, meta: MetaNode | undefined): Chunk[] {
@@ -98,7 +113,9 @@ function cut(text: string, meta: MetaNode | undefined): Chunk[] {
   const chunks: Chunk[] = [];
   let pos = 0;
   for (const [rule, kind, start = 0, end = 0] of remarks) {
-    if (start < pos || end > bytes.length) break;
+    // A range that no longer fits (an SDK's, on the text it sent) or that
+    // overlaps one before it is left out; the rest still count.
+    if (start < pos || end > bytes.length || end < start) continue;
     if (start > pos) chunks.push({ text: decode(pos, start) });
     chunks.push({ text: decode(start, end), remark: { rule, kind } });
     pos = end;

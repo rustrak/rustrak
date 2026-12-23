@@ -332,14 +332,25 @@ impl Scrubber {
 
 /// Adds `meta`, what scrubbing `event` recorded, to its `_meta`.
 fn annotate(event: &mut Value, meta: serde_json::Map<String, Value>) {
-    fn merge(into: &mut serde_json::Map<String, Value>, from: serde_json::Map<String, Value>) {
+    /// `node`: `into` is a value's own annotation (the `""` key), where
+    /// `rem` and `len` are Relay's; anywhere else they are fields.
+    fn merge(
+        into: &mut serde_json::Map<String, Value>,
+        from: serde_json::Map<String, Value>,
+        node: bool,
+    ) {
         for (key, value) in from {
             match (into.get_mut(&key), value) {
-                (Some(Value::Object(into)), Value::Object(from)) => merge(into, from),
                 // As Relay adds to a value's `Meta`: the SDK's remarks
                 // first, then ours, and the first length recorded.
-                (Some(Value::Array(into)), Value::Array(from)) if key == "rem" => into.extend(from),
-                (Some(_), _) if key == "len" => {}
+                (Some(Value::Array(into)), Value::Array(from)) if node && key == "rem" => {
+                    into.extend(from)
+                }
+                (Some(_), _) if node && key == "len" => {}
+                (Some(Value::Object(into)), Value::Object(from)) => {
+                    let node = key.is_empty();
+                    merge(into, from, node)
+                }
                 (_, value) => {
                     into.insert(key, value);
                 }
@@ -350,7 +361,7 @@ fn annotate(event: &mut Value, meta: serde_json::Map<String, Value>) {
         return;
     };
     match event.get_mut("_meta") {
-        Some(Value::Object(existing)) => merge(existing, meta),
+        Some(Value::Object(existing)) => merge(existing, meta, false),
         _ => {
             event.insert("_meta".into(), Value::Object(meta));
         }

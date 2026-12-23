@@ -5,7 +5,13 @@ import {
 } from '@/features/event/lib/event-schema';
 import type { ExceptionChain } from '@/features/event/lib/format-stack-trace';
 import type { AttributeGroup } from '@/shared/lib/attributes';
-import { META, type MetaTree, metaTreeAt, nodeOf } from '@/shared/lib/meta';
+import {
+  META,
+  type MetaTree,
+  metaTreeAt,
+  nodeOf,
+  scrubbedIn,
+} from '@/shared/lib/meta';
 
 /**
  * An event's payload, parsed once, with the answer to "does this event have
@@ -30,7 +36,8 @@ export function readEventPayload(eventData: Record<string, unknown>) {
   const tags = Object.fromEntries(
     Object.entries(parsed.tags ?? {}).filter(
       ([key]) =>
-        rawTags[key] != null || nodeOf(metaTreeAt(tagsMeta, [key]))?.rem,
+        rawTags[key] != null ||
+        Boolean(nodeOf(metaTreeAt(tagsMeta, [key]))?.rem?.length),
     ),
   );
   const user = userEntries(eventData, parsed.user);
@@ -144,6 +151,16 @@ function framesWithMeta<
   };
 }
 
+/**
+ * Whether scrubbing changed something the Request section shows: the
+ * body is not one of them.
+ */
+export function requestScrubbed(meta: MetaTree | undefined) {
+  return ['method', 'url', 'query_string', 'headers', 'env'].some((key) =>
+    scrubbedIn(metaTreeAt(meta, [key])),
+  );
+}
+
 /** The keys Sentry's User card names; any other is listed as `data.<key>`. */
 const KNOWN_USER_KEYS = new Set([
   'id',
@@ -185,7 +202,8 @@ function userEntries(
       meta: metaTreeAt(eventData._meta, path),
     }))
     .filter(
-      ({ value, meta }) => (value != null && value !== '') || nodeOf(meta)?.rem,
+      ({ value, meta }) =>
+        (value != null && value !== '') || Boolean(nodeOf(meta)?.rem?.length),
     );
 }
 

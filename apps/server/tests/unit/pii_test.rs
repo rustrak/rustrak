@@ -1929,3 +1929,23 @@ fn a_repeated_parameter_keeps_the_remarks_of_each_value() {
         json!([["project:a", "m"], ["project:b", "m"]])
     );
 }
+
+/// A field named like a key of `_meta`'s own (`len`, `rem`) is a field:
+/// its meta merges like any other.
+#[test]
+fn a_field_named_len_takes_the_meta_of_its_value() {
+    let settings = with_config(json!({
+        "rules": { "digits": { "type": "pattern", "pattern": "[0-9]+", "redaction": { "method": "mask" } } },
+        "applications": { "extra.len": ["digits"] },
+    }));
+    let event = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "extra": { "len": "12" }, "_meta": { "extra": { "len": 0 } } }),
+    );
+    assert_eq!(event["extra"]["len"], "**");
+    assert_eq!(
+        event["_meta"]["extra"]["len"][""]["rem"][0][0],
+        "project:digits"
+    );
+}

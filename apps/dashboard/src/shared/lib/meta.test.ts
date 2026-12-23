@@ -145,3 +145,30 @@ describe('chunksOf on colored text', () => {
     ]);
   });
 });
+
+describe('chunksOf with ranges that do not fit', () => {
+  it('skips a range past the text and marks the ones that fit', () => {
+    // An SDK's remark on the text it sent, then the server's on what it
+    // replaced it with.
+    const meta = {
+      rem: [
+        ['sdk', 's', 0, 20],
+        ['@password:filter', 's', 0, 10],
+      ] as never,
+    };
+    expect(chunksOf('[Filtered]', meta)).toEqual([
+      { text: '[Filtered]', remark: { rule: '@password:filter', kind: 's' } },
+    ]);
+  });
+
+  it('leaves the text as it is when cleaning its pieces would garble it', () => {
+    // A mask inside a color code: cleaned piece by piece, `**m` would show.
+    const text = '\u001b[**mhello\u001b[0m';
+    const meta = { rem: [['project:0', 'm', 2, 4]] as never };
+    expect(
+      chunksOf(text, meta, stripAnsi)
+        .map((c) => c.text)
+        .join(''),
+    ).toBe(text);
+  });
+});
