@@ -54,7 +54,12 @@
     "closeNavigation": "Close navigation",
     "attributes": "Attributes",
     "ownAttributes": "custom",
-    "filterByValue": "Filter by this value"
+    "filterByValue": "Filter by this value",
+    "scrubbed": {
+      "redacted": "redacted",
+      "project": "{method, select, removed {Removed} replaced {Replaced} masked {Masked} pseudonymized {Pseudonymized} encrypted {Encrypted} other {Annotated}} by a data scrubbing rule in the project settings",
+      "instance": "{method, select, removed {Removed} replaced {Replaced} masked {Masked} pseudonymized {Pseudonymized} encrypted {Encrypted} other {Annotated}} by a data scrubbing rule in the server configuration"
+    }
   },
   "theme": {
     "light": "Light",

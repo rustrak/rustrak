@@ -1,3 +1,5 @@
+import { META, type MetaTree } from '@/shared/lib/meta';
+
 export interface Breadcrumb {
   timestamp?: number;
   type?: string;
@@ -5,6 +7,8 @@ export interface Breadcrumb {
   message?: string;
   level?: string;
   data?: Record<string, unknown>;
+  /** What data scrubbing recorded for this crumb, from the event's `_meta`. */
+  [META]?: MetaTree;
 }
 
 export interface GroupedBreadcrumb {
@@ -32,7 +36,9 @@ export function groupConsecutiveBreadcrumbs(
       last.crumb.level === crumb.level &&
       last.crumb.type === crumb.type &&
       !crumb.data &&
-      !last.crumb.data
+      !last.crumb.data &&
+      // Two that read the same can have been scrubbed differently.
+      JSON.stringify(last.crumb[META]) === JSON.stringify(crumb[META])
     ) {
       last.count++;
     } else {

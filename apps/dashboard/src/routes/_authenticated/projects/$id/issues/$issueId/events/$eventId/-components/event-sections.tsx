@@ -174,7 +174,7 @@ export function EventSections({
 
       {has.tags && (
         <Section id="tags" title={t('event.sectionTags')}>
-          <EventTags tags={safeTags} />
+          <EventTags tags={safeTags} meta={payload.tagsMeta} />
         </Section>
       )}
 

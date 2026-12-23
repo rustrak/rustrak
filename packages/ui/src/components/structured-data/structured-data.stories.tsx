@@ -248,3 +248,31 @@ export const NewValueKeepsATabStop: Story = {
     await expect(row(canvasElement, 'b')).toHaveAttribute('tabindex', '0');
   },
 };
+
+/** A page can draw a value its own way, given where it sits; the rest keep
+    the tree's own. The event page marks what data scrubbing changed. */
+export const CustomScalar: Story = {
+  args: {
+    value: { zones: ['a', 'b'], seats: 12 },
+    scalar: (value, keys) =>
+      keys.join('.') === 'zones.1' ? <mark>{String(value)}</mark> : undefined,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('b').tagName).toBe('MARK');
+    await expect(canvas.getByText('"a"')).toBeInTheDocument();
+    await expect(canvas.getByText('12')).toBeInTheDocument();
+  },
+};
+
+export const CustomRootScalar: Story = {
+  args: {
+    value: 'b',
+    scalar: (value, keys) =>
+      keys.length === 0 ? <mark>{String(value)}</mark> : undefined,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('b').tagName).toBe('MARK');
+  },
+};

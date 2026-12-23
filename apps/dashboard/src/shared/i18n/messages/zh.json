@@ -54,7 +54,12 @@
     "closeNavigation": "关闭导航",
     "attributes": "属性",
     "ownAttributes": "自定义",
-    "filterByValue": "按此值筛选"
+    "filterByValue": "按此值筛选",
+    "scrubbed": {
+      "redacted": "已隐藏",
+      "project": "{method, select, removed {已移除} replaced {已替换} masked {已遮盖} pseudonymized {已假名化} encrypted {已加密} other {已标注}}：项目设置中的数据清理规则",
+      "instance": "{method, select, removed {已移除} replaced {已替换} masked {已遮盖} pseudonymized {已假名化} encrypted {已加密} other {已标注}}：服务器配置中的数据清理规则"
+    }
   },
   "theme": {
     "light": "浅色",

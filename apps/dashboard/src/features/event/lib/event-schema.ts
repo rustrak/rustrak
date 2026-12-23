@@ -128,9 +128,11 @@ const userSchema = z.record(z.string(), z.unknown()).optional();
 
 /**
  * Schema for tags. Sentry SDKs can send tag values as string, boolean, or number.
+ * A `null` is a value data scrubbing took out: it reads as an empty one,
+ * and one `null` no longer hides every tag.
  */
 const tagsSchema = z
-  .record(z.string(), z.union([z.string(), z.boolean(), z.number()]))
+  .record(z.string(), z.union([z.string(), z.boolean(), z.number(), z.null()]))
   .optional();
 
 /**
@@ -168,7 +170,7 @@ export function parseEventData(eventData: Record<string, unknown>) {
   const tags =
     tagsResult.success && tagsResult.data
       ? (Object.fromEntries(
-          Object.entries(tagsResult.data).map(([k, v]) => [k, String(v)]),
+          Object.entries(tagsResult.data).map(([k, v]) => [k, String(v ?? '')]),
         ) as Record<string, string>)
       : undefined;
 

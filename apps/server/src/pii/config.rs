@@ -153,18 +153,24 @@ fn merge(merged: &mut PiiConfig, prefix: &str, config: &PiiConfig) {
 /// selector that is not one is refused either way, as Relay refuses the
 /// whole config.
 fn compile_applications(config: &PiiConfig, strict: bool) -> Result<Vec<Application>, String> {
+    let mut selectors = Vec::new();
+    for (text, ids) in &config.applications {
+        let selector = selector_or_old_name(text).map_err(|e| format!("invalid selector: {e}"))?;
+        selectors.push((selector, ids));
+    }
+    selectors.sort_by(|(a, _), (b, _)| super::selector::relay_order(a, b));
     let mut apps = Vec::new();
-    for (selector, ids) in &config.applications {
-        let selector =
-            selector_or_old_name(selector).map_err(|e| format!("invalid selector: {e}"))?;
+    for (selector, ids) in selectors {
         let mut found = BTreeMap::new();
         let mut seen = BTreeSet::new();
         for id in ids {
             collect(config, id, None, 0, &mut seen, &mut found);
         }
         let mut rules = Vec::new();
-        for (id, (ty, redaction)) in found {
-            match build(&id, &ty, redaction) {
+        // Each named after the rule that hides it, if one does, as Relay's
+        // remarks name it; still run in the order of its own id.
+        for (ty, redaction, origin) in found.into_values() {
+            match build(&origin, &ty, redaction) {
                 Ok(rule) => rules.extend(rule),
                 Err(e) if strict => return Err(e),
                 Err(_) => {}
@@ -186,15 +192,15 @@ fn selector_or_old_name(selector: &str) -> Result<Selector, String> {
 }
 
 /// Adds the rule `id`, or those it names, to `found`, by id: a rule of the
-/// config, else a built-in one. `parent` is the redaction a rule that hides
-/// its inner rules gives them.
+/// config, else a built-in one. `parent` is a rule that hides its inner
+/// rules: its redaction and id, which they take.
 fn collect(
     config: &PiiConfig,
     id: &str,
-    parent: Option<&RedactionSpec>,
+    parent: Option<(&RedactionSpec, &str)>,
     depth: usize,
     seen: &mut BTreeSet<String>,
-    found: &mut BTreeMap<String, (RuleType, RedactionSpec)>,
+    found: &mut BTreeMap<String, (RuleType, RedactionSpec, String)>,
 ) {
     if depth > MAX_DEPTH {
         return;
@@ -207,22 +213,23 @@ fn collect(
         return;
     }
     let redaction = match parent {
-        Some(parent) if *parent != RedactionSpec::Default => parent.clone(),
+        Some((parent, _)) if *parent != RedactionSpec::Default => parent.clone(),
         _ => redaction,
     };
+    let origin = parent.map_or(id, |(_, origin)| origin);
     match &ty {
         RuleType::Multiple { rules, hide_inner } => {
             for inner in rules {
-                let parent = hide_inner.then_some(&redaction);
+                let parent = hide_inner.then_some((&redaction, origin));
                 collect(config, inner, parent, depth + 1, seen, found);
             }
         }
         RuleType::Alias { rule, hide_inner } => {
-            let parent = hide_inner.then_some(&redaction);
+            let parent = hide_inner.then_some((&redaction, origin));
             collect(config, rule, parent, depth + 1, seen, found);
         }
         _ => {
-            found.insert(id.to_string(), (ty, redaction));
+            found.insert(id.to_string(), (ty, redaction, origin.to_string()));
         }
     }
 }

@@ -54,7 +54,12 @@
     "closeNavigation": "Cerrar la navegación",
     "attributes": "Atributos",
     "ownAttributes": "propios",
-    "filterByValue": "Filtrar por este valor"
+    "filterByValue": "Filtrar por este valor",
+    "scrubbed": {
+      "redacted": "censurado",
+      "project": "{method, select, removed {Eliminado} replaced {Reemplazado} masked {Enmascarado} pseudonymized {Seudonimizado} encrypted {Cifrado} other {Anotado}} por una regla de limpieza de datos de los ajustes del proyecto",
+      "instance": "{method, select, removed {Eliminado} replaced {Reemplazado} masked {Enmascarado} pseudonymized {Seudonimizado} encrypted {Cifrado} other {Anotado}} por una regla de limpieza de datos de la configuración del servidor"
+    }
   },
   "theme": {
     "light": "Claro",

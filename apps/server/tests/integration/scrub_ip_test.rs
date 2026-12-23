@@ -143,12 +143,28 @@ async fn a_scrubbing_project_stores_no_address_of_an_event() {
 
     let (remote_addr, data) = stored_event(&db, &project).await;
     assert_eq!(remote_addr, None);
-    assert_eq!(data["user"], json!({ "id": "42" }), "{data}");
-    assert!(
-        data["request"]["env"].get("REMOTE_ADDR").is_none(),
+    // Each field stays, emptied, with what took it out, as Relay leaves it.
+    assert_eq!(
+        data["user"],
+        json!({ "id": "42", "ip_address": null }),
         "{data}"
     );
-    assert!(data["sdk"].get("client_ip").is_none(), "{data}");
+    assert_eq!(data["request"]["env"]["REMOTE_ADDR"], Value::Null, "{data}");
+    assert_eq!(data["sdk"]["client_ip"], Value::Null, "{data}");
+    let meta = &data["_meta"];
+    assert_eq!(
+        meta["user"]["ip_address"][""]["rem"],
+        json!([["@ip:replace", "s", 0, 4], ["@anything:remove", "x"]]),
+        "{data}"
+    );
+    assert_eq!(
+        meta["request"]["env"]["REMOTE_ADDR"][""]["rem"][1][0],
+        "@anything:remove"
+    );
+    assert_eq!(
+        meta["sdk"]["client_ip"][""]["rem"][1][0],
+        "@anything:remove"
+    );
 }
 
 /// The instance's switch covers every project, whatever its own says.
@@ -166,7 +182,7 @@ async fn an_instance_that_scrubs_stores_no_address_of_any_project() {
 
     let (remote_addr, data) = stored_event(&db, &project).await;
     assert_eq!(remote_addr, None);
-    assert!(data["user"].get("ip_address").is_none(), "{data}");
+    assert_eq!(data["user"].get("ip_address"), Some(&Value::Null), "{data}");
 }
 
 /// A scrubbing project with a server, so a test can send it anything.
@@ -214,7 +230,11 @@ async fn a_scrubbing_project_stores_no_address_of_a_transaction() {
             .unwrap();
     assert_eq!(remote_addr, None);
     let data = crate::common::stored_json(&db.pool, "transactions", id).await;
-    assert_eq!(data["user"], json!({ "id": "42" }), "{data}");
+    assert_eq!(
+        data["user"],
+        json!({ "id": "42", "ip_address": null }),
+        "{data}"
+    );
     assert!(!data.to_string().contains("198.51.100"), "{data}");
 }
 
@@ -350,7 +370,7 @@ async fn a_scrubbing_project_stores_no_address_of_a_feedback() {
     assert_eq!(remote_addr, None);
     assert_eq!(
         data["user"],
-        json!({ "email": "jane@example.com" }),
+        json!({ "email": "jane@example.com", "ip_address": null }),
         "{data}"
     );
 }

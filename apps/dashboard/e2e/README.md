@@ -86,6 +86,7 @@ watching that test, and only that test, go red.
 | A member sees a project only once added to it | `settings` | A member added without a role |
 | A project told not to store IP addresses keeps the choice | `settings` | The switch never saved |
 | A scrubbing rule whose source is picked from an event's fields scrubs the events after it | `settings` | A rule never saved, or an event id that loads no suggestions |
+| What was scrubbed is marked on the event, with the rule that did it | `settings` | Redactions shown as ordinary values, or a value taken out shown as `null` |
 | An API token works until revoked | `settings` | A revoke that never reaches the server |
 | A changed password replaces the old one | `settings` | The old password kept |
 | The chosen language is kept on the account | `settings` | The language not saved |
