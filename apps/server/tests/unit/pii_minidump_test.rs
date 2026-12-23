@@ -188,3 +188,25 @@ fn memory_read_many_times_over_is_scrubbed_once_as_bytes() {
     let out = scrubbed_bytes(data, "$binary", "@ip:mask");
     assert!(has(&out, b"heap ********* heap"));
 }
+
+#[test]
+fn a_name_many_modules_share_is_scrubbed_once_as_bytes() {
+    // Each module would have its own copy of the name decoded.
+    let endian = Endian::Little;
+    let long = format!("C:\\{}\\127.0.0.1.exe", "a".repeat(4096));
+    let name = DumpString::new(&long, endian);
+    let context = x86_context(endian, 0xabcd1234, 0x1010);
+    // An even size, so the name is UTF-16 from an even byte.
+    let stack = Memory::with_section(Section::with_endian(endian).append_bytes(b"stack!"), 0x1000);
+    let thread = Thread::new(endian, 1, &stack, &context);
+    let mut dump = SynthMinidump::with_endian(endian)
+        .add_thread(thread)
+        .add(context)
+        .add_memory(stack);
+    for base in [0x4000, 0x8000, 0xc000] {
+        dump = dump.add_module(Module::new(endian, base, 0x1000, &name, 0, 0, None));
+    }
+    let data = dump.add(name).finish().expect("a minidump");
+    let out = scrubbed_bytes(data, "$binary", "@ip:mask");
+    assert!(!has(&out, &utf16("127.0.0.1")));
+}

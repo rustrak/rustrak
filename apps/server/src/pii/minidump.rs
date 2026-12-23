@@ -54,6 +54,10 @@ impl<E: std::error::Error> From<E> for Unreadable {
     }
 }
 
+/// The module list stream, and the size of each of its entries.
+const MODULE_LIST: u32 = 4;
+const MODULE: usize = 108;
+
 /// The parts of `data` to scrub, read before any is changed.
 fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
     let dump = Minidump::read(data)?;
@@ -65,13 +69,14 @@ fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
         let start = usize::try_from(rva)?;
         Ok(start..start + usize::try_from(size)?)
     };
-    let u32_at = |offset: usize| -> Result<u32, Unreadable> {
+    let u32_in = |data: &[u8], offset: usize| -> Result<u32, Unreadable> {
         let bytes: [u8; 4] = data.get(offset..offset + 4).ok_or(Unreadable)?.try_into()?;
         Ok(match dump.endian {
             minidump::Endian::Little => u32::from_le_bytes(bytes),
             minidump::Endian::Big => u32::from_be_bytes(bytes),
         })
     };
+    let u32_at = |offset: usize| u32_in(data, offset);
 
     let mut parts = Vec::new();
     let threads: MinidumpThreadList = dump.get_stream()?;
@@ -95,6 +100,24 @@ fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
             Err(minidump::Error::StreamNotFound) => {}
             Err(e) => return Err(e.into()),
         }
+    }
+    // The reader decodes a name for each module: many sharing a long one
+    // would each have it decoded. Names that add up to more than the file
+    // can only be shared ones.
+    let list = dump.get_raw_stream(MODULE_LIST)?;
+    let count = usize::try_from(u32_in(list, 0)?)?;
+    let first = if list.len() == 8 + count * MODULE {
+        8
+    } else {
+        4
+    };
+    let mut named = 0;
+    for module in (0..count).map(|i| first + i * MODULE) {
+        let name = usize::try_from(u32_in(list, module + 20)?)?;
+        named += usize::try_from(u32_at(name)?)?;
+    }
+    if named > data.len() {
+        return Err(Unreadable);
     }
     let modules: MinidumpModuleList = dump.get_stream()?;
     let mut seen = HashSet::new();
