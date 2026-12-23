@@ -567,3 +567,89 @@ async fn an_event_suggests_selectors_for_rules() {
         );
     }
 }
+
+/// An error event with two attachments, `notes.txt` and `other.txt`, each
+/// holding `text`.
+async fn send_with_attachments<S>(app: &S, project: &Project, text: &[u8])
+where
+    S: Service<actix_http::Request, Response = ServiceResponse, Error = actix_web::Error>,
+{
+    let event = error_event(json!({})).to_string();
+    let event_id = uuid::Uuid::new_v4().simple().to_string();
+    let mut envelope = format!(
+        "{}\n{}\n{event}\n",
+        json!({ "event_id": event_id }),
+        json!({ "type": "event", "length": event.len() })
+    )
+    .into_bytes();
+    for name in ["notes.txt", "other.txt"] {
+        let header = json!({ "type": "attachment", "length": text.len(), "filename": name });
+        envelope.extend(format!("{header}\n").into_bytes());
+        envelope.extend(text);
+        envelope.push(b'\n');
+    }
+    let req = test::TestRequest::post()
+        .uri(&format!(
+            "/api/{}/envelope/?sentry_key={}&sentry_version=7",
+            project.id, project.key
+        ))
+        .set_payload(envelope)
+        .to_request();
+    let resp = test::call_service(app, req).await;
+    assert_eq!(resp.status(), 200);
+}
+
+async fn stored_attachments(db: &TestDb, project: &Project) -> Vec<(String, Vec<u8>)> {
+    crate::common::eventually(|| async {
+        let rows: Vec<(String, Vec<u8>)> = sqlx::query_as(
+            "SELECT filename, data FROM event_attachments WHERE project_id = $1 ORDER BY filename",
+        )
+        .bind(project.id)
+        .fetch_all(&db.pool)
+        .await
+        .unwrap();
+        (!rows.is_empty()).then_some(rows)
+    })
+    .await
+}
+
+#[actix_web::test]
+async fn an_attachment_a_rule_names_is_scrubbed_before_it_is_stored() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+    let config = json!({ "applications": { "$attachments.'notes.txt'": ["@ip:mask"] } });
+    let (status, body) = patch(
+        &app,
+        &project,
+        json!({ "relay_pii_config": config.to_string() }),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+
+    send_with_attachments(&app, &project, b"from 127.0.0.1 today").await;
+    assert_eq!(
+        stored_attachments(&db, &project).await,
+        vec![
+            ("notes.txt".to_string(), b"from ********* today".to_vec()),
+            ("other.txt".to_string(), b"from 127.0.0.1 today".to_vec()),
+        ]
+    );
+}
+
+#[actix_web::test]
+async fn the_defaults_store_attachments_as_sent() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+
+    send_with_attachments(&app, &project, b"password=hunter2 127.0.0.1").await;
+    let sent = b"password=hunter2 127.0.0.1".to_vec();
+    assert_eq!(
+        stored_attachments(&db, &project).await,
+        vec![
+            ("notes.txt".to_string(), sent.clone()),
+            ("other.txt".to_string(), sent),
+        ]
+    );
+}

@@ -285,6 +285,7 @@ async fn seed(db: &TestDb) -> (Seed, String) {
         project.id,
         Some(&replay_id.simple().to_string()),
         rustrak::services::replay::ReplaySegment {
+            scrubber: None,
             event: Some(event.into()),
             recording: recording.into(),
             video: None,

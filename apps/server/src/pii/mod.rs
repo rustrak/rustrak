@@ -1,10 +1,12 @@
 //! Data scrubbing: what Sentry calls the "Data Scrubber", taken out of a
 //! payload before anything stores it.
 
+mod binary;
 mod config;
 mod conventions;
 mod conventions_table;
 mod graphql;
+mod minidump;
 mod pairs;
 mod redact;
 mod rules;
@@ -214,6 +216,14 @@ fn cookie_applications() -> [Application; 2] {
 /// [`DataScrubbing`], ready to apply.
 pub struct Scrubber {
     apps: Vec<Application>,
+    /// How many of `apps`, the first, are Advanced Data Scrubbing's: all
+    /// that scrubs an attachment.
+    custom: usize,
+    /// A rule names a file (`$attachments.'<filename>'`), which Relay asks
+    /// of any before it reads plain attachments.
+    names_a_file: bool,
+    /// The custom rules' regexes for bytes, once an attachment needs them.
+    binary: std::sync::OnceLock<binary::Compiled>,
     /// `dataScrubber`, which also filters GraphQL variables.
     graphql: bool,
 }
@@ -262,7 +272,12 @@ impl Scrubber {
             return None;
         }
         generic.sort_by(|a, b| a.id.cmp(&b.id));
+        let names_a_file = custom.iter().any(|app| {
+            matches!(&app.selector, Selector::Path(items)
+                if matches!(&items[..], [Step::Type(t), Step::Key(_), ..] if *t == Types::ATTACHMENTS))
+        });
         // Relay runs `relayPiiConfig` first, then the data scrubber's.
+        let custom_count = custom.len();
         let mut apps = custom;
         if !generic.is_empty() {
             apps.push(Application::new(
@@ -290,6 +305,9 @@ impl Scrubber {
         }
         Some(Self {
             apps,
+            custom: custom_count,
+            names_a_file,
+            binary: std::sync::OnceLock::new(),
             graphql: settings.scrub_data,
         })
     }
@@ -317,6 +335,108 @@ impl Scrubber {
         }
     }
 
+    /// `rrweb`, a replay's recording (a JSON array of events), scrubbed as
+    /// Relay scrubs one: only the SDK's own events (`type` 5), and in them
+    /// only `data.payload.description` and `data.payload.data`, where the
+    /// URLs and the bodies of requests are. The page itself is the SDK's to
+    /// mask. `None` when nothing changed; an error when it is not a
+    /// recording: an event that is not an object with a `type`.
+    pub fn recording(&self, rrweb: &[u8]) -> Result<Option<Vec<u8>>, String> {
+        let text = std::str::from_utf8(rrweb).map_err(|e| e.to_string())?;
+        let mut de = serde_json::Deserializer::from_str(text);
+        // One event at a time, keeping only the ones that changed: where
+        // they are in `text`, and their new text.
+        let changed = serde::Deserializer::deserialize_seq(
+            &mut de,
+            Events {
+                apps: &self.apps,
+                start: text.as_ptr() as usize,
+            },
+        )
+        .and_then(|changed| de.end().map(|()| changed))
+        .map_err(|e| e.to_string())?;
+        if changed.is_empty() {
+            return Ok(None);
+        }
+        let mut out = Vec::with_capacity(rrweb.len());
+        let mut at = 0;
+        for (range, event) in changed {
+            out.extend_from_slice(&rrweb[at..range.start]);
+            out.extend_from_slice(event.as_bytes());
+            at = range.end;
+        }
+        out.extend_from_slice(&rrweb[at..]);
+        Ok(Some(out))
+    }
+
+    /// Scrubs `data`, the attachment `filename` of `attachment_type`, as
+    /// Relay does: only with Advanced Data Scrubbing rules. A view
+    /// hierarchy is JSON, scrubbed as such, and kept as it was when it is
+    /// not; a minidump is scrubbed by its parts; any other file is bytes,
+    /// read only when a rule names a file.
+    /// Says whether anything changed.
+    pub fn attachment(
+        &self,
+        filename: &str,
+        attachment_type: Option<&str>,
+        data: &mut Vec<u8>,
+    ) -> bool {
+        let apps = &self.apps[..self.custom];
+        if apps.is_empty() {
+            return false;
+        }
+        match attachment_type {
+            Some("event.view_hierarchy") => {
+                let Ok(mut json) = serde_json::from_slice::<Value>(data) else {
+                    return false;
+                };
+                if !walk::strings(apps, &mut json, None, &|_| Pii::True) {
+                    return false;
+                }
+                *data = json.to_string().into_bytes();
+                true
+            }
+            Some("event.minidump") => {
+                let compiled = self.binary.get_or_init(|| binary::Compiled::new(apps));
+                let root = selector::Path::new(None, Some(""), None, Types::ATTACHMENTS);
+                let dump = selector::Path::new(Some(&root), Some(filename), None, Types::MINIDUMP);
+                // One that cannot be read is scrubbed as any other file.
+                minidump::scrub(apps, compiled, &dump, data)
+                    .unwrap_or_else(|halted| self.file(filename, data) | halted.changed)
+            }
+            _ if self.names_a_file => self.file(filename, data),
+            _ => false,
+        }
+    }
+
+    /// Whether any rule can change an attachment of `attachment_type`:
+    /// Advanced Data Scrubbing has some, and a plain file is only read once
+    /// a rule names one.
+    pub fn scrubs_attachment(&self, attachment_type: Option<&str>) -> bool {
+        self.custom > 0
+            && (self.names_a_file
+                || matches!(
+                    attachment_type,
+                    Some("event.minidump" | "event.view_hierarchy")
+                ))
+    }
+
+    /// Scrubs `data`, the attachment `filename`, as bytes.
+    fn file(&self, filename: &str, data: &mut [u8]) -> bool {
+        let apps = &self.apps[..self.custom];
+        let compiled = self.binary.get_or_init(|| binary::Compiled::new(apps));
+        let root = selector::Path::new(None, Some(""), None, Types::ATTACHMENTS);
+        let file = selector::Path::new(Some(&root), Some(filename), None, Types::BINARY);
+        binary::scrub(
+            apps,
+            compiled,
+            &file,
+            Pii::True,
+            data,
+            binary::Encodings::All,
+        )
+    }
+
     /// The items of a `{"items": [...]}` container.
     fn items(&self, payload: &mut Value, shape: Shape) -> bool {
         let Some(items) = payload.get_mut("items").and_then(Value::as_array_mut) else {
@@ -327,6 +447,54 @@ impl Scrubber {
             changed |= walk::item(&self.apps, item, shape).is_some();
         }
         changed
+    }
+}
+
+/// Reads a recording's events, scrubbing the SDK's own (`type` 5).
+struct Events<'a> {
+    apps: &'a [Application],
+    /// Where the recording's text starts in memory.
+    start: usize,
+}
+
+impl<'de> serde::de::Visitor<'de> for Events<'_> {
+    type Value = Vec<(std::ops::Range<usize>, String)>;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("a list of rrweb events")
+    }
+
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        #[derive(serde::Deserialize)]
+        struct Kind {
+            r#type: u8,
+        }
+        use serde::de::Error;
+        let mut changed = Vec::new();
+        while let Some(event) = seq.next_element::<&'de serde_json::value::RawValue>()? {
+            let raw = event.get();
+            let kind: Kind = serde_json::from_str(raw).map_err(A::Error::custom)?;
+            if kind.r#type != 5 {
+                continue;
+            }
+            let mut json: Value = serde_json::from_str(raw).map_err(A::Error::custom)?;
+            if walk::strings(self.apps, &mut json, None, &recorded_pii) {
+                let at = raw.as_ptr() as usize - self.start;
+                changed.push((at..at + raw.len(), json.to_string()));
+            }
+        }
+        Ok(changed)
+    }
+}
+
+/// The paths of a recording's event the rules may touch, as Relay marks
+/// them: what is under `data.payload.description` or `data.payload.data`.
+fn recorded_pii(path: &selector::Path) -> Pii {
+    let mut keys: Vec<&str> = path.steps().filter_map(|step| step.key).collect();
+    keys.reverse();
+    match keys[..] {
+        ["data", "payload", "description" | "data", ..] => Pii::True,
+        _ => Pii::False,
     }
 }
 

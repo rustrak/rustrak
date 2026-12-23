@@ -328,3 +328,31 @@ async fn a_null_character_in_a_mobile_event_does_not_lose_the_segment() {
         .unwrap();
     assert_eq!(replay.url.as_deref(), Some("CartActivity"));
 }
+
+#[actix_web::test]
+async fn a_mobile_recording_is_scrubbed_before_it_is_stored() {
+    let s = setup().await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let id = Uuid::new_v4();
+    let (event, _) = items(id, 0, "[]");
+    let rrweb = json!([{"type": 5, "timestamp": 1797016016162u64, "data": {"tag": "performanceSpan", "payload": {
+        "op": "resource.http", "description": "https://api.example.com/?card=4111 1111 1111 1111",
+        "startTimestamp": 1797016016.1, "endTimestamp": 1797016016.2,
+    }}}]);
+    let rrweb = format!("{{\"segment_id\":0}}\n{rrweb}");
+    let payload = msgpack(&[
+        ("replay_event", &event),
+        ("replay_recording", rrweb.as_bytes()),
+        ("replay_video", MP4),
+    ]);
+    let resp = test::call_service(&app, post_envelope(&s, envelope(id, &payload))).await;
+    assert_eq!(resp.status(), 200);
+
+    let store = ReplayStore::new(&s.config.replay_storage_path);
+    let segments = store.segments(s.project_id, id).await.unwrap();
+    let stored: Value = serde_json::from_slice(&segments[0]).unwrap();
+    assert_eq!(
+        stored[0]["data"]["payload"]["description"],
+        "https://api.example.com/?card=[Filtered]"
+    );
+}

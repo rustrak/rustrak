@@ -348,3 +348,40 @@ fn apply(
     }
     Ok(())
 }
+
+/// Scrubs the strings of `value`, JSON with no schema, at `at` (the root
+/// when `None`), as Relay scrubs a recording's events and a view
+/// hierarchy: each key a step of type `$string`, an array's items at the
+/// array's own step, and a string a rule takes out left empty. `pii` says
+/// which paths the rules may touch. Says whether anything changed.
+pub(super) fn strings(
+    apps: &[Application],
+    value: &mut Value,
+    at: Option<&Path>,
+    pii: &dyn Fn(&Path) -> Pii,
+) -> bool {
+    match value {
+        Value::String(_) => {
+            let Some(path) = at else {
+                return false;
+            };
+            let pii = pii(path);
+            if pii == Pii::False {
+                return false;
+            }
+            let changed = string(apps, value, pii, path).is_some();
+            if value.is_null() {
+                *value = Value::String(String::new());
+            }
+            changed
+        }
+        Value::Array(items) => items.iter_mut().fold(false, |changed, item| {
+            strings(apps, item, at, pii) | changed
+        }),
+        Value::Object(map) => map.iter_mut().fold(false, |changed, (key, child)| {
+            let path = Path::new(at, Some(key), None, Types::STRING);
+            strings(apps, child, Some(&path), pii) | changed
+        }),
+        _ => false,
+    }
+}
