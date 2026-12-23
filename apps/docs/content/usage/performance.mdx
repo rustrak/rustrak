@@ -32,6 +32,25 @@ Two things differ from a transaction the SDK sends whole:
 - **Status** is `ok` or `error`. The SDK sends the specific one (`not_found`, `internal_error`) as the `sentry.status.message` attribute of the root.
 - **Platform** is the SDK's language (`javascript` for `sentry.javascript.nextjs`), because a streamed span carries none.
 
+### OpenTelemetry
+
+An app instrumented with OpenTelemetry can send its traces straight to Rustrak, with no Sentry SDK. Point its OTLP exporter at the project, over HTTP. For a DSN of `https://<key>@rustrak.example.com/3`:
+
+```bash
+export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="https://rustrak.example.com/api/3/integration/otlp/v1/traces"
+export OTEL_EXPORTER_OTLP_TRACES_HEADERS="x-sentry-auth=sentry sentry_key=<key>"
+export OTEL_EXPORTER_OTLP_TRACES_PROTOCOL="http/protobuf"
+```
+
+It is the endpoint Sentry has, so an exporter set up for Sentry only needs the new address and key. Protobuf and JSON both work; gRPC does not.
+
+A span with no parent becomes a transaction, and so does one whose parent ran in another service. The spans under it are its waterfall, in whatever order the exporter sends them. The environment is read from the `deployment.environment.name` resource attribute and the release from `service.version`.
+
+- **Another service's parent** is known from the span's OTLP flags. An older OpenTelemetry SDK does not send them, and its spans then join the caller's transaction, if the caller sends its traces to the same project.
+- **Span events and links** are not stored, and an exception recorded on a span does not open an issue.
+- **Logs and metrics** have no OTLP endpoint yet.
+- **Size:** a request over 12 MB, or with more than 250,000 spans and attributes, is refused with `413`. Lower the exporter's batch size if you see it.
+
 ## The endpoint list
 
 **Performance** groups transactions by name and operation (`http.server`, `pageload`) into endpoints:

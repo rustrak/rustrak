@@ -2,6 +2,7 @@ mod batch;
 pub mod event;
 mod feedback;
 pub mod logs;
+mod segment;
 pub mod span;
 pub mod span_v2;
 pub mod trace_metrics;

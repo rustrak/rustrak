@@ -87,6 +87,7 @@ The full list is in the [environment reference](https://rustrak.dev/configuratio
 | Endpoint | Method | Auth | Description |
 |----------|--------|------|-------------|
 | `/api/{project_id}/envelope/` | POST | Sentry | Event ingestion |
+| `/api/{project_id}/integration/otlp/v1/traces` | POST | Sentry | OpenTelemetry traces (OTLP over HTTP) |
 | `/api/projects` | GET/POST | Bearer | List/create projects |
 | `/api/projects/{id}` | GET/PATCH/DELETE | Bearer | Project CRUD |
 | `/api/projects/{id}/issues` | GET | Bearer | List issues |
