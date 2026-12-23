@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { stripAnsi } from '@/shared/lib/ansi';
 import {
   chunksOf,
   metaAt,
@@ -110,5 +111,37 @@ describe('metaTreeAt', () => {
     );
     expect(nodeOf(metaTreeAt(tree, [0, 1]))).toBeUndefined();
     expect(nodeOf(tree)).toBeUndefined();
+  });
+});
+
+describe('what an SDK may send as _meta', () => {
+  it('keeps only remarks that are remarks', () => {
+    expect(nodeOf({ '': { rem: 'oops' } })?.rem).toEqual([]);
+    expect(
+      nodeOf({ '': { rem: [['r', 'x'], 'bad', [1, 's'], ['q', 's', 0, 2]] } })
+        ?.rem,
+    ).toEqual([
+      ['r', 'x'],
+      ['q', 's', 0, 2],
+    ]);
+    expect(nodeOf({ '': 'junk' })).toBeUndefined();
+    // Read off it, no text breaks.
+    expect(chunksOf('ok', nodeOf({ '': { rem: 'oops' } }))).toEqual([
+      { text: 'ok' },
+    ]);
+  });
+});
+
+describe('chunksOf on colored text', () => {
+  it('cuts by the stored bytes, then cleans each piece', () => {
+    const text = '\u001b[31mcard [Filtered]\u001b[0m';
+    const meta = { rem: [['@creditcard:filter', 's', 10, 20]] as never };
+    expect(chunksOf(text, meta, stripAnsi)).toEqual([
+      { text: 'card ' },
+      {
+        text: '[Filtered]',
+        remark: { rule: '@creditcard:filter', kind: 's' },
+      },
+    ]);
   });
 });

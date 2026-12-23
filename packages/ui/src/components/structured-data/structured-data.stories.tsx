@@ -264,3 +264,15 @@ export const CustomScalar: Story = {
     await expect(canvas.getByText('12')).toBeInTheDocument();
   },
 };
+
+export const CustomRootScalar: Story = {
+  args: {
+    value: 'b',
+    scalar: (value, keys) =>
+      keys.length === 0 ? <mark>{String(value)}</mark> : undefined,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('b').tagName).toBe('MARK');
+  },
+};

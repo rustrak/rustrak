@@ -36,7 +36,9 @@ export function groupConsecutiveBreadcrumbs(
       last.crumb.level === crumb.level &&
       last.crumb.type === crumb.type &&
       !crumb.data &&
-      !last.crumb.data
+      !last.crumb.data &&
+      // Two that read the same can have been scrubbed differently.
+      JSON.stringify(last.crumb[META]) === JSON.stringify(crumb[META])
     ) {
       last.count++;
     } else {

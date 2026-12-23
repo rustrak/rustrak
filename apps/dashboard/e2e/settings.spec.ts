@@ -246,6 +246,85 @@ test.describe('project settings', () => {
     ).not.toHaveClass(/bg-danger-surface/);
   });
 
+  test('scrubbed values read right in colored text, taken out or kept as the SDK sent them', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const set = await request.patch(`/api/projects/${project.id}`, {
+      data: {
+        relay_pii_config: JSON.stringify({
+          rules: {
+            gone: {
+              type: 'pattern',
+              pattern: '^gone$',
+              redaction: { method: 'remove' },
+            },
+          },
+          applications: {
+            '$error.value': ['@creditcard:filter'],
+            'request.url': ['@anything:remove'],
+            '$logentry.formatted': ['gone'],
+          },
+        }),
+      },
+    });
+    expect(set.ok()).toBe(true);
+    const tinted = (found: ReturnType<typeof page.getByText>) =>
+      expect(found.locator('xpath=ancestor-or-self::span[1]')).toHaveClass(
+        /bg-danger-surface/,
+      );
+
+    // Colored text, an address taken out, a null the SDK annotated itself.
+    const colored = await sendError(request, project.dsn, {
+      type: 'PayError',
+      value: '\u001b[31mdeclined 4242424242424242\u001b[0m',
+      request: { url: 'https://api.example.com/pay' },
+      more: {
+        logentry: { formatted: '\u001b[1mcharged 4242424242424242\u001b[0m' },
+        extra: { note: null },
+        _meta: { extra: { note: { '': { err: ['invalid_data'] } } } },
+      },
+    });
+    await page.goto(`/projects/${project.id}/issues/${colored.issueId}`);
+    const trace = page.locator('#stacktrace');
+    await tinted(trace.getByText('[Filtered]', { exact: true }));
+    await expect(trace.getByText('[31m')).toHaveCount(0);
+    const details = page.locator('#details');
+    await tinted(details.getByText('[creditcard]', { exact: true }));
+    await expect(details.getByText('[1m')).toHaveCount(0);
+    await tinted(page.locator('#highlights').getByText('<redacted>'));
+    await tinted(details.getByText('<redacted>')); // the request's URL
+    await expect(details.getByText('null', { exact: true })).toBeVisible();
+
+    // A URL taken out with a tag to fall back on; a message taken out whole.
+    const fallback = await sendError(request, project.dsn, {
+      type: 'TagError',
+      value: 'plain',
+      request: { url: 'https://api.example.com/pay' },
+      more: {
+        tags: { url: 'https://tag.example.com/' },
+        logentry: { formatted: 'gone' },
+      },
+    });
+    await page.goto(`/projects/${project.id}/issues/${fallback.issueId}`);
+    const url = page
+      .locator('#highlights')
+      .getByText('https://tag.example.com/', { exact: true });
+    await expect(url).toBeVisible();
+    await expect(
+      page
+        .locator('#highlights dd')
+        .filter({ hasText: 'https://tag.example.com/' })
+        .locator('.bg-danger-surface'),
+    ).toHaveCount(0);
+    const formatted = page
+      .locator('#details div')
+      .filter({ has: page.getByText('Formatted', { exact: true }) })
+      .last();
+    await tinted(formatted.getByText('<redacted>'));
+  });
+
   test('a member sees a project only once added to it', async ({
     page,
     browser,

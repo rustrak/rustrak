@@ -166,7 +166,7 @@ export function StructuredData({
   if (!isContainer(value)) {
     return (
       <div className={root({ className: ['pl-0', className] })}>
-        <Scalar value={value} />
+        {scalar?.(value, []) ?? <Scalar value={value} />}
       </div>
     );
   }

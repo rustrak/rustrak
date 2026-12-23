@@ -336,6 +336,10 @@ fn annotate(event: &mut Value, meta: serde_json::Map<String, Value>) {
         for (key, value) in from {
             match (into.get_mut(&key), value) {
                 (Some(Value::Object(into)), Value::Object(from)) => merge(into, from),
+                // As Relay adds to a value's `Meta`: the SDK's remarks
+                // first, then ours, and the first length recorded.
+                (Some(Value::Array(into)), Value::Array(from)) if key == "rem" => into.extend(from),
+                (Some(_), _) if key == "len" => {}
                 (_, value) => {
                     into.insert(key, value);
                 }

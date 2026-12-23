@@ -50,7 +50,16 @@ export function EventHighlights({
   const request = asRecord(eventData.request);
   const runtime = asRecord(contexts?.runtime);
   const trace = asRecord(contexts?.trace);
-  const metaAt = (path: string[]) => nodeOf(metaTreeAt(eventData._meta, path));
+  // The event's own value, with what scrubbing recorded for it; else the
+  // tag's, which has no annotation of the field's; else, when scrubbing
+  // took the value out, that.
+  const own = (value: unknown, path: string[], tag?: string) => {
+    const meta = nodeOf(metaTreeAt(eventData._meta, path));
+    const text = str(value);
+    if (text !== undefined) return { value: text, meta };
+    if (tag) return { value: tag };
+    return { value: undefined, meta };
+  };
 
   const runtimeLabel =
     [str(runtime?.name), str(runtime?.version)].filter(Boolean).join(' ') ||
@@ -64,15 +73,13 @@ export function EventHighlights({
     { labelKey: 'highlights.level', value: event.level ?? tags.level },
     {
       labelKey: 'highlights.transaction',
-      value: str(eventData.transaction) ?? tags.transaction,
+      ...own(eventData.transaction, ['transaction'], tags.transaction),
       mono: true,
-      meta: metaAt(['transaction']),
     },
     {
       labelKey: 'highlights.url',
-      value: str(request?.url) ?? tags.url,
+      ...own(request?.url, ['request', 'url'], tags.url),
       mono: true,
-      meta: metaAt(['request', 'url']),
     },
     {
       labelKey: 'highlights.environment',
@@ -82,18 +89,17 @@ export function EventHighlights({
     // A release's build per target (Android versionCode, Apple build number).
     {
       labelKey: 'highlights.dist',
-      value: str(eventData.dist),
+      ...own(eventData.dist, ['dist']),
       mono: true,
-      meta: metaAt(['dist']),
     },
     { labelKey: 'highlights.runtime', value: runtimeLabel || undefined },
     {
       labelKey: 'highlights.traceId',
-      value: str(trace?.trace_id),
+      ...own(trace?.trace_id, ['contexts', 'trace', 'trace_id']),
       mono: true,
-      meta: metaAt(['contexts', 'trace', 'trace_id']),
     },
-  ].filter((i) => Boolean(i.value));
+    // A value scrubbing took out stays, to read `<redacted>`.
+  ].filter((i: Highlight) => Boolean(i.value) || Boolean(i.meta?.rem?.length));
 
   if (items.length === 0) {
     return null;

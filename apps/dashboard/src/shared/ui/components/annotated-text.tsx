@@ -16,12 +16,16 @@ import {
 export function AnnotatedText({
   text,
   meta,
+  clean = (t) => t,
 }: {
   text: string | null | undefined;
   meta: MetaNode | undefined;
+  /** Run on each piece once cut, such as taking out color codes, whose
+   *  bytes the ranges count. */
+  clean?: (text: string) => string;
 }) {
   const first = meta?.rem?.[0];
-  if (!first) return <>{text}</>;
+  if (!first) return <>{text == null ? text : clean(text)}</>;
   if (text == null || text === '') {
     return <Redaction remark={{ rule: first[0], kind: first[1] }} empty />;
   }
@@ -29,7 +33,7 @@ export function AnnotatedText({
   let at = 0;
   return (
     <>
-      {chunksOf(text, meta).map((chunk) => {
+      {chunksOf(text, meta, clean).map((chunk) => {
         const start = at;
         at += chunk.text.length;
         return chunk.remark ? (

@@ -41,9 +41,27 @@ export function metaTreeAt(
     : undefined;
 }
 
-/** The annotation of the value `tree` is for, if it has one. */
+/**
+ * The annotation of the value `tree` is for, if it has one. An SDK can send
+ * any `_meta`: only remarks shaped as remarks are kept.
+ */
 export function nodeOf(tree: MetaTree | undefined): MetaNode | undefined {
-  return tree?.[''] as MetaNode | undefined;
+  const node = tree?.[''];
+  if (node === null || typeof node !== 'object') return undefined;
+  const { rem } = node as { rem?: unknown };
+  return {
+    ...(node as MetaNode),
+    rem: Array.isArray(rem) ? rem.filter(isRemark) : [],
+  };
+}
+
+function isRemark(remark: unknown): remark is Remark {
+  return (
+    Array.isArray(remark) &&
+    typeof remark[0] === 'string' &&
+    typeof remark[1] === 'string' &&
+    remark.slice(2).every((n) => typeof n === 'number')
+  );
 }
 
 /** The annotation of the value at `path` in `event`, if it has one. */
@@ -56,9 +74,21 @@ export function metaAt(
 
 /**
  * `text` cut where its remarks say a rule redacted it, as Sentry's chunks
- * cut it. A remark without a range covers the whole value.
+ * cut it. A remark without a range covers the whole value. `clean` runs on
+ * each piece once cut (taking out color codes, whose bytes the ranges
+ * count); a plain piece it empties is left out.
  */
-export function chunksOf(text: string, meta: MetaNode | undefined): Chunk[] {
+export function chunksOf(
+  text: string,
+  meta: MetaNode | undefined,
+  clean: (text: string) => string = (t) => t,
+): Chunk[] {
+  return cut(text, meta)
+    .map((chunk) => ({ ...chunk, text: clean(chunk.text) }))
+    .filter((chunk, _, all) => chunk.remark || chunk.text || all.length === 1);
+}
+
+function cut(text: string, meta: MetaNode | undefined): Chunk[] {
   const remarks = meta?.rem ?? [];
   const whole = remarks.find((r) => r[2] === undefined);
   if (whole) return [{ text, remark: { rule: whole[0], kind: whole[1] } }];

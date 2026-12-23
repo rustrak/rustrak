@@ -1884,3 +1884,48 @@ fn applications_run_in_the_order_relay_sorts_their_selectors() {
         );
     }
 }
+
+/// Remarks the SDK recorded for a value stay, the server's after them, and
+/// so does the length it recorded, as Relay adds to a value's `Meta`.
+#[test]
+fn the_sdk_s_remarks_on_a_value_come_first() {
+    let event = scrubbed(
+        Item::Event,
+        json!({
+            "extra": { "password": "abc" },
+            "_meta": { "extra": { "password": { "": {
+                "rem": [["sdk-rule", "s", 0, 3]], "len": 20, "err": ["x"]
+            } } } },
+        }),
+    );
+    assert_eq!(
+        event["_meta"]["extra"]["password"][""],
+        json!({
+            "rem": [["sdk-rule", "s", 0, 3], ["@password:filter", "s", 0, 10]],
+            "len": 20,
+            "err": ["x"],
+        })
+    );
+}
+
+/// A parameter that comes twice keeps what each of its values went through.
+#[test]
+fn a_repeated_parameter_keeps_the_remarks_of_each_value() {
+    let settings = with_config(json!({
+        "rules": {
+            "a": { "type": "pattern", "pattern": "^one$", "redaction": { "method": "mask" } },
+            "b": { "type": "pattern", "pattern": "^two$", "redaction": { "method": "mask" } },
+        },
+        "applications": { "$string": ["a", "b"] },
+    }));
+    let event = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "request": { "query_string": "x=one&x=two" } }),
+    );
+    assert_eq!(event["request"]["query_string"], "x=***&x=***");
+    assert_eq!(
+        event["_meta"]["request"]["query_string"][""]["rem"],
+        json!([["project:a", "m"], ["project:b", "m"]])
+    );
+}

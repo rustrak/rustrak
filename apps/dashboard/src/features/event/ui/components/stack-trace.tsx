@@ -3,6 +3,7 @@ import {
   orderFramesForDisplay,
 } from '@/features/event/lib/format-stack-trace';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { stripAnsi } from '@/shared/lib/ansi';
 import { META, type MetaNode, metaTreeAt, nodeOf } from '@/shared/lib/meta';
 import { AnnotatedText } from '@/shared/ui/components/annotated-text';
 import { AnsiText } from '@/shared/ui/components/ansi-text';
@@ -88,6 +89,8 @@ function ExceptionValue({
   value: string | undefined;
   meta: MetaNode | undefined;
 }) {
-  if (meta?.rem?.length) return <AnnotatedText text={value} meta={meta} />;
+  if (meta?.rem?.length) {
+    return <AnnotatedText text={value} meta={meta} clean={stripAnsi} />;
+  }
   return value ? <AnsiText text={value} /> : null;
 }

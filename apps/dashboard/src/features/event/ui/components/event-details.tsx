@@ -23,6 +23,8 @@ interface DetailRowProps {
   copyable?: boolean;
   /** What data scrubbing changed in the value and in it, from `_meta`. */
   meta?: MetaTree;
+  /** Run on the text shown, after the ranges of `meta` cut it. */
+  clean?: (text: string) => string;
 }
 
 function DetailRow({
@@ -31,6 +33,7 @@ function DetailRow({
   mono = false,
   copyable = false,
   meta,
+  clean,
 }: DetailRowProps) {
   const t = useTranslations('events');
   const common = useTranslations('common');
@@ -74,6 +77,7 @@ function DetailRow({
           <AnnotatedText
             text={value == null ? null : displayValue}
             meta={own}
+            clean={clean}
           />
         </span>
         {copyable && (
@@ -190,23 +194,27 @@ function LogEntry({
   meta: MetaTree | undefined;
 }) {
   const t = useTranslations('events');
-  if (!logentry?.message && !logentry?.formatted) return null;
+  if (!logentry?.message && !logentry?.formatted && !scrubbed(meta)) {
+    return null;
+  }
 
   return (
     <Section title={t('details.logEntry')}>
       <DetailRow
         label={t('details.message')}
-        value={logentry.message && stripAnsi(logentry.message)}
+        value={logentry?.message}
         meta={metaTreeAt(meta, ['message'])}
+        clean={stripAnsi}
       />
       <DetailRow
         label={t('details.formatted')}
-        value={logentry.formatted && stripAnsi(logentry.formatted)}
+        value={logentry?.formatted}
         meta={metaTreeAt(meta, ['formatted'])}
+        clean={stripAnsi}
       />
       <DetailRow
         label={t('details.params')}
-        value={logentry.params}
+        value={logentry?.params}
         meta={metaTreeAt(meta, ['params'])}
       />
     </Section>
@@ -245,26 +253,36 @@ function RequestInfo({
   data: Record<string, unknown>;
 }) {
   const t = useTranslations('events');
-  if (!request?.method && !request?.url) return null;
+  const meta = metaTreeAt(data._meta, ['request']);
+  if (!request?.method && !request?.url && !scrubbed(meta)) return null;
 
   return (
     <Section title={t('details.request')}>
-      <DetailRow label={t('details.method')} value={request.method} />
-      <DetailRow label={t('details.url')} value={request.url} mono />
+      <DetailRow
+        label={t('details.method')}
+        value={request?.method}
+        meta={metaTreeAt(meta, ['method'])}
+      />
+      <DetailRow
+        label={t('details.url')}
+        value={request?.url}
+        mono
+        meta={metaTreeAt(meta, ['url'])}
+      />
       <DetailRow
         label={t('details.queryString')}
-        value={request.query_string}
+        value={request?.query_string}
         mono
         meta={metaTreeAt(data._meta, ['request', 'query_string'])}
       />
       <KeyValueGroup
         title={t('details.headers')}
-        values={request.headers}
+        values={request?.headers}
         meta={metaTreeAt(data._meta, ['request', 'headers'])}
       />
       <KeyValueGroup
         title={t('details.environment')}
-        values={request.env}
+        values={request?.env}
         meta={metaTreeAt(data._meta, ['request', 'env'])}
       />
     </Section>
@@ -323,7 +341,7 @@ function ExtraData({
             // unless scrubbing took it out.
             value={
               value === null
-                ? nodeOf(meta)
+                ? nodeOf(meta)?.rem?.length
                   ? null
                   : 'null'
                 : typeof value === 'object'
@@ -335,5 +353,15 @@ function ExtraData({
         );
       })}
     </Section>
+  );
+}
+
+/** Whether scrubbing recorded anything for a value in `tree`, at any depth. */
+function scrubbed(tree: MetaTree | undefined): boolean {
+  if (!tree) return false;
+  return Object.entries(tree).some(([key, child]) =>
+    key === ''
+      ? Boolean(nodeOf(tree)?.rem?.length)
+      : scrubbed(metaTreeAt(child, [])),
   );
 }

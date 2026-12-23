@@ -263,11 +263,12 @@ fn scrub_pairs(
         return node(vec![remark], None);
     }
     let mut meta = None;
-    for pair in found.iter_mut() {
+    // By position: a name can come twice, and each value's remarks count.
+    for (i, pair) in found.iter_mut().enumerate() {
         let step = Path::new(Some(&container), Some(&pair.name), None, Types::STRING);
         if let Some(scrubbed) = string(apps, &mut pair.value, pii, &step) {
             pair.changed = true;
-            put(&mut meta, &pair.name, Some(scrubbed));
+            put(&mut meta, i, Some(scrubbed));
         }
     }
     let Value::String(text) = value else {

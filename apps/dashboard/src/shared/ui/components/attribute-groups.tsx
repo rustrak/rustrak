@@ -214,7 +214,7 @@ function Attribute({
           />
         ) : open ? (
           <pre className="col-span-2 max-h-60 overflow-auto whitespace-pre-wrap break-words border-border-divider border-t bg-surface px-3 py-2 text-fg">
-            {text}
+            {shown}
           </pre>
         ) : null}
       </dd>

@@ -12,6 +12,7 @@ import { useFormatter } from 'use-intl';
 import type { GroupedBreadcrumb } from '@/features/event/lib/breadcrumbs';
 import { levelText } from '@/shared/config/levels';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { stripAnsi } from '@/shared/lib/ansi';
 import { META, type MetaNode, metaTreeAt, nodeOf } from '@/shared/lib/meta';
 import { cn } from '@/shared/lib/utils';
 import { annotatedScalar } from '@/shared/ui/components/annotated-scalar';
@@ -120,6 +121,8 @@ function CrumbMessage({
   message: string | undefined;
   meta: MetaNode | undefined;
 }) {
-  if (meta?.rem?.length) return <AnnotatedText text={message} meta={meta} />;
+  if (meta?.rem?.length) {
+    return <AnnotatedText text={message} meta={meta} clean={stripAnsi} />;
+  }
   return message ? <AnsiText text={message} /> : null;
 }
