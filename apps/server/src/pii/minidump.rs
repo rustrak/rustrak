@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use minidump::{Minidump, MinidumpMemoryList, MinidumpModuleList, MinidumpThreadList};
+use minidump::{Minidump, MinidumpMemoryList, MinidumpThreadList};
 
 use super::binary::{self, Compiled, Encodings};
 use super::schema::{Pii, Types};
@@ -18,35 +18,26 @@ const LINUX_ENVIRON: u32 = 0x4767_0007;
 const PDB70: u32 = 0x5344_5352;
 const PDB20: u32 = 0x3031_424e;
 
-/// A part of a minidump, by where its bytes are.
-enum Part {
+/// A part of a minidump: what it is, and where its bytes are.
+struct Part(Kind, Range<usize>);
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
     /// The memory of a thread's stack.
-    Stack(Range<usize>),
+    Stack,
     /// Any other memory.
-    Heap(Range<usize>),
+    Heap,
     /// `/proc/<pid>/environ` or `cmdline`.
-    Linux(Range<usize>),
+    Linux,
     /// A module's path, in UTF-16LE.
-    CodeFile(Range<usize>),
+    CodeFile,
     /// A module's debug file, in UTF-8.
-    DebugFile(Range<usize>),
+    DebugFile,
 }
 
 /// Why a minidump could not be scrubbed by its parts.
 #[derive(Debug)]
 pub(super) struct Unreadable;
-
-impl Part {
-    fn range(&self) -> &Range<usize> {
-        match self {
-            Part::Stack(r)
-            | Part::Heap(r)
-            | Part::Linux(r)
-            | Part::CodeFile(r)
-            | Part::DebugFile(r) => r,
-        }
-    }
-}
 
 impl<E: std::error::Error> From<E> for Unreadable {
     fn from(_: E) -> Self {
@@ -88,22 +79,22 @@ fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
     let memory: MinidumpMemoryList = dump.get_stream()?;
     for region in memory.iter() {
         let range = location(region.desc.memory.rva, region.desc.memory.data_size)?;
-        parts.push(if stacks.contains(&region.desc.memory.rva) {
-            Part::Stack(range)
+        let kind = if stacks.contains(&region.desc.memory.rva) {
+            Kind::Stack
         } else {
-            Part::Heap(range)
-        });
+            Kind::Heap
+        };
+        parts.push(Part(kind, range));
     }
     for stream in [LINUX_ENVIRON, LINUX_CMD_LINE] {
         match dump.get_raw_stream(stream) {
-            Ok(bytes) => parts.push(Part::Linux(at(bytes).ok_or(Unreadable)?)),
+            Ok(bytes) => parts.push(Part(Kind::Linux, at(bytes).ok_or(Unreadable)?)),
             Err(minidump::Error::StreamNotFound) => {}
             Err(e) => return Err(e.into()),
         }
     }
-    // The reader decodes a name for each module: many sharing a long one
-    // would each have it decoded. Names that add up to more than the file
-    // can only be shared ones.
+    // Read from the stream itself: the reader would copy each module's
+    // name and code view record, which many modules can share.
     let list = dump.get_raw_stream(MODULE_LIST)?;
     let count = usize::try_from(u32_in(list, 0)?)?;
     let first = if list.len() == 8 + count * MODULE {
@@ -111,24 +102,30 @@ fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
     } else {
         4
     };
-    let mut named = 0;
-    for module in (0..count).map(|i| first + i * MODULE) {
-        let name = usize::try_from(u32_in(list, module + 20)?)?;
-        named += usize::try_from(u32_at(name)?)?;
-    }
-    if named > data.len() {
+    if list.len() != first + count * MODULE {
         return Err(Unreadable);
     }
-    let modules: MinidumpModuleList = dump.get_stream()?;
     let mut seen = HashSet::new();
-    for module in modules.iter() {
-        let name = usize::try_from(module.raw.module_name_rva)?;
+    for module in (0..count).map(|i| first + i * MODULE) {
+        let field = |offset| u32_in(list, module + offset);
+        let base = u64::from(field(0)?) | u64::from(field(4)?) << 32;
+        let size = field(8)?;
+        // The reader leaves out a module with no image, as Relay sees it.
+        if size == 0 || base.checked_add(u64::from(size)).is_none() {
+            continue;
+        }
+        let name = usize::try_from(field(20)?)?;
         if !seen.insert(name) {
             continue;
         }
         let len = usize::try_from(u32_at(name)?)?;
-        parts.push(Part::CodeFile(name + 4..name + 4 + len));
-        let record = location(module.raw.cv_record.rva, module.raw.cv_record.data_size)?;
+        let code_file = name + 4..name + 4 + len;
+        data.get(code_file.clone()).ok_or(Unreadable)?;
+        parts.push(Part(Kind::CodeFile, code_file));
+        let record = location(field(80)?, field(76)?)?;
+        if !record.is_empty() {
+            data.get(record.clone()).ok_or(Unreadable)?;
+        }
         // Past the signature, the GUID and the age; or the offset, the
         // signature and the age.
         let skip = match u32_at(record.start)? {
@@ -136,9 +133,25 @@ fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
             PDB20 => 4 + 4 + 4 + 4,
             _ => continue,
         };
-        parts.push(Part::DebugFile(record.start + skip..record.end));
+        parts.push(Part(Kind::DebugFile, record.start + skip..record.end));
     }
-    Ok(parts)
+    Ok(merged(parts))
+}
+
+/// `parts` with those of a kind that overlap made one, so no byte is read
+/// twice for the same kind: no minidump needs them to overlap.
+fn merged(mut parts: Vec<Part>) -> Vec<Part> {
+    parts.sort_by_key(|Part(kind, range)| (*kind, range.start));
+    let mut out: Vec<Part> = Vec::with_capacity(parts.len());
+    for Part(kind, range) in parts {
+        match out.last_mut() {
+            Some(Part(last, at)) if *last == kind && range.start < at.end => {
+                at.end = at.end.max(range.end);
+            }
+            _ => out.push(Part(kind, range)),
+        }
+    }
+    out
 }
 
 /// A minidump that cannot be read, and whether its parts read before that
@@ -169,32 +182,25 @@ fn scrub_parts(
     data: &mut [u8],
     changed: &mut bool,
 ) -> Result<(), Unreadable> {
-    let parts = parts(data)?;
-    // Parts read the same bytes again only when they overlap, which no
-    // minidump needs: each would be scanned as many times as it is named.
-    let named: usize = parts.iter().map(|part| part.range().len()).sum();
-    if named > data.len() {
-        return Err(Unreadable);
-    }
-    for part in parts {
-        let (key, types, pii, range, encodings) = match part {
-            Part::Stack(r) => (
+    for Part(kind, r) in parts(data)? {
+        let (key, types, pii, range, encodings) = match kind {
+            Kind::Stack => (
                 "stack_memory",
                 Types::BINARY.with(Types::STACK_MEMORY),
                 Pii::Maybe,
                 r,
                 Encodings::All,
             ),
-            Part::Heap(r) => (
+            Kind::Heap => (
                 "heap_memory",
                 Types::BINARY.with(Types::HEAP_MEMORY),
                 Pii::True,
                 r,
                 Encodings::All,
             ),
-            Part::Linux(r) => ("", Types::BINARY, Pii::True, r, Encodings::All),
-            Part::CodeFile(r) => ("code_file", Types::STRING, Pii::True, r, Encodings::Utf16),
-            Part::DebugFile(r) => ("debug_file", Types::STRING, Pii::True, r, Encodings::Utf8),
+            Kind::Linux => ("", Types::BINARY, Pii::True, r, Encodings::All),
+            Kind::CodeFile => ("code_file", Types::STRING, Pii::True, r, Encodings::Utf16),
+            Kind::DebugFile => ("debug_file", Types::STRING, Pii::True, r, Encodings::Utf8),
         };
         let path = Path::new(Some(file), Some(key), None, types);
         let bytes = data.get_mut(range).ok_or(Unreadable)?;

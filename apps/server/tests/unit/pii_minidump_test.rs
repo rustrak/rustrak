@@ -182,31 +182,90 @@ fn overlapping(mut data: Vec<u8>, count: u32, size: u32) -> Vec<u8> {
 }
 
 #[test]
-fn memory_read_many_times_over_is_scrubbed_once_as_bytes() {
+fn memory_read_many_times_over_is_still_scrubbed_by_its_part() {
     // Each entry would have the same megabyte read again.
     let data = overlapping(minidump(), 200_000, 1024 * 1024);
-    let out = scrubbed_bytes(data, "$binary", "@ip:mask");
+    let out = scrubbed_bytes(data, "$heap_memory", "@ip:mask");
     assert!(has(&out, b"heap ********* heap"));
 }
 
-#[test]
-fn a_name_many_modules_share_is_scrubbed_once_as_bytes() {
-    // Each module would have its own copy of the name decoded.
+/// A readable minidump whose modules are named by `names` and have the
+/// code view record `cv`, each one by an index into either.
+fn with_modules(
+    names: Vec<DumpString>,
+    cvs: Vec<Section>,
+    modules: &[(usize, Option<usize>)],
+) -> Vec<u8> {
     let endian = Endian::Little;
-    let long = format!("C:\\{}\\127.0.0.1.exe", "a".repeat(4096));
-    let name = DumpString::new(&long, endian);
     let context = x86_context(endian, 0xabcd1234, 0x1010);
-    // An even size, so the name is UTF-16 from an even byte.
-    let stack = Memory::with_section(Section::with_endian(endian).append_bytes(b"stack!"), 0x1000);
+    let stack = Memory::with_section(Section::with_endian(endian).append_bytes(STACK), 0x1000);
     let thread = Thread::new(endian, 1, &stack, &context);
     let mut dump = SynthMinidump::with_endian(endian)
         .add_thread(thread)
         .add(context)
         .add_memory(stack);
-    for base in [0x4000, 0x8000, 0xc000] {
-        dump = dump.add_module(Module::new(endian, base, 0x1000, &name, 0, 0, None));
+    for (i, &(name, cv)) in modules.iter().enumerate() {
+        let base = 0x10000 * (i as u64 + 1);
+        let module = Module::new(endian, base, 0x1000, &names[name], 0, 0, None);
+        dump = dump.add_module(match cv {
+            Some(cv) => module.cv_record(&cvs[cv]),
+            None => module,
+        });
     }
-    let data = dump.add(name).finish().expect("a minidump");
-    let out = scrubbed_bytes(data, "$binary", "@ip:mask");
+    for name in names {
+        dump = dump.add(name);
+    }
+    for cv in cvs {
+        dump = dump.add(cv);
+    }
+    dump.finish().expect("a minidump")
+}
+
+#[test]
+fn a_name_many_modules_share_is_still_scrubbed_by_its_field() {
+    let long = format!("C:\\127.0.0.1\\{}\\app.exe", "a".repeat(4096));
+    let names = vec![DumpString::new(&long, Endian::Little)];
+    let data = with_modules(names, vec![], &[(0, None), (0, None), (0, None)]);
+    let out = scrubbed_bytes(data, "code_file", "@ip:mask");
     assert!(!has(&out, &utf16("127.0.0.1")));
+    assert!(has(&out, &utf16("app.exe")));
+}
+
+#[test]
+fn a_code_view_record_many_modules_share_is_read_once() {
+    // Each module would have the megabyte record copied, and scanned.
+    let path = format!("C:\\127.0.0.1\\{}\\app.pdb\0", "a".repeat(1024 * 1024));
+    let cv = Section::with_endian(Endian::Little)
+        .D32(0x5344_5352) // RSDS
+        .append_bytes(&[0; 16])
+        .D32(1)
+        .append_bytes(path.as_bytes());
+    let count = 1000;
+    let names = (0..count)
+        .map(|i| DumpString::new(&format!("m{i}.dll"), Endian::Little))
+        .collect();
+    let modules: Vec<_> = (0..count).map(|i| (i, Some(0))).collect();
+    let data = with_modules(names, vec![cv], &modules);
+    let out = scrubbed_bytes(data, "debug_file", "@ip:mask");
+    assert!(!has(&out, b"\\127.0.0.1\\"));
+    assert!(has(&out, b"app.pdb"));
+}
+
+#[test]
+fn a_module_with_no_image_is_left_out_as_relay_reads_none() {
+    let endian = Endian::Little;
+    let name = DumpString::new("C:\\127.0.0.1\\app.exe", endian);
+    let context = x86_context(endian, 0xabcd1234, 0x1010);
+    let stack = Memory::with_section(Section::with_endian(endian).append_bytes(STACK), 0x1000);
+    let thread = Thread::new(endian, 1, &stack, &context);
+    let data = SynthMinidump::with_endian(endian)
+        .add_thread(thread)
+        .add(context)
+        .add_memory(stack)
+        .add_module(Module::new(endian, 0x4000, 0, &name, 0, 0, None))
+        .add(name)
+        .finish()
+        .expect("a minidump");
+    let out = scrubbed_bytes(data, "code_file", "@ip:mask");
+    assert!(has(&out, &utf16("127.0.0.1")));
 }
