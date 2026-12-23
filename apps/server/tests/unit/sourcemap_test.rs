@@ -6,6 +6,7 @@ use rustrak::error::AppResult;
 use rustrak::services::sourcemap::{
     SourceMapEntry, SourceMapProvider, normalize_sentry_position, rewrite_frames,
 };
+use rustrak::services::{calculate_grouping_key, calculate_grouping_key_v3};
 use serde_json::json;
 
 // ---------------------------------------------------------------------------
@@ -150,12 +151,17 @@ fn test_normalize_lineno_one() {
 
 #[test]
 fn test_normalize_lineno_valid() {
-    assert_eq!(normalize_sentry_position(Some(5), Some(10)), Some((4, 10)));
+    assert_eq!(normalize_sentry_position(Some(5), Some(10)), Some((4, 9)));
 }
 
 #[test]
 fn test_normalize_colno_absent() {
     assert_eq!(normalize_sentry_position(Some(3), None), Some((2, 0)));
+}
+
+#[test]
+fn test_normalize_colno_zero() {
+    assert_eq!(normalize_sentry_position(Some(5), Some(0)), Some((4, 0)));
 }
 
 #[test]
@@ -936,4 +942,106 @@ async fn an_unmapped_frame_is_in_app_by_its_path(
         before, expected,
         "the older grouping key needs the old value"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Columns
+// ---------------------------------------------------------------------------
+
+/// An SDK counts columns from 1 and a source map from 0. Firefox and Safari
+/// put a call at its `(`, right before the first argument: here `f(a)`, from a
+/// call on two lines.
+#[rstest::rstest]
+#[case::exception("exception")]
+#[case::thread("threads")]
+#[tokio::test]
+async fn a_call_is_found_at_its_own_line_and_column(#[case] root: &str) {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3,
+            "sources": ["src/pay.ts"],
+            "sourcesContent": ["  charge(\n    card);"],
+            "mappings": "AAAE,EACE"
+        })
+        .to_string(),
+    };
+    let mut event = make_event("bundle.js", "abc123", 1, 2);
+    event[root] = event["exception"].take();
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    let frame = &event[root]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(
+        (&frame["lineno"], &frame["colno"], &frame["context_line"]),
+        (&json!(1), &json!(3), &json!("  charge("))
+    );
+}
+
+/// The first column of a section belongs to it, and the one before does not.
+#[rstest::rstest]
+#[case(40, "src/b.ts")]
+#[case(41, "src/c.ts")]
+#[tokio::test]
+async fn a_section_starts_at_its_own_column(#[case] colno: u64, #[case] source: &str) {
+    let provider = FakeSourceMapProvider::with_data(make_index_sourcemap());
+    let mut event = make_event("bundle.js", "abc123", 4, colno);
+
+    rewrite_frames(&provider, 1, &mut event).await.unwrap();
+
+    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(frame["filename"], source);
+}
+
+/// Hermes counts bytecode offsets from 1 too: the second function starts at
+/// offset 11.
+#[rstest::rstest]
+#[case(11, "foo")]
+#[case(12, "bar")]
+#[tokio::test]
+async fn a_hermes_offset_counts_from_one(#[case] colno: u64, #[case] function: &str) {
+    let map = json!({
+        "version": 3,
+        "sources": ["src/App.tsx"],
+        "names": [],
+        "mappings": "AAAA,WACA",
+        "x_facebook_sources": [[{"names": ["foo", "bar"], "mappings": "AAA;ACC"}]]
+    });
+    let provider = FakeSourceMapProvider::with_data(map.to_string().into());
+    let mut event = make_event("index.android.bundle", "abc123", 1, colno);
+
+    rewrite_frames(&provider, 1, &mut event).await.unwrap();
+
+    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(frame["function"], function);
+}
+
+/// A frame can move to another file and out of the app at once: the older key
+/// puts both back, and leaves the event as it was.
+#[tokio::test]
+async fn the_older_key_leaves_a_moved_frame_as_it_was() {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3,
+            "sources": ["node_modules/list-kit/index.js", "src/cart.ts"],
+            "mappings": "AAAA,CCAA"
+        })
+        .to_string(),
+    };
+    let mut event = make_event("bundle.js", "abc123", 1, 1);
+    event["platform"] = json!("javascript");
+    let frame = &mut event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    frame["function"] = json!("pay");
+    frame["in_app"] = json!(true);
+    let mut before = rewrite_frames(&files, 1, &mut event).await.unwrap();
+    let resolved = event.clone();
+    let mut in_0_40 = event.clone();
+    in_0_40["exception"]["values"][0]["stacktrace"]["frames"][0] = json!({
+        "filename": "src/cart.ts", "function": "pay", "lineno": 1, "colno": 1, "in_app": true
+    });
+
+    let key = calculate_grouping_key_v3(&mut event, &mut before);
+
+    assert_eq!(key, calculate_grouping_key(&in_0_40));
+    assert_ne!(key, calculate_grouping_key(&resolved));
+    assert_eq!(event, resolved);
 }

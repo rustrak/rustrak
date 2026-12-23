@@ -6,6 +6,7 @@ use crate::common::TestDb;
 use crate::common::create_test_project;
 use crate::common::fixtures::shop_event;
 use crate::common::process_error_event;
+use crate::common::{BuildFiles, shop_files};
 use chrono::Utc;
 use rustrak::config::RateLimitConfig;
 use rustrak::ingest::EventMetadata;
@@ -4588,13 +4589,14 @@ const SHOP_KEY_0_40: &str = "TypeError \
     ⋄ cart.ts ⋄ sum += priceOf(item); \
     ⋄ cart.ts ⋄ const priceOf = (item) => item.price.cents;";
 
-/// Digests an event like [`shop_event`], of a project whose source maps are stored, and
-/// returns the stored event.
-async fn digest_shop_event(
+/// Digests an event of a project with this source map, and returns the stored
+/// event.
+async fn digest_with_map(
     pool: &rustrak::db::DbPool,
     dir: &std::path::Path,
     project_id: i32,
     mut event: serde_json::Value,
+    files: BuildFiles,
 ) -> rustrak::models::Event {
     let event_id = Uuid::new_v4().simple().to_string();
     event["event_id"] = json!(&event_id);
@@ -4617,7 +4619,7 @@ async fn digest_shop_event(
         },
         dir,
         &RateLimitConfig::default(),
-        std::sync::Arc::new(crate::common::shop_files()),
+        std::sync::Arc::new(files),
     )
     .await
     .unwrap();
@@ -4637,8 +4639,8 @@ async fn events_find_the_issue_opened_before_package_frames_left_the_app() {
     let key = SHOP_KEY_0_40.to_string();
     let old = create_issue_under_key(&db.pool, dir, project.id, shop_event(), key).await;
 
-    digest_shop_event(&db.pool, dir, project.id, shop_event()).await;
-    let event = digest_shop_event(&db.pool, dir, project.id, shop_event()).await;
+    digest_with_map(&db.pool, dir, project.id, shop_event(), shop_files()).await;
+    let event = digest_with_map(&db.pool, dir, project.id, shop_event(), shop_files()).await;
 
     let issue = only_issue(&db.pool, project.id).await;
     assert_eq!(issue.id, old.id, "an event opened a second issue");
@@ -4674,10 +4676,75 @@ async fn a_bare_array_of_stack_traces_is_source_mapped(#[case] root: &str) {
     let key = rustrak::services::calculate_grouping_key(&event);
     let old = create_issue_under_key(&db.pool, dir, project.id, event.clone(), key).await;
 
-    let stored = digest_shop_event(&db.pool, dir, project.id, event).await;
+    let stored = digest_with_map(&db.pool, dir, project.id, event, shop_files()).await;
 
     let frames = &stored.data[root]["values"][0]["stacktrace"]["frames"];
     assert_eq!(frames[4]["filename"], "node_modules/list-kit/index.js");
     assert_eq!(frames[4]["in_app"], false);
     assert_eq!(only_issue(&db.pool, project.id).await.id, old.id);
+}
+
+/// A frame found one column to the left can move to another line, name or
+/// file, or stop or start being mapped. The old keys are the ones 0.40.2 gives
+/// each event, whose issue still gets it.
+#[rstest::rstest]
+#[case::another_line(json!({"mappings": "AAAE,EACE"}), 2, "pay.ts ⋄ card);", "pay.ts ⋄ charge(")]
+#[case::no_longer_mapped(json!({"mappings": "CAAA"}), 1, "pay.ts ⋄ charge(", "v")]
+#[case::now_mapped(json!({"mappings": "AAAA,C"}), 1, "v", "pay.ts ⋄ charge(")]
+#[case::another_name(
+    json!({"mappings": "AAAEA,CAAIC", "names": ["charge", "card"], "sourcesContent": [null]}),
+    1,
+    "pay.ts ⋄ card",
+    "pay.ts ⋄ charge"
+)]
+#[actix_web::test]
+async fn events_find_the_issue_opened_before_columns_counted_from_one(
+    #[case] map: serde_json::Value,
+    #[case] colno: u32,
+    #[case] old_key: &str,
+    #[case] new_key: &str,
+) {
+    let mut source_map = json!({
+        "version": 3,
+        "sources": ["src/pay.ts"],
+        "names": [],
+        "sourcesContent": ["  charge(\n    card);"]
+    });
+    source_map
+        .as_object_mut()
+        .unwrap()
+        .extend(map.as_object().unwrap().clone());
+    let files = || BuildFiles {
+        source_map: source_map.to_string(),
+    };
+    let mut event = shop_event();
+    let frames = &mut event["exception"]["values"][0]["stacktrace"]["frames"];
+    frames.as_array_mut().unwrap().truncate(1);
+    frames[0]["function"] = json!("v");
+    frames[0]["colno"] = json!(colno);
+    let [old_key, new_key] = [old_key, new_key].map(|key| format!("TypeError ⋄ {key}"));
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Column Upgrade").await;
+    let temp_dir = TempDir::new().unwrap();
+    let dir = temp_dir.path();
+    let old =
+        create_issue_under_key(&db.pool, dir, project.id, event.clone(), old_key.clone()).await;
+
+    digest_with_map(&db.pool, dir, project.id, event.clone(), files()).await;
+    let stored = digest_with_map(&db.pool, dir, project.id, event, files()).await;
+
+    let issue = only_issue(&db.pool, project.id).await;
+    assert_eq!(issue.id, old.id, "an event opened a second issue");
+    let keys: Vec<String> =
+        sqlx::query_scalar("SELECT grouping_key FROM groupings WHERE issue_id = $1 ORDER BY id")
+            .bind(old.id)
+            .fetch_all(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(keys, [old_key, new_key.clone()]);
+    // Computing the old key leaves no trace in the stored event.
+    assert_eq!(
+        rustrak::services::calculate_grouping_key(&stored.data),
+        new_key
+    );
 }
