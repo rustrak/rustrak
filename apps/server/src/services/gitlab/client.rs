@@ -21,6 +21,48 @@ fn unavailable() -> AppError {
     AppError::Internal("GitLab request failed".into())
 }
 
+/// Closed set of safe diagnostics for background writes. Never retain a
+/// request URL, raw transport error, response body or server-provided reason.
+#[derive(Debug, thiserror::Error)]
+pub(super) enum RequestError {
+    #[error("HTTP {0}")]
+    Http(u16),
+    #[error("request timed out")]
+    Timeout,
+    #[error("connection failed")]
+    Connect,
+    #[error("request failed")]
+    Transport,
+    #[error("invalid API response")]
+    InvalidResponse,
+    #[error("response too large")]
+    TooLarge,
+}
+
+impl From<reqwest::Error> for RequestError {
+    fn from(error: reqwest::Error) -> Self {
+        if error.is_timeout() {
+            Self::Timeout
+        } else if error.is_connect() {
+            Self::Connect
+        } else {
+            Self::Transport
+        }
+    }
+}
+
+impl From<RequestError> for AppError {
+    fn from(error: RequestError) -> Self {
+        match error {
+            RequestError::Http(404) => AppError::NotFound("GitLab resource not found".into()),
+            RequestError::Http(400..=499) => {
+                invalid("GitLab rejected the request. Check permissions and input.")
+            }
+            _ => unavailable(),
+        }
+    }
+}
+
 pub(super) fn valid_path(path: &str) -> bool {
     path.contains('/')
         && path.split('/').all(|part| {
@@ -92,9 +134,9 @@ impl Client {
         path: &str,
         query: &[(&str, &str)],
         body: Option<&Value>,
-    ) -> AppResult<Vec<u8>> {
-        let mut url =
-            Url::parse(&format!("{}/api/v4/{path}", self.base)).map_err(|_| unavailable())?;
+    ) -> Result<Vec<u8>, RequestError> {
+        let mut url = Url::parse(&format!("{}/api/v4/{path}", self.base))
+            .map_err(|_| RequestError::Transport)?;
         if !query.is_empty() {
             url.query_pairs_mut().extend_pairs(query);
         }
@@ -102,21 +144,14 @@ impl Client {
         if let Some(body) = body {
             req = req.json(body)
         }
-        let mut response = req.send().await.map_err(|_| unavailable())?;
-        match response.status().as_u16() {
-            200..=299 => {}
-            404 => return Err(AppError::NotFound("GitLab resource not found".into())),
-            400..=499 => {
-                return Err(invalid(
-                    "GitLab rejected the request. Check permissions and input.",
-                ));
-            }
-            _ => return Err(unavailable()),
+        let mut response = req.send().await?;
+        if !response.status().is_success() {
+            return Err(RequestError::Http(response.status().as_u16()));
         }
         let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| unavailable())? {
+        while let Some(chunk) = response.chunk().await? {
             if bytes.len() + chunk.len() > 4 * 1024 * 1024 {
-                return Err(unavailable());
+                return Err(RequestError::TooLarge);
             }
             bytes.extend_from_slice(&chunk);
         }
@@ -146,12 +181,17 @@ impl Client {
         Err(invalid("Too many GitLab results"))
     }
 
-    pub async fn write(&self, method: Method, path: &str, body: Value) -> AppResult<Value> {
+    pub async fn write(
+        &self,
+        method: Method,
+        path: &str,
+        body: Value,
+    ) -> Result<Value, RequestError> {
         let bytes = self.request(method, path, &[], Some(&body)).await?;
         if bytes.is_empty() {
             return Ok(Value::Null);
         }
-        serde_json::from_slice(&bytes).map_err(|_| unavailable())
+        serde_json::from_slice(&bytes).map_err(|_| RequestError::InvalidResponse)
     }
 
     pub async fn member(&self, id: i64, user: i64, level: i64) -> AppResult<Option<String>> {
@@ -216,7 +256,7 @@ impl Client {
                 )
                 .await
             {
-                Err(AppError::NotFound(_)) => continue,
+                Err(RequestError::Http(404)) => continue,
                 r => {
                     return Ok(Some(
                         String::from_utf8(r?).map_err(|_| invalid("Invalid CODEOWNERS text"))?,
@@ -227,7 +267,7 @@ impl Client {
         Ok(None)
     }
 
-    pub async fn note(&self, id: i64, iid: i64, body: &str) -> AppResult<()> {
+    pub async fn note(&self, id: i64, iid: i64, body: &str) -> Result<(), RequestError> {
         self.write(
             Method::POST,
             &format!("projects/{id}/issues/{iid}/notes"),

@@ -1,5 +1,5 @@
 //! Standard Webhooks authentication and transactional delivery deduplication.
-use super::{Client, connection, invalid, sync};
+use super::{Client, connection, invalid};
 use crate::{
     db::{Db, DbPool},
     error::{AppError, AppResult},
@@ -7,7 +7,10 @@ use crate::{
         github::{IssueLink, RepoCommit},
         rbac::{Access, Action, Resource},
     },
-    services::{IssueService, IssueSocialService, RoleService, UsersService, repository},
+    services::{
+        IssueService, IssueSocialService,
+        repository::{self, Field, Origin},
+    },
 };
 use actix_web::HttpRequest;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -69,7 +72,7 @@ struct Delivery<'a> {
 }
 
 impl Delivery<'_> {
-    async fn apply(&self, tx: &mut Conn) -> AppResult<Vec<(Uuid, bool)>> {
+    async fn apply(&self, tx: &mut Conn) -> AppResult<Vec<(Uuid, Field)>> {
         let v = self.payload;
         let attrs = &v["object_attributes"];
         let note = v["object_kind"] == "note";
@@ -135,19 +138,35 @@ impl Delivery<'_> {
                 "opened" => "open",
                 _ => continue,
             };
-            sqlx::query("UPDATE gitlab_links SET title=COALESCE($1,title),state=$2 WHERE id=$3")
-                .bind(attrs["title"].as_str())
-                .bind(state)
-                .bind(link.id)
-                .execute(&mut *tx)
-                .await?;
-            let (project, status, assigned, kind): (i32, String, Option<i32>, Option<String>) =
-                sqlx::query_as(
-                    "SELECT project_id,status,assigned_to,assignee_type FROM issues WHERE id=$1",
-                )
-                .bind(local)
-                .fetch_one(&mut *tx)
-                .await?;
+            // Membership checks can finish out of order. Claim the upstream
+            // revision on this binding's link before changing *any* local
+            // field, including when a reopen leaves the local status alone.
+            // Notes have their own IDs and must not advance this watermark.
+            let Some(revision) = super::revision(&v["changes"]["updated_at"]["current"])
+                .or_else(|| super::revision(&attrs["updated_at"]))
+            else {
+                continue;
+            };
+            if sqlx::query(
+                "UPDATE gitlab_links SET title=COALESCE($1,title), state=$2, remote_updated_us=$3
+                 WHERE id=$4 AND (remote_updated_us IS NULL OR remote_updated_us < $3)",
+            )
+            .bind(attrs["title"].as_str())
+            .bind(state)
+            .bind(revision)
+            .bind(link.id)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected()
+                == 0
+            {
+                continue;
+            }
+            let (project, status): (i32, String) =
+                sqlx::query_as("SELECT project_id, status FROM issues WHERE id=$1")
+                    .bind(local)
+                    .fetch_one(&mut *tx)
+                    .await?;
             let target = match (text(&attrs["action"]), state) {
                 ("close", "closed") => Some("resolved"),
                 ("reopen", "open") => Some("unresolved"),
@@ -167,7 +186,7 @@ impl Delivery<'_> {
                     &data.to_string(),
                 )
                 .await?;
-                changes.push((local, false));
+                changes.push((local, Field::Status));
             }
             let target = match &self.assigned {
                 Some(Some((uid, access)))
@@ -179,14 +198,8 @@ impl Delivery<'_> {
                 _ => None,
             };
             if let Some(user) = target
-                && (user != assigned || (user.is_some() && kind.as_deref() != Some("user")))
+                && repository::assign_on(tx, local, user).await?
             {
-                sqlx::query("UPDATE issues SET assigned_to=$1,assignee_type=$2 WHERE id=$3")
-                    .bind(user)
-                    .bind(user.map(|_| "user"))
-                    .bind(local)
-                    .execute(&mut *tx)
-                    .await?;
                 let data = json!({"source":"gitlab","author":self.author,"url":link.url,"assigned_to":user});
                 IssueSocialService::add_activity_on(
                     tx,
@@ -196,7 +209,7 @@ impl Delivery<'_> {
                     &data.to_string(),
                 )
                 .await?;
-                changes.push((local, true));
+                changes.push((local, Field::Assignee));
             }
         }
         Ok(changes)
@@ -235,10 +248,9 @@ async fn assignment(pool: &DbPool, v: &Value) -> AppResult<Option<Option<(i32, A
     else {
         return Ok(None);
     };
-    let Some(user) = UsersService::get_by_id(pool, uid).await? else {
+    let Some(access) = super::assignee_access(pool, uid).await? else {
         return Ok(None);
     };
-    let access = RoleService::access_for(pool, &user).await?;
     Ok(Some(Some((uid, access))))
 }
 
@@ -370,15 +382,21 @@ pub(crate) async fn handle(pool: &DbPool, req: &HttpRequest, body: &[u8]) -> App
         delivery.apply(&mut tx).await?
     };
     tx.commit().await?;
-    for (issue, assign) in changes {
-        if assign {
-            repository::spawn(
-                "GitLab assignment",
-                sync::mirror_assignee(pool.clone(), issue, v["object_attributes"]["iid"].as_i64()),
-            )
-        } else {
-            repository::spawn("GitLab status", sync::mirror_status(pool.clone(), issue))
-        }
+    let origin = if kind == "issue" {
+        v["object_attributes"]["iid"]
+            .as_i64()
+            .map(|iid| Origin::GitLab {
+                project_id: project,
+                iid,
+            })
+    } else {
+        None
+    };
+    for (issue, field) in changes {
+        repository::spawn(
+            "webhook sync",
+            repository::mirror(pool.clone(), issue, field, origin.clone()),
+        );
     }
     Ok(())
 }
@@ -479,7 +497,7 @@ async fn save_push(
     project: i64,
     sent: i64,
     commits: &[RepoCommit],
-) -> AppResult<Vec<(Uuid, bool)>> {
+) -> AppResult<Vec<(Uuid, Field)>> {
     let projects: Vec<(i32, String, String)> = sqlx::query_as(
         "SELECT r.project_id, p.slug, r.binding
          FROM gitlab_repositories r
@@ -517,7 +535,7 @@ async fn save_push(
                     repository::resolve_fixed("gitlab", tx, &targets, c)
                         .await?
                         .into_iter()
-                        .map(|id| (id, false)),
+                        .map(|id| (id, Field::Status)),
                 );
             }
         }

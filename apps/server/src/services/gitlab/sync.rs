@@ -1,5 +1,9 @@
 //! Outbound writes use numeric project IDs and Issue IIDs exclusively.
-use super::{Binding, Client, binding, client::safe_text, invalid, required};
+use super::{
+    Binding, Client, binding,
+    client::{RequestError, safe_text},
+    invalid, required,
+};
 use crate::{
     db::DbPool,
     error::{AppError, AppResult},
@@ -13,6 +17,11 @@ use crate::{
 use chrono::Utc;
 use reqwest::Method;
 use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    mem::DropGuard,
+    sync::{Arc, LazyLock, Mutex},
+};
 use uuid::Uuid;
 
 pub(crate) async fn login(pool: &DbPool, user: i32) -> AppResult<Option<String>> {
@@ -117,8 +126,8 @@ async fn store(
     let url = format!("{}/-/issues/{number}", r.url());
     let link = sqlx::query_as::<_, IssueLink>(
         "INSERT INTO gitlab_links (binding, issue_id, repo_full_name, number, title, url,
-         state, created_at)
-         SELECT binding, $2, repo_full_name, $3, $4, $5, $6, $7
+         state, created_at, remote_updated_us)
+         SELECT binding, $2, repo_full_name, $3, $4, $5, $6, $7, $8
          FROM gitlab_repositories
          WHERE binding=$1
          ON CONFLICT DO NOTHING
@@ -131,6 +140,7 @@ async fn store(
     .bind(url)
     .bind(state)
     .bind(Utc::now())
+    .bind(super::revision(&remote["updated_at"]))
     .fetch_optional(pool)
     .await?
     .ok_or_else(|| AppError::Conflict("Issue already linked or repository disconnected".into()))?;
@@ -150,6 +160,12 @@ async fn store(
     Ok(link)
 }
 
+fn warn_write(action: &str, issue: Uuid, project: i64, iid: i64, error: RequestError) {
+    log::warn!(
+        "GitLab {action} failed for Rustrak issue {issue}, GitLab project {project}, IID {iid}: {error}"
+    );
+}
+
 pub(crate) async fn link(
     pool: &DbPool,
     project: &Project,
@@ -165,13 +181,14 @@ pub(crate) async fn link(
         .get(&format!("projects/{}/issues/{n}", r.gitlab_project_id), &[])
         .await?;
     let link = store(pool, &r, issue.id, user, &remote, Some(n)).await?;
+    reconcile_link(pool, issue, LinkAction::Link).await?;
     let back = AlertService::build_issue_url(url, project.id, issue.id);
     let note = format!(
         "Linked to Rustrak issue [{}]({back}).",
         issue.short_id(&project.slug)
     );
-    if client.note(r.gitlab_project_id, n, &note).await.is_err() {
-        log::warn!("Could not add GitLab backlink")
+    if let Err(error) = client.note(r.gitlab_project_id, n, &note).await {
+        warn_write("backlink", issue.id, r.gitlab_project_id, n, error);
     }
     Ok(link)
 }
@@ -266,10 +283,41 @@ pub(crate) async fn create(
         )
         .await?;
     let link = store(pool, &r, issue.id, user, &remote, None).await?;
-    if IssueService::get_by_id(pool, issue.id).await?.status != issue.status {
-        repository::spawn("status sync", mirror_status(pool.clone(), issue.id));
-    }
+    reconcile_link(pool, issue, LinkAction::Create).await?;
     Ok(link)
+}
+
+#[derive(PartialEq)]
+enum LinkAction {
+    Link,
+    Create,
+    AutoCreate,
+}
+
+// A local change made during the GET or POST had no link to mirror to.
+// Preserve manual draft overrides and the existing remote issue otherwise.
+async fn reconcile_link(pool: &DbPool, before: &Issue, action: LinkAction) -> AppResult<()> {
+    use repository::Field;
+    let current = IssueService::get_by_id(pool, before.id).await?;
+    if action != LinkAction::Link
+        && (current.assigned_to != before.assigned_to
+            || current.assignee_type != before.assignee_type)
+    {
+        repository::spawn(
+            "assignee sync",
+            mirror(pool.clone(), before.id, Field::Assignee, None),
+        );
+    }
+    if action == LinkAction::AutoCreate {
+        return mirror(pool.clone(), before.id, Field::Status, None).await;
+    }
+    if current.status != before.status {
+        repository::spawn(
+            "status sync",
+            mirror(pool.clone(), before.id, Field::Status, None),
+        );
+    }
+    Ok(())
 }
 
 async fn active_links(pool: &DbPool, r: &Binding, id: Uuid) -> AppResult<Vec<IssueLink>> {
@@ -325,14 +373,9 @@ pub(crate) async fn mirror_comment(
         if !active(pool, &r, link.id).await? {
             continue;
         }
-        if client
-            .note(r.gitlab_project_id, link.number, &body)
-            .await
-            .is_ok()
-        {
-            sent.push(link)
-        } else {
-            log::warn!("Could not post GitLab note")
+        match client.note(r.gitlab_project_id, link.number, &body).await {
+            Ok(()) => sent.push(link),
+            Err(error) => warn_write("comment", id, r.gitlab_project_id, link.number, error),
         }
     }
     if sent.is_empty() && direct {
@@ -341,31 +384,54 @@ pub(crate) async fn mirror_comment(
     Ok(sent)
 }
 
-pub(crate) async fn mirror_status(pool: DbPool, id: Uuid) -> AppResult<()> {
-    repository::reconcile::<GitLab>(pool, id, repository::Field::Status, None).await
-}
+// One process serves a database. Serialize across Actix and digest workers,
+// from the initial read through the last cache write and local recheck.
+// Do not hold a SQL transaction or the map lock across an HTTP request.
+type StatusLock = Arc<tokio::sync::Mutex<()>>;
+static STATUS: LazyLock<Mutex<HashMap<Uuid, StatusLock>>> = LazyLock::new(Default::default);
 
-pub(crate) async fn mirror_assignee(pool: DbPool, id: Uuid, except: Option<i64>) -> AppResult<()> {
-    repository::reconcile::<GitLab>(pool, id, repository::Field::Assignee, except).await
+pub(in crate::services) async fn mirror(
+    pool: DbPool,
+    id: Uuid,
+    field: repository::Field,
+    except: Option<(i64, i64)>,
+) -> AppResult<()> {
+    if matches!(field, repository::Field::Assignee) {
+        return repository::reconcile::<GitLab>(pool, id, field, except).await;
+    }
+    let locks = || STATUS.lock().unwrap_or_else(|e| e.into_inner());
+    let lock = locks().entry(id).or_default().clone();
+    let lock = DropGuard::new(lock, |lock| {
+        let mut map = locks();
+        // Only the map and this guard still hold the lock.
+        if Arc::strong_count(&lock) == 2 {
+            map.remove(&id);
+        }
+    });
+    let _guard = lock.lock().await;
+    repository::reconcile::<GitLab>(pool, id, field, except).await
 }
 
 struct GitLab;
 
 impl repository::Adapter for GitLab {
-    // A binding has exactly one remote project.
-    type Remote = i64;
+    type Remote = (i64, i64);
 
     async fn apply(
         pool: &DbPool,
         issue: &Issue,
         change: repository::Change,
-        except: Option<&i64>,
+        except: Option<&Self::Remote>,
     ) -> AppResult<()> {
         use repository::Change;
         let Some(r) = binding(pool, issue.project_id).await? else {
             return Ok(());
         };
-        let links = active_links(pool, &r, issue.id).await?;
+        let mut links = active_links(pool, &r, issue.id).await?;
+        links.retain(|link| {
+            except != Some(&(r.gitlab_project_id, link.number))
+                && !matches!(change, Change::State(state) if link.state == state)
+        });
         if links.is_empty() {
             return Ok(());
         }
@@ -373,6 +439,15 @@ impl repository::Adapter for GitLab {
         let body = match change {
             Change::Assign(None) => json!({"assignee_ids":[]}),
             Change::Assign(Some(uid)) => {
+                // An incoming GitHub assignment can name a local user
+                // without project access. Do not export that mapping to GitLab.
+                use crate::models::rbac::{Action, Resource};
+                let Some(access) = super::assignee_access(pool, uid).await? else {
+                    return Ok(());
+                };
+                if !access.can(Resource::Issues, Action::Read, Some(issue.project_id)) {
+                    return Ok(());
+                }
                 let Some(name) = login(pool, uid).await? else {
                     return Ok(());
                 };
@@ -386,24 +461,18 @@ impl repository::Adapter for GitLab {
             }
         };
         for link in links {
-            if Some(&link.number) == except
-                || matches!(change,Change::State(state) if link.state==state)
-            {
-                continue;
-            }
             if !active(pool, &r, link.id).await? {
                 continue;
             }
-            if client
+            if let Err(error) = client
                 .write(
                     Method::PUT,
                     &format!("projects/{}/issues/{}", r.gitlab_project_id, link.number),
                     body.clone(),
                 )
                 .await
-                .is_err()
             {
-                log::warn!("Could not update GitLab issue");
+                warn_write("update", issue.id, r.gitlab_project_id, link.number, error);
                 continue;
             }
             if let Change::State(state) = change {
@@ -487,7 +556,7 @@ pub(crate) async fn auto_create(
         if post {
             match client.write(Method::POST, &path, body.clone()).await {
                 Ok(remote) => known = Some(remote),
-                Err(AppError::Validation(_) | AppError::NotFound(_)) => continue,
+                Err(RequestError::Http(400..=499)) => continue,
                 Err(_) => {}
             }
             post = false;
@@ -507,7 +576,7 @@ pub(crate) async fn auto_create(
         if let Some(ref remote) = known
             && store(pool, &r, issue.id, None, remote, None).await.is_ok()
         {
-            return mirror_status(pool.clone(), issue.id).await;
+            return reconcile_link(pool, issue, LinkAction::AutoCreate).await;
         }
     }
     if post {

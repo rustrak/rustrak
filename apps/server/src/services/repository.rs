@@ -98,22 +98,58 @@ pub(super) fn comment_body(login: Option<String>, plugin: Option<&str>, text: &s
     format!("**{author}** commented in Rustrak:\n\n{text}")
 }
 
-/// Apply a local change to each connected provider independently.
-pub async fn mirror_status(pool: DbPool, id: Uuid) -> AppResult<()> {
+/// Only the originating issue is excluded. A push has no originating issue.
+#[derive(Clone)]
+pub(super) enum Origin {
+    GitHub { repo: String, number: i64 },
+    GitLab { project_id: i64, iid: i64 },
+}
+
+/// Fan out the committed local field, never the webhook payload or its credentials.
+pub(super) async fn mirror(
+    pool: DbPool,
+    id: Uuid,
+    field: Field,
+    origin: Option<Origin>,
+) -> AppResult<()> {
+    let (github, gitlab) = match origin {
+        Some(Origin::GitHub { repo, number }) => (Some((repo, number)), None),
+        Some(Origin::GitLab { project_id, iid }) => (None, Some((project_id, iid))),
+        None => (None, None),
+    };
     let (hub, lab) = tokio::join!(
-        github::sync::mirror_status(pool.clone(), id),
-        gitlab::sync::mirror_status(pool, id)
+        reconcile::<github::GitHubService>(pool.clone(), id, field, github),
+        gitlab::sync::mirror(pool, id, field, gitlab)
     );
     hub.and(lab)
 }
 
-/// Sync a local assignment to each provider using its own identity mapping.
+pub async fn mirror_status(pool: DbPool, id: Uuid) -> AppResult<()> {
+    mirror(pool, id, Field::Status, None).await
+}
+
 pub async fn mirror_assignee(pool: DbPool, id: Uuid) -> AppResult<()> {
-    let (hub, lab) = tokio::join!(
-        github::sync::mirror_assignee(pool.clone(), id, None),
-        gitlab::sync::mirror_assignee(pool, id, None)
-    );
-    hub.and(lab)
+    mirror(pool, id, Field::Assignee, None).await
+}
+
+/// Only a real assignment change may trigger an outbound write. This also
+/// handles a redelivery racing the original request.
+pub(super) async fn assign_on(
+    conn: &mut <crate::db::Db as sqlx::Database>::Connection,
+    id: Uuid,
+    user: Option<i32>,
+) -> AppResult<bool> {
+    let changed = sqlx::query(
+        "UPDATE issues SET assigned_to=$1, assignee_type=$2
+         WHERE id=$3 AND (assigned_to IS DISTINCT FROM $1
+                       OR assignee_type IS DISTINCT FROM $2)",
+    )
+    .bind(user)
+    .bind(user.map(|_| "user"))
+    .bind(id)
+    .execute(conn)
+    .await?;
+    Ok(changed.rows_affected() != 0)
 }
 
 /// Copy a newly posted local comment to linked issues.

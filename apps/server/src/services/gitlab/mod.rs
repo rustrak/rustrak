@@ -12,6 +12,7 @@ use crate::{
         Issue,
         github::{IssueLink, IssueTemplate, RepoCommit},
         gitlab::*,
+        rbac::Access,
     },
 };
 use chrono::{DateTime, Utc};
@@ -20,6 +21,29 @@ pub use client::allow_private_url;
 use serde_json::json;
 use sqlx::FromRow;
 use uuid::Uuid;
+
+// REST returns RFC 3339. Issue hooks can also use GitLab's UTC format.
+fn revision(value: &serde_json::Value) -> Option<i64> {
+    let text = value.as_str()?;
+    if let Ok(time) = DateTime::parse_from_rfc3339(text) {
+        return Some(time.timestamp_micros());
+    }
+    chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S%.f UTC")
+        .ok()
+        .map(|time| time.and_utc().timestamp_micros())
+}
+
+// A username alone cannot authorize mirroring an assignment between providers.
+async fn assignee_access(pool: &DbPool, id: i32) -> AppResult<Option<Access>> {
+    use crate::services::{RoleService, UsersService};
+    let Some(user) = UsersService::get_by_id(pool, id)
+        .await?
+        .filter(|u| u.is_active)
+    else {
+        return Ok(None);
+    };
+    Ok(Some(RoleService::access_for(pool, &user).await?))
+}
 
 fn invalid(message: &str) -> AppError {
     AppError::Validation(message.to_owned())
@@ -359,14 +383,16 @@ fn rules(content: &str) -> impl Iterator<Item = (String, String, Vec<String>)> +
     })
 }
 
-// The last match in each section wins. An exclusion affects only its section.
+// The last positive match wins until the section excludes this file.
 fn owners(content: &str, file: &str) -> Vec<String> {
     let mut sections = std::collections::BTreeMap::new();
+    let mut excluded = std::collections::BTreeSet::new();
     for (section, pattern, owners) in rules(content) {
         if repository::codeowners_matches(pattern.trim_start_matches('!'), file) {
             if pattern.starts_with('!') {
                 sections.remove(&section);
-            } else {
+                excluded.insert(section);
+            } else if !excluded.contains(&section) {
                 sections.insert(section, owners);
             }
         }
@@ -445,6 +471,13 @@ mod tests {
         assert_eq!(owners(content, "src/main.rs"), ["@all", "@rust"]);
         assert_eq!(owners(content, "src/main.js"), ["@all", "@app"]);
         assert_eq!(owners(content, "src/generated.rs"), ["@all"]);
+        assert_eq!(
+            owners(
+                "[Team]\n* @team\n!src/generated.rs\n*.rs @rust\n[Docs]\n* @docs",
+                "src/generated.rs"
+            ),
+            ["@docs"]
+        );
         assert_eq!(owners(content, "tests/main.rs"), ["@all", "@rust", "@test"]);
     }
 }

@@ -21,7 +21,17 @@ struct Call {
     body: Value,
 }
 
+use tokio::sync::oneshot;
+
+struct Pause {
+    method: &'static str,
+    path: &'static str,
+    reached: oneshot::Sender<()>,
+    resume: oneshot::Receiver<()>,
+}
+
 struct FakeGitLab {
+    pause: web::Data<Mutex<Option<Pause>>>,
     url: String,
     calls: Arc<Mutex<Vec<Call>>>,
 }
@@ -31,10 +41,13 @@ impl FakeGitLab {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
         let calls = Arc::new(Mutex::new(Vec::new()));
+        let pause = web::Data::new(Mutex::new(None));
+        let gate = pause.clone();
         let data = web::Data::from(calls.clone());
         let server = HttpServer::new(move || {
             App::new()
                 .app_data(data.clone())
+                .app_data(gate.clone())
                 .default_service(web::to(answer))
         })
         .workers(1)
@@ -42,7 +55,24 @@ impl FakeGitLab {
         .unwrap()
         .run();
         actix_web::rt::spawn(server);
-        FakeGitLab { url, calls }
+        FakeGitLab { url, calls, pause }
+    }
+
+    /// Hold exactly one response while a newer edit finishes.
+    fn pause(
+        &self,
+        method: &'static str,
+        path: &'static str,
+    ) -> (oneshot::Receiver<()>, oneshot::Sender<()>) {
+        let (reached, wait) = oneshot::channel();
+        let (release, resume) = oneshot::channel();
+        *self.pause.lock().unwrap() = Some(Pause {
+            method,
+            path,
+            reached,
+            resume,
+        });
+        (wait, release)
     }
 
     fn calls(&self) -> Vec<Call> {
@@ -64,6 +94,7 @@ async fn answer(
     req: HttpRequest,
     body: web::Bytes,
     calls: web::Data<Mutex<Vec<Call>>>,
+    pause: web::Data<Mutex<Option<Pause>>>,
 ) -> HttpResponse {
     let method = req.method().to_string();
     let path = req.path().to_string();
@@ -74,6 +105,14 @@ async fn answer(
         body: body.clone(),
     });
 
+    let gate = pause
+        .lock()
+        .unwrap()
+        .take_if(|p| p.method == method && p.path == path);
+    if let Some(gate) = gate {
+        gate.reached.send(()).unwrap();
+        gate.resume.await.unwrap();
+    }
     assert_eq!(req.headers().get("private-token").unwrap(), "fixture");
     let repo = json!({"id":42,"path_with_namespace":"group/sub/web","default_branch":"trunk","visibility":"private"});
     let remote = json!({"id":9001,"iid":7,"project_id":42,"title":"Bug","state":"opened","confidential":false});
@@ -91,6 +130,16 @@ async fn answer(
         ("GET", "/api/v4/projects/42/members/all") => ok(json!([member(20, "dev")])),
         ("GET", "/api/v4/projects/42/repository/files/docs%2FCODEOWNERS/raw") => {
             HttpResponse::Ok().body("*.rs @dev")
+        }
+        ("GET", "/api/v4/projects/42/issues/11" | "/api/v4/projects/42/issues/12") => {
+            let iid = if path.ends_with("/11") { 11 } else { 12 };
+            ok(
+                json!({"id":9000 + iid,"iid":iid,"project_id":42,"title":"Linked","state":"opened","confidential":false}),
+            )
+        }
+        ("PUT", "/api/v4/projects/42/issues/11")
+        | ("POST", "/api/v4/projects/42/issues/11/notes") => {
+            HttpResponse::Forbidden().body("private rejection details")
         }
         ("GET", "/api/v4/projects/42/issues/9") => {
             ok(json!({"iid":9,"project_id":42,"confidential":true}))
@@ -181,7 +230,10 @@ async fn issue(db: &TestDb, project_id: i32, culprit_file: &str) -> rustrak::mod
     .unwrap()
 }
 
-fn hook(event: &str, data: Value, id: &str) -> test::TestRequest {
+fn hook(event: &str, mut data: Value, id: &str) -> test::TestRequest {
+    if event == "Issue Hook" && data["object_attributes"].get("updated_at").is_none() {
+        data["object_attributes"]["updated_at"] = json!(Utc::now().to_rfc3339());
+    }
     hook_at(event, data, id, Utc::now().timestamp())
 }
 
@@ -842,4 +894,478 @@ async fn regression_reopens_the_existing_link_instead_of_opening_another() {
             .iter()
             .any(|c| c.method == "POST" && c.path.ends_with("/issues"))
     );
+}
+
+#[actix_web::test]
+async fn webhook_changes_reach_both_providers_without_echoing_the_same_number() {
+    use super::github_test::{self as hub, FakeGitHub, alive_tasks, github_issue_event, webhook};
+    let db = TestDb::new().await;
+    let github = FakeGitHub::start().await;
+    let gitlab = FakeGitLab::start().await;
+    let project = project(&db).await;
+    hub::connect(&db, &github, project.id).await;
+    configure(&db, &gitlab, project.id, json!({"gitlab_project_id":42})).await;
+    let issue = issue(&db, project.id, "src/main.rs").await;
+    hub::link_12(&db, issue.id).await;
+    let user = crate::common::seed_user(
+        &db.pool,
+        "editor@example.test",
+        rustrak::models::UserRole::Admin,
+    )
+    .await;
+    sqlx::query("UPDATE users SET github_login='hub-dev', gitlab_login='dev' WHERE id=$1")
+        .bind(user.id)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let token = token(&db).await;
+    let links = format!(
+        "/api/projects/{}/issues/{}/gitlab/links",
+        project.id, issue.id
+    );
+    request!(app, token, post, &links, json!({"reference":"12"}), 201);
+
+    let lab_writes = || {
+        gitlab
+            .calls()
+            .into_iter()
+            .filter(|c| c.method == "PUT")
+            .map(|c| c.body)
+            .collect::<Vec<_>>()
+    };
+    // Check each delivery in isolation, including the absence of a write
+    // to the originating issue. Wait for the background sync to finish.
+    let deliver = async |hook: test::TestRequest, hub: Option<Value>, lab: Option<Value>| {
+        let before = (github.issue_writes().len(), lab_writes().len());
+        let tasks = alive_tasks();
+        let response = test::call_service(&app, hook.to_request()).await;
+        assert!(response.status().is_success());
+        crate::common::eventually(|| async {
+            (github.issue_writes().len() >= before.0 + hub.as_slice().len()
+                && lab_writes().len() >= before.1 + lab.as_slice().len()
+                && alive_tasks() <= tasks)
+                .then_some(())
+        })
+        .await;
+        assert_eq!(&github.issue_writes()[before.0..], hub.as_slice());
+        assert_eq!(&lab_writes()[before.1..], lab.as_slice());
+    };
+
+    let lab_event = |action: &str| {
+        json!({
+            "object_kind":"issue", "project":{"id":42}, "user":{"id":20},
+            "object_attributes":{"id":9012, "iid":12, "project_id":42, "action":action,
+               "state":if action == "close" { "closed" } else { "opened" }, "confidential":false}
+        })
+    };
+    let hub_event = |action| webhook("issues", &github_issue_event(action, "editor"), "whs");
+    deliver(
+        hook("Issue Hook", lab_event("close"), "close"),
+        Some(json!({"state":"closed"})),
+        None,
+    )
+    .await;
+    deliver(
+        hook("Issue Hook", lab_event("reopen"), "reopen"),
+        Some(json!({"state":"open"})),
+        None,
+    )
+    .await;
+    deliver(
+        hub_event("closed"),
+        None,
+        Some(json!({"state_event":"close"})),
+    )
+    .await;
+    deliver(
+        hub_event("reopened"),
+        None,
+        Some(json!({"state_event":"reopen"})),
+    )
+    .await;
+
+    let mut assigned = github_issue_event("assigned", "editor");
+    assigned["issue"]["assignees"] = json!([{"login":"hub-dev"},{"login":"another"}]);
+    deliver(
+        webhook("issues", &assigned, "whs"),
+        None,
+        Some(json!({"assignee_ids":[20]})),
+    )
+    .await;
+    deliver(webhook("issues", &assigned, "whs"), None, None).await;
+    let mut clear = github_issue_event("unassigned", "editor");
+    clear["issue"]["assignees"] = json!([]);
+    deliver(
+        webhook("issues", &clear, "whs"),
+        None,
+        Some(json!({"assignee_ids":[]})),
+    )
+    .await;
+
+    let mut change = lab_event("update");
+    change["changes"] = json!({"assignees":{"current":[{"username":"dev"}]}});
+    deliver(
+        hook("Issue Hook", change.clone(), "assign"),
+        Some(json!({"assignees":["hub-dev"]})),
+        None,
+    )
+    .await;
+    deliver(hook("Issue Hook", change.clone(), "again"), None, None).await;
+    change["changes"]["assignees"]["current"] = json!([]);
+    deliver(
+        hook("Issue Hook", change, "clear"),
+        Some(json!({"assignees":[]})),
+        None,
+    )
+    .await;
+
+    // An account without access to the local project must never carry
+    // its assignment from one provider to the other.
+    sqlx::query("UPDATE users SET role='member' WHERE id=$1")
+        .bind(user.id)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let mut denied = lab_event("update");
+    denied["changes"] = json!({"assignees":{"current":[{"username":"dev"}]}});
+    deliver(hook("Issue Hook", denied, "no-access"), None, None).await;
+    assert_eq!(
+        IssueService::get_by_id(&db.pool, issue.id)
+            .await
+            .unwrap()
+            .assigned_to,
+        None
+    );
+    deliver(webhook("issues", &assigned, "whs"), None, None).await;
+    // GitHub's local assignment behavior is unchanged.
+    assert_eq!(
+        IssueService::get_by_id(&db.pool, issue.id)
+            .await
+            .unwrap()
+            .assigned_to,
+        Some(user.id)
+    );
+    let mut outsider = lab_event("close");
+    outsider["user"]["id"] = json!(30);
+    let req = hook("Issue Hook", outsider, "outsider").to_request();
+    assert_eq!(test::call_service(&app, req).await.status(), 403);
+    assert!(
+        !IssueService::get_by_id(&db.pool, issue.id)
+            .await
+            .unwrap()
+            .is_resolved()
+    );
+
+    let commit =
+        json!({"id":"a".repeat(40),"message":"Fixes WEB-1","timestamp":Utc::now().to_rfc3339()});
+    let lab_push = json!({
+        "object_kind":"push", "project":{"id":42}, "project_id":42, "user_id":20,
+        "ref":"refs/heads/trunk", "commits":[commit], "total_commits_count":1
+    });
+    deliver(
+        hook("Push Hook", lab_push, "push"),
+        Some(json!({"state":"closed"})),
+        Some(json!({"state_event":"close"})),
+    )
+    .await;
+    deliver(
+        hub_event("reopened"),
+        None,
+        Some(json!({"state_event":"reopen"})),
+    )
+    .await;
+    let hub_push = json!({
+        "repository":{"full_name":"acme/web","default_branch":"trunk"},
+        "ref":"refs/heads/trunk","commits":[commit]
+    });
+    deliver(
+        webhook("push", &hub_push, "whs"),
+        Some(json!({"state":"closed"})),
+        Some(json!({"state_event":"close"})),
+    )
+    .await;
+    deliver(webhook("push", &hub_push, "whs"), None, None).await;
+
+    // Neither the bot nor an external comment may produce a remote write.
+    deliver(
+        webhook(
+            "issues",
+            &github_issue_event("reopened", "rustrak-test[bot]"),
+            "whs",
+        ),
+        None,
+        None,
+    )
+    .await;
+    let mut bot = lab_event("reopen");
+    bot["user"]["id"] = json!(10);
+    deliver(hook("Issue Hook", bot, "bot"), None, None).await;
+    let mut comment = github_issue_event("created", "editor");
+    comment["comment"] = json!({"body":"Hub note","user":{"login":"editor"}});
+    deliver(webhook("issue_comment", &comment, "whs"), None, None).await;
+    let note = json!({
+        "object_kind":"note","project":{"id":42},"user":{"id":20},
+        "issue":{"id":9012,"iid":12,"project_id":42,"confidential":false},
+        "object_attributes":{"id":8,"noteable_type":"Issue","noteable_id":9012,"author_id":20,
+            "project_id":42,"action":"create","note":"Lab note","system":false,"internal":false}
+    });
+    deliver(hook("Note Hook", note, "note"), None, None).await;
+    assert_eq!(
+        gitlab
+            .calls()
+            .iter()
+            .filter(|c| c.method == "POST" && c.path.ends_with("/notes"))
+            .count(),
+        1
+    );
+}
+
+#[actix_web::test]
+async fn gitlab_write_rejection_does_not_stop_other_links() {
+    let db = TestDb::new().await;
+    let fake = FakeGitLab::start().await;
+    let project = project(&db).await;
+    configure(&db, &fake, project.id, json!({"gitlab_project_id":42})).await;
+    let issue = issue(&db, project.id, "src/main.rs").await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let token = token(&db).await;
+    let path = format!("/api/projects/{}/issues/{}", project.id, issue.id);
+    for reference in ["11", "12"] {
+        request!(
+            app,
+            token,
+            post,
+            &format!("{path}/gitlab/links"),
+            json!({"reference":reference}),
+            201
+        );
+    }
+    request!(
+        app,
+        token,
+        post,
+        &format!("{path}/comments"),
+        json!({"text":"Follow up"}),
+        201
+    );
+    request!(app, token, patch, &path, json!({"status":"resolved"}), 200);
+    crate::common::eventually(|| async {
+        let calls = fake.calls();
+        let notes = calls
+            .iter()
+            .filter(|c| c.method == "POST" && c.path.ends_with("/notes"))
+            .count();
+        let closed: i64 =
+            sqlx::query_scalar("SELECT number FROM gitlab_links WHERE state='closed'")
+                .fetch_optional(&db.pool)
+                .await
+                .unwrap()
+                .unwrap_or_default();
+        (notes == 4 && closed == 12).then_some(())
+    })
+    .await;
+    let links = request!(app, token, get, &format!("{path}/gitlab"), json!({}), 200);
+    assert_eq!(links["links"][0]["state"], "open");
+    assert_eq!(links["links"][1]["state"], "closed");
+}
+
+#[actix_web::test]
+async fn an_older_issue_delivery_cannot_win_a_slow_membership_check() {
+    let db = TestDb::new().await;
+    let fake = FakeGitLab::start().await;
+    let project = project(&db).await;
+    configure(&db, &fake, project.id, json!({"gitlab_project_id":42})).await;
+    let issue = issue(&db, project.id, "file.rs").await;
+    let admin = crate::common::seed_user(
+        &db.pool,
+        "owner@example.test",
+        rustrak::models::UserRole::Admin,
+    )
+    .await;
+    let token = crate::common::token_for(&db.pool, admin.id).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    request!(
+        app,
+        token,
+        put,
+        "/api/gitlab/me",
+        json!({"login":"dev"}),
+        200
+    );
+    let links = format!(
+        "/api/projects/{}/issues/{}/gitlab/links",
+        project.id, issue.id
+    );
+    request!(app, token, post, &links, json!({"reference":"7"}), 201);
+    let old = json!({
+        "object_kind":"issue","project":{"id":42},"user":{"id":20},
+        "changes":{"assignees":{"current":[]}},
+        "object_attributes":{"id":9001,"iid":7,"project_id":42,"action":"close",
+        "updated_at":"2026-04-02 11:00:00 UTC","title":"Older","state":"closed","confidential":false}
+    });
+    let mut new = old.clone();
+    new["object_attributes"]["action"] = json!("reopen");
+    new["object_attributes"]["state"] = json!("opened");
+    new["object_attributes"]["title"] = json!("Newer");
+    new["changes"]["updated_at"]["current"] = json!("2026-04-02T11:00:00.123Z");
+    new["changes"]["assignees"]["current"] = json!([{"username":"dev"}]);
+    let (wait, release) = fake.pause("GET", "/api/v4/projects/42/members/all/20");
+    let (older, ()) = tokio::join!(
+        test::call_service(&app, hook("Issue Hook", old, "old").to_request()),
+        async {
+            wait.await.unwrap();
+            let newer = test::call_service(&app, hook("Issue Hook", new, "new").to_request()).await;
+            assert_eq!(newer.status(), 204);
+            release.send(()).unwrap();
+        }
+    );
+    assert_eq!(older.status(), 204);
+    let local = IssueService::get_by_id(&db.pool, issue.id).await.unwrap();
+    assert!(!local.is_resolved());
+    assert_eq!(local.assigned_to, Some(admin.id));
+    let link: (String, String) = sqlx::query_as("SELECT title,state FROM gitlab_links")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(link, ("Newer".into(), "open".into()));
+    let note = json!({
+        "object_kind":"note","project":{"id":42},"user":{"id":20},
+        "issue":{"id":9001,"iid":7,"project_id":42,"confidential":false},
+        "object_attributes":{"id":5,"noteable_type":"Issue","noteable_id":9001,"author_id":20,
+            "project_id":42,"action":"create","updated_at":"2026-04-01 10:00:00 UTC",
+            "note":"Late comment","system":false,"internal":false}
+    });
+    let response = test::call_service(&app, hook("Note Hook", note, "note").to_request()).await;
+    assert_eq!(response.status(), 204);
+    let notes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM gitlab_notes")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(notes, 1);
+}
+
+#[actix_web::test]
+async fn a_pending_link_catches_up_and_status_writes_wait_for_the_previous_response() {
+    use rustrak::services::repository::mirror_status;
+    let db = TestDb::new().await;
+    let fake = FakeGitLab::start().await;
+    let project = project(&db).await;
+    configure(&db, &fake, project.id, json!({"gitlab_project_id":42})).await;
+    let issue = issue(&db, project.id, "file.rs").await;
+    let token = token(&db).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let links = format!(
+        "/api/projects/{}/issues/{}/gitlab/links",
+        project.id, issue.id
+    );
+    let (wait, release) = fake.pause("GET", "/api/v4/projects/42/issues/7");
+    tokio::join!(
+        async { request!(app, token, post, &links, json!({"reference":"7"}), 201) },
+        async {
+            wait.await.unwrap();
+            IssueService::resolve(&db.pool, issue.id).await.unwrap();
+            release.send(()).unwrap();
+        }
+    );
+    let cache = || async {
+        sqlx::query_scalar::<_, String>("SELECT state FROM gitlab_links")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap()
+    };
+    crate::common::eventually(|| async { (cache().await == "closed").then_some(()) }).await;
+    let (wait, release) = fake.pause("PUT", "/api/v4/projects/42/issues/7");
+    IssueService::unresolve(&db.pool, issue.id).await.unwrap();
+    let mirror = || mirror_status(db.pool.clone(), issue.id);
+    let (first, ()) = tokio::join!(mirror(), async {
+        wait.await.unwrap();
+        let second = mirror();
+        tokio::pin!(second);
+        // A concurrent mirror must not PUT a second reopen while the
+        // remote has applied the first but has not sent its response.
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(150), &mut second)
+                .await
+                .is_err()
+        );
+        IssueService::resolve(&db.pool, issue.id).await.unwrap();
+        release.send(()).unwrap();
+        second.await.unwrap();
+    });
+    first.unwrap();
+    assert_eq!(cache().await, "closed");
+    IssueService::unresolve(&db.pool, issue.id).await.unwrap();
+    mirror().await.unwrap();
+    assert_eq!(cache().await, "open");
+    let states: Vec<_> = fake
+        .calls()
+        .into_iter()
+        .filter(|call| call.method == "PUT")
+        .map(|call| call.body["state_event"].clone())
+        .collect();
+    assert_eq!(states, ["close", "reopen", "close", "reopen"]);
+}
+
+#[actix_web::test]
+async fn manual_and_automatic_creation_follow_assignment_changes_during_the_post() {
+    for automatic in [false, true] {
+        let db = TestDb::new().await;
+        let fake = FakeGitLab::start().await;
+        let project = project(&db).await;
+        configure(
+            &db,
+            &fake,
+            project.id,
+            json!({"gitlab_project_id":42,"auto_create_issues":automatic}),
+        )
+        .await;
+        let issue = issue(&db, project.id, "file.rs").await;
+        let user = crate::common::seed_user(
+            &db.pool,
+            "owner@example.test",
+            rustrak::models::UserRole::Admin,
+        )
+        .await;
+        let token = crate::common::token_for(&db.pool, user.id).await;
+        let app = crate::common::app_with_config(&db.pool, test_config()).await;
+        request!(
+            app,
+            token,
+            put,
+            "/api/gitlab/me",
+            json!({"login":"dev"}),
+            200
+        );
+        let (wait, release) = fake.pause("POST", "/api/v4/projects/42/issues");
+        let id = issue.id;
+        let path = format!("/api/projects/{}/issues/{id}/gitlab/issues", project.id);
+        tokio::join!(
+            async {
+                if automatic {
+                    rustrak::services::repository::auto_create(
+                        db.pool.clone(),
+                        project,
+                        issue,
+                        Some("error".into()),
+                        None,
+                        "https://rustrak.example.test".into(),
+                    )
+                    .await
+                    .unwrap();
+                } else {
+                    request!(app, token, post, &path, json!({"assignee":""}), 201);
+                }
+            },
+            async {
+                wait.await.unwrap();
+                IssueService::assign(&db.pool, id, Some(user.id), Some("user"))
+                    .await
+                    .unwrap();
+                release.send(()).unwrap();
+            }
+        );
+        let write = fake.wait_for("PUT", "/api/v4/projects/42/issues/7").await;
+        assert_eq!(write.body, json!({"assignee_ids":[20]}));
+    }
 }

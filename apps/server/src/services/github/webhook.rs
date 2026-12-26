@@ -8,7 +8,7 @@ use super::GitHubService;
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::github::{GitHubApp, RepoCommit};
-use crate::services::repository::resolve_fixed;
+use crate::services::repository::{self, Field, Origin, resolve_fixed};
 use crate::services::{IssueService, IssueSocialService};
 
 fn text<'a>(value: &'a Value, pointer: &str) -> &'a str {
@@ -59,6 +59,9 @@ async fn issues(pool: &DbPool, payload: &Value) -> AppResult<()> {
     let Some(number) = payload.pointer("/issue/number").and_then(Value::as_i64) else {
         return Ok(());
     };
+    if payload.pointer("/issue/pull_request").is_some() {
+        return Ok(());
+    }
     let links = GitHubService::links_to_remote(pool, repo, number).await?;
     if links.is_empty() {
         return Ok(());
@@ -71,10 +74,14 @@ async fn issues(pool: &DbPool, payload: &Value) -> AppResult<()> {
         text(payload, "/issue/state"),
     )
     .await?;
+    let source = Origin::GitHub {
+        repo: repo.to_owned(),
+        number,
+    };
     let status = match text(payload, "/action") {
         "closed" => crate::models::STATUS_RESOLVED,
         "reopened" => crate::models::STATUS_UNRESOLVED,
-        "assigned" | "unassigned" => return assignee(pool, payload, &links).await,
+        "assigned" | "unassigned" => return assignee(pool, payload, &links, source).await,
         _ => return Ok(()),
     };
     let data = json!({
@@ -89,10 +96,9 @@ async fn issues(pool: &DbPool, payload: &Value) -> AppResult<()> {
         if issue.status != status {
             IssueService::set_status(pool, issue.id, status, None).await?;
             IssueSocialService::add_activity(pool, issue.id, None, "set_status", &data).await?;
-            // Its other GitHub issues follow; this one already has the state.
-            super::sync::spawn(
+            repository::spawn(
                 "status sync",
-                super::sync::mirror_status(pool.clone(), issue.id),
+                repository::mirror(pool.clone(), issue.id, Field::Status, Some(source.clone())),
             );
         }
     }
@@ -107,11 +113,15 @@ async fn assignee(
     pool: &DbPool,
     payload: &Value,
     links: &[crate::models::github::IssueLink],
+    source: Origin,
 ) -> AppResult<()> {
-    let first = text(payload, "/issue/assignees/0/login");
-    let user_id = if first.is_empty() {
-        None
-    } else {
+    let Some(assignees) = payload["issue"]["assignees"].as_array() else {
+        return Ok(());
+    };
+    let user_id = if let Some(person) = assignees.first() {
+        let Some(first) = person["login"].as_str().filter(|login| !login.is_empty()) else {
+            return Ok(());
+        };
         let found: Option<(i32,)> =
             sqlx::query_as("SELECT id FROM users WHERE LOWER(github_login) = LOWER($1)")
                 .bind(first)
@@ -121,22 +131,22 @@ async fn assignee(
             Some((id,)) => Some(id),
             None => return Ok(()),
         }
+    } else {
+        None
     };
-    let remote = (
-        text(payload, "/repository/full_name").to_string(),
-        payload
-            .pointer("/issue/number")
-            .and_then(Value::as_i64)
-            .unwrap_or_default(),
-    );
     for link in links {
-        IssueService::assign(pool, link.issue_id, user_id, user_id.map(|_| "user")).await?;
-        // Its other GitHub issues follow. Not this one: it may have more
-        // assignees than the one Rustrak keeps.
-        super::sync::spawn(
-            "assignee sync",
-            super::sync::mirror_assignee(pool.clone(), link.issue_id, Some(remote.clone())),
-        );
+        let mut conn = pool.acquire().await?;
+        if repository::assign_on(&mut conn, link.issue_id, user_id).await? {
+            repository::spawn(
+                "assignee sync",
+                repository::mirror(
+                    pool.clone(),
+                    link.issue_id,
+                    Field::Assignee,
+                    Some(source.clone()),
+                ),
+            );
+        }
     }
     Ok(())
 }
@@ -239,9 +249,9 @@ async fn push(pool: &DbPool, payload: &Value) -> AppResult<()> {
             let resolved = resolve_fixed("github", &mut tx, &projects, &saved).await?;
             tx.commit().await?;
             for issue_id in resolved {
-                super::sync::spawn(
+                repository::spawn(
                     "status sync",
-                    super::sync::mirror_status(pool.clone(), issue_id),
+                    repository::mirror_status(pool.clone(), issue_id),
                 );
             }
         }

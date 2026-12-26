@@ -42,6 +42,7 @@ CREATE TABLE gitlab_links (
     title TEXT NOT NULL,
     url TEXT NOT NULL,
     state TEXT NOT NULL,
+    remote_updated_us INTEGER,
     created_at TEXT NOT NULL,
     UNIQUE (binding, number, issue_id)
 );
