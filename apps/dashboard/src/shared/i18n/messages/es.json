@@ -3342,6 +3342,7 @@
       "metaTitle": "GitHub",
       "subtitle": "Enlaza este proyecto con un repositorio para abrir su código desde el stack trace, encontrar el commit que lo rompió y mantener los issues sincronizados.",
       "unavailable": "{provider} no está disponible para este proyecto",
+      "disconnected": "Conecta {provider} en Integraciones antes de elegir un repositorio.",
       "goToIntegrations": "Abrir integraciones",
       "section": "Repositorio",
       "repository": "Repositorio",
@@ -3982,7 +3983,7 @@
       "client-keys": "Claves del SDK (DSN) con las que las aplicaciones envían eventos. Editar permite rotarlas o desactivarlas.",
       "project-members": "Miembros del proyecto y sus roles. Editar permite asignar y retirar roles en este proyecto.",
       "project-github": "El repositorio de GitHub enlazado a este proyecto.",
-      "gitlab": "Usa una cuenta dedicada con el alcance api y el rol Desarrollador. Solo estarán disponibles los proyectos indicados.",
+      "gitlab": "Permite ver el estado de la conexión de la instancia con GitLab. El permiso de edición permite conectar o desconectar GitLab y cambiar la plantilla predeterminada de incidencias.",
       "project-gitlab": "El repositorio de GitLab enlazado a este proyecto."
     }
   },

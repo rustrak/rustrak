@@ -147,13 +147,15 @@ export function RepositorySettings({
   // Without the list the page still works for a repository already chosen:
   // A provider being unreachable for a moment must not hide its settings.
   const choices = repositories.data ?? [];
-  const unavailable = repositories.isError && (
+  const unavailable = (repositories.isError || repositories.data === null) && (
     <div className="mb-4 flex flex-col gap-1.5 rounded-2xl border border-dashed border-border-subtle bg-surface px-5 py-4">
       <p className="text-value font-medium text-fg">
         {t('repository.unavailable', { provider: providerName[provider] })}
       </p>
       <p className="text-meta text-fg-subtle">
-        {describeError(repositories.error.error, tAll)}
+        {repositories.isError
+          ? describeError(repositories.error.error, tAll)
+          : t('repository.disconnected', { provider: providerName[provider] })}
       </p>
       <Link
         href="/settings/integrations"

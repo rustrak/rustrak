@@ -3342,6 +3342,7 @@
       "metaTitle": "GitHub",
       "subtitle": "Leagă acest proiect de un depozit ca să deschizi codul din stack trace, să găsești commitul care l-a stricat și să ții issue-urile sincronizate.",
       "unavailable": "{provider} nu este disponibil pentru acest proiect",
+      "disconnected": "Conectează {provider} în secțiunea Integrări înainte de a alege un depozit.",
       "goToIntegrations": "Deschide integrările",
       "section": "Depozit",
       "repository": "Depozit",
@@ -3982,7 +3983,7 @@
       "client-keys": "Cheile SDK (DSN) folosite de aplicații pentru a trimite evenimente. Editarea permite rotirea sau dezactivarea lor.",
       "project-members": "Membrii proiectului și rolurile lor. Editarea permite atribuirea și eliminarea rolurilor în acest proiect.",
       "project-github": "Repository-ul GitHub legat de acest proiect.",
-      "gitlab": "Folosește un cont dedicat cu domeniul api și rolul Dezvoltator. Vor fi disponibile doar proiectele indicate.",
+      "gitlab": "Permite vizualizarea stării conexiunii instanței la GitLab. Dreptul de editare permite conectarea sau deconectarea de la GitLab și modificarea șablonului implicit pentru probleme.",
       "project-gitlab": "Repository-ul GitLab legat de acest proiect."
     }
   },

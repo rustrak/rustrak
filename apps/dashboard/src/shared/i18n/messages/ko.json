@@ -3342,6 +3342,7 @@
       "metaTitle": "GitHub",
       "subtitle": "이 프로젝트를 저장소에 연결하면 스택 트레이스에서 코드를 열고, 문제를 일으킨 커밋을 찾고, 이슈를 동기화할 수 있습니다.",
       "unavailable": "이 프로젝트에서는 {provider}를 사용할 수 없습니다",
+      "disconnected": "저장소를 선택하기 전에 연동 설정에서 {provider}에 연결하세요.",
       "goToIntegrations": "연동 열기",
       "section": "저장소",
       "repository": "저장소",
@@ -3982,7 +3983,7 @@
       "client-keys": "애플리케이션이 이벤트를 보낼 때 쓰는 SDK 키(DSN). 편집 권한으로 키를 교체하거나 비활성화할 수 있습니다.",
       "project-members": "프로젝트 멤버와 역할. 편집 권한으로 이 프로젝트의 역할을 부여하고 제거할 수 있습니다.",
       "project-github": "이 프로젝트에 연결된 GitHub 저장소.",
-      "gitlab": "api 범위와 개발자 권한이 있는 전용 계정을 사용하세요. 지정한 프로젝트만 사용할 수 있습니다.",
+      "gitlab": "인스턴스의 GitLab 연결 상태를 확인할 수 있습니다. 편집 권한이 있으면 GitLab을 연결하거나 연결을 해제하고 기본 이슈 템플릿을 변경할 수 있습니다.",
       "project-gitlab": "이 프로젝트에 연결된 GitLab 저장소."
     }
   },

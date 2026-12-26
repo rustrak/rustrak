@@ -225,6 +225,7 @@ function EventView() {
           <>
             {githubLinks ? (
               <RepositoryIssueButton
+                key={`github-${projectId}-${issue.id}`}
                 provider="github"
                 projectId={projectId}
                 issueId={issue.id}
@@ -234,6 +235,7 @@ function EventView() {
             ) : undefined}
             {labLinks && (
               <RepositoryIssueButton
+                key={`gitlab-${projectId}-${issue.id}`}
                 provider="gitlab"
                 projectId={projectId}
                 issueId={issue.id}

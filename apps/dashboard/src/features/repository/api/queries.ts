@@ -23,10 +23,12 @@ export function repositoryQueries(provider: Provider) {
     /** The repositories the installation can see, to pick one for a project. */
     repositories: (projectId: number, canReadConnection: boolean) =>
       queryOptions({
-        queryKey: [...all(projectId), 'repositories'],
+        queryKey: [...all(projectId), 'repositories', canReadConnection],
         queryFn: async ({ client, signal }) => {
+          // A disconnected integration needs setup. A connected integration
+          // with no shared repositories has a valid, empty list.
           if (canReadConnection && !(await connected(client, provider)))
-            return [];
+            return null;
           return orThrow<Choice[]>(
             api()[provider].repositories({
               query: { project_id: projectId },

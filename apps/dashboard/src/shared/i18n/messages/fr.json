@@ -3342,6 +3342,7 @@
       "metaTitle": "GitHub",
       "subtitle": "Liez ce projet à un dépôt pour ouvrir son code depuis la stack trace, trouver le commit fautif et garder les tickets synchronisés.",
       "unavailable": "{provider} n'est pas disponible pour ce projet",
+      "disconnected": "Connectez {provider} dans les intégrations avant de choisir un dépôt.",
       "goToIntegrations": "Ouvrir les intégrations",
       "section": "Dépôt",
       "repository": "Dépôt",
@@ -3982,7 +3983,7 @@
       "client-keys": "Clés du SDK (DSN) utilisées par les applications pour envoyer des événements. Modifier permet de les renouveler ou de les désactiver.",
       "project-members": "Membres du projet et leurs rôles. Modifier permet d’attribuer et de retirer des rôles dans ce projet.",
       "project-github": "Le dépôt GitHub lié à ce projet.",
-      "gitlab": "Utilisez un compte dédié avec la portée api et le rôle Développeur. Seuls les projets indiqués seront accessibles.",
+      "gitlab": "Permet de consulter l’état de la connexion GitLab de l’instance. Le droit de modification permet de connecter ou déconnecter GitLab et de modifier le modèle de ticket par défaut.",
       "project-gitlab": "Le dépôt GitLab lié à ce projet."
     }
   },

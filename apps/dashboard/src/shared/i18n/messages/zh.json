@@ -3342,6 +3342,7 @@
       "metaTitle": "GitHub",
       "subtitle": "将此项目关联到仓库，即可从堆栈跟踪打开代码、找到导致问题的提交并同步 Issue。",
       "unavailable": "此项目无法使用 {provider}",
+      "disconnected": "请先在集成设置中连接 {provider}，再选择仓库。",
       "goToIntegrations": "打开集成",
       "section": "仓库",
       "repository": "仓库",
@@ -3982,7 +3983,7 @@
       "client-keys": "应用用于发送事件的 SDK 密钥（DSN）。编辑权限可轮换或禁用密钥。",
       "project-members": "项目成员及其角色。编辑权限可在此项目中分配和移除角色。",
       "project-github": "与此项目关联的 GitHub 仓库。",
-      "gitlab": "使用拥有 api 范围和开发者权限的专用账号。仅下列项目 ID 可用。",
+      "gitlab": "可查看实例的 GitLab 连接状态。拥有编辑权限后，还可连接或断开 GitLab，并修改默认的议题模板。",
       "project-gitlab": "与此项目关联的 GitLab 仓库。"
     }
   },

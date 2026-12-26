@@ -6,6 +6,7 @@ import {
 } from '@rustrak/ui';
 import { noop, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { useDeferredValue } from 'react';
 import { projectQueries } from '@/features/project/api/queries';
 import { repositoryQueries } from '@/features/repository/api/queries';
 import {
@@ -15,10 +16,26 @@ import {
 import { RepositorySettings } from '@/features/repository/ui/components/repository-settings';
 import { startIfAllowed } from '@/shared/api/permissions';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import type { Permissions } from '@/shared/lib/permissions';
 import { Link } from '@/shared/ui/components/link';
 import { NotAuthorized } from '@/shared/ui/components/not-authorized';
 import { PageLoading } from '@/shared/ui/components/page-loading';
-import { usePermissions } from '@/shared/ui/hooks/use-permissions';
+import {
+  usePermissions,
+  usePermissionsLater,
+} from '@/shared/ui/hooks/use-permissions';
+
+function selectedProvider(
+  permissions: Permissions,
+  id: number,
+  selected?: Provider,
+): Provider {
+  if (selected) return selected;
+  return !permissions.can('project-github', 'read', id) &&
+    permissions.can('project-gitlab', 'read', id)
+    ? 'gitlab'
+    : 'github';
+}
 
 export const Route = createFileRoute(
   '/_authenticated/projects/$id/settings/github',
@@ -37,8 +54,7 @@ export const Route = createFileRoute(
         queryClient,
         (p) =>
           p.can(resource, 'read', id) &&
-          (provider === (deps.provider ?? 'github') ||
-            !p.can('project-github', 'read', id)),
+          provider === selectedProvider(p, id, deps.provider),
         () => {
           void queryClient.query(reads.repository(id)).catch(noop);
           startIfAllowed(
@@ -70,8 +86,15 @@ function RepositoryPage() {
   const permissions = usePermissions();
   const hub = permissions.can('project-github', 'read', id);
   const lab = permissions.can('project-gitlab', 'read', id);
-  const selected = Route.useSearch().provider;
-  const provider = selected ?? (hub ? 'github' : 'gitlab');
+  const provider = selectedProvider(
+    permissions,
+    id,
+    Route.useSearch().provider,
+  );
+  const deferred = useDeferredValue(provider);
+  // Never keep a previous provider's form when access has changed.
+  const content = (deferred === 'gitlab' ? lab : hub) ? deferred : provider;
+  const stale = content !== provider;
   const t = useTranslations('github');
   return (
     <>
@@ -105,7 +128,13 @@ function RepositoryPage() {
         }
       />
       {(provider === 'gitlab' ? lab : hub) ? (
-        <Repository projectId={id} provider={provider} />
+        <div
+          aria-busy={stale}
+          inert={stale}
+          className={stale ? 'opacity-60' : undefined}
+        >
+          <Repository projectId={id} provider={content} />
+        </div>
       ) : (
         <NotAuthorized />
       )}
@@ -136,7 +165,7 @@ function Repository({
       provider={provider}
       readOnly={!canUpdate}
       // A new repository starts from its own saved mappings.
-      key={provider + (repository?.repo_full_name ?? 'none')}
+      key={`${projectId}-${provider}-${repository?.repo_full_name ?? 'none'}`}
       projectId={project.id}
       projectSlug={project.slug}
       repository={repository}
@@ -146,7 +175,11 @@ function Repository({
 
 function RepositoryLoading() {
   const t = useTranslations('github');
-  const provider = Route.useSearch().provider ?? 'github';
+  const provider = selectedProvider(
+    usePermissionsLater(),
+    Route.useParams().id,
+    Route.useSearch().provider,
+  );
   return (
     <PageLoading>
       <title>{providerName[provider]}</title>
