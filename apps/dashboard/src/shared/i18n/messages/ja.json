@@ -203,7 +203,7 @@
     "rolesDescription": "各ロールに許可する操作を定義",
     "mcpDescription": "MCP 経由で AI アシスタントを接続",
     "dataDescription": "イベント上限とプロジェクトが保存するデータ",
-    "githubDescription": "GitHub リポジトリを連携",
+    "githubDescription": "GitHub / GitLab リポジトリを連携",
     "pluginsDescription": "プラグインをインストールし、実行場所を選択"
   },
   "charts": {
@@ -589,7 +589,11 @@
       "resolvedByAge": "アクティビティがないためこのイシューを解決済みにしました",
       "resolvedByAgeHours": "{count} 時間アクティビティがなかったためこのイシューを解決済みにしました",
       "resolvedByAgeDays": "{count} 日間アクティビティがなかったためこのイシューを解決済みにしました",
-      "viaPlugin": "{plugin} 経由"
+      "viaPlugin": "{plugin} 経由",
+      "closedOnGitLab": "GitLab でリンクされたイシューをクローズしました",
+      "reopenedOnGitLab": "GitLab でリンクされたイシューを再オープンしました",
+      "gitlabCreated": "GitLab で {ref} を作成しました",
+      "gitlabAssign": "GitLab で担当者を変更しました"
     },
     "issueStatus": {
       "new": "新規",
@@ -1804,7 +1808,8 @@
       "current": "現在",
       "main": "メイン"
     },
-    "openInGitHub": "GitHub で開く"
+    "openInGitHub": "GitHub で開く",
+    "openInGitLab": "GitLab で開く"
   },
   "releases": {
     "columns": {
@@ -2909,7 +2914,8 @@
       "backToAlerts": "アラートに戻る",
       "backToProjects": "プロジェクトに戻る",
       "loadFailed": "連携を読み込めませんでした",
-      "githubLoadFailed": "GitHub 接続を読み込めませんでした"
+      "githubLoadFailed": "GitHub 接続を読み込めませんでした",
+      "gitlabLoadFailed": "GitLab 接続を読み込めませんでした"
     },
     "mcp": {
       "meta": {
@@ -3284,7 +3290,8 @@
         "email": "メール",
         "webhook": "Webhook",
         "customWebhook": "カスタム Webhook",
-        "github": "GitHub"
+        "github": "GitHub",
+        "gitlab": "GitLab"
       },
       "direct": {
         "title": "直接送信に使うインテグレーション",
@@ -3334,14 +3341,14 @@
     "repository": {
       "metaTitle": "GitHub",
       "subtitle": "このプロジェクトをリポジトリにリンクすると、スタックトレースからコードを開いたり、問題を引き起こしたコミットを見つけたり、Issue を同期したりできます。",
-      "unavailable": "このプロジェクトでは GitHub を利用できません",
+      "unavailable": "このプロジェクトでは {provider} を利用できません",
       "goToIntegrations": "連携を開く",
       "section": "リポジトリ",
       "repository": "リポジトリ",
       "repositoryDescription": "このプロジェクトのコードがある場所です。",
       "noRepositories": "アプリと共有されているリポジトリはありません",
       "choose": "リポジトリを選択",
-      "openOnGitHub": "GitHub で開く · {branch}",
+      "openOnGitHub": "{provider} で開く · {branch}",
       "stackTraces": "スタックトレース",
       "mappings": "パスマッピング",
       "mappingsDescription": "スタックトレース内のパスをリポジトリ内のファイルに変換します。例: /app/ → src/。設定がない場合、Rustrak はパスから推測します。",
@@ -3350,8 +3357,8 @@
       "addMapping": "マッピングを追加",
       "removeMapping": "マッピングを削除",
       "issues": "Issue",
-      "autoCreate": "GitHub Issue を自動で作成",
-      "autoCreateDescription": "新しいエラーが下記のフィルターを通過すると、Issue ごとに 1 回だけ GitHub Issue を作成します。",
+      "autoCreate": "{provider} Issue を自動で作成",
+      "autoCreateDescription": "新しいエラーが下記のフィルターを通過すると、Issue ごとに 1 回だけ {provider} Issue を作成します。",
       "fixes": "コミットから解決",
       "fixesDescription": "これで Issue が解決されると記載された、デフォルトブランチ上のコミットです。",
       "codeowners": "コードオーナー",
@@ -3362,43 +3369,43 @@
       "codeownersFailed": "CODEOWNERS を同期できませんでした",
       "danger": "危険な操作",
       "disconnect": "リポジトリを切断",
-      "disconnectDescription": "このプロジェクトの Issue と GitHub のリンクを停止します。既存のリンクは残ります。",
+      "disconnectDescription": "このプロジェクトの Issue と {provider} のリンクを停止します。既存のリンクは残ります。",
       "saveFailed": "リポジトリを保存できませんでした",
       "autoCreateFilters": "対象のエラー",
       "autoCreateFiltersDescription": "フィルターがない場合、すべての新しい Issue が作成されます。「最小イベント数」は、Issue がその回数発生するまで待ちます。"
     },
     "issue": {
-      "menu": "GitHub アクション",
+      "menu": "{provider} アクション",
       "open": "開く",
       "closed": "クローズ済み",
-      "create": "GitHub Issue を作成",
+      "create": "{provider} Issue を作成",
       "link": "既存の Issue をリンク…",
       "unlink": "#{number} のリンクを解除",
-      "createFailed": "GitHub Issue を作成できませんでした",
-      "linkFailed": "GitHub Issue をリンクできませんでした",
-      "unlinkFailed": "GitHub Issue のリンクを解除できませんでした",
-      "linkTitle": "GitHub Issue をリンク",
-      "linkDescription": "GitHub Issue の URL、またはこのプロジェクトのリポジトリ内の Issue について # を付けた番号（例: #42）を貼り付けてください。",
+      "createFailed": "{provider} Issue を作成できませんでした",
+      "linkFailed": "{provider} Issue をリンクできませんでした",
+      "unlinkFailed": "{provider} Issue のリンクを解除できませんでした",
+      "linkTitle": "{provider} Issue をリンク",
+      "linkDescription": "{provider} Issue の URL、またはこのプロジェクトのリポジトリ内の Issue について # を付けた番号（例: #42）を貼り付けてください。",
       "linkSubmit": "リンク",
-      "createTitle": "GitHub Issue を作成",
-      "createDescription": "最新のイベントと GitHub テンプレートから開始します。作成前に内容を編集できます。",
+      "createTitle": "{provider} Issue を作成",
+      "createDescription": "最新のイベントと {provider} テンプレートから開始します。作成前に内容を編集できます。",
       "titleField": "タイトル",
       "bodyField": "説明",
       "labelsField": "ラベル（カンマ区切り）",
       "createSubmit": "Issue を作成",
-      "assigneeField": "担当者（GitHub ユーザー名）"
+      "assigneeField": "担当者（{provider} ユーザー名）"
     },
     "code": {
-      "connect": "このプロジェクトを GitHub に接続",
+      "connect": "このプロジェクトを {provider} に接続",
       "title": "コード",
       "suspect": "疑わしいコミット",
       "owners": "オーナー"
     },
     "account": {
-      "title": "GitHub ユーザー名",
-      "description": "Rustrak で Issue があなたに割り当てられると、リンクされた GitHub Issue もあなたに割り当てられます。その逆も同様です。",
-      "saved": "GitHub ユーザー名を保存しました",
-      "saveFailed": "GitHub ユーザー名を保存できませんでした"
+      "title": "{provider} ユーザー名",
+      "description": "Rustrak で Issue があなたに割り当てられると、リンクされた {provider} Issue もあなたに割り当てられます。その逆も同様です。",
+      "saved": "{provider} ユーザー名を保存しました",
+      "saveFailed": "{provider} ユーザー名を保存できませんでした"
     },
     "setup": {
       "title": "GitHub をセットアップ",
@@ -3426,11 +3433,11 @@
       }
     },
     "template": {
-      "section": "GitHub Issue テンプレート",
-      "instanceDescription": "すべてのプロジェクトで、Rustrak が作成するすべての GitHub Issue の冒頭に付く内容です。プロジェクトは独自の内容を追加できます。",
+      "section": "{provider} Issue テンプレート",
+      "instanceDescription": "すべてのプロジェクトで、Rustrak が作成するすべての {provider} Issue の冒頭に付く内容です。プロジェクトは独自の内容を追加できます。",
       "projectDescription": "インスタンスのテンプレートに追加されます: ここのラベルはインスタンスのラベルに加わり、ここで設定したタイトルプレフィックスやフッターはインスタンス側の設定を置き換えます。",
       "labels": "ラベル",
-      "labelsDescription": "カンマ区切りです。まだ存在しないラベルは GitHub が作成します。",
+      "labelsDescription": "カンマ区切りです。まだ存在しないラベルは {provider} が作成します。",
       "titlePrefix": "タイトルプレフィックス",
       "titlePrefixDescription": "Issue のタイトルの前に付けます。",
       "bodyFooter": "説明のフッター",
@@ -3884,7 +3891,9 @@
       "project": "プロジェクト設定",
       "client-keys": "SDK キー（DSN）",
       "project-members": "プロジェクトメンバー",
-      "project-github": "リポジトリ連携"
+      "project-github": "リポジトリ連携",
+      "gitlab": "GitLab",
+      "project-gitlab": "GitLab · リポジトリ連携"
     },
     "you": "（あなた）",
     "owner": "オーナー",
@@ -3972,7 +3981,9 @@
       "project": "プロジェクト名、プラットフォーム、データ、プロダクト。削除するとプロジェクトとそのデータが完全に削除されます。",
       "client-keys": "アプリケーションがイベント送信に使用する SDK キー（DSN）。編集権限でローテーションや無効化ができます。",
       "project-members": "プロジェクトメンバーとそのロール。編集権限でこのプロジェクトのロールを割り当て・削除できます。",
-      "project-github": "このプロジェクトに連携された GitHub リポジトリ。"
+      "project-github": "このプロジェクトに連携された GitHub リポジトリ。",
+      "gitlab": "api スコープと開発者権限を持つ専用アカウントを使用してください。指定したプロジェクトのみ利用できます。",
+      "project-gitlab": "このプロジェクトに連携された GitLab リポジトリ。"
     }
   },
   "workspaceIssues": {
@@ -4295,5 +4306,21 @@
       "environmentRequired": "環境を入力してください。",
       "assertionJson": "JSON オブジェクトを入力してください。"
     }
+  },
+  "gitlab": {
+    "url": "GitLab URL",
+    "token": "アクセストークン",
+    "access": "api スコープと開発者権限を持つ専用アカウントを使用してください。指定したプロジェクトのみ利用できます。",
+    "project": "プロジェクト ID",
+    "signing": "Webhook 署名トークン",
+    "instructions": "GitLab の各プロジェクトでこの URL にイシュー、コメント、プッシュの Webhook を追加し、プロジェクトごとに署名トークンを生成してください（GitLab 19.0 以降）。",
+    "add": "プロジェクトを追加",
+    "remove": "プロジェクトを削除",
+    "connect": "GitLab に接続",
+    "test": "接続をテスト",
+    "verified": "GitLab への接続を確認しました",
+    "failed": "GitLab へのリクエストに失敗しました",
+    "disconnect": "GitLab を切断",
+    "forget": "接続とプロジェクト設定を削除し、既存のリンクは保持します。GitLab 側で Webhook を削除し、トークンを失効させてください。"
   }
 }

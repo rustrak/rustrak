@@ -8,6 +8,7 @@ export default defineConfig({
   core: { issues: ['read', 'update'] },
   integrations: { direct: ['email', 'webhook'] },
   github: true,
+  gitlab: true,
   permissions: {
     stats: { scope: 'project', actions: ['read'] },
     'instance-echo': { scope: 'instance', actions: ['read'] },

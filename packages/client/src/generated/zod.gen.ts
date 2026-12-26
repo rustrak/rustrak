@@ -554,6 +554,13 @@ export const zCreateGitHubIssue = z.object({
     title: z.nullish(z.string())
 });
 
+export const zCreateGitLabIssue = z.object({
+    assignee: z.nullish(z.string()),
+    body: z.nullish(z.string()),
+    labels: z.nullish(z.array(z.string())),
+    title: z.nullish(z.string())
+});
+
 /**
  * DTO for creating a new project
  */
@@ -804,6 +811,37 @@ export const zGitHubRepository = z.object({
     private: z.boolean()
 });
 
+export const zGitLabIssueDraft = z.object({
+    assignee: z.nullable(z.string()),
+    assignees: z.array(z.string()),
+    body: z.string(),
+    labels: z.array(z.string()),
+    title: z.string()
+});
+
+export const zGitLabLogin = z.object({
+    login: z.nullable(z.string())
+});
+
+export const zGitLabProjectKey = z.object({
+    project_id: z.int(),
+    signing_token: z.string()
+});
+
+export const zConnectGitLab = z.object({
+    access_token: z.string(),
+    projects: z.array(zGitLabProjectKey),
+    web_url: z.string()
+});
+
+export const zGitLabRepository = z.object({
+    default_branch: z.string(),
+    full_name: z.string(),
+    gitlab_project_id: z.int(),
+    html_url: z.string(),
+    private: z.boolean()
+});
+
 export const zGlobPattern = z.object({
     value: z.string()
 });
@@ -1001,6 +1039,29 @@ export const zGitHubStatus = z.object({
     webhook_url: z.string()
 });
 
+export const zGitLabProjectRepository = z.object({
+    auto_create_conditions: z.record(z.string(), z.unknown()),
+    auto_create_issues: z.boolean(),
+    code_mappings: z.array(zCodeMapping),
+    codeowners_rules: z.nullable(z.int().check(z.gte(0))),
+    codeowners_synced_at: z.nullable(z.iso.datetime({ offset: true })),
+    default_branch: z.string(),
+    gitlab_project_id: z.int(),
+    html_url: z.string(),
+    issue_template: zIssueTemplate,
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    repo_full_name: z.string()
+});
+
+export const zGitLabStatus = z.object({
+    issue_template: zIssueTemplate,
+    last_webhook_at: z.nullable(z.iso.datetime({ offset: true })),
+    project_ids: z.array(z.int()),
+    username: z.nullable(z.string()),
+    web_url: z.nullable(z.string()),
+    webhook_url: z.string()
+});
+
 export const zJsonPathOperand = z.union([
     z.object({
         jsonpath_op: z.enum(['none'])
@@ -1064,6 +1125,10 @@ export const zKindAge = z.object({
 });
 
 export const zLinkGitHubIssue = z.object({
+    reference: z.string()
+});
+
+export const zLinkGitLabIssue = z.object({
     reference: z.string()
 });
 
@@ -2035,6 +2100,12 @@ export const zIssueGitHub = z.object({
     suspect_commits: z.array(zRepoCommit)
 });
 
+export const zIssueGitLab = z.object({
+    links: z.array(zIssueLink),
+    owners: z.array(z.string()),
+    suspect_commits: z.array(zRepoCommit)
+});
+
 /**
  * Every resource a permission can name.
  */
@@ -2045,6 +2116,7 @@ export const zResource = z.enum([
     'roles',
     'api-tokens',
     'integrations',
+    'gitlab',
     'github-app',
     'storage',
     'mcp',
@@ -2063,6 +2135,7 @@ export const zResource = z.enum([
     'project',
     'client-keys',
     'project-members',
+    'project-gitlab',
     'project-github'
 ]);
 
@@ -3153,6 +3226,7 @@ export const zPluginSummary = z.object({
     directIntegrations: z.array(zProviderType),
     events: z.array(z.string()),
     github: z.boolean(),
+    gitlab: z.boolean(),
     icon: z.nullable(z.string()),
     id: z.string(),
     logo: z.nullable(z.string()),
@@ -3191,6 +3265,14 @@ export const zUpdateAlertRule = z.object({
     cooldown_minutes: z.nullish(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
     is_enabled: z.nullish(z.boolean()),
     name: z.nullish(z.string())
+});
+
+export const zUpdateGitLabRepository = z.object({
+    auto_create_conditions: z.nullish(z.record(z.string(), z.unknown())),
+    auto_create_issues: z.optional(z.boolean()),
+    code_mappings: z.optional(z.array(zCodeMapping)),
+    gitlab_project_id: z.int(),
+    issue_template: z.nullish(zIssueTemplate)
 });
 
 /**
@@ -4090,6 +4172,66 @@ export const zGithubWebhookBody = z.record(z.string(), z.unknown());
 export const zGithubWebhookResponse = z.void();
 
 /**
+ * Disconnect GitLab and retain historical issue links
+ */
+export const zGitlabDisconnectResponse = z.void();
+
+/**
+ * Show the GitLab connection and webhook address
+ */
+export const zGitlabStatusResponse = zGitLabStatus;
+
+export const zGitlabConnectBody = zConnectGitLab;
+
+/**
+ * Verify and connect a dedicated GitLab account
+ */
+export const zGitlabConnectResponse = zGitLabStatus;
+
+export const zGitlabPutIssueTemplateBody = zIssueTemplate;
+
+/**
+ * Save instance defaults for GitLab issues
+ */
+export const zGitlabPutIssueTemplateResponse = zIssueTemplate;
+
+/**
+ * Read your GitLab username
+ */
+export const zGitlabGetMyLoginResponse = zGitLabLogin;
+
+export const zGitlabPutMyLoginBody = zGitLabLogin;
+
+/**
+ * Map or clear your GitLab username
+ */
+export const zGitlabPutMyLoginResponse = zGitLabLogin;
+
+export const zGitlabRepositoriesQuery = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * List the allowed GitLab repositories
+ */
+export const zGitlabRepositoriesResponse = z.array(zGitLabRepository);
+
+/**
+ * Verify access to all configured GitLab projects
+ */
+export const zGitlabTestConnectionResponse = z.void();
+
+/**
+ * Signed GitLab Project Hook
+ */
+export const zGitlabWebhookBody = z.record(z.string(), z.unknown());
+
+/**
+ * Process a signed GitLab Project Hook
+ */
+export const zGitlabWebhookResponse = z.void();
+
+/**
  * List of notification channels
  */
 export const zAlertChannelsListResponse = z.array(zAlertIntegration);
@@ -4793,6 +4935,44 @@ export const zGithubSyncCodeownersPath = z.object({
  */
 export const zGithubSyncCodeownersResponse = zProjectRepository;
 
+export const zGitlabDeleteProjectRepositoryPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Stop syncing the GitLab repository
+ */
+export const zGitlabDeleteProjectRepositoryResponse = z.void();
+
+export const zGitlabGetProjectRepositoryPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Get the GitLab repository for this project
+ */
+export const zGitlabGetProjectRepositoryResponse = z.nullable(zGitLabProjectRepository);
+
+export const zGitlabPutProjectRepositoryBody = zUpdateGitLabRepository;
+
+export const zGitlabPutProjectRepositoryPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Select a GitLab project and save its settings
+ */
+export const zGitlabPutProjectRepositoryResponse = z.nullable(zGitLabProjectRepository);
+
+export const zGitlabSyncCodeownersPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Refresh GitLab CODEOWNERS
+ */
+export const zGitlabSyncCodeownersResponse = z.nullable(zGitLabProjectRepository);
+
 export const zIssuesBulkDeleteBody = zBulkDeleteIssues;
 
 export const zIssuesBulkDeletePath = z.object({
@@ -5062,6 +5242,61 @@ export const zGithubUnlinkIssuePath = z.object({
  * Link removed
  */
 export const zGithubUnlinkIssueResponse = z.void();
+
+export const zGitlabIssuePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid()
+});
+
+/**
+ * Show linked issues, suspect commits and GitLab code owners
+ */
+export const zGitlabIssueResponse = zIssueGitLab;
+
+export const zGitlabIssueDraftPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid()
+});
+
+/**
+ * Prepare a GitLab issue from the latest event
+ */
+export const zGitlabIssueDraftResponse = zGitLabIssueDraft;
+
+export const zGitlabCreateIssueBody = zCreateGitLabIssue;
+
+export const zGitlabCreateIssuePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid()
+});
+
+/**
+ * Open and link a new GitLab issue
+ */
+export const zGitlabCreateIssueResponse = zIssueLink;
+
+export const zGitlabLinkIssueBody = zLinkGitLabIssue;
+
+export const zGitlabLinkIssuePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid()
+});
+
+/**
+ * Link an existing GitLab issue by IID or URL
+ */
+export const zGitlabLinkIssueResponse = zIssueLink;
+
+export const zGitlabUnlinkIssuePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid(),
+    link_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Remove the link without deleting the GitLab issue
+ */
+export const zGitlabUnlinkIssueResponse = z.void();
 
 export const zIssuesGetHashesPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),

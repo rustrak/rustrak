@@ -38,6 +38,7 @@ export default defineConfig({
 | `network` | No | `{ allowedHosts: [...] }`: the hosts `ctx.fetch` may call. Without it the plugin has no network. See [Outbound HTTP](/plugins/network) |
 | `core` | No | `{ issues: ['read', 'update'] }`: what it may do on Rustrak's issues. See [Rustrak's data](/plugins/core) |
 | `integrations` | No | `{ direct: ['email'] }`: for a plugin whose own users choose where each message goes, the kinds of integration it sends through directly. See [Integrations](/plugins/integrations) |
+| `gitlab` | No | Allows repository listing, issue creation and comments through [GitLab](/plugins/integrations#gitlab) |
 | `github` | No | `true`: it opens and comments on GitHub issues through the GitHub App. See [Integrations](/plugins/integrations) |
 | `settings` | No | What the admin can set. See [Settings](#settings) |
 | `permissions` | No | What people can be granted. See [Permissions](#permissions) |

@@ -246,7 +246,7 @@ export const PROJECT_SETTINGS: NavPage[] = [
     reads: 'project-github',
     command: {
       descriptionKey: 'commands.githubDescription',
-      keywords: ['github', 'repository', 'codeowners'],
+      keywords: ['github', 'gitlab', 'repository', 'codeowners'],
     },
   },
   {
@@ -480,6 +480,12 @@ export function allowed(
   permissions: Permissions,
   projectId?: number,
 ): boolean {
+  if (
+    page.reads === 'project-github' &&
+    projectId !== undefined &&
+    permissions.can('project-gitlab', 'read', projectId)
+  )
+    return true;
   if (page.reads && projectId !== undefined) {
     return permissions.can(page.reads, 'read', projectId);
   }

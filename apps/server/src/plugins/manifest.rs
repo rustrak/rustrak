@@ -93,6 +93,9 @@ pub struct Capabilities {
     /// Whether it acts on GitHub through the GitHub App.
     #[serde(default)]
     pub github: bool,
+    /// Independent of the GitHub App capability.
+    #[serde(default)]
+    pub gitlab: bool,
 }
 
 /// The core permissions a plugin may declare: what `ctx.issues()` checks.
@@ -108,6 +111,7 @@ pub const INTEGRATIONS: &[&str] = &[
     "custom_webhook",
     "direct",
     "github",
+    "gitlab",
 ];
 
 impl Capabilities {
@@ -141,6 +145,7 @@ impl Default for Capabilities {
             core: Vec::new(),
             direct_integrations: Vec::new(),
             github: false,
+            gitlab: false,
         }
     }
 }
@@ -574,6 +579,7 @@ impl Manifest {
         for kind in &code.integrations {
             let declared = match *kind {
                 "github" => self.capabilities.github,
+                "gitlab" => self.capabilities.gitlab,
                 "direct" => !self.capabilities.direct_integrations.is_empty(),
                 _ => self
                     .integration_settings()
@@ -584,6 +590,7 @@ impl Manifest {
                     "the code sends through {kind} integrations but the manifest declares no {}",
                     match *kind {
                         "github" => "capabilities.github",
+                        "gitlab" => "capabilities.gitlab",
                         "direct" => "capabilities.direct_integrations",
                         _ => "integration setting of that kind",
                     }
@@ -747,6 +754,7 @@ impl Manifest {
             .integration_settings()
             .map(|(_, k)| k.to_string())
             .chain(c.github.then(|| "github".to_string()))
+            .chain(c.gitlab.then(|| "gitlab".to_string()))
             .collect();
         let direct: Vec<String> = c
             .direct_integrations

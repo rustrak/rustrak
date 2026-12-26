@@ -490,6 +490,38 @@ interface github {
   comment: func(issue-id: string, text: string) -> result<list<issue-link>, integration-error>;
 }
 
+/// The GitLab account connected to Rustrak. What a plugin writes on
+/// GitLab says it came from the plugin.
+interface gitlab {
+  use integration-types.{integration-error};
+
+  /// What `create-issue` sets; what is left out comes from the project's
+  /// issue template, as the issue page's button does.
+  record new-issue {
+    /// Full project path. None: the project's repository.
+    repository: option<string>,
+    title: option<string>,
+    body: option<string>,
+    labels: option<list<string>>,
+    /// A GitLab login.
+    assignee: option<string>,
+  }
+
+  /// A GitLab issue linked to a Rustrak issue.
+  record issue-link {
+    repository: string,
+    number: u64,
+    url: string,
+  }
+
+  /// Full paths of GitLab repositories available to the plugin.
+  repositories: func() -> result<list<string>, integration-error>;
+  /// Opens a GitLab issue for the Rustrak issue `issue-id` and links them.
+  create-issue: func(issue-id: string, issue: new-issue) -> result<issue-link, integration-error>;
+  /// Comments on the GitLab issues linked to `issue-id`: those commented on.
+  comment: func(issue-id: string, text: string) -> result<list<issue-link>, integration-error>;
+}
+
 interface log {
   enum level { debug, info, warn, error }
   write: func(level: level, message: string);
@@ -561,4 +593,5 @@ world plugin-with-integrations {
   import custom-webhook;
   import direct;
   import github;
+  import gitlab;
 }

@@ -34,3 +34,19 @@ describe('frameSourceUrl', () => {
     expect(frameSourceUrl(repo, undefined)).toBeNull();
   });
 });
+
+it('encodes GitLab paths on the default branch and uses the first matching root', () => {
+  const gitlab = {
+    ...repo,
+    html_url: 'https://gitlab.example.com/group/sub/web',
+    default_branch: 'release/v2',
+    code_mappings: [
+      ...repo.code_mappings,
+      { stack_root: '/app/lib/', source_root: 'ignored' },
+    ],
+  };
+  expect(frameSourceUrl(gitlab, '/app/lib/a #1.ts', 17, 'gitlab')).toBe(
+    'https://gitlab.example.com/group/sub/web/-/blob/release/v2/src/lib/a%20%231.ts#L17',
+  );
+  expect(frameSourceUrl(gitlab, '/app/../x', 4, 'gitlab')).toBeNull();
+});

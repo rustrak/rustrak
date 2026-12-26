@@ -28,6 +28,7 @@ mod feedback_test;
 mod field_errors_test;
 mod forward_test;
 mod github_test;
+mod gitlab_test;
 mod global_issues_test;
 mod health_test;
 mod ingest_test;

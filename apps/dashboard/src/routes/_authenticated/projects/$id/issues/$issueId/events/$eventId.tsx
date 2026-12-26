@@ -1,3 +1,4 @@
+import type { IssueLink } from '@rustrak/client';
 import {
   Button,
   CollapsePanelIcon,
@@ -19,15 +20,18 @@ import {
   splitIssueTitle,
 } from '@/features/event/lib/event-payload';
 import { EventLoading } from '@/features/event/ui/components/event-loading';
-import { githubQueries } from '@/features/github/api/queries';
-import { frameSourceUrl } from '@/features/github/lib/source-url';
-import { IssueGitHubButton } from '@/features/github/ui/components/issue-github-button';
 import { issueQueries } from '@/features/issue/api/queries';
 import { useAssignable } from '@/features/issue/ui/hooks/use-assignable';
 import { pluginQueries } from '@/features/plugin/api/queries';
 import { PluginWidgets } from '@/features/plugin/ui/components/plugin-widgets';
 import { projectQueries } from '@/features/project/api/queries';
 import { issueReplays } from '@/features/replay/api/queries';
+import {
+  githubQueries,
+  gitlabQueries,
+} from '@/features/repository/api/queries';
+import { frameSourceUrl } from '@/features/repository/lib/source-url';
+import { RepositoryIssueButton } from '@/features/repository/ui/components/repository-issue-button';
 import { userQueries } from '@/features/user/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
 import { useTranslations } from '@/shared/i18n/use-translations';
@@ -39,11 +43,19 @@ import { EventSections } from './$eventId/-components/event-sections';
 import { EventTrends } from './$eventId/-components/event-trends';
 import { IssueHeader } from './$eventId/-components/issue-header';
 
+// Unloaded links are not an empty list. A disconnected repository keeps
+// historical links available for viewing and unlinking.
+function visibleLinks(code: { links: IssueLink[] } | null, connected: boolean) {
+  return code && (connected || code.links.length > 0) ? code.links : null;
+}
+
 function eventReads(projectId: number, issueId: string, eventId: string) {
   return {
     issue: issueQueries.detail(projectId, issueId),
     event: eventQueries.detail(projectId, issueId, eventId),
     navigation: eventQueries.navigation(projectId, issueId, eventId),
+    gitlabRepository: gitlabQueries.repository(projectId),
+    gitlabCode: gitlabQueries.issue(projectId, issueId),
     repository: githubQueries.repository(projectId),
     userReports: issueQueries.userReports(projectId, issueId),
     attachments: eventQueries.attachments(projectId, issueId, eventId),
@@ -76,6 +88,12 @@ export const Route = createFileRoute(
       (p) => p.can('project-github', 'read', projectId),
       () => void queryClient.query(reads.repository).catch(noop),
     );
+    startIfAllowed(
+      queryClient,
+      (p) => p.can('project-gitlab', 'read', projectId),
+      () => void queryClient.query(reads.gitlabRepository).catch(noop),
+    );
+    void queryClient.query(reads.gitlabCode).catch(noop);
     void queryClient.infiniteQuery(reads.userReports).catch(noop);
     void queryClient.query(reads.attachments).catch(noop);
     void queryClient.query(reads.stats30d).catch(noop);
@@ -123,6 +141,10 @@ function EventView() {
       enabled: permissions.can('project-github', 'read', projectId),
     }).data ?? null;
   // Non-blocking, but a failure shows in its section rather than as "none".
+  const labRead = permissions.can('project-gitlab', 'read', projectId);
+  const labQuery = useQuery({ ...reads.gitlabRepository, enabled: labRead });
+  const labRepo = labRead ? labQuery.data : null;
+  const labCode = useQuery(reads.gitlabCode).data ?? null;
   const attachments = useQuery(reads.attachments);
   const stats30d = useQuery(reads.stats30d).data ?? null;
   const aggregates = useQuery(reads.aggregates).data ?? null;
@@ -165,20 +187,21 @@ function EventView() {
       activity={activity}
       code={code}
       connected={repository !== null}
+      labCode={labCode}
+      labConnected={labRead && labQuery.isSuccess ? !!labRepo : null}
       members={members}
       me={me}
     />
   );
-  const sourceUrl = repository
-    ? (frame: { filename?: string; lineno?: number | null }) =>
-        frameSourceUrl(repository, frame.filename, frame.lineno)
-    : undefined;
-  // Links outlive a disconnected repository and can still be unlinked.
-  // Unloaded links are not "no links": offering Create then could open a
-  // second GitHub issue for one already linked.
-  const githubLinks =
-    code && (repository || code.links.length > 0) ? code.links : null;
-
+  const sourceUrl = (frame: { filename?: string; lineno?: number | null }) => ({
+    github:
+      repository && frameSourceUrl(repository, frame.filename, frame.lineno),
+    gitlab:
+      labRepo &&
+      frameSourceUrl(labRepo, frame.filename, frame.lineno, 'gitlab'),
+  });
+  const labLinks = visibleLinks(labCode, !!labRepo);
+  const githubLinks = visibleLinks(code, !!repository);
   return (
     // On a phone the whole page scrolls as one; from lg the reading column
     // and the rail scroll on their own, under a header that stays.
@@ -199,14 +222,27 @@ function EventView() {
         titleType={titleType}
         message={message}
         github={
-          githubLinks ? (
-            <IssueGitHubButton
-              projectId={projectId}
-              issueId={issue.id}
-              links={githubLinks}
-              canLink={repository != null}
-            />
-          ) : undefined
+          <>
+            {githubLinks ? (
+              <RepositoryIssueButton
+                provider="github"
+                projectId={projectId}
+                issueId={issue.id}
+                links={githubLinks}
+                canLink={repository != null}
+              />
+            ) : undefined}
+            {labLinks && (
+              <RepositoryIssueButton
+                provider="gitlab"
+                projectId={projectId}
+                issueId={issue.id}
+                links={labLinks}
+                canLink={!!labRepo}
+                readOnly={!permissions.can('issues', 'update', projectId)}
+              />
+            )}
+          </>
         }
         markdown={() =>
           eventToMarkdown({

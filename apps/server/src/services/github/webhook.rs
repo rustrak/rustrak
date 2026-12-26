@@ -4,10 +4,11 @@
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 
-use super::{GitHubService, fixes_references};
+use super::GitHubService;
 use crate::db::DbPool;
 use crate::error::AppResult;
 use crate::models::github::{GitHubApp, RepoCommit};
+use crate::services::repository::resolve_fixed;
 use crate::services::{IssueService, IssueSocialService};
 
 fn text<'a>(value: &'a Value, pointer: &str) -> &'a str {
@@ -235,7 +236,7 @@ async fn push(pool: &DbPool, payload: &Value) -> AppResult<()> {
         // push must not resolve an issue that came back since.
         let mut tx = pool.begin().await?;
         if GitHubService::save_commit(&mut *tx, &saved).await? {
-            let resolved = resolve_fixed(&mut tx, &projects, &saved).await?;
+            let resolved = resolve_fixed("github", &mut tx, &projects, &saved).await?;
             tx.commit().await?;
             for issue_id in resolved {
                 super::sync::spawn(
@@ -246,45 +247,4 @@ async fn push(pool: &DbPool, payload: &Value) -> AppResult<()> {
         }
     }
     Ok(())
-}
-
-/// Resolves the issues `commit` says it fixes; `projects` holds each
-/// connected project's id and upper-cased slug.
-async fn resolve_fixed(
-    tx: &mut <crate::db::Db as sqlx::Database>::Connection,
-    projects: &[(i32, String)],
-    commit: &RepoCommit,
-) -> AppResult<Vec<uuid::Uuid>> {
-    let mut resolved = Vec::new();
-    for (slug, number) in fixes_references(&commit.message) {
-        for (project_id, _) in projects.iter().filter(|(_, s)| *s == slug) {
-            let issue: Option<(uuid::Uuid,)> = sqlx::query_as(
-                "UPDATE issues SET status = $3, substatus = NULL, status_details = '{}'
-                 WHERE project_id = $1 AND digest_order = $2 AND status <> $3
-                 RETURNING id",
-            )
-            .bind(project_id)
-            .bind(number)
-            .bind(crate::models::STATUS_RESOLVED)
-            .fetch_optional(&mut *tx)
-            .await?;
-            let Some((issue_id,)) = issue else {
-                continue;
-            };
-            let data = json!({
-                "status": crate::models::STATUS_RESOLVED,
-                "source": "github",
-                "commit": {
-                    "sha": commit.sha,
-                    "url": commit.url,
-                    "message": commit.message.lines().next().unwrap_or_default(),
-                    "author": commit.author_login.as_deref().unwrap_or(&commit.author_name),
-                },
-            })
-            .to_string();
-            IssueSocialService::add_activity_on(tx, issue_id, None, "set_status", &data).await?;
-            resolved.push(issue_id);
-        }
-    }
-    Ok(resolved)
 }

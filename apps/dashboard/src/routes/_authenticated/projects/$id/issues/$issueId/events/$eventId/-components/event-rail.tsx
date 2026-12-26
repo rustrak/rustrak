@@ -6,7 +6,6 @@ import type {
 } from '@rustrak/client';
 import { RailBlock } from '@rustrak/ui';
 import { useQuery } from '@tanstack/react-query';
-import { IssueCodeBlock } from '@/features/github/ui/components/issue-code-block';
 import { IssueActivity } from '@/features/issue/ui/components/issue-activity';
 import {
   type Assignable,
@@ -16,6 +15,7 @@ import { TagDistribution } from '@/features/issue/ui/components/tag-distribution
 import { pluginQueries } from '@/features/plugin/api/queries';
 import { issueReplays } from '@/features/replay/api/queries';
 import { IssueReplays } from '@/features/replay/ui/components/issue-replays';
+import { IssueCodeBlock } from '@/features/repository/ui/components/issue-code-block';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 
@@ -35,6 +35,8 @@ export function EventRail({
   activity,
   code,
   connected,
+  labCode,
+  labConnected,
   members,
   me,
 }: {
@@ -47,6 +49,8 @@ export function EventRail({
   code: IssueGitHub | null;
   /** Whether the project has a repository. */
   connected: boolean;
+  labCode: IssueGitHub | null;
+  labConnected: boolean | null;
   members: Assignable[];
   me: number;
 }) {
@@ -67,6 +71,9 @@ export function EventRail({
   // A connected repository with nothing to say about this issue gets no
   // block; an unconnected one gets the line that offers to connect it.
   const showCode =
+    labConnected === false ||
+    (labCode &&
+      (labCode.suspect_commits.length > 0 || labCode.owners.length > 0)) ||
     !connected ||
     (!!code && (code.suspect_commits.length > 0 || code.owners.length > 0));
 
@@ -94,6 +101,12 @@ export function EventRail({
             projectId={projectId}
             code={code}
             connected={connected ?? false}
+          />
+          <IssueCodeBlock
+            projectId={projectId}
+            code={labCode}
+            connected={labConnected}
+            provider="gitlab"
           />
         </RailBlock>
       ) : null}

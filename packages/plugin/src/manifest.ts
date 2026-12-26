@@ -105,6 +105,7 @@ export function buildManifest({
     core: coreManifest(config.core),
     direct_integrations: config.integrations?.direct,
     github: config.github || undefined,
+    gitlab: config.gitlab || undefined,
   };
   if (Object.values(capabilities).some((v) => v !== undefined))
     sections.push(table('[capabilities]', capabilities));

@@ -1,0 +1,10 @@
+DROP INDEX users_gitlab_login;
+ALTER TABLE users DROP COLUMN gitlab_login;
+DROP TABLE gitlab_openings;
+DROP TABLE gitlab_notes;
+DROP TABLE gitlab_deliveries;
+DROP TABLE gitlab_commits;
+DROP TABLE gitlab_links;
+DROP TABLE gitlab_repositories;
+DROP TABLE gitlab_projects;
+DROP TABLE gitlab_connection;

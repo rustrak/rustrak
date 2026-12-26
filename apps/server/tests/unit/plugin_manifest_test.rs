@@ -533,6 +533,8 @@ fn a_kind_the_code_sends_through_needs_a_setting_of_it_and_direct_its_kinds() {
     let err =
         with_integrations(&INTEGRATIONS.replace("github = true", ""), vec!["github"]).unwrap_err();
     assert!(err.contains("github"), "{err}");
+    let err = with_integrations(INTEGRATIONS, vec!["gitlab"]).unwrap_err();
+    assert!(err.contains("capabilities.gitlab"), "{err}");
     let err = with_integrations(
         &INTEGRATIONS.replace(r#"direct_integrations = ["email"]"#, ""),
         vec!["direct"],

@@ -1,18 +1,24 @@
 import type { IssueTemplate } from '@rustrak/client';
 import { Button, Input, SettingRow, Textarea } from '@rustrak/ui';
 import { useState } from 'react';
-import { parseLabels } from '@/features/github/lib/labels';
+import { parseLabels } from '@/features/repository/lib/labels';
+import {
+  type Provider,
+  providerName,
+} from '@/features/repository/model/provider';
 import { useTranslations } from '@/shared/i18n/use-translations';
 
 /**
- * The labels, title prefix and body footer a GitHub issue starts with,
+ * The labels, title prefix and body footer a repository issue starts with,
  * edited locally and saved together. The parent keys it on the saved value.
  */
 export function IssueTemplateFields({
   saved,
   disabled,
   onSave,
+  provider = 'github',
 }: {
+  provider?: Provider;
   saved: IssueTemplate;
   disabled: boolean;
   onSave: (template: IssueTemplate) => void;
@@ -42,7 +48,9 @@ export function IssueTemplateFields({
     <>
       <SettingRow
         title={t('template.labels')}
-        description={t('template.labelsDescription')}
+        description={t('template.labelsDescription', {
+          provider: providerName[provider],
+        })}
         htmlFor="github-template-labels"
       >
         <Input

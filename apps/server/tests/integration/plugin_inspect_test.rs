@@ -122,6 +122,7 @@ fn the_integrations_it_sends_through_are_the_ones_it_imports() {
             "direct",
             "email",
             "github",
+            "gitlab",
             "slack",
             "webhook"
         ]

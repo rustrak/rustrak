@@ -1,0 +1,109 @@
+---
+description: "Connect GitLab.com or a self-managed GitLab instance to link stack frames, sync issues and find the changes behind an error."
+---
+
+# GitLab repositories
+
+Connect a repository to open the file behind an error, see its owners and
+recent commits, and work on linked issues from either side. You can run this
+alongside GitHub. [GitLab's Sentry-compatible Error Tracking](/configuration/gitlab) uses a separate
+configuration and does not require a repository connection.
+
+## Connect an instance
+
+Use GitLab.com or a self-managed installation with [signed project
+webhooks](https://docs.gitlab.com/user/project/integrations/webhooks/).
+Signing tokens were introduced in GitLab 19.0. Check that the option is
+enabled on your installation. A legacy secret token alone cannot sign a
+delivery.
+
+1. Set `PUBLIC_URL` to the Rustrak address that GitLab and your users can reach.
+   Open **Settings → Integrations → GitLab** and copy the webhook URL.
+2. Create a dedicated GitLab account token with the `api` scope. Give the
+   account Developer access only to the projects you intend to connect.
+   A project access token works for a single project. Keep the account
+   separate from human contributors because Rustrak skips its own events.
+3. In each GitLab project, open **Settings → Webhooks** and add the copied
+   URL ending in `/api/gitlab/webhook`. Enable **Issues**, **Comments**
+   and **Push events**. Keep SSL verification enabled. Generate a separate
+   signing token for each project. Save the numeric project ID and the
+   signing token beginning with `whsec_`.
+4. Enter the GitLab base URL, including any installation path, and the
+   account token in Rustrak. Add each project ID and its signing token.
+   Connect and use **Test connection** to check API access. Only these
+   projects appear in the picker, even if the account can see others.
+5. After linking a repository, make a change as a project member and check
+   the last webhook time. Rustrak verifies the signature over the raw body,
+   requires a timestamp within five minutes, and rejects duplicate deliveries.
+   Keep both servers' clocks in sync.
+
+The base URL must use HTTPS. Rustrak blocks private destinations by default
+and never follows redirects with the token. For a trusted self-managed
+installation on a private network, the server operator can set
+`RUSTRAK_GITLAB_PRIVATE_URL` to that exact HTTPS base URL. Protect the
+Rustrak database and its backups as they contain the access and signing tokens.
+
+Instance setup requires `gitlab:update`. A project administrator with
+`project-gitlab:update` can choose any allowed project. Only include
+repositories you are comfortable sharing with these administrators.
+[Roles and permissions](/usage/roles) lists the separate read permissions.
+
+## Choose a repository
+
+Open **Settings → Repository → GitLab** in the Rustrak project. Choose
+the full project path, including any subgroups. The connection uses the
+numeric GitLab project ID. Reselect the project after a move or a default
+branch change to refresh the displayed path and branch.
+
+An in-app stack frame links to the file and line on the default branch.
+Add path mappings if the build changes paths. For example, map `/app/` to
+`src/` to open `src/main.ts` for `/app/main.ts`. The first matching prefix wins.
+
+Sync **CODEOWNERS** after changes. Rustrak reads the first file it finds on
+the default branch in this order, `CODEOWNERS`, `docs/CODEOWNERS`, then
+`.gitlab/CODEOWNERS`. The issue page also shows up to three of the most
+recent commits that touched the file in the 30 days before the first event.
+The history comes from default branch pushes received while connected.
+
+## Work with issues
+
+Set your own GitLab username under **Settings → Integrations → GitLab**
+to map assignments and give comments an author. A username maps to one
+Rustrak user and grants no additional permissions.
+
+- Open **GitLab** on an issue to review the latest exception, backlink,
+  title, description, labels and assignee before creating a GitLab issue.
+  Project labels extend instance labels without duplicates. A nonempty
+  project title prefix or footer overrides the corresponding instance value.
+- Link one or more existing issues using `42`, `#42`,
+  `group/subgroup/project#42` or the full issue URL. Each number belongs to
+  the selected project. Rustrak adds a backlink. Unlinking leaves the
+  GitLab issue intact. Confidential issues and merge requests are excluded.
+- Resolve, reopen or assign from either side. Regressions reopen linked
+  issues. Ignoring an error leaves GitLab alone. Rustrak copies new comments
+  and skips internal, confidential and system notes. Incoming comments require
+  Reporter access or higher. Issue and push events require Developer access.
+- Use `Fixes WEB-123` in a default branch commit to resolve the matching
+  Rustrak issue and record the commit. The verbs are `fix`, `fixes`, `fixed`,
+  `close`, `closes`, `closed`, `resolve`, `resolves` and `resolved`.
+  Rustrak fetches missing commits when GitLab truncates a push to 20.
+
+Review what you share. GitLab project readers can see copied exception
+details and comments even when they cannot open Rustrak. Rustrak treats
+line-leading GitLab quick actions as text.
+
+## Automatic creation
+
+Enable automatic creation in the repository settings. Choose the minimum
+level, environments and event count. The event at that count must match the
+filters. An existing active GitLab link skips creation. If a request times
+out, Rustrak looks for the service account's issue by a unique marker in the
+description. If it cannot confirm the result, check GitLab and link the
+issue manually before creating another.
+
+## Disconnect
+
+Removing a repository stops sync for that project. Disconnecting the
+instance removes credentials, repository settings and username mappings.
+Historical links remain visible and inactive. Reconnecting starts a new
+binding. Remove unused hooks and revoke obsolete tokens in GitLab.

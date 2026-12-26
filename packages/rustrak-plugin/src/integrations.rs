@@ -1,6 +1,6 @@
 //! Sending through the integrations configured in Rustrak:
 //! `ctx.slack("alerts")`, `ctx.email(..)`, `ctx.webhook(..)`,
-//! `ctx.custom_webhook(..)`, `ctx.direct()` and `ctx.github()`.
+//! `ctx.custom_webhook(..)`, `ctx.direct()`, `ctx.github()` and `ctx.gitlab()`.
 //!
 //! A plugin sends through integration settings: `type: 'integration'` in
 //! `rustrak.config.ts`, with the kind it takes. The admin picks one of
@@ -32,8 +32,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::__private::bindings::rustrak::plugin::{
-    custom_webhook, direct, email, github as gh, integration_types as it, slack, webhook,
-    webhook_types as wt,
+    custom_webhook, direct, email, github as gh, gitlab as gl, integration_types as it, slack,
+    webhook, webhook_types as wt,
 };
 use crate::http::Error;
 
@@ -283,20 +283,20 @@ impl Direct {
     }
 }
 
-/// What [`GitHub::create_issue`] sets; what is left `None` comes from the
+/// Fields for creating a repository issue. Omitted fields come from the
 /// project's issue template, as the issue page's button does.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct NewIssue {
-    /// `owner/repo`. None: the project's repository.
+    /// Full project path. None: the project's repository.
     pub repository: Option<String>,
     pub title: Option<String>,
     pub body: Option<String>,
     pub labels: Option<Vec<String>>,
-    /// A GitHub login.
+    /// A username on the selected provider.
     pub assignee: Option<String>,
 }
 
-/// A GitHub issue linked to a Rustrak issue.
+/// A repository issue linked to a Rustrak issue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueLink {
     pub repository: String,
@@ -342,6 +342,50 @@ impl GitHub {
     /// Comments on the GitHub issues linked to `issue_id`: those commented on.
     pub fn comment(&self, issue_id: &str, text: &str) -> Sent<Vec<IssueLink>> {
         Ok(gh::comment(issue_id, text)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+}
+
+impl From<gl::IssueLink> for IssueLink {
+    fn from(l: gl::IssueLink) -> Self {
+        Self {
+            repository: l.repository,
+            number: l.number,
+            url: l.url,
+        }
+    }
+}
+
+/// `ctx.gitlab()`: the GitLab account connected to Rustrak. What the plugin
+/// writes on GitLab says it came from the plugin.
+pub struct GitLab;
+
+impl GitLab {
+    /// Full paths of the GitLab projects available to the plugin.
+    pub fn repositories(&self) -> Sent<Vec<String>> {
+        Ok(gl::repositories()?)
+    }
+
+    /// Opens a GitLab issue for the Rustrak issue `issue_id` and links them.
+    pub fn create_issue(&self, issue_id: &str, issue: &NewIssue) -> Sent<IssueLink> {
+        Ok(gl::create_issue(
+            issue_id,
+            &gl::NewIssue {
+                repository: issue.repository.clone(),
+                title: issue.title.clone(),
+                body: issue.body.clone(),
+                labels: issue.labels.clone(),
+                assignee: issue.assignee.clone(),
+            },
+        )?
+        .into())
+    }
+
+    /// Comments on the GitLab issues linked to `issue_id`: those commented on.
+    pub fn comment(&self, issue_id: &str, text: &str) -> Sent<Vec<IssueLink>> {
+        Ok(gl::comment(issue_id, text)?
             .into_iter()
             .map(Into::into)
             .collect())

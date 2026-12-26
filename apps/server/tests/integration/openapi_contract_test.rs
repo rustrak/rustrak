@@ -57,6 +57,9 @@ const REDIRECTS: &[&str] = &[
 const NOT_SEEDED: &[&str] = &[
     // No GitHub App configured.
     "github.repositories",
+    // Requires a connected GitLab service account and a selected project.
+    "gitlab.repositories",
+    "gitlab.issueDraft",
     // A token only an emailed invitation or an SSO login hands out.
     "auth.getInvitation",
     "auth.ssoLink",

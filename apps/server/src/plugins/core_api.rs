@@ -21,7 +21,7 @@ use uuid::Uuid;
 use super::events::{PluginEvents, issue_data};
 use super::host::PluginHost;
 use super::runtime::{
-    core_types as wt, email, github, integration_types, issues as wit, slack, webhook_types,
+    core_types as wt, email, github, gitlab, integration_types, issues as wit, slack, webhook_types,
 };
 use crate::auth::ApiActor;
 use crate::db::DbPool;
@@ -53,8 +53,11 @@ pub enum CoreCall {
     /// The integrations shared with it, to send through directly.
     Shared,
     GitHubRepositories,
+    GitLabRepositories,
     GitHubCreateIssue(String, github::NewIssue),
+    GitLabCreateIssue(String, gitlab::NewIssue),
     GitHubComment(String, String),
+    GitLabComment(String, String),
 }
 
 /// The integration a send goes through.
@@ -77,6 +80,7 @@ pub enum CoreAnswer {
     Integrations(Vec<integration_types::Integration>),
     Repositories(Vec<String>),
     Links(Vec<github::IssueLink>),
+    GitLabLinks(Vec<gitlab::IssueLink>),
     Done,
 }
 
@@ -116,6 +120,8 @@ pub struct Caller {
     pub plugin: Arc<str>,
     /// Its manifest's `capabilities.core`.
     pub grants: Vec<(Resource, Action)>,
+    /// Separate from the GitHub import and the core issue permissions.
+    pub gitlab: bool,
     /// The person calling its route, and what they may do.
     pub person: Option<(Option<User>, Access)>,
     pub events: PluginEvents,

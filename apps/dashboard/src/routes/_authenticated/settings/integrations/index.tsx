@@ -6,11 +6,15 @@ import { alertQueries } from '@/features/alert/api/queries';
 import { alertProviders } from '@/features/alert/model/providers';
 import { alertsHref, channelsHref } from '@/features/alert/model/rule-summary';
 import { ProviderIcon } from '@/features/alert/ui/components/provider-icon';
-import { githubQueries } from '@/features/github/api/queries';
+import {
+  githubQueries,
+  gitlabQueries,
+} from '@/features/repository/api/queries';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchId } from '@/shared/lib/search-params';
 import { cn } from '@/shared/lib/utils';
 import { GitHubMark } from '@/shared/ui/components/github-mark';
+import { GitLabMark } from '@/shared/ui/components/gitlab-mark';
 import { Link } from '@/shared/ui/components/link';
 import { LoadFailure } from '@/shared/ui/components/load-failure';
 
@@ -22,6 +26,7 @@ export const Route = createFileRoute('/_authenticated/settings/integrations/')({
   // when its read lands or says which one failed.
   loader: ({ context: { queryClient } }) => {
     void queryClient.query(alertQueries.integrations()).catch(noop);
+    void queryClient.query(gitlabQueries.status()).catch(noop);
     void queryClient.query(githubQueries.status()).catch(noop);
   },
   component: IntegrationsPage,
@@ -36,6 +41,7 @@ function IntegrationsPage() {
   const tAlerts = useTranslations('alerts');
   const tGitHub = useTranslations('github');
   const integrations = useQuery(alertQueries.integrations());
+  const gitlab = useQuery(gitlabQueries.status());
   const github = useQuery(githubQueries.status());
   const { projectId } = Route.useSearch();
 
@@ -72,6 +78,13 @@ function IntegrationsPage() {
           notFoundOnMissing={false}
         />
       ) : null}
+      {gitlab.isError && (
+        <LoadFailure
+          error={gitlab.error.error}
+          title={t('integrations.gitlabLoadFailed')}
+          notFoundOnMissing={false}
+        />
+      )}
       {github.isError ? (
         <LoadFailure
           error={github.error.error}
@@ -94,6 +107,16 @@ function IntegrationsPage() {
                 : null
           }
           tone={githubInstalled ? 'brand' : 'warning'}
+        />
+        <IntegrationCard
+          href={channelsHref(projectId, 'gitlab')}
+          icon={<GitLabMark className="size-5" />}
+          name="GitLab"
+          description={tGitHub('connection.description')}
+          status={
+            gitlab.data?.web_url ? tAlerts('integrations.connected') : null
+          }
+          tone="brand"
         />
         {alertProviders.map((provider) => {
           const channels = configured(provider.type);

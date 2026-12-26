@@ -12,8 +12,8 @@ use crate::models::rbac::ProjectScope;
 use crate::models::resolution::{self, ProjectReleases, ResolveTarget};
 use crate::models::{Grouping, Issue};
 use crate::pagination::{IssueCategory, IssueFilter, IssueSort, SortOrder};
-use crate::services::github;
 use crate::services::grouping::DenormalizedFields;
+use crate::services::repository;
 use crate::services::resolution::DbConn;
 use crate::services::scope::Scope;
 use crate::services::{IssueSocialService, ResolutionService};
@@ -664,7 +664,7 @@ impl IssueService {
 
     /// [`Self::set_status`] on the caller's transaction, limited to
     /// `project_id` when given; `None` when no such issue.
-    async fn set_status_on(
+    pub(crate) async fn set_status_on(
         conn: &mut DbConn,
         id: Uuid,
         project_id: Option<i32>,
@@ -808,18 +808,17 @@ impl IssueService {
                     .await?;
                 }
                 tx.commit().await?;
-                // Synced in the background, so a slow GitHub never holds up
+                // Synced in the background, so a slow provider never holds up
                 // the next batch or project; one batch at a time, one issue at
-                // a time, so a large backlog never fans out into GitHub.
+                // a time, so a large backlog never floods a provider.
                 static SYNC: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
                 let synced = ids.clone();
                 let sync_pool = pool.clone();
-                github::sync::spawn("status sync", async move {
+                repository::spawn("status sync", async move {
                     let _turn = SYNC.acquire().await;
                     for id in synced {
-                        if let Err(error) = github::sync::mirror_status(sync_pool.clone(), id).await
-                        {
-                            log::warn!("GitHub status sync failed: {error}");
+                        if let Err(error) = repository::mirror_status(sync_pool.clone(), id).await {
+                            log::warn!("repository status sync failed: {error}");
                         }
                     }
                     Ok(())
@@ -1004,7 +1003,7 @@ impl IssueService {
     }
 
     /// Sets an issue's status the way a person does: recorded in its
-    /// activity and mirrored to the GitHub issues linked to it. Resolving
+    /// activity and mirrored to the repository issues linked to it. Resolving
     /// an issue that is already resolved changes nothing, as in Sentry.
     pub async fn change_status(
         pool: &DbPool,
@@ -1052,7 +1051,7 @@ impl IssueService {
                 issue
             }
         };
-        github::sync::spawn("status sync", github::sync::mirror_status(pool.clone(), id));
+        repository::spawn("status sync", repository::mirror_status(pool.clone(), id));
         Ok(issue)
     }
 
@@ -1103,9 +1102,9 @@ impl IssueService {
         if change.is_some() {
             for &id in ids {
                 let pool = pool.clone();
-                github::sync::spawn("status sync", async move {
+                repository::spawn("status sync", async move {
                     if Self::get_by_id(&pool, id).await?.project_id == project_id {
-                        github::sync::mirror_status(pool, id).await?;
+                        repository::mirror_status(pool, id).await?;
                     }
                     Ok(())
                 });

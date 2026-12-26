@@ -1,6 +1,5 @@
 use rustrak_plugin::integrations::{
-    EmailMessage, Integration, IntegrationError, IssueLink, NewIssue, SlackMessage,
-    WebhookResponse,
+    EmailMessage, Integration, IntegrationError, IssueLink, NewIssue, SlackMessage, WebhookResponse,
 };
 use rustrak_plugin::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -39,7 +38,9 @@ pub enum Answer {
     /// Its settings, as `ctx.settings()` reads them.
     Settings(Value),
     /// The typed error the host answered, as `Debug` shows it.
-    Failed { error: String },
+    Failed {
+        error: String,
+    },
 }
 
 /// Runs one call on an integration, named by `op`: proves each reaches
@@ -85,6 +86,16 @@ fn call(ctx: &Ctx, op: Op) -> std::result::Result<Answer, IntegrationError> {
                 ..NewIssue::default()
             },
         )?),
+        "gitlab-repositories" => Answer::Repositories(ctx.gitlab().repositories()?),
+        "gitlab-issue" => Answer::Link(ctx.gitlab().create_issue(
+            &op.issue,
+            &NewIssue {
+                repository: op.repository,
+                title: (!op.text.is_empty()).then_some(op.text),
+                ..NewIssue::default()
+            },
+        )?),
+        "gitlab-comment" => Answer::Links(ctx.gitlab().comment(&op.issue, &op.text)?),
         "settings" => Answer::Settings(
             ctx.settings()
                 .map_err(|e| IntegrationError::Other(format!("{e:?}")))?,

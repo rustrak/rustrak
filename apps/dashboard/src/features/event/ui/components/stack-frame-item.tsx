@@ -69,7 +69,10 @@ function frameLocationLabel(frame: StackFrame): string {
 }
 
 /** Where a frame's line lives in the project's repository, if it has one. */
-export type FrameSourceUrl = (frame: StackFrame) => string | null;
+export type FrameSourceUrl = (frame: StackFrame) => {
+  github?: string | null;
+  gitlab?: string | null;
+};
 
 export function StackFrameItem({
   frame,
@@ -87,7 +90,7 @@ export function StackFrameItem({
   const hasContext = contextLines.length > 0 || vars !== null;
   const Chevron = isExpanded ? ChevronDownIcon : ChevronRightIcon;
   // Library frames are not in the repository; only the app's own link out.
-  const href = frame.in_app ? sourceUrl?.(frame) : null;
+  const sources = frame.in_app ? sourceUrl?.(frame) : null;
 
   return (
     // The app's own frames read at full weight; library frames recede, so
@@ -108,18 +111,36 @@ export function StackFrameItem({
             </span>
           )}
         </button>
-        {href && (
-          <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            title={t('openInGitHub')}
-            aria-label={t('openInGitHub')}
-            className="px-3 py-2.5 text-fg-subtle hover:text-fg"
-          >
-            <TrendUpIcon className="size-4" />
-          </a>
-        )}
+        {(['github', 'gitlab'] as const).map((provider) => {
+          const href = sources?.[provider];
+          return (
+            href && (
+              <a
+                key={provider}
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+                title={
+                  provider === 'github' ? t('openInGitHub') : t('openInGitLab')
+                }
+                aria-label={
+                  provider === 'github' ? t('openInGitHub') : t('openInGitLab')
+                }
+                className="px-3 py-2.5 text-fg-subtle hover:text-fg"
+              >
+                {sources?.github && sources.gitlab ? (
+                  provider === 'github' ? (
+                    'GitHub'
+                  ) : (
+                    'GitLab'
+                  )
+                ) : (
+                  <TrendUpIcon className="size-4" />
+                )}
+              </a>
+            )
+          );
+        })}
       </div>
 
       {isExpanded && contextLines.length > 0 && (

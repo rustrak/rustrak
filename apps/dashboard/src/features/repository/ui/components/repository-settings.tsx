@@ -1,9 +1,4 @@
-import type {
-  AlertRuleResponse,
-  CodeMapping,
-  GitHubRepository,
-  ProjectRepository,
-} from '@rustrak/client';
+import type { AlertRuleResponse, CodeMapping } from '@rustrak/client';
 import {
   Button,
   CloseIcon,
@@ -20,10 +15,17 @@ import {
 } from '@rustrak/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { githubMutations } from '@/features/github/api/mutations';
-import { githubQueries } from '@/features/github/api/queries';
-import { savableMappings } from '@/features/github/lib/code-mappings';
-import { IssueTemplateFields } from '@/features/github/ui/components/issue-template-fields';
+import { repositoryMutations } from '@/features/repository/api/mutations';
+import { repositoryQueries } from '@/features/repository/api/queries';
+import { savableMappings } from '@/features/repository/lib/code-mappings';
+import {
+  type Choice,
+  type Provider,
+  providerName,
+  type Repository,
+  repositoryId,
+} from '@/features/repository/model/provider';
+import { IssueTemplateFields } from '@/features/repository/ui/components/issue-template-fields';
 import type { ApiError } from '@/shared/api/query';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
@@ -34,33 +36,39 @@ import {
 } from '@/shared/lib/rule-conditions';
 import { ConditionFilters } from '@/shared/ui/components/condition-filters';
 import { GitHubMark } from '@/shared/ui/components/github-mark';
+import { GitLabMark } from '@/shared/ui/components/gitlab-mark';
 import { Link } from '@/shared/ui/components/link';
+import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
 interface RepositorySettingsProps {
+  provider: Provider;
   projectId: number;
   projectSlug: string;
-  repository: ProjectRepository | null;
-  /** Without `project-github:update`: shown, not changeable. */
+  repository: Repository | null;
+  /** Without repository update access: shown, not changeable. */
   readOnly?: boolean;
 }
 
 interface RepositoryChanges {
-  repo?: GitHubRepository;
+  repo?: Choice;
   code_mappings?: CodeMapping[];
   auto_create_issues?: boolean;
   auto_create_conditions?: AlertRuleResponse['conditions'];
-  issue_template?: ProjectRepository['issue_template'];
+  issue_template?: Repository['issue_template'];
 }
 
 /** What to save: the changes, and the stored value for all the rest. */
 function withChanges(
-  repository: ProjectRepository | null,
+  repository: Repository | null,
   changes: RepositoryChanges,
 ) {
   return {
-    installation_id:
-      changes.repo?.installation_id ?? repository?.installation_id ?? 0,
+    repositoryId: changes.repo
+      ? repositoryId(changes.repo)
+      : repository
+        ? repositoryId(repository)
+        : 0,
     repo_full_name: changes.repo?.full_name ?? repository?.repo_full_name ?? '',
     code_mappings: changes.code_mappings ?? repository?.code_mappings,
     auto_create_issues:
@@ -71,7 +79,7 @@ function withChanges(
   };
 }
 
-function CodeownersStatus({ repository }: { repository: ProjectRepository }) {
+function CodeownersStatus({ repository }: { repository: Repository }) {
   const t = useTranslations('github');
   const relativeTime = useRelativeTime();
   return (
@@ -91,31 +99,37 @@ function CodeownersStatus({ repository }: { repository: ProjectRepository }) {
  * until a repository is chosen: everything after it needs one.
  */
 export function RepositorySettings({
+  provider,
   projectId,
   projectSlug,
   repository,
   readOnly = false,
 }: RepositorySettingsProps) {
   const t = useTranslations('github');
+  const Mark = provider === 'gitlab' ? GitLabMark : GitHubMark;
   const tAll = useTranslations();
   const toastFailure = useToastFailure();
-  // Choosing one takes `project-github:update`, and so does listing them.
+  // Listing repositories requires the same permission as choosing one.
+  const canReadConnection = usePermissions().can(
+    provider === 'github' ? 'github-app' : 'gitlab',
+    'read',
+  );
   const repositories = useQuery({
-    ...githubQueries.repositories(projectId),
+    ...repositoryQueries(provider).repositories(projectId, canReadConnection),
     enabled: !readOnly,
   });
   const failed = (failure: string) => (error: ApiError) =>
     toastFailure(failure, error);
   const setRepository = useMutation({
-    ...githubMutations.setRepository(projectId),
+    ...repositoryMutations(provider).setRepository(projectId),
     onError: failed(t('repository.saveFailed')),
   });
   const removeRepository = useMutation({
-    ...githubMutations.removeRepository(projectId),
+    ...repositoryMutations(provider).removeRepository(projectId),
     onError: failed(t('repository.saveFailed')),
   });
   const syncCodeowners = useMutation({
-    ...githubMutations.syncCodeowners(projectId),
+    ...repositoryMutations(provider).syncCodeowners(projectId),
     onError: failed(t('repository.codeownersFailed')),
   });
   // Pending until the saved values are back on screen: a draft keyed on them
@@ -131,12 +145,12 @@ export function RepositorySettings({
     setRepository.mutate(withChanges(repository, changes));
 
   // Without the list the page still works for a repository already chosen:
-  // GitHub being unreachable for a moment must not hide its settings.
+  // A provider being unreachable for a moment must not hide its settings.
   const choices = repositories.data ?? [];
   const unavailable = repositories.isError && (
     <div className="mb-4 flex flex-col gap-1.5 rounded-2xl border border-dashed border-border-subtle bg-surface px-5 py-4">
       <p className="text-value font-medium text-fg">
-        {t('repository.unavailable')}
+        {t('repository.unavailable', { provider: providerName[provider] })}
       </p>
       <p className="text-meta text-fg-subtle">
         {describeError(repositories.error.error, tAll)}
@@ -188,7 +202,7 @@ export function RepositorySettings({
           <SettingsListItem
             leading={
               <span className="flex size-8 items-center justify-center rounded-lg border border-border-subtle text-fg-secondary">
-                <GitHubMark className="size-4" />
+                <Mark className="size-4" />
               </span>
             }
             title={
@@ -204,6 +218,7 @@ export function RepositorySettings({
                 className="inline-flex items-center gap-1 hover:text-fg"
               >
                 {t('repository.openOnGitHub', {
+                  provider: providerName[provider],
                   branch: repository.default_branch,
                 })}
                 <ExternalLinkIcon size="sm" />
@@ -240,8 +255,12 @@ export function RepositorySettings({
 
           <SettingSection title={t('repository.issues')}>
             <SettingRow
-              title={t('repository.autoCreate')}
-              description={t('repository.autoCreateDescription')}
+              title={t('repository.autoCreate', {
+                provider: providerName[provider],
+              })}
+              description={t('repository.autoCreateDescription', {
+                provider: providerName[provider],
+              })}
               htmlFor="github-auto-create"
             >
               <Switch
@@ -294,10 +313,11 @@ export function RepositorySettings({
           </SettingSection>
 
           <SettingSection
-            title={t('template.section')}
+            title={t('template.section', { provider: providerName[provider] })}
             description={t('template.projectDescription')}
           >
             <IssueTemplateFields
+              provider={provider}
               key={JSON.stringify(repository.issue_template)}
               saved={repository.issue_template}
               disabled={isPending}
@@ -308,7 +328,9 @@ export function RepositorySettings({
           <SettingSection title={t('repository.danger')} destructive>
             <SettingRow
               title={t('repository.disconnect')}
-              description={t('repository.disconnectDescription')}
+              description={t('repository.disconnectDescription', {
+                provider: providerName[provider],
+              })}
             >
               <Button
                 variant="danger"

@@ -106,6 +106,7 @@ pub mod escalation;
 pub mod event;
 pub mod gen_ai;
 pub mod github;
+pub mod gitlab;
 pub mod grouping;
 pub mod installation;
 pub mod invitation;

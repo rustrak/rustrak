@@ -2,7 +2,7 @@ import type { CodeMapping, ProjectRepository } from '@rustrak/client';
 
 /**
  * The repository path of a stack frame's file. Mirrors `repo_path` in
- * `apps/server/src/services/github/mod.rs`, which picks suspect commits and
+ * `apps/server/src/services/repository.rs`, which picks suspect commits and
  * owners with the same rule: the first code mapping whose stack root prefixes
  * the path wins; without one, bundler schemes and a leading `./` or `/` go.
  */
@@ -35,7 +35,7 @@ export function repoPath(
   return path || null;
 }
 
-/** Where a frame's line lives on GitHub, on the default branch. */
+/** Where a frame's line lives on the repository's default branch. */
 export function frameSourceUrl(
   repo: Pick<
     ProjectRepository,
@@ -43,9 +43,25 @@ export function frameSourceUrl(
   >,
   filename: string | undefined,
   lineno?: number | null,
+  provider: 'github' | 'gitlab' = 'github',
 ): string | null {
   const path = repoPath(filename ?? '', repo.code_mappings);
   if (!path) return null;
   const line = lineno != null ? `#L${lineno}` : '';
+  if (provider === 'gitlab') {
+    const segments = [...repo.default_branch.split('/'), ...path.split('/')];
+    if (
+      segments.some(
+        (segment) => !segment || segment === '.' || segment === '..',
+      )
+    )
+      return null;
+    return (
+      repo.html_url +
+      '/-/blob/' +
+      segments.map(encodeURIComponent).join('/') +
+      line
+    );
+  }
   return `${repo.html_url}/blob/${repo.default_branch}/${path}${line}`;
 }

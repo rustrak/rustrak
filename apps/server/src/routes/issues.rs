@@ -10,7 +10,7 @@ use crate::models::{BulkDeleteIssues, BulkUpdateIssues, UpdateIssueState};
 use crate::pagination::{
     IssueCategory, IssueFilter, IssueSort, OffsetPaginatedResponse, SortOrder,
 };
-use crate::services::github;
+use crate::services::repository;
 use crate::services::scope::Scope;
 use crate::services::{EventService, IssueService, IssueSocialService, ProjectService};
 use serde::Deserialize;
@@ -582,9 +582,9 @@ pub async fn update_issue(
             body.assignee_type.as_ref().and_then(|t| t.as_deref()),
         )
         .await?;
-        github::sync::spawn(
+        repository::spawn(
             "assignee sync",
-            github::sync::mirror_assignee(pool.get_ref().clone(), issue_id, None),
+            repository::mirror_assignee(pool.get_ref().clone(), issue_id),
         );
     }
 
@@ -923,9 +923,9 @@ pub async fn create_issue_comment(
     let entry =
         IssueSocialService::add_comment(pool.get_ref(), issue_id, actor.user_id(), &body.text)
             .await?;
-    github::sync::spawn(
+    repository::spawn(
         "comment sync",
-        github::sync::mirror_comment(
+        repository::mirror_comment(
             pool.get_ref().clone(),
             issue_id,
             actor.user_id(),

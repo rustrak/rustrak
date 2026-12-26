@@ -2262,7 +2262,7 @@ async fn digest(db: &TestDb, project_id: i32, environment: &str) {
 }
 
 /// Digests the event with this id; a second call replays it.
-async fn digest_id(db: &TestDb, project_id: i32, environment: &str, event_id: &str) {
+pub(super) async fn digest_id(db: &TestDb, project_id: i32, environment: &str, event_id: &str) {
     let ingest = tempfile::TempDir::new().unwrap();
     let event_id = event_id.to_string();
     let event = crate::common::EventBuilder::new()
@@ -2707,13 +2707,13 @@ async fn manifest_marks_an_invalid_organization_on_its_field() {
 
 /// `hello` installed and active in `project` only, and a route call to its
 /// `/integrations` as an owner: the plugin's answer.
-struct HelloPlugin {
+pub(super) struct HelloPlugin {
     state: rustrak::app::AppState,
     token: String,
 }
 
 impl HelloPlugin {
-    async fn install(db: &TestDb, project: i32) -> Self {
+    pub(super) async fn install(db: &TestDb, project: i32) -> Self {
         let state = crate::common::state(&db.pool, test_config()).await;
         state
             .plugins
@@ -2739,7 +2739,7 @@ impl HelloPlugin {
         Self { state, token }
     }
 
-    async fn call(&self, project: i32, op: Value) -> Value {
+    pub(super) async fn call(&self, project: i32, op: Value) -> Value {
         let app = crate::common::app_with(&self.state).await;
         let req = test::TestRequest::post()
             .uri(&format!(

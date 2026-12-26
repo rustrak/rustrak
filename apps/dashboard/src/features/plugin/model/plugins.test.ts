@@ -33,6 +33,7 @@ const plugin = (over: Partial<PluginSummary>): PluginSummary => ({
   directIntegrations: [],
   sharedIntegrations: [],
   github: false,
+  gitlab: false,
   allProjects: false,
   projects: [],
   ui: null,

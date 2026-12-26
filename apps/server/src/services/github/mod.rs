@@ -18,6 +18,11 @@ use crate::models::github::{
 };
 
 pub use client::GitHubClient;
+// Keep the existing public paths for the shared repository rules.
+pub use crate::services::repository::{
+    MAX_BODY_CHARS, codeowners_for, codeowners_matches, event_text, fixes_references, issue_body,
+    parse_codeowners, repo_path, same_file,
+};
 
 /// Where CODEOWNERS may live, in the order GitHub itself looks.
 pub const CODEOWNERS_PATHS: [&str; 3] = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"];
@@ -575,109 +580,6 @@ impl GitHubService {
 // ------------------------------------------------------------- pure rules
 
 /// Verifies `X-Hub-Signature-256` (`sha256=<hex>`) in constant time.
-/// GitHub refuses an issue body over 65536 characters; the rest is room for
-/// the marker an automatic issue carries.
-pub const MAX_BODY_CHARS: usize = 65_000;
-
-/// The issue body: `header`, then `event` in a code block cut to fit, then
-/// `footer`. The fence is longer than any run of backticks in the event, so
-/// the event cannot close it.
-pub fn issue_body(header: &str, event: &str, footer: &str) -> String {
-    let footer = if footer.is_empty() {
-        String::new()
-    } else {
-        format!("\n\n{footer}")
-    };
-    let mut body = header.to_string();
-    if !event.is_empty() {
-        let longest = event
-            .split(|c| c != '`')
-            .map(str::len)
-            .max()
-            .unwrap_or_default();
-        let fence = "`".repeat((longest + 1).max(3));
-        // "\n\n" fence "\n" event "\n" fence
-        let overhead = 4 + 2 * fence.len();
-        let room = MAX_BODY_CHARS
-            .saturating_sub(header.chars().count() + footer.chars().count() + overhead);
-        if room > 0 {
-            let event: String = event.chars().take(room).collect();
-            body.push_str(&format!("\n\n{fence}\n{event}\n{fence}"));
-        }
-    }
-    body.push_str(&footer);
-    body
-}
-
-/// The event as Sentry writes it into an issue it opens on GitHub: each
-/// exception as `Type: value` with its last five in-app frames, or else the
-/// message.
-pub fn event_text(data: &serde_json::Value) -> String {
-    let exceptions = data["exception"]["values"]
-        .as_array()
-        .or_else(|| data["exception"].as_array());
-    let Some(exceptions) = exceptions.filter(|e| !e.is_empty()) else {
-        let message = data["logentry"]["formatted"]
-            .as_str()
-            .or_else(|| data["logentry"]["message"].as_str())
-            .or_else(|| data["message"].as_str())
-            .or_else(|| data["message"]["formatted"].as_str());
-        return message.unwrap_or_default().to_string();
-    };
-    exceptions
-        .iter()
-        .map(|exc| {
-            let mut out = format!(
-                "{}: {}",
-                exc["type"].as_str().unwrap_or_default(),
-                exc["value"].as_str().unwrap_or_default()
-            );
-            let all: &[serde_json::Value] = exc["stacktrace"]["frames"]
-                .as_array()
-                .map(Vec::as_slice)
-                .unwrap_or_default();
-            let in_app: Vec<_> = all.iter().filter(|f| f["in_app"] != false).collect();
-            let frames = if in_app.is_empty() {
-                all.iter().collect()
-            } else {
-                in_app
-            };
-            let shown = &frames[frames.len().saturating_sub(5)..];
-            if shown.len() < all.len() {
-                out.push_str(&format!(
-                    "\n({} additional frame(s) were not displayed)\n...",
-                    all.len() - shown.len()
-                ));
-            }
-            for frame in shown {
-                out.push('\n');
-                out.push_str(&frame_text(frame));
-            }
-            out
-        })
-        .collect::<Vec<_>>()
-        .join("\n\n")
-}
-
-/// Sentry's `frames/default.txt`.
-fn frame_text(frame: &serde_json::Value) -> String {
-    let mut out = match (frame["filename"].as_str(), frame["module"].as_str()) {
-        (Some(file), _) => format!("  File \"{file}\""),
-        (None, Some(module)) => format!("  Module \"{module}\""),
-        _ => "  ?".to_string(),
-    };
-    if let Some(line) = frame["lineno"].as_i64() {
-        out.push_str(&format!(", line {line}"));
-    }
-    if let Some(function) = frame["function"].as_str() {
-        out.push_str(&format!(", in {function}"));
-    }
-    if let Some(code) = frame["context_line"].as_str() {
-        out.push_str(&format!("\n    {}", code.trim()));
-    }
-    out
-}
-
 pub fn verify_signature(secret: &str, body: &[u8], header: &str) -> bool {
     let Some(hex_signature) = header.strip_prefix("sha256=") else {
         return false;
@@ -689,86 +591,6 @@ pub fn verify_signature(secret: &str, body: &[u8], header: &str) -> bool {
         Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC takes a key of any size");
     mac.update(body);
     mac.verify_slice(&expected).is_ok()
-}
-
-/// The repository path of a stack frame's file. The first code mapping whose
-/// stack root prefixes the path wins; without one, the URL schemes bundlers
-/// put in front (`webpack:///`, `app:///`) and leading `./` or `/` go.
-pub fn repo_path(frame_path: &str, mappings: &[CodeMapping]) -> Option<String> {
-    if frame_path.is_empty() {
-        return None;
-    }
-    for mapping in mappings {
-        if let Some(rest) = frame_path.strip_prefix(mapping.stack_root.as_str()) {
-            let root = mapping.source_root.trim_matches('/');
-            let rest = rest.trim_start_matches('/');
-            return Some(if root.is_empty() {
-                rest.to_string()
-            } else {
-                format!("{root}/{rest}")
-            });
-        }
-    }
-    let mut path = frame_path;
-    if let Some(index) = path.find(":///") {
-        path = &path[index + 4..];
-    } else if let Some(index) = path.find("://") {
-        // `app://host/path`: drop the scheme and the host.
-        path = path[index + 3..].split_once('/').map_or("", |(_, p)| p);
-    }
-    let path = path.trim_start_matches("./").trim_start_matches('/');
-    (!path.is_empty()).then(|| path.to_string())
-}
-
-/// Whether a file a commit touched is the file a frame names. Equal, or one is
-/// a whole-segment suffix of the other, so a frame from `/app/src/db.ts`
-/// still finds a commit to `src/db.ts` when no mapping says how they relate.
-pub fn same_file(commit_file: &str, frame_path: &str) -> bool {
-    commit_file == frame_path
-        || frame_path.ends_with(&format!("/{commit_file}"))
-        || commit_file.ends_with(&format!("/{frame_path}"))
-}
-
-/// `Fixes ACME-12`, `closes acme-12, ACME-14`: the short ids a commit message
-/// resolves, as `(PROJECT-SLUG-UPPERCASE, number)`. The verbs are Sentry's.
-pub fn fixes_references(message: &str) -> Vec<(String, i32)> {
-    const VERBS: [&str; 9] = [
-        "fix", "fixes", "fixed", "close", "closes", "closed", "resolve", "resolves", "resolved",
-    ];
-    let words: Vec<&str> = message
-        .split(|c: char| c.is_whitespace() || c == ',' || c == ':')
-        .filter(|w| !w.is_empty())
-        .collect();
-    let mut found = Vec::new();
-    let mut after_verb = false;
-    for word in words {
-        let lower = word.to_ascii_lowercase();
-        if VERBS.contains(&lower.as_str()) {
-            after_verb = true;
-            continue;
-        }
-        if after_verb {
-            let word = word.trim_end_matches(['.', ')', ';']);
-            match word.rsplit_once('-') {
-                Some((slug, number))
-                    if !slug.is_empty()
-                        && slug
-                            .chars()
-                            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') =>
-                {
-                    if let Ok(number) = number.parse::<i32>() {
-                        found.push((slug.to_ascii_uppercase(), number));
-                        continue;
-                    }
-                }
-                _ => {}
-            }
-            if lower != "and" {
-                after_verb = false;
-            }
-        }
-    }
-    found
 }
 
 /// Whether `name` is a GitHub `owner/repo`. It goes into API paths, so
@@ -813,106 +635,6 @@ pub fn parse_issue_reference(reference: &str, default_repo: Option<&str>) -> Opt
         }
         _ => None,
     }
-}
-
-/// CODEOWNERS as `(pattern, owners)` rules in file order.
-pub fn parse_codeowners(content: &str) -> Vec<(String, Vec<String>)> {
-    // gitignore rules: `#` starts a comment at the start of a line or after
-    // whitespace; `\#` is a literal `#` in a pattern.
-    content
-        .lines()
-        .filter_map(|line| {
-            let mut parts = line
-                .split_whitespace()
-                .take_while(|word| !word.starts_with('#'));
-            let pattern = parts.next()?.replace("\\#", "#");
-            let owners: Vec<String> = parts.map(str::to_string).collect();
-            Some((pattern, owners))
-        })
-        .collect()
-}
-
-/// The owners of `path`: the last rule that matches wins, as on GitHub.
-pub fn codeowners_for(content: &str, path: &str) -> Vec<String> {
-    parse_codeowners(content)
-        .into_iter()
-        .rev()
-        .find(|(pattern, _)| codeowners_matches(pattern, path))
-        .map(|(_, owners)| owners)
-        .unwrap_or_default()
-}
-
-/// gitignore-style matching, the subset CODEOWNERS files use: `*`, `**`,
-/// a leading `/` anchoring to the root, a trailing `/` meaning a directory,
-/// and a pattern without a `/` matching at any depth. A pattern that matches
-/// a directory owns everything below it, except `dir/*`, which GitHub reads
-/// as the directory's direct children only (`dir/*/` is still every folder
-/// in `dir`, and all of each one).
-pub fn codeowners_matches(pattern: &str, path: &str) -> bool {
-    let path_parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
-    let directory = pattern.ends_with('/');
-    let trimmed = pattern.trim_matches('/');
-    if trimmed.is_empty() || pattern == "*" {
-        return true;
-    }
-    let anchored = pattern.starts_with('/') || trimmed.contains('/');
-    let parts: Vec<&str> = trimmed.split('/').collect();
-    let owns_below = directory || parts.last() != Some(&"*");
-    let starts = if anchored { 0..1 } else { 0..path_parts.len() };
-    starts.into_iter().any(|start| {
-        let rest = &path_parts[start..];
-        (1..=rest.len()).any(|end| {
-            let whole = end == rest.len();
-            if (whole && directory) || (!whole && !owns_below) {
-                return false;
-            }
-            glob_segments(&parts, &rest[..end])
-        })
-    })
-}
-
-/// Path segments against pattern segments, `**` standing for any number of
-/// them. A table rather than backtracking: the rules come from the
-/// repository, and backtracking over many `**` takes exponential time.
-fn glob_segments(pattern: &[&str], path: &[&str]) -> bool {
-    // `rest[j]`: the pattern from the segment after this one matches `path[j..]`.
-    let mut rest = vec![false; path.len() + 1];
-    rest[path.len()] = true;
-    for part in pattern.iter().rev() {
-        let mut here = vec![false; path.len() + 1];
-        for j in (0..=path.len()).rev() {
-            here[j] = if *part == "**" {
-                rest[j] || (j < path.len() && here[j + 1])
-            } else {
-                j < path.len() && glob_segment(part, path[j]) && rest[j + 1]
-            };
-        }
-        rest = here;
-    }
-    rest[0]
-}
-
-/// `*` and `?` within one path segment.
-fn glob_segment(pattern: &str, text: &str) -> bool {
-    let (p, t): (Vec<char>, Vec<char>) = (pattern.chars().collect(), text.chars().collect());
-    let (mut pi, mut ti, mut star, mut mark) = (0, 0, None, 0);
-    while ti < t.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == t[ti]) {
-            pi += 1;
-            ti += 1;
-        } else if pi < p.len() && p[pi] == '*' {
-            star = Some(pi);
-            mark = ti;
-            pi += 1;
-        } else if let Some(s) = star {
-            pi = s + 1;
-            mark += 1;
-            ti = mark;
-        } else {
-            return false;
-        }
-    }
-    p[pi..].iter().all(|&c| c == '*')
 }
 
 #[cfg(test)]

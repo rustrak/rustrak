@@ -64,6 +64,11 @@ impl Ctx {
         crate::integrations::Direct
     }
 
+    /// GitLab repositories in active projects, with the gitlab capability.
+    pub fn gitlab(&self) -> crate::integrations::GitLab {
+        crate::integrations::GitLab
+    }
+
     /// The GitHub App connected to Rustrak, with `github: true` in
     /// rustrak.config.ts.
     pub fn github(&self) -> crate::integrations::GitHub {

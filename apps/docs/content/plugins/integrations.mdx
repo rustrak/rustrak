@@ -84,6 +84,19 @@ An integration the owner has not turned on answers `Forbidden`. Any other plugin
 
 The kinds a plugin sends through are approved when it is installed, by kind: the plugin's page lists them under **Sends through integrations**, and the kinds it sends through directly under **Sends directly through**. Which integration a setting names is the admin's choice, not something the plugin asks for. Code that sends through a kind with no integration setting of it, or directly without `integrations.direct`, is refused at install, and an update that brings a new kind is not installed until the owner approves it, as with [Rustrak's data](/plugins/core).
 
+## GitLab
+
+Declare `gitlab: true` in `rustrak.config.ts` and request approval for this
+capability separately from GitHub. Configure the [GitLab connection](/configuration/gitlab-repositories)
+and link a repository to each participating project. The plugin cannot read
+the account token or webhook signing tokens.
+
+Use `ctx.gitlab().repositories()?` for the linked project paths,
+`ctx.gitlab().create_issue(&issue_id, &issue)?` with a `NewIssue`, and
+`ctx.gitlab().comment(&issue_id, "Investigation started")?` to post to
+active links. The target is the Rustrak issue's configured GitLab project.
+Project scope and the caller's permissions still apply.
+
 ## GitHub
 
 The GitHub App is the instance's one, so it needs no setting: `github: true` in `rustrak.config.ts`, approved with the rest. `create_issue` and `comment` work on issues in the projects the plugin runs in; any other is `NotFound`. In a [route](/plugins/server) a person calls, the action is theirs too: someone who cannot change the issue gets `Forbidden`, and a comment names them.

@@ -203,7 +203,7 @@
     "rolesDescription": "定义每个角色可以执行的操作",
     "mcpDescription": "通过 MCP 连接 AI 助手",
     "dataDescription": "事件限制以及项目存储的数据",
-    "githubDescription": "关联 GitHub 仓库",
+    "githubDescription": "关联 GitHub / GitLab 仓库",
     "pluginsDescription": "安装插件并选择其运行位置"
   },
   "charts": {
@@ -589,7 +589,11 @@
       "resolvedByAge": "因无活动解决了此问题",
       "resolvedByAgeHours": "在 {count} 小时无活动后解决了此问题",
       "resolvedByAgeDays": "在 {count} 天无活动后解决了此问题",
-      "viaPlugin": "通过 {plugin}"
+      "viaPlugin": "通过 {plugin}",
+      "closedOnGitLab": "在 GitLab 上关闭了关联的 Issue",
+      "reopenedOnGitLab": "在 GitLab 上重新打开了关联的 Issue",
+      "gitlabCreated": "在 GitLab 上创建了 {ref}",
+      "gitlabAssign": "在 GitLab 中更改了负责人"
     },
     "issueStatus": {
       "new": "新出现",
@@ -1804,7 +1808,8 @@
       "current": "当前",
       "main": "主线程"
     },
-    "openInGitHub": "在 GitHub 中打开"
+    "openInGitHub": "在 GitHub 中打开",
+    "openInGitLab": "在 GitLab 中打开"
   },
   "releases": {
     "columns": {
@@ -2909,7 +2914,8 @@
       "backToAlerts": "返回告警",
       "backToProjects": "返回项目列表",
       "loadFailed": "无法加载集成",
-      "githubLoadFailed": "无法加载 GitHub 连接"
+      "githubLoadFailed": "无法加载 GitHub 连接",
+      "gitlabLoadFailed": "无法加载 GitLab 连接"
     },
     "mcp": {
       "meta": {
@@ -3284,7 +3290,8 @@
         "email": "邮件",
         "webhook": "Webhook",
         "customWebhook": "自定义 Webhook",
-        "github": "GitHub"
+        "github": "GitHub",
+        "gitlab": "GitLab"
       },
       "direct": {
         "title": "直接发送所用的集成",
@@ -3334,14 +3341,14 @@
     "repository": {
       "metaTitle": "GitHub",
       "subtitle": "将此项目关联到仓库，即可从堆栈跟踪打开代码、找到导致问题的提交并同步 Issue。",
-      "unavailable": "此项目无法使用 GitHub",
+      "unavailable": "此项目无法使用 {provider}",
       "goToIntegrations": "打开集成",
       "section": "仓库",
       "repository": "仓库",
       "repositoryDescription": "此项目代码所在的位置。",
       "noRepositories": "没有与该应用共享的仓库",
       "choose": "选择仓库",
-      "openOnGitHub": "在 GitHub 上打开 · {branch}",
+      "openOnGitHub": "在 {provider} 上打开 · {branch}",
       "stackTraces": "堆栈跟踪",
       "mappings": "路径映射",
       "mappingsDescription": "将堆栈跟踪中的路径转换为仓库中的文件，例如 /app/ → src/。未设置时，Rustrak 会根据路径推断。",
@@ -3350,8 +3357,8 @@
       "addMapping": "添加映射",
       "removeMapping": "移除映射",
       "issues": "Issue",
-      "autoCreate": "自动创建 GitHub issue",
-      "autoCreateDescription": "通过下方筛选条件的新错误会创建一个 GitHub issue，每个问题一次。",
+      "autoCreate": "自动创建 {provider} issue",
+      "autoCreateDescription": "通过下方筛选条件的新错误会创建一个 {provider} issue，每个问题一次。",
       "fixes": "通过提交解决",
       "fixesDescription": "默认分支上包含此内容的提交会解决该 Issue。",
       "codeowners": "代码负责人",
@@ -3362,43 +3369,43 @@
       "codeownersFailed": "无法同步 CODEOWNERS",
       "danger": "危险区域",
       "disconnect": "断开仓库",
-      "disconnectDescription": "停止将此项目的 Issue 关联到 GitHub。现有链接将保留。",
+      "disconnectDescription": "停止将此项目的 Issue 关联到 {provider}。现有链接将保留。",
       "saveFailed": "无法保存仓库",
       "autoCreateFilters": "哪些错误",
       "autoCreateFiltersDescription": "没有筛选条件时，每个新问题都会创建一个。“最少事件数”会等到问题发生这么多次。"
     },
     "issue": {
-      "menu": "GitHub 操作",
+      "menu": "{provider} 操作",
       "open": "打开",
       "closed": "已关闭",
-      "create": "创建 GitHub Issue",
+      "create": "创建 {provider} Issue",
       "link": "关联现有 Issue…",
       "unlink": "取消关联 #{number}",
-      "createFailed": "无法创建 GitHub Issue",
-      "linkFailed": "无法关联 GitHub Issue",
-      "unlinkFailed": "无法取消关联 GitHub Issue",
-      "linkTitle": "关联 GitHub Issue",
-      "linkDescription": "粘贴 GitHub Issue 的 URL，或输入前面加 # 的编号（例如 #42），用于此项目仓库中的 Issue。",
+      "createFailed": "无法创建 {provider} Issue",
+      "linkFailed": "无法关联 {provider} Issue",
+      "unlinkFailed": "无法取消关联 {provider} Issue",
+      "linkTitle": "关联 {provider} Issue",
+      "linkDescription": "粘贴 {provider} Issue 的 URL，或输入前面加 # 的编号（例如 #42），用于此项目仓库中的 Issue。",
       "linkSubmit": "关联",
-      "createTitle": "创建 GitHub issue",
-      "createDescription": "基于最新事件和 GitHub 模板生成，创建前可以修改任何内容。",
+      "createTitle": "创建 {provider} issue",
+      "createDescription": "基于最新事件和 {provider} 模板生成，创建前可以修改任何内容。",
       "titleField": "标题",
       "bodyField": "描述",
       "labelsField": "标签，用逗号分隔",
       "createSubmit": "创建 issue",
-      "assigneeField": "负责人（GitHub 用户名）"
+      "assigneeField": "负责人（{provider} 用户名）"
     },
     "code": {
-      "connect": "将此项目连接到 GitHub",
+      "connect": "将此项目连接到 {provider}",
       "title": "代码",
       "suspect": "可疑提交",
       "owners": "负责人"
     },
     "account": {
-      "title": "GitHub 用户名",
-      "description": "在 Rustrak 中分配给你的 Issue，其关联的 GitHub Issue 也会分配给你，反之亦然。",
-      "saved": "已保存 GitHub 用户名",
-      "saveFailed": "无法保存你的 GitHub 用户名"
+      "title": "{provider} 用户名",
+      "description": "在 Rustrak 中分配给你的 Issue，其关联的 {provider} Issue 也会分配给你，反之亦然。",
+      "saved": "已保存 {provider} 用户名",
+      "saveFailed": "无法保存你的 {provider} 用户名"
     },
     "setup": {
       "title": "设置 GitHub",
@@ -3426,11 +3433,11 @@
       }
     },
     "template": {
-      "section": "GitHub issue 模板",
-      "instanceDescription": "Rustrak 在所有项目中打开的每个 GitHub issue 的开头内容。项目可以在此之上添加自己的模板。",
+      "section": "{provider} issue 模板",
+      "instanceDescription": "Rustrak 在所有项目中打开的每个 {provider} issue 的开头内容。项目可以在此之上添加自己的模板。",
       "projectDescription": "叠加在实例模板之上：这里的标签会与实例标签合并，这里设置的标题前缀或页脚会替换实例的设置。",
       "labels": "标签",
-      "labelsDescription": "用逗号分隔。尚不存在的标签会由 GitHub 创建。",
+      "labelsDescription": "用逗号分隔。尚不存在的标签会由 {provider} 创建。",
       "titlePrefix": "标题前缀",
       "titlePrefixDescription": "放在 issue 标题之前。",
       "bodyFooter": "描述页脚",
@@ -3884,7 +3891,9 @@
       "project": "项目设置",
       "client-keys": "SDK 密钥（DSN）",
       "project-members": "项目成员",
-      "project-github": "仓库关联"
+      "project-github": "仓库关联",
+      "gitlab": "GitLab",
+      "project-gitlab": "GitLab · 仓库关联"
     },
     "you": "（你）",
     "owner": "所有者",
@@ -3972,7 +3981,9 @@
       "project": "项目名称、平台、数据和产品。删除操作将永久移除项目及其数据。",
       "client-keys": "应用用于发送事件的 SDK 密钥（DSN）。编辑权限可轮换或禁用密钥。",
       "project-members": "项目成员及其角色。编辑权限可在此项目中分配和移除角色。",
-      "project-github": "与此项目关联的 GitHub 仓库。"
+      "project-github": "与此项目关联的 GitHub 仓库。",
+      "gitlab": "使用拥有 api 范围和开发者权限的专用账号。仅下列项目 ID 可用。",
+      "project-gitlab": "与此项目关联的 GitLab 仓库。"
     }
   },
   "workspaceIssues": {
@@ -4295,5 +4306,21 @@
       "environmentRequired": "请输入环境。",
       "assertionJson": "请输入一个 JSON 对象。"
     }
+  },
+  "gitlab": {
+    "url": "GitLab 地址",
+    "token": "访问令牌",
+    "access": "使用拥有 api 范围和开发者权限的专用账号。仅下列项目 ID 可用。",
+    "project": "项目 ID",
+    "signing": "Webhook 签名令牌",
+    "instructions": "在每个 GitLab 项目中使用此地址添加 Webhook，订阅议题、评论和推送事件。为每个项目单独生成签名令牌（GitLab 19.0 及以上）。",
+    "add": "添加项目",
+    "remove": "移除项目",
+    "connect": "连接 GitLab",
+    "test": "测试连接",
+    "verified": "已验证 GitLab 连接",
+    "failed": "无法完成 GitLab 请求",
+    "disconnect": "断开 GitLab",
+    "forget": "移除连接和项目设置，保留已有议题链接。请在 GitLab 中另行删除 Webhook 并撤销令牌。"
   }
 }
