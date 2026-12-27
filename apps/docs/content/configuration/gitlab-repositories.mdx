@@ -96,10 +96,19 @@ line-leading GitLab quick actions as text.
 
 Enable automatic creation in the repository settings. Choose the minimum
 level, environments and event count. The event at that count must match the
-filters. An existing active GitLab link skips creation. If a request times
-out, Rustrak looks for the service account's issue by a unique marker in the
-description. If it cannot confirm the result, check GitLab and link the
-issue manually before creating another.
+filters. An existing active GitLab link skips creation.
+
+If processing stops before dispatch, replaying the event can resume the
+pending request. Rustrak makes up to three attempts when GitLab explicitly
+rejects a request with HTTP 408 or 429. Other client errors stop the attempt.
+
+A timeout, a lost connection or a server error can leave the result unknown.
+Rustrak then searches the selected GitLab project for an issue created by the
+service account with the original marker in its description. Replaying the
+event repeats that search without submitting another request to create an
+issue. This also applies to pending requests from earlier versions. If the
+log reports an unconfirmed result, check GitLab for the Rustrak issue link
+and link any existing issue manually before creating another.
 
 ## Disconnect
 

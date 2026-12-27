@@ -330,18 +330,21 @@ async fn active_links(pool: &DbPool, r: &Binding, id: Uuid) -> AppResult<Vec<Iss
     )
 }
 
+#[derive(sqlx::FromRow)]
+struct ActiveLink {
+    state_updated_us: Option<i64>,
+}
+
 // A disconnect or unlink during a slow request cancels the remaining writes.
-async fn active(pool: &DbPool, r: &Binding, id: i32) -> AppResult<bool> {
-    Ok(sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1
-         FROM gitlab_links l
+async fn active(pool: &DbPool, r: &Binding, id: i32) -> AppResult<Option<ActiveLink>> {
+    Ok(sqlx::query_as(
+        "SELECT l.state_updated_us FROM gitlab_links l
          JOIN gitlab_repositories r ON r.binding=l.binding
-         WHERE l.id=$1
-         AND l.binding=$2)",
+         WHERE l.id=$1 AND l.binding=$2",
     )
     .bind(id)
     .bind(&r.binding)
-    .fetch_one(pool)
+    .fetch_optional(pool)
     .await?)
 }
 
@@ -370,7 +373,7 @@ pub(crate) async fn mirror_comment(
     let body = repository::comment_body(login, plugin, text);
     let mut sent = Vec::new();
     for link in links {
-        if !active(pool, &r, link.id).await? {
+        if active(pool, &r, link.id).await?.is_none() {
             continue;
         }
         match client.note(r.gitlab_project_id, link.number, &body).await {
@@ -461,10 +464,10 @@ impl repository::Adapter for GitLab {
             }
         };
         for link in links {
-            if !active(pool, &r, link.id).await? {
+            let Some(before) = active(pool, &r, link.id).await? else {
                 continue;
-            }
-            if let Err(error) = client
+            };
+            let remote = match client
                 .write(
                     Method::PUT,
                     &format!("projects/{}/issues/{}", r.gitlab_project_id, link.number),
@@ -472,19 +475,125 @@ impl repository::Adapter for GitLab {
                 )
                 .await
             {
-                warn_write("update", issue.id, r.gitlab_project_id, link.number, error);
-                continue;
-            }
-            if let Change::State(state) = change {
-                sqlx::query("UPDATE gitlab_links SET state=$1 WHERE binding=$2 AND number=$3")
+                Ok(remote) => remote,
+                Err(error) => {
+                    warn_write("update", issue.id, r.gitlab_project_id, link.number, error);
+                    continue;
+                }
+            };
+            // Bot hooks are ignored. Order this response against human edits
+            // using GitLab's clock, and advance only the field we wrote.
+            let updated = super::revision(&remote["updated_at"]);
+            match change {
+                Change::State(state) => {
+                    // Without a revision, only refresh an unchanged cache.
+                    sqlx::query(
+                        "UPDATE gitlab_links SET state=$1, state_updated_us=COALESCE($2,state_updated_us)
+                         WHERE binding=$3 AND number=$4
+                         AND EXISTS (SELECT 1 FROM gitlab_repositories WHERE binding=$3)
+                         AND (($2 IS NOT NULL AND (state_updated_us IS NULL OR state_updated_us < $2))
+                           OR ($2 IS NULL AND state_updated_us IS NOT DISTINCT FROM $5 AND state=$6))",
+                    )
                     .bind(state)
+                    .bind(updated)
                     .bind(&r.binding)
                     .bind(link.number)
+                    .bind(before.state_updated_us)
+                    .bind(&link.state)
                     .execute(pool)
                     .await?;
+                }
+                Change::Assign(_) => {
+                    if let Some(updated) = updated {
+                        sqlx::query(
+                            "UPDATE gitlab_links SET assignee_updated_us=$1
+                             WHERE binding=$2 AND number=$3
+                             AND EXISTS (SELECT 1 FROM gitlab_repositories WHERE binding=$2)
+                             AND (assignee_updated_us IS NULL OR assignee_updated_us < $1)",
+                        )
+                        .bind(updated)
+                        .bind(&r.binding)
+                        .bind(link.number)
+                        .execute(pool)
+                        .await?;
+                    }
+                }
             }
         }
         Ok(())
+    }
+}
+
+// A positive budget means no POST has been accepted. NULL is deliberately
+// conservative: once dispatch starts, even a restart can only search for the
+// marker until GitLab explicitly rejects that attempt.
+#[derive(sqlx::FromRow)]
+struct Opening {
+    marker: String,
+    post_attempts_left: Option<i32>,
+}
+
+impl Opening {
+    async fn reserve(pool: &DbPool, r: &Binding, id: Uuid) -> AppResult<Option<Self>> {
+        sqlx::query(
+            "INSERT INTO gitlab_openings(binding, issue_id, marker, post_attempts_left)
+             SELECT binding, $2, $3, 3 FROM gitlab_repositories
+             WHERE binding=$1 AND auto_create_issues
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(&r.binding)
+        .bind(id)
+        .bind(Uuid::new_v4().simple().to_string())
+        .execute(pool)
+        .await?;
+        Ok(sqlx::query_as(
+            "SELECT marker, post_attempts_left FROM gitlab_openings
+             WHERE binding=$1 AND issue_id=$2",
+        )
+        .bind(&r.binding)
+        .bind(id)
+        .fetch_optional(pool)
+        .await?)
+    }
+
+    // A replay can finish preparing an unsent opening. Only one caller
+    // can consume this attempt, immediately before the request.
+    async fn begin_post(&self, pool: &DbPool, r: &Binding, id: Uuid, left: i32) -> AppResult<bool> {
+        Ok(sqlx::query(
+            "UPDATE gitlab_openings SET post_attempts_left=NULL
+             WHERE binding=$1 AND issue_id=$2 AND marker=$3 AND post_attempts_left=$4
+             AND EXISTS (SELECT 1 FROM gitlab_repositories
+                         WHERE binding=$1 AND auto_create_issues AND auto_create_conditions=$5)
+             AND NOT EXISTS (SELECT 1 FROM gitlab_links WHERE binding=$1 AND issue_id=$2)",
+        )
+        .bind(&r.binding)
+        .bind(id)
+        .bind(&self.marker)
+        .bind(left)
+        .bind(&r.auto_create_conditions)
+        .execute(pool)
+        .await?
+        .rows_affected()
+            == 1)
+    }
+
+    async fn rejected(&self, pool: &DbPool, status: u16, left: i32) -> AppResult<i32> {
+        if matches!(status, 408 | 429) && left > 1 {
+            sqlx::query(
+                "UPDATE gitlab_openings SET post_attempts_left=$1
+                 WHERE marker=$2 AND post_attempts_left IS NULL",
+            )
+            .bind(left - 1)
+            .bind(&self.marker)
+            .execute(pool)
+            .await?;
+            return Ok(left - 1);
+        }
+        sqlx::query("DELETE FROM gitlab_openings WHERE marker=$1 AND post_attempts_left IS NULL")
+            .bind(&self.marker)
+            .execute(pool)
+            .await?;
+        Err(RequestError::Http(status).into())
     }
 }
 
@@ -516,36 +625,25 @@ pub(crate) async fn auto_create(
     if any_link().await? {
         return Ok(());
     }
-    let draft = defaults(pool, &r, project, issue, url).await?;
+    let Some(opening) = Opening::reserve(pool, &r, issue.id).await? else {
+        return Ok(());
+    };
     let client = r.connection(pool).await?.client()?;
-    let mut body = payload(&client, &r, draft, CreateGitLabIssue::default()).await?;
     let path = format!("projects/{}/issues", r.gitlab_project_id);
-    // A durable single writer. An ambiguous POST is only ever reconciled by
-    // looking up its random marker, including after a restart or digest replay.
-    let marker = Uuid::new_v4().simple().to_string();
-    let claimed = sqlx::query(
-        "INSERT INTO gitlab_openings(binding, issue_id, marker) VALUES($1, $2, $3)
-         ON CONFLICT DO NOTHING",
-    )
-    .bind(&r.binding)
-    .bind(issue.id)
-    .bind(&marker)
-    .execute(pool)
-    .await?
-    .rows_affected()
-        > 0;
-    let key: String =
-        sqlx::query_scalar("SELECT marker FROM gitlab_openings WHERE binding=$1 AND issue_id=$2")
-            .bind(&r.binding)
-            .bind(issue.id)
-            .fetch_one(pool)
-            .await?;
-    let tag = format!("<!-- rustrak-{key} -->");
-    body["description"] = json!(format!(
-        "{}\n\n{tag}",
-        body["description"].as_str().unwrap_or_default()
-    ));
-    let mut post = claimed;
+    let tag = format!("<!-- rustrak-{} -->", opening.marker);
+    // Searching for a possibly accepted issue must not depend on being
+    // able to build a new draft or resolve its assignee.
+    let mut pending = if let Some(left) = opening.post_attempts_left {
+        let draft = defaults(pool, &r, project, issue, url).await?;
+        let mut body = payload(&client, &r, draft, CreateGitLabIssue::default()).await?;
+        body["description"] = json!(format!(
+            "{}\n\n{tag}",
+            body["description"].as_str().unwrap_or_default()
+        ));
+        Some((left, body))
+    } else {
+        None
+    };
     let mut known = None;
     for delay in [0, 1, 2] {
         tokio::time::sleep(std::time::Duration::from_secs(delay)).await;
@@ -553,23 +651,37 @@ pub(crate) async fn auto_create(
             return Ok(());
         }
         let c = r.connection(pool).await?;
-        if post {
+        if let Some((left, body)) = pending.take() {
+            if !opening.begin_post(pool, &r, issue.id, left).await? {
+                return Ok(());
+            }
             match client.write(Method::POST, &path, body.clone()).await {
                 Ok(remote) => known = Some(remote),
-                Err(RequestError::Http(400..=499)) => continue,
-                Err(_) => {}
+                Err(RequestError::Http(status @ 400..=499)) => {
+                    pending = Some((opening.rejected(pool, status, left).await?, body));
+                    continue;
+                }
+                Err(error) => log::warn!(
+                    "GitLab POST unconfirmed for Rustrak issue {}, GitLab project {}: {error}",
+                    issue.id,
+                    r.gitlab_project_id
+                ),
             }
-            post = false;
         } else if known.is_none()
             && let Ok(list) = client
                 .pages(
                     &path,
-                    &[("scope", "all"), ("search", &key), ("in", "description")],
+                    &[
+                        ("scope", "all"),
+                        ("search", &opening.marker),
+                        ("in", "description"),
+                    ],
                 )
                 .await
         {
             known = list.into_iter().find(|v| {
                 v["author"]["id"] == c.bot_id
+                    && v["project_id"] == r.gitlab_project_id
                     && v["description"].as_str().is_some_and(|d| d.contains(&tag))
             });
         }
@@ -579,13 +691,8 @@ pub(crate) async fn auto_create(
             return reconcile_link(pool, issue, LinkAction::AutoCreate).await;
         }
     }
-    if post {
-        sqlx::query("DELETE FROM gitlab_openings WHERE marker=$1")
-            .bind(marker)
-            .execute(pool)
-            .await?;
-    }
-    Err(AppError::Internal(
-        "GitLab auto-create could not confirm a link".into(),
-    ))
+    Err(AppError::Internal(format!(
+        "GitLab auto-create unconfirmed for Rustrak issue {}, GitLab project {}. Check GitLab and link the issue manually.",
+        issue.id, r.gitlab_project_id
+    )))
 }
