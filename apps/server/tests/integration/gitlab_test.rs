@@ -2136,6 +2136,142 @@ fn credentials(id: i64, key: u8) -> Value {
     json!({"project_id":id,"signing_token":format!("whsec_{}",STANDARD.encode([key;32]))})
 }
 
+#[actix_web::test]
+async fn disconnect_clears_mappings_only_when_it_removes_a_connection() {
+    let db = TestDb::new().await;
+    let owner = crate::common::seed_user(
+        &db.pool,
+        "owner@example.test",
+        rustrak::models::UserRole::Admin,
+    )
+    .await;
+    let token = crate::common::token_for(&db.pool, owner.id).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let me = "/api/gitlab/me";
+    let url = "/api/gitlab";
+    let fake = FakeGitLab::start().await;
+    request!(app, token, put, url, setup(&fake), 200);
+    request!(app, token, put, me, json!({"login":"dev"}), 200);
+    request!(app, token, delete, url, json!({}), 204);
+    assert_eq!(
+        request!(app, token, get, me, json!({}), 200),
+        json!({"login":null})
+    );
+
+    let mapping = request!(app, token, put, me, json!({"login":"next"}), 200);
+    request!(app, token, delete, url, json!({}), 204);
+    assert_eq!(request!(app, token, get, me, json!({}), 200), mapping);
+}
+
+#[actix_web::test]
+async fn disconnect_retires_every_key_and_reconnect_keeps_old_links_inactive() {
+    let run = AutoCreate::new().await;
+    let token = token(&run.db).await;
+    let app = crate::common::app_with_config(&run.db.pool, test_config()).await;
+    let url = "/api/gitlab";
+    run.change(json!({"projects":[credentials(43,2)]})).await;
+    request!(
+        app,
+        token,
+        post,
+        &run.link_path(),
+        json!({"reference":"12"}),
+        201
+    );
+    request!(app, token, delete, url, json!({}), 204);
+
+    let mut input = setup(&run.fake);
+    for key in [1, 2] {
+        input["projects"] = json!([credentials(42, key)]);
+        let rejected = request!(app, token, put, url, &input, 400);
+        assert!(
+            rejected["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("fresh signing token")
+        );
+    }
+    input["projects"] = json!([credentials(42, 3)]);
+    request!(app, token, put, url, input, 200);
+    request!(
+        app,
+        token,
+        put,
+        &format!("/api/projects/{}/gitlab", run.project.id),
+        json!({"gitlab_project_id":42}),
+        200
+    );
+    let status = request!(app, token, get, url, json!({}), 200);
+    assert_eq!(status["projects"][0]["affected_links"], 0);
+    assert_eq!(run.links().await, vec![12]);
+}
+
+#[cfg(feature = "postgres")]
+#[actix_web::test]
+async fn disconnect_waiting_on_a_deleted_row_leaves_its_replacement_alone() {
+    let db = TestDb::new().await;
+    let token = token(&db).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let insert = "INSERT INTO gitlab_connection
+                  (id, generation, web_url, access_token, bot_id, username)
+                  VALUES (1, $1, 'https://example.test', 'fixture', 10, 'bot')";
+    sqlx::query(insert)
+        .bind("old")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+
+    // FOR UPDATE sees the old row, waits for its deletion, then returns no row.
+    // A subsequent unqualified DELETE would see the newly committed generation.
+    let mut replacement = db.pool.begin().await.unwrap();
+    let pid: i32 = sqlx::query_scalar("DELETE FROM gitlab_connection RETURNING pg_backend_pid()")
+        .fetch_one(&mut *replacement)
+        .await
+        .unwrap();
+    sqlx::query(insert)
+        .bind("new")
+        .execute(&mut *replacement)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO gitlab_projects(gitlab_project_id, generation, signing_token)
+         VALUES (42, 'new', $1)",
+    )
+    .bind(credentials(42, 3)["signing_token"].as_str().unwrap())
+    .execute(&mut *replacement)
+    .await
+    .unwrap();
+    tokio::join!(
+        async {
+            request!(app, token, delete, "/api/gitlab", json!({}), 204);
+        },
+        async {
+            crate::common::eventually(|| async {
+                let waiting: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM pg_stat_activity
+                                   WHERE $1 = ANY(pg_blocking_pids(pid)))",
+                )
+                .bind(pid)
+                .fetch_one(&db.pool)
+                .await
+                .unwrap();
+                waiting.then_some(())
+            })
+            .await;
+            replacement.commit().await.unwrap();
+        }
+    );
+    let status = request!(app, token, get, "/api/gitlab", json!({}), 200);
+    assert_eq!(status["project_ids"], json!([42]));
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM gitlab_retired_keys")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap(),
+        0
+    );
+}
+
 fn api_change(second: u8, action: &str, changes: Value) -> Value {
     let mut value = issue_change(second, action, changes);
     value["project"]["id"] = json!(43);
@@ -2330,6 +2466,41 @@ async fn a_rotated_key_invalidates_in_flight_hooks_but_keeps_replay_ids() {
     assert!(!resolved().await);
     assert_eq!(send(2, "fresh", "close").await, 204);
     assert!(resolved().await);
+}
+
+#[actix_web::test]
+async fn a_settings_edit_during_either_repository_refresh_returns_conflict() {
+    let run = AutoCreate::new().await;
+    let token = token(&run.db).await;
+    let app = crate::common::app_with_config(&run.db.pool, test_config()).await;
+    let check = async |req: test::TestRequest, key: u8| {
+        let (wait, release) = run.fake.pause("GET", "/api/v4/projects/42");
+        let req = req
+            .insert_header(crate::common::bearer(&token))
+            .to_request();
+        tokio::join!(
+            async {
+                let res = test::call_service(&app, req).await;
+                assert_eq!(res.status(), 409);
+                let body: Value = test::read_body_json(res).await;
+                assert_eq!(body["error"]["type"], "Conflict");
+            },
+            async {
+                wait.await.unwrap();
+                run.change(json!({"projects":[credentials(43, key)]})).await;
+                release.send(()).unwrap();
+            }
+        );
+    };
+    check(test::TestRequest::post().uri("/api/gitlab/test"), 2).await;
+
+    // Only the picker needs a cache miss to trigger the refresh.
+    sqlx::query("UPDATE gitlab_projects SET default_branch='' WHERE gitlab_project_id=42")
+        .execute(&run.db.pool)
+        .await
+        .unwrap();
+    let picker = format!("/api/gitlab/repositories?project_id={}", run.project.id);
+    check(test::TestRequest::get().uri(&picker), 3).await;
 }
 
 #[actix_web::test]

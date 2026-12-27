@@ -7107,6 +7107,10 @@ export type GitlabRepositoriesErrors = {
      * Not found
      */
     404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
 };
 
 export type GitlabRepositoriesError = GitlabRepositoriesErrors[keyof GitlabRepositoriesErrors];
@@ -7144,6 +7148,10 @@ export type GitlabTestConnectionErrors = {
      * Not found
      */
     404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
 };
 
 export type GitlabTestConnectionError = GitlabTestConnectionErrors[keyof GitlabTestConnectionErrors];

@@ -275,25 +275,36 @@ pub(crate) async fn update(pool: &DbPool, mut input: UpdateGitLab) -> AppResult<
 
 pub(crate) async fn disconnect(pool: &DbPool) -> AppResult<()> {
     let mut tx = crate::db::begin_write(pool).await?;
-    // Take locks in the same order as update and webhook delivery. Otherwise
-    // a concurrent edit could add a key after we collect the retired keys.
+    // Lock the connection before its projects, as update and webhook delivery do.
     #[cfg(feature = "postgres")]
-    sqlx::query("SELECT id FROM gitlab_connection WHERE id=1 FOR UPDATE")
-        .execute(&mut *tx)
-        .await?;
-    let keys =
-        sqlx::query_scalar::<_, String>("DELETE FROM gitlab_projects RETURNING signing_token")
-            .fetch_all(&mut *tx)
-            .await?;
+    const SELECT: &str = "SELECT generation FROM gitlab_connection WHERE id=1 FOR UPDATE";
+    #[cfg(feature = "sqlite")]
+    const SELECT: &str = "SELECT generation FROM gitlab_connection WHERE id=1";
+    let Some(generation) = sqlx::query_scalar::<_, String>(SELECT)
+        .fetch_optional(&mut *tx)
+        .await?
+    else {
+        // An empty FOR UPDATE locks nothing. A later statement could see a new connection.
+        return Ok(());
+    };
+    let keys = sqlx::query_scalar::<_, String>(
+        "DELETE FROM gitlab_projects WHERE generation=$1 RETURNING signing_token",
+    )
+    .bind(&generation)
+    .fetch_all(&mut *tx)
+    .await?;
     for key in keys {
         retire(&mut tx, &key).await?;
     }
-    sqlx::query("DELETE FROM gitlab_connection")
+    let deleted = sqlx::query("DELETE FROM gitlab_connection WHERE generation=$1")
+        .bind(generation)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("UPDATE users SET gitlab_login=NULL WHERE gitlab_login IS NOT NULL")
-        .execute(&mut *tx)
-        .await?;
+    if deleted.rows_affected() == 1 {
+        sqlx::query("UPDATE users SET gitlab_login=NULL WHERE gitlab_login IS NOT NULL")
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     Ok(())
 }

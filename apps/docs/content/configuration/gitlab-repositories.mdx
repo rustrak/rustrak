@@ -59,10 +59,14 @@ refreshes paths after a move or an upgrade and checks membership with up
 to eight projects in flight.
 
 Before removing a project, review the affected repository configurations
-and issue links. Removal stops its webhooks and outbound sync immediately.
+and issue links. Once you remove the project, Rustrak rejects its webhooks
+and blocks outbound writes when it checks whether a link is active. A
+comment or status update that already passed this check may still reach
+GitLab after removal.
+
 Rustrak clears that project's primary bindings, including their settings,
-commit cache and pending automatic creation requests. Cross-project links
-using the removed project also stop syncing. Other bindings, templates and
+commit cache and pending automatic creation requests. It also deactivates
+cross-project links that use the removed project. Other bindings, templates and
 username mappings stay in place. Reauthorizing starts fresh. Historical
 links remain visible until you unlink them. Remove the unused webhook in
 GitLab separately.
@@ -163,7 +167,9 @@ and link any existing issue manually before creating another.
 
 ## Disconnect
 
-Removing a repository stops sync for that project. Disconnecting the
-instance removes credentials, repository settings and username mappings.
-Historical links remain visible and inactive. Reconnecting starts a new
-binding. Remove unused hooks and revoke obsolete tokens in GitLab.
+Removing a repository deactivates its issue links. Disconnecting the
+instance deactivates all links and removes credentials, repository settings
+and username mappings. In either case, comments and status updates that
+already passed the active link check may still reach GitLab. Historical
+links remain visible and inactive. Reconnecting starts a new binding.
+Remove unused hooks and revoke obsolete tokens in GitLab.
