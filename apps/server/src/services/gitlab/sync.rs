@@ -126,8 +126,8 @@ async fn store(
     let url = format!("{}/-/issues/{number}", r.url());
     let link = sqlx::query_as::<_, IssueLink>(
         "INSERT INTO gitlab_links (binding, issue_id, repo_full_name, number, title, url,
-         state, created_at, remote_updated_us)
-         SELECT binding, $2, repo_full_name, $3, $4, $5, $6, $7, $8
+         state, created_at, title_updated_us, state_updated_us, assignee_updated_us)
+         SELECT binding, $2, repo_full_name, $3, $4, $5, $6, $7, $8, $8, $8
          FROM gitlab_repositories
          WHERE binding=$1
          ON CONFLICT DO NOTHING

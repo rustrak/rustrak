@@ -134,7 +134,7 @@ async fn answer(
         ("GET", "/api/v4/projects/42/issues/11" | "/api/v4/projects/42/issues/12") => {
             let iid = if path.ends_with("/11") { 11 } else { 12 };
             ok(
-                json!({"id":9000 + iid,"iid":iid,"project_id":42,"title":"Linked","state":"opened","confidential":false}),
+                json!({"id":9000 + iid,"iid":iid,"project_id":42,"title":"Linked","state":"opened","updated_at":"2026-04-02T11:00:00Z","confidential":false}),
             )
         }
         ("PUT", "/api/v4/projects/42/issues/11")
@@ -815,17 +815,51 @@ async fn gitlab_migration_round_trip() {
     let db = TestDb::new().await;
     #[cfg(feature = "sqlite")]
     let scripts = [
+        include_str!("../../migrations/sqlite/20270101000001_gitlab_field_revisions.down.sql"),
         include_str!("../../migrations/sqlite/20270101000000_gitlab.down.sql"),
         include_str!("../../migrations/sqlite/20270101000000_gitlab.up.sql"),
+        include_str!("../../migrations/sqlite/20270101000001_gitlab_field_revisions.up.sql"),
     ];
     #[cfg(feature = "postgres")]
     let scripts = [
+        include_str!("../../migrations/postgres/20270101000001_gitlab_field_revisions.down.sql"),
         include_str!("../../migrations/postgres/20270101000000_gitlab.down.sql"),
         include_str!("../../migrations/postgres/20270101000000_gitlab.up.sql"),
+        include_str!("../../migrations/postgres/20270101000001_gitlab_field_revisions.up.sql"),
     ];
-    for script in scripts {
+    let [fields_down, down, up, fields_up] = scripts;
+    for script in [fields_down, down, up] {
         sqlx::raw_sql(script).execute(&db.pool).await.unwrap();
     }
+    // A link left over from the previous schema has one known revision.
+    let project = project(&db).await;
+    let issue = issue(&db, project.id, "file.rs").await;
+    sqlx::query(
+        "INSERT INTO gitlab_links (binding,issue_id,repo_full_name,number,title,url,state,
+         created_at,remote_updated_us) VALUES ('history',$1,'group/web',7,'Bug','url','open',$2,10)",
+    )
+    .bind(issue.id)
+    .bind(Utc::now())
+    .execute(&db.pool).await.unwrap();
+    sqlx::raw_sql(fields_up).execute(&db.pool).await.unwrap();
+    let versions: (i64, i64, i64) = sqlx::query_as(
+        "SELECT title_updated_us,state_updated_us,assignee_updated_us FROM gitlab_links",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(versions, (10, 10, 10));
+    sqlx::query("UPDATE gitlab_links SET state_updated_us=30,assignee_updated_us=20")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    sqlx::raw_sql(fields_down).execute(&db.pool).await.unwrap();
+    let version: i64 = sqlx::query_scalar("SELECT remote_updated_us FROM gitlab_links")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(version, 30);
+    sqlx::raw_sql(fields_up).execute(&db.pool).await.unwrap();
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM gitlab_repositories")
         .fetch_one(&db.pool)
         .await
@@ -1200,7 +1234,7 @@ async fn an_older_issue_delivery_cannot_win_a_slow_membership_check() {
     request!(app, token, post, &links, json!({"reference":"7"}), 201);
     let old = json!({
         "object_kind":"issue","project":{"id":42},"user":{"id":20},
-        "changes":{"assignees":{"current":[]}},
+        "changes":{"title":{"current":"Older"},"assignees":{"current":[]}},
         "object_attributes":{"id":9001,"iid":7,"project_id":42,"action":"close",
         "updated_at":"2026-04-02 11:00:00 UTC","title":"Older","state":"closed","confidential":false}
     });
@@ -1208,6 +1242,7 @@ async fn an_older_issue_delivery_cannot_win_a_slow_membership_check() {
     new["object_attributes"]["action"] = json!("reopen");
     new["object_attributes"]["state"] = json!("opened");
     new["object_attributes"]["title"] = json!("Newer");
+    new["changes"]["title"]["current"] = json!("Newer");
     new["changes"]["updated_at"]["current"] = json!("2026-04-02T11:00:00.123Z");
     new["changes"]["assignees"]["current"] = json!([{"username":"dev"}]);
     let (wait, release) = fake.pause("GET", "/api/v4/projects/42/members/all/20");
@@ -1368,4 +1403,187 @@ async fn manual_and_automatic_creation_follow_assignment_changes_during_the_post
         let write = fake.wait_for("PUT", "/api/v4/projects/42/issues/7").await;
         assert_eq!(write.body, json!({"assignee_ids":[20]}));
     }
+}
+
+fn issue_change(second: u8, action: &str, changes: Value) -> Value {
+    json!({
+        "object_kind":"issue","project":{"id":42},"user":{"id":20},"changes":changes,
+        "object_attributes":{"id":9012,"iid":12,"project_id":42,"action":action,
+            "updated_at":format!("2026-04-02T11:00:{second:02}Z"),
+            "state":if action=="close" {"closed"} else {"opened"},
+            "title":changes["title"]["current"].as_str().unwrap_or("Snapshot"),"confidential":false}
+    })
+}
+
+#[actix_web::test]
+async fn a_title_edit_cannot_swallow_a_pending_close_and_assignment() {
+    use super::github_test::{self as hub, FakeGitHub};
+    let db = TestDb::new().await;
+    let github = FakeGitHub::start().await;
+    let fake = FakeGitLab::start().await;
+    let project = project(&db).await;
+    hub::connect(&db, &github, project.id).await;
+    configure(&db, &fake, project.id, json!({"gitlab_project_id":42})).await;
+    let issue = issue(&db, project.id, "file.rs").await;
+    hub::link_12(&db, issue.id).await;
+    let admin = crate::common::seed_user(
+        &db.pool,
+        "owner@example.test",
+        rustrak::models::UserRole::Admin,
+    )
+    .await;
+    sqlx::query("UPDATE users SET gitlab_login='dev', github_login='hub-dev' WHERE id=$1")
+        .bind(admin.id)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let token = token(&db).await;
+    let path = format!(
+        "/api/projects/{}/issues/{}/gitlab/links",
+        project.id, issue.id
+    );
+    request!(app, token, post, &path, json!({"reference":"12"}), 201);
+    let send = async |payload: Value, delivery: &str| {
+        let req = hook("Issue Hook", payload, delivery).to_request();
+        assert_eq!(test::call_service(&app, req).await.status(), 204);
+    };
+    let link = async || {
+        sqlx::query_as::<_, (String, String)>("SELECT title,state FROM gitlab_links")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap()
+    };
+    let close = issue_change(
+        1,
+        "close",
+        json!({
+            "title":{"current":"First"},"assignees":{"current":[{"username":"dev"}]}
+        }),
+    );
+    let mut rename = issue_change(2, "update", json!({"title":{"current":"Second"}}));
+    rename["object_attributes"]["state"] = json!("closed");
+    let (wait, release) = fake.pause("GET", "/api/v4/projects/42/members/all/20");
+    let ((), during) = tokio::join!(send(close.clone(), "close"), async {
+        wait.await.unwrap();
+        send(rename, "rename").await;
+        let during = link().await;
+        release.send(()).unwrap();
+        during
+    });
+    let local = IssueService::get_by_id(&db.pool, issue.id).await.unwrap();
+    assert_eq!(
+        (local.is_resolved(), local.assigned_to),
+        (true, Some(admin.id))
+    );
+    // A title edit carries a state snapshot, but only changes the title.
+    assert_eq!(during, ("Second".into(), "open".into()));
+    assert_eq!(link().await, ("Second".into(), "closed".into()));
+    send(close.clone(), "close").await;
+    send(close, "new-delivery-id").await;
+    crate::common::eventually(|| async { (github.issue_writes().len() >= 2).then_some(()) }).await;
+    let writes = github.issue_writes();
+    assert_eq!(writes.len(), 2);
+    assert!(writes.contains(&json!({"state":"closed"})));
+    assert!(writes.contains(&json!({"assignees":["hub-dev"]})));
+    assert!(!fake.calls().iter().any(|c| c.method == "PUT"));
+}
+
+#[actix_web::test]
+async fn a_stale_field_does_not_block_other_changes_or_revive_an_old_assignee() {
+    use rustrak::models::UserRole;
+    let db = TestDb::new().await;
+    let fake = FakeGitLab::start().await;
+    let project = project(&db).await;
+    configure(&db, &fake, project.id, json!({"gitlab_project_id":42})).await;
+    let issue = issue(&db, project.id, "file.rs").await;
+    let admin = crate::common::seed_user(&db.pool, "owner@example.test", UserRole::Admin).await;
+    let member = crate::common::seed_user(&db.pool, "member@example.test", UserRole::Member).await;
+    for (uid, login) in [(admin.id, "dev"), (member.id, "restricted")] {
+        sqlx::query("UPDATE users SET gitlab_login=$1 WHERE id=$2")
+            .bind(login)
+            .bind(uid)
+            .execute(&db.pool)
+            .await
+            .unwrap();
+    }
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let token = token(&db).await;
+    let path = format!(
+        "/api/projects/{}/issues/{}/gitlab/links",
+        project.id, issue.id
+    );
+    request!(app, token, post, &path, json!({"reference":"12"}), 201);
+    let send = async |second: u8, action: &str, changes: Value| {
+        let data = issue_change(second, action, changes);
+        let req = hook("Issue Hook", data, &format!("event-{second}")).to_request();
+        assert_eq!(test::call_service(&app, req).await.status(), 204);
+    };
+    let snapshot = async || {
+        let local = IssueService::get_by_id(&db.pool, issue.id).await.unwrap();
+        let link: (String, String) = sqlx::query_as("SELECT title,state FROM gitlab_links")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+        (link.0, link.1, local.is_resolved(), local.assigned_to)
+    };
+    let all = json!({"title":{"current":"Changed"},"assignees":{"current":[{"username":"dev"}]}});
+    // The REST snapshot at link time protects every field.
+    send(0, "close", all.clone()).await;
+    assert_eq!(
+        snapshot().await,
+        ("Linked".into(), "open".into(), false, None)
+    );
+
+    // A no-op reopen supersedes a close, but not its title or assignee.
+    send(2, "reopen", json!({})).await;
+    send(1, "close", all).await;
+    assert_eq!(
+        snapshot().await,
+        ("Changed".into(), "open".into(), false, Some(admin.id))
+    );
+
+    // Clear, unknown login, missing local access, and an ID without a
+    // corresponding username must all supersede a pending assignment.
+    for (second, changes) in [
+        (4, json!({"assignee_ids":{"current":[]}})),
+        (6, json!({"assignees":{"current":[{"username":"unknown"}]}})),
+        (
+            8,
+            json!({"assignees":{"current":[{"username":"restricted"}]}}),
+        ),
+        (10, json!({"assignee_ids":{"current":[99]}})),
+    ] {
+        send(second, "update", changes).await;
+        send(
+            second - 1,
+            "update",
+            json!({"assignees":{"current":[{"username":"dev"}]}}),
+        )
+        .await;
+        assert_eq!(
+            snapshot().await,
+            ("Changed".into(), "open".into(), false, None)
+        );
+    }
+    // A late edit can still update the title despite newer assignment hooks.
+    send(
+        11,
+        "update",
+        json!({"assignees":{"current":[{"username":"dev"}]}}),
+    )
+    .await;
+    send(
+        12,
+        "update",
+        json!({"assignees":{"current":[{"username":"unknown"}]}}),
+    )
+    .await;
+    let late = issue_change(5, "update", json!({"title":{"current":"Late title"}}));
+    let req = hook("Issue Hook", late, "late-title").to_request();
+    assert_eq!(test::call_service(&app, req).await.status(), 204);
+    assert_eq!(
+        snapshot().await,
+        ("Late title".into(), "open".into(), false, Some(admin.id))
+    );
 }

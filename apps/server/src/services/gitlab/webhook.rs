@@ -63,11 +63,20 @@ fn text(v: &Value) -> &str {
     v.as_str().unwrap_or_default()
 }
 
+// A change to an unmapped user still supersedes older assignments.
+// Only an explicitly empty list can clear the local assignee.
+enum Assignment {
+    Unchanged,
+    Unmapped,
+    Clear,
+    User(i32, Box<Access>),
+}
+
 struct Delivery<'a> {
     project: i64,
     payload: &'a Value,
     author: String,
-    assigned: Option<Option<(i32, Access)>>,
+    assigned: Assignment,
     sent: i64,
 }
 
@@ -133,33 +142,59 @@ impl Delivery<'_> {
                 }
                 continue;
             }
-            let state = match text(&attrs["state"]) {
-                "closed" => "closed",
-                "opened" => "open",
-                _ => continue,
-            };
-            // Membership checks can finish out of order. Claim the upstream
-            // revision on this binding's link before changing *any* local
-            // field, including when a reopen leaves the local status alone.
-            // Notes have their own IDs and must not advance this watermark.
             let Some(revision) = super::revision(&v["changes"]["updated_at"]["current"])
                 .or_else(|| super::revision(&attrs["updated_at"]))
             else {
                 continue;
             };
-            if sqlx::query(
-                "UPDATE gitlab_links SET title=COALESCE($1,title), state=$2, remote_updated_us=$3
-                 WHERE id=$4 AND (remote_updated_us IS NULL OR remote_updated_us < $3)",
-            )
-            .bind(attrs["title"].as_str())
-            .bind(state)
-            .bind(revision)
-            .bind(link.id)
-            .execute(&mut *tx)
-            .await?
-            .rows_affected()
-                == 0
+            // Membership checks can finish out of order. A hook contains a
+            // full snapshot but only its changed fields advance on this link.
+            if let Some(title) = v["changes"]["title"]["current"].as_str() {
+                sqlx::query(
+                    "UPDATE gitlab_links SET title=$1, title_updated_us=$2
+                     WHERE id=$3 AND (title_updated_us IS NULL OR title_updated_us < $2)",
+                )
+                .bind(title)
+                .bind(revision)
+                .bind(link.id)
+                .execute(&mut *tx)
+                .await?;
+            }
+            let transition = match (text(&attrs["action"]), text(&attrs["state"])) {
+                ("close", "closed") => Some(("closed", "resolved")),
+                ("reopen", "opened") => Some(("open", "unresolved")),
+                _ => None,
+            };
+            // Claim the state revision even for a no-op reopen. The cached
+            // state and the local transition must use the same ordering.
+            let mut status_change = None;
+            if let Some((state, next)) = transition
+                && sqlx::query(
+                    "UPDATE gitlab_links SET state=$1, state_updated_us=$2
+                     WHERE id=$3 AND (state_updated_us IS NULL OR state_updated_us < $2)",
+                )
+                .bind(state)
+                .bind(revision)
+                .bind(link.id)
+                .execute(&mut *tx)
+                .await?
+                .rows_affected()
+                    == 1
             {
+                status_change = Some(next);
+            }
+            let assigned = !matches!(self.assigned, Assignment::Unchanged)
+                && sqlx::query(
+                    "UPDATE gitlab_links SET assignee_updated_us=$1
+                     WHERE id=$2 AND (assignee_updated_us IS NULL OR assignee_updated_us < $1)",
+                )
+                .bind(revision)
+                .bind(link.id)
+                .execute(&mut *tx)
+                .await?
+                .rows_affected()
+                    == 1;
+            if status_change.is_none() && !assigned {
                 continue;
             }
             let (project, status): (i32, String) =
@@ -167,12 +202,7 @@ impl Delivery<'_> {
                     .bind(local)
                     .fetch_one(&mut *tx)
                     .await?;
-            let target = match (text(&attrs["action"]), state) {
-                ("close", "closed") => Some("resolved"),
-                ("reopen", "open") => Some("unresolved"),
-                _ => None,
-            };
-            if let Some(next) = target
+            if let Some(next) = status_change
                 && next != status
             {
                 IssueService::set_status_on(tx, local, Some(project), next, None).await?;
@@ -189,15 +219,16 @@ impl Delivery<'_> {
                 changes.push((local, Field::Status));
             }
             let target = match &self.assigned {
-                Some(Some((uid, access)))
+                Assignment::User(uid, access)
                     if access.can(Resource::Issues, Action::Read, Some(project)) =>
                 {
                     Some(Some(*uid))
                 }
-                Some(None) => Some(None),
+                Assignment::Clear => Some(None),
                 _ => None,
             };
-            if let Some(user) = target
+            if assigned
+                && let Some(user) = target
                 && repository::assign_on(tx, local, user).await?
             {
                 let data = json!({"source":"gitlab","author":self.author,"url":link.url,"assigned_to":user});
@@ -216,29 +247,29 @@ impl Delivery<'_> {
     }
 }
 
-async fn assignment(pool: &DbPool, v: &Value) -> AppResult<Option<Option<(i32, Access)>>> {
+async fn assignment(pool: &DbPool, v: &Value) -> AppResult<Assignment> {
     let changes = &v["changes"];
     let assignee = if let Some(users) = changes["assignees"]["current"].as_array() {
         let Some(first) = users.first() else {
-            return Ok(Some(None));
+            return Ok(Assignment::Clear);
         };
         first
     } else if let Some(ids) = changes["assignee_ids"]["current"].as_array() {
         let Some(first) = ids.first() else {
-            return Ok(Some(None));
+            return Ok(Assignment::Clear);
         };
         let Some(user) = v["assignees"]
             .as_array()
             .and_then(|users| users.iter().find(|u| u["id"] == *first))
         else {
-            return Ok(None);
+            return Ok(Assignment::Unmapped);
         };
         user
     } else {
-        return Ok(None);
+        return Ok(Assignment::Unchanged);
     };
     let Some(login) = assignee["username"].as_str() else {
-        return Ok(None);
+        return Ok(Assignment::Unmapped);
     };
     let Some(uid) =
         sqlx::query_scalar::<_, i32>("SELECT id FROM users WHERE LOWER(gitlab_login)=LOWER($1)")
@@ -246,12 +277,12 @@ async fn assignment(pool: &DbPool, v: &Value) -> AppResult<Option<Option<(i32, A
             .fetch_optional(pool)
             .await?
     else {
-        return Ok(None);
+        return Ok(Assignment::Unmapped);
     };
     let Some(access) = super::assignee_access(pool, uid).await? else {
-        return Ok(None);
+        return Ok(Assignment::Unmapped);
     };
-    Ok(Some(Some((uid, access))))
+    Ok(Assignment::User(uid, Box::new(access)))
 }
 
 /// Verify the unmodified request body before contacting GitLab. No network
@@ -332,7 +363,7 @@ pub(crate) async fn handle(pool: &DbPool, req: &HttpRequest, body: &[u8]) -> App
     let assigned = if kind == "issue" {
         assignment(pool, &v).await?
     } else {
-        None
+        Assignment::Unchanged
     };
     let delivery = Delivery {
         project,
