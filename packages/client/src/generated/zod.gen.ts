@@ -266,6 +266,16 @@ export const zAuthorizationDecision = z.intersection(zAuthorizationRequest, z.ob
     approve: z.boolean()
 }));
 
+/**
+ * Public inventory only. Credentials are never returned by the API.
+ */
+export const zAuthorizedGitLabProject = z.object({
+    affected_links: z.int(),
+    full_name: z.string(),
+    primary_bindings: z.int(),
+    project_id: z.int()
+});
+
 export const zBookmarkResponse = z.object({
     is_bookmarked: z.boolean()
 });
@@ -1057,7 +1067,9 @@ export const zGitLabStatus = z.object({
     issue_template: zIssueTemplate,
     last_webhook_at: z.nullable(z.iso.datetime({ offset: true })),
     project_ids: z.array(z.int()),
+    projects: z.array(zAuthorizedGitLabProject),
     username: z.nullable(z.string()),
+    version: z.string(),
     web_url: z.nullable(z.string()),
     webhook_url: z.string()
 });
@@ -3267,6 +3279,16 @@ export const zUpdateAlertRule = z.object({
     name: z.nullish(z.string())
 });
 
+/**
+ * Incremental changes to the current account. Omitted projects are retained.
+ */
+export const zUpdateGitLab = z.object({
+    access_token: z.nullish(z.string()),
+    projects: z.optional(z.array(zGitLabProjectKey)),
+    remove_project_id: z.nullish(z.int()),
+    version: z.string()
+});
+
 export const zUpdateGitLabRepository = z.object({
     auto_create_conditions: z.nullish(z.record(z.string(), z.unknown())),
     auto_create_issues: z.optional(z.boolean()),
@@ -4180,6 +4202,13 @@ export const zGitlabDisconnectResponse = z.void();
  * Show the GitLab connection and webhook address
  */
 export const zGitlabStatusResponse = zGitLabStatus;
+
+export const zGitlabUpdateBody = zUpdateGitLab;
+
+/**
+ * Update authorized projects or rotate GitLab credentials
+ */
+export const zGitlabUpdateResponse = zGitLabStatus;
 
 export const zGitlabConnectBody = zConnectGitLab;
 

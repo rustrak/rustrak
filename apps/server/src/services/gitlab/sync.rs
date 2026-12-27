@@ -5,6 +5,7 @@ use super::{
     invalid, required,
 };
 use crate::{
+    auth::ApiActor,
     db::DbPool,
     error::{AppError, AppResult},
     models::{
@@ -82,18 +83,103 @@ pub(crate) async fn draft(
     Ok(d)
 }
 
-fn reference(r: &Binding, input: &str) -> AppResult<i64> {
+fn reference<'a>(base: &str, input: &'a str) -> AppResult<(Option<&'a str>, i64)> {
+    let error =
+        || invalid("Use a GitLab issue IID, path#IID or issue URL in an authorized project");
     let input = input.trim();
-    let number = input
-        .strip_prefix(&format!("{}/-/issues/", r.url()))
-        .or_else(|| input.strip_prefix(&format!("{}#", r.repo_full_name)))
-        .or_else(|| input.strip_prefix('#'))
-        .unwrap_or(input);
-    number
+    let (path, number) =
+        if let Some(url) = input.strip_prefix(base).and_then(|s| s.strip_prefix('/')) {
+            let (path, number) = url.rsplit_once("/-/issues/").ok_or_else(error)?;
+            (Some(path), number)
+        } else if let Some((path, number)) = input.split_once('#') {
+            ((!path.is_empty()).then_some(path), number)
+        } else {
+            (None, input)
+        };
+    if path.is_some_and(|p| !super::client::valid_path(p) || p.contains("/-/"))
+        || !number.bytes().all(|b| b.is_ascii_digit())
+    {
+        return Err(error());
+    }
+    let iid = number
         .parse::<i64>()
         .ok()
-        .filter(|n| *n > 0 && number.bytes().all(|b| b.is_ascii_digit()))
-        .ok_or_else(|| invalid("Use an issue IID, path#IID or issue URL in this GitLab project"))
+        .filter(|n| *n > 0)
+        .ok_or_else(error)?;
+    Ok((path, iid))
+}
+
+// A path is only a selector for our local allowlist, never a GitLab API path.
+// Project administrators may share only with projects they can also edit.
+// Only an instance administrator can choose a project without a local owner.
+async fn target(pool: &DbPool, actor: &ApiActor, r: &Binding, path: &str) -> AppResult<i64> {
+    use crate::models::rbac::{Action, Resource};
+    if path == r.repo_full_name {
+        return Ok(r.gitlab_project_id);
+    }
+    actor.require(Resource::ProjectGitlab, Action::Update, Some(r.project_id))?;
+    actor.require(Resource::Issues, Action::Read, Some(r.project_id))?;
+    let ids: Vec<i64> = sqlx::query_scalar(
+        "SELECT gitlab_project_id FROM gitlab_projects WHERE generation=$1 AND full_name=$2",
+    )
+    .bind(&r.generation)
+    .bind(path)
+    .fetch_all(pool)
+    .await?;
+    let [id] = ids.as_slice() else {
+        return Err(invalid("Unknown GitLab project"));
+    };
+    if *id != r.gitlab_project_id {
+        let owners: Vec<i32> = sqlx::query_scalar(
+            "SELECT project_id FROM gitlab_repositories WHERE gitlab_project_id=$1",
+        )
+        .bind(id)
+        .fetch_all(pool)
+        .await?;
+        if owners.is_empty() {
+            actor.require(Resource::Gitlab, Action::Update, None)?;
+        }
+        for project in owners {
+            if ![
+                (Resource::Project, Action::Read),
+                (Resource::Issues, Action::Read),
+                (Resource::Issues, Action::Update),
+            ]
+            .into_iter()
+            .all(|(resource, action)| actor.access.can(resource, action, Some(project)))
+            {
+                return Err(AppError::Forbidden("GitLab project access required".into()));
+            }
+        }
+    }
+    Ok(*id)
+}
+
+async fn cross_binding(
+    pool: &DbPool,
+    source: &str,
+    target: i64,
+    version: &str,
+) -> AppResult<String> {
+    // The remote lookup can overlap a removal and re-addition. A stale
+    // response may not acquire the replacement authorization.
+    sqlx::query_scalar(
+        "INSERT INTO gitlab_cross_targets(binding, source_binding, gitlab_project_id, bound_at)
+         SELECT $1, r.binding, p.gitlab_project_id, $2
+         FROM gitlab_repositories r JOIN gitlab_projects p ON p.gitlab_project_id=$3
+         JOIN gitlab_connection c ON c.generation=p.generation
+         WHERE r.binding=$4 AND c.version=$5
+         ON CONFLICT(source_binding, gitlab_project_id)
+         DO UPDATE SET binding=gitlab_cross_targets.binding RETURNING binding",
+    )
+    .bind(Uuid::new_v4().to_string())
+    .bind(Utc::now().timestamp())
+    .bind(target)
+    .bind(source)
+    .bind(version)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| AppError::Conflict("GitLab repository changed".into()))
 }
 
 async fn store(
@@ -127,9 +213,9 @@ async fn store(
     let link = sqlx::query_as::<_, IssueLink>(
         "INSERT INTO gitlab_links (binding, issue_id, repo_full_name, number, title, url,
          state, created_at, title_updated_us, state_updated_us, assignee_updated_us)
-         SELECT binding, $2, repo_full_name, $3, $4, $5, $6, $7, $8, $8, $8
-         FROM gitlab_repositories
-         WHERE binding=$1
+         SELECT binding, $2, $9, $3, $4, $5, $6, $7, $8, $8, $8
+         FROM gitlab_active_targets
+         WHERE binding=$1 AND gitlab_project_id=$10
          ON CONFLICT DO NOTHING
          RETURNING *",
     )
@@ -141,6 +227,8 @@ async fn store(
     .bind(state)
     .bind(Utc::now())
     .bind(super::revision(&remote["updated_at"]))
+    .bind(&r.repo_full_name)
+    .bind(r.gitlab_project_id)
     .fetch_optional(pool)
     .await?
     .ok_or_else(|| AppError::Conflict("Issue already linked or repository disconnected".into()))?;
@@ -171,15 +259,39 @@ pub(crate) async fn link(
     project: &Project,
     issue: &Issue,
     input: &str,
-    user: Option<i32>,
+    actor: &ApiActor,
     url: &str,
 ) -> AppResult<IssueLink> {
-    let r = required(pool, project.id).await?;
-    let n = reference(&r, input)?;
-    let client = r.connection(pool).await?.client()?;
+    let mut r = required(pool, project.id).await?;
+    let (path, n) = reference(&r.web_url, input)?;
+    let c = r.connection(pool).await?;
+    let client = c.client()?;
+    let id = match path {
+        Some(path) => {
+            let id = target(pool, actor, &r, path).await?;
+            let repo = client.project(id, c.bot_id).await?;
+            if repo.full_name != path {
+                return Err(invalid("GitLab project path changed"));
+            }
+            id
+        }
+        None => r.gitlab_project_id,
+    };
     let remote = client
-        .get(&format!("projects/{}/issues/{n}", r.gitlab_project_id), &[])
+        .get(&format!("projects/{id}/issues/{n}"), &[])
         .await?;
+    if let Some(path) = path {
+        if id != r.gitlab_project_id {
+            // Recheck the local owners after the network call.
+            if target(pool, actor, &r, path).await? != id {
+                return Err(invalid("GitLab project changed"));
+            }
+            r.binding = cross_binding(pool, &r.binding, id, &c.version).await?;
+            r.gitlab_project_id = id;
+        }
+        r.repo_full_name = path.into();
+    }
+    let user = actor.user_id();
     let link = store(pool, &r, issue.id, user, &remote, Some(n)).await?;
     reconcile_link(pool, issue, LinkAction::Link).await?;
     let back = AlertService::build_issue_url(url, project.id, issue.id);
@@ -187,7 +299,9 @@ pub(crate) async fn link(
         "Linked to Rustrak issue [{}]({back}).",
         issue.short_id(&project.slug)
     );
-    if let Err(error) = client.note(r.gitlab_project_id, n, &note).await {
+    if active(pool, &r.binding, link.id).await?.is_some()
+        && let Err(error) = client.note(r.gitlab_project_id, n, &note).await
+    {
         warn_write("backlink", issue.id, r.gitlab_project_id, n, error);
     }
     Ok(link)
@@ -320,14 +434,24 @@ async fn reconcile_link(pool: &DbPool, before: &Issue, action: LinkAction) -> Ap
     Ok(())
 }
 
-async fn active_links(pool: &DbPool, r: &Binding, id: Uuid) -> AppResult<Vec<IssueLink>> {
-    Ok(
-        sqlx::query_as("SELECT * FROM gitlab_links WHERE binding=$1 AND issue_id=$2")
-            .bind(&r.binding)
-            .bind(id)
-            .fetch_all(pool)
-            .await?,
+#[derive(sqlx::FromRow)]
+struct RoutedLink {
+    #[sqlx(flatten)]
+    link: IssueLink,
+    binding: String,
+    gitlab_project_id: i64,
+}
+
+async fn active_links(pool: &DbPool, r: &Binding, id: Uuid) -> AppResult<Vec<RoutedLink>> {
+    Ok(sqlx::query_as(
+        "SELECT l.*, t.gitlab_project_id FROM gitlab_links l
+         JOIN gitlab_active_targets t ON t.binding=l.binding
+         WHERE t.source_binding=$1 AND l.issue_id=$2 ORDER BY l.id",
     )
+    .bind(&r.binding)
+    .bind(id)
+    .fetch_all(pool)
+    .await?)
 }
 
 #[derive(sqlx::FromRow)]
@@ -336,14 +460,14 @@ struct ActiveLink {
 }
 
 // A disconnect or unlink during a slow request cancels the remaining writes.
-async fn active(pool: &DbPool, r: &Binding, id: i32) -> AppResult<Option<ActiveLink>> {
+async fn active(pool: &DbPool, binding: &str, id: i32) -> AppResult<Option<ActiveLink>> {
     Ok(sqlx::query_as(
         "SELECT l.state_updated_us FROM gitlab_links l
-         JOIN gitlab_repositories r ON r.binding=l.binding
+         JOIN gitlab_active_targets r ON r.binding=l.binding
          WHERE l.id=$1 AND l.binding=$2",
     )
     .bind(id)
-    .bind(&r.binding)
+    .bind(binding)
     .fetch_optional(pool)
     .await?)
 }
@@ -372,13 +496,22 @@ pub(crate) async fn mirror_comment(
     };
     let body = repository::comment_body(login, plugin, text);
     let mut sent = Vec::new();
-    for link in links {
-        if active(pool, &r, link.id).await?.is_none() {
+    for RoutedLink {
+        link,
+        binding,
+        gitlab_project_id: target,
+    } in links
+    {
+        // Plugin grants cover only the calling project's primary repository.
+        if (plugin.is_some() || direct) && target != r.gitlab_project_id {
             continue;
         }
-        match client.note(r.gitlab_project_id, link.number, &body).await {
+        if active(pool, &binding, link.id).await?.is_none() {
+            continue;
+        }
+        match client.note(target, link.number, &body).await {
             Ok(()) => sent.push(link),
-            Err(error) => warn_write("comment", id, r.gitlab_project_id, link.number, error),
+            Err(error) => warn_write("comment", id, target, link.number, error),
         }
     }
     if sent.is_empty() && direct {
@@ -432,52 +565,72 @@ impl repository::Adapter for GitLab {
         };
         let mut links = active_links(pool, &r, issue.id).await?;
         links.retain(|link| {
-            except != Some(&(r.gitlab_project_id, link.number))
-                && !matches!(change, Change::State(state) if link.state == state)
+            except != Some(&(link.gitlab_project_id, link.link.number))
+                && !matches!(change, Change::State(state) if link.link.state == state)
         });
         if links.is_empty() {
             return Ok(());
         }
         let client = r.connection(pool).await?.client()?;
-        let body = match change {
-            Change::Assign(None) => json!({"assignee_ids":[]}),
-            Change::Assign(Some(uid)) => {
-                // An incoming GitHub assignment can name a local user
-                // without project access. Do not export that mapping to GitLab.
-                use crate::models::rbac::{Action, Resource};
-                let Some(access) = super::assignee_access(pool, uid).await? else {
-                    return Ok(());
-                };
-                if !access.can(Resource::Issues, Action::Read, Some(issue.project_id)) {
-                    return Ok(());
-                }
-                let Some(name) = login(pool, uid).await? else {
-                    return Ok(());
-                };
-                let Some(user) = member_id(&client, r.gitlab_project_id, &name).await? else {
-                    return Ok(());
-                };
-                json!({"assignee_ids":[user]})
+        let assignee = if let Change::Assign(Some(uid)) = change {
+            use crate::models::rbac::{Action, Resource};
+            let Some(access) = super::assignee_access(pool, uid).await? else {
+                return Ok(());
+            };
+            if !access.can(Resource::Issues, Action::Read, Some(issue.project_id)) {
+                return Ok(());
             }
-            Change::State(state) => {
-                json!({"state_event":if state=="closed"{"close"}else{"reopen"}})
-            }
+            let Some(name) = login(pool, uid).await? else {
+                return Ok(());
+            };
+            Some(name)
+        } else {
+            None
         };
-        for link in links {
-            let Some(before) = active(pool, &r, link.id).await? else {
+        let mut members = HashMap::new();
+        for RoutedLink {
+            link,
+            binding,
+            gitlab_project_id: target,
+        } in links
+        {
+            let body = match change {
+                Change::Assign(_) => {
+                    if let Some(name) = &assignee {
+                        if let std::collections::hash_map::Entry::Vacant(slot) =
+                            members.entry(target)
+                        {
+                            if active(pool, &binding, link.id).await?.is_none() {
+                                continue;
+                            }
+                            slot.insert(member_id(&client, target, name).await.unwrap_or_default());
+                        }
+                        let Some(user) = members[&target] else {
+                            continue;
+                        };
+                        json!({"assignee_ids":[user]})
+                    } else {
+                        json!({"assignee_ids":[]})
+                    }
+                }
+                Change::State(state) => {
+                    json!({"state_event":if state=="closed"{"close"}else{"reopen"}})
+                }
+            };
+            let Some(before) = active(pool, &binding, link.id).await? else {
                 continue;
             };
             let remote = match client
                 .write(
                     Method::PUT,
-                    &format!("projects/{}/issues/{}", r.gitlab_project_id, link.number),
-                    body.clone(),
+                    &format!("projects/{}/issues/{}", target, link.number),
+                    body,
                 )
                 .await
             {
                 Ok(remote) => remote,
                 Err(error) => {
-                    warn_write("update", issue.id, r.gitlab_project_id, link.number, error);
+                    warn_write("update", issue.id, target, link.number, error);
                     continue;
                 }
             };
@@ -490,13 +643,13 @@ impl repository::Adapter for GitLab {
                     sqlx::query(
                         "UPDATE gitlab_links SET state=$1, state_updated_us=COALESCE($2,state_updated_us)
                          WHERE binding=$3 AND number=$4
-                         AND EXISTS (SELECT 1 FROM gitlab_repositories WHERE binding=$3)
+                         AND EXISTS (SELECT 1 FROM gitlab_active_targets WHERE binding=$3)
                          AND (($2 IS NOT NULL AND (state_updated_us IS NULL OR state_updated_us < $2))
                            OR ($2 IS NULL AND state_updated_us IS NOT DISTINCT FROM $5 AND state=$6))",
                     )
                     .bind(state)
                     .bind(updated)
-                    .bind(&r.binding)
+                    .bind(&binding)
                     .bind(link.number)
                     .bind(before.state_updated_us)
                     .bind(&link.state)
@@ -508,11 +661,11 @@ impl repository::Adapter for GitLab {
                         sqlx::query(
                             "UPDATE gitlab_links SET assignee_updated_us=$1
                              WHERE binding=$2 AND number=$3
-                             AND EXISTS (SELECT 1 FROM gitlab_repositories WHERE binding=$2)
+                             AND EXISTS (SELECT 1 FROM gitlab_active_targets WHERE binding=$2)
                              AND (assignee_updated_us IS NULL OR assignee_updated_us < $1)",
                         )
                         .bind(updated)
-                        .bind(&r.binding)
+                        .bind(&binding)
                         .bind(link.number)
                         .execute(pool)
                         .await?;
@@ -564,7 +717,7 @@ impl Opening {
              WHERE binding=$1 AND issue_id=$2 AND marker=$3 AND post_attempts_left=$4
              AND EXISTS (SELECT 1 FROM gitlab_repositories
                          WHERE binding=$1 AND auto_create_issues AND auto_create_conditions=$5)
-             AND NOT EXISTS (SELECT 1 FROM gitlab_links WHERE binding=$1 AND issue_id=$2)",
+             AND NOT EXISTS (SELECT 1 FROM gitlab_links l JOIN gitlab_active_targets t ON t.binding=l.binding WHERE t.source_binding=$1 AND l.issue_id=$2)",
         )
         .bind(&r.binding)
         .bind(id)
@@ -615,7 +768,7 @@ pub(crate) async fn auto_create(
     }
     let any_link = || async {
         sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS(SELECT 1 FROM gitlab_links WHERE issue_id=$1 AND binding=$2)",
+            "SELECT EXISTS(SELECT 1 FROM gitlab_links l JOIN gitlab_active_targets t ON t.binding=l.binding WHERE l.issue_id=$1 AND t.source_binding=$2)",
         )
         .bind(issue.id)
         .bind(&r.binding)

@@ -60,6 +60,10 @@ export function RepositoryIssueButton({
   const Mark = provider === 'gitlab' ? GitLabMark : GitHubMark;
   const t = useTranslations('github');
   const toastFailure = useToastFailure();
+  const gitlab = useTranslations('gitlab');
+  const multiple =
+    provider === 'gitlab' &&
+    new Set(links.map((l) => l.repo_full_name)).size > 1;
   const [linking, setLinking] = useState(false);
   const [creating, setCreating] = useState(false);
   const [reference, setReference] = useState('');
@@ -104,7 +108,9 @@ export function RepositoryIssueButton({
       : []),
     ...links.map((link, index) => ({
       id: `unlink-${link.id}`,
-      label: t('issue.unlink', { number: link.number }),
+      label: multiple
+        ? gitlab('unlink', { name: link.repo_full_name, number: link.number })
+        : t('issue.unlink', { number: link.number }),
       icon: UnlinkIcon,
       separated: canLink && index === 0,
       onSelect: () => unlink.mutate(link.id),
@@ -112,7 +118,7 @@ export function RepositoryIssueButton({
   ];
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       {links.map((link) => (
         <Button
           key={link.id}
@@ -128,7 +134,11 @@ export function RepositoryIssueButton({
             />
           }
         >
-          <Mark className="size-3.5" />#{link.number}
+          <Mark className="size-3.5" />
+          {multiple && (
+            <span className="max-w-32 truncate">{link.repo_full_name}</span>
+          )}
+          #{link.number}
           <span
             className={cn(
               'size-1.5 rounded-full',
@@ -194,9 +204,13 @@ export function RepositoryIssueButton({
         >
           <DialogHeader
             title={t('issue.linkTitle', { provider: providerName[provider] })}
-            description={t('issue.linkDescription', {
-              provider: providerName[provider],
-            })}
+            description={
+              provider === 'gitlab'
+                ? gitlab('linkHelp')
+                : t('issue.linkDescription', {
+                    provider: providerName[provider],
+                  })
+            }
           />
           <DialogBody>
             <Input

@@ -48,6 +48,48 @@ Instance setup requires `gitlab:update`. A project administrator with
 repositories you are comfortable sharing with these administrators.
 [Roles and permissions](/usage/roles) lists the separate read permissions.
 
+## Manage authorized projects
+
+In **Settings → Integrations → GitLab**, open **Authorized projects**.
+Use **Add project** to enter just the new project ID and its own webhook
+signing token. Existing credentials stay in Rustrak. Search large lists by
+path or ID. Rustrak supports up to 1,000 projects, with up to 100 changes
+per request. The repository picker uses cached paths. **Test connection**
+refreshes paths after a move or an upgrade and checks membership with up
+to eight projects in flight.
+
+Before removing a project, review the affected repository configurations
+and issue links. Removal stops its webhooks and outbound sync immediately.
+Rustrak clears that project's primary bindings, including their settings,
+commit cache and pending automatic creation requests. Cross-project links
+using the removed project also stop syncing. Other bindings, templates and
+username mappings stay in place. Reauthorizing starts fresh. Historical
+links remain visible until you unlink them. Remove the unused webhook in
+GitLab separately.
+
+## Rotate credentials
+
+Rustrak never displays the saved tokens. Leaving a replacement blank keeps
+the current value. If someone else saves first, review the new settings
+before trying again.
+
+- **Replace access token**. Create a second personal access token on the
+  same service account with the `api` scope. Keep the old token active.
+  Save the new one here. Rustrak checks the numeric account ID, token
+  scope and access to every authorized project before switching. Use
+  **Test connection**, then revoke the old token in GitLab. Changing hosts
+  or accounts requires disconnecting first. A project token that creates a
+  different bot account cannot replace the current account's token.
+- **Replace signing token**. Edit the project's webhook in GitLab and
+  generate a fresh signing token. Copy it to the matching project ID in
+  Rustrak and save both sides close together. Test the webhook and redeliver
+  any events that failed while the values differed. Old signatures stop
+  working immediately. Duplicate delivery IDs remain blocked. Retired keys
+  cannot be reused during the ten-minute clock skew and replay window.
+
+Only the GitLab administrator generates or revokes tokens in GitLab.
+Neither replacement clears bindings, mappings, linked issues or history.
+
 ## Choose a repository
 
 Open **Settings → Repository → GitLab** in the Rustrak project. Choose
@@ -75,10 +117,11 @@ Rustrak user and grants no additional permissions.
   title, description, labels and assignee before creating a GitLab issue.
   Project labels extend instance labels without duplicates. A nonempty
   project title prefix or footer overrides the corresponding instance value.
-- Link one or more existing issues using `42`, `#42`,
-  `group/subgroup/project#42` or the full issue URL. Each number belongs to
-  the selected project. Rustrak adds a backlink. Unlinking leaves the
-  GitLab issue intact. Confidential issues and merge requests are excluded.
+- Use **Link existing issue** with `42` or `#42` for the primary repository.
+  For another authorized project use `group/subgroup/project#42` or its full
+  issue URL on the connected GitLab instance. The same number in two projects
+  identifies two different issues. Rustrak adds a backlink. Unlinking leaves
+  the GitLab issue intact. Confidential issues and merge requests are excluded.
 - Resolve, reopen or assign from either side. Regressions reopen linked
   issues. Ignoring an error leaves GitLab alone. Rustrak copies new comments
   and skips internal, confidential and system notes. Incoming comments require
@@ -87,6 +130,14 @@ Rustrak user and grants no additional permissions.
   Rustrak issue and record the commit. The verbs are `fix`, `fixes`, `fixed`,
   `close`, `closes`, `closed`, `resolve`, `resolves` and `resolved`.
   Rustrak fetches missing commits when GitLab truncates a push to 20.
+
+Cross-project linking requires issue read and update access plus
+`project-gitlab:update` in the source project. You must also be able to
+read every Rustrak project using the target as its primary repository and
+read and update its issues. If no project uses the target, you need
+`gitlab:update` on the instance. Active links in any authorized repository
+prevent automatic creation. Drafts, new issues, source files, push events
+and plugin operations still use the primary repository.
 
 Review what you share. GitLab project readers can see copied exception
 details and comments even when they cannot open Rustrak. Rustrak treats

@@ -358,6 +358,7 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 | `gitlab.syncCodeowners({ path })` | `POST /api/projects/{project_id}/gitlab/codeowners` | Refresh GitLab CODEOWNERS. |
 | `gitlab.testConnection()` | `POST /api/gitlab/test` | Verify access to all configured GitLab projects. |
 | `gitlab.unlinkIssue({ path })` | `DELETE /api/projects/{project_id}/issues/{issue_id}/gitlab/links/{link_id}` | Remove the link without deleting the GitLab issue. |
+| `gitlab.update({ body })` | `PATCH /api/gitlab` | Update authorized projects or rotate GitLab credentials. |
 | `gitlab.webhook({ body })` | `POST /api/gitlab/webhook` | Process a signed GitLab Project Hook. |
 
 ### Health

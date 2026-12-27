@@ -30,6 +30,9 @@ pub struct GitLabStatus {
     #[cfg_attr(feature = "openapi", schema(required))]
     pub username: Option<String>,
     pub project_ids: Vec<i64>,
+    pub projects: Vec<AuthorizedGitLabProject>,
+    /// Opaque revision for conditional edits.
+    pub version: String,
     pub webhook_url: String,
     #[cfg_attr(feature = "openapi", schema(required))]
     pub last_webhook_at: Option<DateTime<Utc>>,
@@ -118,6 +121,31 @@ pub struct GitLabIssueDraft {
 #[derive(Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct LinkGitLabIssue {
-    /// IID, namespace/project#IID or a GitLab issue URL in this repository.
+    /// IID in the primary project, or path#IID or an issue URL in an authorized project.
     pub reference: String,
+}
+
+/// Public inventory only. Credentials are never returned by the API.
+#[derive(Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct AuthorizedGitLabProject {
+    pub project_id: i64,
+    pub full_name: String,
+    pub primary_bindings: i64,
+    pub affected_links: i64,
+}
+
+/// Incremental changes to the current account. Omitted projects are retained.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct UpdateGitLab {
+    pub version: String,
+    /// Blank keeps the current API token.
+    pub access_token: Option<String>,
+    /// New projects require a key. A blank key on an existing project keeps it.
+    #[serde(default)]
+    pub projects: Vec<GitLabProjectKey>,
+    /// Remove exactly one project, separately from any other edits.
+    pub remove_project_id: Option<i64>,
 }

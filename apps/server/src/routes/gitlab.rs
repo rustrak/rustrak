@@ -82,6 +82,35 @@ pub async fn connect(
     status_response(&pool, &config).await
 }
 
+/// Update authorized projects or rotate GitLab credentials.
+#[cfg_attr(feature = "openapi", utoipa::path(
+    patch,
+    path = "/api/gitlab",
+    operation_id = "gitlab.update",
+    tag = "GitLab",
+    request_body = UpdateGitLab,
+    responses(
+        (status = 200, description = "Update authorized projects or rotate GitLab credentials", body = GitLabStatus),
+        (status = 400, description = "Invalid input", body = crate::error::ErrorResponse),
+        (status = 401, description = "Unauthorized", body = crate::error::ErrorResponse),
+        (status = 403, description = "Forbidden", body = crate::error::ErrorResponse),
+        (status = 404, description = "Not found", body = crate::error::ErrorResponse),
+        (status = 409, description = "Conflict", body = crate::error::ErrorResponse),
+    ),
+    security(("bearer_auth" = [])),
+))]
+pub async fn update(
+    pool: web::Data<DbPool>,
+    config: web::Data<Config>,
+    actor: ApiActor,
+    body: AppResult<web::Json<UpdateGitLab>>,
+) -> AppResult<HttpResponse> {
+    actor.require(Resource::Gitlab, Action::Update, None)?;
+    let input = body?.into_inner();
+    gitlab::update(&pool, input).await?;
+    status_response(&pool, &config).await
+}
+
 /// Verify access to all configured GitLab projects.
 #[cfg_attr(feature = "openapi", utoipa::path(
     post,
@@ -99,7 +128,7 @@ pub async fn connect(
 ))]
 pub async fn test_connection(pool: web::Data<DbPool>, actor: ApiActor) -> AppResult<HttpResponse> {
     actor.require(Resource::Gitlab, Action::Update, None)?;
-    gitlab::repositories(&pool).await?;
+    gitlab::test_connection(&pool).await?;
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -570,7 +599,7 @@ pub async fn link_issue(
         &project,
         &issue,
         &input.reference,
-        actor.user_id(),
+        &actor,
         &config.dashboard_url(),
     )
     .await?;
@@ -642,6 +671,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         web::scope("/api/gitlab")
             .route("", web::get().to(status))
             .route("", web::put().to(connect))
+            .route("", web::patch().to(update))
             .route("/test", web::post().to(test_connection))
             .route("", web::delete().to(disconnect))
             .route("/issue-template", web::put().to(put_issue_template))

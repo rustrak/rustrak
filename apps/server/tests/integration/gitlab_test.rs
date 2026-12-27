@@ -146,7 +146,26 @@ async fn answer(
         gate.reached.send(()).unwrap();
         gate.resume.await.unwrap();
     }
-    assert_eq!(req.headers().get("private-token").unwrap(), "fixture");
+    let token = req
+        .headers()
+        .get("private-token")
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert!(matches!(
+        token,
+        "fixture" | "replacement" | "readonly" | "changed" | "limited"
+    ));
+    if token == "changed" && path == "/api/v4/user" {
+        return HttpResponse::Ok().json(json!({"id":11,"username":"bot","state":"active"}));
+    }
+    if token == "readonly" && path == "/api/v4/personal_access_tokens/self" {
+        return HttpResponse::Ok()
+            .json(json!({"user_id":10,"active":true,"revoked":false,"scopes":["read_api"]}));
+    }
+    if token == "limited" && path.starts_with("/api/v4/projects/43") {
+        return HttpResponse::Forbidden().finish();
+    }
     if let Some(reply) = reply {
         return HttpResponse::build(actix_web::http::StatusCode::from_u16(reply.status).unwrap())
             .json(reply.body);
@@ -160,8 +179,39 @@ async fn answer(
     };
     let ok = |value: Value| HttpResponse::Ok().json(value);
     match (method.as_str(), path.as_str()) {
+        ("GET", "/api/v4/personal_access_tokens/self") => {
+            ok(json!({"user_id":10,"active":true,"revoked":false,"scopes":["api"]}))
+        }
         ("GET", "/api/v4/user") => ok(json!({"id":10,"username":"bot","state":"active"})),
         ("GET", "/api/v4/projects/42") => ok(repo),
+        ("GET", "/api/v4/projects/43") => ok(
+            json!({"id":43,"path_with_namespace":"team/sub/group/api","default_branch":"main","visibility":"private"}),
+        ),
+        ("GET", "/api/v4/projects/43/members/all/10") => ok(member(10, "bot")),
+        ("GET", "/api/v4/projects/43/members/all/20") => ok(member(20, "dev")),
+        ("GET", "/api/v4/projects/43/members/all") => ok(json!([member(20, "dev")])),
+        ("GET", "/api/v4/projects/43/issues/12") => ok(
+            json!({"id":8112,"iid":12,"project_id":43,"title":"API","state":"opened","confidential":false,"updated_at":"2026-04-02T11:00:00Z"}),
+        ),
+        ("GET", "/api/v4/projects/43/issues/13") => {
+            ok(json!({"iid":13,"project_id":43,"state":"opened","confidential":true}))
+        }
+        ("GET", "/api/v4/projects/43/issues/14") => ok(
+            json!({"iid":14,"project_id":43,"state":"opened","confidential":false,"type":"MergeRequest"}),
+        ),
+        ("GET", "/api/v4/projects/43/issues/15") => {
+            ok(json!({"iid":15,"project_id":42,"state":"opened","confidential":false}))
+        }
+        ("GET", path) if path.starts_with("/api/v4/projects/1") => {
+            let id = path.split('/').nth(4).unwrap().parse::<i64>().unwrap();
+            if path.ends_with("/members/all/10") {
+                ok(member(10, "bot"))
+            } else {
+                ok(
+                    json!({"id":id,"path_with_namespace":format!("batch/project-{id}"),"default_branch":"main","visibility":"private"}),
+                )
+            }
+        }
         ("GET", "/api/v4/projects/42/members/all/10") => ok(member(10, "bot")),
         ("GET", "/api/v4/projects/42/members/all/20") => ok(member(20, "dev")),
         ("GET", "/api/v4/projects/42/members/all") => ok(json!([member(20, "dev")])),
@@ -275,8 +325,12 @@ fn hook(event: &str, mut data: Value, id: &str) -> test::TestRequest {
 }
 
 fn hook_at(event: &str, data: Value, id: &str, now: i64) -> test::TestRequest {
+    signed(event, data, id, now, 1)
+}
+
+fn signed(event: &str, data: Value, id: &str, now: i64, key: u8) -> test::TestRequest {
     let body = data.to_string();
-    let mut mac = Hmac::<Sha256>::new_from_slice(&[1; 32]).unwrap();
+    let mut mac = Hmac::<Sha256>::new_from_slice(&[key; 32]).unwrap();
     mac.update(format!("{id}.{now}.{body}").as_bytes());
     test::TestRequest::post()
         .uri("/api/gitlab/webhook")
@@ -830,6 +884,29 @@ async fn plugin_uses_only_the_bound_repository() {
         .call(project.id, json!({"op":"gitlab-issue","issue":issue.id}))
         .await;
     assert_eq!(link["number"], 7, "{link}");
+    let token = token(&db).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let status = request!(app, token, get, "/api/gitlab", json!({}), 200);
+    request!(
+        app,
+        token,
+        patch,
+        "/api/gitlab",
+        json!({"version":status["version"],"projects":[credentials(43,2)]}),
+        200
+    );
+    request!(
+        app,
+        token,
+        post,
+        &format!(
+            "/api/projects/{}/issues/{}/gitlab/links",
+            project.id, issue.id
+        ),
+        json!({"reference":"team/sub/group/api#12"}),
+        201
+    );
+    let before = fake.calls().len();
     let note = hello
         .call(
             project.id,
@@ -837,6 +914,12 @@ async fn plugin_uses_only_the_bound_repository() {
         )
         .await;
     assert_eq!(note[0]["number"], 7);
+    assert_eq!(note.as_array().unwrap().len(), 1);
+    assert!(
+        !fake.calls()[before..]
+            .iter()
+            .any(|c| c.path.contains("/projects/43/"))
+    );
     assert!(
         fake.wait_for("POST", "/api/v4/projects/42/issues/7/notes")
             .await
@@ -852,24 +935,37 @@ async fn gitlab_migration_round_trip() {
     let db = TestDb::new().await;
     #[cfg(feature = "sqlite")]
     let scripts = [
+        include_str!("../../migrations/sqlite/20270101000003_gitlab_authorizations.down.sql"),
         include_str!("../../migrations/sqlite/20270101000002_gitlab_opening_attempts.down.sql"),
         include_str!("../../migrations/sqlite/20270101000001_gitlab_field_revisions.down.sql"),
         include_str!("../../migrations/sqlite/20270101000000_gitlab.down.sql"),
         include_str!("../../migrations/sqlite/20270101000000_gitlab.up.sql"),
         include_str!("../../migrations/sqlite/20270101000001_gitlab_field_revisions.up.sql"),
         include_str!("../../migrations/sqlite/20270101000002_gitlab_opening_attempts.up.sql"),
+        include_str!("../../migrations/sqlite/20270101000003_gitlab_authorizations.up.sql"),
     ];
     #[cfg(feature = "postgres")]
     let scripts = [
+        include_str!("../../migrations/postgres/20270101000003_gitlab_authorizations.down.sql"),
         include_str!("../../migrations/postgres/20270101000002_gitlab_opening_attempts.down.sql"),
         include_str!("../../migrations/postgres/20270101000001_gitlab_field_revisions.down.sql"),
         include_str!("../../migrations/postgres/20270101000000_gitlab.down.sql"),
         include_str!("../../migrations/postgres/20270101000000_gitlab.up.sql"),
         include_str!("../../migrations/postgres/20270101000001_gitlab_field_revisions.up.sql"),
         include_str!("../../migrations/postgres/20270101000002_gitlab_opening_attempts.up.sql"),
+        include_str!("../../migrations/postgres/20270101000003_gitlab_authorizations.up.sql"),
     ];
-    let [attempts_down, fields_down, down, up, fields_up, attempts_up] = scripts;
-    for script in [attempts_down, fields_down, down, up] {
+    let [
+        auth_down,
+        attempts_down,
+        fields_down,
+        down,
+        up,
+        fields_up,
+        attempts_up,
+        auth_up,
+    ] = scripts;
+    for script in [auth_down, attempts_down, fields_down, down, up] {
         sqlx::raw_sql(script).execute(&db.pool).await.unwrap();
     }
     // A link left over from the previous schema has one known revision.
@@ -902,10 +998,13 @@ async fn gitlab_migration_round_trip() {
     assert_eq!(version, 30);
     sqlx::raw_sql(fields_up).execute(&db.pool).await.unwrap();
     sqlx::raw_sql(attempts_up).execute(&db.pool).await.unwrap();
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM gitlab_repositories")
-        .fetch_one(&db.pool)
-        .await
-        .unwrap();
+    sqlx::raw_sql(auth_up).execute(&db.pool).await.unwrap();
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM gitlab_active_targets t JOIN gitlab_links l ON l.binding=t.binding",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
     assert_eq!(count, 0);
 }
 
@@ -2031,4 +2130,678 @@ async fn a_timed_out_post_searches_without_resending() {
             .any(|c| c.method == "GET" && c.path == ISSUES)
     );
     assert_eq!(run.links().await, [7]);
+}
+
+fn credentials(id: i64, key: u8) -> Value {
+    json!({"project_id":id,"signing_token":format!("whsec_{}",STANDARD.encode([key;32]))})
+}
+
+fn api_change(second: u8, action: &str, changes: Value) -> Value {
+    let mut value = issue_change(second, action, changes);
+    value["project"]["id"] = json!(43);
+    value["object_attributes"]["project_id"] = json!(43);
+    value["object_attributes"]["id"] = json!(8112);
+    value
+}
+
+#[actix_web::test]
+async fn changes_validate_identity_scope_all_projects_and_use_conditional_updates() {
+    let run = AutoCreate::new().await;
+    let db = &run.db;
+    let token = token(db).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let url = "/api/gitlab";
+    let before = request!(app, token, get, url, json!({}), 200);
+    let version = &before["version"];
+    let binding = async || {
+        sqlx::query_as::<_, (String, String, bool)>(
+            "SELECT binding,code_mappings,auto_create_issues FROM gitlab_repositories",
+        )
+        .fetch_one(&db.pool)
+        .await
+        .unwrap()
+    };
+    let old = binding().await;
+    let calls = run.fake.calls().len();
+    let next = request!(
+        app,
+        token,
+        patch,
+        url,
+        json!({"version":version,"projects":[credentials(43,2)]}),
+        200
+    );
+    assert!(
+        !run.fake.calls()[calls..]
+            .iter()
+            .any(|c| c.path.contains("/projects/42"))
+    );
+    assert_eq!(next["projects"][1]["full_name"], "team/sub/group/api");
+    assert_eq!(next["project_ids"], json!([42, 43]));
+    request!(
+        app,
+        token,
+        patch,
+        url,
+        json!({"version":version,"remove_project_id":42}),
+        409
+    );
+    let version = &next["version"];
+    for body in [
+        json!({"version":version,"web_url":"https://other.example.test"}),
+        json!({"version":version,"access_token":"invalid token"}),
+        json!({"version":version,"projects":[{"project_id":44,"signing_token":"  "}]}),
+        json!({"version":version,"access_token":"changed"}),
+        json!({"version":version,"access_token":"readonly"}),
+        json!({"version":version,"projects":[credentials(43,1)]}),
+        json!({"version":version,"projects":[{"project_id":43,"signing_token":"malformed"}]}),
+        json!({"version":version,"projects":[credentials(42,3),credentials(42,4)]}),
+        json!({"version":version,"remove_project_id":42,"access_token":"replacement"}),
+    ] {
+        request!(app, token, patch, url, body, 400);
+    }
+    request!(
+        app,
+        token,
+        patch,
+        url,
+        json!({"version":version,"access_token":"limited"}),
+        400
+    );
+    assert_eq!(request!(app, token, get, url, json!({}), 200), next);
+    let calls = run.fake.calls().len();
+    for blank in ["", "  \t"] {
+        let unchanged = request!(
+            app,
+            token,
+            patch,
+            url,
+            json!({"version":version,"access_token":blank,"projects":[{"project_id":42,"signing_token":blank}]}),
+            200
+        );
+        assert_eq!(unchanged, next);
+    }
+    assert_eq!(run.fake.calls().len(), calls);
+    let (wait, release) = run.fake.pause("GET", "/api/v4/projects/43");
+    let ((), saved) = tokio::join!(
+        async {
+            request!(
+                app,
+                token,
+                patch,
+                url,
+                json!({"version":version,"projects":[credentials(43,4)]}),
+                409
+            );
+        },
+        async {
+            wait.await.unwrap();
+            let saved = request!(
+                app,
+                token,
+                patch,
+                url,
+                json!({"version":version,"access_token":"replacement","projects":[credentials(43,3)]}),
+                200
+            );
+            release.send(()).unwrap();
+            saved
+        }
+    );
+    assert_ne!(saved["version"], next["version"]);
+    assert_eq!(binding().await, old);
+    for private in [
+        "whsec_",
+        "replacement",
+        "fixture",
+        "signing_token",
+        "access_token",
+    ] {
+        assert!(!saved.to_string().contains(private));
+    }
+    assert!(
+        sqlx::query_scalar::<_, bool>("SELECT access_token='replacement' FROM gitlab_connection")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap()
+    );
+    let now = Utc::now().timestamp();
+    for (key, expected) in [(2, 401), (4, 401), (3, 204)] {
+        let req = signed(
+            "Issue Hook",
+            api_change(1, "close", json!({})),
+            "new-key",
+            now,
+            key,
+        );
+        assert_eq!(
+            test::call_service(&app, req.to_request()).await.status(),
+            expected
+        );
+    }
+}
+
+#[actix_web::test]
+async fn a_rotated_key_invalidates_in_flight_hooks_but_keeps_replay_ids() {
+    let run = AutoCreate::new().await;
+    let db = &run.db;
+    let token = token(db).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let url = "/api/gitlab";
+    let links = format!(
+        "/api/projects/{}/issues/{}/gitlab/links",
+        run.project.id, run.issue.id
+    );
+    request!(app, token, post, &links, json!({"reference":"12"}), 201);
+    let version = request!(app, token, get, url, json!({}), 200);
+    let send = async |key, id: &str, action: &str| {
+        let req = signed(
+            "Issue Hook",
+            issue_change(9, action, json!({})),
+            id,
+            Utc::now().timestamp(),
+            key,
+        );
+        test::call_service(&app, req.to_request()).await.status()
+    };
+    assert_eq!(send(1, "seen", "update").await, 204);
+    let (wait, release) = run.fake.pause("GET", "/api/v4/projects/42/members/all/20");
+    let (status, ()) = tokio::join!(send(1, "pending", "close"), async {
+        wait.await.unwrap();
+        request!(
+            app,
+            token,
+            patch,
+            url,
+            json!({"version":version["version"],"projects":[credentials(42,2)]}),
+            200
+        );
+        release.send(()).unwrap();
+    });
+    assert_eq!(status, 401);
+    assert_eq!(send(1, "old", "close").await, 401);
+    assert_eq!(send(2, "seen", "close").await, 204);
+    let resolved = async || {
+        IssueService::get_by_id(&db.pool, run.issue.id)
+            .await
+            .unwrap()
+            .is_resolved()
+    };
+    assert!(!resolved().await);
+    assert_eq!(send(2, "fresh", "close").await, 204);
+    assert!(resolved().await);
+}
+
+#[actix_web::test]
+async fn incremental_authorization_beyond_fifty_uses_the_cached_picker() {
+    let run = AutoCreate::new().await;
+    let token = token(&run.db).await;
+    let app = crate::common::app_with_config(&run.db.pool, test_config()).await;
+    let status = request!(app, token, get, "/api/gitlab", json!({}), 200);
+    let batch: Vec<_> = (100..151).map(|i| credentials(i, i as u8)).collect();
+    let status = request!(
+        app,
+        token,
+        patch,
+        "/api/gitlab",
+        json!({"version":status["version"],"projects":batch}),
+        200
+    );
+    assert_eq!(status["project_ids"].as_array().unwrap().len(), 52);
+    let count = run.fake.calls().len();
+    let rows = request!(
+        app,
+        token,
+        get,
+        &format!("/api/gitlab/repositories?project_id={}", run.project.id),
+        json!({}),
+        200
+    );
+    assert_eq!(rows.as_array().unwrap().len(), 52);
+    assert_eq!(run.fake.calls().len(), count);
+}
+
+impl AutoCreate {
+    fn link_path(&self) -> String {
+        format!(
+            "/api/projects/{}/issues/{}/gitlab/links",
+            self.project.id, self.issue.id
+        )
+    }
+
+    async fn change(&self, mut input: Value) -> Value {
+        let token = token(&self.db).await;
+        let app = crate::common::app_with_config(&self.db.pool, test_config()).await;
+        let status = request!(app, token, get, "/api/gitlab", json!({}), 200);
+        input["version"] = status["version"].clone();
+        request!(app, token, patch, "/api/gitlab", input, 200)
+    }
+}
+
+#[actix_web::test]
+async fn cross_repository_references_enforce_local_permissions_before_using_the_bot() {
+    use crate::common::{grant_project_role, seed_user, token_for};
+    let run = AutoCreate::new().await;
+    let db = &run.db;
+    let admin = token(db).await;
+    let user = seed_user(
+        &db.pool,
+        "member@example.test",
+        rustrak::models::UserRole::Member,
+    )
+    .await;
+    grant_project_role(&db.pool, run.project.id, user.id, "Project Admin")
+        .await
+        .unwrap();
+    let member = token_for(&db.pool, user.id).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let status = run.change(json!({"projects":[credentials(43,2)]})).await;
+    let path = run.link_path();
+    let count = run.fake.calls().len();
+    request!(
+        app,
+        member,
+        patch,
+        "/api/gitlab",
+        json!({"version":status["version"],"remove_project_id":42}),
+        403
+    );
+    let link = json!({"reference":"team/sub/group/api#12"});
+    request!(app, member, post, &path, &link, 403);
+    for reference in [
+        "https://other.example.test/team/sub/group/api/-/issues/12",
+        "other/project#12",
+        "team/../group/api#12",
+        "team//group/api#12",
+        "team/sub/group/api#12?x",
+        "team/sub/group/api#0",
+        "team/sub/group/api#-1",
+        &format!("{}/team/sub/group/api/-/merge_requests/12", run.fake.url),
+        &format!("{}/team/sub/group/api/-/issues/12#note_2", run.fake.url),
+    ] {
+        request!(app, admin, post, &path, json!({"reference":reference}), 400);
+    }
+    assert_eq!(run.fake.calls().len(), count);
+    let other = ProjectService::create(
+        &db.pool,
+        CreateProject {
+            name: "API".into(),
+            slug: Some("api".into()),
+            platform: None,
+        },
+    )
+    .await
+    .unwrap();
+    request!(
+        app,
+        admin,
+        put,
+        &format!("/api/projects/{}/gitlab", other.id),
+        json!({"gitlab_project_id":43}),
+        200
+    );
+    let count = run.fake.calls().len();
+    request!(app, member, post, &path, &link, 403);
+    grant_project_role(&db.pool, other.id, user.id, "Viewer")
+        .await
+        .unwrap();
+    request!(app, member, post, &path, &link, 403);
+    assert_eq!(run.fake.calls().len(), count);
+    grant_project_role(&db.pool, other.id, user.id, "Editor")
+        .await
+        .unwrap();
+    for iid in [13, 14, 15] {
+        request!(
+            app,
+            member,
+            post,
+            &path,
+            json!({"reference":format!("team/sub/group/api#{iid}")}),
+            400
+        );
+    }
+    assert!(run.links().await.is_empty());
+    let saved = request!(app, member, post, &path, &link, 201);
+    request!(
+        app,
+        member,
+        delete,
+        &format!("{path}/{}", saved["id"]),
+        json!({}),
+        204
+    );
+    assert!(run.links().await.is_empty());
+    assert!(!run.fake.calls().iter().any(|c| c.method == "DELETE"));
+}
+
+#[actix_web::test]
+async fn same_iid_in_an_unbound_target_routes_both_ways_without_echo() {
+    use super::github_test::{self as hub, FakeGitHub, alive_tasks};
+    use rustrak::services::repository::{mirror_assignee, mirror_comment, mirror_status};
+    let run = AutoCreate::new().await;
+    let db = &run.db;
+    let token = token(db).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let path = run.link_path();
+    run.change(json!({"projects":[credentials(43,2)]})).await;
+    let full = format!("{}/team/sub/group/api/-/issues/12", run.fake.url);
+    let cross = request!(app, token, post, &path, json!({"reference":full}), 201);
+    assert_eq!(cross["url"], full);
+    request!(
+        app,
+        token,
+        post,
+        &path,
+        json!({"reference":"team/sub/group/api#12"}),
+        409
+    );
+    run.run().await.unwrap();
+    assert!(run.posts().is_empty());
+    let primary = request!(app, token, post, &path, json!({"reference":"#12"}), 201);
+    assert_ne!(cross["id"], primary["id"]);
+    let writes = |method: &str| {
+        run.fake
+            .calls()
+            .into_iter()
+            .filter(|c| c.method == method)
+            .collect::<Vec<_>>()
+    };
+    let notes = writes("POST");
+    assert_eq!(notes.len(), 2);
+    assert_eq!(notes[0].path, "/api/v4/projects/43/issues/12/notes");
+    assert!(
+        notes[0].body["body"]
+            .as_str()
+            .unwrap()
+            .contains(&run.issue.id.to_string())
+    );
+    mirror_comment(db.pool.clone(), run.issue.id, None, None, "Hello".into())
+        .await
+        .unwrap();
+    let notes = writes("POST");
+    assert_eq!(notes.len(), 4);
+    assert_eq!(notes[2].path, notes[0].path);
+    assert_eq!(notes[3].path, notes[1].path);
+    let github = FakeGitHub::start().await;
+    hub::connect(db, &github, run.project.id).await;
+    hub::link_12(db, run.issue.id).await;
+    let user = crate::common::seed_user(
+        &db.pool,
+        "owner@example.test",
+        rustrak::models::UserRole::Admin,
+    )
+    .await;
+    sqlx::query("UPDATE users SET gitlab_login='dev' WHERE id=$1")
+        .bind(user.id)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    let delivery = async |s, action: &str, changes: Value| {
+        let req = signed(
+            "Issue Hook",
+            api_change(s, action, changes),
+            &format!("cross-{s}"),
+            Utc::now().timestamp(),
+            2,
+        );
+        let tasks = alive_tasks();
+        let start = writes("PUT").len();
+        assert_eq!(
+            test::call_service(&app, req.to_request()).await.status(),
+            204
+        );
+        crate::common::eventually(|| async {
+            (writes("PUT").len() > start && alive_tasks() <= tasks).then_some(())
+        })
+        .await;
+        let calls = writes("PUT");
+        assert_eq!(calls.len(), start + 1);
+        assert_eq!(calls[start].path, "/api/v4/projects/42/issues/12");
+        calls[start].body.clone()
+    };
+    assert_eq!(
+        delivery(2, "close", json!({})).await["state_event"],
+        "close"
+    );
+    assert_eq!(github.issue_writes().len(), 1);
+    assert_eq!(
+        delivery(3, "reopen", json!({})).await["state_event"],
+        "reopen"
+    );
+    assert_eq!(github.issue_writes().len(), 2);
+    assert_eq!(
+        delivery(
+            4,
+            "update",
+            json!({"assignees":{"current":[{"username":"dev"}]}})
+        )
+        .await["assignee_ids"],
+        json!([20])
+    );
+    IssueService::assign(&db.pool, run.issue.id, None, None)
+        .await
+        .unwrap();
+    mirror_assignee(db.pool.clone(), run.issue.id)
+        .await
+        .unwrap();
+    let calls = writes("PUT");
+    assert_eq!(calls.len(), 5);
+    assert_eq!(calls[3].path, "/api/v4/projects/43/issues/12");
+    assert_eq!(calls[3].body["assignee_ids"], json!([]));
+    IssueService::resolve(&db.pool, run.issue.id).await.unwrap();
+    mirror_status(db.pool.clone(), run.issue.id).await.unwrap();
+    assert_eq!(writes("PUT").len(), 7);
+    let note = json!({"object_kind":"note","project":{"id":43},"user":{"id":20},"issue":{"id":8112,"iid":12,"project_id":43,"confidential":false},"object_attributes":{"id":19,"noteable_type":"Issue","noteable_id":8112,"author_id":20,"project_id":43,"action":"create","note":"visible","system":false,"internal":false}});
+    let req = signed("Note Hook", note, "cross-note", Utc::now().timestamp(), 2);
+    assert_eq!(
+        test::call_service(&app, req.to_request()).await.status(),
+        204
+    );
+    let id: i32 = sqlx::query_scalar("SELECT link_id FROM gitlab_notes")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(cross["id"], id);
+    assert_eq!(writes("POST").len(), 4);
+}
+
+#[actix_web::test]
+async fn removal_reauthorization_and_rebinding_do_not_resurrect_historical_links() {
+    use rustrak::services::repository::mirror_comment;
+    let run = AutoCreate::new().await;
+    let db = &run.db;
+    let token = token(db).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let path = run.link_path();
+    run.change(json!({"projects":[credentials(43,2)]})).await;
+    let link = json!({"reference":"team/sub/group/api#12"});
+    request!(app, token, post, &path, &link, 201);
+    run.run().await.unwrap();
+    assert!(run.posts().is_empty());
+    let version = request!(app, token, get, "/api/gitlab", json!({}), 200);
+    assert_eq!(version["projects"][1]["affected_links"], 1);
+    assert_eq!(version["projects"][1]["primary_bindings"], 0);
+    run.change(json!({"remove_project_id":43})).await;
+    let now = Utc::now().timestamp();
+    let req = signed(
+        "Issue Hook",
+        api_change(2, "close", json!({})),
+        "removed",
+        now,
+        2,
+    );
+    assert_eq!(
+        test::call_service(&app, req.to_request()).await.status(),
+        401
+    );
+    request!(app, token, post, &path, &link, 400);
+    run.run().await.unwrap();
+    assert_eq!(run.posts().len(), 1);
+    let opening = run.opening().await;
+    let stats = run.change(json!({"projects":[credentials(43,3)]})).await;
+    assert_eq!(stats["projects"][1]["affected_links"], 0);
+    assert_eq!(run.opening().await, opening);
+    let req = signed(
+        "Issue Hook",
+        api_change(3, "close", json!({})),
+        "readded",
+        now,
+        3,
+    );
+    assert_eq!(
+        test::call_service(&app, req.to_request()).await.status(),
+        204
+    );
+    assert!(
+        !IssueService::get_by_id(&db.pool, run.issue.id)
+            .await
+            .unwrap()
+            .is_resolved()
+    );
+    let comment = async || {
+        mirror_comment(db.pool.clone(), run.issue.id, None, None, "local".into())
+            .await
+            .unwrap()
+    };
+    let before = run.fake.calls().len();
+    comment().await;
+    let calls = run.fake.calls();
+    assert_eq!(calls.len(), before + 1);
+    assert_eq!(calls[before].path, "/api/v4/projects/42/issues/7/notes");
+    request!(app, token, post, &path, &link, 201);
+    assert_eq!(run.links().await.len(), 3);
+    run.change(json!({"remove_project_id":42})).await;
+    let after = run.change(json!({"projects":[credentials(42,4)]})).await;
+    assert_eq!(after["projects"][0]["primary_bindings"], 0);
+    request!(
+        app,
+        token,
+        put,
+        &format!("/api/projects/{}/gitlab", run.project.id),
+        json!({"gitlab_project_id":42}),
+        200
+    );
+    let before = run.fake.calls().len();
+    comment().await;
+    assert_eq!(run.fake.calls().len(), before);
+    assert_eq!(run.links().await.len(), 3);
+}
+
+#[actix_web::test]
+async fn removing_and_adding_a_target_during_lookup_cannot_complete_the_old_link() {
+    let run = AutoCreate::new().await;
+    let token = token(&run.db).await;
+    let app = crate::common::app_with_config(&run.db.pool, test_config()).await;
+    run.change(json!({"projects":[credentials(43,2)]})).await;
+    let (wait, release) = run.fake.pause("GET", "/api/v4/projects/43/issues/12");
+    let path = run.link_path();
+    tokio::join!(
+        async {
+            request!(
+                app,
+                token,
+                post,
+                &path,
+                json!({"reference":"team/sub/group/api#12"}),
+                409
+            );
+        },
+        async {
+            wait.await.unwrap();
+            run.change(json!({"remove_project_id":43})).await;
+            run.change(json!({"projects":[credentials(43,3)]})).await;
+            release.send(()).unwrap();
+        }
+    );
+    assert!(run.links().await.is_empty());
+    assert!(!run.fake.calls().iter().any(|c| c.method == "POST"));
+}
+
+#[actix_web::test]
+async fn editing_credentials_and_another_project_preserves_the_entire_primary_binding() {
+    let run = AutoCreate::new().await;
+    let pool = &run.db.pool;
+    let owner = crate::common::seed_user(
+        pool,
+        "maintainer@example.test",
+        rustrak::models::UserRole::Admin,
+    )
+    .await;
+    sqlx::query("UPDATE users SET gitlab_login='dev' WHERE id=$1")
+        .bind(owner.id)
+        .execute(pool)
+        .await
+        .unwrap();
+    run.run().await.unwrap();
+    let marker = run.opening().await;
+    assert!(marker.is_some());
+    let binding: String = sqlx::query_scalar("SELECT binding FROM gitlab_repositories")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE gitlab_repositories SET code_mappings=$1, issue_template=$2, codeowners='*.rs @dev'")
+        .bind(json!([{"stack_root":"src","source_root":"lib"}]).to_string())
+        .bind(json!({"title_prefix":"[Code]"}).to_string()).execute(pool).await.unwrap();
+    sqlx::query("UPDATE gitlab_connection SET issue_template=$1")
+        .bind(json!({"title_prefix":"[Global]"}).to_string())
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO gitlab_commits(binding,repo_full_name,sha,message,author_name,url,files,committed_at)
+        SELECT binding,repo_full_name,'abc','Update','dev','url','[]',$1 FROM gitlab_repositories")
+        .bind(Utc::now()).execute(pool).await.unwrap();
+    let snapshot = async || {
+        sqlx::query_as::<_, (String, String, String, String, String, String, i32, i64)>(
+            "SELECT r.code_mappings,r.issue_template,r.codeowners,c.issue_template,
+             u.gitlab_login,g.sha,l.id,l.number FROM gitlab_repositories r
+             JOIN gitlab_commits g ON g.binding=r.binding
+             JOIN gitlab_links l ON l.binding=r.binding
+             JOIN gitlab_connection c ON c.id=1
+             JOIN users u ON u.id=$1 WHERE r.binding=$2 AND r.auto_create_issues",
+        )
+        .bind(owner.id)
+        .bind(&binding)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    };
+    let before = snapshot().await;
+    let added = run.change(json!({"projects":[credentials(43,2)]})).await;
+    let token = token(&run.db).await;
+    let app = crate::common::app_with_config(pool, test_config()).await;
+    // The second key conflicts with a key retired by the first change.
+    // The account token, version and both key updates must roll back together.
+    request!(
+        app,
+        token,
+        patch,
+        "/api/gitlab",
+        json!({"version":added["version"],"access_token":"replacement","projects":[credentials(42,3),credentials(43,1)]}),
+        400
+    );
+    assert_eq!(
+        request!(app, token, get, "/api/gitlab", json!({}), 200),
+        added
+    );
+    assert!(
+        sqlx::query_scalar::<_, bool>("SELECT access_token='fixture' FROM gitlab_connection")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    );
+    run.change(json!({"projects":[credentials(42,3)],"access_token":"replacement"}))
+        .await;
+    let status = run.change(json!({"remove_project_id":43})).await;
+    request!(
+        app,
+        token,
+        patch,
+        "/api/gitlab",
+        json!({"version":status["version"],"projects":[credentials(43,2)]}),
+        400
+    );
+    assert_eq!(snapshot().await, before);
+    assert_eq!(run.opening().await, marker);
+    run.run().await.unwrap();
+    assert_eq!(run.posts().len(), 1);
 }

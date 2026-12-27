@@ -12,6 +12,7 @@ import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import { gitlabMutations } from '@/features/repository/api/mutations';
+import { GitLabProjects } from '@/features/repository/ui/components/gitlab-projects';
 import { IssueTemplateFields } from '@/features/repository/ui/components/issue-template-fields';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
@@ -78,12 +79,7 @@ export function GitLabIntegration({
         {status.web_url ? (
           <SettingRow
             title={status.web_url}
-            description={
-              '@' +
-              status.username +
-              ' · ' +
-              status.project_ids.map((id) => '#' + id).join(', ')
-            }
+            description={'@' + status.username}
           >
             {canUpdate && (
               <Button
@@ -99,6 +95,13 @@ export function GitLabIntegration({
           canUpdate && <Connect />
         )}
       </SettingSection>
+      {status.web_url && (
+        <GitLabProjects
+          key={status.version}
+          status={status}
+          canUpdate={canUpdate}
+        />
+      )}
       {login}
       {status.web_url && (
         <>
@@ -227,7 +230,7 @@ function Connect() {
           type="button"
           variant="secondary"
           icon={NewIcon}
-          disabled={rows.length >= 50}
+          disabled={rows.length >= 100}
           onClick={() => setRows([...rows, Math.max(...rows) + 1])}
         >
           {t('add')}

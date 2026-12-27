@@ -437,6 +437,16 @@ export type AuthorizationRequest = {
     state?: string | null;
 };
 
+/**
+ * Public inventory only. Credentials are never returned by the API.
+ */
+export type AuthorizedGitLabProject = {
+    affected_links: number;
+    full_name: string;
+    primary_bindings: number;
+    project_id: number;
+};
+
 export type BookmarkResponse = {
     is_bookmarked: boolean;
 };
@@ -1532,7 +1542,12 @@ export type GitLabStatus = {
     issue_template: IssueTemplate;
     last_webhook_at: string | null;
     project_ids: Array<number>;
+    projects: Array<AuthorizedGitLabProject>;
     username: string | null;
+    /**
+     * Opaque revision for conditional edits.
+     */
+    version: string;
     web_url: string | null;
     webhook_url: string;
 };
@@ -1823,7 +1838,7 @@ export type LinkGitHubIssue = {
 
 export type LinkGitLabIssue = {
     /**
-     * IID, namespace/project#IID or a GitLab issue URL in this repository.
+     * IID in the primary project, or path#IID or an issue URL in an authorized project.
      */
     reference: string;
 };
@@ -4594,6 +4609,25 @@ export type UpdateAlertRule = {
     name?: string | null;
 };
 
+/**
+ * Incremental changes to the current account. Omitted projects are retained.
+ */
+export type UpdateGitLab = {
+    /**
+     * Blank keeps the current API token.
+     */
+    access_token?: string | null;
+    /**
+     * New projects require a key. A blank key on an existing project keeps it.
+     */
+    projects?: Array<GitLabProjectKey>;
+    /**
+     * Remove exactly one project, separately from any other edits.
+     */
+    remove_project_id?: number | null;
+    version: string;
+};
+
 export type UpdateGitLabRepository = {
     auto_create_conditions?: {
         [key: string]: unknown;
@@ -6849,6 +6883,47 @@ export type GitlabStatusResponses = {
 };
 
 export type GitlabStatusResponse = GitlabStatusResponses[keyof GitlabStatusResponses];
+
+export type GitlabUpdateData = {
+    body: UpdateGitLab;
+    path?: never;
+    query?: never;
+    url: '/api/gitlab';
+};
+
+export type GitlabUpdateErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type GitlabUpdateError = GitlabUpdateErrors[keyof GitlabUpdateErrors];
+
+export type GitlabUpdateResponses = {
+    /**
+     * Update authorized projects or rotate GitLab credentials
+     */
+    200: GitLabStatus;
+};
+
+export type GitlabUpdateResponse = GitlabUpdateResponses[keyof GitlabUpdateResponses];
 
 export type GitlabConnectData = {
     body: ConnectGitLab;

@@ -108,11 +108,12 @@ impl Delivery<'_> {
         let links = sqlx::query_as::<_, IssueLink>(
             "SELECT l.*
              FROM gitlab_links l
-             JOIN gitlab_repositories r ON l.binding=r.binding
+             JOIN gitlab_active_targets t ON l.binding=t.binding
+             JOIN gitlab_repositories r ON r.binding=t.source_binding
              JOIN issues i ON i.id=l.issue_id
              AND i.project_id=r.project_id
-             WHERE r.gitlab_project_id=$1
-             AND l.number=$2
+             WHERE t.gitlab_project_id=$1
+             AND t.bound_at<=$3 AND l.number=$2
              AND r.bound_at<=$3",
         )
         .bind(self.project)
@@ -385,6 +386,19 @@ pub(crate) async fn handle(pool: &DbPool, req: &HttpRequest, body: &[u8]) -> App
         .await?
         .rows_affected()
         == 0
+    {
+        return Err(unauthorized());
+    }
+    // The connection row is locked. A removal or key rotation may have
+    // committed while GitLab was checking the author's membership.
+    if !sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM gitlab_projects
+                       WHERE gitlab_project_id=$1 AND signing_token=$2)",
+    )
+    .bind(project)
+    .bind(&key)
+    .fetch_one(&mut *tx)
+    .await?
     {
         return Err(unauthorized());
     }

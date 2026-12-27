@@ -3225,6 +3225,90 @@
             "bearer_auth": []
           }
         ]
+      },
+      "patch": {
+        "tags": [
+          "GitLab"
+        ],
+        "summary": "Update authorized projects or rotate GitLab credentials.",
+        "operationId": "gitlab.update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGitLab"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Update authorized projects or rotate GitLab credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitLabStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
       }
     },
     "/api/gitlab/issue-template": {
@@ -26257,6 +26341,33 @@
           }
         }
       },
+      "AuthorizedGitLabProject": {
+        "type": "object",
+        "description": "Public inventory only. Credentials are never returned by the API.",
+        "required": [
+          "project_id",
+          "full_name",
+          "primary_bindings",
+          "affected_links"
+        ],
+        "properties": {
+          "affected_links": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "primary_bindings": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "project_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "BookmarkResponse": {
         "type": "object",
         "required": [
@@ -28652,6 +28763,8 @@
           "web_url",
           "username",
           "project_ids",
+          "projects",
+          "version",
           "webhook_url",
           "last_webhook_at",
           "issue_template"
@@ -28674,11 +28787,21 @@
               "format": "int64"
             }
           },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuthorizedGitLabProject"
+            }
+          },
           "username": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "version": {
+            "type": "string",
+            "description": "Opaque revision for conditional edits."
           },
           "web_url": {
             "type": [
@@ -29481,7 +29604,7 @@
         "properties": {
           "reference": {
             "type": "string",
-            "description": "IID, namespace/project#IID or a GitLab issue URL in this repository."
+            "description": "IID in the primary project, or path#IID or an issue URL in an authorized project."
           }
         }
       },
@@ -35646,6 +35769,41 @@
             ]
           }
         }
+      },
+      "UpdateGitLab": {
+        "type": "object",
+        "description": "Incremental changes to the current account. Omitted projects are retained.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "access_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Blank keeps the current API token."
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitLabProjectKey"
+            },
+            "description": "New projects require a key. A blank key on an existing project keeps it."
+          },
+          "remove_project_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Remove exactly one project, separately from any other edits."
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "UpdateGitLabRepository": {
         "type": "object",

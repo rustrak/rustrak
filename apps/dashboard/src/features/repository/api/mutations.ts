@@ -1,6 +1,7 @@
 import type {
   ConnectGitLab,
   IssueTemplate,
+  UpdateGitLab,
   UpdateProjectRepository,
 } from '@rustrak/client';
 import { mutationOptions } from '@tanstack/react-query';
@@ -149,9 +150,17 @@ export const gitlabMutations = {
       gcTime: 0,
       meta: { invalidates: [['gitlab'], allProjects()] },
     }),
+  update: () =>
+    mutationOptions({
+      mutationFn: (body: UpdateGitLab) =>
+        orThrow(api().gitlab.update({ body })),
+      gcTime: 0,
+      retry: false,
+      meta: { invalidates: [['gitlab'], allProjects()] },
+    }),
   test: () =>
     mutationOptions({
       mutationFn: () => orThrow(api().gitlab.testConnection()),
-      meta: { invalidates: [['gitlab']] },
+      meta: { invalidates: [['gitlab'], allProjects()] },
     }),
 };

@@ -72,7 +72,7 @@ interface IssueActionBarProps {
   projectId: number;
   /** The reader, for "assign to me". */
   me: number;
-  /** The GitHub control, when the project has a repository. */
+  /** The repository controls, when the project has linked providers. */
   extra?: ReactNode;
   /** Opens the page's release picker, for "resolve in another release". */
   chooseRelease?: () => void;
@@ -209,9 +209,9 @@ export function IssueActionBar({
   ];
 
   return (
-    // Full width when it has a row of its own, so the toggles and ⋯ sit at
-    // the right edge; the two verbs never wrap apart.
-    <div className="flex w-full items-center gap-2 @4xl:w-auto">
+    // Keep triage together and let long lists of linked issues wrap below it.
+    // Leave room for the issue title when the header shares a row.
+    <div className="flex w-full flex-wrap items-center gap-2 @4xl:w-auto @4xl:max-w-2/3">
       {canUpdate ? (
         <TriageButtons
           resolved={resolved}
@@ -241,7 +241,7 @@ export function IssueActionBar({
 
       {/* The toggles are icons where there is room and rows of ⋯ where there
           is not: on a phone two more icons would push ⋯ off the row. */}
-      <div className="ms-auto flex items-center gap-1 @4xl:ms-0">
+      <div className="ms-auto flex max-w-full items-start gap-1 @4xl:ms-0">
         <Tooltip
           content={
             issue.is_bookmarked
@@ -351,7 +351,7 @@ function TriageButtons({
 }) {
   const t = useTranslations('issues');
   return (
-    <>
+    <div className="flex items-center gap-2">
       {resolved ? (
         <Button
           variant="secondary"
@@ -426,6 +426,6 @@ function TriageButtons({
           {t('actions.archive')}
         </SplitButton>
       )}
-    </>
+    </div>
   );
 }

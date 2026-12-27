@@ -1,6 +1,8 @@
 //! A GitLab connection authorizes only explicitly listed numeric projects.
 //! A binding identifies one uninterrupted connection to a Rustrak project.
+mod admin;
 mod client;
+pub(crate) use admin::{connect, disconnect, repositories, test_connection, update};
 pub mod sync;
 pub mod webhook;
 
@@ -51,6 +53,7 @@ fn invalid(message: &str) -> AppError {
 
 #[derive(FromRow)]
 pub(crate) struct Connection {
+    version: String,
     generation: String,
     web_url: String,
     access_token: String,
@@ -94,106 +97,30 @@ pub(crate) async fn status(pool: &DbPool, webhook_url: String) -> AppResult<GitL
             ..Default::default()
         });
     };
+    let projects = sqlx::query_as::<_, AuthorizedGitLabProject>(
+        "SELECT p.gitlab_project_id AS project_id, p.full_name,
+           (SELECT COUNT(*) FROM gitlab_repositories r
+             WHERE r.gitlab_project_id=p.gitlab_project_id) AS primary_bindings,
+           (SELECT COUNT(*) FROM gitlab_active_targets t
+             JOIN gitlab_repositories r ON r.binding=t.source_binding
+             JOIN gitlab_links l ON l.binding=t.binding
+             WHERE t.gitlab_project_id=p.gitlab_project_id
+                OR r.gitlab_project_id=p.gitlab_project_id) AS affected_links
+         FROM gitlab_projects p WHERE generation=$1 ORDER BY p.gitlab_project_id",
+    )
+    .bind(&c.generation)
+    .fetch_all(pool)
+    .await?;
     Ok(GitLabStatus {
-        project_ids: c.ids(pool).await?,
+        version: c.version,
+        project_ids: projects.iter().map(|p| p.project_id).collect(),
+        projects,
         web_url: Some(c.web_url),
         username: Some(c.username),
         webhook_url,
         last_webhook_at: c.last_webhook_at,
         issue_template: IssueTemplate::parse(&c.issue_template),
     })
-}
-
-async fn account(client: &Client) -> AppResult<(i64, String)> {
-    let user = client.get("user", &[]).await?;
-    match (user["id"].as_i64(), user["username"].as_str()) {
-        (Some(id), Some(login)) if id > 0 && !login.is_empty() && user["state"] == "active" => {
-            Ok((id, login.to_owned()))
-        }
-        _ => Err(invalid("Invalid GitLab account")),
-    }
-}
-
-pub(crate) async fn connect(pool: &DbPool, input: ConnectGitLab) -> AppResult<()> {
-    let token = input.access_token.trim();
-    if token.is_empty() || input.projects.is_empty() || input.projects.len() > 50 {
-        return Err(invalid("Provide a token and 1 to 50 GitLab projects"));
-    }
-    let mut ids = std::collections::HashSet::new();
-    let mut keys = std::collections::HashSet::new();
-    for p in &input.projects {
-        if p.project_id <= 0
-            || !ids.insert(p.project_id)
-            || !keys.insert(&p.signing_token)
-            || webhook::decode_key(&p.signing_token).is_none()
-        {
-            return Err(invalid("Use unique project IDs and webhook signing tokens"));
-        }
-    }
-    let client = Client::new(&input.web_url, token)?;
-    let (id, username) = account(&client).await?;
-    for project in &input.projects {
-        client.project(project.project_id, id).await?;
-    }
-    let mut tx = pool.begin().await?;
-    let generation = Uuid::new_v4().to_string();
-    let inserted = sqlx::query(
-        "INSERT INTO gitlab_connection(id, generation, web_url, access_token, bot_id,
-         username)
-         VALUES (1, $1, $2, $3, $4, $5)
-         ON CONFLICT DO NOTHING",
-    )
-    .bind(&generation)
-    .bind(&client.base)
-    .bind(token)
-    .bind(id)
-    .bind(username)
-    .execute(&mut *tx)
-    .await?;
-    if inserted.rows_affected() == 0 {
-        return Err(AppError::Conflict(
-            "Disconnect the existing GitLab account first".into(),
-        ));
-    }
-    for p in input.projects {
-        sqlx::query(
-            "INSERT INTO gitlab_projects (gitlab_project_id, generation, signing_token)
-             VALUES ($1, $2, $3)",
-        )
-        .bind(p.project_id)
-        .bind(&generation)
-        .bind(p.signing_token)
-        .execute(&mut *tx)
-        .await?;
-    }
-    tx.commit().await?;
-    Ok(())
-}
-
-pub(crate) async fn disconnect(pool: &DbPool) -> AppResult<()> {
-    let mut tx = pool.begin().await?;
-    sqlx::query("DELETE FROM gitlab_connection")
-        .execute(&mut *tx)
-        .await?;
-    // Usernames have meaning only on the connected instance.
-    sqlx::query("UPDATE users SET gitlab_login=NULL WHERE gitlab_login IS NOT NULL")
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok(())
-}
-
-pub(crate) async fn repositories(pool: &DbPool) -> AppResult<Vec<GitLabRepository>> {
-    let c = connection(pool).await?;
-    let client = c.client()?;
-    if account(&client).await?.0 != c.bot_id {
-        return Err(invalid("GitLab account changed"));
-    }
-    let mut repos = Vec::new();
-    for id in c.ids(pool).await? {
-        repos.push(client.project(id, c.bot_id).await?)
-    }
-    Ok(repos)
 }
 
 #[derive(FromRow)]
@@ -307,7 +234,7 @@ pub(crate) async fn save(pool: &DbPool, id: i32, input: UpdateGitLabRepository) 
          SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9,COALESCE($10,'{}')
          FROM gitlab_projects
          WHERE gitlab_project_id=$2
-         AND generation=$11
+         AND generation=$11 AND EXISTS (SELECT 1 FROM gitlab_connection WHERE version=$12)
          ON CONFLICT(project_id)
          DO UPDATE
          SET repo_full_name=$5, default_branch=$6, code_mappings=$7, auto_create_issues=$8,
@@ -326,6 +253,7 @@ pub(crate) async fn save(pool: &DbPool, id: i32, input: UpdateGitLabRepository) 
     .bind(conditions.to_string())
     .bind(template.map(|t| json!(t).to_string()))
     .bind(c.generation)
+    .bind(c.version)
     .execute(&mut *tx)
     .await?;
     if result.rows_affected() == 0 {
