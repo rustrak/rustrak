@@ -346,6 +346,7 @@ pub(crate) async fn details(pool: &DbPool, issue: &Issue) -> AppResult<IssueGitL
     let Some(r) = binding(pool, issue.project_id).await? else {
         return Ok(result);
     };
+    result.repository_bound = true;
     let mappings = serde_json::from_str::<Vec<_>>(&r.code_mappings).unwrap_or_default();
     let Some(file) = repository::repo_path(&issue.last_frame_filename, &mappings) else {
         return Ok(result);

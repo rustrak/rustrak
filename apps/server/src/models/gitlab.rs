@@ -91,6 +91,8 @@ pub struct GitLabProjectRepository {
 #[derive(Default, Serialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct IssueGitLab {
+    /// Whether this project has a primary GitLab repository, regardless of historical links.
+    pub repository_bound: bool,
     pub links: Vec<IssueLink>,
     pub owners: Vec<String>,
     pub suspect_commits: Vec<RepoCommit>,

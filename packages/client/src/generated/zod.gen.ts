@@ -2115,6 +2115,7 @@ export const zIssueGitHub = z.object({
 export const zIssueGitLab = z.object({
     links: z.array(zIssueLink),
     owners: z.array(z.string()),
+    repository_bound: z.boolean(),
     suspect_commits: z.array(zRepoCommit)
 });
 

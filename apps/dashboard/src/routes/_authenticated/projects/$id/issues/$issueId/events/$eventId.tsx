@@ -30,6 +30,7 @@ import {
   githubQueries,
   gitlabQueries,
 } from '@/features/repository/api/queries';
+import { gitlabIssueActions } from '@/features/repository/lib/gitlab-issue-actions';
 import { frameSourceUrl } from '@/features/repository/lib/source-url';
 import { RepositoryIssueButton } from '@/features/repository/ui/components/repository-issue-button';
 import { userQueries } from '@/features/user/api/queries';
@@ -144,7 +145,8 @@ function EventView() {
   const labRead = permissions.can('project-gitlab', 'read', projectId);
   const labQuery = useQuery({ ...reads.gitlabRepository, enabled: labRead });
   const labRepo = labRead ? labQuery.data : null;
-  const labCode = useQuery(reads.gitlabCode).data ?? null;
+  const labIssue = useQuery(reads.gitlabCode);
+  const labCode = labIssue.isSuccess ? labIssue.data : null;
   const attachments = useQuery(reads.attachments);
   const stats30d = useQuery(reads.stats30d).data ?? null;
   const aggregates = useQuery(reads.aggregates).data ?? null;
@@ -200,7 +202,10 @@ function EventView() {
       labRepo &&
       frameSourceUrl(labRepo, frame.filename, frame.lineno, 'gitlab'),
   });
-  const labLinks = visibleLinks(labCode, !!labRepo);
+  const labActions = gitlabIssueActions(
+    labCode,
+    permissions.can('issues', 'update', projectId),
+  );
   const githubLinks = visibleLinks(code, !!repository);
   return (
     // On a phone the whole page scrolls as one; from lg the reading column
@@ -233,15 +238,13 @@ function EventView() {
                 canLink={repository != null}
               />
             ) : undefined}
-            {labLinks && (
+            {labActions && (
               <RepositoryIssueButton
-                key={`gitlab-${projectId}-${issue.id}`}
+                key={`gitlab-${projectId}-${issue.id}-${labActions.canLink}`}
                 provider="gitlab"
                 projectId={projectId}
                 issueId={issue.id}
-                links={labLinks}
-                canLink={!!labRepo}
-                readOnly={!permissions.can('issues', 'update', projectId)}
+                {...labActions}
               />
             )}
           </>

@@ -29135,6 +29135,7 @@
       "IssueGitLab": {
         "type": "object",
         "required": [
+          "repository_bound",
           "links",
           "owners",
           "suspect_commits"
@@ -29151,6 +29152,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "repository_bound": {
+            "type": "boolean",
+            "description": "Whether this project has a primary GitLab repository, regardless of historical links."
           },
           "suspect_commits": {
             "type": "array",

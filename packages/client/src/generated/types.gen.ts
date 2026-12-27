@@ -1663,6 +1663,10 @@ export type IssueGitHub = {
 export type IssueGitLab = {
     links: Array<IssueLink>;
     owners: Array<string>;
+    /**
+     * Whether this project has a primary GitLab repository, regardless of historical links.
+     */
+    repository_bound: boolean;
     suspect_commits: Array<RepoCommit>;
 };
 

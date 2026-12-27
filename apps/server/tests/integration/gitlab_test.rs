@@ -2550,6 +2550,129 @@ impl AutoCreate {
 }
 
 #[actix_web::test]
+async fn issue_editors_can_use_the_primary_repository_without_settings_access() {
+    use super::rbac_enforcement_test::user_with;
+    use rustrak::models::rbac::{Action, Resource};
+
+    let run = AutoCreate::new().await;
+    let db = &run.db;
+    let id = run.project.id;
+    let editor = user_with(&db.pool, &[(Resource::Issues, Action::Update)], Some(id)).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let settings = format!("/api/projects/{id}/gitlab");
+    let no_frame = issue(db, id, "").await;
+    let path = format!("/api/projects/{id}/issues/{}/gitlab", no_frame.id);
+    let create = format!("{path}/issues");
+    let links = format!("{path}/links");
+    run.change(json!({"projects":[credentials(43,2)]})).await;
+    let calls = run.fake.calls().len();
+    request!(app, editor, get, &settings, json!({}), 403);
+    assert_eq!(
+        request!(app, editor, get, &path, json!({}), 200),
+        json!({"repository_bound":true,"links":[],"owners":[],"suspect_commits":[]})
+    );
+    request!(
+        app,
+        editor,
+        post,
+        &links,
+        json!({"reference":"team/sub/group/api#12"}),
+        403
+    );
+    assert_eq!(run.fake.calls().len(), calls);
+
+    request!(app, editor, get, &format!("{path}/draft"), json!({}), 200);
+    let created = request!(app, editor, post, &create, json!({}), 201);
+    assert_eq!(created["number"], 7);
+    request!(app, editor, post, &links, json!({"reference":"#12"}), 201);
+    let details = request!(app, editor, get, &path, json!({}), 200);
+    assert_eq!(details["repository_bound"], true);
+    assert_eq!(details["links"].as_array().unwrap().len(), 2);
+    // Linking can also be the first action on an issue.
+    request!(
+        app,
+        editor,
+        post,
+        &run.link_path(),
+        json!({"reference":"8"}),
+        201
+    );
+}
+
+#[actix_web::test]
+async fn issue_binding_is_project_scoped_and_independent_of_link_history() {
+    use super::rbac_enforcement_test::user_with;
+    use rustrak::models::rbac::{Action, Resource};
+
+    let run = AutoCreate::new().await;
+    let pool = &run.db.pool;
+    let id = run.project.id;
+    let admin = token(&run.db).await;
+    let reader = user_with(pool, &[(Resource::Issues, Action::Read)], Some(id)).await;
+    let editor = user_with(pool, &[(Resource::Issues, Action::Update)], Some(id)).await;
+    let no_issues = user_with(pool, &[(Resource::ProjectGitlab, Action::Read)], Some(id)).await;
+    let app = crate::common::app_with_config(pool, test_config()).await;
+    let path = format!("/api/projects/{id}/issues/{}/gitlab", run.issue.id);
+    let create = format!("{path}/issues");
+    let links = run.link_path();
+    let link = json!({"reference":"12"});
+    let other = ProjectService::create(
+        pool,
+        CreateProject {
+            name: "Other".into(),
+            slug: None,
+            platform: None,
+        },
+    )
+    .await
+    .unwrap();
+    let other_issue = issue(&run.db, other.id, "").await;
+    let other_path = format!(
+        "/api/projects/{}/issues/{}/gitlab",
+        other.id, other_issue.id
+    );
+    request!(app, no_issues, get, &path, json!({}), 403);
+    request!(app, editor, get, &other_path, json!({}), 404);
+    request!(
+        app,
+        editor,
+        get,
+        &format!("/api/projects/{id}/issues/{}/gitlab", other_issue.id),
+        json!({}),
+        404
+    );
+    assert_eq!(
+        request!(app, admin, get, &other_path, json!({}), 200)["repository_bound"],
+        false
+    );
+    assert_eq!(
+        request!(app, reader, get, &path, json!({}), 200)["repository_bound"],
+        true
+    );
+    request!(app, reader, post, &create, json!({}), 403);
+    request!(app, reader, post, &links, &link, 403);
+
+    let saved = request!(app, editor, post, &links, &link, 201);
+    let unlink = format!("{links}/{}", saved["id"]);
+    request!(
+        app,
+        admin,
+        delete,
+        &format!("/api/projects/{id}/gitlab"),
+        json!({}),
+        204
+    );
+    let history = request!(app, reader, get, &path, json!({}), 200);
+    assert_eq!(history["repository_bound"], false);
+    assert_eq!(history["links"], json!([saved]));
+    request!(app, reader, delete, &unlink, json!({}), 403);
+    request!(app, editor, post, &create, json!({}), 404);
+    request!(app, editor, post, &links, &link, 404);
+    request!(app, editor, delete, &unlink, json!({}), 204);
+    assert!(run.links().await.is_empty());
+}
+
+#[actix_web::test]
 async fn cross_repository_references_enforce_local_permissions_before_using_the_bot() {
     use crate::common::{grant_project_role, seed_user, token_for};
     let run = AutoCreate::new().await;

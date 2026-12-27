@@ -3,6 +3,7 @@ import type {
   Choice,
   Provider,
   Repository,
+  RepositoryIssue,
 } from '@/features/repository/model/provider';
 import { projectScope } from '@/shared/api/keys';
 import { ApiError, orThrow } from '@/shared/api/query';
@@ -67,7 +68,7 @@ export function repositoryQueries(provider: Provider) {
       queryOptions({
         queryKey: [...all(projectId), 'issue', issueId],
         queryFn: ({ signal }) =>
-          orThrow(
+          orThrow<RepositoryIssue>(
             api()[provider].issue({
               path: { project_id: projectId, issue_id: issueId },
               signal,
