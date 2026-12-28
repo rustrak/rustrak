@@ -96,7 +96,8 @@ impl TransactionProcessor {
         let sdk_name = extract_str(sdk, "name", 255);
         let sdk_version = extract_str(sdk, "version", 255);
 
-        let id = Uuid::new_v4();
+        // Time-ordered: a random id dirties a page of the primary-key index per row.
+        let id = Uuid::now_v7();
 
         // A page load's vitals, the ones Sentry's Web Vitals reads from a
         // transaction (`span.op:pageload`).

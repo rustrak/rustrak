@@ -58,7 +58,7 @@ impl TraceMetricsProcessor {
                 metrics.by_ref().take(ROWS_PER_INSERT),
                 |mut row, (index, metric)| {
                     let environment = super::logs::environment(&metric.attributes);
-                    row.push_bind(Uuid::new_v4())
+                    row.push_bind(Uuid::now_v7())
                         .push_bind(ctx.project_id)
                         .push_bind(format!("{container_hash}:{}:{index}", ctx.event_id))
                         .push_bind(clamp(&metric.trace_id, 64))

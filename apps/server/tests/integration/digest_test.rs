@@ -4128,6 +4128,13 @@ async fn a_duplicate_inside_one_batch_is_stored_once() {
         .await
         .unwrap();
     assert_eq!(rows, 1);
+    // Time-ordered, so new rows share the last pages of the primary-key index.
+    let id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM events WHERE event_id = $1")
+        .bind(event_id)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(id.get_version_num(), 7, "{id}");
     assert_eq!(
         only_issue(&db.pool, project.id).await.digested_event_count,
         1

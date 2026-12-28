@@ -46,7 +46,7 @@ impl LogsProcessor {
                     let severity_number = severity_number(&level);
                     let attributes = attributes_json(&log);
                     let environment = environment(&attributes);
-                    row.push_bind(Uuid::new_v4())
+                    row.push_bind(Uuid::now_v7())
                         .push_bind(ctx.project_id)
                         .push_bind(dedupe_key(&container_hash, index, ctx.event_id))
                         .push_bind(clamp_opt(empty_to_none(&log.trace_id), 64))
