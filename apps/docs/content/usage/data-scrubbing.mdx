@@ -4,7 +4,7 @@ description: "How Rustrak filters personal data out of events, logs, replays and
 
 # Data scrubbing
 
-Rustrak filters personal data out of what an SDK sends before it stores it, the way Sentry's data scrubber does. It covers errors, transactions, spans, logs, metrics and session replays, and with your own rules, attachments too. Nothing filtered is kept anywhere: the event records what was changed and how, never the value.
+Rustrak filters personal data out of what an SDK sends before it stores it, the way Sentry's data scrubber does. It covers errors, transactions, spans, logs, metrics and session replays, and with your own rules, attachments too. What is stored never holds a filtered value: the event records what was changed and how, never the value. Until then, what the SDK sent waits on the server's disk as it came, in the ingest spool, the way Sentry's Relay buffers it. It is deleted once processed, or moved to the spool's `dead` folder if it never can be.
 
 Every setting here lives in a project under **Settings → Data**, and applies to what arrives from then on. Events already stored stay as they are.
 

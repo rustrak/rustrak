@@ -27,7 +27,25 @@ pub fn normalize_request(event: &mut Value) {
     }
     normalize_url(request);
     normalize_data(request);
-    normalize_cookies(request);
+    if let Some(removed) = normalize_cookies(request) {
+        shift_header_meta(event, removed);
+    }
+}
+
+/// The annotations of the headers after the one at `removed` moved down
+/// one place with them, as Relay's travel with each value.
+fn shift_header_meta(event: &mut Value, removed: usize) {
+    let Some(Value::Object(meta)) = event.pointer_mut("/_meta/request/headers") else {
+        return;
+    };
+    *meta = std::mem::take(meta)
+        .into_iter()
+        .filter_map(|(key, value)| match key.parse::<usize>() {
+            Ok(index) if index == removed => None,
+            Ok(index) if index > removed => Some(((index - 1).to_string(), value)),
+            _ => Some((key, value)),
+        })
+        .collect();
 }
 
 fn normalize_url(request: &mut Map<String, Value>) {
@@ -140,16 +158,15 @@ fn form(raw: &str) -> Option<Value> {
     valid.then_some(Value::Object(fields))
 }
 
-/// The `Cookie` header read into `cookies`, when they were not sent, and
-/// taken out of the headers either way once there are cookies.
-fn normalize_cookies(request: &mut Map<String, Value>) {
+/// The first `Cookie` header read into `cookies`, when they were not
+/// sent, and taken out of the headers either way once there are cookies,
+/// as Relay does. Where it was in a list of headers, if it was in one.
+fn normalize_cookies(request: &mut Map<String, Value>) -> Option<usize> {
     if is_unset(request, "cookies") {
-        let Some(parsed) = header(request, "Cookie").and_then(cookies) else {
-            return;
-        };
+        let parsed = header(request, "Cookie").and_then(cookies)?;
         request.insert("cookies".into(), parsed);
     }
-    remove_header(request, "Cookie");
+    remove_header(request, "Cookie")
 }
 
 /// `name=value; other=value` as pairs, or nothing if a part is not one.
@@ -184,16 +201,27 @@ fn header<'a>(request: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
     }
 }
 
-fn remove_header(request: &mut Map<String, Value>, name: &str) {
+/// Takes out the first header `name`; where it was, in a list of pairs.
+fn remove_header(request: &mut Map<String, Value>, name: &str) -> Option<usize> {
     match request.get_mut("headers") {
-        Some(Value::Array(pairs)) => pairs.retain(|pair| {
-            !pair
-                .get(0)
-                .and_then(Value::as_str)
-                .is_some_and(|key| key.eq_ignore_ascii_case(name))
-        }),
-        Some(Value::Object(headers)) => headers.retain(|key, _| !key.eq_ignore_ascii_case(name)),
-        _ => {}
+        Some(Value::Array(pairs)) => {
+            let at = pairs.iter().position(|pair| {
+                pair.get(0)
+                    .and_then(Value::as_str)
+                    .is_some_and(|key| key.eq_ignore_ascii_case(name))
+            })?;
+            pairs.remove(at);
+            Some(at)
+        }
+        Some(Value::Object(headers)) => {
+            let key = headers
+                .keys()
+                .find(|key| key.eq_ignore_ascii_case(name))?
+                .clone();
+            headers.remove(&key);
+            None
+        }
+        _ => None,
     }
 }
 
@@ -319,6 +347,31 @@ mod tests {
         let request = normalized(json!({ "headers": [["Cookie", "a=1; broken"]] }));
         assert!(request.get("cookies").is_none());
         assert_eq!(request["headers"], json!([["Cookie", "a=1; broken"]]));
+    }
+
+    #[test]
+    fn only_the_first_cookie_header_is_read_as_relay_reads_it() {
+        let request = normalized(json!({
+            "headers": [["Cookie", "a=1"], ["Cookie", "b=2"]],
+        }));
+        assert_eq!(request["cookies"], json!([["a", "1"]]));
+        assert_eq!(request["headers"], json!([["Cookie", "b=2"]]));
+    }
+
+    #[test]
+    fn the_annotations_of_later_headers_move_with_them() {
+        let remark = json!({ "": { "rem": [["sdk", "x"]] } });
+        let mut event = json!({
+            "request": { "headers": [["Accept", "*/*"], ["Cookie", "a=1"], ["X-Test", null], ["Y", "z"]] },
+            "_meta": { "request": { "headers": {
+                "0": { "1": remark }, "1": { "1": remark }, "2": { "1": remark },
+            } } },
+        });
+        normalize_request(&mut event);
+        assert_eq!(
+            event["_meta"]["request"]["headers"],
+            json!({ "0": { "1": remark }, "1": { "1": remark } })
+        );
     }
 
     #[test]

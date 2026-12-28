@@ -1949,3 +1949,30 @@ fn a_field_named_len_takes_the_meta_of_its_value() {
         "project:digits"
     );
 }
+
+/// Relay types a list of pairs (a query string, cookies, headers) as an
+/// object, so a rule for `$object` there takes all of it.
+#[test]
+fn pairs_of_the_request_are_objects_to_a_rule() {
+    let settings = with_config(json!({
+        "rules": { "0": { "type": "anything", "redaction": { "method": "remove" } } },
+        "applications": {
+            "$http.cookies && $object": ["0"],
+            "$http.query_string && $object": ["0"],
+            "$http.headers && $object": ["0"],
+        },
+    }));
+    let out = scrubbed_with(
+        &settings,
+        Item::Event,
+        json!({ "request": {
+            "cookies": [["a", "1"]],
+            "query_string": [["b", "2"]],
+            "headers": [["C", "3"]],
+        } }),
+    );
+    let request = &out["request"];
+    assert_eq!(request["cookies"], Value::Null, "{request}");
+    assert_eq!(request["query_string"], Value::Null, "{request}");
+    assert_eq!(request["headers"], Value::Null, "{request}");
+}

@@ -251,6 +251,55 @@ test.describe('project settings', () => {
     await expect(details.getByText('Cookie', { exact: true })).toHaveCount(0);
   });
 
+  test('a request the rows cannot hold is still shown', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const set = await request.patch(`/api/projects/${project.id}`, {
+      data: {
+        relay_pii_config: JSON.stringify({
+          rules: {},
+          applications: { 'request.cookies': ['@anything:remove'] },
+        }),
+      },
+    });
+    expect(set.ok()).toBe(true);
+    const { issueId } = await sendError(request, project.dsn, {
+      type: 'FormError',
+      value: 'bad form',
+      request: {
+        // Only a query string and a fragment once the URL is read.
+        url: '?step=2#pay',
+        // Not a form once parsed, whatever its header says.
+        data: 'flag=',
+        headers: [['Content-Type', 'application/x-www-form-urlencoded']],
+        cookies: { sessionid: 'abc123' },
+      },
+    });
+
+    await page.goto(`/projects/${project.id}/issues/${issueId}`);
+    const details = page.locator('#details');
+    await expect(details.getByText('Request', { exact: true })).toBeVisible();
+    await expect(details.getByText('step', { exact: true })).toBeVisible();
+    await expect(details.getByText('pay', { exact: true })).toBeVisible();
+    await expect(details.getByText('flag=', { exact: true })).toBeVisible();
+    // Cookies taken out whole read as taken out, not as nothing.
+    await expect(details.getByText('Cookies', { exact: true })).toBeVisible();
+    await expect(details.getByText('<redacted>')).toBeVisible();
+
+    // A request with nothing else is still a Request section.
+    const only = await sendError(request, project.dsn, {
+      type: 'QueryError',
+      value: 'bad query',
+      request: { url: '?page=3' },
+    });
+    await page.goto(`/projects/${project.id}/issues/${only.issueId}`);
+    await expect(
+      page.locator('#details').getByText('page', { exact: true }),
+    ).toBeVisible();
+  });
+
   test('what was scrubbed in the trace, the trail, the tags and the user is marked too', async ({
     page,
     request,

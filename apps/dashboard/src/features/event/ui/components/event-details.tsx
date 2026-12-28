@@ -272,6 +272,8 @@ function RequestInfo({
     !request?.url &&
     request?.data == null &&
     request?.cookies == null &&
+    request?.query_string == null &&
+    request?.fragment == null &&
     !requestScrubbed(meta)
   ) {
     return null;
@@ -295,18 +297,7 @@ function RequestInfo({
         contentType={request?.inferred_content_type}
         meta={metaTreeAt(meta, ['data'])}
       />
-      {/* Read into pairs at ingest; text only when an SDK sent it so. */}
-      <DetailRow
-        label={t('details.queryString')}
-        value={
-          typeof request?.query_string === 'string'
-            ? request.query_string
-            : undefined
-        }
-        mono
-        meta={metaTreeAt(meta, ['query_string'])}
-      />
-      <KeyValueGroup
+      <RequestPairs
         title={t('details.queryString')}
         values={request?.query_string}
         meta={metaTreeAt(meta, ['query_string'])}
@@ -317,7 +308,7 @@ function RequestInfo({
         mono
         meta={metaTreeAt(meta, ['fragment'])}
       />
-      <KeyValueGroup
+      <RequestPairs
         title={t('details.cookies')}
         values={request?.cookies}
         meta={metaTreeAt(meta, ['cookies'])}
@@ -358,10 +349,29 @@ function RequestBody({
   const t = useTranslations('events');
   if (contentType && FORM_TYPES.has(contentType)) {
     return (
-      <KeyValueGroup title={t('details.body')} values={value} meta={meta} />
+      <RequestPairs title={t('details.body')} values={value} meta={meta} />
     );
   }
   return <DetailRow label={t('details.body')} value={value} mono meta={meta} />;
+}
+
+/**
+ * Name/value rows of an object or pairs; anything else, text an SDK sent
+ * or a value scrubbing took out whole, as one row.
+ */
+function RequestPairs({
+  title,
+  values,
+  meta,
+}: {
+  title: string;
+  values: unknown;
+  meta: MetaTree | undefined;
+}) {
+  if (values !== null && typeof values === 'object') {
+    return <KeyValueGroup title={title} values={values} meta={meta} />;
+  }
+  return <DetailRow label={title} value={values} mono meta={meta} />;
 }
 
 /** A titled run of name/value rows inside a section, when there are any. */
