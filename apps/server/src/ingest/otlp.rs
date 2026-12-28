@@ -3,10 +3,11 @@
 //! data scrubber and [`SpanV2Processor`](crate::digest::processors::SpanV2Processor).
 //!
 //! The mapping is Relay's (`relay-spans/src/otel_to_sentry_v2.rs` and
-//! `relay-otel/src/lib.rs`), but for `environment` and `release`, which Relay
-//! leaves empty: they are read here from the resource, or no OTLP trace would
-//! answer to the dashboard's filters. As in Relay, a span's events and links
-//! are not kept.
+//! `relay-otel/src/lib.rs`), but for `release`, which Relay leaves empty: it is
+//! read here from the resource's `service.version`, or no OTLP trace would
+//! answer to the dashboard's filter. The environment is found as in Relay, when
+//! the span's attributes are read (`models::span_v2`). A span's events and
+//! links are not kept.
 
 use actix_web::http::{StatusCode, header};
 use actix_web::{HttpRequest, HttpResponse, HttpResponseBuilder};
@@ -19,6 +20,7 @@ use opentelemetry_proto::tonic::trace::v1::{Span, SpanFlags, TracesData, span::S
 use prost::Message;
 use prost::encoding::{WireType, decode_key, decode_varint};
 use serde_json::{Map, Value, json};
+use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::ingest::envelope::SPAN_V2_CONTENT_TYPE;
@@ -133,7 +135,7 @@ pub fn envelope(body: &[u8], format: Format) -> AppResult<Bytes> {
             let mut spans = scope_spans
                 .spans
                 .iter()
-                .filter(|span| ids(span).is_some())
+                .filter(|span| id(&span.span_id, 8).is_some())
                 .peekable();
             // A scope without spans copies nothing, however many there are.
             if spans.peek().is_none() {
@@ -332,15 +334,8 @@ fn resource_attributes(resource: Option<&Resource>) -> Map<String, Value> {
         "js" | "webjs" => "javascript",
         language => language,
     });
-    // `deployment.environment` is the older name.
-    let environment = text(resource, "deployment.environment.name")
-        .or_else(|| text(resource, "deployment.environment"));
     let release = text(resource, "service.version");
-    for (key, value) in [
-        ("sentry.platform", platform),
-        ("sentry.environment", environment),
-        ("sentry.release", release),
-    ] {
+    for (key, value) in [("sentry.platform", platform), ("sentry.release", release)] {
         if let Some(value) = value {
             all.insert(key.into(), string(value));
         }
@@ -367,19 +362,36 @@ fn id(bytes: &[u8], len: usize) -> Option<String> {
     (bytes.len() == len && bytes.iter().any(|b| *b != 0)).then(|| hex::encode(bytes))
 }
 
-/// The trace and span id of a span that has valid ones.
-fn ids(span: &Span) -> Option<(String, String)> {
-    Some((id(&span.trace_id, 16)?, id(&span.span_id, 8)?))
+/// The rate a span was sampled at, from the threshold OpenTelemetry's
+/// consistent sampling writes in its trace state (`ot=th:<hex>`): the share of
+/// 2^56 below which a trace is dropped, without its trailing zeros. None when
+/// there is not exactly one, or it is malformed.
+fn sample_rate(trace_state: &str) -> Option<f64> {
+    let ot = trace_state
+        .split(',')
+        .find_map(|member| member.trim().strip_prefix("ot="))?;
+    let mut thresholds = ot.split(';').filter_map(|pair| pair.strip_prefix("th:"));
+    let (Some(threshold), None) = (thresholds.next(), thresholds.next()) else {
+        return None;
+    };
+    let hex = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+    if !(1..=14).contains(&threshold.len()) || !threshold.bytes().all(hex) {
+        return None;
+    }
+    let dropped = u64::from_str_radix(&format!("{threshold:0<14}"), 16).ok()?;
+    let all = 1u64 << 56;
+    Some((all - dropped) as f64 / all as f64)
 }
 
-/// `span` as an entry of a v2 container, or `None` for one that names no
-/// valid trace or id, which nothing could find again.
+/// `span` as an entry of a v2 container, or `None` for one without a valid id.
+/// One without a valid trace is given a trace of its own.
 ///
 /// It is a segment when it has no parent, or its parent is known to have run
 /// in another process. The segment of any other span is not on the wire, and
 /// is found from its parents once stored (`digest::processors::segment`).
 fn span_v2(span: &Span, shared: &Map<String, Value>) -> Option<Value> {
-    let (trace_id, span_id) = ids(span)?;
+    let span_id = id(&span.span_id, 8)?;
+    let trace_id = id(&span.trace_id, 16).unwrap_or_else(|| Uuid::new_v4().simple().to_string());
     let parent_span_id = id(&span.parent_span_id, 8);
 
     let mut attributes = shared.clone();
@@ -403,8 +415,21 @@ fn span_v2(span: &Span, shared: &Map<String, Value>) -> Option<Value> {
     if let Some(message) = status.map(|s| &s.message).filter(|m| !m.is_empty()) {
         attributes.insert("sentry.status.message".into(), string(message));
     }
+    if let Some(rate) = sample_rate(&span.trace_state) {
+        attributes
+            .entry("sentry.client_sample_rate")
+            .or_insert_with(|| json!({ "type": "double", "value": rate }));
+    }
     let flag = |mask: SpanFlags| span.flags & mask as u32 != 0;
-    let is_remote = flag(SpanFlags::ContextHasIsRemoteMask) && flag(SpanFlags::ContextIsRemoteMask);
+    let is_remote =
+        flag(SpanFlags::ContextHasIsRemoteMask).then(|| flag(SpanFlags::ContextIsRemoteMask));
+    if let Some(is_remote) = is_remote {
+        attributes.insert(
+            "sentry.is_remote".into(),
+            json!({ "type": "boolean", "value": is_remote }),
+        );
+    }
+    let is_segment = parent_span_id.is_none() || is_remote == Some(true);
 
     // Relay names a span without one after what it can tell it does.
     let name = match (span.name.as_str(), kind) {
@@ -423,6 +448,10 @@ fn span_v2(span: &Span, shared: &Map<String, Value>) -> Option<Value> {
         ("", _) => "unknown",
         (name, _) => name,
     };
+    if is_segment {
+        attributes.insert("sentry.segment.id".into(), string(&span_id));
+        attributes.insert("sentry.segment.name".into(), string(name));
+    }
     // Written with every digit both databases keep, which a float of
     // seconds would round.
     let time = |nanos: u64| {
@@ -433,7 +462,7 @@ fn span_v2(span: &Span, shared: &Map<String, Value>) -> Option<Value> {
     Some(json!({
         "trace_id": trace_id,
         "span_id": span_id,
-        "is_segment": parent_span_id.is_none() || is_remote,
+        "is_segment": is_segment,
         "parent_span_id": parent_span_id,
         "name": name,
         // Unset, or set to OK, is not an error.
@@ -584,23 +613,83 @@ mod tests {
         assert_eq!(span["end_timestamp"], "2025-12-23T14:26:41.000000Z");
     }
 
+    /// Relay's `SpanId::try_from`, and `TraceId::try_from_slice_or_random`.
     #[test]
-    fn a_span_without_valid_ids_is_left_out() {
-        let shared = Map::new();
-        assert!(span_v2(&valid_span(), &shared).is_some());
-        for (trace_id, span_id) in [
-            (vec![], vec![2; 8]),
-            (vec![0; 16], vec![2; 8]),
-            (vec![1; 16], vec![2; 4]),
-            (vec![1; 16], vec![0; 8]),
-        ] {
+    fn a_span_needs_a_valid_id_and_gets_a_trace() {
+        let of = |trace_id: Vec<u8>, span_id: Vec<u8>| {
             let span = Span {
                 trace_id,
                 span_id,
                 ..valid_span()
             };
-            assert!(span_v2(&span, &shared).is_none(), "{span:?}");
+            span_v2(&span, &Map::new())
+        };
+        for span_id in [vec![], vec![2; 4], vec![0; 8]] {
+            assert!(of(vec![1; 16], span_id.clone()).is_none(), "{span_id:?}");
         }
+        assert_eq!(
+            of(vec![1; 16], vec![2; 8]).unwrap()["trace_id"],
+            "01".repeat(16)
+        );
+        for trace_id in [vec![], vec![0; 16], vec![1; 4]] {
+            let span = of(trace_id.clone(), vec![2; 8]).unwrap();
+            let given = span["trace_id"].as_str().unwrap();
+            assert_eq!(given.len(), 32, "{trace_id:?}");
+            assert_ne!(given, "0".repeat(32));
+        }
+    }
+
+    #[test]
+    fn a_segment_is_named_after_its_own_span() {
+        let named = |parent: Vec<u8>, flags| {
+            let span = Span {
+                parent_span_id: parent,
+                flags,
+                attributes: vec![
+                    pair("sentry.segment.id", Any::StringValue("03".repeat(8))),
+                    pair("sentry.segment.name", Any::StringValue("other".into())),
+                ],
+                ..valid_span()
+            };
+            span_v2(&span, &Map::new()).unwrap()["attributes"].clone()
+        };
+        let root = named(vec![], 0);
+        assert_eq!(root["sentry.segment.id"]["value"], "02".repeat(8));
+        assert_eq!(root["sentry.segment.name"]["value"], "work");
+        assert_eq!(root.get("sentry.is_remote"), None);
+        let remote = named(vec![3; 8], 0x300);
+        assert_eq!(remote["sentry.segment.id"]["value"], "02".repeat(8));
+        assert_eq!(remote["sentry.is_remote"]["value"], true);
+        let child = named(vec![3; 8], 0x100);
+        assert_eq!(child["sentry.segment.id"]["value"], "03".repeat(8));
+        assert_eq!(child["sentry.is_remote"]["value"], false);
+    }
+
+    #[test]
+    fn the_sample_rate_is_read_from_the_trace_state() {
+        for (state, rate) in [
+            ("ot=th:8", Some(0.5)),
+            ("other=1, ot=rv:1;th:c", Some(0.25)),
+            ("ot=th:0", Some(1.0)),
+            ("", None),
+            ("ot=th:", None),
+            ("ot=th:C", None),
+            ("ot=th:8;th:c", None),
+            ("ot=th:800000000000000", None),
+        ] {
+            assert_eq!(sample_rate(state), rate, "{state}");
+        }
+        let mut span = Span {
+            trace_state: "ot=th:8".into(),
+            ..valid_span()
+        };
+        let rate = |span: &Span| {
+            span_v2(span, &Map::new()).unwrap()["attributes"]["sentry.client_sample_rate"]["value"]
+                .clone()
+        };
+        assert_eq!(rate(&span), 0.5);
+        span.attributes = vec![pair("sentry.client_sample_rate", Any::DoubleValue(0.1))];
+        assert_eq!(rate(&span), 0.1);
     }
 
     /// An all-zero parent is no parent, and an unknown one is a local one.
@@ -627,22 +716,17 @@ mod tests {
     #[test]
     fn a_spans_own_attributes_win_over_its_resources() {
         let resource = Resource {
-            attributes: vec![
-                pair("deployment.environment", Any::StringValue("staging".into())),
-                pair("service.version", Any::StringValue("2.0".into())),
-            ],
+            attributes: vec![pair("service.version", Any::StringValue("2.0".into()))],
             ..Default::default()
         };
         let shared = shared_attributes(&resource_attributes(Some(&resource)), None);
-        assert_eq!(shared["sentry.environment"]["value"], "staging");
         assert_eq!(shared["sentry.release"]["value"], "2.0");
         let span = Span {
-            attributes: vec![pair("sentry.environment", Any::StringValue("mine".into()))],
+            attributes: vec![pair("sentry.release", Any::StringValue("mine".into()))],
             ..valid_span()
         };
         let v2 = span_v2(&span, &shared).unwrap();
-        assert_eq!(v2["attributes"]["sentry.environment"]["value"], "mine");
-        assert_eq!(v2["attributes"]["sentry.release"]["value"], "2.0");
+        assert_eq!(v2["attributes"]["sentry.release"]["value"], "mine");
     }
 
     /// 100,000 scopes of a 1 MB resource: a copy for each would be 100 GB.

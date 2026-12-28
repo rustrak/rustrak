@@ -344,24 +344,88 @@ async fn a_child_is_linked_to_a_parent_that_names_its_segment() {
     }
 }
 
-/// A `sentry.segment.id` that is no string names no segment.
+/// A `sentry.segment.id` that is no span id names no segment, in one request
+/// or in two.
 #[actix_web::test]
-async fn a_mistyped_segment_is_found_from_the_parent() {
+async fn an_invalid_segment_is_found_from_the_parent() {
     let db = TestDb::new().await;
-    let project = Project::new(&db.pool, "Mistyped").await;
-    let mistyped = |span: Span| Span {
-        attributes: vec![attribute("sentry.segment.id", Any::IntValue(1))],
-        ..span
+    let invalid = [
+        Any::IntValue(1),
+        Any::StringValue("checkout".to_string()),
+        Any::StringValue(String::new()),
+    ];
+    for (at, value) in invalid.into_iter().enumerate() {
+        let named = |span: Span| Span {
+            attributes: vec![attribute("sentry.segment.id", value.clone())],
+            ..span
+        };
+        let (root, child) = (named(span(1, 0, "root")), named(span(2, 1, "child")));
+        for (how, requests) in [
+            vec![vec![root.clone(), child.clone()]],
+            vec![vec![root.clone()], vec![child.clone()]],
+            vec![vec![child], vec![root]],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let project = Project::new(&db.pool, &format!("Invalid {at} {how}")).await;
+            for spans in requests {
+                project.send(spans).await;
+            }
+            assert_eq!(
+                project.waterfalls().await,
+                [("root".to_string(), vec![hex(2)])],
+                "{at} {how}"
+            );
+        }
+    }
+}
+
+/// Most OpenTelemetry instrumentations still write the names the semantic
+/// conventions had before they were stable.
+#[actix_web::test]
+async fn attributes_are_read_under_their_older_names() {
+    let db = TestDb::new().await;
+    let project = Project::new(&db.pool, "Older names").await;
+    let root = Span {
+        kind: 2,
+        attributes: vec![
+            text("http.method", "GET"),
+            text("http.url", "http://shop.test/items/6"),
+        ],
+        ..span(1, 0, "GET /items/{id}")
+    };
+    let query = |n: u8, name: &str| Span {
+        kind: 3,
+        attributes: vec![
+            text("db.system", "postgresql"),
+            text(name, "SELECT * FROM items WHERE id = 6"),
+        ],
+        ..span(n, 1, "SELECT items")
     };
     project
         .send(vec![
-            mistyped(span(1, 0, "root")),
-            mistyped(span(2, 1, "child")),
+            root,
+            query(2, "db.statement"),
+            query(3, "db.query.text"),
         ])
         .await;
+
+    let groups: Vec<Option<i64>> =
+        sqlx::query_scalar("SELECT query_group FROM spans WHERE op = 'db' ORDER BY span_id")
+            .fetch_all(&db.pool)
+            .await
+            .unwrap();
+    assert!(groups[0].is_some(), "{groups:?}");
+    assert_eq!(groups[0], groups[1]);
+
+    let id = project.get("transactions").await["items"][0]["id"].clone();
+    let one = project
+        .get(&format!("transactions/{}", id.as_str().unwrap()))
+        .await;
     assert_eq!(
-        project.waterfalls().await,
-        [("root".to_string(), vec![hex(2)])]
+        one["data"]["request"],
+        json!({ "url": "http://shop.test/items/6", "method": "GET" })
     );
 }
 
