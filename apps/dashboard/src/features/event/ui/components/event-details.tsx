@@ -34,6 +34,8 @@ interface DetailRowProps {
   meta?: MetaTree;
   /** Run on the text shown, after the ranges of `meta` cut it. */
   clean?: (text: string) => string;
+  /** A name/value row: a value sent empty is still a value. */
+  keepEmpty?: boolean;
 }
 
 function DetailRow({
@@ -43,6 +45,7 @@ function DetailRow({
   copyable = false,
   meta,
   clean,
+  keepEmpty = false,
 }: DetailRowProps) {
   const t = useTranslations('events');
   const common = useTranslations('common');
@@ -50,7 +53,8 @@ function DetailRow({
 
   const own = nodeOf(meta);
   const scrubbed = Boolean(own?.rem?.length);
-  if ((value === null || value === undefined || value === '') && !scrubbed) {
+  const empty = value === '' && !keepEmpty;
+  if ((value === null || value === undefined || empty) && !scrubbed) {
     return null;
   }
   if (value !== null && typeof value === 'object') {
@@ -127,7 +131,11 @@ interface EventPayload {
     url?: string;
     headers?: unknown;
     env?: unknown;
-    query_string?: string;
+    query_string?: unknown;
+    fragment?: string;
+    data?: unknown;
+    inferred_content_type?: string;
+    cookies?: unknown;
   };
   extra?: Record<string, unknown>;
   transaction?: string;
@@ -263,7 +271,15 @@ function RequestInfo({
 }) {
   const t = useTranslations('events');
   const meta = metaTreeAt(data._meta, ['request']);
-  if (!request?.method && !request?.url && !requestScrubbed(meta)) {
+  if (
+    !request?.method &&
+    !request?.url &&
+    request?.data == null &&
+    request?.cookies == null &&
+    request?.query_string == null &&
+    request?.fragment == null &&
+    !requestScrubbed(meta)
+  ) {
     return null;
   }
 
@@ -280,11 +296,26 @@ function RequestInfo({
         mono
         meta={metaTreeAt(meta, ['url'])}
       />
+      <RequestBody
+        value={request?.data}
+        contentType={request?.inferred_content_type}
+        meta={metaTreeAt(meta, ['data'])}
+      />
+      <RequestPairs
+        title={t('details.queryString')}
+        values={request?.query_string}
+        meta={metaTreeAt(meta, ['query_string'])}
+      />
       <DetailRow
-        label={t('details.queryString')}
-        value={request?.query_string}
+        label={t('details.fragment')}
+        value={request?.fragment}
         mono
-        meta={metaTreeAt(data._meta, ['request', 'query_string'])}
+        meta={metaTreeAt(meta, ['fragment'])}
+      />
+      <RequestPairs
+        title={t('details.cookies')}
+        values={request?.cookies}
+        meta={metaTreeAt(meta, ['cookies'])}
       />
       <KeyValueGroup
         title={t('details.headers')}
@@ -298,6 +329,53 @@ function RequestInfo({
       />
     </Section>
   );
+}
+
+/** Form bodies Sentry lists as name/value rows; any other is a tree. */
+const FORM_TYPES = new Set([
+  'application/x-www-form-urlencoded',
+  'multipart/form-data',
+]);
+
+/**
+ * The request's body, as Sentry shows it: a form as name/value rows, JSON
+ * or anything else as a tree, or the text the SDK sent.
+ */
+function RequestBody({
+  value,
+  contentType,
+  meta,
+}: {
+  value: unknown;
+  contentType: string | undefined;
+  meta: MetaTree | undefined;
+}) {
+  const t = useTranslations('events');
+  if (contentType && FORM_TYPES.has(contentType)) {
+    return (
+      <RequestPairs title={t('details.body')} values={value} meta={meta} />
+    );
+  }
+  return <DetailRow label={t('details.body')} value={value} mono meta={meta} />;
+}
+
+/**
+ * Name/value rows of an object or pairs; anything else, text an SDK sent
+ * or a value scrubbing took out whole, as one row.
+ */
+function RequestPairs({
+  title,
+  values,
+  meta,
+}: {
+  title: string;
+  values: unknown;
+  meta: MetaTree | undefined;
+}) {
+  if (values !== null && typeof values === 'object') {
+    return <KeyValueGroup title={title} values={values} meta={meta} />;
+  }
+  return <DetailRow label={title} value={values} mono meta={meta} />;
 }
 
 /** A titled run of name/value rows inside a section, when there are any. */
@@ -323,6 +401,7 @@ function KeyValueGroup({
           label={key}
           value={value}
           mono
+          keepEmpty
           meta={metaTreeAt(meta, at)}
         />
       ))}

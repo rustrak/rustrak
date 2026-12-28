@@ -1751,6 +1751,9 @@
       "method": "Metodă",
       "url": "URL",
       "queryString": "Șir de interogare",
+      "body": "Corp",
+      "fragment": "Fragment",
+      "cookies": "Cookie-uri",
       "headers": "Antete",
       "extraData": "Date suplimentare"
     },

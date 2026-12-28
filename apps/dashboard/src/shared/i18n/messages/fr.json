@@ -1751,6 +1751,9 @@
       "method": "Méthode",
       "url": "URL",
       "queryString": "Chaîne de requête",
+      "body": "Corps",
+      "fragment": "Fragment",
+      "cookies": "Cookies",
       "headers": "En-têtes",
       "extraData": "Données supplémentaires"
     },

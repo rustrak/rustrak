@@ -1751,6 +1751,9 @@
       "method": "メソッド",
       "url": "URL",
       "queryString": "クエリ文字列",
+      "body": "本文",
+      "fragment": "フラグメント",
+      "cookies": "Cookie",
       "headers": "ヘッダー",
       "extraData": "追加データ"
     },
