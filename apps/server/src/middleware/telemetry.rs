@@ -93,6 +93,7 @@ pub fn mark_body_received(req: &actix_web::HttpRequest) {
 fn is_ingest(pattern: &str) -> bool {
     pattern.starts_with("/api/{project_id}/envelope/")
         || pattern.starts_with("/api/{project_id}/store/")
+        || pattern.starts_with("/api/{project_id}/integration/otlp/")
 }
 
 fn record(counters: &Counters, pattern: Option<&str>, status: u16, started: Instant) {

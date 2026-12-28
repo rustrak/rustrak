@@ -1,4 +1,5 @@
-use actix_web::{HttpRequest, HttpResponse, http::header, web};
+use actix_web::http::{StatusCode, header};
+use actix_web::{HttpRequest, HttpResponse, ResponseError, web};
 use bytes::Bytes;
 use chrono::Utc;
 
@@ -6,9 +7,9 @@ use crate::auth::SentryAuth;
 use crate::config::Config;
 use crate::db::DbPool;
 use crate::digest::processors::Processors;
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, INTERNAL_ERROR_MESSAGE};
 use crate::ingest::forward::Forwarder;
-use crate::ingest::{decompression, pipeline, read_body};
+use crate::ingest::{decompression, otlp, pipeline, read_body};
 use crate::models::Product;
 use crate::models::monitor::{CheckIn, CheckInStatus};
 use crate::services::{CleanupJob, RateLimitService};
@@ -29,7 +30,7 @@ pub async fn ingest_envelope(
     payload: web::Payload,
     processors: web::Data<Processors>,
 ) -> AppResult<HttpResponse> {
-    ingest(pool, config, req, auth, payload, processors, false).await
+    ingest(pool, config, req, auth, payload, processors, Body::Envelope).await
 }
 
 /// Relay's legacy store endpoint: a JSON event becomes the one item of an
@@ -46,7 +47,92 @@ pub async fn ingest_store(
         .headers()
         .get(actix_web::http::header::CONTENT_TYPE)
         .is_some_and(|v| v.as_bytes().starts_with(b"application/x-sentry-envelope"));
-    ingest(pool, config, req, auth, payload, processors, !is_envelope).await
+    let body = if is_envelope {
+        Body::Envelope
+    } else {
+        Body::Event
+    };
+    ingest(pool, config, req, auth, payload, processors, body).await
+}
+
+/// Relay's OTLP endpoint for traces: an OpenTelemetry exporter's spans become
+/// an envelope of v2 spans. Every answer is in the exporter's own format,
+/// a refused key included, so nothing here is left to the extractors.
+pub async fn ingest_otlp_traces(
+    pool: web::Data<DbPool>,
+    config: web::Data<Config>,
+    req: HttpRequest,
+    auth: AppResult<SentryAuth>,
+    payload: web::Payload,
+    processors: web::Data<Processors>,
+) -> HttpResponse {
+    let Some(format) = otlp::Format::of(&req) else {
+        return otlp::Format::Json.refused(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "Content-Type must be application/x-protobuf or application/json".to_string(),
+        );
+    };
+    let answer = async {
+        let body = Body::OtlpTraces(format);
+        ingest(pool, config, req, auth?, payload, processors, body).await
+    }
+    .await;
+    let (response, message) = match answer {
+        Ok(response) if response.status().is_success() => return format.accepted(),
+        Ok(response) => {
+            let reason = response.status().canonical_reason().unwrap_or_default();
+            (response, reason.to_string())
+        }
+        Err(e) => {
+            let message = match e.status_code().is_server_error() {
+                true => INTERNAL_ERROR_MESSAGE.to_string(),
+                false => e.to_string(),
+            };
+            (e.error_response(), message)
+        }
+    };
+    let mut refused = format.refused(response.status(), message);
+    // When to come back, and the incident a 5xx is logged under.
+    for (name, value) in response.headers() {
+        if *name != header::CONTENT_TYPE && *name != header::CONTENT_LENGTH {
+            refused.headers_mut().insert(name.clone(), value.clone());
+        }
+    }
+    refused
+}
+
+/// What a request's body is, before it is an envelope.
+#[derive(Clone, Copy)]
+enum Body {
+    Envelope,
+    Event,
+    OtlpTraces(otlp::Format),
+}
+
+impl Body {
+    /// The most bytes of it, on the wire or decoded.
+    fn limit(self) -> usize {
+        match self {
+            Self::Envelope | Self::Event => decompression::MAX_DECOMPRESSED_SIZE,
+            Self::OtlpTraces(_) => otlp::MAX_BODY_SIZE,
+        }
+    }
+
+    async fn into_envelope(self, body: Bytes) -> AppResult<Bytes> {
+        match self {
+            Self::Envelope => Ok(body),
+            Self::Event => event_envelope(body),
+            Self::OtlpTraces(format) if body.len() <= decompression::INLINE_DECODE_LIMIT => {
+                otlp::envelope(&body, format)
+            }
+            // Off the worker thread, which serves every other request on it.
+            Self::OtlpTraces(format) => {
+                tokio::task::spawn_blocking(move || otlp::envelope(&body, format))
+                    .await
+                    .map_err(|e| AppError::Internal(format!("OTLP decoding stopped: {e}")))?
+            }
+        }
+    }
 }
 
 /// The few fields Relay's `parse_event` reads before building the envelope.
@@ -84,7 +170,7 @@ async fn ingest(
     auth: SentryAuth,
     payload: web::Payload,
     processors: web::Data<Processors>,
-    is_event: bool,
+    kind: Body,
 ) -> AppResult<HttpResponse> {
     if !decompression::is_supported(decompression::content_encoding(&req)?.as_deref()) {
         return Ok(HttpResponse::UnsupportedMediaType()
@@ -92,7 +178,10 @@ async fn ingest(
             .finish());
     }
     let forward_dsn = auth.project.forward_dsn.as_deref().filter(|_| {
+        // Relay takes one trace per envelope of v2 spans, and an exporter's
+        // batch has many.
         auth.project.forward_enabled
+            && !matches!(kind, Body::OtlpTraces(_))
             && !req
                 .headers()
                 .contains_key(crate::ingest::forward::FORWARDED_HEADER)
@@ -104,19 +193,8 @@ async fn ingest(
     };
     // Held until the envelope is parsed: see `LARGE_BODY_SLOTS`.
     let read = async {
-        let (body, large_body) = read_body(
-            auth.project.id,
-            &req,
-            payload,
-            decompression::MAX_DECOMPRESSED_SIZE,
-        )
-        .await?;
-        let body = if is_event {
-            event_envelope(body)?
-        } else {
-            body
-        };
-        AppResult::Ok((body, large_body))
+        let (body, large_body) = read_body(auth.project.id, &req, payload, kind.limit()).await?;
+        AppResult::Ok((kind.into_envelope(body).await?, large_body))
     }
     .await;
     // A refused SDK hears 429 and backs off, whatever its body was.
@@ -225,6 +303,16 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
             .route(web::post().to(ingest_store))
             .route(options()),
     );
+    for path in [
+        "/api/{project_id}/integration/otlp/v1/traces",
+        "/api/{project_id}/integration/otlp/v1/traces/",
+    ] {
+        cfg.service(
+            web::resource(path)
+                .route(web::post().to(ingest_otlp_traces))
+                .route(options()),
+        );
+    }
     for path in [
         "/api/{project_id}/cron/{monitor_slug}/{sentry_key}/",
         "/api/{project_id}/cron/{monitor_slug}/{sentry_key}",

@@ -71,6 +71,98 @@ fn type_matches_value(declared: Option<&str>, value: &Value) -> bool {
     }
 }
 
+/// The names sentry-conventions deprecates, sorted, each with its current one:
+/// those of the attributes Rustrak reads, but for the messages of an AI span,
+/// which the dashboard reads under either name. `true` for one Relay moves
+/// rather than copies (`normalize` and not `backfill` in the attribute's
+/// `deprecation`).
+const DEPRECATED_NAMES: &[(&str, &str, bool)] = &[
+    (
+        "ai.completion_tokens.used",
+        "gen_ai.usage.output_tokens",
+        false,
+    ),
+    ("ai.model.id", "gen_ai.request.model", false),
+    ("ai.model_id", "gen_ai.request.model", false),
+    ("ai.prompt_tokens.used", "gen_ai.usage.input_tokens", false),
+    ("ai.response.model", "gen_ai.response.model", false),
+    ("ai.total_tokens.used", "gen_ai.usage.total_tokens", false),
+    ("ai.usage.tokens", "gen_ai.usage.total_tokens", false),
+    ("aws.request.url", "url.full", false),
+    ("cls", "browser.web_vital.cls.value", false),
+    ("db.statement", "db.query.text", true),
+    ("db.system", "db.system.name", false),
+    (
+        "effectiveConnectionType",
+        "network.connection.effective_type",
+        false,
+    ),
+    ("environment", "sentry.environment", true),
+    ("fcp", "browser.web_vital.fcp.value", false),
+    ("fp", "browser.web_vital.fp.value", false),
+    (
+        "gen_ai.usage.completion_tokens",
+        "gen_ai.usage.output_tokens",
+        false,
+    ),
+    (
+        "gen_ai.usage.prompt_tokens",
+        "gen_ai.usage.input_tokens",
+        false,
+    ),
+    ("http.method", "http.request.method", false),
+    ("http.request_method", "http.request.method", false),
+    ("http.url", "url.full", false),
+    ("http.user_agent", "user_agent.original", false),
+    ("inp", "browser.web_vital.inp.value", false),
+    ("lcp", "browser.web_vital.lcp.value", false),
+    ("mcp.tool.name", "gen_ai.tool.name", false),
+    ("messaging.url", "url.full", false),
+    ("method", "http.request.method", true),
+    ("query", "db.query.text", false),
+    ("release", "sentry.release", true),
+    (
+        "resource.deployment.environment",
+        "sentry.environment",
+        false,
+    ),
+    (
+        "resource.deployment.environment.name",
+        "sentry.environment",
+        false,
+    ),
+    ("sentry.browser.name", "browser.name", false),
+    ("sentry.request.method", "http.request.method", false),
+    ("sentry.request.url", "url.full", false),
+    ("sentry.segment_id", "sentry.segment.id", false),
+    ("sentry.transaction", "sentry.segment.name", false),
+    ("sentry.user.email", "user.email", false),
+    ("sentry.user.id", "user.id", false),
+    ("sentry.user.ip", "user.ip_address", false),
+    ("sentry.user.username", "user.name", false),
+    ("transaction", "sentry.segment.name", true),
+    ("ttfb", "browser.web_vital.ttfb.value", false),
+    ("url", "url.full", false),
+];
+
+/// Gives each attribute of a deprecated name its current one, as Relay's
+/// `normalize_attribute_names` does: in the names' order, and never over a
+/// value that is there. An empty one is not copied: Relay does not store it.
+/// The values can be typed (`{"type", "value"}`) or bare.
+pub(crate) fn rename_deprecated(attributes: &mut Map<String, Value>) {
+    for (old, new, moved) in DEPRECATED_NAMES {
+        let value = match moved {
+            true => attributes.remove(*old),
+            false => attributes.get(*old).cloned(),
+        };
+        if let Some(value) = value.filter(|value| value.get("value").unwrap_or(value) != "")
+            && !attributes.contains_key(*new)
+        {
+            attributes.insert(new.to_string(), value);
+        }
+    }
+}
+
 impl SpanV2Entry {
     /// Unwraps the typed attribute map into a flat `{key: value}` object,
     /// dropping the `{"value":..., "type":...}` wrapper.
@@ -87,18 +179,21 @@ impl SpanV2Entry {
     /// object-valued attribute through would let one key masquerade as the
     /// whole bag and hide every sibling.
     ///
-    /// A missing `value` is likewise omitted.
+    /// A missing `value` is likewise omitted. What is left is found under the
+    /// current names ([`DEPRECATED_NAMES`]). One dropped here still holds its
+    /// name until then, as in Relay: what a scrubbing rule removed must not
+    /// come back from its older name.
     pub fn flat_attributes(&self) -> Value {
         let mut flat = Map::with_capacity(self.attributes.len());
         for (key, attr) in &self.attributes {
-            let Some(value) = attr.get("value") else {
-                continue;
-            };
-            if !type_matches_value(attr.get("type").and_then(Value::as_str), value) {
-                continue;
-            }
-            flat.insert(key.clone(), value.clone());
+            let declared = attr.get("type").and_then(Value::as_str);
+            let value = attr
+                .get("value")
+                .filter(|value| type_matches_value(declared, value));
+            flat.insert(key.clone(), value.cloned().unwrap_or(Value::Null));
         }
+        rename_deprecated(&mut flat);
+        flat.retain(|_, value| !value.is_null());
         Value::Object(flat)
     }
 
@@ -161,8 +256,16 @@ impl SpanV2Entry {
     /// self-identification for a root, matching the legacy pipeline's
     /// "if is_segment { segment_id = span_id }"
     /// (relay-server/src/processing/legacy_spans/normalize.rs).
+    ///
+    /// One that is no span id is read as absent, so that the segment is found
+    /// from the span's parent. Relay drops the span (`validate_segment_id`).
     pub fn segment_id(&self, flat_attributes: &Value) -> Option<String> {
         Self::attr_str(flat_attributes, "sentry.segment.id")
+            .filter(|id| {
+                id.len() == 16
+                    && id.bytes().all(|b| b.is_ascii_hexdigit())
+                    && id.bytes().any(|b| b != b'0')
+            })
             .or_else(|| self.is_segment.then(|| self.span_id.clone()))
     }
 }

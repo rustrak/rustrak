@@ -76,6 +76,10 @@ rand = "0.10.5"
 # Hex encoding
 hex = "0.4.3"
 
+# OpenTelemetry traces (OTLP): the messages alone, no gRPC client or server.
+opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic-messages", "trace", "with-serde"] }
+prost = "0.14.6"
+
 # Compression (for decompressing gzip/deflate/brotli/zstd payloads)
 flate2 = "1.1.11"
 # brotli and zstd held at the versions actix-http 3.18 depends on; going past
