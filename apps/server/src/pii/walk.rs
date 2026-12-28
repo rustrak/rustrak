@@ -223,7 +223,7 @@ fn image_path(apps: &[Application], value: &mut Value, pii: Pii, path: &Path) ->
     let mut directory = Value::String(std::mem::take(text));
     let meta = string(apps, &mut directory, pii, path);
     *value = Value::String(match directory {
-        Value::String(directory) => directory + &file,
+        Value::String(directory) => directory + file.as_str(),
         _ => file[1..].to_string(),
     });
     meta

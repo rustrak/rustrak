@@ -7,6 +7,7 @@ pub mod egress;
 pub mod escalation;
 pub mod event;
 pub mod event_trim;
+pub mod function_names;
 pub mod gen_ai;
 pub mod generic_trim;
 pub mod github;

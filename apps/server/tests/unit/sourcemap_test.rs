@@ -33,11 +33,12 @@ impl SourceMapProvider for FakeSourceMapProvider {
         &self,
         _project_id: i32,
         _debug_id: &str,
-        _file_type: &str,
+        file_type: &str,
     ) -> AppResult<Option<SourceMapEntry>> {
         Ok(self
             .data
             .as_ref()
+            .filter(|_| file_type == "source_map")
             .map(|d| SourceMapEntry { data: d.clone() }))
     }
 }
@@ -728,13 +729,14 @@ impl SourceMapProvider for CountingProvider {
         &self,
         _project_id: i32,
         _debug_id: &str,
-        _file_type: &str,
+        file_type: &str,
     ) -> AppResult<Option<SourceMapEntry>> {
         self.fetches
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(self
             .data
             .as_ref()
+            .filter(|_| file_type == "source_map")
             .map(|d| SourceMapEntry { data: d.clone() }))
     }
 }
@@ -761,8 +763,8 @@ async fn test_rewrite_fetches_each_sourcemap_once_per_event() {
 
     assert_eq!(
         provider.fetches.load(std::sync::atomic::Ordering::SeqCst),
-        1,
-        "the same debug_id must be fetched and parsed once per event"
+        2,
+        "a debug_id's map and minified file must be fetched and parsed once per event"
     );
     // Every frame still gets rewritten.
     for (v, n) in [(0, 3), (1, 2)] {
@@ -894,6 +896,7 @@ async fn a_mapped_frame_is_in_app_by_where_its_script_is(
 async fn mapped_frame(script: &str, source: &str, in_app: serde_json::Value) -> serde_json::Value {
     let files = BuildFiles {
         source_map: json!({"version": 3, "sources": [source], "mappings": "AAAA"}).to_string(),
+        minified_source: None,
     };
     let mut event = make_event(script, "abc123", 1, 0);
     event["exception"]["values"][0]["stacktrace"]["frames"][0]["in_app"] = in_app;
@@ -939,7 +942,7 @@ async fn an_unmapped_frame_is_in_app_by_its_path(
         vec![(changed, json!(sdk))]
     };
     assert_eq!(
-        before, expected,
+        before.in_0_40, expected,
         "the older grouping key needs the old value"
     );
 }
@@ -964,6 +967,7 @@ async fn a_call_is_found_at_its_own_line_and_column(#[case] root: &str) {
             "mappings": "AAAE,EACE"
         })
         .to_string(),
+        minified_source: None,
     };
     let mut event = make_event("bundle.js", "abc123", 1, 2);
     event[root] = event["exception"].take();
@@ -1026,6 +1030,7 @@ async fn the_older_key_leaves_a_moved_frame_as_it_was() {
             "mappings": "AAAA,CCAA"
         })
         .to_string(),
+        minified_source: None,
     };
     let mut event = make_event("bundle.js", "abc123", 1, 1);
     event["platform"] = json!("javascript");
@@ -1039,7 +1044,7 @@ async fn the_older_key_leaves_a_moved_frame_as_it_was() {
         "filename": "src/cart.ts", "function": "pay", "lineno": 1, "colno": 1, "in_app": true
     });
 
-    let key = calculate_grouping_key_v3(&mut event, &mut before);
+    let key = calculate_grouping_key_v3(&mut event, &mut before.in_0_40);
 
     assert_eq!(key, calculate_grouping_key(&in_0_40));
     assert_ne!(key, calculate_grouping_key(&resolved));
@@ -1065,6 +1070,7 @@ async fn a_position_before_its_lines_first_token_stays_unmapped(
             "mappings": mappings
         })
         .to_string(),
+        minified_source: None,
     };
     let mut event = make_event("bundle.js", "abc123", 2, colno);
     event["exception"]["values"][0]["stacktrace"]["frames"][0]["function"] = json!("pay");
@@ -1079,7 +1085,7 @@ async fn a_position_before_its_lines_first_token_stays_unmapped(
 
     assert_eq!(event, sent);
     assert_eq!(
-        calculate_grouping_key_v3(&mut event, &mut before),
+        calculate_grouping_key_v3(&mut event, &mut before.in_0_40),
         calculate_grouping_key(&in_0_40)
     );
     assert_eq!(event, sent);
@@ -1095,6 +1101,7 @@ async fn a_lines_first_token_is_found_at_its_column() {
             "mappings": "AAAA;IACA"
         })
         .to_string(),
+        minified_source: None,
     };
     let mut event = make_event("bundle.js", "abc123", 2, 5);
 
@@ -1102,4 +1109,264 @@ async fn a_lines_first_token_is_found_at_its_column() {
 
     let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
     assert_eq!((&frame["lineno"], &frame["colno"]), (&json!(2), &json!(1)));
+}
+
+// ---------------------------------------------------------------------------
+// Function names
+// ---------------------------------------------------------------------------
+
+fn functions(event: &serde_json::Value) -> Vec<&str> {
+    let frames = &event["exception"]["values"][0]["stacktrace"]["frames"];
+    let frames = frames.as_array().unwrap().iter();
+    frames.map(|f| f["function"].as_str().unwrap()).collect()
+}
+
+#[tokio::test]
+async fn a_frame_has_the_name_of_the_function_it_stopped_in() {
+    let mut event = shop_event();
+
+    rewrite_frames(&shop_files(), 1, &mut event).await.unwrap();
+
+    assert_eq!(
+        functions(&event),
+        [
+            "?",
+            "openShop",
+            "handlers.checkout",
+            "Cart.total",
+            "exports.eachItem",
+            "visit",
+            "priceOf",
+        ]
+    );
+}
+
+/// Without the minified file there is no telling the function, and the SDK's
+/// name is at least of the right one.
+#[tokio::test]
+async fn a_frame_keeps_the_sdks_name_without_the_minified_file() {
+    let mut files = shop_files();
+    files.minified_source = None;
+    let mut event = shop_event();
+    let sent = event.clone();
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    assert_eq!(functions(&event), functions(&sent));
+}
+
+/// The name of a frame the SDK calls `sdk`, stopped at the `stop` of a file
+/// whose map renames nothing.
+async fn function_at_stop(minified: &str) -> String {
+    let files = BuildFiles {
+        source_map: IDENTITY_MAP.to_string(),
+        minified_source: Some(minified.to_string()),
+    };
+    let before = &minified[..minified.find("stop").unwrap()];
+    // The line breaks browsers count.
+    let before = before.replace("\r\n", "\n");
+    let lines: Vec<&str> = before.split(['\n', '\r', '\u{2028}', '\u{2029}']).collect();
+    let line = lines.len() as u64;
+    let column = lines[lines.len() - 1].encode_utf16().count() as u64 + 1;
+    let mut event = make_event("bundle.js", "abc123", line, column);
+    event["exception"]["values"][0]["stacktrace"]["frames"][0]["function"] = json!("sdk");
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+    functions(&event)[0].to_string()
+}
+
+const IDENTITY_MAP: &str = r#"{"version":3,"sources":["src/a.ts"],"mappings":"AAAA;AACA"}"#;
+
+#[tokio::test]
+async fn code_is_in_the_innermost_function_around_it() {
+    assert_eq!(function_at_stop("function f(){stop}").await, "f");
+    assert_eq!(
+        function_at_stop("const a={b(){f(()=>1);stop}}").await,
+        "a.b"
+    );
+    assert_eq!(function_at_stop("function f(){}stop").await, "sdk");
+}
+
+/// The parser overflows the stack on such a file, which kills the process that
+/// reads it and costs its frames the names, not the server.
+#[rstest::rstest]
+#[case::brackets("[", "]")]
+#[case::operators("!", "")]
+#[tokio::test]
+async fn deeply_nested_code_leaves_the_sdks_name(#[case] open: &str, #[case] close: &str) {
+    const LEVELS: usize = 200_000;
+    let nested = format!("{}1{}", open.repeat(LEVELS), close.repeat(LEVELS));
+    let minified = format!("function f(){{stop}}{nested}");
+    assert_eq!(function_at_stop(&minified).await, "sdk");
+    assert_eq!(function_at_stop("function f(){stop}").await, "f");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_kernel_stops_the_reader_before_the_server() {
+    let mut reader = std::process::Command::new(env!("CARGO_BIN_EXE_rustrak"))
+        .arg(rustrak::services::function_names::COMMAND)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let score = format!("/proc/{}/oom_score_adj", reader.id());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut read = String::new();
+    while read.trim() != "1000" && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        read = std::fs::read_to_string(&score).unwrap();
+    }
+    drop(reader.stdin.take());
+    reader.wait().unwrap();
+    assert_eq!(read.trim(), "1000");
+}
+
+/// The process that reads a file stops at 256 MB.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_file_that_takes_too_much_leaves_the_sdks_name() {
+    let minified = format!("function f(){{stop}}[{}]", "a,".repeat(5_000_000));
+    assert_eq!(function_at_stop(&minified).await, "sdk");
+}
+
+/// The parser counts only some of the line breaks browsers do, and no name is
+/// better than that of a function on another line.
+#[rstest::rstest]
+#[case::windows("\r\n", "f")]
+#[case::carriage_return("\r", "sdk")]
+#[case::line_separator("\u{2028}", "sdk")]
+#[case::paragraph_separator("\u{2029}", "sdk")]
+#[tokio::test]
+async fn an_unusual_line_break_leaves_the_sdks_name(#[case] line_break: &str, #[case] name: &str) {
+    let minified = format!("1;{line_break}function f(){{stop}}function g(){{1}}");
+    assert_eq!(function_at_stop(&minified).await, name);
+}
+
+/// Code before its line's first token is unmapped, whatever function it is in.
+#[tokio::test]
+async fn an_unmapped_frame_keeps_the_sdks_name() {
+    let map = json!({"version": 3, "sources": ["src/a.ts"], "mappings": "eAAA"});
+    let names = resolved(map, "function f(){1/2;3/4}", &[14, 18]).await;
+    assert_eq!(names, ["sdk", "f"]);
+}
+
+#[tokio::test]
+async fn a_file_that_is_not_javascript_leaves_the_sdks_name() {
+    assert_eq!(function_at_stop("<!doctype html><p>stop").await, "sdk");
+}
+
+/// Frames of `bundle.js`, on line 1 at these columns, resolved with a build's
+/// files. The SDK calls every function `sdk`.
+async fn resolved(source_map: serde_json::Value, minified: &str, columns: &[u64]) -> Vec<String> {
+    let files = BuildFiles {
+        source_map: source_map.to_string(),
+        minified_source: Some(minified.to_string()),
+    };
+    let mut event = make_event("bundle.js", "abc123", 1, 1);
+    let frames = columns.iter().map(
+        |colno| json!({"filename": "bundle.js", "function": "sdk", "lineno": 1, "colno": colno}),
+    );
+    event["exception"]["values"][0]["stacktrace"]["frames"] = frames.collect();
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+    functions(&event).into_iter().map(String::from).collect()
+}
+
+#[tokio::test]
+async fn an_index_map_names_the_functions_of_each_section() {
+    let section = |column: u32, name: &str| {
+        json!({
+            "offset": {"line": 0, "column": column},
+            "map": {"version": 3, "sources": ["src/a.ts"], "names": [name], "mappings": "AAAA,SAASA"}
+        })
+    };
+    let map = json!({"version": 3, "sections": [section(0, "first"), section(18, "second")]});
+    let names = resolved(map, "function a(){1/2;}function b(){1/2;}", &[14, 32]).await;
+    assert_eq!(names, ["first", "second"]);
+}
+
+/// Some generators put a name right after the identifier.
+#[tokio::test]
+async fn a_name_can_be_on_the_token_after_the_function() {
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": ["original"], "mappings": "AAAA,SAAA,CAAAA"
+    });
+    let names = resolved(map, "function a(){1/2;}", &[14]).await;
+    assert_eq!(names, ["original"]);
+}
+
+/// TypeScript puts a function's name on its `function`.
+#[tokio::test]
+async fn a_name_can_be_on_the_token_before_the_function() {
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": ["original"], "mappings": "AAAAA,SAAA"
+    });
+    let names = resolved(map, "function a(){1/2;}", &[14]).await;
+    assert_eq!(names, ["original"]);
+}
+
+/// webpack's own functions say nothing, and what their caller calls does.
+#[rstest::rstest]
+#[case::anonymous("(()=>{1/2})")]
+#[case::require("function __webpack_require__(){1/2}")]
+#[case::modules("var __webpack_modules__={},b=__webpack_modules__=()=>{1/2}")]
+#[tokio::test]
+async fn a_function_without_a_name_has_the_one_its_caller_calls(#[case] callee: &str) {
+    // The caller's token, at column 0, is named.
+    let minified = format!("g();{callee}");
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": ["called"], "mappings": "AAAAA,IAAA"
+    });
+    let stop = minified.find("1/2").unwrap() as u64 + 1;
+    let names = resolved(map.clone(), &minified, &[1, stop]).await;
+    assert_eq!(names, ["sdk", "called"]);
+    assert_eq!(resolved(map, &minified, &[stop]).await, ["sdk"]);
+}
+
+#[tokio::test]
+async fn an_unmapped_frame_does_not_pass_on_its_callers_name() {
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": ["called"], "mappings": "IAAAA,IAAA"
+    });
+    let minified = "1/2;g();(()=>{1/2})";
+    let names = resolved(map.clone(), minified, &[5, 15]).await;
+    assert_eq!(names, ["sdk", "called"]);
+    let names = resolved(map, minified, &[5, 1, 15]).await;
+    assert_eq!(names, ["sdk", "sdk", "sdk"]);
+}
+
+#[tokio::test]
+async fn an_unmapped_frame_does_not_pass_on_the_name_of_another_line() {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3, "sources": ["src/a.ts"], "names": ["above"],
+            "mappings": "AAAAA;IAAA,IAAA"
+        })
+        .to_string(),
+        minified_source: Some("g();\n1/2;g();(()=>{1/2})".to_string()),
+    };
+    let mut event = make_event("bundle.js", "abc123", 2, 1);
+    let frame = |colno: u64| json!({"filename": "bundle.js", "function": "sdk", "lineno": 2, "colno": colno});
+    event["exception"]["values"][0]["stacktrace"]["frames"] = json!([frame(1), frame(15)]);
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    assert_eq!(functions(&event), ["sdk", "sdk"]);
+}
+
+#[tokio::test]
+async fn a_function_ends_after_its_last_character() {
+    let map = json!({"version": 3, "sources": ["src/a.ts"], "mappings": "AAAA"});
+    let names = resolved(map, "var g=()=>x;1", &[11, 12]).await;
+    assert_eq!(names, ["g", "sdk"]);
+}
+
+/// Hermes stops at a bytecode offset, which is no place in the JavaScript.
+#[tokio::test]
+async fn a_hermes_frame_is_not_looked_up_in_the_minified_file() {
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": [], "mappings": "AAAA",
+        "x_facebook_sources": [null]
+    });
+    let names = resolved(map, "function wrong(){1/2}", &[18]).await;
+    assert_eq!(names, ["sdk"]);
 }

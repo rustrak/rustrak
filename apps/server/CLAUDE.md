@@ -25,7 +25,13 @@ The transaction never takes part. The algorithm is deterministic: same input,
 same group, always. A change to how keys are built keeps the previous key as a
 fallback (`calculate_grouping_key_v3` and `_v2`, `grouping_v1.rs`) so existing
 issues claim their next event. So does one to the frames they are built from:
-`rewrite_frames` returns the fields it now resolves differently.
+`rewrite_frames` returns the fields each earlier release resolved differently.
+
+**A source mapped frame is named after the function its code is in**, which
+only the minified file tells (`services/function_names.rs`). Its parser is
+recursive, and a stack overflow aborts the process, so the server runs itself
+again (`rustrak function-names`) to read one file and never calls the parser
+itself.
 
 **OpenTelemetry traces** (`ingest/otlp.rs`) are rewritten into an envelope of
 v2 spans and take the same path. An OTLP span names its parent but not its
