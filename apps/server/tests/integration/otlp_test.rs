@@ -353,6 +353,7 @@ async fn an_invalid_segment_is_found_from_the_parent() {
         Any::IntValue(1),
         Any::StringValue("checkout".to_string()),
         Any::StringValue(String::new()),
+        Any::StringValue("0".repeat(16)),
     ];
     for (at, value) in invalid.into_iter().enumerate() {
         let named = |span: Span| Span {

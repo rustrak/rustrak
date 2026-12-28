@@ -259,7 +259,7 @@ impl SpanV2Entry {
     /// from the span's parent. Relay drops the span (`validate_segment_id`).
     pub fn segment_id(&self, flat_attributes: &Value) -> Option<String> {
         Self::attr_str(flat_attributes, "sentry.segment.id")
-            .filter(|id| id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+            .filter(|id| id.len() == 16 && u64::from_str_radix(id, 16).is_ok_and(|id| id > 0))
             .or_else(|| self.is_segment.then(|| self.span_id.clone()))
     }
 }
