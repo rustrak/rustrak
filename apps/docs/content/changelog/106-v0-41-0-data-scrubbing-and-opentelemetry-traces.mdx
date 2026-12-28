@@ -1,0 +1,40 @@
+---
+version: v0.41.0
+title: Data Scrubbing and OpenTelemetry Traces
+description: Personal data is filtered out before it is stored, and apps instrumented with OpenTelemetry can send their traces without a Sentry SDK
+date: 2026-12-28
+tags: [privacy, opentelemetry, performance, issues, source-maps]
+---
+
+## Data Scrubbing
+
+Rustrak now filters personal data out of errors, transactions, spans, logs, metrics and the requests in a session replay before it stores them, as Sentry's data scrubber does.
+
+**It is on in every project after the upgrade, the ones you already have included.** Passwords, tokens, card numbers and the like become `[Filtered]` or a placeholder such as `[creditcard]` in what arrives from then on. Events already stored stay as they are. To keep a field, add it to **Safe fields**, or turn the scrubber off under **Settings → Data**.
+
+- **Sensitive fields** adds keys of your own to filter
+- **Advanced data scrubbing** takes rules that mask, remove, hash or replace what they find, wherever a selector points. A `relayPiiConfig` copied from Sentry works through the API
+- Those rules also reach attachments, view hierarchies and minidumps, which the default scrubber never touches
+- The event page tints a scrubbed value and says how it changed
+- `RUSTRAK_SCRUB_DATA`, `RUSTRAK_PII_CONFIG` and others apply the same to every project at once
+- [Forward to Sentry](/getting-started/forward-to-sentry/) still sends what the SDK sent, unfiltered
+
+See [Data scrubbing](/usage/data-scrubbing/).
+
+## OpenTelemetry Traces
+
+An app instrumented with OpenTelemetry can send its traces straight to a project, with no Sentry SDK. Point its OTLP exporter at `/api/{project_id}/integration/otlp/v1/traces`, the same path Sentry has ([@ysemennikov](https://github.com/ysemennikov)).
+
+- Protobuf and JSON over HTTP both work; gRPC does not
+- Traces only: logs, metrics, span events and span links are not stored
+
+See [OpenTelemetry](/usage/performance/#opentelemetry).
+
+## Improvements
+
+- Search a short id such as `MY-API-12` in the issue list or Cmd+K to open its issue, in any project you can read
+- The event page shows the request's body, query string, fragment and cookies, one row per field
+- Source maps resolve the exact column. Frames were looked up one to the right, which could show the wrong line or function ([@byvict](https://github.com/byvict))
+- Frames from `node_modules` are no longer marked as your app's once a source map resolves them ([@byvict](https://github.com/byvict))
+- Source maps also apply to exceptions sent as a bare array
+- Issues grouped before these source map fixes keep receiving their events
