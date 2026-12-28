@@ -14,6 +14,8 @@ const TRACE_MARK: &str = "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"; // 32, a trace id
 /// The whole seconds of every timestamp, replaced by the time of the request:
 /// ten digits, as the current epoch has until 2286.
 const TIME_MARK: f64 = 9_999_999_999.0;
+/// `TIME_MARK` as the envelope's `sent_at`.
+const SENT_MARK: &str = "2286-11-20T17:46:39Z";
 const GROUP_MARK: &str = "~GGGGGG~"; // 8, "g0001234"
 const RELEASE_MARK: &str = "~R~"; // 3, "007"
 const ENV_MARK: &str = "~ENV~~~~~~"; // 10
@@ -29,6 +31,7 @@ pub struct Template {
     ids: Vec<usize>,
     trace: Vec<usize>,
     time: Vec<usize>,
+    sent: Vec<usize>,
     group: Vec<usize>,
     release: Vec<usize>,
     env: Vec<usize>,
@@ -126,7 +129,7 @@ impl Template {
     pub fn new(size: usize, attachments: usize, attachment_size: usize, groups: u32) -> Self {
         let event = event_json(size);
         let mut bytes = format!(
-            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"2024-01-01T00:00:00Z\"}}\n{{\"type\":\"event\",\"length\":{}}}\n{event}\n",
+            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"{SENT_MARK}\"}}\n{{\"type\":\"event\",\"length\":{}}}\n{event}\n",
             event.len()
         )
         .into_bytes();
@@ -149,7 +152,8 @@ impl Template {
         let start = TIME_MARK;
         let children: Vec<_> = (0..spans)
             .map(|i| {
-                let at = start + i as f64 * 0.001;
+                // Within the second: only whole `TIME_MARK`s are replaced.
+                let at = start + (i % 999) as f64 * 0.001;
                 let (op, description) = match i % 3 {
                     0 => (
                         "db",
@@ -194,7 +198,7 @@ impl Template {
         })
         .to_string();
         let bytes = format!(
-            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"2024-01-01T00:00:00Z\"}}\n{{\"type\":\"transaction\",\"length\":{}}}\n{event}\n",
+            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"{SENT_MARK}\"}}\n{{\"type\":\"transaction\",\"length\":{}}}\n{event}\n",
             event.len()
         )
         .into_bytes();
@@ -275,6 +279,7 @@ impl Template {
             ids: offsets(&bytes[..head], ID_MARK),
             trace: offsets(&bytes[..head], TRACE_MARK),
             time: offsets(&bytes[..head], &format!("{TIME_MARK:.0}")),
+            sent: offsets(&bytes[..head], SENT_MARK),
             group: offsets(&bytes[..head], GROUP_MARK),
             release: offsets(&bytes[..head], RELEASE_MARK),
             env: offsets(&bytes[..head], ENV_MARK),
@@ -308,9 +313,14 @@ impl Template {
         for &at in &self.trace {
             body[at..at + 32].copy_from_slice(trace.as_bytes());
         }
-        let now = format!("{:010}", unix_now());
+        let now = chrono::Utc::now();
+        let seconds = format!("{:010}", now.timestamp());
         for &at in &self.time {
-            body[at..at + 10].copy_from_slice(now.as_bytes());
+            body[at..at + 10].copy_from_slice(seconds.as_bytes());
+        }
+        let sent = now.format("%Y-%m-%dT%H:%M:%SZ").to_string();
+        for &at in &self.sent {
+            body[at..at + 20].copy_from_slice(sent.as_bytes());
         }
         let group = if (next(rng) % 10_000) as f64 / 10_000.0 < HOT_SHARE {
             next(rng) % HOT_GROUPS
@@ -331,12 +341,6 @@ impl Template {
         }
         body
     }
-}
-
-fn unix_now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
 }
 
 /// xorshift64*: per-task, no locking, no dependency on `rand`'s API.
@@ -612,13 +616,13 @@ mod tests {
     /// on the trace look nothing like it does under real traffic.
     #[test]
     fn a_request_is_dated_now_and_is_its_own_trace() {
-        let now = unix_now() as f64;
+        let now = chrono::Utc::now().timestamp() as f64;
         for template in [
-            Template::transaction(30, 2000),
+            Template::transaction(1_001, 2000),
             Template::new(2_000, 0, 0, 2000),
         ] {
             let mut rng = 5;
-            let (_, event) = parse(&template.render(&mut rng));
+            let (header, event) = parse(&template.render(&mut rng));
             let (_, other) = parse(&template.render(&mut rng));
             let trace = event["contexts"]["trace"]["trace_id"].as_str().unwrap();
             assert_eq!(trace.len(), 32);
@@ -627,6 +631,9 @@ mod tests {
                 trace,
                 other["contexts"]["trace"]["trace_id"].as_str().unwrap()
             );
+            let sent: chrono::DateTime<chrono::Utc> =
+                header["sent_at"].as_str().unwrap().parse().unwrap();
+            assert!((sent.timestamp() as f64 - now).abs() < 5.0, "{sent}");
             let at = event["timestamp"].as_f64().unwrap();
             assert!((at - now).abs() < 5.0, "{at} is not about {now}");
             for span in event["spans"].as_array().into_iter().flatten() {

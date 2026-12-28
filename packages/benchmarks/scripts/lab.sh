@@ -213,8 +213,7 @@ if [ -n "$VPS" ]; then
         echo $((VPS_MEM * 1024 * 1024)) > $cg/server/memory.max
         echo 0 > $cg/server/memory.swap.max
         if [ -n "$VPS_IOPS" ]; then
-            dev=$(stat -c %d /data)
-            disk=$(readlink -f /sys/dev/block/$((dev >> 8)):$((dev & 255)))
+            disk=$(readlink -f /sys/dev/block/$(mountpoint -d /data))
             [ -e $disk/partition ] && disk=$(dirname $disk)
             echo "$(cat $disk/dev) riops=$VPS_IOPS wiops=$VPS_IOPS" > $cg/server/io.max
         fi
