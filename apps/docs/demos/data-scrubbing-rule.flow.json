@@ -1,0 +1,89 @@
+{
+  "title": "Add a scrubbing rule",
+  "url": "http://localhost:8090/projects/2/settings/data",
+  "viewport": { "width": 1440, "height": 900 },
+  "steps": [
+    {
+      "action": "wait",
+      "for": { "role": "heading", "name": "Advanced data scrubbing" }
+    },
+    {
+      "action": "scroll",
+      "target": { "role": "heading", "name": "Advanced data scrubbing" }
+    },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "Add rule" },
+      "tooltip": "Scrub what the settings above do not recognise, such as an order number"
+    },
+    {
+      "action": "wait",
+      "for": { "role": "dialog", "name": "Add scrubbing rule" }
+    },
+    {
+      "action": "click",
+      "target": { "role": "combobox", "name": "Method" },
+      "hotspot": false,
+      "zoom": 1.4
+    },
+    {
+      "action": "click",
+      "target": { "role": "option", "name": "Replace" },
+      "tooltip": "Put a placeholder where the match was",
+      "zoom": 1.4
+    },
+    {
+      "action": "click",
+      "target": { "role": "combobox", "name": "Data type" },
+      "hotspot": false,
+      "zoom": 1.4
+    },
+    {
+      "action": "click",
+      "target": { "role": "option", "name": "Regex matches" },
+      "tooltip": "Match your own pattern",
+      "zoom": 1.4
+    },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "Placeholder" },
+      "value": "[order]",
+      "zoom": 1.4
+    },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "Regex" },
+      "value": "LC-\\d+",
+      "zoom": 1.4
+    },
+    {
+      "action": "fill",
+      "target": { "role": "textbox", "name": "Event ID" },
+      "value": "df520b86c6c64caaa69c54d95bf7949b",
+      "zoom": 1.4
+    },
+    {
+      "action": "click",
+      "target": { "role": "combobox", "name": "Source" },
+      "tooltip": "With an event's ID, its fields are offered as sources, each with its value",
+      "zoom": 1.4
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "option",
+        "name": "$error.value Card declined for order LC-48213"
+      },
+      "tooltip": "The order number sits in the exception's message",
+      "zoom": 1.4
+    },
+    {
+      "action": "click",
+      "target": { "role": "button", "name": "Save rule" },
+      "tooltip": "Events that arrive from now on read \"Card declined for order [order]\"",
+      "zoom": 1.4
+    },
+    { "action": "wait", "for": { "text": "Rule added" } },
+    { "action": "wait", "ms": 1000 }
+  ]
+}

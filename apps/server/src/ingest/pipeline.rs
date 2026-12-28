@@ -283,7 +283,7 @@ pub async fn process_envelope(
                 feedback_item.get_or_insert(p);
             }
             EnvelopeItemKind::UserReport(p) => user_reports.push(p),
-            EnvelopeItemKind::Attachment(a) => attachments.push(a),
+            EnvelopeItemKind::Attachment(a) => attachments.push(scrub.attachment(a)),
             EnvelopeItemKind::ReplayEvent(p) => replay_event.push(p),
             EnvelopeItemKind::ReplayRecording(p) => replay_recording.push(p),
             EnvelopeItemKind::ReplayVideo(p) => replay_video.push(p),
@@ -326,6 +326,7 @@ pub async fn process_envelope(
             event: event.first().cloned(),
             recording: recording.clone(),
             video: None,
+            scrubber: None,
         })),
         ([], [], [video]) => Some(ReplaySegment::from_video(video)),
         _ => {
@@ -343,6 +344,7 @@ pub async fn process_envelope(
             Err(e) => Err(e),
             Ok(mut segment) => {
                 segment.event = segment.event.map(|event| scrub.replay_event(event));
+                segment.scrubber = scrub.scrubber();
                 ReplayService::ingest(
                     pool,
                     &processors.replays,

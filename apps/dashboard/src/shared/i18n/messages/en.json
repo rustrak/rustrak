@@ -1751,6 +1751,9 @@
       "method": "Method",
       "url": "URL",
       "queryString": "Query String",
+      "body": "Body",
+      "fragment": "Fragment",
+      "cookies": "Cookies",
       "headers": "Headers",
       "extraData": "Extra Data"
     },

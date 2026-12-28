@@ -378,6 +378,7 @@ async fn retention_deletes_replays_past_their_window() {
             s.project_id,
             Some(&id),
             ReplaySegment {
+                scrubber: None,
                 event: Some(event.into()),
                 recording: "{\"segment_id\":0}\n[]".into(),
                 video: None,
@@ -471,4 +472,61 @@ async fn storage_counts_a_projects_replays_and_their_files_on_disk() {
         .find(|p| p.project_id == s.project_id)
         .unwrap();
     assert_eq!(project.replays_bytes, compacted);
+}
+
+/// A request the SDK recorded, with a card number in its URL.
+const NETWORK: &str = r#"[{"type":4,"data":{"href":"https://example.com/"},"timestamp":1797016016162},{"type":5,"timestamp":1797016016170,"data":{"tag":"performanceSpan","payload":{"op":"resource.fetch","description":"https://api.example.com/pay?card=4111 1111 1111 1111","startTimestamp":1797016016.1,"endTimestamp":1797016016.2,"data":{"method":"POST"}}}}]"#;
+
+#[actix_web::test]
+async fn a_recording_is_scrubbed_before_it_is_stored() {
+    let s = setup().await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let replay_id = Uuid::new_v4();
+
+    let resp = test::call_service(&app, post_envelope(&s, segment(replay_id, 0, NETWORK))).await;
+    assert_eq!(resp.status(), 200);
+
+    let store = ReplayStore::new(&s.config.replay_storage_path);
+    let segments = store.segments(s.project_id, replay_id).await.unwrap();
+    let stored: serde_json::Value = serde_json::from_slice(&segments[0]).unwrap();
+    assert_eq!(
+        stored[1]["data"]["payload"]["description"],
+        "https://api.example.com/pay?card=[Filtered]"
+    );
+}
+
+#[actix_web::test]
+async fn without_the_data_scrubber_a_recording_is_stored_as_sent() {
+    let s = setup().await;
+    sqlx::query("UPDATE projects SET scrub_data = FALSE WHERE id = $1")
+        .bind(s.project_id)
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let replay_id = Uuid::new_v4();
+
+    let resp = test::call_service(&app, post_envelope(&s, segment(replay_id, 0, NETWORK))).await;
+    assert_eq!(resp.status(), 200);
+
+    let store = ReplayStore::new(&s.config.replay_storage_path);
+    let segments = store.segments(s.project_id, replay_id).await.unwrap();
+    assert_eq!(segments, vec![NETWORK.as_bytes().to_vec()]);
+}
+
+#[actix_web::test]
+async fn a_recording_with_an_event_of_no_type_is_dropped_when_scrubbed() {
+    let s = setup().await;
+    let app = crate::common::app_with_config(&s.db.pool, s.config.clone()).await;
+    let replay_id = Uuid::new_v4();
+
+    let bad = r#"[{"timestamp":1797016016162}]"#;
+    let resp = test::call_service(&app, post_envelope(&s, segment(replay_id, 0, bad))).await;
+    assert_eq!(resp.status(), 200);
+
+    assert!(
+        ReplayService::get(&s.db.pool, s.project_id, replay_id)
+            .await
+            .is_err()
+    );
 }

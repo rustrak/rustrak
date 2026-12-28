@@ -42,6 +42,7 @@ async fn held(
             project_id,
             Some(&id.to_string()),
             ReplaySegment {
+                scrubber: None,
                 event: Some(event.into()),
                 recording: recording.into(),
                 video: None,
@@ -214,6 +215,7 @@ async fn issues_that_could_not_be_queued_are_raised_by_the_retry() {
             s.project_id,
             Some(&id.to_string()),
             ReplaySegment {
+                scrubber: None,
                 event: Some(event.into()),
                 recording: recording.into(),
                 video: None,

@@ -1751,6 +1751,9 @@
       "method": "Método",
       "url": "URL",
       "queryString": "Cadena de consulta",
+      "body": "Cuerpo",
+      "fragment": "Fragmento",
+      "cookies": "Cookies",
       "headers": "Cabeceras",
       "extraData": "Datos adicionales"
     },

@@ -323,6 +323,10 @@ impl Shape {
             | Shape::DebugMeta
             | Shape::NativeImage
             | Shape::SourceMapImage => Types::default(),
+            // Relay's pair lists are objects to a rule.
+            Shape::Query | Shape::Cookies | Shape::Headers if matches!(value, Value::Array(items) if super::walk::is_pairs(items)) => {
+                Types::OBJECT
+            }
             Shape::Free
             | Shape::ImagePath
             | Shape::Body

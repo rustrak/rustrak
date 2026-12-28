@@ -34,6 +34,7 @@ impl TransactionProcessor {
         // The pipeline drops just this item (`drop_malformed_item`).
         let mut data: serde_json::Value = serde_json::from_slice(&work)
             .map_err(|e| AppError::Validation(format!("Invalid transaction JSON: {}", e)))?;
+        crate::services::request_normalization::normalize_request(&mut data);
         ctx.scrub.value(crate::pii::Item::Event, &mut data);
 
         // Relay drops a transaction from before 1970, and removes such spans.
