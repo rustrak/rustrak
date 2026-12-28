@@ -292,11 +292,15 @@ test.describe('project settings', () => {
     const only = await sendError(request, project.dsn, {
       type: 'QueryError',
       value: 'bad query',
-      request: { url: '?page=3' },
+      request: { url: '?page=3&draft=' },
     });
     await page.goto(`/projects/${project.id}/issues/${only.issueId}`);
     await expect(
       page.locator('#details').getByText('page', { exact: true }),
+    ).toBeVisible();
+    // A parameter sent empty is still one.
+    await expect(
+      page.locator('#details').getByText('draft', { exact: true }),
     ).toBeVisible();
   });
 

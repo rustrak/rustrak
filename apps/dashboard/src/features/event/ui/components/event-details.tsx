@@ -34,6 +34,8 @@ interface DetailRowProps {
   meta?: MetaTree;
   /** Run on the text shown, after the ranges of `meta` cut it. */
   clean?: (text: string) => string;
+  /** A name/value row: a value sent empty is still a value. */
+  keepEmpty?: boolean;
 }
 
 function DetailRow({
@@ -43,6 +45,7 @@ function DetailRow({
   copyable = false,
   meta,
   clean,
+  keepEmpty = false,
 }: DetailRowProps) {
   const t = useTranslations('events');
   const common = useTranslations('common');
@@ -50,7 +53,8 @@ function DetailRow({
 
   const own = nodeOf(meta);
   const scrubbed = Boolean(own?.rem?.length);
-  if ((value === null || value === undefined || value === '') && !scrubbed) {
+  const empty = value === '' && !keepEmpty;
+  if ((value === null || value === undefined || empty) && !scrubbed) {
     return null;
   }
   if (value !== null && typeof value === 'object') {
@@ -397,6 +401,7 @@ function KeyValueGroup({
           label={key}
           value={value}
           mono
+          keepEmpty
           meta={metaTreeAt(meta, at)}
         />
       ))}
