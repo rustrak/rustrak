@@ -27,7 +27,20 @@ pub fn normalize_request(event: &mut Value) {
     }
     normalize_url(request);
     normalize_data(request);
-    if let Some(removed) = normalize_cookies(request) {
+    let removed = normalize_cookies(request);
+    // Relay stores none of these empty (`skip_serialization = "empty"`).
+    for key in ["query_string", "fragment", "cookies"] {
+        let empty = match request.get(key) {
+            Some(Value::String(text)) => text.is_empty(),
+            Some(Value::Array(items)) => items.is_empty(),
+            Some(Value::Object(map)) => map.is_empty(),
+            _ => false,
+        };
+        if empty {
+            request.remove(key);
+        }
+    }
+    if let Some(removed) = removed {
         shift_header_meta(event, removed);
     }
 }
@@ -378,6 +391,20 @@ mod tests {
     fn cookies_sent_as_text_are_read_into_pairs() {
         let request = normalized(json!({ "cookies": "a=1; b=2" }));
         assert_eq!(request["cookies"], json!([["a", "1"], ["b", "2"]]));
+    }
+
+    #[test]
+    fn empty_parts_are_left_out_as_relay_leaves_them() {
+        let request = normalized(json!({
+            "url": "/a?#",
+            "query_string": "",
+            "cookies": {},
+            "fragment": "",
+            "method": "GET",
+        }));
+        assert_eq!(request, json!({ "url": "/a", "method": "GET" }));
+        let request = normalized(json!({ "cookies": "", "query_string": [] }));
+        assert_eq!(request, json!({}));
     }
 
     #[test]
