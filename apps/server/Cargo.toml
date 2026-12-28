@@ -93,6 +93,8 @@ serde_json_path = "0.7.2"
 
 # Hashing (for grouping key hash)
 regex = "1.13.2"
+# Reading a minidump to scrub its parts as Relay does.
+minidump = "0.28.1"
 sha2 = "0.11.3"
 
 # Plugins: the manifest's version ranges.
@@ -190,6 +192,8 @@ minisign-verify = "0.3.2"
 nix = { version = "0.32.0", default-features = false, features = ["fs", "process"] }
 
 [dev-dependencies]
+minidump-synth = "0.28.1"
+test-assembler = "0.1.6"
 # The crate depends on itself so the integration tests, which are separate
 # crates, get `test-seams` enabled. Gating the seams on `debug_assertions`
 # instead made `cargo test --release` fail to compile.

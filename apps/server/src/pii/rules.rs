@@ -44,11 +44,13 @@ pub(super) enum Replace {
     Groups(Vec<usize>),
 }
 
+/// Checks a match further, given the searched bytes and the match.
+pub(super) type Valid = fn(&[u8], Range<usize>) -> bool;
+
 pub(super) struct Pattern {
     pub target: Target,
     pub regex: Regex,
-    /// Checks a match further, given the searched text and the match.
-    pub valid: Option<fn(&str, Range<usize>) -> bool>,
+    pub valid: Option<Valid>,
     pub replace: Replace,
 }
 
@@ -221,9 +223,10 @@ pub(super) fn rule(id: &str, patterns: Vec<Pattern>, redaction: Redaction) -> Ru
 }
 
 /// Whether the digits of `digits` pass the Luhn check.
-fn luhn(digits: &str) -> bool {
+fn luhn(digits: &[u8]) -> bool {
     let sum: u32 = digits
-        .bytes()
+        .iter()
+        .copied()
         .rev()
         .filter(u8::is_ascii_digit)
         .enumerate()
@@ -240,8 +243,7 @@ fn luhn(digits: &str) -> bool {
 }
 
 /// A card number is not part of a decimal number, and passes Luhn.
-fn is_card(text: &str, range: Range<usize>) -> bool {
-    let bytes = text.as_bytes();
+fn is_card(bytes: &[u8], range: Range<usize>) -> bool {
     let before = &bytes[..range.start];
     let after = &bytes[range.end..];
     if matches!(before, [.., d, b'.'] if d.is_ascii_digit())
@@ -249,7 +251,7 @@ fn is_card(text: &str, range: Range<usize>) -> bool {
     {
         return false;
     }
-    luhn(&text[range])
+    luhn(&bytes[range])
 }
 
 fn credit_card(id: &str, redaction: Redaction) -> Rule {

@@ -51,7 +51,7 @@ Drag the products, or use the arrows, to set the order the sidebar lists them in
 
 ## Data scrubbing
 
-Rustrak filters personal data out of errors, transactions, spans, logs, metrics and session replay events before it stores them, as Sentry's data scrubber does. A replay's recording is stored as the SDK sent it, so mask it in the SDK. It is on in every new project, under **Settings → Data → Privacy**, and applies to what arrives from then on.
+Rustrak filters personal data out of errors, transactions, spans, logs, metrics and session replays before it stores them, as Sentry's data scrubber does. In a replay's recording it scrubs the requests the SDK recorded: their URLs, headers and bodies. The page itself, its text and what was typed into it, is kept as the SDK sent it, so mask it in the SDK. It is on in every new project, under **Settings → Data → Privacy**, and applies to what arrives from then on.
 
 - **Data scrubber** turns the whole thing on or off.
 - **Use default scrubbers** filters what the built-in rules recognise: values under keys such as `password`, `secret`, `api_key`, `auth` or `token`, and anywhere they appear, card numbers, IBANs, US social security numbers, JWTs, bearer tokens, private keys and the password in a URL. Session and CSRF cookies are filtered too. The value becomes `[Filtered]`.
@@ -117,6 +117,13 @@ jq -n --rawfile rules rules.json '{relay_pii_config: $rules}' |
 - **Methods** are `remove`, `replace` (with `text`), `mask`, which turns every character into `*`, and `hash`.
 
 These rules run before the data scrubber's. A stack frame's path keeps its file name, so `/Users/jane/shop/page.tsx` becomes `/Users/[user]/shop/page.tsx`. They also apply to what source maps bring in: scrubbing happens after frames are mapped back to the original files. A config that does not parse, a selector that is not one or a pattern that does not compile is refused with a `400`. An empty string removes the rules.
+
+### Attachments
+
+These rules also scrub an event's attachments, which the settings above never touch. A file is bytes, searched as UTF-8 and as UTF-16, and what a rule finds is overwritten in place, so it keeps its length: `replace` cuts or pads its text with `*`, and `remove` masks. A plain file is only read once a rule names one, such as `$attachments.'debug.log'`; then `$binary` reaches every file.
+
+- A view hierarchy is JSON: rules apply to its strings, as `$string` or by their key.
+- A minidump is scrubbed by its parts, with no file named. `$heap_memory` is its memory, `$stack_memory` the stacks of its threads, which only a selector that names them reaches, and `code_file` and `debug_file` the paths of its modules, which keep their file names. `$binary` reaches its memory but the stacks, and the Linux environment and command line. One that cannot be read is scrubbed as a plain file.
 
 To apply rules to every project, set [`RUSTRAK_PII_CONFIG`](/configuration/environment#privacy). A project runs those and its own.
 
