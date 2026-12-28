@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::source_file::{AssembleResponse, AssemblyJob, DIF_JOB_KIND, SourceMapFile};
-use crate::services::function_names::{self, FunctionNames};
+use crate::services::function_names::{FunctionNames, MAX_FILE_SIZE, Reader};
 use crate::services::sourcemap_store::SourceMapStore;
 use crate::services::stacktrace_grouping::is_javascript;
 use crate::workers::sourcemap_assembly::AssemblyQueue;
@@ -28,12 +28,12 @@ pub struct ParsedMap {
 }
 
 impl ParsedMap {
-    async fn new(debug_id: &str, data: &[u8], minified: Option<&[u8]>) -> Option<Self> {
+    async fn new(debug_id: &str, data: &[u8], minified: Option<(Reader, &[u8])>) -> Option<Self> {
         let map = parse_sourcemap(debug_id, data)?;
         let functions = match minified {
             // A Hermes map has the functions itself, by bytecode offset.
-            Some(minified) if !matches!(map, sourcemap::DecodedMap::Hermes(_)) => {
-                function_names::read(minified, data).await
+            Some((reader, minified)) if !matches!(map, sourcemap::DecodedMap::Hermes(_)) => {
+                reader.read(minified, data).await
             }
             _ => None,
         };
@@ -55,9 +55,10 @@ pub trait SourceMapProvider: Send + Sync {
     async fn fetch_decoded(&self, project_id: i32, debug_id: &str) -> Option<Arc<ParsedMap>> {
         let map = self.fetch_sourcemap(project_id, debug_id, "source_map");
         let map = found(debug_id, map.await)?.data;
+        let reader = Reader::wait().await;
         let minified = self.fetch_sourcemap(project_id, debug_id, "minified_source");
         let minified = found(debug_id, minified.await).map(|entry| entry.data);
-        let parsed = ParsedMap::new(debug_id, &map, minified.as_deref()).await;
+        let parsed = ParsedMap::new(debug_id, &map, reader.zip(minified.as_deref())).await;
         parsed.map(Arc::new)
     }
 }
@@ -198,6 +199,12 @@ impl ParsedMapCache {
     }
 }
 
+/// Where the store has a file, and how many bytes it takes there.
+struct StoredFile {
+    path: String,
+    size: i32,
+}
+
 pub struct DbSourceMapProvider {
     pool: DbPool,
     store: Arc<dyn SourceMapStore>,
@@ -220,20 +227,19 @@ impl DbSourceMapProvider {
         self
     }
 
-    /// Which stored file serves `debug_id` right now, as
-    /// `(source_file_metadata.id, storage_path)`. Also counts the use.
+    /// Which stored file serves `debug_id` right now. Also counts the use.
     async fn locate(
         &self,
         project_id: i32,
         debug_id: &str,
         file_type: &str,
-    ) -> AppResult<Option<(Uuid, String)>> {
+    ) -> AppResult<Option<StoredFile>> {
         let Ok(debug_uuid) = Uuid::parse_str(debug_id) else {
             return Ok(None);
         };
-        let row: Option<(Uuid, String)> = sqlx::query_as(
+        let row: Option<(Uuid, String, i32)> = sqlx::query_as(
             r#"
-            SELECT sfm.id, sf.storage_path
+            SELECT sfm.id, sf.storage_path, sf.size
             FROM source_file_metadata sfm
             JOIN source_file sf ON sf.id = sfm.file_id
             WHERE sfm.project_id = $1 AND sfm.debug_id = $2 AND sfm.file_type = $3
@@ -244,7 +250,7 @@ impl DbSourceMapProvider {
         .bind(file_type)
         .fetch_optional(&self.pool)
         .await?;
-        let Some((sfm_id, storage_path)) = row else {
+        let Some((sfm_id, path, size)) = row else {
             return Ok(None);
         };
 
@@ -262,7 +268,7 @@ impl DbSourceMapProvider {
             log::debug!("Could not count a use of source map {sfm_id}: {e}");
         }
 
-        Ok(Some((sfm_id, storage_path)))
+        Ok(Some(StoredFile { path, size }))
     }
 
     /// The parsed file at `map`, with the functions of the one at `minified`.
@@ -270,21 +276,37 @@ impl DbSourceMapProvider {
     async fn parsed(
         &self,
         debug_id: &str,
-        map: &str,
-        minified: Option<&str>,
+        map: &StoredFile,
+        minified: Option<&StoredFile>,
     ) -> Option<Arc<ParsedMap>> {
-        let key = format!("{map}+{}", minified.unwrap_or("none"));
+        let key = format!(
+            "{}+{}",
+            map.path,
+            minified.map_or("none", |file| &file.path)
+        );
         self.cache
             .get_or_load(&key, || async {
-                let minified = match minified {
-                    Some(path) => Some(self.read(path).await?),
+                let reader = match minified {
+                    Some(file) => {
+                        // A missing file is looked for again on every event,
+                        // which must not cost the wait and the map.
+                        if !matches!(self.store.exists(&file.path).await, Ok(true)) {
+                            log::warn!("minified file missing on disk: {}", file.path);
+                            return None;
+                        }
+                        Some(Reader::wait().await?)
+                    }
                     None => None,
                 };
-                let map = self.read(map).await?;
+                let map = self.read(map, MAX_DECODED_SIZE).await.flatten()?;
                 // What the cache has no room for is parsed again for every
                 // event, and reading the functions is too slow for that.
                 let room = self.cache.budget.saturating_sub(map.len());
-                let minified = minified.as_deref().filter(|_| room > 0);
+                let minified = match minified.filter(|_| room > 0) {
+                    Some(file) => self.read(file, MAX_FILE_SIZE).await?,
+                    None => None,
+                };
+                let minified = reader.zip(minified.as_deref());
                 let mut parsed = ParsedMap::new(debug_id, &map, minified).await?;
                 let too_large = |functions: &mut FunctionNames| functions.size() > room;
                 if parsed.functions.take_if(too_large).is_some() {
@@ -296,16 +318,24 @@ impl DbSourceMapProvider {
             .await
     }
 
-    async fn read(&self, storage_path: &str) -> Option<Bytes> {
+    /// A stored file, decompressed. `None` when the store cannot give it now,
+    /// and `Some(None)` when it never will be of use: it is broken, or larger
+    /// than `max` bytes.
+    async fn read(&self, file: &StoredFile, max: usize) -> Option<Option<Bytes>> {
+        let storage_path = &file.path;
+        if usize::try_from(file.size).is_ok_and(|size| size > max) {
+            log::warn!("{storage_path} is larger than {max} bytes");
+            return Some(None);
+        }
         match self.store.get(storage_path).await {
-            Ok(d) if d.starts_with(&ZSTD_MAGIC) => match decompress(&d, MAX_DECODED_SIZE) {
-                Ok(d) => Some(Bytes::from(d)),
+            Ok(d) if d.starts_with(&ZSTD_MAGIC) => match decompress(&d, max) {
+                Ok(d) => Some(Some(Bytes::from(d))),
                 Err(e) => {
                     log::warn!("failed to decompress {storage_path}: {e}");
-                    None
+                    Some(None)
                 }
             },
-            Ok(d) => Some(d),
+            Ok(d) => Some(Some(d)),
             Err(crate::services::sourcemap_store::StoreError::NotFound(_)) => {
                 log::warn!(
                     "source_file_metadata row exists but file missing on disk: {}",
@@ -329,24 +359,22 @@ impl SourceMapProvider for DbSourceMapProvider {
         debug_id: &str,
         file_type: &str,
     ) -> AppResult<Option<SourceMapEntry>> {
-        let Some((_, storage_path)) = self.locate(project_id, debug_id, file_type).await? else {
+        let Some(file) = self.locate(project_id, debug_id, file_type).await? else {
             return Ok(None);
         };
-        Ok(self
-            .read(&storage_path)
-            .await
-            .map(|data| SourceMapEntry { data }))
+        let data = self.read(&file, MAX_DECODED_SIZE).await.flatten();
+        Ok(data.map(|data| SourceMapEntry { data }))
     }
 
     /// The database lookup runs on every event, so a deleted or replaced file
     /// stops resolving at once; only the read and the parse are cached.
     async fn fetch_decoded(&self, project_id: i32, debug_id: &str) -> Option<Arc<ParsedMap>> {
         let map = self.locate(project_id, debug_id, "source_map").await;
-        let (_, map) = found(debug_id, map)?;
+        let map = found(debug_id, map)?;
         let minified = self.locate(project_id, debug_id, "minified_source").await;
-        if let Some((_, minified)) = found(debug_id, minified) {
+        if let Some(minified) = found(debug_id, minified) {
             let parsed = self.parsed(debug_id, &map, Some(&minified)).await;
-            // A minified file that cannot be read costs the names only, and
+            // A minified file the store cannot give costs the names only, and
             // is tried again on the next event.
             if parsed.is_some() {
                 return parsed;

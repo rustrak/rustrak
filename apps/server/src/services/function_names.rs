@@ -15,7 +15,7 @@ use js_source_scopes::{NameResolver, ScopeIndex, ScopeLookupResult, SourceContex
 use sourcemap::DecodedMap;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 /// The argument that makes this binary read a file's functions instead of
 /// starting the server.
@@ -26,8 +26,18 @@ pub const COMMAND: &str = "function-names";
 const MAX_MEMORY_KB: u64 = 256 * 1024;
 const MAX_TIME: Duration = Duration::from_secs(10);
 
-/// One file is read at a time, so that much memory is all that reading takes.
-static READING: Semaphore = Semaphore::const_new(1);
+/// No real bundle this large fits in that memory: a single string of 80 MB
+/// already does not.
+pub const MAX_FILE_SIZE: usize = 64 * 1024 * 1024;
+
+/// The turn to read a file, one at a time, so that much memory is all that
+/// reading takes. It comes before loading the files, which would wait in memory
+/// otherwise.
+pub struct Reader {
+    _turn: SemaphorePermit<'static>,
+}
+
+static READER: Semaphore = Semaphore::const_new(1);
 
 /// 0-indexed line and UTF-16 column, as source maps count them, where the
 /// function changes, and the name of the one that starts or goes on there:
@@ -53,20 +63,26 @@ impl FunctionNames {
     }
 }
 
-/// The functions of a minified file and its source map, or `None` when they
-/// cannot be read within the limits.
-pub async fn read(minified: &[u8], map: &[u8]) -> Option<FunctionNames> {
-    let _reading = READING.acquire().await.ok()?;
-    let error = match tokio::time::timeout(MAX_TIME, ask(minified, map)).await {
-        Ok(Ok(output)) => match serde_json::from_slice(&output.stdout) {
-            Ok(changes) => return Some(FunctionNames(changes)),
-            Err(_) => output.status.to_string(),
-        },
-        Ok(Err(e)) => e.to_string(),
-        Err(timeout) => timeout.to_string(),
-    };
-    log::warn!("could not read the functions of a minified file: {error}");
-    None
+impl Reader {
+    pub async fn wait() -> Option<Self> {
+        let _turn = READER.acquire().await.ok()?;
+        Some(Self { _turn })
+    }
+
+    /// The functions of a minified file and its source map, or `None` when they
+    /// cannot be read within the limits.
+    pub async fn read(self, minified: &[u8], map: &[u8]) -> Option<FunctionNames> {
+        let error = match tokio::time::timeout(MAX_TIME, ask(minified, map)).await {
+            Ok(Ok(output)) => match serde_json::from_slice(&output.stdout) {
+                Ok(changes) => return Some(FunctionNames(changes)),
+                Err(_) => output.status.to_string(),
+            },
+            Ok(Err(e)) => e.to_string(),
+            Err(timeout) => timeout.to_string(),
+        };
+        log::warn!("could not read the functions of a minified file: {error}");
+        None
+    }
 }
 
 /// Dropping this kills the process.
@@ -107,7 +123,7 @@ fn program() -> io::Result<PathBuf> {
 #[cfg(feature = "test-seams")]
 pub static PROGRAM: std::sync::OnceLock<&str> = std::sync::OnceLock::new();
 
-/// `rustrak function-names`: reads what [`read`] sends and answers it, or tells
+/// `rustrak function-names`: reads what [`Reader`] sends and answers it, or tells
 /// that it could not.
 pub fn run() -> bool {
     // When memory runs out, Linux stops the process with the highest score,
