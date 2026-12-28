@@ -209,7 +209,7 @@ impl SpanV2Processor {
 
         // Before a project with agents off loses its AI spans, so that what ran
         // under one is still linked through it.
-        let links = super::segment::link(&mut rows);
+        let links = super::segment::link(&mut rows, ctx.keep_ai_spans);
         let rows = encode_span_rows(&ctx.pool, ctx.project_id, ctx.keep_ai_spans, rows).await?;
         let encoder = match roots.is_empty() {
             true => None,

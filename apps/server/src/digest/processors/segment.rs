@@ -41,11 +41,21 @@ pub(super) struct Links {
     linked: Vec<Linked>,
     /// The `(trace, span)` ids of the parents that are not in the batch.
     parents: Vec<(String, String)>,
+    /// The spans that are not stored and have no segment yet.
+    dropped: Vec<Dropped>,
+}
+
+/// An AI span of a project with agents off. The children waiting for it wait
+/// for the nearest span above it instead, since it will not be there.
+struct Dropped {
+    trace_id: String,
+    span_id: i64,
+    above: i64,
 }
 
 /// Gives each of `rows` its parent's segment, as far as the batch tells, and
 /// returns what is left to do once they are stored ([`Links::store`]).
-pub(super) fn link(rows: &mut [SpanRow]) -> Links {
+pub(super) fn link(rows: &mut [SpanRow], keep_ai_spans: bool) -> Links {
     let mut at: HashMap<(String, String), usize> = HashMap::with_capacity(rows.len());
     for (n, row) in rows.iter().enumerate() {
         if let (Some(trace_id), Some(span_id)) = (&row.trace_id, &row.span_id) {
@@ -88,6 +98,10 @@ pub(super) fn link(rows: &mut [SpanRow]) -> Links {
             }
         }
     }
+    let dropped = match keep_ai_spans {
+        true => Vec::new(),
+        false => dropped(rows, &parents, &at),
+    };
     missing.sort_unstable();
     missing.dedup();
     let linked = rows
@@ -103,7 +117,51 @@ pub(super) fn link(rows: &mut [SpanRow]) -> Links {
     Links {
         linked,
         parents: missing,
+        dropped,
     }
+}
+
+/// The AI spans of `rows` with no segment, each with the nearest span above
+/// it that is not one of them. Those in a circle have none.
+fn dropped(
+    rows: &[SpanRow],
+    parents: &[Option<(String, String)>],
+    at: &HashMap<(String, String), usize>,
+) -> Vec<Dropped> {
+    let is_dropped = |n: usize| rows[n].segment_id.is_none() && rows[n].is_ai();
+    // Each is walked over once, as in `link`.
+    let mut above: Vec<Option<i64>> = vec![None; rows.len()];
+    let mut passed = vec![false; rows.len()];
+    for start in (0..rows.len()).filter(|n| is_dropped(*n)) {
+        let mut path = Vec::new();
+        let mut here = start;
+        let found = loop {
+            if std::mem::replace(&mut passed[here], true) {
+                break above[here];
+            }
+            path.push(here);
+            let Some(parent) = &parents[here] else {
+                break None;
+            };
+            match at.get(parent) {
+                Some(&n) if is_dropped(n) => here = n,
+                _ => break hex_id(&parent.1),
+            }
+        };
+        for n in path {
+            above[n] = found;
+        }
+    }
+    rows.iter()
+        .zip(above)
+        .filter_map(|(row, above)| {
+            Some(Dropped {
+                trace_id: row.trace_id.clone()?,
+                span_id: hex_id(row.span_id.as_deref()?)?,
+                above: above?,
+            })
+        })
+        .collect()
 }
 
 impl Links {
@@ -129,6 +187,7 @@ impl Links {
         if !any_waiting(conn, project_id).await? {
             return Ok(());
         }
+        pass_over(conn, project_id, &self.dropped).await?;
         let mut linked = self.linked;
         linked.extend(stored_parents(conn, project_id, &self.parents).await?);
         // One generation at a time. Every span is adopted once, since it
@@ -150,6 +209,21 @@ async fn any_waiting(conn: &mut Conn, project_id: i32) -> AppResult<bool> {
     );
     query.push_bind(project_id).push(" LIMIT 1");
     Ok(query.build().fetch_optional(conn).await?.is_some())
+}
+
+/// Has the children waiting for `dropped` wait for the spans above them.
+async fn pass_over(conn: &mut Conn, project_id: i32, dropped: &[Dropped]) -> AppResult<()> {
+    for dropped in dropped.chunks(PER_STATEMENT) {
+        let values = dropped
+            .iter()
+            .map(|span| (span.trace_id.as_str(), span.span_id, span.above));
+        waiting_query("parent_span_id_int", project_id, values)
+            .build()
+            .persistent(false)
+            .execute(&mut *conn)
+            .await?;
+    }
+    Ok(())
 }
 
 /// Those of `parents` that are stored and have a segment.
@@ -197,13 +271,28 @@ async fn adopt(conn: &mut Conn, project_id: i32, parents: &[Linked]) -> AppResul
 }
 
 fn adopt_query(project_id: i32, parents: &[Linked]) -> QueryBuilder<Db> {
+    let values = parents
+        .iter()
+        .map(|span| (span.trace_id.as_str(), span.span_id, span.segment_id));
+    let mut query = waiting_query("segment_id_int", project_id, values);
+    query.push(" RETURNING trace_id, span_id, segment_id_int");
+    query
+}
+
+/// Sets `column` of the spans waiting for a parent, by `(trace, parent,
+/// value)`.
+fn waiting_query<'a>(
+    column: &str,
+    project_id: i32,
+    values: impl Iterator<Item = (&'a str, i64, i64)>,
+) -> QueryBuilder<Db> {
     let mut query = QueryBuilder::new("UPDATE spans ");
     query.push(WAITING_INDEX);
-    query.push("SET segment_id_int = p.column3 FROM (");
-    query.push_values(parents, |mut row, parent| {
-        row.push_bind(parent.trace_id.clone())
-            .push_bind(parent.span_id)
-            .push_bind(parent.segment_id);
+    query.push("SET ").push(column).push(" = p.column3 FROM (");
+    query.push_values(values, |mut row, (trace_id, parent_id, value)| {
+        row.push_bind(trace_id.to_string())
+            .push_bind(parent_id)
+            .push_bind(value);
     });
     query.push(
         ") AS p WHERE spans.trace_id = p.column1 AND spans.parent_span_id_int = p.column2 \
@@ -211,7 +300,6 @@ fn adopt_query(project_id: i32, parents: &[Linked]) -> QueryBuilder<Db> {
          AND spans.segment_id_int IS NULL AND spans.project_id = ",
     );
     query.push_bind(project_id);
-    query.push(" RETURNING trace_id, span_id, segment_id_int");
     query
 }
 

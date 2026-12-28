@@ -1056,4 +1056,29 @@ fn deprecated_attribute_names_are_read_as_their_current_ones() {
         "resource.deployment.environment.name": text("production"),
     }));
     assert_eq!(empty["sentry.environment"], "production");
+    // A current one with no usable value still holds its name.
+    for current in [json!(null), json!({ "type": "integer", "value": "new" })] {
+        assert_eq!(
+            flat(json!({ "db.statement": text("old"), "db.query.text": current })),
+            json!({})
+        );
+    }
+}
+
+/// A root is its own segment, whatever it says instead of a span id.
+#[test]
+fn a_root_with_an_invalid_segment_id_is_its_own_segment() {
+    for id in ["", "checkout", "0000000000000000", "+000000000000001"] {
+        let body = json!({ "items": [{
+            "span_id": "eeeeeeeeeeeeeeee",
+            "is_segment": true,
+            "attributes": { "sentry.segment.id": { "type": "string", "value": id } },
+        }] });
+        let root = &parse_span_v2_container(body.to_string().as_bytes()).unwrap()[0];
+        assert_eq!(
+            root.segment_id(&root.flat_attributes()).as_deref(),
+            Some("eeeeeeeeeeeeeeee"),
+            "{id}"
+        );
+    }
 }

@@ -180,19 +180,20 @@ impl SpanV2Entry {
     /// whole bag and hide every sibling.
     ///
     /// A missing `value` is likewise omitted. What is left is found under the
-    /// current names ([`DEPRECATED_NAMES`]).
+    /// current names ([`DEPRECATED_NAMES`]). One dropped here still holds its
+    /// name until then, as in Relay: what a scrubbing rule removed must not
+    /// come back from its older name.
     pub fn flat_attributes(&self) -> Value {
         let mut flat = Map::with_capacity(self.attributes.len());
         for (key, attr) in &self.attributes {
-            let Some(value) = attr.get("value") else {
-                continue;
-            };
-            if !type_matches_value(attr.get("type").and_then(Value::as_str), value) {
-                continue;
-            }
-            flat.insert(key.clone(), value.clone());
+            let declared = attr.get("type").and_then(Value::as_str);
+            let value = attr
+                .get("value")
+                .filter(|value| type_matches_value(declared, value));
+            flat.insert(key.clone(), value.cloned().unwrap_or(Value::Null));
         }
         rename_deprecated(&mut flat);
+        flat.retain(|_, value| !value.is_null());
         Value::Object(flat)
     }
 

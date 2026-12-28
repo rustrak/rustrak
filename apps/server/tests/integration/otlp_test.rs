@@ -481,9 +481,38 @@ async fn older_names_are_scrubbed_as_their_current_ones() {
     assert!(!one.to_string().contains("203.0.113.9"), "{one}");
 }
 
+/// What a rule removes is not filled in again from its older name.
+#[actix_web::test]
+async fn a_removed_attribute_is_not_restored_from_its_older_name() {
+    let db = TestDb::new().await;
+    let project = Project::new(&db.pool, "Removed").await;
+    let config = json!({
+        "rules": { "0": { "type": "anything", "redaction": { "method": "remove" } } },
+        "applications": { "attributes.'user.email'": ["0"] },
+    });
+    project
+        .set(json!({ "relay_pii_config": config.to_string() }))
+        .await;
+    let root = Span {
+        attributes: vec![
+            text("user.id", "7"),
+            text("sentry.user.email", "old@example.com"),
+            text("user.email", "new@example.com"),
+        ],
+        ..span(1, 0, "root")
+    };
+    project.send(vec![root]).await;
+
+    let id = project.get("transactions").await["items"][0]["id"].clone();
+    let one = project
+        .get(&format!("transactions/{}", id.as_str().unwrap()))
+        .await;
+    assert_eq!(one["data"]["user"], json!({ "id": "7" }));
+}
+
 /// With agents off an AI span is not stored. What ran under it still is, and
 /// stays in the transaction when it comes with the AI span or before it, as
-/// an exporter sends it.
+/// an exporter sends it, wherever the root comes.
 #[actix_web::test]
 async fn a_child_of_a_dropped_ai_span_stays_in_its_transaction() {
     let db = TestDb::new().await;
@@ -491,10 +520,24 @@ async fn a_child_of_a_dropped_ai_span_stays_in_its_transaction() {
         attributes: vec![text("gen_ai.operation.name", "chat")],
         ..span(2, 1, "chat")
     };
-    let (root, child) = (|| span(1, 0, "root"), || span(3, 2, "child"));
+    let agent = || Span {
+        span_id: span(4, 0, "").span_id,
+        parent_span_id: span(2, 0, "").span_id,
+        ..ai()
+    };
+    let under = |parent| span(3, parent, "child");
+    let (root, child) = (|| span(1, 0, "root"), || under(2));
     for (at, requests) in [
         vec![vec![child(), ai(), root()]],
         vec![vec![child()], vec![ai(), root()]],
+        vec![vec![child()], vec![ai()], vec![root()]],
+        vec![vec![child()], vec![root()], vec![ai()]],
+        vec![vec![root()], vec![child()], vec![ai()]],
+        vec![vec![child(), ai()], vec![root()]],
+        vec![vec![root()], vec![child(), ai()]],
+        // Under two AI spans.
+        vec![vec![under(4)], vec![ai(), agent()], vec![root()]],
+        vec![vec![under(4)], vec![agent()], vec![ai()], vec![root()]],
     ]
     .into_iter()
     .enumerate()
@@ -628,6 +671,11 @@ async fn a_circle_of_parents_is_stored_and_left_alone() {
     project.send(vec![span(1, 2, "a"), span(2, 1, "b")]).await;
     project.send(vec![span(3, 3, "self")]).await;
     assert_eq!(project.waterfalls().await, []);
+    let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM spans")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, 3);
 }
 
 /// More spans than one item container holds.
