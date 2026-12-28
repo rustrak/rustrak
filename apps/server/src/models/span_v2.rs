@@ -148,13 +148,14 @@ const DEPRECATED_NAMES: &[(&str, &str, bool)] = &[
 /// Gives each attribute of a deprecated name its current one, as Relay's
 /// `normalize_attribute_names` does: in the names' order, and never over a
 /// value that is there. An empty one is not copied: Relay does not store it.
-fn rename_deprecated(attributes: &mut Map<String, Value>) {
+/// The values can be typed (`{"type", "value"}`) or bare.
+pub(crate) fn rename_deprecated(attributes: &mut Map<String, Value>) {
     for (old, new, moved) in DEPRECATED_NAMES {
         let value = match moved {
             true => attributes.remove(*old),
             false => attributes.get(*old).cloned(),
         };
-        if let Some(value) = value.filter(|value| value != "")
+        if let Some(value) = value.filter(|value| value.get("value").unwrap_or(value) != "")
             && !attributes.contains_key(*new)
         {
             attributes.insert(new.to_string(), value);
@@ -259,7 +260,11 @@ impl SpanV2Entry {
     /// from the span's parent. Relay drops the span (`validate_segment_id`).
     pub fn segment_id(&self, flat_attributes: &Value) -> Option<String> {
         Self::attr_str(flat_attributes, "sentry.segment.id")
-            .filter(|id| id.len() == 16 && u64::from_str_radix(id, 16).is_ok_and(|id| id > 0))
+            .filter(|id| {
+                id.len() == 16
+                    && id.bytes().all(|b| b.is_ascii_hexdigit())
+                    && id.bytes().any(|b| b != b'0')
+            })
             .or_else(|| self.is_segment.then(|| self.span_id.clone()))
     }
 }

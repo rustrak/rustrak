@@ -152,11 +152,15 @@ impl<'a> Project<'a> {
     }
 
     async fn disable(&self, product: &str) {
+        self.set(json!({ "disabled_products": [product] })).await;
+    }
+
+    async fn set(&self, settings: Value) {
         let app = crate::common::app(self.pool).await;
         let request = test::TestRequest::patch()
             .uri(&format!("/api/projects/{}", self.id))
             .insert_header(crate::common::bearer(&self.token))
-            .set_json(json!({ "disabled_products": [product] }))
+            .set_json(settings)
             .to_request();
         assert_eq!(test::call_service(&app, request).await.status(), 200);
     }
@@ -354,6 +358,7 @@ async fn an_invalid_segment_is_found_from_the_parent() {
         Any::StringValue("checkout".to_string()),
         Any::StringValue(String::new()),
         Any::StringValue("0".repeat(16)),
+        Any::StringValue(format!("+{}", &hex(1)[1..])),
     ];
     for (at, value) in invalid.into_iter().enumerate() {
         let named = |span: Span| Span {
@@ -428,6 +433,52 @@ async fn attributes_are_read_under_their_older_names() {
         one["data"]["request"],
         json!({ "url": "http://shop.test/items/6", "method": "GET" })
     );
+}
+
+/// Relay renames attributes before it scrubs them, so what is filtered under
+/// the current name is filtered under the older one too.
+#[actix_web::test]
+async fn older_names_are_scrubbed_as_their_current_ones() {
+    let db = TestDb::new().await;
+    let project = Project::new(&db.pool, "Scrubbed").await;
+    let config = json!({
+        "rules": { "0": {
+            "type": "anything", "redaction": { "method": "replace", "text": "[rule]" },
+        } },
+        "applications": { "attributes.'db.query.text'": ["0"] },
+    });
+    project
+        .set(json!({
+            "relay_pii_config": config.to_string(),
+            "scrub_ip_addresses": true,
+        }))
+        .await;
+    let root = Span {
+        attributes: vec![
+            text("sentry.user.id", "7"),
+            text("sentry.user.ip", "203.0.113.9"),
+            text("http.client_ip", "203.0.113.9"),
+        ],
+        ..span(1, 0, "root")
+    };
+    let query = Span {
+        attributes: vec![
+            text("db.system", "postgresql"),
+            text("db.statement", "SELECT * FROM items"),
+        ],
+        ..span(2, 1, "query")
+    };
+    project.send(vec![root, query]).await;
+
+    let id = project.get("transactions").await["items"][0]["id"].clone();
+    let one = project
+        .get(&format!("transactions/{}", id.as_str().unwrap()))
+        .await;
+    let query = &one["data"]["spans"][0]["data"];
+    assert_eq!(query["db.query.text"], "[rule]");
+    assert_eq!(query.get("db.statement"), None);
+    assert_eq!(one["data"]["user"], json!({ "id": "7" }));
+    assert!(!one.to_string().contains("203.0.113.9"), "{one}");
 }
 
 /// With agents off an AI span is not stored. What ran under it still is, and
