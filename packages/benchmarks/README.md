@@ -27,6 +27,7 @@ scripts/lab.sh --no-baseline -- --replays --event-size 100000   # session replay
 scripts/lab.sh --no-baseline --also arena:MALLOC_ARENA_MAX=2   # env A/B on the candidate
 scripts/lab.sh --release                         # shipped profile (fat LTO) for final numbers
 scripts/lab.sh --tmpfs                           # data on tmpfs: CPU-only control, not a headline
+scripts/lab.sh --vps 1:512:300                   # the server as on a small VPS: 1 CPU, 512 MiB, 300 IOPS
 scripts/lab.sh -- --duration 30 --strace         # anything after -- goes to `rustrak-bench lab`
 scripts/lab.sh --build-only                      # just (re)build
 ```
@@ -50,6 +51,13 @@ What it does:
 
 Most of an A/B's time is the drain after each burst. `-- --duration 5` is
 the quick A/B: the same measurements on a smaller backlog.
+
+**A small VPS.** `--vps CPUS:MEMORY_MIB[:IOPS]` puts the server alone in a
+cgroup: that many cores, that much memory with its page cache counted, as on
+a real machine, and its reads and writes held to that many operations a
+second. The load generator stays outside. A server the kernel kills for
+memory shows as failed requests. It is still Docker's VM: use it to compare
+two builds under pressure, and a real VPS for the numbers to publish.
 
 **Columns.** `req_per_s`, `p50/p99/max_ms`, `slow_200ms`, `non_200` are the
 client's. `digest_eps_in` / `digest_eps_after` are digests per second during
