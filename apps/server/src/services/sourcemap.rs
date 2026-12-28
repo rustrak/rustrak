@@ -1198,25 +1198,25 @@ async fn rewrite_frames_under(
 
             let frame =
                 &mut event_data[root_key]["values"][value_idx]["stacktrace"]["frames"][frame_idx];
-            let mut resolve = |frame: &mut serde_json::Value, col| {
-                let lines = &mut source_lines;
-                resolve_frame(frame, &decoded, norm_lineno, col, &debug_id, lines)
+            let mut resolve = |frame: &mut serde_json::Value, found: Option<Found>| {
+                resolve_frame(frame, found?, &debug_id, &mut source_lines)
             };
-            // Up to 0.40 frames were looked up one column to the right.
-            let col_before = frame_colno.unwrap_or(0);
-            let token_at = |col| {
-                let (map, line, col) = section_for(&decoded, norm_lineno, col)?;
-                Some((std::ptr::from_ref(map), map.lookup_token(line, col)?))
-            };
-            if token_at(col_before) != token_at(norm_colno) {
+            // A position before its line's first token belongs to none, as in
+            // Symbolicator: `lookup_token` answers with an earlier line's last.
+            let found = find_token(&decoded, norm_lineno, norm_colno)
+                .filter(|found| found.token.get_dst_line() == found.line);
+            // Up to 0.40 that token was used, and frames were looked up one
+            // column to the right.
+            let found_before = find_token(&decoded, norm_lineno, frame_colno.unwrap_or(0));
+            if found_before != found {
                 let mut frame_before = frame.clone();
-                resolve(&mut frame_before, col_before);
+                resolve(&mut frame_before, found_before);
                 before.push((
                     format!("/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}"),
                     frame_before,
                 ));
             }
-            if let Some(source) = resolve(frame, norm_colno) {
+            if let Some(source) = resolve(frame, found) {
                 let script = abs_path.as_deref().or(filename.as_deref());
                 let url = source_url(script, &source);
                 sources.insert((root_key, value_idx, frame_idx), url);
@@ -1227,27 +1227,55 @@ async fn rewrite_frames_under(
     Ok(before)
 }
 
-/// Rewrites a frame from the token at a 0-indexed position of its file, or
-/// leaves it as it is when nothing is mapped there. Returns the original source,
-/// if the map names it.
-fn resolve_frame(
-    frame: &mut serde_json::Value,
-    decoded: &sourcemap::DecodedMap,
+/// A token, and the map and 0-indexed position it was looked up at.
+struct Found<'a> {
+    map: &'a sourcemap::DecodedMap,
     line: u32,
     col: u32,
+    token: sourcemap::Token<'a>,
+}
+
+impl PartialEq for Found<'_> {
+    /// Whether both are the same token, wherever each was looked up.
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.map, other.map) && self.token == other.token
+    }
+}
+
+/// The last token at or before a 0-indexed position, on its line or an earlier
+/// one. An index map resolves inside the section holding the position.
+fn find_token(decoded: &sourcemap::DecodedMap, line: u32, col: u32) -> Option<Found<'_>> {
+    let (map, line, col) = section_for(decoded, line, col)?;
+    let token = map.lookup_token(line, col)?;
+    Some(Found {
+        map,
+        line,
+        col,
+        token,
+    })
+}
+
+/// Rewrites a frame from the token found for it, or leaves it as it is when
+/// that token maps to no source. Returns the original source, if the map names
+/// it.
+fn resolve_frame(
+    frame: &mut serde_json::Value,
+    found: Found,
     debug_id: &str,
     source_lines: &mut HashMap<(usize, String), Option<SourceLines>>,
 ) -> Option<String> {
-    // An index map resolves inside the section holding the position.
-    let (map, line, col) = section_for(decoded, line, col)?;
+    let Found {
+        map,
+        line,
+        col,
+        token,
+    } = found;
     let sm: &sourcemap::SourceMap = match map {
         sourcemap::DecodedMap::Regular(sm) => sm,
         sourcemap::DecodedMap::Hermes(smh) => smh,
         // section_for never returns an index map.
         sourcemap::DecodedMap::Index(_) => return None,
     };
-
-    let token = map.lookup_token(line, col)?;
 
     if token.get_src_line() == u32::MAX {
         return None;

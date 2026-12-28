@@ -1045,3 +1045,61 @@ async fn the_older_key_leaves_a_moved_frame_as_it_was() {
     assert_ne!(key, calculate_grouping_key(&resolved));
     assert_eq!(event, resolved);
 }
+
+/// A position before its line's first token belongs to none, as in Symbolicator:
+/// it is not in the code the line above ends with. Up to 0.40 it was resolved
+/// there, so the older key still is.
+#[rstest::rstest]
+#[case::before_the_first_token("AAAA;IACA", 3)]
+#[case::a_line_without_tokens("AAAA;;AACA", 1)]
+#[tokio::test]
+async fn a_position_before_its_lines_first_token_stays_unmapped(
+    #[case] mappings: &str,
+    #[case] colno: u64,
+) {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3,
+            "sources": ["src/pay.ts"],
+            "sourcesContent": ["charge(\ncard);"],
+            "mappings": mappings
+        })
+        .to_string(),
+    };
+    let mut event = make_event("bundle.js", "abc123", 2, colno);
+    event["exception"]["values"][0]["stacktrace"]["frames"][0]["function"] = json!("pay");
+    let sent = event.clone();
+    let mut in_0_40 = event.clone();
+    in_0_40["exception"]["values"][0]["stacktrace"]["frames"][0] = json!({
+        "filename": "src/pay.ts", "function": "pay", "lineno": 1, "colno": 0,
+        "context_line": "charge("
+    });
+
+    let mut before = rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    assert_eq!(event, sent);
+    assert_eq!(
+        calculate_grouping_key_v3(&mut event, &mut before),
+        calculate_grouping_key(&in_0_40)
+    );
+    assert_eq!(event, sent);
+}
+
+/// The first token of a line starts at its own column.
+#[tokio::test]
+async fn a_lines_first_token_is_found_at_its_column() {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3,
+            "sources": ["src/pay.ts"],
+            "mappings": "AAAA;IACA"
+        })
+        .to_string(),
+    };
+    let mut event = make_event("bundle.js", "abc123", 2, 5);
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!((&frame["lineno"], &frame["colno"]), (&json!(2), &json!(1)));
+}
