@@ -44,6 +44,7 @@ export const TABS: NavTab[] = [
         title: 'Triage',
         items: [
           item('usage/projects', 'Projects'),
+          item('usage/data-scrubbing', 'Data scrubbing'),
           item('usage/issues', 'Issues'),
           item('usage/saved-views', 'Saved views'),
           item('usage/user-feedback', 'User feedback'),
