@@ -1004,6 +1004,7 @@ impl ErrorProcessor {
         }
         drop_stale_breadcrumbs(&mut event_data);
         move_custom_user_keys_into_data(&mut event_data);
+        crate::services::request_normalization::normalize_request(&mut event_data);
         crate::services::event_trim::cap_stack_frames(&mut event_data);
         // Up to 0.40 a bare array was grouped by its frames as they came.
         let bare_key =

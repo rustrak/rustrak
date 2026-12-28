@@ -1751,6 +1751,9 @@
       "method": "方法",
       "url": "URL",
       "queryString": "查询字符串",
+      "body": "请求体",
+      "fragment": "片段",
+      "cookies": "Cookie",
       "headers": "请求头",
       "extraData": "附加数据"
     },

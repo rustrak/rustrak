@@ -1751,6 +1751,9 @@
       "method": "메서드",
       "url": "URL",
       "queryString": "쿼리 문자열",
+      "body": "본문",
+      "fragment": "프래그먼트",
+      "cookies": "쿠키",
       "headers": "헤더",
       "extraData": "추가 데이터"
     },

@@ -182,6 +182,75 @@ test.describe('project settings', () => {
     );
   });
 
+  test("a request's body and cookies are shown, with what was scrubbed in them marked", async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const { issueId } = await sendError(request, project.dsn, {
+      type: 'PaymentDeclined',
+      value: 'card declined',
+      request: {
+        method: 'POST',
+        url: 'https://api.example.com/payments',
+        data: { card_number: '4242 4242 4242 4242', plan: 'pro' },
+        cookies: { sessionid: 'abc123', theme: 'dark' },
+      },
+    });
+
+    await page.goto(`/projects/${project.id}/issues/${issueId}`);
+    const details = page.locator('#details');
+    await expect(details.getByText('Body', { exact: true })).toBeVisible();
+    await expect(details.getByText('Cookies', { exact: true })).toBeVisible();
+    const filtered = details.getByText('[Filtered]', { exact: true });
+    // The card in the body and the session cookie.
+    await expect(filtered).toHaveCount(2);
+    for (const each of await filtered.all()) {
+      await expect(each).toHaveClass(/bg-danger-surface/);
+    }
+    // A JSON body is a tree, as Sentry shows it; cookies are rows.
+    await expect(
+      details.getByText('card_number', { exact: true }),
+    ).toBeVisible();
+    await expect(details.getByText('"pro"', { exact: true })).toBeVisible();
+    await expect(details.getByText('dark', { exact: true })).toBeVisible();
+    await expect(details.getByText('dark', { exact: true })).not.toHaveClass(
+      /bg-danger-surface/,
+    );
+  });
+
+  test('a form body, the query string and the Cookie header are read into rows', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const { issueId } = await sendError(request, project.dsn, {
+      type: 'PaymentDeclined',
+      value: 'card declined',
+      request: {
+        method: 'post',
+        url: 'https://api.example.com/payments?token=abc&step=review',
+        data: 'card_number=4242+4242+4242+4242&plan=pro',
+        headers: [['Cookie', 'sessionid=abc123; theme=dark']],
+      },
+    });
+
+    await page.goto(`/projects/${project.id}/issues/${issueId}`);
+    const details = page.locator('#details');
+    // The token, the card and the session cookie, each in a row of its own.
+    const filtered = details.getByText('[Filtered]', { exact: true });
+    await expect(filtered).toHaveCount(3);
+    for (const name of ['token', 'card_number', 'sessionid', 'step']) {
+      await expect(details.getByText(name, { exact: true })).toBeVisible();
+    }
+    await expect(details.getByText('review', { exact: true })).toBeVisible();
+    await expect(details.getByText('pro', { exact: true })).toBeVisible();
+    await expect(
+      details.getByText('https://api.example.com/payments', { exact: true }),
+    ).toBeVisible();
+    await expect(details.getByText('Cookie', { exact: true })).toHaveCount(0);
+  });
+
   test('what was scrubbed in the trace, the trail, the tags and the user is marked too', async ({
     page,
     request,

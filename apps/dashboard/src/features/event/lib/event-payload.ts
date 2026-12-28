@@ -156,9 +156,16 @@ function framesWithMeta<
  * body is not one of them.
  */
 export function requestScrubbed(meta: MetaTree | undefined) {
-  return ['method', 'url', 'query_string', 'headers', 'env'].some((key) =>
-    scrubbedIn(metaTreeAt(meta, [key])),
-  );
+  return [
+    'method',
+    'url',
+    'query_string',
+    'fragment',
+    'data',
+    'cookies',
+    'headers',
+    'env',
+  ].some((key) => scrubbedIn(metaTreeAt(meta, [key])));
 }
 
 /** The keys Sentry's User card names; any other is listed as `data.<key>`. */

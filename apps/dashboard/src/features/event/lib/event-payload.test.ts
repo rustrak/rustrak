@@ -263,9 +263,11 @@ describe('what an SDK annotated without scrubbing', () => {
 
 describe('requestScrubbed', () => {
   const removed = { '': { rem: [['r', 'x']] } };
-  it('counts what the Request section shows, not its body', () => {
-    expect(requestScrubbed({ data: removed })).toBe(false);
-    expect(requestScrubbed({ cookies: removed })).toBe(false);
+  it('counts what the Request section shows, its body and cookies too', () => {
+    expect(requestScrubbed({ data: removed })).toBe(true);
+    expect(requestScrubbed({ cookies: { sessionid: removed } })).toBe(true);
+    expect(requestScrubbed({ fragment: removed })).toBe(true);
+    expect(requestScrubbed({ inferred_content_type: removed })).toBe(false);
     expect(requestScrubbed({ url: removed })).toBe(true);
     expect(requestScrubbed({ env: { REMOTE_ADDR: removed } })).toBe(true);
     expect(requestScrubbed({ url: { '': { err: ['x'] } } })).toBe(false);

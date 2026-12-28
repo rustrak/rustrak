@@ -127,7 +127,11 @@ interface EventPayload {
     url?: string;
     headers?: unknown;
     env?: unknown;
-    query_string?: string;
+    query_string?: unknown;
+    fragment?: string;
+    data?: unknown;
+    inferred_content_type?: string;
+    cookies?: unknown;
   };
   extra?: Record<string, unknown>;
   transaction?: string;
@@ -263,7 +267,13 @@ function RequestInfo({
 }) {
   const t = useTranslations('events');
   const meta = metaTreeAt(data._meta, ['request']);
-  if (!request?.method && !request?.url && !requestScrubbed(meta)) {
+  if (
+    !request?.method &&
+    !request?.url &&
+    request?.data == null &&
+    request?.cookies == null &&
+    !requestScrubbed(meta)
+  ) {
     return null;
   }
 
@@ -280,11 +290,37 @@ function RequestInfo({
         mono
         meta={metaTreeAt(meta, ['url'])}
       />
+      <RequestBody
+        value={request?.data}
+        contentType={request?.inferred_content_type}
+        meta={metaTreeAt(meta, ['data'])}
+      />
+      {/* Read into pairs at ingest; text only when an SDK sent it so. */}
       <DetailRow
         label={t('details.queryString')}
-        value={request?.query_string}
+        value={
+          typeof request?.query_string === 'string'
+            ? request.query_string
+            : undefined
+        }
         mono
-        meta={metaTreeAt(data._meta, ['request', 'query_string'])}
+        meta={metaTreeAt(meta, ['query_string'])}
+      />
+      <KeyValueGroup
+        title={t('details.queryString')}
+        values={request?.query_string}
+        meta={metaTreeAt(meta, ['query_string'])}
+      />
+      <DetailRow
+        label={t('details.fragment')}
+        value={request?.fragment}
+        mono
+        meta={metaTreeAt(meta, ['fragment'])}
+      />
+      <KeyValueGroup
+        title={t('details.cookies')}
+        values={request?.cookies}
+        meta={metaTreeAt(meta, ['cookies'])}
       />
       <KeyValueGroup
         title={t('details.headers')}
@@ -298,6 +334,34 @@ function RequestInfo({
       />
     </Section>
   );
+}
+
+/** Form bodies Sentry lists as name/value rows; any other is a tree. */
+const FORM_TYPES = new Set([
+  'application/x-www-form-urlencoded',
+  'multipart/form-data',
+]);
+
+/**
+ * The request's body, as Sentry shows it: a form as name/value rows, JSON
+ * or anything else as a tree, or the text the SDK sent.
+ */
+function RequestBody({
+  value,
+  contentType,
+  meta,
+}: {
+  value: unknown;
+  contentType: string | undefined;
+  meta: MetaTree | undefined;
+}) {
+  const t = useTranslations('events');
+  if (contentType && FORM_TYPES.has(contentType)) {
+    return (
+      <KeyValueGroup title={t('details.body')} values={value} meta={meta} />
+    );
+  }
+  return <DetailRow label={t('details.body')} value={value} mono meta={meta} />;
 }
 
 /** A titled run of name/value rows inside a section, when there are any. */

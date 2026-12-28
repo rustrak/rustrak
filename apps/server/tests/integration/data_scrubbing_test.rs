@@ -653,3 +653,42 @@ async fn the_defaults_store_attachments_as_sent() {
         ]
     );
 }
+
+#[actix_web::test]
+async fn a_request_is_normalized_as_relay_does_before_it_is_scrubbed() {
+    let db = TestDb::new().await;
+    let project = project(&db).await;
+    let app = crate::common::app(&db.pool).await;
+    let mut event = error_event(json!({}));
+    event["request"] = json!({
+        "method": "post",
+        "url": "https://api.example.com/pay?token=abc&page=2#step2",
+        "data": "{\"card_number\":\"4242 4242 4242 4242\",\"plan\":\"pro\"}",
+        "headers": [["Cookie", "sessionid=abc; theme=dark"], ["Accept", "*/*"]],
+    });
+
+    send(&app, &project, "event", &event).await;
+
+    let request = &stored_event(&db, &project).await["request"];
+    assert_eq!(request["method"], "POST", "{request}");
+    assert_eq!(request["url"], "https://api.example.com/pay", "{request}");
+    assert_eq!(request["fragment"], "step2", "{request}");
+    // Parsed first, so each part is scrubbed by its name.
+    assert_eq!(
+        request["query_string"],
+        json!([["token", "[Filtered]"], ["page", "2"]]),
+        "{request}"
+    );
+    assert_eq!(
+        request["data"],
+        json!({ "card_number": "[Filtered]", "plan": "pro" }),
+        "{request}"
+    );
+    assert_eq!(request["inferred_content_type"], "application/json");
+    assert_eq!(
+        request["cookies"],
+        json!([["sessionid", "[Filtered]"], ["theme", "dark"]]),
+        "{request}"
+    );
+    assert_eq!(request["headers"], json!([["Accept", "*/*"]]), "{request}");
+}
