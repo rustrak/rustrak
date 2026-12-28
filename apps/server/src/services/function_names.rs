@@ -174,11 +174,13 @@ fn changes(input: &[u8]) -> Option<Vec<Change>> {
     let length = usize::try_from(u64::from_le_bytes(*length)).ok()?;
     let (minified, map) = files.split_at_checked(length)?;
     let minified = std::str::from_utf8(minified).ok()?;
-    // Line breaks to a browser, and not to `SourceContext`.
-    let breaks = ['\r', '\u{2028}', '\u{2029}'];
-    if minified.replace("\r\n", "\n").contains(breaks) {
-        return None;
-    }
+    // `SourceContext` misses some of the line breaks browsers count, and from
+    // the first of those on it has every line wrong.
+    let miscounted = minified.char_indices().find(|&(at, char)| match char {
+        '\r' => !minified[at..].starts_with("\r\n"),
+        char => matches!(char, '\u{2028}' | '\u{2029}'),
+    });
+    let end = miscounted.map_or(minified.len(), |(at, _)| at) as u32;
     // `NameResolver` looks a name up at the wrong column in an index map.
     let map = match sourcemap::decode_slice(map).ok()? {
         DecodedMap::Index(index) => DecodedMap::Regular(index.flatten().ok()?),
@@ -193,13 +195,17 @@ fn changes(input: &[u8]) -> Option<Vec<Change>> {
         (range, name.filter(|name| !name.is_empty()))
     });
     let index = ScopeIndex::new(scopes.collect()).ok()?;
-    let changes = index.iter().filter_map(|(offset, scope)| {
-        let position = context.offset_to_position(offset)?;
+    let changes = index.iter().map(|(offset, scope)| {
         let name = match scope {
             ScopeLookupResult::NamedScope(name) => Some(name.into()),
             ScopeLookupResult::AnonymousScope => Some("".into()),
             ScopeLookupResult::Unknown => None,
         };
+        (offset, name)
+    });
+    let changes = changes.take_while(|(offset, _)| *offset < end);
+    let changes = changes.chain([(end, None)]).filter_map(|(offset, name)| {
+        let position = context.offset_to_position(offset)?;
         Some((position.line, position.column, name))
     });
     Some(changes.collect())

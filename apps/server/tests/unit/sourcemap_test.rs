@@ -1238,8 +1238,18 @@ async fn a_file_that_takes_too_much_leaves_the_sdks_name() {
 #[case::paragraph_separator("\u{2029}", "sdk")]
 #[tokio::test]
 async fn an_unusual_line_break_leaves_the_sdks_name(#[case] line_break: &str, #[case] name: &str) {
-    let minified = format!("1;{line_break}function f(){{stop}}function g(){{1}}");
+    let minified = format!("function e(){{1;{line_break}function f(){{stop}}function g(){{1}}}}");
     assert_eq!(function_at_stop(&minified).await, name);
+}
+
+#[rstest::rstest]
+#[case::carriage_return("\r")]
+#[case::line_separator("\u{2028}")]
+#[case::paragraph_separator("\u{2029}")]
+#[tokio::test]
+async fn code_before_an_unusual_line_break_is_named(#[case] line_break: &str) {
+    let minified = format!("function f(){{stop;1{line_break}}}function g(){{1}}");
+    assert_eq!(function_at_stop(&minified).await, "f");
 }
 
 /// Code before its line's first token is unmapped, whatever function it is in.
