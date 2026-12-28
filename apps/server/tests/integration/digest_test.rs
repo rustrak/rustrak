@@ -4755,3 +4755,40 @@ async fn events_find_the_issue_opened_before_columns_counted_from_one(
         new_key
     );
 }
+
+#[cfg(feature = "sqlite")]
+async fn log_pages_not_checkpointed(conn: &mut sqlx::SqliteConnection) -> i64 {
+    let (_, logged, checkpointed): (i64, i64, i64) = sqlx::query_as("PRAGMA wal_checkpoint(NOOP)")
+        .fetch_one(conn)
+        .await
+        .unwrap();
+    logged - checkpointed
+}
+
+#[cfg(feature = "sqlite")]
+#[tokio::test]
+async fn a_caught_up_checkpoint_waits_for_enough_log() {
+    let db = TestDb::new().await;
+    let mut conn = rustrak::db::connect_committer(&db.pool).await.unwrap();
+    for setup in [
+        "PRAGMA journal_mode = WAL",
+        "PRAGMA wal_autocheckpoint = 0",
+        "CREATE TABLE filler (body BLOB)",
+    ] {
+        sqlx::query(setup).execute(&mut conn).await.unwrap();
+    }
+
+    rustrak::db::checkpoint_caught_up(&mut conn).await.unwrap();
+    assert!(
+        log_pages_not_checkpointed(&mut conn).await > 0,
+        "a small commit is left in the log"
+    );
+
+    sqlx::query("INSERT INTO filler VALUES (zeroblob(?))")
+        .bind(i64::from(rustrak::db::CAUGHT_UP_CHECKPOINT_LOG_PAGES) * 4096)
+        .execute(&mut conn)
+        .await
+        .unwrap();
+    rustrak::db::checkpoint_caught_up(&mut conn).await.unwrap();
+    assert_eq!(log_pages_not_checkpointed(&mut conn).await, 0);
+}

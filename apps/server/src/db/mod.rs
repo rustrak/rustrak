@@ -180,8 +180,7 @@ pub async fn begin_write(pool: &DbPool) -> Result<sqlx::Transaction<'_, Db>, sql
 pub const COMMITTER_CHECKPOINT_PAGES: u32 = 10_000;
 
 /// The committer's automatic checkpoint once it has caught up with ingest:
-/// none, each commit is checkpointed right after it instead
-/// ([`checkpoint_caught_up`]).
+/// none, [`checkpoint_caught_up`] runs after each commit instead.
 #[cfg(feature = "sqlite")]
 pub const CAUGHT_UP_CHECKPOINT_PAGES: u32 = 0;
 
@@ -190,12 +189,20 @@ pub const CAUGHT_UP_CHECKPOINT_PAGES: u32 = 0;
 #[cfg(feature = "sqlite")]
 const CAUGHT_UP_CHECKPOINT_WAIT: Duration = Duration::from_millis(5);
 
-/// A `FULL` checkpoint on the digest's connection, right after a commit made
-/// while the digest keeps up. A checkpoint ends in an fsync of the database
+/// How much log [`checkpoint_caught_up`] lets build up, in pages (4 MiB,
+/// about SQLite's own default). One after every commit put a database fsync
+/// between every two spool fsyncs, which a disk of few IOPS cannot keep up
+/// with. The timer's checkpoint copies what an idle digest leaves below it.
+#[cfg(feature = "sqlite")]
+pub const CAUGHT_UP_CHECKPOINT_LOG_PAGES: u32 = 1024;
+
+/// A `FULL` checkpoint on the digest's connection, after a commit made while
+/// the digest keeps up, once [`CAUGHT_UP_CHECKPOINT_LOG_PAGES`] of log wait
+/// for one. A checkpoint ends in an fsync of the database
 /// file that the spool fsyncs of arriving requests wait behind. A `PASSIVE`
 /// one gives up on frames a busy reader still sees, so pages pile up into
-/// rare, long syncs; waiting a few milliseconds for the readers syncs each
-/// commit's few pages instead.
+/// rare, long syncs; waiting a few milliseconds for the readers syncs them
+/// all instead.
 ///
 /// `FULL` takes the write lock while it copies, as an automatic checkpoint
 /// at `COMMIT` does; it gives up after [`CAUGHT_UP_CHECKPOINT_WAIT`] on a
@@ -204,6 +211,12 @@ const CAUGHT_UP_CHECKPOINT_WAIT: Duration = Duration::from_millis(5);
 /// database after it.
 #[cfg(feature = "sqlite")]
 pub async fn checkpoint_caught_up(conn: &mut sqlx::SqliteConnection) -> Result<(), sqlx::Error> {
+    let (_, logged, checkpointed): (i64, i64, i64) = sqlx::query_as("PRAGMA wal_checkpoint(NOOP)")
+        .fetch_one(&mut *conn)
+        .await?;
+    if logged - checkpointed < i64::from(CAUGHT_UP_CHECKPOINT_LOG_PAGES) {
+        return Ok(());
+    }
     checkpoint_briefly(
         conn,
         "PRAGMA wal_checkpoint(FULL)",
