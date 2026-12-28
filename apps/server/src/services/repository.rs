@@ -14,13 +14,20 @@ use std::future::Future;
 use uuid::Uuid;
 
 /// Runs a sync in the background and logs, rather than surfaces, a failure.
-// ponytail: fire-and-forget, no retry; a durable queue if lost syncs matter.
+/// Tokio does not inherit task locals. Keep the caller's capability with
+/// the write even after the core API call has returned.
 pub fn spawn<F>(what: &'static str, future: F)
 where
     F: Future<Output = AppResult<()>> + Send + 'static,
 {
+    use super::issue_social::ACTING_PLUGIN;
+    let caller = ACTING_PLUGIN.try_with(Clone::clone).ok();
     tokio::spawn(async move {
-        if let Err(error) = future.await {
+        let result = match caller {
+            Some(plugin) => ACTING_PLUGIN.scope(plugin, future).await,
+            None => future.await,
+        };
+        if let Err(error) = result {
             log::warn!("Repository {what} failed: {error}");
         }
     });
@@ -41,7 +48,7 @@ pub(super) enum Field {
 }
 
 impl Field {
-    fn read(self, issue: &Issue) -> Option<Change> {
+    pub(super) fn read(self, issue: &Issue) -> Option<Change> {
         match self {
             Self::Status => match issue.status.as_str() {
                 crate::models::STATUS_RESOLVED => Some(Change::State("closed")),
@@ -57,6 +64,20 @@ impl Field {
     }
 }
 
+/// A durable relay is for one link only. A lookup at the provider can
+/// overlap an unlink, rebind, or a newer delivery replacing this job.
+#[derive(Clone, Copy)]
+pub(super) struct PendingTarget {
+    pub link: i32,
+    pub job: i64,
+}
+
+impl PendingTarget {
+    pub async fn active(self, pool: &DbPool) -> AppResult<bool> {
+        gitlab::outbox::active(pool, self.job).await
+    }
+}
+
 /// Keep the excluded remote in the provider's own namespace. A GitHub
 /// repository and number can never exclude a GitLab IID or vice versa.
 pub(super) trait Adapter {
@@ -66,6 +87,7 @@ pub(super) trait Adapter {
         issue: &Issue,
         change: Change,
         except: Option<&Self::Remote>,
+        only: Option<PendingTarget>,
     ) -> AppResult<()>;
 }
 
@@ -79,7 +101,7 @@ pub(super) async fn reconcile<A: Adapter>(
 ) -> AppResult<()> {
     let mut issue = super::IssueService::get_by_id(&pool, id).await?;
     while let Some(change) = field.read(&issue) {
-        A::apply(&pool, &issue, change, except.as_ref()).await?;
+        A::apply(&pool, &issue, change, except.as_ref(), None).await?;
         issue = super::IssueService::get_by_id(&pool, id).await?;
         if field.read(&issue) == Some(change) {
             break;
@@ -102,7 +124,6 @@ pub(super) fn comment_body(login: Option<String>, plugin: Option<&str>, text: &s
 #[derive(Clone)]
 pub(super) enum Origin {
     GitHub { repo: String, number: i64 },
-    GitLab { project_id: i64, iid: i64 },
 }
 
 /// Fan out the committed local field, never the webhook payload or its credentials.
@@ -112,14 +133,10 @@ pub(super) async fn mirror(
     field: Field,
     origin: Option<Origin>,
 ) -> AppResult<()> {
-    let (github, gitlab) = match origin {
-        Some(Origin::GitHub { repo, number }) => (Some((repo, number)), None),
-        Some(Origin::GitLab { project_id, iid }) => (None, Some((project_id, iid))),
-        None => (None, None),
-    };
+    let github = origin.map(|Origin::GitHub { repo, number }| (repo, number));
     let (hub, lab) = tokio::join!(
         reconcile::<github::GitHubService>(pool.clone(), id, field, github),
-        gitlab::sync::mirror(pool, id, field, gitlab)
+        gitlab::sync::mirror(pool, id, field, None)
     );
     hub.and(lab)
 }

@@ -935,6 +935,7 @@ async fn gitlab_migration_round_trip() {
     let db = TestDb::new().await;
     #[cfg(feature = "sqlite")]
     let scripts = [
+        include_str!("../../migrations/sqlite/20270101000004_gitlab_outbox.down.sql"),
         include_str!("../../migrations/sqlite/20270101000003_gitlab_authorizations.down.sql"),
         include_str!("../../migrations/sqlite/20270101000002_gitlab_opening_attempts.down.sql"),
         include_str!("../../migrations/sqlite/20270101000001_gitlab_field_revisions.down.sql"),
@@ -943,9 +944,11 @@ async fn gitlab_migration_round_trip() {
         include_str!("../../migrations/sqlite/20270101000001_gitlab_field_revisions.up.sql"),
         include_str!("../../migrations/sqlite/20270101000002_gitlab_opening_attempts.up.sql"),
         include_str!("../../migrations/sqlite/20270101000003_gitlab_authorizations.up.sql"),
+        include_str!("../../migrations/sqlite/20270101000004_gitlab_outbox.up.sql"),
     ];
     #[cfg(feature = "postgres")]
     let scripts = [
+        include_str!("../../migrations/postgres/20270101000004_gitlab_outbox.down.sql"),
         include_str!("../../migrations/postgres/20270101000003_gitlab_authorizations.down.sql"),
         include_str!("../../migrations/postgres/20270101000002_gitlab_opening_attempts.down.sql"),
         include_str!("../../migrations/postgres/20270101000001_gitlab_field_revisions.down.sql"),
@@ -954,8 +957,10 @@ async fn gitlab_migration_round_trip() {
         include_str!("../../migrations/postgres/20270101000001_gitlab_field_revisions.up.sql"),
         include_str!("../../migrations/postgres/20270101000002_gitlab_opening_attempts.up.sql"),
         include_str!("../../migrations/postgres/20270101000003_gitlab_authorizations.up.sql"),
+        include_str!("../../migrations/postgres/20270101000004_gitlab_outbox.up.sql"),
     ];
     let [
+        queue_down,
         auth_down,
         attempts_down,
         fields_down,
@@ -964,8 +969,9 @@ async fn gitlab_migration_round_trip() {
         fields_up,
         attempts_up,
         auth_up,
+        queue_up,
     ] = scripts;
-    for script in [auth_down, attempts_down, fields_down, down, up] {
+    for script in [queue_down, auth_down, attempts_down, fields_down, down, up] {
         sqlx::raw_sql(script).execute(&db.pool).await.unwrap();
     }
     // A link left over from the previous schema has one known revision.
@@ -999,6 +1005,7 @@ async fn gitlab_migration_round_trip() {
     sqlx::raw_sql(fields_up).execute(&db.pool).await.unwrap();
     sqlx::raw_sql(attempts_up).execute(&db.pool).await.unwrap();
     sqlx::raw_sql(auth_up).execute(&db.pool).await.unwrap();
+    sqlx::raw_sql(queue_up).execute(&db.pool).await.unwrap();
     let count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM gitlab_active_targets t JOIN gitlab_links l ON l.binding=t.binding",
     )
@@ -2770,7 +2777,7 @@ async fn cross_repository_references_enforce_local_permissions_before_using_the_
 
 #[actix_web::test]
 async fn same_iid_in_an_unbound_target_routes_both_ways_without_echo() {
-    use super::github_test::{self as hub, FakeGitHub, alive_tasks};
+    use super::github_test::{self as hub, FakeGitHub};
     use rustrak::services::repository::{mirror_assignee, mirror_comment, mirror_status};
     let run = AutoCreate::new().await;
     let db = &run.db;
@@ -2838,14 +2845,20 @@ async fn same_iid_in_an_unbound_target_routes_both_ways_without_echo() {
             Utc::now().timestamp(),
             2,
         );
-        let tasks = alive_tasks();
         let start = writes("PUT").len();
         assert_eq!(
             test::call_service(&app, req.to_request()).await.status(),
             204
         );
         crate::common::eventually(|| async {
-            (writes("PUT").len() > start && alive_tasks() <= tasks).then_some(())
+            // Each destination completes independently. The first PUT can
+            // precede the GitHub request even on an otherwise idle runtime.
+            let drained: bool =
+                sqlx::query_scalar("SELECT NOT EXISTS(SELECT 1 FROM gitlab_outbox)")
+                    .fetch_one(&db.pool)
+                    .await
+                    .unwrap();
+            (writes("PUT").len() > start && drained).then_some(())
         })
         .await;
         let calls = writes("PUT");
@@ -3098,4 +3111,377 @@ async fn editing_credentials_and_another_project_preserves_the_entire_primary_bi
     assert_eq!(run.opening().await, marker);
     run.run().await.unwrap();
     assert_eq!(run.posts().len(), 1);
+}
+
+#[actix_web::test]
+async fn core_plugin_writes_need_the_separate_gitlab_grant() {
+    use super::github_test::{self as hub, FakeGitHub, HelloPlugin, alive_tasks};
+    use rustrak::models::rbac::{Action, Resource};
+    use rustrak::plugins::{
+        core_api::{Caller, CoreCall, source},
+        events::PluginEvents,
+    };
+
+    let run = AutoCreate::new().await;
+    let db = &run.db;
+    let project = run.project.id;
+    let id = run.issue.id;
+    let github = FakeGitHub::start().await;
+    hub::connect(db, &github, project).await;
+    hub::link_12(db, id).await;
+    let token = token(db).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    run.change(json!({"projects":[credentials(43,2)]})).await;
+    for reference in ["8", "team/sub/group/api#12"] {
+        request!(
+            app,
+            token,
+            post,
+            &run.link_path(),
+            json!({"reference":reference}),
+            201
+        );
+    }
+    let _hello = HelloPlugin::install(db, project).await;
+    let user = crate::common::seed_user(
+        &db.pool,
+        "dev@example.test",
+        rustrak::models::UserRole::Admin,
+    )
+    .await;
+    sqlx::query("UPDATE users SET gitlab_login='dev', github_login='hub-dev' WHERE id=$1")
+        .bind(user.id)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    for gitlab in [false, true] {
+        let call = source(Caller {
+            pool: db.pool.clone(),
+            plugin: "hello".into(),
+            grants: vec![(Resource::Issues, Action::Update)],
+            gitlab,
+            person: None,
+            events: PluginEvents::new(None),
+            settings: Default::default(),
+            direct: vec![],
+            smtp: test_config().smtp,
+            dashboard_url: "https://rustrak.example.test".into(),
+        });
+        use rustrak::services::issue_social::{ACTING_PLUGIN, ActingPlugin};
+        IssueService::unresolve(&db.pool, id).await.unwrap();
+        let before = run.fake.calls().len();
+        let tasks = alive_tasks();
+        let text = if gitlab { "shared" } else { "local" };
+        let writes = github.issue_writes().len();
+        tokio::task::spawn_blocking(move || {
+            for op in [
+                CoreCall::CommentIssue(id.to_string(), text.into()),
+                CoreCall::AssignIssue(id.to_string(), Some("dev@example.test".into())),
+            ] {
+                call(op, std::time::Duration::from_secs(15)).unwrap();
+            }
+        })
+        .await
+        .unwrap();
+        ACTING_PLUGIN
+            .scope(
+                ActingPlugin {
+                    name: "hello".into(),
+                    gitlab,
+                },
+                IssueService::change_status(
+                    &db.pool,
+                    id,
+                    rustrak::models::StatusChange::Set("resolved", None),
+                    None,
+                ),
+            )
+            .await
+            .unwrap();
+        crate::common::eventually(|| async {
+            let delivered = !gitlab
+                || run.fake.calls()[before..]
+                    .iter()
+                    .filter(|call| matches!(call.method.as_str(), "POST" | "PUT"))
+                    .count()
+                    >= 3;
+            (delivered && github.issue_writes().len() >= writes + 2 && alive_tasks() <= tasks)
+                .then_some(())
+        })
+        .await;
+        let issue = IssueService::get_by_id(&db.pool, id).await.unwrap();
+        assert_eq!(issue.assigned_to, Some(user.id));
+        assert!(issue.is_resolved());
+        let activity = rustrak::services::IssueSocialService::list_activity(&db.pool, id)
+            .await
+            .unwrap();
+        assert!(
+            activity
+                .iter()
+                .any(|entry| entry.data.contains(text)
+                    && entry.plugin_id.as_deref() == Some("hello"))
+        );
+        let calls = run.fake.calls();
+        let sent = &calls[before..];
+        if gitlab {
+            assert!(
+                sent.iter()
+                    .any(|c| c.method == "PUT" && c.body["state_event"] == "close")
+            );
+            assert!(
+                sent.iter()
+                    .any(|c| c.method == "POST" && c.body["body"].as_str().unwrap().contains(text))
+            );
+            assert!(
+                sent.iter()
+                    .any(|c| c.method == "PUT" && c.body["assignee_ids"] == json!([20]))
+            );
+            assert!(!sent.iter().any(|c| c.path.contains("/projects/43/")));
+        } else {
+            assert!(sent.is_empty(), "{sent:?}");
+        }
+    }
+}
+
+#[actix_web::test]
+async fn cross_link_waits_for_an_uncommitted_owner_before_approval() {
+    use crate::common::{grant_project_role, seed_user, token_for};
+    let run = AutoCreate::new().await;
+    let pool = &run.db.pool;
+    let app = crate::common::app_with_config(pool, test_config()).await;
+    run.change(json!({"projects":[credentials(43,2)]})).await;
+    let admin = token(&run.db).await;
+    let member = seed_user(
+        pool,
+        "member@example.test",
+        rustrak::models::UserRole::Member,
+    )
+    .await;
+    let editor = token_for(pool, member.id).await;
+    grant_project_role(pool, run.project.id, member.id, "Project Admin")
+        .await
+        .unwrap();
+    let create = async |name: &str| {
+        ProjectService::create(
+            pool,
+            CreateProject {
+                name: name.into(),
+                slug: None,
+                platform: None,
+            },
+        )
+        .await
+        .unwrap()
+        .id
+    };
+    let approved = create("Approved").await;
+    let denied = create("Denied").await;
+    grant_project_role(pool, approved, member.id, "Editor")
+        .await
+        .unwrap();
+    request!(
+        app,
+        admin,
+        put,
+        &format!("/api/projects/{approved}/gitlab"),
+        json!({"gitlab_project_id":43}),
+        200
+    );
+    let (wait, release) = run.fake.pause("GET", "/api/v4/projects/43/issues/12");
+    tokio::join!(
+        async {
+            request!(
+                app,
+                editor,
+                post,
+                &run.link_path(),
+                json!({"reference":"team/sub/group/api#12"}),
+                403
+            );
+        },
+        async {
+            wait.await.unwrap();
+            let mut tx = rustrak::db::begin_write(pool).await.unwrap();
+            sqlx::query("INSERT INTO gitlab_repositories(project_id,gitlab_project_id,binding,bound_at,
+                repo_full_name,default_branch,code_mappings,auto_create_issues,auto_create_conditions,issue_template)
+                SELECT $1,gitlab_project_id,'other-owner',bound_at,repo_full_name,default_branch,
+                code_mappings,auto_create_issues,auto_create_conditions,issue_template
+                FROM gitlab_repositories WHERE project_id=$2")
+                .bind(denied).bind(approved).execute(&mut *tx).await.unwrap();
+            release.send(()).unwrap();
+            #[cfg(feature = "postgres")]
+            {
+                let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+                    .fetch_one(&mut *tx)
+                    .await
+                    .unwrap();
+                crate::common::eventually(|| async {
+                    sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)))")
+                        .bind(pid).fetch_one(pool).await.unwrap().then_some(())
+                }).await;
+            }
+            tx.commit().await.unwrap();
+        }
+    );
+    assert!(run.links().await.is_empty());
+    assert!(!run.fake.calls().iter().any(|c| c.method == "POST"));
+}
+
+#[actix_web::test]
+async fn rejected_backlinks_recover_without_relinking_or_duplicating_notes() {
+    use rustrak::services::gitlab::retry_pending;
+    let run = AutoCreate::new().await;
+    let pool = &run.db.pool;
+    let admin = token(&run.db).await;
+    let app = crate::common::app_with_config(pool, test_config()).await;
+    const PATH: &str = "/api/v4/projects/42/issues/8/notes";
+    let send = async || {
+        run.fake.reply("POST", PATH, 503, json!({}));
+        request!(
+            app,
+            admin,
+            post,
+            &run.link_path(),
+            json!({"reference":"8"}),
+            201
+        )
+    };
+    let retry = async || {
+        sqlx::query("UPDATE gitlab_outbox SET next_attempt=0")
+            .execute(pool)
+            .await
+            .unwrap();
+        retry_pending(pool).await.unwrap();
+    };
+    let posts = || {
+        run.fake
+            .calls()
+            .into_iter()
+            .filter(|c| c.path == PATH && c.method == "POST")
+            .collect::<Vec<_>>()
+    };
+    let link = send().await;
+    assert_eq!(run.links().await, [8]);
+    run.fake.reply("GET", PATH, 200, json!([]));
+    tokio::join!(retry(), retry());
+    retry().await;
+    assert_eq!(posts().len(), 2);
+    assert_eq!(posts()[0].body, posts()[1].body);
+    let unlink = async |id: &Value| {
+        request!(
+            app,
+            admin,
+            delete,
+            &format!("{}/{}", run.link_path(), id),
+            json!({}),
+            204
+        );
+    };
+    unlink(&link["id"]).await;
+    let link = send().await;
+    // A lost response after a successful POST must not duplicate the note.
+    run.fake.reply(
+        "GET",
+        PATH,
+        200,
+        json!([{"author":{"id":10},"body":posts()[2].body["body"]}]),
+    );
+    retry().await;
+    assert_eq!(posts().len(), 3);
+    unlink(&link["id"]).await;
+    let link = send().await;
+    unlink(&link["id"]).await;
+    let before = run.fake.calls().len();
+    retry().await;
+    assert_eq!(run.fake.calls().len(), before);
+    send().await;
+    request!(app, admin, delete, "/api/gitlab", json!({}), 204);
+    let before = run.fake.calls().len();
+    retry().await;
+    assert_eq!(run.fake.calls().len(), before);
+}
+
+#[actix_web::test]
+async fn redelivery_retries_only_unfinished_targets_and_respects_revocation() {
+    use super::github_test::{self as hub, FakeGitHub};
+    let run = AutoCreate::new().await;
+    let pool = &run.db.pool;
+    let github = FakeGitHub::start().await;
+    hub::connect(&run.db, &github, run.project.id).await;
+    hub::link_12(&run.db, run.issue.id).await;
+    let user =
+        crate::common::seed_user(pool, "dev@example.test", rustrak::models::UserRole::Admin).await;
+    sqlx::query("UPDATE users SET gitlab_login='dev',github_login='hub-dev' WHERE id=$1")
+        .bind(user.id)
+        .execute(pool)
+        .await
+        .unwrap();
+    let admin = token(&run.db).await;
+    let app = crate::common::app_with_config(pool, test_config()).await;
+    run.change(json!({"projects":[credentials(43,2)]})).await;
+    for reference in ["7", "8", "team/sub/group/api#12"] {
+        request!(
+            app,
+            admin,
+            post,
+            &run.link_path(),
+            json!({"reference":reference}),
+            201
+        );
+    }
+    const FAILED: &str = "/api/v4/projects/43/issues/12";
+    let send = async |message: &str, assign: bool| {
+        let mut body = json!({"object_kind":"issue","project":{"id":42},"user":{"id":20},
+            "object_attributes":{"id":9001,"iid":7,"project_id":42,"action":"close","state":"closed","confidential":false}});
+        if assign {
+            body["changes"] = json!({"assignees":{"current":[{"username":"dev"}]}});
+        } else {
+            body["object_attributes"]["action"] = json!("reopen");
+            body["object_attributes"]["state"] = json!("opened");
+        }
+        let res = test::call_service(&app, hook("Issue Hook", body, message).to_request()).await;
+        assert!(res.status().is_success());
+    };
+    let pending = async |failed: i64| {
+        crate::common::eventually(|| async {
+            let counts: (i64, i64) = sqlx::query_as(
+                "SELECT COUNT(*),COUNT(*) FILTER (WHERE next_attempt>0) FROM gitlab_outbox",
+            )
+            .fetch_one(pool)
+            .await
+            .unwrap();
+            (counts == (failed, failed)).then_some(())
+        })
+        .await;
+    };
+    let writes = || {
+        run.fake
+            .calls()
+            .into_iter()
+            .filter(|c| c.method == "PUT")
+            .collect::<Vec<_>>()
+    };
+    for _ in 0..2 {
+        run.fake.reply("PUT", FAILED, 503, json!({}));
+    }
+    send("partial", true).await;
+    pending(2).await;
+    assert_eq!(github.issue_writes().len(), 2);
+    assert_eq!(writes().len(), 4);
+    send("partial", true).await;
+    pending(0).await;
+    send("partial", true).await;
+    assert_eq!(github.issue_writes().len(), 2);
+    assert_eq!(writes().len(), 6);
+    assert!(writes()[4..].iter().all(|call| call.path == FAILED));
+    assert!(!writes().iter().any(|call| call.path.ends_with("/issues/7")));
+    run.fake.reply("PUT", FAILED, 503, json!({}));
+    send("newer", false).await;
+    pending(1).await;
+    run.change(json!({"remove_project_id":43})).await;
+    run.change(json!({"projects":[credentials(43,3)]})).await;
+    let before = writes().len();
+    send("newer", false).await;
+    pending(0).await;
+    assert_eq!(writes().len(), before);
 }

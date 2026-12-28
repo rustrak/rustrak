@@ -59,3 +59,8 @@ async fn crash_after_digest_commit_before_release_with_a_subscribed_plugin() {
 async fn crash_after_a_resolved_alert_before_it_leaves_the_queue() {
     assert_resolved_alerts_survive("alerts.after_resolved_before_delete").await;
 }
+
+#[actix_web::test]
+async fn crash_after_gitlab_commit_before_relay() {
+    crate::common::crash::assert_gitlab_relay_survives("gitlab.after_commit_before_relay").await;
+}

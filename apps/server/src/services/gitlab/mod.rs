@@ -2,6 +2,9 @@
 //! A binding identifies one uninterrupted connection to a Rustrak project.
 mod admin;
 mod client;
+pub(super) mod outbox;
+pub use outbox::retry_pending;
+type Conn = <crate::db::Db as sqlx::Database>::Connection;
 pub(crate) use admin::{connect, disconnect, repositories, test_connection, update};
 pub mod sync;
 pub mod webhook;

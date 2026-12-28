@@ -1,5 +1,5 @@
 //! Standard Webhooks authentication and transactional delivery deduplication.
-use super::{Client, connection, invalid};
+use super::{Client, connection, invalid, outbox};
 use crate::{
     db::{Db, DbPool},
     error::{AppError, AppResult},
@@ -9,7 +9,7 @@ use crate::{
     },
     services::{
         IssueService, IssueSocialService,
-        repository::{self, Field, Origin},
+        repository::{self, Field},
     },
 };
 use actix_web::HttpRequest;
@@ -328,6 +328,7 @@ pub(crate) async fn handle(pool: &DbPool, req: &HttpRequest, body: &[u8]) -> App
     .fetch_one(pool)
     .await?
     {
+        outbox::resume(pool, project, message);
         return Ok(());
     }
     let kind = text(&v["object_kind"]).to_owned();
@@ -419,6 +420,8 @@ pub(crate) async fn handle(pool: &DbPool, req: &HttpRequest, body: &[u8]) -> App
     .rows_affected()
         == 0
     {
+        tx.rollback().await?;
+        outbox::resume(pool, project, message);
         return Ok(());
     }
     let changes = if kind == "push" {
@@ -426,22 +429,16 @@ pub(crate) async fn handle(pool: &DbPool, req: &HttpRequest, body: &[u8]) -> App
     } else {
         delivery.apply(&mut tx).await?
     };
+    let origin = (kind == "issue")
+        .then(|| v["object_attributes"]["iid"].as_i64())
+        .flatten();
+    for &(issue, field) in &changes {
+        outbox::enqueue(&mut tx, issue, field, project, message, origin).await?;
+    }
     tx.commit().await?;
-    let origin = if kind == "issue" {
-        v["object_attributes"]["iid"]
-            .as_i64()
-            .map(|iid| Origin::GitLab {
-                project_id: project,
-                iid,
-            })
-    } else {
-        None
-    };
-    for (issue, field) in changes {
-        repository::spawn(
-            "webhook sync",
-            repository::mirror(pool.clone(), issue, field, origin.clone()),
-        );
+    if !changes.is_empty() {
+        crate::failpoint!("gitlab.after_commit_before_relay");
+        outbox::resume(pool, project, message);
     }
     Ok(())
 }

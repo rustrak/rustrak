@@ -44,15 +44,21 @@ pub struct UserReport {
 
 pub struct IssueSocialService;
 
+#[derive(Clone)]
+pub struct ActingPlugin {
+    pub name: std::sync::Arc<str>,
+    pub gitlab: bool,
+}
+
 tokio::task_local! {
     /// The plugin whose call is running (`ctx.issues()`): every activity
     /// entry its change records names it, however deep in the services.
-    pub static ACTING_PLUGIN: std::sync::Arc<str>;
+    pub static ACTING_PLUGIN: ActingPlugin;
 }
 
 /// The plugin whose call this runs in, if any.
 pub fn acting_plugin() -> Option<String> {
-    ACTING_PLUGIN.try_with(|p| p.to_string()).ok()
+    ACTING_PLUGIN.try_with(|p| p.name.to_string()).ok()
 }
 
 impl IssueSocialService {

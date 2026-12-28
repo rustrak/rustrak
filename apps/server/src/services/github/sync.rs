@@ -208,6 +208,7 @@ pub async fn unlink_issue(
 async fn mirror_targets(
     pool: &DbPool,
     issue_id: Uuid,
+    only: Option<i32>,
 ) -> AppResult<Option<(GitHubApp, Vec<(i64, IssueLink)>)>> {
     let links = GitHubService::links(pool, issue_id).await?;
     if links.is_empty() {
@@ -220,6 +221,9 @@ async fn mirror_targets(
     let project = GitHubService::project_repository_row(pool, issue.project_id).await?;
     let mut targets = Vec::with_capacity(links.len());
     for link in links {
+        if only.is_some_and(|id| id != link.id) {
+            continue;
+        }
         let installation = match &project {
             Some(repo)
                 if repo
@@ -232,6 +236,7 @@ async fn mirror_targets(
         };
         match installation {
             Ok(id) => targets.push((id, link)),
+            Err(e) if only.is_some() => return Err(e),
             Err(e) => skip_failed(&link, Err(e)),
         }
     }
@@ -256,8 +261,11 @@ impl Adapter for GitHubService {
         issue: &Issue,
         change: Change,
         except: Option<&Self::Remote>,
+        only: Option<repository::PendingTarget>,
     ) -> AppResult<()> {
-        let Some((app, links)) = mirror_targets(pool, issue.id).await? else {
+        let Some((app, links)) =
+            mirror_targets(pool, issue.id, only.map(|target| target.link)).await?
+        else {
             return Ok(());
         };
         let client = GitHubClient::new(&app);
@@ -273,6 +281,11 @@ impl Adapter for GitHubService {
                 link.repo_full_name.eq_ignore_ascii_case(repo) && link.number == *n
             }) {
                 continue;
+            }
+            if let Some(target) = only
+                && !target.active(pool).await?
+            {
+                return Ok(());
             }
             let repo = &link.repo_full_name;
             let result = match change {
@@ -292,7 +305,11 @@ impl Adapter for GitHubService {
                         .await
                 }
             };
-            skip_failed(&link, result);
+            if only.is_some() {
+                result?;
+            } else {
+                skip_failed(&link, result);
+            }
         }
         Ok(())
     }
@@ -330,7 +347,7 @@ pub async fn comment(
     plugin: &str,
     text: &str,
 ) -> AppResult<Vec<IssueLink>> {
-    let (app, links) = mirror_targets(pool, issue_id)
+    let (app, links) = mirror_targets(pool, issue_id, None)
         .await?
         .filter(|(_, links)| !links.is_empty())
         .ok_or_else(|| {
@@ -365,7 +382,7 @@ pub async fn mirror_comment(
     plugin: Option<String>,
     text: String,
 ) -> AppResult<()> {
-    let Some((app, links)) = mirror_targets(&pool, issue_id).await? else {
+    let Some((app, links)) = mirror_targets(&pool, issue_id, None).await? else {
         return Ok(());
     };
     let login = match user_id {

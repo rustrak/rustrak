@@ -360,6 +360,21 @@ impl AppState {
             }
         });
 
+        supervise("GitLab deliveries", {
+            let pool = pool.clone();
+            move || {
+                let pool = pool.clone();
+                async move {
+                    loop {
+                        if let Err(e) = crate::services::gitlab::retry_pending(&pool).await {
+                            log::error!("GitLab retry worker error: {e}");
+                        }
+                        tokio::time::sleep(Duration::from_secs(30)).await;
+                    }
+                }
+            }
+        });
+
         supervise("alerts", {
             let pool = pool.clone();
             let smtp = self.config.smtp.clone();

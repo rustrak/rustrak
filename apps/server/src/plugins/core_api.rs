@@ -29,7 +29,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::rbac::{Access, Action, Assignment, Grants, Resource};
 use crate::models::{UpdateIssueState, User};
 use crate::routes::issues;
-use crate::services::issue_social::ACTING_PLUGIN;
+use crate::services::issue_social::{ACTING_PLUGIN, ActingPlugin};
 use crate::services::users::UsersService;
 use crate::services::{EventService, IssueService, ProjectService};
 
@@ -141,7 +141,11 @@ pub fn source(caller: Caller) -> CoreSource {
     Arc::new(move |call, left| {
         let runtime = tokio::runtime::Handle::try_current()
             .map_err(|_| CoreFailure::Other("no runtime to run it on".into()))?;
-        let run = ACTING_PLUGIN.scope(caller.plugin.clone(), caller.run(call));
+        let plugin = ActingPlugin {
+            name: caller.plugin.clone(),
+            gitlab: caller.gitlab,
+        };
+        let run = ACTING_PLUGIN.scope(plugin, caller.run(call));
         runtime
             .block_on(tokio::time::timeout(left, run))
             .unwrap_or(Err(CoreFailure::Timeout))

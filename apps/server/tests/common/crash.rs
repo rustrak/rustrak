@@ -29,6 +29,9 @@ const AT_ONCE: usize = 8;
 /// The pass a failpoint fires on: an ingest one passes once per event, a
 /// digest one once per batch, an alert one once per resolution.
 fn hit(failpoint: &str) -> u32 {
+    if failpoint == "gitlab.after_commit_before_relay" {
+        return 1;
+    }
     if failpoint.starts_with("digest.") || failpoint.starts_with("alerts.") {
         2
     } else {
@@ -527,4 +530,123 @@ async fn crash_cycle(
     assert!(missing.is_empty(), "acknowledged but lost: {missing:?}");
     assert_eq!(dead_letters(dir), 0, "events were dead-lettered");
     (temp, bodies)
+}
+
+/// Kill the real server between accepting a signed hook and dispatching its
+/// first write. Startup alone must deliver it, even without a redelivery.
+pub async fn assert_gitlab_relay_survives(failpoint: &str) {
+    use actix_web::{App, HttpServer, web};
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use hmac::{Hmac, KeyInit, Mac};
+    use serde_json::json;
+    use sha2::Sha256;
+    use std::sync::{Arc, Mutex};
+
+    let temp = TempDir::new().unwrap();
+    let dir = temp.path();
+    let (project, _) = create_project(dir).await;
+    let pool = open_pool(dir).await;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    type Writes = Mutex<Vec<(i64, serde_json::Value)>>;
+    let writes = Arc::new(Writes::default());
+    let received = web::Data::from(writes.clone());
+    let fake = HttpServer::new(move || {
+        App::new()
+            .app_data(received.clone())
+            .route(
+                "/api/v4/projects/42/members/all/20",
+                web::get().to(|| async {
+                    web::Json(json!({"id":20,"username":"dev","state":"active","access_level":30}))
+                }),
+            )
+            .route(
+                "/api/v4/projects/42/issues/{iid}",
+                web::put().to(
+                    |calls: web::Data<Writes>,
+                     iid: web::Path<i64>,
+                     body: web::Json<serde_json::Value>| async move {
+                        calls
+                            .lock()
+                            .unwrap()
+                            .push((iid.into_inner(), body.into_inner()));
+                        web::Json(json!({}))
+                    },
+                ),
+            )
+    })
+    .workers(1)
+    .listen(listener)
+    .unwrap()
+    .run();
+    actix_web::rt::spawn(fake);
+
+    let id = uuid::Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO issues(id,project_id,digest_order,first_seen,last_seen) VALUES($1,$2,1,$3,$3)",
+    )
+    .bind(id)
+    .bind(project)
+    .bind(chrono::Utc::now())
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO gitlab_connection(id,generation,web_url,access_token,bot_id,username)
+        VALUES(1,'one',$1,'fixture',10,'bot')",
+    )
+    .bind(url)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO gitlab_projects(gitlab_project_id,generation,signing_token) VALUES(42,'one',$1)")
+        .bind(format!("whsec_{}",STANDARD.encode([1;32]))).execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO gitlab_repositories(project_id,gitlab_project_id,binding,bound_at,
+        repo_full_name,default_branch,code_mappings,auto_create_issues,auto_create_conditions,issue_template)
+        VALUES($1,42,'active',0,'team/web','main','[]',false,'{}','{}')")
+        .bind(project).execute(&pool).await.unwrap();
+    for number in [7, 8] {
+        sqlx::query("INSERT INTO gitlab_links(binding,issue_id,repo_full_name,number,title,url,state,created_at)
+            VALUES('active',$1,'team/web',$2,'test','url','open',$3)")
+            .bind(id).bind(number).bind(chrono::Utc::now()).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+    let client = reqwest::Client::new();
+    let mut server = spawn(dir, Some(failpoint));
+    wait_healthy(&mut server, &client, dir).await;
+    let now = chrono::Utc::now();
+    let body = json!({"object_kind":"issue","project":{"id":42},"user":{"id":20},
+        "object_attributes":{"project_id":42,"id":9001,"iid":7,"action":"close","state":"closed",
+        "updated_at":now.to_rfc3339(),"confidential":false}})
+    .to_string();
+    let mut mac = Hmac::<Sha256>::new_from_slice(&[1; 32]).unwrap();
+    mac.update(format!("crash.{}.{body}", now.timestamp()).as_bytes());
+    let response = client
+        .post(format!(
+            "http://127.0.0.1:{}/api/gitlab/webhook",
+            server.port
+        ))
+        .header("webhook-id", "crash")
+        .header("webhook-timestamp", now.timestamp().to_string())
+        .header(
+            "webhook-signature",
+            format!("v1,{}", STANDARD.encode(mac.finalize().into_bytes())),
+        )
+        .header("X-Gitlab-Event", "Issue Hook")
+        .body(body)
+        .send()
+        .await;
+    assert!(response.is_err(), "{response:?}");
+    wait_abort(&mut server, failpoint, dir).await;
+    drop(server);
+    const QUEUED: &str = "SELECT COUNT(*) FROM gitlab_outbox";
+    assert_eq!(count(dir, QUEUED).await, 1);
+    assert!(writes.lock().unwrap().is_empty());
+    let mut server = spawn(dir, None);
+    wait_healthy(&mut server, &client, dir).await;
+    super::eventually(|| async { (count(dir, QUEUED).await == 0).then_some(()) }).await;
+    assert_eq!(
+        *writes.lock().unwrap(),
+        [(8, json!({"state_event":"close"}))]
+    );
 }
