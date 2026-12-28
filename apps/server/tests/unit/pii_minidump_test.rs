@@ -269,3 +269,54 @@ fn a_module_with_no_image_is_left_out_as_relay_reads_none() {
     let out = scrubbed_bytes(data, "code_file", "@ip:mask");
     assert!(has(&out, &utf16("127.0.0.1")));
 }
+
+/// A readable minidump in `endian` with one module at `base` whose code view
+/// record is `cv`.
+fn with_module_at(endian: Endian, base: u64, cv: Section) -> Vec<u8> {
+    let context = x86_context(endian, 0xabcd1234, 0x1010);
+    let stack = Memory::with_section(Section::with_endian(endian).append_bytes(STACK), 0x1000);
+    let heap = Memory::with_section(Section::with_endian(endian).append_bytes(HEAP), 0x9000);
+    let thread = Thread::new(endian, 1, &stack, &context);
+    let name = DumpString::new("app.exe", endian);
+    let module = Module::new(endian, base, 0x10000, &name, 0, 0, None).cv_record(&cv);
+    SynthMinidump::with_endian(endian)
+        .add_thread(thread)
+        .add(context)
+        .add_memory(stack)
+        .add_memory(heap)
+        .add_module(module)
+        .add(name)
+        .add(cv)
+        .finish()
+        .expect("a minidump")
+}
+
+#[test]
+fn a_big_endian_module_s_base_is_read_in_its_order() {
+    let endian = Endian::Big;
+    let cv = Section::with_endian(endian)
+        .D32(0x5344_5352) // RSDS
+        .append_bytes(&[0; 16])
+        .D32(1)
+        .append_bytes(b"C:\\127.0.0.1\\app.pdb\0");
+    // High word 0xffff0000, low 0xffffffff: read swapped, it overflows.
+    let data = with_module_at(endian, 0xffff_0000_ffff_ffff, cv);
+    let out = scrubbed_bytes(data, "debug_file", "@ip:mask");
+    assert!(!has(&out, b"\\127.0.0.1\\"));
+    assert!(has(&out, b"app.pdb"));
+}
+
+#[test]
+fn a_code_view_record_too_short_for_its_kind_cannot_be_read() {
+    let endian = Endian::Little;
+    let cv = Section::with_endian(endian).D32(0x5344_5352); // RSDS, and nothing more
+    let mut data = with_module_at(endian, 0x4000, cv);
+    // As the reader rejects it, no part is scrubbed: the file is plain bytes.
+    let settings = DataScrubbing {
+        pii_config: Some(json!({ "applications": { "$heap_memory": ["@ip:mask"] } }).to_string()),
+        ..DataScrubbing::default()
+    };
+    let scrubber = Scrubber::new(&settings).unwrap();
+    assert!(!scrubber.attachment("crash.dmp", Some("event.minidump"), &mut data));
+    assert!(has(&data, HEAP));
+}

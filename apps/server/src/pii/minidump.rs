@@ -108,7 +108,11 @@ fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
     let mut seen = HashSet::new();
     for module in (0..count).map(|i| first + i * MODULE) {
         let field = |offset| u32_in(list, module + offset);
-        let base = u64::from(field(0)?) | u64::from(field(4)?) << 32;
+        let (low, high) = match dump.endian {
+            minidump::Endian::Little => (field(0)?, field(4)?),
+            minidump::Endian::Big => (field(4)?, field(0)?),
+        };
+        let base = u64::from(low) | u64::from(high) << 32;
         let size = field(8)?;
         // The reader leaves out a module with no image, as Relay sees it.
         if size == 0 || base.checked_add(u64::from(size)).is_none() {
@@ -133,6 +137,10 @@ fn parts(data: &[u8]) -> Result<Vec<Part>, Unreadable> {
             PDB20 => 4 + 4 + 4 + 4,
             _ => continue,
         };
+        // The reader rejects a record too short for its kind.
+        if record.len() < skip {
+            return Err(Unreadable);
+        }
         parts.push(Part(Kind::DebugFile, record.start + skip..record.end));
     }
     Ok(merged(parts))
