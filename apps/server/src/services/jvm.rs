@@ -56,11 +56,14 @@ pub fn is_jvm_event(event: &Value) -> bool {
     if JAVA_PLATFORMS.contains(&platform) {
         return true;
     }
-    let java_frame = stacktraces(event).iter().any(|st| {
-        frames_of(st)
-            .iter()
-            .any(|f| JAVA_PLATFORMS.contains(&frame_platform(f, platform)))
-    });
+    // Borrowed, not `stacktraces`: that one clones every frame, and this runs
+    // on every event of every platform.
+    let java_frame = array(&event["exception"]["values"])
+        .iter()
+        .chain(std::iter::once(event))
+        .chain(array(&event["threads"]["values"]))
+        .flat_map(|holder| array(&holder["stacktrace"]["frames"]))
+        .any(|f| JAVA_PLATFORMS.contains(&frame_platform(f, platform)));
     java_frame || !proguard_ids(event).is_empty() || !source_bundle_ids(event).is_empty()
 }
 
