@@ -81,8 +81,9 @@
       // The reader's language, with no catalogue to load: the ones it
       // needs, inline. A Traditional Chinese browser says so in the script or
       // the region (`zh-Hant`, `zh-TW`, `zh-HK`); everything else goes by the
-      // first two letters.
-      const tag = navigator.language || 'en';
+      // first two letters. What follows a single letter (`-x-`, `-u-`) is not
+      // part of either.
+      const tag = (navigator.language || 'en').split(/-[a-z\d]-/i)[0];
       const locale = /^zh-(?!hans)(.*-)?(hant|tw|hk|mo)\b/i.test(tag) ? 'zh-TW' : tag.slice(0, 2);
       const t = {
         es: ['Sin conexión', 'Rustrak necesita conexión con tu servidor para mostrar los errores en vivo.', 'Reintentar'],

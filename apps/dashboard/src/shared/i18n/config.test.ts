@@ -38,6 +38,12 @@ describe('resolveLocale', () => {
     }
   });
 
+  it('reads neither script nor region from an extension or private use', () => {
+    expect(resolveLocale(null, ['zh-CN-x-tw'])).toBe('zh');
+    expect(resolveLocale(null, ['zh-CN-u-rg-twzzzz'])).toBe('zh');
+    expect(resolveLocale(null, ['zh-Hant-x-hans'])).toBe('zh-TW');
+  });
+
   it('keeps a stored Chinese apart from the browser one', () => {
     expect(resolveLocale('zh', ['zh-TW'])).toBe('zh');
     expect(resolveLocale('zh-TW', ['zh-CN'])).toBe('zh-TW');

@@ -78,10 +78,15 @@ export function resolveLocale(
 
 /**
  * Whether a language tag asks for Chinese in Traditional script: by naming the
- * script, or by naming a region that writes in it.
+ * script, or by naming a region that writes in it. An extension or a private
+ * use part (`zh-CN-x-tw`) says nothing about either.
  */
 function isTraditionalChinese(tag: string): boolean {
-  const [base, ...subtags] = tag.trim().toLowerCase().split('-');
+  const [language] = tag
+    .trim()
+    .toLowerCase()
+    .split(/-[a-z\d]-/);
+  const [base, ...subtags] = language.split('-');
   if (base !== 'zh' || subtags.includes('hans')) return false;
   return ['hant', 'tw', 'hk', 'mo'].some((part) => subtags.includes(part));
 }
