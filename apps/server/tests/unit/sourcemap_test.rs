@@ -311,6 +311,29 @@ async fn duplicate_source_paths_keep_their_own_context(
     assert_eq!(frames[1]["post_context"], json!(["end"]));
 }
 
+/// Every section of an index map counts its sources from zero.
+#[tokio::test]
+async fn sections_keep_their_own_context() {
+    let section = |line: u32, text: &str| {
+        json!({"offset": {"line": line, "column": 0}, "map": {
+            "version": 3, "sources": ["shared.ts"], "sourcesContent": [text], "mappings": "AAAA"
+        }})
+    };
+    let map = json!({"version": 3, "sections": [section(0, "first();"), section(1, "second();")]});
+    let provider = FakeSourceMapProvider::with_data(map.to_string().into());
+    let mut event = make_event("bundle.js", "abc123", 1, 1);
+    let frames = &mut event["exception"]["values"][0]["stacktrace"]["frames"];
+    frames.as_array_mut().unwrap().push(json!({
+        "filename": "bundle.js", "lineno": 2, "colno": 1
+    }));
+
+    rewrite_frames(&provider, 1, &mut event).await.unwrap();
+
+    let frames = &event["exception"]["values"][0]["stacktrace"]["frames"];
+    assert_eq!(frames[0]["context_line"], "first();");
+    assert_eq!(frames[1]["context_line"], "second();");
+}
+
 #[tokio::test]
 async fn test_rewrite_cross_project() {
     struct ProjectOneOnlyProvider {
