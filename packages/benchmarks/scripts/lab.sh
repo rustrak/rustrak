@@ -54,8 +54,8 @@ NCPU=$(docker info --format '{{.NCPU}}')
 VPS_CPUS='' VPS_MEM='' VPS_IOPS='' BIN_DIR=/bins
 if [ -n "$VPS" ]; then
     IFS=: read -r VPS_CPUS VPS_MEM VPS_IOPS <<<"$VPS"
-    if ! [[ "$VPS_CPUS" =~ ^[0-9]+$ && "$VPS_MEM" =~ ^[0-9]+$ && "$VPS_IOPS" =~ ^[0-9]*$ ]] ||
-        [ "$VPS_CPUS" -lt 1 ] || [ "$VPS_CPUS" -ge "$NCPU" ]; then
+    if ! [[ "$VPS_CPUS" =~ ^[1-9][0-9]*$ && "$VPS_MEM" =~ ^[1-9][0-9]*$ && "$VPS_IOPS" =~ ^([1-9][0-9]*)?$ ]] ||
+        [ "$VPS_CPUS" -ge "$NCPU" ]; then
         echo "--vps takes CPUS:MEMORY_MIB[:IOPS], with fewer CPUs than Docker's $NCPU" >&2
         exit 2
     fi
@@ -202,6 +202,8 @@ if [ "$BACKEND" = postgres ]; then
 fi
 # The cgroup: this shell moves out of the root one so it can hand memory and
 # io down, and each binary gets a wrapper that joins `server` before it execs.
+# It also drops the database from the page cache: `mixed` restores it from
+# outside `server`, and pages cached there are free for the server to read.
 ENTER=()
 if [ -n "$VPS" ]; then
     DOCKER_ARGS+=(--privileged -e "VPS_MEM=$VPS_MEM" -e "VPS_IOPS=$VPS_IOPS")
@@ -218,7 +220,7 @@ if [ -n "$VPS" ]; then
             echo "$(cat $disk/dev) riops=$VPS_IOPS wiops=$VPS_IOPS" > $cg/server/io.max
         fi
         for bin in /bins/*; do
-            printf "#!/bin/sh\necho \$\$ > $cg/server/cgroup.procs\nexec $bin \"\$@\"\n" > /vps/${bin##*/}
+            printf "#!/bin/sh\necho \$\$ > $cg/server/cgroup.procs\nfor f in rustrak.db*; do [ -e \"\$f\" ] && dd if=\"\$f\" iflag=nocache count=0 status=none; done\nexec $bin \"\$@\"\n" > /vps/${bin##*/}
             chmod +x /vps/${bin##*/}
         done
         exec "$@"' lab)
