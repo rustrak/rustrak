@@ -4657,6 +4657,44 @@ async fn events_find_the_issue_opened_before_package_frames_left_the_app() {
     assert_eq!(frames[4]["in_app"], false);
 }
 
+/// In 0.41 the package was already out of the app, but the loader still counted.
+#[actix_web::test]
+async fn events_find_the_issue_opened_before_ignore_list() {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3,
+            "sources": ["webpack:///webpack/bootstrap", "node_modules/ui/index.js", "src/page.ts"],
+            "sourcesContent": ["start();", "update();", "render();"],
+            "mappings": "AAAA;ACAA;ACAA",
+            "ignoreList": [0]
+        })
+        .to_string(),
+    };
+    let mut event = shop_event();
+    let frames = event["exception"]["values"][0]["stacktrace"]["frames"]
+        .as_array_mut()
+        .unwrap();
+    frames.truncate(3);
+    for (i, frame) in frames.iter_mut().enumerate() {
+        frame["lineno"] = json!(i + 1);
+        frame["colno"] = json!(1);
+    }
+
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Ignore list upgrade").await;
+    let dir = TempDir::new().unwrap();
+    let key = "TypeError ⋄ bootstrap ⋄ start(); ⋄ page.ts ⋄ render();";
+    let old =
+        create_issue_under_key(&db.pool, dir.path(), project.id, event.clone(), key.into()).await;
+    let stored = digest_with_map(&db.pool, dir.path(), project.id, event, files).await;
+
+    assert_eq!(only_issue(&db.pool, project.id).await.id, old.id);
+    assert_eq!(
+        rustrak::services::calculate_grouping_key(&stored.data),
+        "TypeError ⋄ page.ts ⋄ render();"
+    );
+}
+
 /// Relay reads a bare array as `{"values": [...]}`, so its frames are source
 /// mapped too. The issue opened under their minified names keeps its events.
 #[rstest::rstest]

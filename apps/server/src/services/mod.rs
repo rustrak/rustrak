@@ -70,7 +70,8 @@ pub use gen_ai::{
 };
 pub use grouping::{
     DenormalizedFields, calculate_grouping_key, calculate_grouping_key_v2,
-    calculate_grouping_key_v3, get_denormalized_fields, hash_grouping_key,
+    calculate_grouping_key_v3, calculate_grouping_key_v4, get_denormalized_fields,
+    hash_grouping_key,
 };
 pub use invitation::InvitationService;
 pub use issue::IssueService;

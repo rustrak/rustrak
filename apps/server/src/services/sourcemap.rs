@@ -912,9 +912,7 @@ fn manifest_files(manifest: &serde_json::Value) -> serde_json::Map<String, serde
 /// Every JavaScript frame's `in_app` is then decided again, with a source map
 /// or without one.
 ///
-/// Returns what the release before would have stored where that groups
-/// differently, for
-/// [`calculate_grouping_key_v3`](crate::services::calculate_grouping_key_v3).
+/// Returns the fields that grouped differently in earlier releases.
 pub async fn rewrite_frames(
     provider: &dyn SourceMapProvider,
     project_id: i32,
@@ -941,8 +939,8 @@ pub async fn rewrite_frames(
     // debug_id, shared by every frame under either root key. Symbolicator does
     // the same in `SourceMapLookup::get_module`.
     let mut parsed: ParsedMaps = HashMap::new();
-    let mut sources = SourceUrls::new();
-    let mut before = FieldsBefore::new();
+    let mut sources = MappedSources::new();
+    let mut before = FieldsBefore::default();
     if !images_map.is_empty() {
         for root_key in STACKTRACE_ROOTS {
             let frames_before = rewrite_frames_under(
@@ -954,10 +952,10 @@ pub async fn rewrite_frames(
                 &mut parsed,
                 &mut sources,
             );
-            before.extend(frames_before.await?);
+            before.v3.extend(frames_before.await?);
         }
     }
-    before.extend(correct_in_app(event_data, &sources));
+    correct_in_app(event_data, &sources, &mut before);
 
     Ok(before)
 }
@@ -965,15 +963,23 @@ pub async fn rewrite_frames(
 /// The event's keys whose `values` carry stack traces.
 const STACKTRACE_ROOTS: [&str; 2] = ["exception", "threads"];
 
-/// The original source's URL of each frame a source map resolved, by root key,
-/// value index and frame index.
-type SourceUrls = HashMap<(&'static str, usize, usize), String>;
+/// A source map's `ignoreList` identifies sources by index, even when two
+/// sources share the same URL.
+struct MappedSource {
+    by_path: Option<bool>,
+    ignored: bool,
+}
+
+type MappedSources = HashMap<(&'static str, usize, usize), MappedSource>;
 
 /// Sets `in_app` on the JavaScript frames whose location decides it, as
 /// Sentry's `process_js_stacktraces` does. The SDK sees only the URL it runs
-/// from, which a bundle's packages share. Returns the values that changed.
-fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> FieldsBefore {
-    let mut before = FieldsBefore::new();
+/// from, which a bundle's packages share.
+fn correct_in_app(
+    event_data: &mut serde_json::Value,
+    sources: &MappedSources,
+    before: &mut FieldsBefore,
+) {
     let event_platform = event_data["platform"].as_str().map(str::to_string);
     for root_key in STACKTRACE_ROOTS {
         let Some(values) = event_data
@@ -991,24 +997,28 @@ fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> F
                 continue;
             };
             for (frame_idx, frame) in frames.iter_mut().enumerate() {
+                let pointer = || {
+                    format!("/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}/in_app")
+                };
                 let in_app = match sources.get(&(root_key, value_idx, frame_idx)) {
-                    Some(url) => is_in_app(url),
+                    Some(source) if source.ignored => {
+                        // 0.41 used the path, falling back to the SDK's flag.
+                        if source.by_path.unwrap_or(frame["in_app"] == true) {
+                            before.v4.push((pointer(), true.into()));
+                        }
+                        Some(false)
+                    }
+                    Some(source) => source.by_path,
                     None => unmapped_in_app(frame, event_platform.as_deref()),
                 };
                 let Some(in_app) = in_app else { continue };
                 let old = std::mem::replace(&mut frame["in_app"], in_app.into());
                 if (old == true) != in_app {
-                    before.push((
-                        format!(
-                            "/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}/in_app"
-                        ),
-                        old,
-                    ));
+                    before.v3.push((pointer(), old));
                 }
             }
         }
     }
-    before
 }
 
 /// What the place a frame ran from says about `in_app`, when no source map
@@ -1096,9 +1106,14 @@ fn section_for(
 /// records a miss so the next frame does not ask the provider again.
 type ParsedMaps = HashMap<String, Option<Arc<sourcemap::DecodedMap>>>;
 
-/// JSON pointers into an event, each with the value the release before had
-/// there.
-pub type FieldsBefore = Vec<(String, serde_json::Value)>;
+/// Each list restores an earlier grouping key from the fully rewritten event.
+#[derive(Debug, Default)]
+pub struct FieldsBefore {
+    /// Up to 0.40, frames used different columns and kept the SDK's `in_app`.
+    pub v3: Vec<(String, serde_json::Value)>,
+    /// In 0.41, paths determined `in_app` without consulting `ignoreList`.
+    pub v4: Vec<(String, serde_json::Value)>,
+}
 
 async fn load_decoded_map(
     provider: &dyn SourceMapProvider,
@@ -1116,7 +1131,7 @@ async fn load_decoded_map(
 
 /// Rewrites every frame under `event_data[root_key]["values"][*]["stacktrace"]["frames"]`.
 /// `root_key` is `"exception"` or `"threads"` — see [`rewrite_frames`]. Returns
-/// the frames the release before resolved to another token.
+/// the frames that resolved to another token up to 0.40.
 async fn rewrite_frames_under(
     provider: &dyn SourceMapProvider,
     project_id: i32,
@@ -1124,9 +1139,9 @@ async fn rewrite_frames_under(
     root_key: &'static str,
     images_map: &HashMap<String, String>,
     parsed: &mut ParsedMaps,
-    sources: &mut SourceUrls,
-) -> AppResult<FieldsBefore> {
-    let mut before = FieldsBefore::new();
+    sources: &mut MappedSources,
+) -> AppResult<Vec<(String, serde_json::Value)>> {
+    let mut before = Vec::new();
     // Iterate by index to avoid holding a &mut borrow across .await points.
     let value_count = event_data[root_key]["values"]
         .as_array()
@@ -1216,10 +1231,13 @@ async fn rewrite_frames_under(
                     frame_before,
                 ));
             }
-            if let Some(source) = resolve(frame, found) {
+            if let Some((source, ignored)) = resolve(frame, found) {
                 let script = abs_path.as_deref().or(filename.as_deref());
-                let url = source_url(script, &source);
-                sources.insert((root_key, value_idx, frame_idx), url);
+                let by_path = is_in_app(&source_url(script, &source));
+                sources.insert(
+                    (root_key, value_idx, frame_idx),
+                    MappedSource { by_path, ignored },
+                );
             }
         }
     }
@@ -1256,14 +1274,14 @@ fn find_token(decoded: &sourcemap::DecodedMap, line: u32, col: u32) -> Option<Fo
 }
 
 /// Rewrites a frame from the token found for it, or leaves it as it is when
-/// that token maps to no source. Returns the original source, if the map names
-/// it.
+/// that token maps to no source. Returns the original source name and whether
+/// the section containing the token lists that source in `ignoreList`.
 fn resolve_frame(
     frame: &mut serde_json::Value,
     found: Found,
     debug_id: &str,
     source_lines: &mut HashMap<(usize, String), Option<SourceLines>>,
-) -> Option<String> {
+) -> Option<(String, bool)> {
     let Found {
         map,
         line,
@@ -1359,7 +1377,7 @@ fn resolve_frame(
     frame["context_line"] = context_line.into();
     frame["pre_context"] = pre_context.into();
     frame["post_context"] = post_context.into();
-    original_file
+    original_file.map(|file| (file, sm.ignore_list().any(|&id| id == token.get_src_id())))
 }
 
 /// One file to assemble, as an assemble request describes it.

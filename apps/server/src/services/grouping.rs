@@ -29,10 +29,19 @@ pub fn calculate_grouping_key(event_data: &Value) -> String {
     )
 }
 
+/// The key as Rustrak computed it in 0.41, before respecting `ignoreList`.
+pub fn calculate_grouping_key_v4(event_data: &mut Value, before: &mut FieldsBefore) -> String {
+    key_with_fields(event_data, &mut before.v4)
+}
+
 /// The key as Rustrak computed it up to 0.40, when source maps resolved frames
 /// differently and the `in_app` of JavaScript frames stayed as sent: with what
 /// `rewrite_frames` returned put back.
 pub fn calculate_grouping_key_v3(event_data: &mut Value, before: &mut FieldsBefore) -> String {
+    key_with_fields(event_data, &mut before.v3)
+}
+
+fn key_with_fields(event_data: &mut Value, before: &mut [(String, Value)]) -> String {
     let swap = |event_data: &mut Value, (pointer, value): &mut (String, Value)| {
         if let Some(field) = event_data.pointer_mut(pointer) {
             std::mem::swap(field, value);

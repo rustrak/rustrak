@@ -844,6 +844,74 @@ async fn a_frame_mapped_into_a_package_is_not_in_app(#[case] root: &str) {
     );
 }
 
+/// GH #808: the loader stays visible, but only the application frame groups the error.
+#[tokio::test]
+async fn ignore_list_keeps_webpack_bootstrap_out_of_the_app() {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3,
+            "sources": ["webpack://_N_E/webpack/bootstrap", "webpack://_N_E/./src/page.ts"],
+            "sourcesContent": ["runPage();", "throw new Error('test');"],
+            "mappings": "AAAA;ACAA",
+            "ignoreList": [0]
+        })
+        .to_string(),
+    };
+    let mut event = make_event("bundle.js", "abc123", 1, 1);
+    event["platform"] = json!("javascript");
+    let exception = &mut event["exception"]["values"][0];
+    exception["type"] = json!("Error");
+    let frames = &mut exception["stacktrace"]["frames"];
+    frames[0]["in_app"] = json!(true);
+    // @sentry/browser uses "?" for an unnamed call, as in shop_event.
+    frames[0]["function"] = json!("?");
+    let mut page = frames[0].clone();
+    page["lineno"] = json!(2);
+    frames.as_array_mut().unwrap().push(page);
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    let key = calculate_grouping_key(&event);
+    let frames = &mut event["exception"]["values"][0]["stacktrace"]["frames"];
+    assert_eq!(frames[0]["filename"], "webpack://_N_E/webpack/bootstrap");
+    assert_eq!(frames[0]["in_app"], false);
+    assert_eq!(frames[0]["context_line"], "runPage();");
+    assert_eq!(frames[1]["filename"], "webpack://_N_E/./src/page.ts");
+    assert_eq!(frames[1]["in_app"], true);
+    frames.as_array_mut().unwrap().remove(0);
+    assert_eq!(key, calculate_grouping_key(&event));
+}
+
+/// Ignore entries refer to source indices within one section, even for
+/// duplicate paths and maps without embedded source text.
+#[rstest::rstest]
+#[case(1, true)]
+#[case(2, false)]
+#[case(3, true)]
+#[tokio::test]
+async fn ignore_list_is_local_to_the_mapped_section(#[case] line: u64, #[case] in_app: bool) {
+    let sources = ["webpack:///shared.js", "webpack:///shared.js"];
+    let map = json!({
+        "version": 3,
+        "sections": [
+            {"offset": {"line": 0, "column": 0}, "map": {
+                "version": 3, "sources": sources, "mappings": "AAAA;ACAA", "ignoreList": [1]
+            }},
+            {"offset": {"line": 2, "column": 0}, "map": {
+                "version": 3, "sources": sources, "mappings": "ACAA"
+            }}
+        ]
+    });
+    let files = FakeSourceMapProvider::with_data(map.to_string().into());
+    let mut event = make_event("bundle.js", "abc123", line, 1);
+    event["threads"] = event["exception"].take();
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    let frame = &event["threads"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(frame["in_app"], in_app);
+}
+
 /// A frame a source map resolves to `source`, in a script at `script`.
 #[rstest::rstest]
 #[case::relative("../../node_modules/list-kit/index.js", json!(true), false)]
@@ -939,7 +1007,7 @@ async fn an_unmapped_frame_is_in_app_by_its_path(
         vec![(changed, json!(sdk))]
     };
     assert_eq!(
-        before, expected,
+        before.v3, expected,
         "the older grouping key needs the old value"
     );
 }
