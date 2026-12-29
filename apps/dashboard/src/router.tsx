@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter } from '@tanstack/react-router';
+import { basePath } from '@/shared/lib/base-path';
 import { lastIssueSort } from '@/shared/lib/last-pick';
 import { pageTransition } from '@/shared/lib/page-transition';
 import { lastPeriod } from '@/shared/lib/period';
@@ -15,13 +16,14 @@ const animatesPages = () =>
 /**
  * The router.
  *
- * `basepath` is left at `/` deliberately: the bundle is served from the root of
- * the server's origin, and a sub-path deployment would have to change this
- * *and* `base` in `vite.config.ts` together.
+ * `basepath` is where the server says it is reached (`shared/lib/base-path.ts`),
+ * `/` for most. The router takes it off every address it reads and adds it to
+ * every one it writes, so routes, links and `navigate` are written without it.
  */
 export function createAppRouter(queryClient: QueryClient) {
   const router = createRouter({
     routeTree,
+    basepath: basePath() || '/',
     context: { queryClient },
     // No pending timing here: loaders never wait, so a navigation commits at
     // once and the page's own `pendingComponent` is what shows while its

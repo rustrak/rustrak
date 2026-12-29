@@ -7,6 +7,7 @@ import {
 } from '@rustrak/plugin/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo } from 'react';
+import { basePath } from '@/shared/lib/base-path';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 import { useRouter } from '@/shared/ui/hooks/use-router';
 import { pluginQueries } from '../../api/queries';
@@ -42,6 +43,7 @@ export function PluginScope({
     () => ({
       pluginId,
       publicUrl: plugin?.publicUrl ?? '',
+      basePath: basePath(),
       projectId,
       messages,
       navigate: push,

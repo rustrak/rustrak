@@ -14,6 +14,7 @@ use crate::config::Config;
 use crate::db::DbPool;
 use crate::digest::processors::Processors;
 use crate::digest::session_aggregator::SessionAggregator;
+use crate::middleware::base_path::{BasePath, base_path};
 use crate::plugins::host::PluginHost;
 use crate::routes::dashboard::Dashboard;
 use crate::routes::metrics::MetricsEndpoint;
@@ -66,6 +67,7 @@ pub struct AppState {
     /// Detected once: `HttpServer::new` builds the app once per worker, and a
     /// directory appearing halfway through would split the server.
     pub dashboard: Option<Dashboard>,
+    base_path: BasePath,
     #[cfg(feature = "openapi")]
     openapi: utoipa::openapi::OpenApi,
     #[cfg(feature = "openapi")]
@@ -137,7 +139,12 @@ impl AppState {
         .await
         .map_err(|e| std::io::Error::other(format!("Ingest directory error: {e}")))?;
 
-        let dashboard = Dashboard::from_config(&config.dashboard);
+        let dashboard = Dashboard::from_config(&config.dashboard).map(|dashboard| {
+            match config.public_dashboard_url().and_then(base_path) {
+                Some(base) => dashboard.under(&base),
+                None => dashboard,
+            }
+        });
         let telemetry_status =
             match telemetry::decide(&config.telemetry, telemetry::posthog::compiled_key()) {
                 Ok(()) => TelemetryStatus::Enabled {
@@ -187,6 +194,8 @@ impl AppState {
             config.plugin_registry_keys.clone(),
         );
 
+        let base_path = BasePath::from_config(&config);
+
         #[cfg(feature = "openapi")]
         let openapi = <crate::openapi::ApiDoc as utoipa::OpenApi>::openapi();
 
@@ -215,6 +224,7 @@ impl AppState {
             registry: web::Data::new(registry),
             forwarder: web::Data::new(Default::default()),
             dashboard,
+            base_path,
         })
     }
 
@@ -575,6 +585,8 @@ pub fn app(
             )
             .build(),
         )
+        // Outermost: everything below sees the path without its base.
+        .wrap(state.base_path.clone())
         .configure(crate::routes::configure);
 
     #[cfg(feature = "openapi")]

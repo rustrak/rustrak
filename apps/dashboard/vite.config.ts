@@ -108,9 +108,15 @@ export default defineConfig(({ mode }) => {
   );
 
   return {
-    // Served from the root of the server's origin. A sub-path deployment would
-    // change this *and* the router's basepath in `src/router.tsx`.
+    // Built for the root of an origin, and served under a sub-path as it is.
+    // `index.html` keeps absolute addresses, which the server prefixes; a
+    // relative one would break on `/projects/42`. Everything a bundle names is
+    // relative to the bundle, so no path is compiled into it.
     base: '/',
+    experimental: {
+      renderBuiltUrl: (_file, { hostType }) =>
+        hostType === 'html' ? undefined : { relative: true },
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

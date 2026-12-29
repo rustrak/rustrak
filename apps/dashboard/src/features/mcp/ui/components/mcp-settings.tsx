@@ -26,6 +26,7 @@ import {
   type SnippetClient,
 } from '@/features/mcp/lib/snippets';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { absoluteUrl } from '@/shared/lib/base-path';
 import { CodeBlock } from '@/shared/ui/components/code-block';
 import { Link } from '@/shared/ui/components/link';
 import { type CopyFlags, useCopyFlags } from '@/shared/ui/hooks/use-copy-flags';
@@ -66,7 +67,7 @@ export function McpSettings({
   const [helpOpen, setHelpOpen] = useState(false);
   const copyFlags = useCopyFlags();
   const signInAvailable = settings.url !== null;
-  const url = settings.url ?? `${window.location.origin}/mcp`;
+  const url = settings.url ?? absoluteUrl('/mcp');
 
   const toggle = (next: boolean) =>
     update.mutate(next, {

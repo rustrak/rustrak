@@ -22,6 +22,12 @@
     -->
     <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <!--
+      Where the application is served, `/` in the build. A server reached under
+      a sub-path rewrites this and every address below that starts with a slash
+      (`Dashboard::under`), and `shared/lib/base-path.ts` reads it.
+    -->
+    <meta name="rustrak-base" content="/" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

@@ -23,6 +23,7 @@ import {
 import { STATUS_TONE } from '@/features/issue/model/status';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { withBase } from '@/shared/lib/base-path';
 import { isInlineImage } from '@/shared/lib/utils';
 import { Link } from '@/shared/ui/components/link';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
@@ -60,7 +61,7 @@ export function FeedbackDetail({
   const received = new Date(feedback.created_at);
   const issueHref = `/projects/${projectId}/issues/${feedback.id}`;
   const attachmentHref = (attachment: AttachmentInfo) =>
-    `/api/projects/${projectId}/attachments/${attachment.id}`;
+    withBase(`/api/projects/${projectId}/attachments/${attachment.id}`);
 
   return (
     <article className="@container flex min-h-0 flex-1 flex-col overflow-y-auto">

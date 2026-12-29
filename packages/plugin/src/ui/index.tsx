@@ -42,6 +42,11 @@ export interface PluginContextValue {
    * DSN: `PUBLIC_URL`. The dashboard may be on a host of its own.
    */
   publicUrl: string;
+  /**
+   * What goes before a path on this server in the browser: `/rustrak` when
+   * the dashboard is served under a sub-path, else empty.
+   */
+  basePath?: string;
   /** The project, on project pages and widgets. */
   projectId?: number;
   /** The plugin's messages, by language. */
@@ -256,7 +261,7 @@ function queryString(search: Search = {}): string {
   return params.size > 0 ? `?${params}` : '';
 }
 
-type Where = Pick<PluginContextValue, 'pluginId' | 'projectId'>;
+type Where = Pick<PluginContextValue, 'pluginId' | 'projectId' | 'basePath'>;
 
 /** Under a project when there is one: `/projects/3<rest>`, else `<rest>`. */
 const scoped = (ctx: Where, rest: string) =>
@@ -270,13 +275,13 @@ export function pluginHref(ctx: Where, page: string, search?: Search): string {
 
 /** The URL of one of the plugin's own routes. */
 const pluginUrl = (ctx: Where, path: string, search?: Search) =>
-  `/api${scoped(ctx, `/plugins/${ctx.pluginId}`)}${path}${queryString(search)}`;
+  `${ctx.basePath ?? ''}/api${scoped(ctx, `/plugins/${ctx.pluginId}`)}${path}${queryString(search)}`;
 
 /** Where the browser reads the plugin's settings, here. */
 const settingsUrl = (ctx: Where) =>
   ctx.projectId === undefined
-    ? `/api/settings/plugins/${ctx.pluginId}/settings`
-    : `/api/projects/${ctx.projectId}/plugin-settings/${ctx.pluginId}`;
+    ? `${ctx.basePath ?? ''}/api/settings/plugins/${ctx.pluginId}/settings`
+    : `${ctx.basePath ?? ''}/api/projects/${ctx.projectId}/plugin-settings/${ctx.pluginId}`;
 
 /**
  * The query cache's keys for a plugin, shared with the dashboard: what its
@@ -303,10 +308,10 @@ export function HostLink({
   className?: string;
   children: ReactNode;
 }) {
-  const { navigate } = usePlugin();
+  const { navigate, basePath = '' } = usePlugin();
   return (
     <a
-      href={href}
+      href={href.startsWith('/') ? `${basePath}${href}` : href}
       className={className}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -538,9 +543,10 @@ export function useRustrakApi<T = unknown>(
   path: string,
   options: { enabled?: boolean } = {},
 ): UseQueryResult<T> {
+  const { basePath = '' } = usePlugin();
   return useQuery({
     queryKey: ['rustrak', path],
-    queryFn: () => call(path) as Promise<T>,
+    queryFn: () => call(`${basePath}${path}`) as Promise<T>,
     enabled: options.enabled,
   });
 }

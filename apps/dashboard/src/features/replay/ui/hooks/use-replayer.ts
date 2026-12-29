@@ -6,6 +6,7 @@ import {
 } from '@/features/replay/lib/recording';
 import { Replayer } from '@/features/replay/lib/replayer/replayer';
 import { idleSpans, type Span } from '@/features/replay/lib/replayer/track';
+import { withBase } from '@/shared/lib/base-path';
 
 /** The playhead is published in steps this long: ten renders a second. */
 const STEP_MS = 100;
@@ -79,7 +80,9 @@ export function useReplayer({
     const replayer = new Replayer(root, events, {
       ...opening.current,
       videoUrl: (segmentId) =>
-        `/api/projects/${projectId}/replays/${replayId}/videos/${segmentId}`,
+        withBase(
+          `/api/projects/${projectId}/replays/${replayId}/videos/${segmentId}`,
+        ),
       // Up, not down: a seek to a row lands on it, not on the one before.
       onTime: (now) => setTime(Math.ceil(now / STEP_MS) * STEP_MS),
       onFinish: () => setPlaying(false),
