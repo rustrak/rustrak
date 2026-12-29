@@ -92,6 +92,8 @@ watching that test, and only that test, go red.
 | The chosen language is kept on the account | `settings` | The language not saved |
 | The logo reopens a page on its default view, a different order picked on the page stays | `saved-views` | The default skipped on a second visit, or forced over the reader's pick |
 | An invited member sets a password and is signed in | `team` | Accepting that does not sign in |
+| Under a sub-path: sign in, back to the issue, reload, and no request outside it | `sub-path` | An address without the base path, or a session cookie for the whole host |
+| Under a sub-path, the server's internal address signs in too | `sub-path` | A session cookie the page's own address does not send |
 | On a phone, the tab bar reaches an issue | `mobile` | The tab pointing elsewhere |
 | On a phone, a settings header keeps its title whole | `mobile` | Actions crushing the title to an ellipsis (#579) |
 | On a phone, a scope filter shows its whole name | `mobile` | Filters in equal shares, cutting "Environment" beside "14d" |

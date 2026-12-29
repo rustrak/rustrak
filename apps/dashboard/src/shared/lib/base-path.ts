@@ -7,23 +7,11 @@
  * `rustrak-base` meta tag (`Dashboard::under` in `routes/dashboard.rs`). The
  * router adds it to every link by itself, so only an address the router does
  * not draw needs `withBase`: an attachment, a script, a link to copy.
- */
-
-/**
- * `configured` as the prefix to use on a page at `pathname`.
  *
- * None when the page is not under it: the server answers without the prefix
- * too, so someone opening it by its internal address (`http://10.0.0.5:8080/`)
- * stays at the root they came in by.
+ * The server answers without the path too (`http://10.0.0.5:8080/` skips the
+ * proxy), and the router then moves the page to its address with it. The
+ * session cookie covers that address only, so there is no root to stay at.
  */
-export function basePathFor(
-  configured: string | null | undefined,
-  pathname: string,
-): string {
-  const base = (configured ?? '').replace(/\/+$/, '');
-  return pathname === base || pathname.startsWith(`${base}/`) ? base : '';
-}
-
 let base: string | undefined;
 
 /**
@@ -33,11 +21,10 @@ let base: string | undefined;
  */
 export function basePath(): string {
   if (typeof document === 'undefined') return '';
-  base ??= basePathFor(
+  base ??= (
     document.querySelector<HTMLMetaElement>('meta[name="rustrak-base"]')
-      ?.content,
-    window.location.pathname,
-  );
+      ?.content ?? ''
+  ).replace(/\/+$/, '');
   return base;
 }
 

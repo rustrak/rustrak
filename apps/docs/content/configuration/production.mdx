@@ -140,6 +140,9 @@ server {
     location = /.well-known/oauth-authorization-server/rustrak {
         proxy_pass http://server:8080;
     }
+    location = /.well-known/oauth-protected-resource/rustrak/mcp {
+        proxy_pass http://server:8080;
+    }
 }
 ```
 
@@ -153,10 +156,18 @@ Sentry SDKs support. Sign-in callbacks carry it as well: for
 [single sign-on](/configuration/sso), register
 `https://example.com/rustrak/auth/sso/callback` with your provider.
 
-The path cannot begin with one the server uses itself (`/api`, `/auth`,
-`/assets`, `/docs` and so on). The session cookie covers the whole hostname, so
-two Rustrak installations under one hostname sign each other out; give each its
-own hostname. The separate `rustrak-ui` image is served from the root only.
+The path cannot begin with one Rustrak uses itself, like `/api`, `/auth`,
+`/projects` or `/settings`. The server logs a warning and ignores such a path.
+
+The session cookie is sent to that path only, so the other applications on the
+host do not receive it, and two Rustrak installations can live side by side. A
+browser still treats the whole hostname as one site: a script running in any
+application there can act as whoever is signed in to Rustrak. Share a hostname
+only with applications you trust, and use a hostname of its own otherwise.
+
+The separate `rustrak-ui` image is served from the root only. If you use it
+with a path in `PUBLIC_URL`, set `DASHBOARD_URL` to the image's address, or
+signing in will not last.
 
 ### Two hostnames
 

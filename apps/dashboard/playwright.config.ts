@@ -9,6 +9,11 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const port = Number(process.env.E2E_PORT ?? 8790);
 export const baseURL = `http://127.0.0.1:${port}`;
+/** The same server under a sub-path, for `sub-path.spec.ts`. */
+const subPathPort = port + 1;
+const subPathServerPort = port + 2;
+export const subPathServerURL = `http://127.0.0.1:${subPathServerPort}`;
+export const subPathURL = `http://127.0.0.1:${subPathPort}/rustrak`;
 const CI = Boolean(process.env.CI);
 
 export default defineConfig({
@@ -39,14 +44,30 @@ export default defineConfig({
       dependencies: ['setup'],
     },
   ],
-  webServer: {
-    command: 'bash e2e/start-server.sh',
-    url: `${baseURL}/health`,
-    env: { E2E_PORT: String(port) },
-    // A cold `cargo run` compiles the server first.
-    timeout: 10 * 60_000,
-    reuseExistingServer: !CI,
-    stdout: 'ignore',
-    stderr: 'pipe',
-  },
+  webServer: [
+    {
+      command: 'bash e2e/start-server.sh',
+      url: `${baseURL}/health`,
+      env: { E2E_PORT: String(port) },
+      // A cold `cargo run` compiles the server first.
+      timeout: 10 * 60_000,
+      reuseExistingServer: !CI,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+    {
+      command: 'bash e2e/start-server.sh',
+      url: `${subPathServerURL}/health`,
+      env: { E2E_PORT: String(subPathServerPort), PUBLIC_URL: subPathURL },
+      timeout: 10 * 60_000,
+      reuseExistingServer: !CI,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+    {
+      command: `node e2e/sub-path-proxy.mjs ${subPathPort} ${subPathServerPort}`,
+      url: `${subPathURL}/health`,
+      reuseExistingServer: !CI,
+    },
+  ],
 });

@@ -571,6 +571,7 @@ pub fn app(
                 state.config.security.session_key.clone(),
             )
             .cookie_name(SESSION_COOKIE.to_string())
+            .cookie_path(state.base_path.cookie_path())
             .cookie_secure(state.config.security.ssl_proxy)
             .cookie_http_only(true)
             .cookie_same_site(actix_web::cookie::SameSite::Lax)

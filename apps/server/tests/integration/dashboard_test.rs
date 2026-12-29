@@ -479,3 +479,44 @@ async fn a_sub_path_is_served_with_and_without_its_prefix() {
         }
     }
 }
+
+/// The browser sends the session to Rustrak's own path only: not to the other
+/// applications of the host, nor to another Rustrak beside this one.
+#[actix_web::test]
+async fn the_session_cookie_covers_the_sub_path_only() {
+    for (public_url, path) in [
+        (None, "/"),
+        (Some("https://example.com"), "/"),
+        (Some("https://example.com/rustrak"), "/rustrak"),
+    ] {
+        let db = crate::common::TestDb::new().await;
+        rustrak::services::UsersService::create_user(
+            &db.pool,
+            &rustrak::models::CreateUserRequest {
+                email: "admin@example.com".to_string(),
+                password: "a-password".to_string(),
+            },
+            rustrak::models::UserRole::Admin,
+        )
+        .await
+        .expect("a user");
+        let mut config = crate::common::config();
+        config.public_url = public_url.map(str::to_string);
+        let app = crate::common::app_with_config(&db.pool, config).await;
+
+        let login = test::TestRequest::post()
+            .uri("/auth/login")
+            .set_json(serde_json::json!({
+                "email": "admin@example.com", "password": "a-password"
+            }))
+            .to_request();
+        let resp = test::call_service(&app, login).await;
+        assert_eq!(resp.status(), 200, "{public_url:?}");
+        let cookie = resp
+            .response()
+            .cookies()
+            .find(|c| c.name() == rustrak::app::SESSION_COOKIE)
+            .expect("a session cookie");
+        assert_eq!(cookie.path(), Some(path), "{public_url:?}");
+    }
+}

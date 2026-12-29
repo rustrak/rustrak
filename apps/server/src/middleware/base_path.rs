@@ -24,13 +24,31 @@ use std::sync::Arc;
 use crate::config::Config;
 use crate::routes::dashboard::API_PREFIXES;
 
+/// The first segment of every address the dashboard has: its pages and the
+/// directories of its build. `base-path.test.ts` in the dashboard's
+/// architecture suite compares it with both.
+const DASHBOARD_PATHS: [&str; 11] = [
+    "/assets",
+    "/icons",
+    "/invite",
+    "/issues",
+    "/link-account",
+    "/login",
+    "/oauth",
+    "/plugins",
+    "/projects",
+    "/screenshots",
+    "/settings",
+];
+
 /// The path of `url`, without a trailing slash: `/rustrak` for
 /// `https://example.com/rustrak`, `None` for a URL at the root.
 ///
 /// `None` as well, with a warning, for a path the server cannot take off a
 /// request: one of its own (`https://example.com/api` would make
-/// `/api/projects` two things at once), or one with characters that would
-/// need escaping in a URL or in the shell's HTML.
+/// `/api/projects` two things at once, and `/projects` the dashboard's
+/// `/projects/1`), or one with characters that would need escaping in a URL
+/// or in the shell's HTML.
 pub fn base_path(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let path = rest[rest.find('/')?..].trim_end_matches('/');
@@ -45,7 +63,7 @@ pub fn base_path(url: &str) -> Option<String> {
     });
     let reserved = API_PREFIXES
         .iter()
-        .chain(&["/assets"])
+        .chain(&DASHBOARD_PATHS)
         .any(|prefix| strip(path, prefix).is_some());
     if !plain || reserved {
         log::warn!(
@@ -69,7 +87,8 @@ fn strip<'a>(path: &'a str, base: &str) -> Option<&'a str> {
 pub struct BasePath {
     /// Every prefix to remove, longest first.
     prefixes: Arc<[String]>,
-    /// The dashboard's own, which redirects to its pages carry.
+    /// The dashboard's own, which redirects to its pages and the session
+    /// cookie carry.
     dashboard: Arc<str>,
 }
 
@@ -103,11 +122,22 @@ impl BasePath {
         })
     }
 
+    /// The `Path` of the session cookie: the dashboard's own, so that the
+    /// browser does not send the session to the host's other applications,
+    /// nor one Rustrak's to another.
+    pub fn cookie_path(&self) -> String {
+        if self.dashboard.is_empty() {
+            "/".to_string()
+        } else {
+            self.dashboard.to_string()
+        }
+    }
+
     /// `location` under the dashboard's base path, if it is a path of ours.
+    /// Handlers name routes, which never carry the base.
     fn redirect(&self, location: &str) -> Option<String> {
         let ours = location.starts_with('/') && !location.starts_with("//");
-        (ours && !self.dashboard.is_empty() && strip(location, &self.dashboard).is_none())
-            .then(|| format!("{}{location}", self.dashboard))
+        (ours && !self.dashboard.is_empty()).then(|| format!("{}{location}", self.dashboard))
     }
 }
 
@@ -221,6 +251,11 @@ mod tests {
             "https://example.com/../b",
             "https://example.com/a?b=c",
             "https://example.com/a\"><script>",
+            // The dashboard's own: the router would read `/projects/1` as the
+            // page `/1`, and a redirect to `/settings/...` as already prefixed.
+            "https://example.com/projects",
+            "https://example.com/settings/",
+            "https://example.com/link-account",
         ] {
             assert_eq!(base_path(url), None, "{url}");
         }
@@ -280,6 +315,7 @@ mod tests {
         );
         assert_eq!(base.redirect("https://id.example.com/authorize"), None);
         assert_eq!(base.redirect("//other.example.com"), None);
+        assert_eq!(base.cookie_path(), "/errors/ui");
     }
 
     #[test]
@@ -287,5 +323,6 @@ mod tests {
         let base = base("https://example.com", None);
         assert_eq!(base.route("/projects"), None);
         assert_eq!(base.redirect("/login"), None);
+        assert_eq!(base.cookie_path(), "/");
     }
 }

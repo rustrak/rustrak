@@ -78,7 +78,8 @@ Everything follows from that:
 - The server may be under a sub-path (`PUBLIC_URL=https://example.com/rustrak`).
   The router adds it to links by itself; any other address of this server
   (`<img src>`, `<a href>` to a file, `fetch`, a link to copy) goes through
-  `withBase` or `absoluteUrl` (`src/shared/lib/base-path.ts`).
+  `withBase` or `absoluteUrl` (`src/shared/lib/base-path.ts`). The
+  `base-path` architecture test catches an address that does not.
 - The session cookie is first-party in both, so no `SameSite=None`, no
   third-party cookie policy to fight, and nothing parses `Set-Cookie` by hand.
 - No CORS on the dashboard's path at all. The server's permissive CORS exists

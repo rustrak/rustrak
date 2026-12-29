@@ -63,13 +63,15 @@ self.addEventListener('activate', (event) => {
         await self.registration.navigationPreload.disable();
       }
       // Only this worker's own caches: cache storage is shared by the origin,
-      // with another Rustrak under another path too. `VERSION` starts with
-      // this one's path.
+      // with another Rustrak under another path too. `VERSION` is the entry
+      // chunk's path, `/rustrak/assets/index-….js`; up to `/assets/`, so that
+      // `/team` does not match `/team/nested`.
       const names = await caches.keys();
       await Promise.all(
         names
           .filter(
-            (name) => name.startsWith(`rustrak-${BASE}/`) && name !== CACHE,
+            (name) =>
+              name.startsWith(`rustrak-${BASE}/assets/`) && name !== CACHE,
           )
           .map((name) => caches.delete(name)),
       );
