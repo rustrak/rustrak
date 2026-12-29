@@ -41,7 +41,6 @@ struct PgServer {
 #[cfg(feature = "postgres")]
 impl TestDb {
     pub async fn new() -> Self {
-        super::read_functions_with_the_server();
         use sqlx::Connection;
         use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -156,7 +155,6 @@ pub struct TestDb {
 #[cfg(feature = "sqlite")]
 impl TestDb {
     pub async fn new() -> Self {
-        super::read_functions_with_the_server();
         // Migrate one template once, then copy it for an isolated database.
         // This keeps parallel tests independent without paying migration setup
         // cost for every TestDb::new().

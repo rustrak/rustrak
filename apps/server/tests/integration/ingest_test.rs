@@ -1161,7 +1161,8 @@ async fn test_session_only_with_event_id_in_headers_echoes_it() {
     let session_json =
         r#"{"started":"2020-02-07T14:16:00Z","attrs":{"release":"sentry-test@1.0.0"}}"#;
     let item_header = format!(r#"{{"type":"session","length":{}}}"#, session_json.len());
-    let envelope = format!("{{\"event_id\":\"{event_id}\"}}\n{item_header}\n{session_json}\n");
+    let envelope = format!(r#"{{"event_id":"{}"}}"#, event_id)
+        + &format!("\n{}\n{}\n", item_header, session_json);
 
     let req = test::TestRequest::post()
         .uri(&format!("/api/{}/envelope/", project_id))

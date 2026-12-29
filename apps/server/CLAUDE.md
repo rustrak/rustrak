@@ -28,10 +28,11 @@ issues claim their next event. So does one to the frames they are built from:
 `rewrite_frames` returns the fields each earlier release resolved differently.
 
 **A source mapped frame is named after the function its code is in**, which
-only the minified file tells (`services/function_names.rs`). Its parser is
-recursive, and a stack overflow aborts the process, so the server runs itself
-again (`rustrak function-names`) to read one file and never calls the parser
-itself.
+only the minified file tells (`services/function_names.rs`).
+`services/js_functions.rs` finds the functions in one pass, with no syntax tree
+and no recursion: a parser took 25 times the size of the file, and overflowed
+the stack on a deeply nested one, which aborts the process. It refuses what it
+cannot follow, and the frame keeps the SDK's name.
 
 **OpenTelemetry traces** (`ingest/otlp.rs`) are rewritten into an envelope of
 v2 spans and take the same path. An OTLP span names its parent but not its

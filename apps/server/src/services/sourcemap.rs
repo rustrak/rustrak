@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::source_file::{AssembleResponse, AssemblyJob, DIF_JOB_KIND, SourceMapFile};
-use crate::services::function_names::{FunctionNames, MAX_FILE_SIZE, Reader};
+use crate::services::function_names::{FunctionNames, MAX_FILE_SIZE};
 use crate::services::sourcemap_store::SourceMapStore;
 use crate::services::stacktrace_grouping::is_javascript;
 use crate::workers::sourcemap_assembly::AssemblyQueue;
@@ -28,14 +28,18 @@ pub struct ParsedMap {
 }
 
 impl ParsedMap {
-    async fn new(debug_id: &str, data: &[u8], minified: Option<(Reader, &[u8])>) -> Option<Self> {
+    fn new(debug_id: &str, data: &[u8], minified: Option<&[u8]>) -> Option<Self> {
         let map = parse_sourcemap(debug_id, data)?;
-        let functions = match minified {
+        let functions = match &map {
             // A Hermes map has the functions itself, by bytecode offset.
-            Some((reader, minified)) if !matches!(map, sourcemap::DecodedMap::Hermes(_)) => {
-                reader.read(minified, data).await
-            }
-            _ => None,
+            sourcemap::DecodedMap::Hermes(_) => None,
+            map => minified.and_then(|minified| {
+                let functions = FunctionNames::new(minified, map);
+                if functions.is_none() {
+                    log::warn!("could not read the functions of the minified file of {debug_id}");
+                }
+                functions
+            }),
         };
         Some(Self { map, functions })
     }
@@ -55,11 +59,9 @@ pub trait SourceMapProvider: Send + Sync {
     async fn fetch_decoded(&self, project_id: i32, debug_id: &str) -> Option<Arc<ParsedMap>> {
         let map = self.fetch_sourcemap(project_id, debug_id, "source_map");
         let map = found(debug_id, map.await)?.data;
-        let reader = Reader::wait().await;
         let minified = self.fetch_sourcemap(project_id, debug_id, "minified_source");
         let minified = found(debug_id, minified.await).map(|entry| entry.data);
-        let parsed = ParsedMap::new(debug_id, &map, reader.zip(minified.as_deref())).await;
-        parsed.map(Arc::new)
+        ParsedMap::new(debug_id, &map, minified.as_deref()).map(Arc::new)
     }
 }
 
@@ -286,34 +288,27 @@ impl DbSourceMapProvider {
         );
         self.cache
             .get_or_load(&key, || async {
-                let reader = match minified {
-                    Some(file) => {
-                        // A missing file is looked for again on every event,
-                        // which must not cost the wait and the map.
-                        if !matches!(self.store.exists(&file.path).await, Ok(true)) {
-                            log::warn!("minified file missing on disk: {}", file.path);
-                            return None;
-                        }
-                        Some(Reader::wait().await?)
-                    }
-                    None => None,
-                };
-                let map = self.read(map, MAX_DECODED_SIZE).await.flatten()?;
-                // What the cache has no room for is parsed again for every
-                // event, and reading the functions is too slow for that.
-                let room = self.cache.budget.saturating_sub(map.len());
-                let minified = match minified.filter(|_| room > 0) {
+                // First, since one the store lost is looked for again on every
+                // event, which must not cost the map.
+                let minified = match minified {
                     Some(file) => self.read(file, MAX_FILE_SIZE).await?,
                     None => None,
                 };
-                let minified = reader.zip(minified.as_deref());
-                let mut parsed = ParsedMap::new(debug_id, &map, minified).await?;
+                let map = self.read(map, MAX_DECODED_SIZE).await.flatten()?;
+                let size = map.len();
+                // What the cache has no room for is parsed again for every
+                // event, without spending more on it.
+                let room = self.cache.budget.saturating_sub(size);
+                let minified = minified.filter(|_| room > 0);
+                let id = debug_id.to_string();
+                let parse = move || ParsedMap::new(&id, &map, minified.as_deref());
+                let mut parsed = tokio::task::spawn_blocking(parse).await.ok()??;
                 let too_large = |functions: &mut FunctionNames| functions.size() > room;
                 if parsed.functions.take_if(too_large).is_some() {
                     log::warn!("no room in the cache for the functions of {debug_id} (raise SOURCEMAP_CACHE_MB)");
                 }
                 let functions = parsed.functions.as_ref().map_or(0, FunctionNames::size);
-                Some((Arc::new(parsed), map.len() + functions))
+                Some((Arc::new(parsed), size + functions))
             })
             .await
     }
@@ -1330,11 +1325,11 @@ async fn rewrite_frames_under(
 }
 
 /// A token, and the map and 0-indexed position it was looked up at.
-struct Found<'a> {
-    map: &'a sourcemap::DecodedMap,
-    line: u32,
-    col: u32,
-    token: sourcemap::Token<'a>,
+pub(crate) struct Found<'a> {
+    pub(crate) map: &'a sourcemap::DecodedMap,
+    pub(crate) line: u32,
+    pub(crate) col: u32,
+    pub(crate) token: sourcemap::Token<'a>,
 }
 
 impl PartialEq for Found<'_> {
@@ -1346,7 +1341,11 @@ impl PartialEq for Found<'_> {
 
 /// The last token at or before a 0-indexed position, on its line or an earlier
 /// one. An index map resolves inside the section holding the position.
-fn find_token(decoded: &sourcemap::DecodedMap, line: u32, col: u32) -> Option<Found<'_>> {
+pub(crate) fn find_token(
+    decoded: &sourcemap::DecodedMap,
+    line: u32,
+    col: u32,
+) -> Option<Found<'_>> {
     let (map, line, col) = section_for(decoded, line, col)?;
     let token = map.lookup_token(line, col)?;
     Some(Found {
@@ -1436,14 +1435,19 @@ fn resolve_frame(
         .or(token_name.as_deref())
         .unwrap_or(&existing_function)
         .to_string();
-    // Symbolicator's `get_function_for_token` (symbolicator-js/src/utils.rs,
-    // 9f8819c): a function without a name of its own has the one its caller
-    // calls it by.
-    let new_function = match by_map.or(function) {
-        Some("" | "__webpack_require__" | "__webpack_modules__") => called_as,
+    // Symbolicator's `symbolicate_js_frame` and `get_function_for_token`
+    // (symbolicator-js, 799f5d9): a function without a name of its own has the
+    // one its caller calls it by.
+    let sent = Some(existing_function.as_str()).filter(|name| !name.is_empty());
+    let new_function = match by_map.or(function).or(sent) {
+        Some("" | "<anonymous>" | "__webpack_require__" | "__webpack_modules__") => called_as,
+        // The body of a Dart async function, whose token has its name.
+        Some(name) if name.starts_with("$async$") => {
+            Some(token_name.clone().unwrap_or_else(|| name.to_string()))
+        }
         named => named.map(str::to_string),
-    }
-    .unwrap_or(existing_function);
+    };
+    let new_function = fold_function_name(&new_function.unwrap_or(existing_function));
     let context_line = ranges
         .get(l)
         .map(|range| text[range.clone()].to_string())
@@ -1485,6 +1489,23 @@ fn resolve_frame(
         token: token_name.filter(|name| !name.is_empty()),
         function_up_to_0_41,
     })
+}
+
+/// Joins the names a function repeats, all but the last: `a.a.b` is `{a#2}.b`
+/// (Symbolicator's `fold_function_name`).
+fn fold_function_name(name: &str) -> String {
+    let Some((path, last)) = name.rsplit_once('.') else {
+        return name.to_string();
+    };
+    let mut folded = String::new();
+    for group in path.split('.').collect::<Vec<_>>().chunk_by(|a, b| a == b) {
+        match group {
+            [name] => folded.push_str(name),
+            names => folded.push_str(&format!("{{{}#{}}}", names[0], names.len())),
+        }
+        folded.push('.');
+    }
+    folded + last
 }
 
 /// One file to assemble, as an assemble request describes it.

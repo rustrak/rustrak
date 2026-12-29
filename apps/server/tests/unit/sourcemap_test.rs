@@ -1186,11 +1186,12 @@ async fn code_is_in_the_innermost_function_around_it() {
     assert_eq!(function_at_stop("function f(){}stop").await, "sdk");
 }
 
-/// The parser overflows the stack on such a file, which kills the process that
-/// reads it and costs its frames the names, not the server.
+/// Following such a file by recursion would overflow the stack and take the
+/// server down.
 #[rstest::rstest]
 #[case::brackets("[", "]")]
-#[case::operators("!", "")]
+#[case::functions("()=>{", "}")]
+#[case::templates("`${", "}`")]
 #[tokio::test]
 async fn deeply_nested_code_leaves_the_sdks_name(#[case] open: &str, #[case] close: &str) {
     const LEVELS: usize = 200_000;
@@ -1200,56 +1201,24 @@ async fn deeply_nested_code_leaves_the_sdks_name(#[case] open: &str, #[case] clo
     assert_eq!(function_at_stop("function f(){stop}").await, "f");
 }
 
-#[cfg(target_os = "linux")]
-#[test]
-fn the_kernel_stops_the_reader_before_the_server() {
-    let mut reader = std::process::Command::new(env!("CARGO_BIN_EXE_rustrak"))
-        .arg(rustrak::services::function_names::COMMAND)
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
-    let score = format!("/proc/{}/oom_score_adj", reader.id());
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    let mut read = String::new();
-    while read.trim() != "1000" && std::time::Instant::now() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(10));
-        read = std::fs::read_to_string(&score).unwrap();
-    }
-    drop(reader.stdin.take());
-    reader.wait().unwrap();
-    assert_eq!(read.trim(), "1000");
-}
-
-/// The process that reads a file stops at 256 MB.
-#[cfg(target_os = "linux")]
-#[tokio::test]
-async fn a_file_that_takes_too_much_leaves_the_sdks_name() {
-    let minified = format!("function f(){{stop}}[{}]", "a,".repeat(5_000_000));
-    assert_eq!(function_at_stop(&minified).await, "sdk");
-}
-
-/// The parser counts only some of the line breaks browsers do, and no name is
-/// better than that of a function on another line.
+/// The position of a frame counts every line break JavaScript has.
 #[rstest::rstest]
-#[case::windows("\r\n", "f")]
-#[case::carriage_return("\r", "sdk")]
-#[case::line_separator("\u{2028}", "sdk")]
-#[case::paragraph_separator("\u{2029}", "sdk")]
-#[tokio::test]
-async fn an_unusual_line_break_leaves_the_sdks_name(#[case] line_break: &str, #[case] name: &str) {
-    let minified = format!("function e(){{1;{line_break}function f(){{stop}}function g(){{1}}}}");
-    assert_eq!(function_at_stop(&minified).await, name);
-}
-
-#[rstest::rstest]
+#[case::unix("\n")]
+#[case::windows("\r\n")]
 #[case::carriage_return("\r")]
 #[case::line_separator("\u{2028}")]
 #[case::paragraph_separator("\u{2029}")]
 #[tokio::test]
-async fn code_before_an_unusual_line_break_is_named(#[case] line_break: &str) {
-    let minified = format!("function f(){{stop;1{line_break}}}function g(){{1}}");
+async fn every_line_break_counts(#[case] line_break: &str) {
+    let minified = format!("function e(){{1;{line_break}function f(){{stop}}function g(){{1}}}}");
     assert_eq!(function_at_stop(&minified).await, "f");
+}
+
+/// Columns count UTF-16 units.
+#[tokio::test]
+async fn text_outside_ascii_does_not_move_a_function() {
+    let minified = "a('\u{1f600}\u{e9}\u{4e2d}');function f(){stop}function g(){1}";
+    assert_eq!(function_at_stop(minified).await, "f");
 }
 
 /// Code before its line's first token is unmapped, whatever function it is in.
@@ -1379,4 +1348,145 @@ async fn a_hermes_frame_is_not_looked_up_in_the_minified_file() {
     });
     let names = resolved(map, "function wrong(){1/2}", &[18]).await;
     assert_eq!(names, ["sdk"]);
+}
+
+/// A name the source map has makes a function's only when its identifier is
+/// there, not when it is of the code before.
+#[tokio::test]
+async fn a_name_further_to_the_left_is_of_something_else() {
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": ["other"], "mappings": "AAAAA"
+    });
+    let names = resolved(map, "x(1);function a(){1/2}", &[19]).await;
+    assert_eq!(names, ["a"]);
+}
+
+/// `#o` is `#secret` in some maps and `secret` in others.
+#[rstest::rstest]
+#[case("#secret")]
+#[case("secret")]
+#[tokio::test]
+async fn a_private_name_has_one_hash(#[case] original: &str) {
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": [original], "mappings": "AAAA,QAAAA,EAAA"
+    });
+    let names = resolved(map, "class A{#o(){1/2}}", &[14]).await;
+    assert_eq!(names, ["A.#secret"]);
+}
+
+/// Dart's compiler names a function on its last character, and calls the body
+/// of an async one after the code it generates.
+#[tokio::test]
+async fn a_dart_function_has_its_own_name() {
+    let map = json!({
+        "version": 3, "sources": ["lib/main.dart"], "names": ["Counter.increment"],
+        "mappings": "AAAA,gBAAAA,CAAA"
+    });
+    let names = resolved(map, "function a(){1/2}", &[14]).await;
+    assert_eq!(names, ["Counter.increment"]);
+
+    let map = json!({
+        "version": 3, "sources": ["lib/main.dart"], "names": ["load"],
+        "mappings": "AAAA,yBAAA"
+    });
+    let names = resolved(map, "function $async$load$0(){1/2}", &[26]).await;
+    assert_eq!(names, ["$async$load$0"], "the token there has no name");
+    let map = json!({
+        "version": 3, "sources": ["lib/main.dart"], "names": ["load"], "mappings": "AAAA,yBAAAA"
+    });
+    let names = resolved(map, "function $async$load$0(){1/2}", &[26]).await;
+    assert_eq!(names, ["load"]);
+}
+
+/// The last character of `a=>a` is a name, but not the function's.
+#[tokio::test]
+async fn an_arrow_function_is_not_named_after_what_it_returns() {
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": ["item"], "mappings": "AAAA,SAAAA,CAAA"
+    });
+    let names = resolved(map, "var g=a=>a;", &[10]).await;
+    assert_eq!(names, ["g"]);
+}
+
+/// The name on the last character of a function is its own only when the code
+/// after it has a token of its own.
+#[rstest::rstest]
+#[case::nothing_after("AAAA,gBAAAA")]
+#[case::further_to_the_left("AAAA,aAAAA,IAAA")]
+#[tokio::test]
+async fn a_name_near_the_end_of_a_function_is_not_its_own(#[case] mappings: &str) {
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": ["other"], "mappings": mappings
+    });
+    let names = resolved(map, "function a(){1/2}", &[14]).await;
+    assert_eq!(names, ["a"]);
+}
+
+#[tokio::test]
+async fn a_name_on_the_line_before_is_of_something_else() {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3, "sources": ["src/a.ts"], "names": ["other"], "mappings": "WAAAA;aAAA"
+        })
+        .to_string(),
+        minified_source: Some("x(1);;;;;;;y\nfunction a(){1/2}".to_string()),
+    };
+    let mut event = make_event("bundle.js", "abc123", 2, 14);
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    assert_eq!(functions(&event), ["a"]);
+}
+
+/// Every method repeats the name of its class, so a small file could make names
+/// that fill the memory.
+#[tokio::test]
+async fn names_that_take_too_much_leave_the_sdks_name() {
+    let class = "A".repeat(1024 * 1024);
+    let minified = |methods: usize| {
+        format!(
+            "function f(){{stop}}class {class}{{{}}}",
+            "a(){}".repeat(methods)
+        )
+    };
+    assert_eq!(function_at_stop(&minified(10)).await, "f");
+    assert_eq!(function_at_stop(&minified(40)).await, "sdk");
+}
+
+/// Browsers name some functions `<anonymous>`, which is no name.
+#[tokio::test]
+async fn an_anonymous_frame_outside_functions_has_the_name_its_caller_calls() {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3, "sources": ["src/a.ts"], "names": ["called"], "mappings": "AAAAA,IAAA"
+        })
+        .to_string(),
+        minified_source: Some("g();1/2".to_string()),
+    };
+    let mut event = make_event("bundle.js", "abc123", 1, 1);
+    let frame = |colno: u64| json!({"filename": "bundle.js", "function": "<anonymous>", "lineno": 1, "colno": colno});
+    event["exception"]["values"][0]["stacktrace"]["frames"] = json!([frame(1), frame(5)]);
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    assert_eq!(functions(&event), ["<anonymous>", "called"]);
+}
+
+/// The same cases as Symbolicator's `fold_function_name`.
+#[rstest::rstest]
+#[case("foo", "foo")]
+#[case("foo.foo", "foo.foo")]
+#[case("foo.foo.foo", "{foo#2}.foo")]
+#[case("bar.foo.foo", "bar.foo.foo")]
+#[case("bar.foo.foo.foo", "bar.{foo#2}.foo")]
+#[case("bar.foo.foo.onError", "bar.{foo#2}.onError")]
+#[case("bar.bar.bar.foo.foo.onError", "{bar#3}.{foo#2}.onError")]
+#[case("bar.foo.foo.bar.bar.onError", "bar.{foo#2}.{bar#2}.onError")]
+#[tokio::test]
+async fn repeated_names_are_folded(#[case] name: &str, #[case] folded: &str) {
+    let map = json!({
+        "version": 3, "sources": ["src/a.ts"], "names": [name], "mappings": "AAAA,SAAAA"
+    });
+    let names = resolved(map, "function a(){1/2}", &[14]).await;
+    assert_eq!(names, [folded]);
 }

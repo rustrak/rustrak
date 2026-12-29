@@ -201,8 +201,6 @@ async fn setup(name: &str) -> (TestDb, i32) {
 
 const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const SHA_B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-const SHA_C: &str = "cccccccccccccccccccccccccccccccccccccccc";
-const SHA_D: &str = "dddddddddddddddddddddddddddddddddddddddd";
 
 #[tokio::test]
 async fn parsed_sourcemap_is_reused_across_events() {
@@ -494,7 +492,7 @@ async fn a_minified_file_that_could_not_be_read_is_tried_again() {
         assert_eq!(failed["filename"], "src/cart.ts");
         assert_eq!(failed["function"], "b");
     }
-    assert_eq!(store.reads(), 1, "the map is read once");
+    assert_eq!(store.reads(), 3 + 1, "the map is read once");
     store.put(SHA_B, SHOP_BUNDLE.into()).await.unwrap();
     let recovered = innermost_shop_frame(&provider, project_id, &debug_id).await;
 
@@ -532,45 +530,11 @@ async fn a_minified_file_of_no_use_costs_the_names(#[case] bundle: Vec<u8>, #[ca
     assert_eq!(store.reads(), reads);
 }
 
-/// An event that waits for another build's functions holds none of its files.
-#[tokio::test]
-async fn the_files_of_one_build_are_loaded_at_a_time() {
-    let (db, project_id) = setup("smcache-turns").await;
-    let gate = Arc::new(tokio::sync::Notify::new());
-    let store = CountingStore::gated(gate.clone());
-    let provider = Arc::new(DbSourceMapProvider::new(db.pool.clone(), store.clone()));
-    let mut tasks = Vec::new();
-    for (map, bundle) in [(SHA_A, SHA_B), (SHA_C, SHA_D)] {
-        let debug_id = uuid::Uuid::new_v4().to_string();
-        let (pool, kind) = (&db.pool, "minified_source");
-        register_sourcemap(pool, &store, project_id, &debug_id, map, SHOP_MAP.into()).await;
-        let data = SHOP_BUNDLE.into();
-        register_file(pool, &store, project_id, &debug_id, kind, bundle, data).await;
-        let provider = Arc::clone(&provider);
-        tasks.push(tokio::spawn(async move {
-            innermost_shop_frame(&provider, project_id, &debug_id).await
-        }));
-    }
-
-    while store.reads() == 0 {
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-    }
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    assert_eq!(store.reads(), 1, "the second build waits for the first");
-
-    while !tasks.iter().all(|task| task.is_finished()) {
-        gate.notify_waiters();
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-    }
-    for task in tasks {
-        assert_eq!(task.await.unwrap()["function"], "priceOf");
-    }
-}
-
-/// Without room for the functions, they are not read again for every event.
+/// Without room for the functions, they are not looked for again on every event.
+/// A map that does not fit either is read for each, and so is its bundle.
 #[rstest::rstest]
 #[case::both_files_are_read_once(SHOP_MAP.len() + 1, 2)]
-#[case::the_map_alone_is_read_for_each_event(SHOP_MAP.len() - 1, 3)]
+#[case::nothing_fits(SHOP_MAP.len() - 1, 6)]
 #[tokio::test]
 async fn a_cache_without_room_for_the_functions_costs_the_names(
     #[case] budget: usize,

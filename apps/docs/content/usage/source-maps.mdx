@@ -32,7 +32,7 @@ Sentry's tools give each built file and its map a shared **debug ID**. The SDK s
 
 A map has the file, line and source of a frame, but not the function it is in. Rustrak reads that from the minified file, which Sentry's tools upload next to its map. When the minified file is missing, is larger than 64 MB or cannot be read, the frame keeps the name the SDK sent.
 
-The first error that needs a minified file reads it in a separate process, which stops at 256 MB of memory (on Linux) or 10 seconds. What it finds is kept with the parsed map, in [`SOURCEMAP_CACHE_MB`](/configuration/environment#sourcemap_cache_mb).
+The first error that needs a minified file reads it. The function names it finds are kept with the parsed map, in [`SOURCEMAP_CACHE_MB`](/configuration/environment#sourcemap_cache_mb).
 
 ## Upload from your bundler
 

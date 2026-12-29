@@ -17,6 +17,7 @@ pub mod invitation;
 pub mod invitation_email;
 pub mod issue;
 pub mod issue_social;
+pub mod js_functions;
 pub mod jvm;
 pub mod log;
 pub mod login_limiter;

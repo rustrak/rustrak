@@ -229,13 +229,6 @@ pub fn null_sourcemap_provider() -> Arc<dyn SourceMapProvider> {
     Arc::new(NullSourceMapProvider)
 }
 
-/// The server reads a minified file by running itself again, and a test is not
-/// the server.
-pub fn read_functions_with_the_server() {
-    let program = env!("CARGO_BIN_EXE_rustrak");
-    rustrak::services::function_names::PROGRAM.get_or_init(|| program);
-}
-
 /// Serves one build's files for every debug ID.
 pub struct BuildFiles {
     pub source_map: String,
@@ -250,7 +243,6 @@ impl SourceMapProvider for BuildFiles {
         _debug_id: &str,
         file_type: &str,
     ) -> AppResult<Option<SourceMapEntry>> {
-        read_functions_with_the_server();
         let file = match file_type {
             "source_map" => Some(&self.source_map),
             "minified_source" => self.minified_source.as_ref(),

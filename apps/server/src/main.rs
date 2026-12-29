@@ -4,17 +4,13 @@ use rustrak::app::{AppState, app};
 use rustrak::bootstrap::{self, file::BootstrapFile};
 use rustrak::config;
 use rustrak::db;
-use rustrak::services::{AuthTokenService, function_names};
+use rustrak::services::AuthTokenService;
 use rustrak::telemetry::TelemetryStatus;
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> std::io::Result<()> {
-    if std::env::args().nth(1).as_deref() == Some(function_names::COMMAND) {
-        rustrak::allocator::tune();
-        std::process::exit(if function_names::run() { 0 } else { 1 });
-    }
     dotenvy::dotenv().ok();
     if std::env::args().nth(1).as_deref() == Some("healthcheck") {
         let healthy = rustrak::healthcheck::healthy(&rustrak::healthcheck::local_addrs());
