@@ -154,9 +154,9 @@ export function reloadOnUserChange(
 /**
  * The catalogues, one dynamic import each.
  *
- * Seven languages, and a reader uses one. Naming them in a literal rather than
+ * Eight languages, and a reader uses one. Naming them in a literal rather than
  * interpolating the locale into the specifier is what lets the bundler see
- * seven chunks instead of shipping all seven to everyone.
+ * eight chunks instead of shipping all eight to everyone.
  */
 const CATALOGUES: Record<Locale, () => Promise<{ default: Messages }>> = {
   en: () => import('./messages/en.json'),
@@ -166,6 +166,7 @@ const CATALOGUES: Record<Locale, () => Promise<{ default: Messages }>> = {
   ja: () => import('./messages/ja.json'),
   ko: () => import('./messages/ko.json'),
   zh: () => import('./messages/zh.json'),
+  'zh-TW': () => import('./messages/zh-TW.json'),
 };
 
 async function loadMessages(locale: Locale): Promise<Messages> {

@@ -75,6 +75,7 @@ describe('generate', () => {
     const { result } = run();
     expect(result.warnings).toEqual([
       'src/messages/zh.json is missing: readers in zh see English',
+      'src/messages/zh-TW.json is missing: readers in zh-TW see English',
       'src/messages/fr.json is missing: readers in fr see English',
       'src/messages/ro.json is missing: readers in ro see English',
       'src/messages/ja.json is missing: readers in ja see English',

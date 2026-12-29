@@ -26,10 +26,21 @@ describe('resolveLocale', () => {
     expect(resolveLocale(undefined, ['zh-Hans-CN'])).toBe('zh');
   });
 
-  it('matches on the base tag, so every zh-* reaches zh', () => {
-    for (const tag of ['zh-CN', 'zh-TW', 'zh-Hans', 'ZH-hant']) {
+  it('reaches zh from every Chinese written in Simplified script', () => {
+    for (const tag of ['zh', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-HK']) {
       expect(resolveLocale(null, [tag])).toBe('zh');
     }
+  });
+
+  it('reaches zh-TW from every Chinese written in Traditional script', () => {
+    for (const tag of ['zh-TW', 'zh-HK', 'zh-MO', 'ZH-hant', 'zh-Hant-TW']) {
+      expect(resolveLocale(null, [tag])).toBe('zh-TW');
+    }
+  });
+
+  it('keeps a stored Chinese apart from the browser one', () => {
+    expect(resolveLocale('zh', ['zh-TW'])).toBe('zh');
+    expect(resolveLocale('zh-TW', ['zh-CN'])).toBe('zh-TW');
   });
 
   it('takes the browser list in the order it is given', () => {
