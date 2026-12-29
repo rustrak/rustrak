@@ -277,8 +277,9 @@ pub mod events {
     }
 }
 
-/// The source map of a small bundle, `src/cart.ts` and the `list-kit` package
-/// it uses, built with `esbuild --bundle --minify --sourcemap --format=iife`.
+/// A small bundle, `src/cart.ts` and the `list-kit` package it uses, built
+/// with `esbuild --bundle --minify --sourcemap --format=iife`.
+pub const SHOP_BUNDLE: &str = include_str!("../fixtures/shop/cart.min.js");
 pub const SHOP_MAP: &str = include_str!("../fixtures/shop/cart.min.js.map");
 
 /// What `@sentry/browser` sends when that bundle runs: `priceOf` throws for an

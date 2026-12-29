@@ -20,6 +20,7 @@ export const LOCALES = [
   'ro',
   'ja',
   'ko',
+  'pt',
 ] as const;
 
 /**

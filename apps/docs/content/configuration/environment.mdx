@@ -363,7 +363,7 @@ REPLAY_STORAGE_PATH=/var/lib/rustrak/replays
 
 ### SOURCEMAP_CACHE_MB
 
-Once a source map has been read and parsed for one event, Rustrak keeps the parsed form in memory so the next event that hits the same file skips both steps. This budget caps that memory, measured as the size of the source map files it holds, and the least recently used map is dropped first. A map larger than the whole budget is never kept.
+Once a source map has been read and parsed for one event, Rustrak keeps the parsed form in memory so the next event that hits the same file skips both steps. This budget caps that memory, measured as the size of the source map files it holds and of the function names read from their minified files, and the least recently used map is dropped first. A map larger than the whole budget is never kept.
 
 ```bash
 SOURCEMAP_CACHE_MB=64

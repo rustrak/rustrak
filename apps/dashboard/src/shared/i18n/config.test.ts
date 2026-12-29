@@ -49,21 +49,26 @@ describe('resolveLocale', () => {
     expect(resolveLocale('zh-TW', ['zh-CN'])).toBe('zh-TW');
   });
 
+  it('reaches pt from both Brazilian and European Portuguese', () => {
+    expect(resolveLocale(null, ['pt-BR', 'en'])).toBe('pt');
+    expect(resolveLocale(null, ['pt-PT', 'en'])).toBe('pt');
+  });
+
   it('takes the browser list in the order it is given', () => {
     expect(resolveLocale(null, ['ro', 'fr'])).toBe('ro');
     expect(resolveLocale(null, ['fr', 'ro'])).toBe('fr');
   });
 
   it('skips languages this app has no messages for', () => {
-    expect(resolveLocale(null, ['de', 'pt', 'fr'])).toBe('fr');
+    expect(resolveLocale(null, ['de', 'it', 'fr'])).toBe('fr');
   });
 
   // The server accepts any well-formed language tag by design — it has no
-  // business knowing which ones this dashboard ships — so `pt-BR` can be in
-  // the column with no Portuguese messages to render it with.
+  // business knowing which ones this dashboard ships — so `de-AT` can be in
+  // the column with no German messages to render it with.
   it('does not trust a stored language it has no messages for', () => {
-    expect(resolveLocale('pt-BR', ['fr'])).toBe('fr');
-    expect(resolveLocale('pt-BR', [])).toBe('en');
+    expect(resolveLocale('de-AT', ['fr'])).toBe('fr');
+    expect(resolveLocale('de-AT', [])).toBe('en');
   });
 
   it('answers English when nothing else matches', () => {

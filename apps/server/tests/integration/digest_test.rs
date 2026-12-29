@@ -4586,16 +4586,6 @@ async fn test_list_offset_search_finds_an_issue_by_its_short_id() {
     assert_eq!(total, 0, "an unknown project matches nothing");
 }
 
-/// The key 0.40 gave the [`shop_event`]: every frame in-app, the package's too.
-const SHOP_KEY_0_40: &str = "TypeError \
-    ⋄ cart.ts ⋄ openShop(); \
-    ⋄ cart.ts ⋄ const label = handlers.checkout(new Cart()); \
-    ⋄ cart.ts ⋄ return \"Total: \" + cart.total(); \
-    ⋄ cart.ts ⋄ eachItem(this.items, (item) => { \
-    ⋄ index.js ⋄ for (var i = 0; i < items.length; i++) visit(items[i]); \
-    ⋄ cart.ts ⋄ sum += priceOf(item); \
-    ⋄ cart.ts ⋄ const priceOf = (item) => item.price.cents;";
-
 /// Digests an event of a project with this source map, and returns the stored
 /// event.
 async fn digest_with_map(
@@ -4635,19 +4625,65 @@ async fn digest_with_map(
         .unwrap()
 }
 
-/// Correcting a package frame's `in_app` changes the key of every issue that
-/// has one, and an issue opened before that still gets its events.
+/// Taking package frames out of the app changes the key of every issue that
+/// has one, and naming functions right that of the ones grouped by them. The
+/// old keys are the ones 0.40.2 and 0.41.0 give the event, whose issue still
+/// gets it.
+#[rstest::rstest]
+#[case::grouped_by_source_lines(
+    true,
+    "TypeError \
+    ⋄ cart.ts ⋄ openShop(); \
+    ⋄ cart.ts ⋄ const label = handlers.checkout(new Cart()); \
+    ⋄ cart.ts ⋄ return \"Total: \" + cart.total(); \
+    ⋄ cart.ts ⋄ eachItem(this.items, (item) => { \
+    ⋄ index.js ⋄ for (var i = 0; i < items.length; i++) visit(items[i]); \
+    ⋄ cart.ts ⋄ sum += priceOf(item); \
+    ⋄ cart.ts ⋄ const priceOf = (item) => item.price.cents;",
+    "TypeError \
+    ⋄ cart.ts ⋄ openShop(); \
+    ⋄ cart.ts ⋄ const label = handlers.checkout(new Cart()); \
+    ⋄ cart.ts ⋄ return \"Total: \" + cart.total(); \
+    ⋄ cart.ts ⋄ eachItem(this.items, (item) => { \
+    ⋄ cart.ts ⋄ sum += priceOf(item); \
+    ⋄ cart.ts ⋄ const priceOf = (item) => item.price.cents;"
+)]
+#[case::grouped_by_function_names(
+    false,
+    "TypeError ⋄ cart.ts ⋄ openShop ⋄ cart.ts ⋄ v ⋄ cart.ts ⋄ checkout ⋄ cart.ts ⋄ total \
+    ⋄ index.js ⋄ visit ⋄ cart.ts ⋄ priceOf ⋄ cart.ts ⋄ b",
+    "TypeError ⋄ cart.ts ⋄ cart.ts ⋄ openShop ⋄ cart.ts ⋄ checkout ⋄ cart.ts ⋄ total \
+    ⋄ cart.ts ⋄ visit ⋄ cart.ts ⋄ priceOf"
+)]
+#[case::grouped_by_function_names_in_0_41(
+    false,
+    "TypeError ⋄ cart.ts ⋄ openShop ⋄ cart.ts ⋄ v ⋄ cart.ts ⋄ checkout ⋄ cart.ts ⋄ total \
+    ⋄ cart.ts ⋄ priceOf ⋄ cart.ts ⋄ b",
+    "TypeError ⋄ cart.ts ⋄ cart.ts ⋄ openShop ⋄ cart.ts ⋄ checkout ⋄ cart.ts ⋄ total \
+    ⋄ cart.ts ⋄ visit ⋄ cart.ts ⋄ priceOf"
+)]
 #[actix_web::test]
-async fn events_find_the_issue_opened_before_package_frames_left_the_app() {
+async fn events_find_the_issue_opened_before_source_maps_corrected_frames(
+    #[case] sources_content: bool,
+    #[case] old_key: &str,
+    #[case] new_key: &str,
+) {
+    let files = || {
+        let mut files = shop_files();
+        if !sources_content {
+            files.source_map = files.source_map.replace("sourcesContent", "notContent");
+        }
+        files
+    };
     let db = TestDb::new().await;
-    let project = create_test_project(&db.pool, "Package Frames Upgrade").await;
+    let project = create_test_project(&db.pool, "Corrected Frames Upgrade").await;
     let temp_dir = TempDir::new().unwrap();
     let dir = temp_dir.path();
-    let key = SHOP_KEY_0_40.to_string();
+    let key = old_key.to_string();
     let old = create_issue_under_key(&db.pool, dir, project.id, shop_event(), key).await;
 
-    digest_with_map(&db.pool, dir, project.id, shop_event(), shop_files()).await;
-    let event = digest_with_map(&db.pool, dir, project.id, shop_event(), shop_files()).await;
+    digest_with_map(&db.pool, dir, project.id, shop_event(), files()).await;
+    let stored = digest_with_map(&db.pool, dir, project.id, shop_event(), files()).await;
 
     let issue = only_issue(&db.pool, project.id).await;
     assert_eq!(issue.id, old.id, "an event opened a second issue");
@@ -4657,11 +4693,12 @@ async fn events_find_the_issue_opened_before_package_frames_left_the_app() {
             .fetch_all(&db.pool)
             .await
             .unwrap();
-    assert_eq!(keys.len(), 2, "the old key and the current one: {keys:?}");
-    assert!(!keys[1].contains("visit(items[i])"), "{}", keys[1]);
+    assert_eq!(keys, [old_key, new_key]);
     // Computing the old key leaves no trace in the stored event.
-    let frames = &event.data["exception"]["values"][0]["stacktrace"]["frames"];
-    assert_eq!(frames[4]["in_app"], false);
+    assert_eq!(
+        rustrak::services::calculate_grouping_key(&stored.data),
+        new_key
+    );
 }
 
 /// Relay reads a bare array as `{"values": [...]}`, so its frames are source
@@ -4693,7 +4730,7 @@ async fn a_bare_array_of_stack_traces_is_source_mapped(#[case] root: &str) {
 
 /// A frame found one column to the left can move to another line, name or
 /// file, or stop or start being mapped. The old keys are the ones 0.40.2 gives
-/// each event, whose issue still gets it.
+/// each event, or 0.41.0 where it says so, whose issue still gets it.
 #[rstest::rstest]
 #[case::another_line(json!({"mappings": "AAAE,EACE"}), 2, "pay.ts ⋄ card);", "pay.ts ⋄ charge(")]
 #[case::no_longer_mapped(json!({"mappings": "CAAA"}), 1, "pay.ts ⋄ charge(", "v")]
@@ -4702,7 +4739,13 @@ async fn a_bare_array_of_stack_traces_is_source_mapped(#[case] root: &str) {
     json!({"mappings": "AAAEA,CAAIC", "names": ["charge", "card"], "sourcesContent": [null]}),
     1,
     "pay.ts ⋄ card",
-    "pay.ts ⋄ charge"
+    "pay.ts ⋄ v"
+)]
+#[case::another_name_in_0_41(
+    json!({"mappings": "AAAEA,CAAIC", "names": ["charge", "card"], "sourcesContent": [null]}),
+    1,
+    "pay.ts ⋄ charge",
+    "pay.ts ⋄ v"
 )]
 #[actix_web::test]
 async fn events_find_the_issue_opened_before_columns_counted_from_one(
@@ -4723,6 +4766,7 @@ async fn events_find_the_issue_opened_before_columns_counted_from_one(
         .extend(map.as_object().unwrap().clone());
     let files = || BuildFiles {
         source_map: source_map.to_string(),
+        minified_source: None,
     };
     let mut event = shop_event();
     let frames = &mut event["exception"]["values"][0]["stacktrace"]["frames"];

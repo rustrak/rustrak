@@ -229,9 +229,10 @@ pub fn null_sourcemap_provider() -> Arc<dyn SourceMapProvider> {
     Arc::new(NullSourceMapProvider)
 }
 
-/// Serves one source map for every debug ID.
+/// Serves one build's files for every debug ID.
 pub struct BuildFiles {
     pub source_map: String,
+    pub minified_source: Option<String>,
 }
 
 #[async_trait::async_trait]
@@ -242,16 +243,22 @@ impl SourceMapProvider for BuildFiles {
         _debug_id: &str,
         file_type: &str,
     ) -> AppResult<Option<SourceMapEntry>> {
-        Ok((file_type == "source_map").then(|| SourceMapEntry {
-            data: self.source_map.clone().into(),
+        let file = match file_type {
+            "source_map" => Some(&self.source_map),
+            "minified_source" => self.minified_source.as_ref(),
+            _ => None,
+        };
+        Ok(file.map(|file| SourceMapEntry {
+            data: file.clone().into(),
         }))
     }
 }
 
-/// The files of the build that sends [`fixtures::shop_event`].
+/// The files of [`fixtures::SHOP_BUNDLE`].
 pub fn shop_files() -> BuildFiles {
     BuildFiles {
         source_map: fixtures::SHOP_MAP.to_string(),
+        minified_source: Some(fixtures::SHOP_BUNDLE.to_string()),
     }
 }
 

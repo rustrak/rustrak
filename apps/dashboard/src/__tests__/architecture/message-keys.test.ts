@@ -6,6 +6,7 @@ import es from '../../shared/i18n/messages/es.json';
 import fr from '../../shared/i18n/messages/fr.json';
 import ja from '../../shared/i18n/messages/ja.json';
 import ko from '../../shared/i18n/messages/ko.json';
+import pt from '../../shared/i18n/messages/pt.json';
 import ro from '../../shared/i18n/messages/ro.json';
 import zh from '../../shared/i18n/messages/zh.json';
 import zhTW from '../../shared/i18n/messages/zh-TW.json';
@@ -100,6 +101,7 @@ const OTHER_LOCALES: readonly (readonly [string, Messages])[] = [
   ['ro', ro],
   ['ja', ja],
   ['ko', ko],
+  ['pt', pt],
   ['zh-TW', zhTW],
 ];
 
