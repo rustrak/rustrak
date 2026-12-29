@@ -88,7 +88,7 @@ async fn exercise_cooldown(
             name: "Cooldown proof".into(),
             alert_types: vec![AlertType::NewIssue],
             conditions: json!({}),
-            cooldown_minutes: minutes,
+            cooldown_minutes: minutes.max(0),
             channels: vec![AlertRuleChannelInput {
                 integration_id: channel.id,
                 routing_override: json!({}),
@@ -97,6 +97,14 @@ async fn exercise_cooldown(
     )
     .await
     .unwrap();
+    if minutes < 0 {
+        sqlx::query("UPDATE alert_rules SET cooldown_minutes = $1 WHERE id = $2")
+            .bind(minutes)
+            .bind(rule.id)
+            .execute(&db.pool)
+            .await
+            .unwrap();
+    }
     for index in 0..2 {
         let issue = IssueService::create(
             &db.pool,
@@ -171,7 +179,8 @@ async fn zero_cooldown_allows_first_and_subsequent_alerts() {
 
 #[tokio::test]
 async fn negative_cooldown_behaves_as_disabled() {
-    // The API does not reject negatives, and SQLite cannot parse "--5 minutes".
+    // The API rejects negatives, but a rule stored before it did can hold one,
+    // and SQLite cannot parse "--5 minutes".
     exercise_cooldown(-5, Some(Utc::now()), 0).await;
 }
 

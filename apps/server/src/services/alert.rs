@@ -40,6 +40,16 @@ fn distinct_triggers(types: &[AlertType]) -> AppResult<Vec<AlertType>> {
     Ok(distinct)
 }
 
+/// Refuses a negative cooldown. 0 is valid: the rule notifies every time.
+fn check_cooldown(minutes: i32) -> AppResult<()> {
+    if minutes < 0 {
+        return Err(AppError::Validation(
+            "cooldown_minutes must be 0 or more".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// What a rule's filters read from the event that triggered it.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct EventFacts<'a> {
@@ -344,6 +354,7 @@ impl AlertService {
         input: CreateAlertRule,
     ) -> AppResult<AlertRule> {
         RuleConditions::parse(&input.conditions)?;
+        check_cooldown(input.cooldown_minutes)?;
         let alert_types = distinct_triggers(&input.alert_types)?;
         // Write-first (INSERT opens the tx) — deferred BEGIN deliberate, see db::begin_write.
         let mut tx = pool.begin().await?;
@@ -413,6 +424,7 @@ impl AlertService {
         if let Some(conditions) = &input.conditions {
             RuleConditions::parse(conditions)?;
         }
+        input.cooldown_minutes.map(check_cooldown).transpose()?;
         let alert_types = input
             .alert_types
             .as_deref()

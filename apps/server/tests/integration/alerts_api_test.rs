@@ -1763,6 +1763,52 @@ mod rule_cache {
         format!("/api/projects/{}/alert-rules/{rule_id}", s.project_id)
     }
 
+    /// #367: a negative cooldown means nothing, so it is refused rather than
+    /// stored and read as 0.
+    #[actix_web::test]
+    async fn a_negative_cooldown_is_refused() {
+        let s = setup().await;
+        let app = crate::common::app(&s.db.pool).await;
+        let rule_id = create_rule(&s).await;
+        let rules = format!("/api/projects/{}/alert-rules", s.project_id);
+        for req in [
+            test::TestRequest::post().uri(&rules).set_json(json!({
+                "name": "Negative",
+                "alert_type": "new_issue",
+                "cooldown_minutes": -1,
+            })),
+            test::TestRequest::patch()
+                .uri(&rule_uri(&s, rule_id))
+                .set_json(json!({ "name": "Renamed", "cooldown_minutes": -1 })),
+        ] {
+            let resp = test::call_service(
+                &app,
+                req.insert_header(("Authorization", format!("Bearer {}", s.token)))
+                    .to_request(),
+            )
+            .await;
+            assert_eq!(resp.status(), 400);
+        }
+
+        // Neither was stored, in whole or in part.
+        let stored = send(&s, test::TestRequest::get().uri(&rules)).await;
+        assert_eq!(stored.as_array().unwrap().len(), 1);
+        assert_eq!(stored[0]["name"], "Every new issue");
+        assert_eq!(stored[0]["cooldown_minutes"], 0);
+
+        // 0 stays valid: the rule notifies every time.
+        for minutes in [30, 0] {
+            let rule = send(
+                &s,
+                test::TestRequest::patch()
+                    .uri(&rule_uri(&s, rule_id))
+                    .set_json(json!({ "cooldown_minutes": minutes })),
+            )
+            .await;
+            assert_eq!(rule["cooldown_minutes"], minutes);
+        }
+    }
+
     /// The digest remembers a project has no rules; creating, disabling,
     /// enabling and deleting one through the API must reach it at once.
     #[actix_web::test]
