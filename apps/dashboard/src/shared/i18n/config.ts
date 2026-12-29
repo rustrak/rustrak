@@ -8,7 +8,16 @@
  * reader to any browser.
  */
 
-export const LOCALES = ['en', 'zh', 'fr', 'es', 'ro', 'ja', 'ko'] as const;
+export const LOCALES = [
+  'en',
+  'zh',
+  'fr',
+  'es',
+  'ro',
+  'ja',
+  'ko',
+  'pt',
+] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -46,8 +55,8 @@ export const FALLBACK_TIME_ZONE = 'UTC';
  *
  * The stored value is validated rather than trusted: the server accepts any
  * well-formed language tag by design (it has no business knowing which ones
- * this dashboard ships), so `pt-BR` can legitimately be in the column while
- * there are no Portuguese messages to render.
+ * this dashboard ships), so `de-AT` can legitimately be in the column while
+ * there are no German messages to render.
  */
 export function resolveLocale(
   preferred: string | null | undefined,
