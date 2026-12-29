@@ -25,7 +25,14 @@ The transaction never takes part. The algorithm is deterministic: same input,
 same group, always. A change to how keys are built keeps the previous key as a
 fallback (`calculate_grouping_key_v3` and `_v2`, `grouping_v1.rs`) so existing
 issues claim their next event. So does one to the frames they are built from:
-`rewrite_frames` returns the fields it now resolves differently.
+`rewrite_frames` returns the fields each earlier release resolved differently.
+
+**A source mapped frame is named after the function its code is in**, which
+only the minified file tells (`services/function_names.rs`).
+`services/js_functions.rs` finds the functions in one pass, with no syntax tree
+and no recursion: a parser took 25 times the size of the file, and overflowed
+the stack on a deeply nested one, which aborts the process. It refuses what it
+cannot follow, and the frame keeps the SDK's name.
 
 **OpenTelemetry traces** (`ingest/otlp.rs`) are rewritten into an envelope of
 v2 spans and take the same path. An OTLP span names its parent but not its

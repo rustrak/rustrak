@@ -13,6 +13,7 @@ mod gen_ai_test;
 mod github_issue_text_test;
 mod grouping_test;
 mod grouping_v1_test;
+mod js_functions_test;
 mod jvm_test;
 mod log_test;
 mod logging_test;
