@@ -232,7 +232,7 @@ pub(crate) async fn insert_span_rows(
                 // as text as well.
                 let parent = span.parent_span_id.as_deref().and_then(hex_id);
                 let segment = span.segment_id.as_deref().and_then(hex_id);
-                row.push_bind(Uuid::new_v4())
+                row.push_bind(Uuid::now_v7())
                     .push_bind(span.transaction_id)
                     .push_bind(project_id)
                     .push_bind(span.span_id)

@@ -62,7 +62,7 @@ sqlx = { version = "0.9.1", features = [
 ] }
 
 # UUID generation
-uuid = { version = "1.29.3", features = ["v4", "serde"] }
+uuid = { version = "1.29.3", features = ["v4", "v7", "serde"] }
 
 # Slug generation
 slug = "0.1.6"

@@ -651,7 +651,7 @@ async fn write_batch(
         links.push((
             i,
             EventLink {
-                id: Uuid::new_v4(),
+                id: Uuid::now_v7(),
                 issue_id: group.issue_id,
                 grouping_id: group.grouping_id,
                 alert_type: lifecycle,
