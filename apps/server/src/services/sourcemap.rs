@@ -379,8 +379,11 @@ impl SourceMapProvider for DbSourceMapProvider {
     }
 }
 
-/// A source's index in its map and the byte range of each of its lines.
-type SourceLines = (u32, Vec<Range<usize>>);
+struct SourceLines {
+    ranges: Vec<Range<usize>>,
+    /// Up to 0.41 the first source with this path supplied the grouping line.
+    earlier_source: Option<u32>,
+}
 
 /// The byte range of each line of `text`, as `str::lines` splits it.
 fn line_ranges(text: &str) -> Vec<Range<usize>> {
@@ -1218,11 +1221,10 @@ async fn rewrite_frames_under(
     if value_count == 0 {
         return Ok(before);
     }
-    // Where a source's lines are, found once per map section and file rather
-    // than once per frame: its index and each line's byte range in the map's
-    // own `sourcesContent`, never a copy of the text. Keyed by the section's
-    // address: every map stays alive in `parsed` until this event is done.
-    let mut source_lines: HashMap<(usize, String), Option<SourceLines>> = HashMap::new();
+    // Two sources can have the same path but different text. Cache the line
+    // ranges by section and source index. Section addresses stay valid because
+    // every map lives in `parsed` until this event is done.
+    let mut source_lines = HashMap::new();
 
     for value_idx in 0..value_count {
         let frame_count = event_data[root_key]["values"][value_idx]["stacktrace"]["frames"]
@@ -1301,6 +1303,9 @@ async fn rewrite_frames_under(
                 let mut frame_before = frame.clone();
                 if let Some(resolved) = resolve(&mut frame_before, found_before, None, None) {
                     frame_before["function"] = resolved.function_up_to_0_41.into();
+                    if let Some(line) = resolved.context_line_up_to_0_41 {
+                        frame_before["context_line"] = line.into();
+                    }
                 }
                 before.in_0_40.push((pointer.clone(), frame_before));
             }
@@ -1309,15 +1314,18 @@ async fn rewrite_frames_under(
             let Some(resolved) = resolve(frame, found, function, called_as) else {
                 continue;
             };
-            if frame["function"] != resolved.function_up_to_0_41.as_str() {
-                let function = (
-                    format!("{pointer}/function"),
-                    resolved.function_up_to_0_41.into(),
-                );
+            let mut remember = |field: &str, value: String| {
+                let change = (format!("{pointer}/{field}"), value.into());
                 if !moved {
-                    before.in_0_40.push(function.clone());
+                    before.in_0_40.push(change.clone());
                 }
-                before.in_0_41.push(function);
+                before.in_0_41.push(change);
+            };
+            if frame["function"] != resolved.function_up_to_0_41.as_str() {
+                remember("function", resolved.function_up_to_0_41);
+            }
+            if let Some(line) = resolved.context_line_up_to_0_41 {
+                remember("context_line", line);
             }
             next_called_as = resolved.token;
             if let Some(source) = resolved.source {
@@ -1370,6 +1378,7 @@ struct ResolvedFrame {
     /// The identifier it stopped at: at a call, the name of what it calls.
     token: Option<String>,
     function_up_to_0_41: String,
+    context_line_up_to_0_41: Option<String>,
 }
 
 /// Rewrites a frame from the token found for it, or leaves it as it is when
@@ -1382,7 +1391,7 @@ fn resolve_frame(
     function: Option<Option<&str>>,
     called_as: Option<String>,
     debug_id: &str,
-    source_lines: &mut HashMap<(usize, String), Option<SourceLines>>,
+    source_lines: &mut HashMap<(usize, u32), SourceLines>,
 ) -> Option<ResolvedFrame> {
     let Found {
         map,
@@ -1406,22 +1415,20 @@ fn resolve_frame(
     let src_col = token.get_src_col();
     let token_name = token.get_name().map(|n| n.to_string());
 
-    let located = source_lines
-        .entry((std::ptr::from_ref(sm) as usize, original_file.clone()))
-        .or_insert_with(|| {
-            // Find source index via linear search (NEVER assume sourcesContent[0])
-            let idx = (0..sm.get_source_count())
-                .find(|&i| sm.get_source(i) == Some(original_file.as_str()))?;
-            let text = sm.get_source_contents(idx)?;
-            Some((idx, line_ranges(text)))
-        });
-    let (text, ranges) = match located {
-        Some((idx, ranges)) => (
-            sm.get_source_contents(*idx).unwrap_or_default(),
-            ranges.as_slice(),
-        ),
-        None => ("", &[][..]),
+    let section = std::ptr::from_ref(sm) as usize;
+    let src_id = token.get_src_id();
+    let contents = |idx| sm.get_source_contents(idx).unwrap_or_default();
+    let load = |idx| SourceLines {
+        ranges: line_ranges(contents(idx)),
+        earlier_source: sm
+            .get_source(idx)
+            .and_then(|path| (0..idx).find(|&i| sm.get_source(i) == Some(path))),
     };
+    let source = source_lines
+        .entry((section, src_id))
+        .or_insert_with(|| load(src_id));
+    let ranges = &source.ranges;
+    let text = contents(src_id);
     let context = |range: &Range<usize>| serde_json::Value::from(&text[range.clone()]);
 
     let l = src_line as usize;
@@ -1464,10 +1471,14 @@ fn resolve_frame(
     } else {
         existing_function
     };
-    let context_line = ranges
-        .get(l)
-        .map(|range| text[range.clone()].to_string())
-        .unwrap_or_default();
+    let line_at = |idx, source: &SourceLines| {
+        source
+            .ranges
+            .get(l)
+            .map(|range| &contents(idx)[range.clone()])
+            .unwrap_or_default()
+    };
+    let context_line = line_at(src_id, source);
     let pre_context: Vec<serde_json::Value> = ranges
         .get(pre_start..l)
         .unwrap_or_default()
@@ -1480,6 +1491,14 @@ fn resolve_frame(
         .iter()
         .map(context)
         .collect();
+
+    let context_line_up_to_0_41 = source.earlier_source.and_then(|idx| {
+        let earlier = source_lines
+            .entry((section, idx))
+            .or_insert_with(|| load(idx));
+        let line = line_at(idx, earlier);
+        (line != context_line).then(|| line.to_owned())
+    });
 
     // Only overwrite filename/abs_path when the token has a non-empty source name.
     // A None/empty source (malformed map) must not corrupt the original filename.
@@ -1504,6 +1523,7 @@ fn resolve_frame(
         source: original_file,
         token: token_name.filter(|name| !name.is_empty()),
         function_up_to_0_41,
+        context_line_up_to_0_41,
     })
 }
 

@@ -279,6 +279,38 @@ async fn test_rewrite_multi_source() {
     assert_ne!(ctx, "wrong content at source 0");
 }
 
+/// Two transforms can both call their input "shared.ts". Each mapping
+/// still identifies its own source, even when only one has embedded text.
+#[rstest::rstest]
+#[case::both_embedded(Some("before\nfirst();\nafter"), "first();")]
+#[case::first_missing(None, "")]
+#[tokio::test]
+async fn duplicate_source_paths_keep_their_own_context(
+    #[case] first: Option<&str>,
+    #[case] first_line: &str,
+) {
+    let map = json!({
+        "version": 3,
+        "sources": ["shared.ts", "shared.ts"],
+        "sourcesContent": [first, "start\nsecond();\nend"],
+        "mappings": "AACA;ACAA"
+    });
+    let provider = FakeSourceMapProvider::with_data(map.to_string().into());
+    let mut event = make_event("bundle.js", "abc123", 1, 1);
+    let frames = &mut event["exception"]["values"][0]["stacktrace"]["frames"];
+    frames.as_array_mut().unwrap().push(json!({
+        "filename": "bundle.js", "lineno": 2, "colno": 1
+    }));
+
+    rewrite_frames(&provider, 1, &mut event).await.unwrap();
+
+    let frames = &event["exception"]["values"][0]["stacktrace"]["frames"];
+    assert_eq!(frames[0]["context_line"], first_line);
+    assert_eq!(frames[1]["pre_context"], json!(["start"]));
+    assert_eq!(frames[1]["context_line"], "second();");
+    assert_eq!(frames[1]["post_context"], json!(["end"]));
+}
+
 #[tokio::test]
 async fn test_rewrite_cross_project() {
     struct ProjectOneOnlyProvider {
