@@ -17,7 +17,18 @@ use serde_json::Value;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Variant {
     App,
+    /// Up to 0.41 even an excluded frame could make the next call look recursive.
+    AppBefore,
     System,
+}
+
+/// Only this transition can change the recursion check without a frame rewrite.
+pub(crate) fn has_suppressed_call(stacktrace: &Value) -> bool {
+    stacktrace["frames"].as_array().is_some_and(|frames| {
+        frames.windows(2).any(|pair| {
+            !is_in_app(&pair[0]) && is_in_app(&pair[1]) && is_same_call(&pair[0], &pair[1])
+        })
+    })
 }
 
 /// The values each contributing frame adds, or `None` when the stack trace
@@ -41,11 +52,16 @@ pub(crate) fn stacktrace_values(
     let mut values = Vec::new();
     let mut previous = None;
     for frame in frames {
+        if variant != Variant::System && !is_in_app(frame) {
+            // An excluded call still separates two otherwise identical app calls.
+            previous = (variant == Variant::AppBefore).then_some(frame);
+            continue;
+        }
         // A call repeating the one before it is recursion: how deep it went
         // says nothing about the bug.
         let recursive = previous.is_some_and(|p| is_same_call(p, frame));
         previous = Some(frame);
-        if recursive || (variant == Variant::App && !is_in_app(frame)) {
+        if recursive {
             continue;
         }
         let platform = str_field(frame, "platform").or(platform);

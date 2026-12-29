@@ -882,6 +882,45 @@ async fn ignore_list_keeps_webpack_bootstrap_out_of_the_app() {
     assert_eq!(key, calculate_grouping_key(&event));
 }
 
+/// The middle frame has the same location as the last one, but belongs to
+/// an ignored source. It must not make the application call look recursive.
+#[tokio::test]
+async fn ignored_duplicate_does_not_hide_the_application_call() {
+    let map = json!({
+        "version": 3,
+        "sources": ["webpack:///b.js", "webpack:///shared.js", "webpack:///shared.js"],
+        "sourcesContent": ["start();", "loader();\nold();", "run();\nnext();"],
+        "mappings": "AAAA;ACAA;ACAA",
+        "ignoreList": [1]
+    });
+    let files = FakeSourceMapProvider::with_data(map.to_string().into());
+    let mut event = make_event("bundle.js", "abc123", 1, 1);
+    event["platform"] = json!("javascript");
+    let exception = &mut event["exception"]["values"][0];
+    exception["type"] = json!("Error");
+    exception["stacktrace"]["frames"] = json!([
+        {"filename": "bundle.js", "function": "f", "lineno": 1, "colno": 1},
+        {"filename": "bundle.js", "function": "f", "lineno": 2, "colno": 1},
+        {"filename": "bundle.js", "function": "f", "lineno": 3, "colno": 1}
+    ]);
+
+    let mut before = rewrite_frames(&files, 1, &mut event).await.unwrap();
+    let key = calculate_grouping_key(&event);
+    assert_eq!(key, "Error ⋄ b.js ⋄ start(); ⋄ shared.js ⋄ run();");
+    assert_eq!(
+        rustrak::services::calculate_grouping_key_v4(&mut event, &mut before).unwrap(),
+        "Error ⋄ b.js ⋄ start(); ⋄ shared.js ⋄ loader();"
+    );
+    let frames = &mut event["exception"]["values"][0]["stacktrace"]["frames"];
+    assert_eq!(frames[1]["context_line"], "loader();");
+    assert_eq!(frames[1]["in_app"], false);
+    assert_eq!(frames[2]["context_line"], "run();");
+    assert_eq!(frames[2]["post_context"], json!(["next();"]));
+    assert_eq!(frames[2]["in_app"], true);
+    frames.as_array_mut().unwrap().remove(1);
+    assert_eq!(key, calculate_grouping_key(&event));
+}
+
 /// Ignore entries refer to source indices within one section, even for
 /// duplicate paths and maps without embedded source text.
 #[rstest::rstest]

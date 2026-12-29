@@ -311,8 +311,12 @@ impl SourceMapProvider for DbSourceMapProvider {
     }
 }
 
-/// A source's index in its map and the byte range of each of its lines.
-type SourceLines = (u32, Vec<Range<usize>>);
+struct SourceLines {
+    ranges: Vec<Range<usize>>,
+    ignored: bool,
+    /// Up to 0.41 the first source with this path supplied the grouping line.
+    earlier_source: Option<u32>,
+}
 
 /// The byte range of each line of `text`, as `str::lines` splits it.
 fn line_ranges(text: &str) -> Vec<Range<usize>> {
@@ -951,8 +955,10 @@ pub async fn rewrite_frames(
                 &images_map,
                 &mut parsed,
                 &mut sources,
-            );
-            before.v3.extend(frames_before.await?);
+            )
+            .await?;
+            before.v3.extend(frames_before.v3);
+            before.v4.extend(frames_before.v4);
         }
     }
     correct_in_app(event_data, &sources, &mut before);
@@ -1131,7 +1137,7 @@ async fn load_decoded_map(
 
 /// Rewrites every frame under `event_data[root_key]["values"][*]["stacktrace"]["frames"]`.
 /// `root_key` is `"exception"` or `"threads"` — see [`rewrite_frames`]. Returns
-/// the frames that resolved to another token up to 0.40.
+/// the frames and source lines used by earlier grouping keys.
 async fn rewrite_frames_under(
     provider: &dyn SourceMapProvider,
     project_id: i32,
@@ -1140,8 +1146,8 @@ async fn rewrite_frames_under(
     images_map: &HashMap<String, String>,
     parsed: &mut ParsedMaps,
     sources: &mut MappedSources,
-) -> AppResult<Vec<(String, serde_json::Value)>> {
-    let mut before = Vec::new();
+) -> AppResult<FieldsBefore> {
+    let mut before = FieldsBefore::default();
     // Iterate by index to avoid holding a &mut borrow across .await points.
     let value_count = event_data[root_key]["values"]
         .as_array()
@@ -1150,11 +1156,9 @@ async fn rewrite_frames_under(
     if value_count == 0 {
         return Ok(before);
     }
-    // Where a source's lines are, found once per map section and file rather
-    // than once per frame: its index and each line's byte range in the map's
-    // own `sourcesContent`, never a copy of the text. Keyed by the section's
-    // address: every map stays alive in `parsed` until this event is done.
-    let mut source_lines: HashMap<(usize, String), Option<SourceLines>> = HashMap::new();
+    // Source indices are local to a section. Every map stays alive in
+    // `parsed` until this event is done, so the section's address is stable.
+    let mut source_lines = HashMap::new();
 
     for value_idx in 0..value_count {
         let frame_count = event_data[root_key]["values"][value_idx]["stacktrace"]["frames"]
@@ -1213,8 +1217,9 @@ async fn rewrite_frames_under(
 
             let frame =
                 &mut event_data[root_key]["values"][value_idx]["stacktrace"]["frames"][frame_idx];
+            let script = abs_path.as_deref().or(filename.as_deref());
             let mut resolve = |frame: &mut serde_json::Value, found: Option<Found>| {
-                resolve_frame(frame, found?, &debug_id, &mut source_lines)
+                resolve_frame(frame, found?, &debug_id, script, &mut source_lines)
             };
             // A position before its line's first token belongs to none, as in
             // Symbolicator: `lookup_token` answers with an earlier line's last.
@@ -1223,21 +1228,26 @@ async fn rewrite_frames_under(
             // Up to 0.40 that token was used, and frames were looked up one
             // column to the right.
             let found_before = find_token(&decoded, norm_lineno, frame_colno.unwrap_or(0));
-            if found_before != found {
+            let moved = found_before != found;
+            let pointer =
+                || format!("/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}");
+            if moved {
                 let mut frame_before = frame.clone();
-                resolve(&mut frame_before, found_before);
-                before.push((
-                    format!("/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}"),
-                    frame_before,
-                ));
+                if let Some((_, Some(line))) = resolve(&mut frame_before, found_before) {
+                    frame_before["context_line"] = line.into();
+                }
+                before.v3.push((pointer(), frame_before));
             }
-            if let Some((source, ignored)) = resolve(frame, found) {
-                let script = abs_path.as_deref().or(filename.as_deref());
-                let by_path = is_in_app(&source_url(script, &source));
-                sources.insert(
-                    (root_key, value_idx, frame_idx),
-                    MappedSource { by_path, ignored },
-                );
+            if let Some((source, old_line)) = resolve(frame, found) {
+                if let Some(line) = old_line {
+                    let field = (format!("{}/context_line", pointer()), line.into());
+                    // A moved frame already carries its own 0.40 context.
+                    if !moved {
+                        before.v3.push(field.clone());
+                    }
+                    before.v4.push(field);
+                }
+                sources.insert((root_key, value_idx, frame_idx), source);
             }
         }
     }
@@ -1274,14 +1284,15 @@ fn find_token(decoded: &sourcemap::DecodedMap, line: u32, col: u32) -> Option<Fo
 }
 
 /// Rewrites a frame from the token found for it, or leaves it as it is when
-/// that token maps to no source. Returns the original source name and whether
-/// the section containing the token lists that source in `ignoreList`.
+/// that token maps to no source. Returns the source classification and any
+/// different context line used by older releases.
 fn resolve_frame(
     frame: &mut serde_json::Value,
     found: Found,
     debug_id: &str,
-    source_lines: &mut HashMap<(usize, String), Option<SourceLines>>,
-) -> Option<(String, bool)> {
+    script: Option<&str>,
+    source_lines: &mut HashMap<(usize, u32), SourceLines>,
+) -> Option<(MappedSource, Option<String>)> {
     let Found {
         map,
         line,
@@ -1299,27 +1310,26 @@ fn resolve_frame(
         return None;
     }
 
-    let original_file = token.get_source().unwrap_or("").to_string();
+    let original_file = token.get_source().filter(|file| !file.is_empty());
+    let src_id = token.get_src_id();
     let src_line = token.get_src_line();
     let src_col = token.get_src_col();
     let token_name = token.get_name().map(|n| n.to_string());
 
-    let located = source_lines
-        .entry((std::ptr::from_ref(sm) as usize, original_file.clone()))
-        .or_insert_with(|| {
-            // Find source index via linear search (NEVER assume sourcesContent[0])
-            let idx = (0..sm.get_source_count())
-                .find(|&i| sm.get_source(i) == Some(original_file.as_str()))?;
-            let text = sm.get_source_contents(idx)?;
-            Some((idx, line_ranges(text)))
-        });
-    let (text, ranges) = match located {
-        Some((idx, ranges)) => (
-            sm.get_source_contents(*idx).unwrap_or_default(),
-            ranges.as_slice(),
-        ),
-        None => ("", &[][..]),
+    let section = std::ptr::from_ref(sm) as usize;
+    let contents = |idx| sm.get_source_contents(idx).unwrap_or_default();
+    let load = |idx| SourceLines {
+        ranges: line_ranges(contents(idx)),
+        ignored: sm.ignore_list().any(|&id| id == idx),
+        earlier_source: sm
+            .get_source(idx)
+            .and_then(|file| (0..idx).find(|&i| sm.get_source(i) == Some(file))),
     };
+    let source = source_lines
+        .entry((section, src_id))
+        .or_insert_with(|| load(src_id));
+    let text = contents(src_id);
+    let ranges = &source.ranges;
     let context = |range: &Range<usize>| serde_json::Value::from(&text[range.clone()]);
 
     let l = src_line as usize;
@@ -1341,10 +1351,14 @@ fn resolve_frame(
         .map(|n| n.to_string())
         .or(token_name)
         .unwrap_or(existing_function);
-    let context_line = ranges
-        .get(l)
-        .map(|range| text[range.clone()].to_string())
-        .unwrap_or_default();
+    let line_at = |idx, lines: &SourceLines| {
+        lines
+            .ranges
+            .get(l)
+            .map(|r| &contents(idx)[r.clone()])
+            .unwrap_or_default()
+    };
+    let context_line = line_at(src_id, source);
     let pre_context: Vec<serde_json::Value> = ranges
         .get(pre_start..l)
         .unwrap_or_default()
@@ -1361,9 +1375,8 @@ fn resolve_frame(
     // Only overwrite filename/abs_path when the token has a non-empty source name.
     // A None/empty source (malformed map) must not corrupt the original filename.
     // Reference: getsentry/symbolicator symbolication.rs L246-273 (e282ec0)
-    let original_file = Some(original_file).filter(|file| !file.is_empty());
-    if let Some(file) = &original_file {
-        frame["filename"] = file.as_str().into();
+    if let Some(file) = original_file {
+        frame["filename"] = file.into();
         frame["abs_path"] = serde_json::Value::Null;
     }
     // Record which source map was applied (Sentry UI observability)
@@ -1377,7 +1390,16 @@ fn resolve_frame(
     frame["context_line"] = context_line.into();
     frame["pre_context"] = pre_context.into();
     frame["post_context"] = post_context.into();
-    original_file.map(|file| (file, sm.ignore_list().any(|&id| id == token.get_src_id())))
+    let by_path = is_in_app(&source_url(script, original_file?));
+    let ignored = source.ignored;
+    let old_line = source.earlier_source.and_then(|idx| {
+        let earlier = source_lines
+            .entry((section, idx))
+            .or_insert_with(|| load(idx));
+        let line = line_at(idx, earlier);
+        (context_line != line).then(|| line.to_owned())
+    });
+    Some((MappedSource { by_path, ignored }, old_line))
 }
 
 /// One file to assemble, as an assemble request describes it.

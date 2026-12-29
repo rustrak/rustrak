@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use crate::protocol::clamp;
 use crate::services::normalize_message_for_grouping;
 use crate::services::sourcemap::FieldsBefore;
-use crate::services::stacktrace_grouping::{Variant, stacktrace_values};
+use crate::services::stacktrace_grouping::{Variant, has_suppressed_call, stacktrace_values};
 use std::collections::{HashMap, HashSet};
 
 use dynfmt::{Argument, Format, FormatArgs, PythonFormat, SimpleCurlyFormat};
@@ -21,17 +21,35 @@ const MAX_EXCEPTION_TREE_DEPTH: usize = 1000;
 
 /// Calculates the grouping key for an event
 pub fn calculate_grouping_key(event_data: &Value) -> String {
+    grouping_key(event_data, Variant::App)
+}
+
+fn grouping_key(event_data: &Value, app: Variant) -> String {
     // The transaction is not part of it: Sentry groups the same error raised
     // under two routes as one issue.
     with_fingerprint(
         event_data,
-        grouping_components(event_data).join(GROUPING_SEPARATOR),
+        grouping_components(event_data, app).join(GROUPING_SEPARATOR),
     )
 }
 
-/// The key as Rustrak computed it in 0.41, before respecting `ignoreList`.
-pub fn calculate_grouping_key_v4(event_data: &mut Value, before: &mut FieldsBefore) -> String {
-    key_with_fields(event_data, &mut before.v4)
+/// The 0.41 key, only when source mapping or recursion could have changed it.
+pub fn calculate_grouping_key_v4(
+    event_data: &mut Value,
+    before: &mut FieldsBefore,
+) -> Option<String> {
+    if before.v4.is_empty()
+        && !exception_values(event_data)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.get("stacktrace"))
+            .chain(grouping_thread_stacktrace(event_data))
+            .chain(event_data.get("stacktrace"))
+            .any(has_suppressed_call)
+    {
+        return None;
+    }
+    Some(key_with_fields(event_data, &mut before.v4))
 }
 
 /// The key as Rustrak computed it up to 0.40, when source maps resolved frames
@@ -48,7 +66,7 @@ fn key_with_fields(event_data: &mut Value, before: &mut [(String, Value)]) -> St
         }
     };
     before.iter_mut().for_each(|field| swap(event_data, field));
-    let key = calculate_grouping_key(event_data);
+    let key = grouping_key(event_data, Variant::AppBefore);
     // In reverse, since a field can be inside a frame that was swapped first.
     before
         .iter_mut()
@@ -134,23 +152,19 @@ fn message_component(event_data: &Value) -> String {
 /// `chained_exception` component, which holds every surviving exception rather
 /// than a single chosen one. An exception whose frames contribute is grouped
 /// by its type and those frames; one without, by its type and message.
-fn grouping_components(event_data: &Value) -> Vec<String> {
+fn grouping_components(event_data: &Value, app: Variant) -> Vec<String> {
     if let Some(values) = exception_values(event_data) {
         let platform = event_data.get("platform").and_then(Value::as_str);
         // Siblings sort by type alone and are told apart by what they group by.
         let (chain, _) = filter_exception_groups(
             values,
             |e| type_and_value_of(e).0,
-            |e| [Variant::App, Variant::System].map(|v| exception_component(e, v, platform)),
+            |e| [app, Variant::System].map(|v| exception_component(e, v, platform)),
         );
         let has_app_frames = chain
             .iter()
-            .any(|e| stacktrace_values(e.get("stacktrace"), Variant::App, platform).is_some());
-        let variant = if has_app_frames {
-            Variant::App
-        } else {
-            Variant::System
-        };
+            .any(|e| stacktrace_values(e.get("stacktrace"), app, platform).is_some());
+        let variant = if has_app_frames { app } else { Variant::System };
         let components: Vec<String> = chain
             .iter()
             .filter_map(|exception| exception_component(exception, variant, platform))
@@ -167,7 +181,7 @@ fn grouping_components(event_data: &Value) -> Vec<String> {
         grouping_thread_stacktrace(event_data),
         event_data.get("stacktrace"),
     ] {
-        for variant in [Variant::App, Variant::System] {
+        for variant in [app, Variant::System] {
             if let Some(frames) = stacktrace_values(stacktrace, variant, platform) {
                 return vec![frames.join(GROUPING_SEPARATOR)];
             }

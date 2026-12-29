@@ -1134,9 +1134,8 @@ impl ErrorProcessor {
         let grouping_key_hash = hash_grouping_key(&grouping_key);
         let mut legacy_grouping_key_hashes = Vec::new();
         if feedback.is_none() && occurrence.is_none() {
-            let key_v4 = (!fields_before.v4.is_empty()).then(|| {
-                crate::services::calculate_grouping_key_v4(&mut event_data, &mut fields_before)
-            });
+            let key_v4 =
+                crate::services::calculate_grouping_key_v4(&mut event_data, &mut fields_before);
             let key_v3 = (!fields_before.v3.is_empty()).then(|| {
                 crate::services::calculate_grouping_key_v3(&mut event_data, &mut fields_before)
             });

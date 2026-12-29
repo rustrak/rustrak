@@ -126,6 +126,18 @@ fn recursion_depth_does_not_split_an_issue() {
 }
 
 #[test]
+fn a_package_call_breaks_a_run_of_identical_application_calls() {
+    let call = frame("app.php", "run", true);
+    let package = frame("vendor.php", "dispatch", false);
+    let repeated = query_exception("boom", vec![call.clone(), package, call.clone()]);
+    let recursive = query_exception("boom", vec![call.clone(), call]);
+    assert_ne!(
+        calculate_grouping_key(&repeated),
+        calculate_grouping_key(&recursive)
+    );
+}
+
+#[test]
 fn a_null_field_is_the_same_call_as_a_missing_one() {
     // Sentry reads both as `None` when it compares frames for recursion.
     let call = json!({ "module": "tree", "function": "walk", "lineno": 3, "in_app": true });

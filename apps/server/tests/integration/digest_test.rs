@@ -4695,6 +4695,33 @@ async fn events_find_the_issue_opened_before_ignore_list() {
     );
 }
 
+/// A library call used to hide a matching application call even without
+/// source maps, so an upgrade can change the key without rewriting any fields.
+#[actix_web::test]
+async fn events_find_the_issue_opened_before_recursion_skipped_library_calls() {
+    let event = json!({
+        "platform": "javascript",
+        "exception": {"values": [{"type": "Error", "stacktrace": {"frames": [
+            {"filename": "b.js", "function": "f", "in_app": true},
+            {"filename": "shared.js", "function": "f", "in_app": false},
+            {"filename": "shared.js", "function": "f", "in_app": true}
+        ]}}]}
+    });
+    let db = TestDb::new().await;
+    let project = create_test_project(&db.pool, "Recursion upgrade").await;
+    let dir = TempDir::new().unwrap();
+    let key = "Error ⋄ b.js ⋄ f";
+    let old =
+        create_issue_under_key(&db.pool, dir.path(), project.id, event.clone(), key.into()).await;
+
+    digest(&db.pool, dir.path(), project.id, Utc::now(), event.clone()).await;
+    assert_eq!(only_issue(&db.pool, project.id).await.id, old.id);
+    assert_eq!(
+        rustrak::services::calculate_grouping_key(&event),
+        "Error ⋄ b.js ⋄ f ⋄ shared.js ⋄ f"
+    );
+}
+
 /// Relay reads a bare array as `{"values": [...]}`, so its frames are source
 /// mapped too. The issue opened under their minified names keeps its events.
 #[rstest::rstest]
@@ -4723,8 +4750,8 @@ async fn a_bare_array_of_stack_traces_is_source_mapped(#[case] root: &str) {
 }
 
 /// A frame found one column to the left can move to another line, name or
-/// file, or stop or start being mapped. The old keys are the ones 0.40.2 gives
-/// each event, whose issue still gets it.
+/// file, or stop or start being mapped. Up to 0.41 duplicate paths also shared
+/// the first source's text. The issue under each older key keeps its events.
 #[rstest::rstest]
 #[case::another_line(json!({"mappings": "AAAE,EACE"}), 2, "pay.ts ⋄ card);", "pay.ts ⋄ charge(")]
 #[case::no_longer_mapped(json!({"mappings": "CAAA"}), 1, "pay.ts ⋄ charge(", "v")]
@@ -4735,8 +4762,22 @@ async fn a_bare_array_of_stack_traces_is_source_mapped(#[case] root: &str) {
     "pay.ts ⋄ card",
     "pay.ts ⋄ charge"
 )]
+#[case::duplicate_source(
+    json!({"mappings": "ACAA", "sources": ["shared.js", "shared.js"],
+           "sourcesContent": ["first();", "second();"]}),
+    1,
+    "shared.js ⋄ first();",
+    "shared.js ⋄ second();"
+)]
+#[case::previous_column_used_a_duplicate(
+    json!({"mappings": "AAAA,CEAA", "sources": ["pay.ts", "shared.js", "shared.js"],
+           "sourcesContent": ["charge();", "first();", "second();"]}),
+    1,
+    "shared.js ⋄ first();",
+    "pay.ts ⋄ charge();"
+)]
 #[actix_web::test]
-async fn events_find_the_issue_opened_before_columns_counted_from_one(
+async fn events_find_the_issue_opened_before_source_map_corrections(
     #[case] map: serde_json::Value,
     #[case] colno: u32,
     #[case] old_key: &str,
