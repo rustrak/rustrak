@@ -654,7 +654,7 @@ impl<'a> Scanner<'a, '_> {
                 };
                 return Some(());
             }
-            Kind::Name => self.name(token, lexer),
+            Kind::Name => self.name(token),
             // `export * as default from`
             Kind::Keyword
                 if self.last.kind == Kind::Name
@@ -853,7 +853,7 @@ impl<'a> Scanner<'a, '_> {
 
     // ── Tokens of an expression or a statement ──────────────────────────────
 
-    fn name(&mut self, token: Token<'a>, lexer: &Lexer<'a>) {
+    fn name(&mut self, token: Token<'a>) {
         if let Some(Open::ClassHead {
             name: name @ None,
             extends: false,
@@ -863,7 +863,7 @@ impl<'a> Scanner<'a, '_> {
             *name = Some(token.identifier());
             return;
         }
-        // `for (a of /b/)`, but not `for (async of => {};;)`.
+        // `for (a of /b/)`, unless a `=>` comes next: `for (async of => {};;)`.
         let in_header = matches!(
             self.open.last(),
             Some(Open::Parentheses {
@@ -871,12 +871,10 @@ impl<'a> Scanner<'a, '_> {
                 ..
             })
         );
-        if token.text == "of"
-            && self.ended
-            && (in_header || !token.on_new_line)
-            && !lexer.rest().trim_start().starts_with("=>")
-        {
-            return self.start_operand();
+        if token.text == "of" && self.ended && (in_header || !token.on_new_line) {
+            self.start_operand();
+            self.arrow_start = Some(self.start_with_async(&token));
+            return;
         }
         // The label of a `break`, which nothing can follow.
         if (self.last.is_keyword("break") || self.last.is_keyword("continue")) && !token.on_new_line

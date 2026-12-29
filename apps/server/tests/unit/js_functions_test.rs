@@ -76,6 +76,7 @@ fn names(source: &str) -> Vec<String> {
 #[case::arrow_that_goes_on_after_a_line_break("f=«()=>a\n.b\n(c)»\nd")]
 #[case::arrow_at_the_end("f=«()=>a»")]
 #[case::arrow_with_a_template("f=«()=>`a${b}c`»;d")]
+#[case::arrow_of_a_parameter_called_of("for(f=«async of/**/=>{}»;;){}")]
 #[case::arrow_with_a_function_as_default("f=«(a={b:1},[c]=[1])=>a»;d")]
 fn a_function_starts_and_ends(#[case] marked: &str) {
     let source = marked.replace(['«', '»'], "");
@@ -282,6 +283,7 @@ fn braces_outside_the_code_do_not_count(#[case] before: &str) {
 #[case::keyword_as_an_export("export*as class from'a';export*as default from'b'")]
 #[case::decrement_before_a_comparison("while(a-->0)b;a\n--b>c")]
 #[case::loop_with_async_of("for(async of=>{};;){}for(async of/**/ of){}")]
+#[case::loop_with_async_of_and_a_comment("for(async of/*=*/ /**/=>{};;){}")]
 #[case::loop_over_of("for(let of of a){}")]
 #[case::function_with_a_label("a:function b(){}")]
 #[case::function_after_a_condition("if(a)function b(){}else function c(){}")]
