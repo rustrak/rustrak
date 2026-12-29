@@ -232,6 +232,7 @@ export async function build(
     ...missingLocales(
       (l) => `readme/${l}.md` in readmes,
       (l) => `readme/${l}.md`,
+      { base: true },
     ),
     ...generated.warnings,
   ];

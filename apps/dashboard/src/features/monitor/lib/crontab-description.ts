@@ -5,6 +5,7 @@ import 'cronstrue/locales/ko';
 import 'cronstrue/locales/pt_BR';
 import 'cronstrue/locales/ro';
 import 'cronstrue/locales/zh_CN';
+import 'cronstrue/locales/zh_TW';
 
 /**
  * Only the words for a crontab live here. Whether it is valid and when it
@@ -15,6 +16,7 @@ import 'cronstrue/locales/zh_CN';
 /** cronstrue names these by region; the rest match the dashboard's locales. */
 const CRONSTRUE_LOCALE: Record<string, string> = {
   zh: 'zh_CN',
+  'zh-TW': 'zh_TW',
   pt: 'pt_BR',
 };
 

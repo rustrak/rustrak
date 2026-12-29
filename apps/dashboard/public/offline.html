@@ -78,16 +78,22 @@
     <p data-t="body">Rustrak needs a connection to your server to show live errors.</p>
     <button type="button" data-t="retry" onclick="location.reload()">Try again</button>
     <script>
-      // The reader's language, with no catalogue to load: the five the
-      // dashboard ships, inline.
+      // The reader's language, with no catalogue to load: the ones it
+      // needs, inline. A Traditional Chinese browser says so in the script or
+      // the region (`zh-Hant`, `zh-TW`, `zh-HK`); everything else goes by the
+      // first two letters. What follows a single letter (`-x-`, `-u-`) is not
+      // part of either.
+      const tag = (navigator.language || 'en').split(/-[a-z\d]-/i)[0];
+      const locale = /^zh-(?!hans)(.*-)?(hant|tw|hk|mo)\b/i.test(tag) ? 'zh-TW' : tag.slice(0, 2);
       const t = {
         es: ['Sin conexión', 'Rustrak necesita conexión con tu servidor para mostrar los errores en vivo.', 'Reintentar'],
         fr: ['Vous êtes hors ligne', 'Rustrak a besoin d’une connexion à votre serveur pour afficher les erreurs en direct.', 'Réessayer'],
         zh: ['你已离线', 'Rustrak 需要连接到你的服务器才能显示实时错误。', '重试'],
+        'zh-TW': ['你目前離線', 'Rustrak 需要連線到你的伺服器，才能顯示即時錯誤。', '再試一次'],
         ro: ['Ești offline', 'Rustrak are nevoie de o conexiune la serverul tău pentru a afișa erorile în timp real.', 'Reîncearcă'],
-      }[(navigator.language || 'en').slice(0, 2)];
+      }[locale];
       if (t) {
-        document.documentElement.lang = navigator.language.slice(0, 2);
+        document.documentElement.lang = locale;
         ['title', 'body', 'retry'].forEach((key, i) => {
           document.querySelector(`[data-t="${key}"]`).textContent = t[i];
         });

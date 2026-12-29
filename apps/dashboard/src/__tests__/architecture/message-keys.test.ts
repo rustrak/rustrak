@@ -9,6 +9,7 @@ import ko from '../../shared/i18n/messages/ko.json';
 import pt from '../../shared/i18n/messages/pt.json';
 import ro from '../../shared/i18n/messages/ro.json';
 import zh from '../../shared/i18n/messages/zh.json';
+import zhTW from '../../shared/i18n/messages/zh-TW.json';
 import { isMessages, isTestFile, withoutComments } from './predicates';
 
 /**
@@ -101,6 +102,7 @@ const OTHER_LOCALES: readonly (readonly [string, Messages])[] = [
   ['ja', ja],
   ['ko', ko],
   ['pt', pt],
+  ['zh-TW', zhTW],
 ];
 
 /** A file whose translator calls this rule can judge. */

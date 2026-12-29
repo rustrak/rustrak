@@ -147,11 +147,13 @@ describe('groupWarnings', () => {
         'readme/zh.md is missing: readers in zh see English',
         'readme/fr.md is missing: readers in fr see English',
         'src/messages/zh.json is missing: readers in zh see English',
+        'readme/zh-TW.md is missing: readers in zh-TW see readme/zh.md',
         'src/messages/en.json has no settings.key.label (the key is shown)',
       ]),
     ).toEqual([
       'No readme in zh, fr: those readers see English',
       'No texts in zh: those readers see English',
+      'readme/zh-TW.md is missing: readers in zh-TW see readme/zh.md',
       'src/messages/en.json has no settings.key.label (the key is shown)',
     ]);
   });

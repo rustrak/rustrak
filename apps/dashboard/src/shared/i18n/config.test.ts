@@ -26,10 +26,27 @@ describe('resolveLocale', () => {
     expect(resolveLocale(undefined, ['zh-Hans-CN'])).toBe('zh');
   });
 
-  it('matches on the base tag, so every zh-* reaches zh', () => {
-    for (const tag of ['zh-CN', 'zh-TW', 'zh-Hans', 'ZH-hant']) {
+  it('reaches zh from every Chinese written in Simplified script', () => {
+    for (const tag of ['zh', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-HK']) {
       expect(resolveLocale(null, [tag])).toBe('zh');
     }
+  });
+
+  it('reaches zh-TW from every Chinese written in Traditional script', () => {
+    for (const tag of ['zh-TW', 'zh-HK', 'zh-MO', 'ZH-hant', 'zh-Hant-TW']) {
+      expect(resolveLocale(null, [tag])).toBe('zh-TW');
+    }
+  });
+
+  it('reads neither script nor region from an extension or private use', () => {
+    expect(resolveLocale(null, ['zh-CN-x-tw'])).toBe('zh');
+    expect(resolveLocale(null, ['zh-CN-u-rg-twzzzz'])).toBe('zh');
+    expect(resolveLocale(null, ['zh-Hant-x-hans'])).toBe('zh-TW');
+  });
+
+  it('keeps a stored Chinese apart from the browser one', () => {
+    expect(resolveLocale('zh', ['zh-TW'])).toBe('zh');
+    expect(resolveLocale('zh-TW', ['zh-CN'])).toBe('zh-TW');
   });
 
   it('reaches pt from both Brazilian and European Portuguese', () => {
