@@ -4747,6 +4747,33 @@ async fn a_bare_array_of_stack_traces_is_source_mapped(#[case] root: &str) {
     "pay.ts ⋄ charge",
     "pay.ts ⋄ v"
 )]
+#[case::duplicate_source_in_0_40(
+    json!({
+        "sources": ["pay.ts", "pay.ts"], "sourcesContent": ["first();\nnext();", "second();"],
+        "mappings": "ACAA,CACA"
+    }),
+    1,
+    "pay.ts ⋄ next();",
+    "pay.ts ⋄ second();"
+)]
+#[case::duplicate_source_in_0_41(
+    json!({
+        "sources": ["pay.ts", "pay.ts"], "sourcesContent": [null, "second();"],
+        "mappings": "ACAAA,CAACC", "names": ["charge", "card"]
+    }),
+    1,
+    "pay.ts ⋄ charge",
+    "pay.ts ⋄ second();"
+)]
+#[case::duplicate_source_without_text(
+    json!({
+        "sources": ["pay.ts", "pay.ts"], "sourcesContent": ["first();", null],
+        "mappings": "ACAA"
+    }),
+    1,
+    "pay.ts ⋄ first();",
+    "pay.ts ⋄ v"
+)]
 #[actix_web::test]
 async fn events_find_the_issue_opened_before_columns_counted_from_one(
     #[case] map: serde_json::Value,
