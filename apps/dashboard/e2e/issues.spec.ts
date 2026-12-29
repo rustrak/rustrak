@@ -172,9 +172,11 @@ test.describe('issues', () => {
     await expect(page.getByText('No issues found')).toBeVisible();
     await expect(rows).toHaveCount(0);
 
-    // The search stays: only the state changes.
     await page.getByRole('tab', { name: 'Resolved' }).click();
     await expect(rows).toHaveCount(projects.length);
+    // The search stays: only the state changes. Read from the address, since
+    // the rows would be there without it too.
+    await expect(page).toHaveURL((url) => url.searchParams.get('q') === marker);
     for (const { name } of projects) {
       await expect(rows.filter({ hasText: name })).toHaveCount(1);
     }
