@@ -61,11 +61,7 @@ pub fn base_path(url: &str) -> Option<String> {
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~'))
     });
-    let reserved = API_PREFIXES
-        .iter()
-        .chain(&DASHBOARD_PATHS)
-        .any(|prefix| strip(path, prefix).is_some());
-    if !plain || reserved {
+    if !plain || is_route(path) {
         log::warn!(
             "{url}: {path} cannot be a base path, so requests that carry it are not answered. \
              Use another path, or have the proxy remove it"
@@ -73,6 +69,21 @@ pub fn base_path(url: &str) -> Option<String> {
         return None;
     }
     Some(path.to_string())
+}
+
+/// Whether `path` is one Rustrak answers itself, or under one.
+fn is_route(path: &str) -> bool {
+    API_PREFIXES
+        .iter()
+        .chain(&DASHBOARD_PATHS)
+        .any(|route| strip(path, route).is_some())
+}
+
+/// Whether one base path is the other plus a route. With `/team` and
+/// `/team/api`, `/team/api/projects` is the API under the first and the page
+/// `/projects` under the second, and no order of removing them is right.
+pub fn conflict(a: &str, b: &str) -> bool {
+    strip(a, b).or_else(|| strip(b, a)).is_some_and(is_route)
 }
 
 /// What follows `base` in `path`, if `path` is under it: `/a` for
