@@ -2,6 +2,7 @@ import cronstrue from 'cronstrue';
 import 'cronstrue/locales/es';
 import 'cronstrue/locales/fr';
 import 'cronstrue/locales/ko';
+import 'cronstrue/locales/pt_BR';
 import 'cronstrue/locales/ro';
 import 'cronstrue/locales/zh_CN';
 
@@ -11,8 +12,11 @@ import 'cronstrue/locales/zh_CN';
  * that runs it: a second parser in the browser could only disagree with it.
  */
 
-/** cronstrue names Chinese `zh_CN`; the rest match the dashboard's locales. */
-const CRONSTRUE_LOCALE: Record<string, string> = { zh: 'zh_CN' };
+/** cronstrue names these by region; the rest match the dashboard's locales. */
+const CRONSTRUE_LOCALE: Record<string, string> = {
+  zh: 'zh_CN',
+  pt: 'pt_BR',
+};
 
 /** "At 03:00", in the reader's language, or null when cronstrue can't read it. */
 export function describeCrontab(value: string, locale: string): string | null {
