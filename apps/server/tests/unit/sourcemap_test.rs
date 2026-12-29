@@ -1155,6 +1155,70 @@ async fn a_frame_keeps_the_sdks_name_without_the_minified_file() {
     assert_eq!(functions(&event), functions(&sent));
 }
 
+/// Not even the ones that say little, or that would be written another way had
+/// they come from the minified file.
+#[rstest::rstest]
+#[case("foo.foo.foo")]
+#[case("$async$load$0")]
+#[case("<anonymous>")]
+#[tokio::test]
+async fn any_name_of_the_sdk_is_kept_without_the_minified_file(#[case] name: &str) {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3, "sources": ["src/a.ts"], "names": ["called"], "mappings": "AAAAA,IAAAA"
+        })
+        .to_string(),
+        minified_source: None,
+    };
+    let mut event = make_event("bundle.js", "abc123", 1, 1);
+    let frame = |colno: u64| json!({"filename": "bundle.js", "function": name, "lineno": 1, "colno": colno});
+    event["exception"]["values"][0]["stacktrace"]["frames"] = json!([frame(1), frame(5)]);
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    assert_eq!(functions(&event), [name, name]);
+}
+
+/// The code Dart generates is told by the minified file. A name of the SDK for
+/// code outside its functions is not.
+#[tokio::test]
+async fn an_sdk_name_that_looks_like_darts_is_kept() {
+    let files = BuildFiles {
+        source_map: json!({
+            "version": 3, "sources": ["lib/main.dart"], "names": ["called"], "mappings": "AAAAA"
+        })
+        .to_string(),
+        minified_source: Some("g();1/2".to_string()),
+    };
+    let mut event = make_event("bundle.js", "abc123", 1, 5);
+    event["exception"]["values"][0]["stacktrace"]["frames"][0]["function"] = json!("$async$load$0");
+
+    rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    assert_eq!(functions(&event), ["$async$load$0"]);
+}
+
+/// Turbopack writes a section for each module.
+#[tokio::test]
+async fn an_index_map_with_many_sections_is_read_in_time() {
+    const SECTIONS: usize = 100_000;
+    let code = "function a(){1/2}";
+    let sections = (0..SECTIONS).map(|index| {
+        json!({
+            "offset": {"line": 0, "column": index * code.len()},
+            "map": {"version": 3, "sources": ["src/a.ts"], "names": [format!("f{index}")], "mappings": "AAAA,SAASA"}
+        })
+    });
+    let map = json!({"version": 3, "sections": sections.collect::<Vec<_>>()});
+    let started = std::time::Instant::now();
+
+    let stop = ((SECTIONS - 1) * code.len() + 14) as u64;
+    let names = resolved(map, &code.repeat(SECTIONS), &[14, stop]).await;
+
+    assert_eq!(names, ["f0", "f99999"]);
+    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+}
+
 /// The name of a frame the SDK calls `sdk`, stopped at the `stop` of a file
 /// whose map renames nothing.
 async fn function_at_stop(minified: &str) -> String {

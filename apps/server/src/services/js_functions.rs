@@ -864,9 +864,16 @@ impl<'a> Scanner<'a, '_> {
             return;
         }
         // `for (a of /b/)`, but not `for (async of => {};;)`.
+        let in_header = matches!(
+            self.open.last(),
+            Some(Open::Parentheses {
+                before_statement: true,
+                ..
+            })
+        );
         if token.text == "of"
             && self.ended
-            && !token.on_new_line
+            && (in_header || !token.on_new_line)
             && !lexer.rest().trim_start().starts_with("=>")
         {
             return self.start_operand();

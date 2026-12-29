@@ -1153,10 +1153,17 @@ fn section_for(
     let sourcemap::DecodedMap::Index(index) = map else {
         return Some((map, line, col));
     };
-    let section = index
-        .sections()
-        .take_while(|s| s.get_offset() <= (line, col))
-        .last()?;
+    // By halves: naming a file's functions looks up each of them.
+    let (mut first, mut after) = (0, index.get_section_count());
+    while first < after {
+        let middle = first + (after - first) / 2;
+        if index.get_section(middle)?.get_offset() <= (line, col) {
+            first = middle + 1;
+        } else {
+            after = middle;
+        }
+    }
+    let section = index.get_section(first.checked_sub(1)?)?;
     let (off_line, off_col) = section.get_offset();
     let col = if line == off_line { col - off_col } else { col };
     section_for(section.get_sourcemap()?, line - off_line, col)
@@ -1298,7 +1305,7 @@ async fn rewrite_frames_under(
                 before.in_0_40.push((pointer.clone(), frame_before));
             }
             let functions = decoded.functions.as_ref();
-            let function = functions.and_then(|functions| functions.at(norm_lineno, norm_colno));
+            let function = functions.map(|functions| functions.at(norm_lineno, norm_colno));
             let Some(resolved) = resolve(frame, found, function, called_as) else {
                 continue;
             };
@@ -1367,11 +1374,12 @@ struct ResolvedFrame {
 
 /// Rewrites a frame from the token found for it, or leaves it as it is when
 /// that token maps to no source. `function` is the function around it in the
-/// minified file, and `called_as` the name its caller has for it.
+/// minified file (`Some(None)` outside all of them, `None` without the file),
+/// and `called_as` the name its caller has for it.
 fn resolve_frame(
     frame: &mut serde_json::Value,
     found: Found,
-    function: Option<&str>,
+    function: Option<Option<&str>>,
     called_as: Option<String>,
     debug_id: &str,
     source_lines: &mut HashMap<(usize, String), Option<SourceLines>>,
@@ -1437,17 +1445,25 @@ fn resolve_frame(
         .to_string();
     // Symbolicator's `symbolicate_js_frame` and `get_function_for_token`
     // (symbolicator-js, 799f5d9): a function without a name of its own has the
-    // one its caller calls it by.
-    let sent = Some(existing_function.as_str()).filter(|name| !name.is_empty());
-    let new_function = match by_map.or(function).or(sent) {
-        Some("" | "<anonymous>" | "__webpack_require__" | "__webpack_modules__") => called_as,
-        // The body of a Dart async function, whose token has its name.
-        Some(name) if name.starts_with("$async$") => {
-            Some(token_name.clone().unwrap_or_else(|| name.to_string()))
-        }
-        named => named.map(str::to_string),
+    // one its caller calls it by, and without the minified file a frame keeps
+    // the SDK's.
+    let has_functions = function.is_some() || matches!(map, sourcemap::DecodedMap::Hermes(_));
+    let new_function = if has_functions {
+        let name = match by_map.or(function.flatten()) {
+            // The body of a Dart async function, whose token has its name.
+            Some(name) if name.starts_with("$async$") => token_name.as_deref().unwrap_or(name),
+            Some(name) => name,
+            None => &existing_function,
+        };
+        fold_function_name(match name {
+            "" | "<anonymous>" | "__webpack_require__" | "__webpack_modules__" => {
+                called_as.as_deref().unwrap_or(&existing_function)
+            }
+            name => name,
+        })
+    } else {
+        existing_function
     };
-    let new_function = fold_function_name(&new_function.unwrap_or(existing_function));
     let context_line = ranges
         .get(l)
         .map(|range| text[range.clone()].to_string())
