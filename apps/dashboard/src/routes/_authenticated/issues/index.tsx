@@ -36,8 +36,10 @@ import {
 import {
   FeedbackMailbox,
   FeedbackMailboxSkeleton,
+  MailboxSwitch,
   type OnSearch,
 } from '@/features/issue/ui/components/feedback-mailbox';
+import { IssueViewSwitch } from '@/features/issue/ui/components/issue-view-switch';
 import { IssuesTable } from '@/features/issue/ui/components/issues-table/issues-table';
 import { projectQueries } from '@/features/project/api/queries';
 import { FeedbackReplay } from '@/features/replay/ui/components/feedback-replay';
@@ -339,7 +341,8 @@ function FeedbackTab({
 
 /**
  * The header both tabs share: the tabs with what waits in each, the open
- * tab's status, and the projects that narrow both.
+ * tab's status, and the projects that narrow both. Under them, the states
+ * the open tab splits into: the same tabs its page in a project has.
  */
 function IssuesFrame({
   summary,
@@ -355,6 +358,7 @@ function IssuesFrame({
   const format = useFormatter();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const onSearch = useOnSearch();
   const tab: IssuesTab = search.tab ?? 'errors';
   const projects = useQuery(projectQueries.picker()).data?.items ?? [];
   const counts = {
@@ -418,30 +422,48 @@ function IssuesFrame({
           </div>
         }
         tabs={
-          <Tabs
-            value={tab}
-            onValueChange={(next) =>
-              navigate({
-                search: (prev) => ({
-                  project: prev.project,
-                  tab: next === 'feedback' ? 'feedback' : undefined,
-                }),
-              })
-            }
-          >
-            <TabList>
-              {TABS.map((value) => (
-                <Tab key={value} value={value}>
-                  {tWorkspace(value)}
-                  <Count>
-                    {counts[value] === undefined
-                      ? null
-                      : format.number(counts[value])}
-                  </Count>
-                </Tab>
-              ))}
-            </TabList>
-          </Tabs>
+          <>
+            <Tabs
+              value={tab}
+              onValueChange={(next) =>
+                navigate({
+                  search: (prev) => ({
+                    project: prev.project,
+                    tab: next === 'feedback' ? 'feedback' : undefined,
+                  }),
+                })
+              }
+            >
+              <TabList>
+                {TABS.map((value) => (
+                  <Tab key={value} value={value}>
+                    {tWorkspace(value)}
+                    <Count>
+                      {counts[value] === undefined
+                        ? null
+                        : format.number(counts[value])}
+                    </Count>
+                  </Tab>
+                ))}
+              </TabList>
+            </Tabs>
+            {tab === 'feedback' ? (
+              <MailboxSwitch search={search} onSearch={onSearch} />
+            ) : (
+              <IssueViewSwitch
+                view={search.view ?? 'open'}
+                onViewChange={(next) =>
+                  navigate({
+                    search: (prev) => ({
+                      ...prev,
+                      view: next === 'open' ? undefined : next,
+                      page: undefined,
+                    }),
+                  })
+                }
+              />
+            )}
+          </>
         }
       />
       {children}
