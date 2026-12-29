@@ -2256,3 +2256,26 @@ async fn the_migration_unverifies_accounts_that_came_from_an_invitation() {
         ]
     );
 }
+
+/// Under a sub-path, the provider's answer lands on the dashboard's page
+/// there, not on whatever the host serves at `/login`.
+#[actix_web::test]
+async fn a_callback_under_a_sub_path_redirects_inside_it() {
+    let provider = FakeProvider::start(person("sub-path", "someone@example.com")).await;
+    let db = db_with_owner().await;
+    let mut config = crate::common::config();
+    config.public_url = Some("https://example.com/rustrak".to_string());
+    let mut state = crate::common::state(&db.pool, config).await;
+    let service = OidcService::discover(provider.config()).await.unwrap();
+    state.oidc =
+        web::Data::new(OidcState::configured(service.config().clone()).discovered(service));
+    let app = crate::common::app_with(&state).await;
+
+    let request = test::TestRequest::get()
+        .uri("/rustrak/auth/sso/callback?code=forged&state=forged")
+        .insert_header(("Accept", "text/html"))
+        .to_request();
+    let resp = test::call_service(&app, request).await;
+    assert_eq!(resp.status(), 302);
+    assert_eq!(location(&resp), "/rustrak/login?error=sso");
+}

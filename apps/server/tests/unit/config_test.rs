@@ -439,6 +439,46 @@ fn the_dashboard_switch_refuses_what_it_does_not_recognise() {
     });
 }
 
+/// One base path that is the other plus a route: `/team/api/projects` would
+/// be the API under `/team` and the page `/projects` under `/team/api`.
+#[test]
+fn base_paths_that_hide_each_others_routes_are_refused() {
+    let read = |public: &str, dashboard: &str| {
+        let mut env = EnvGuard::new();
+        env.set("DATABASE_URL", "postgres://test:test@localhost/test")
+            .set("PUBLIC_URL", public)
+            .set("DASHBOARD_URL", dashboard);
+        Config::from_env()
+    };
+    for (public, dashboard) in [
+        ("https://example.com/team/api", "https://example.com/team"),
+        ("https://example.com/team", "https://example.com/team/api"),
+        (
+            "https://example.com/team",
+            "https://example.com/team/projects/",
+        ),
+        (
+            "https://in.example.com/team",
+            "https://example.com/team/api/v1",
+        ),
+    ] {
+        let error = read(public, dashboard).expect_err(dashboard).to_string();
+        assert!(
+            error.contains("PUBLIC_URL") && error.contains("DASHBOARD_URL"),
+            "{error}"
+        );
+    }
+    for (public, dashboard) in [
+        ("https://example.com/team", "https://example.com/team/ui"),
+        ("https://example.com/team", "https://example.com/team"),
+        ("https://example.com/team", "https://example.com/team-api"),
+        ("https://example.com", "https://example.com/team"),
+        ("https://in.example.com", "https://example.com"),
+    ] {
+        assert!(read(public, dashboard).is_ok(), "{public} {dashboard}");
+    }
+}
+
 /// Runs `body` with `DATABASE_URL` set and the telemetry variables as given.
 fn with_telemetry_env<T>(
     switch: Option<&str>,

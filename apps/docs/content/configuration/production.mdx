@@ -119,6 +119,56 @@ rules, because there is nothing to split: the server decides for itself which
 paths are the API's and which are the dashboard's, and the two lists cannot
 disagree because there is only one of them.
 
+### Under a sub-path
+
+Rustrak can share a hostname with other applications, at a path of its own. Put
+the path in `PUBLIC_URL`, and there is nothing else to set:
+
+```bash
+PUBLIC_URL=https://example.com/rustrak
+```
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name example.com;
+
+    location /rustrak/ { proxy_pass http://server:8080; }
+    location = /rustrak { return 301 /rustrak/; }
+
+    # Only for assistants that sign in to the MCP server.
+    location = /.well-known/oauth-authorization-server/rustrak {
+        proxy_pass http://server:8080;
+    }
+    location = /.well-known/oauth-protected-resource/rustrak/mcp {
+        proxy_pass http://server:8080;
+    }
+}
+```
+
+Keep the `proxy_set_header` lines from the example above. It does not matter
+whether the proxy forwards the prefix or removes it (`proxy_pass
+http://server:8080/;` in nginx, `handle_path` in Caddy, `StripPrefix` in
+Traefik): the server answers both.
+
+The path is part of every DSN, `https://<key>@example.com/rustrak/1`, which
+Sentry SDKs support. Sign-in callbacks carry it as well: for
+[single sign-on](/configuration/sso), register
+`https://example.com/rustrak/auth/sso/callback` with your provider.
+
+The path cannot begin with one Rustrak uses itself, like `/api`, `/auth`,
+`/projects` or `/settings`. The server logs a warning and ignores such a path.
+
+The session cookie is sent to that path only, so the other applications on the
+host do not receive it, and two Rustrak installations can live side by side. A
+browser still treats the whole hostname as one site: a script running in any
+application there can act as whoever is signed in to Rustrak. Share a hostname
+only with applications you trust, and use a hostname of its own otherwise.
+
+The separate `rustrak-ui` image is served from the root only. If you use it
+with a path in `PUBLIC_URL`, set `DASHBOARD_URL` to the image's address, or
+signing in will not last.
+
 ### Two hostnames
 
 Worth it if you want ingestion on a name of its own: an

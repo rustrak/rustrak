@@ -17,6 +17,7 @@ import { useEffect } from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import * as ReactDOM from 'react-dom';
 import type { ApiError } from '@/shared/api/query';
+import { withBase } from '@/shared/lib/base-path';
 import { pluginQueries } from '../../api/queries';
 import { newRules, ruleKeys } from '../../model/styles';
 
@@ -66,7 +67,7 @@ function dashboardRules(): Set<string> {
 const fetchedStyles = new Map<string, string>();
 
 async function fetchStyles(href: string, signal: AbortSignal): Promise<true> {
-  const response = await fetch(href, { signal });
+  const response = await fetch(withBase(href), { signal });
   if (!response.ok) throw new Error(`Could not load ${href}`);
   fetchedStyles.set(href, await response.text());
   return true;
@@ -123,7 +124,7 @@ function loadOnce(id: string, entry: string): Promise<PluginDefinition> {
   return new Promise<PluginDefinition>((resolve, reject) => {
     waiting.set(id, resolve);
     const script = document.createElement('script');
-    script.src = entry;
+    script.src = withBase(entry);
     script.async = true;
     script.onload = () => {
       if (waiting.has(id)) {

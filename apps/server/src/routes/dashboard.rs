@@ -121,6 +121,19 @@ impl Dashboard {
         Self::detect(&config.dir)
     }
 
+    /// The same dashboard, opened under `base` (`/rustrak`) instead of `/`.
+    ///
+    /// The build is made for the root, and its shell is the only file that
+    /// names others by an absolute path: the bundles find their chunks, fonts
+    /// and images relative to themselves. So the shell's own attributes get
+    /// the prefix, once, at startup. One of them is the `rustrak-base` meta
+    /// tag, where the application reads it.
+    pub fn under(mut self, base: &str) -> Self {
+        let shell = String::from_utf8_lossy(&self.shell).replace("=\"/", &format!("=\"{base}/"));
+        self.shell = Bytes::from(shell);
+        self
+    }
+
     /// Where the build was found. Logged at startup so an operator can see
     /// which directory the server actually picked up.
     pub fn root(&self) -> &Path {

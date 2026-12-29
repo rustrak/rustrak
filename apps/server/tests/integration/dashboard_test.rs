@@ -425,3 +425,98 @@ async fn without_a_dashboard_unknown_paths_are_not_found_and_endpoints_need_a_se
     .await;
     assert_eq!(resp.status(), 401);
 }
+
+/// `PUBLIC_URL=https://example.com/rustrak`, behind a proxy that forwards the
+/// prefix and behind one that removes it: the same answers either way.
+#[actix_web::test]
+async fn a_sub_path_is_served_with_and_without_its_prefix() {
+    let db = crate::common::TestDb::new().await;
+    let dir = build_output();
+    fs::write(
+        dir.path().join("index.html"),
+        "<meta name=\"rustrak-base\" content=\"/\" />\
+         <link href=\"/icon.png\" /><a href=\"https://rustrak.dev\"></a>\
+         <script src=\"/assets/main-a1b2c3d4.js\"></script>",
+    )
+    .expect("write index.html");
+    let mut config = crate::common::config();
+    config.public_url = Some("https://example.com/rustrak".to_string());
+    config.dashboard = DashboardConfig {
+        dir: dir.path().to_str().expect("utf-8 temp path").to_string(),
+        enabled: true,
+        url: None,
+    };
+    let app = crate::common::app_with_config(&db.pool, config).await;
+
+    let shell = "<meta name=\"rustrak-base\" content=\"/rustrak/\" />\
+         <link href=\"/rustrak/icon.png\" /><a href=\"https://rustrak.dev\"></a>\
+         <script src=\"/rustrak/assets/main-a1b2c3d4.js\"></script>";
+    for (path, status, body) in [
+        ("/rustrak", 200, Some(shell)),
+        ("/rustrak/", 200, Some(shell)),
+        ("/rustrak/projects/1?page=2", 200, Some(shell)),
+        ("/projects/1", 200, Some(shell)),
+        (
+            "/rustrak/assets/main-a1b2c3d4.js",
+            200,
+            Some("console.log('rustrak')"),
+        ),
+        ("/rustrak/assets/gone.js", 404, None),
+        ("/rustrak/api/projects", 401, None),
+        ("/api/projects", 401, None),
+        ("/rustrak/api/nothing-here", 404, None),
+        ("/.well-known/oauth-authorization-server/rustrak", 200, None),
+        (
+            "/.well-known/oauth-protected-resource/rustrak/mcp",
+            200,
+            None,
+        ),
+    ] {
+        let resp = test::call_service(&app, test::TestRequest::get().uri(path).to_request()).await;
+        assert_eq!(resp.status(), status, "{path}");
+        if let Some(body) = body {
+            assert_eq!(test::read_body(resp).await, body, "{path}");
+        }
+    }
+}
+
+/// The browser sends the session to Rustrak's own path only: not to the other
+/// applications of the host, nor to another Rustrak beside this one.
+#[actix_web::test]
+async fn the_session_cookie_covers_the_sub_path_only() {
+    for (public_url, path) in [
+        (None, "/"),
+        (Some("https://example.com"), "/"),
+        (Some("https://example.com/rustrak"), "/rustrak"),
+    ] {
+        let db = crate::common::TestDb::new().await;
+        rustrak::services::UsersService::create_user(
+            &db.pool,
+            &rustrak::models::CreateUserRequest {
+                email: "admin@example.com".to_string(),
+                password: "a-password".to_string(),
+            },
+            rustrak::models::UserRole::Admin,
+        )
+        .await
+        .expect("a user");
+        let mut config = crate::common::config();
+        config.public_url = public_url.map(str::to_string);
+        let app = crate::common::app_with_config(&db.pool, config).await;
+
+        let login = test::TestRequest::post()
+            .uri("/auth/login")
+            .set_json(serde_json::json!({
+                "email": "admin@example.com", "password": "a-password"
+            }))
+            .to_request();
+        let resp = test::call_service(&app, login).await;
+        assert_eq!(resp.status(), 200, "{public_url:?}");
+        let cookie = resp
+            .response()
+            .cookies()
+            .find(|c| c.name() == rustrak::app::SESSION_COOKIE)
+            .expect("a session cookie");
+        assert_eq!(cookie.path(), Some(path), "{public_url:?}");
+    }
+}

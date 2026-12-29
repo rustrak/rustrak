@@ -17,6 +17,7 @@ import { session } from '@/shared/api/session';
 import { clock } from '@/shared/i18n/clock';
 import { intl, reloadOnUserChange } from '@/shared/i18n/intl';
 import { Messages } from '@/shared/i18n/provider';
+import { withBase } from '@/shared/lib/base-path';
 import { DialogHost } from '@/shared/ui/components/dialog-host';
 import { ThemeColor } from '@/shared/ui/components/theme-color';
 import { Toaster } from '@/shared/ui/components/toaster';
@@ -88,6 +89,8 @@ void bootstrap();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const build = new URL(import.meta.url).pathname;
   void navigator.serviceWorker
-    .register(`/sw.js?v=${encodeURIComponent(build)}`, { scope: '/' })
+    .register(withBase(`/sw.js?v=${encodeURIComponent(build)}`), {
+      scope: withBase('/'),
+    })
     .catch((error: unknown) => console.error(error));
 }

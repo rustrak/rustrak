@@ -40,7 +40,12 @@ PUBLIC_URL=https://rustrak.example.com
 
 # Self-hosted with custom port
 PUBLIC_URL=http://192.168.1.10:9090
+
+# On a path of a shared host
+PUBLIC_URL=https://example.com/rustrak
 ```
+
+With a path, the dashboard and the API are served under it: see [Under a sub-path](/configuration/production#under-a-sub-path).
 
 **Why this matters:** `HOST=0.0.0.0` is the TCP *bind* address. It means "listen on all interfaces" and is not a routable address. Without `PUBLIC_URL`, the DSN shown in the dashboard contains `http://0.0.0.0:8080/...`, which your SDK cannot reach. Set it even locally, e.g. `PUBLIC_URL=http://localhost:8080`.
 

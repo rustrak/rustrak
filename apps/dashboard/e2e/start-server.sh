@@ -5,7 +5,8 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-data="$here/.data"
+# One directory per server: the sub-path suite runs a second one.
+data="$here/.data/${E2E_PORT:-8790}"
 rm -rf "$data"
 mkdir -p "$data"
 

@@ -1,5 +1,6 @@
 import { cn } from '@rustrak/ui';
 import { useState } from 'react';
+import { withBase } from '@/shared/lib/base-path';
 import { pluginIcon } from '../../model/icon';
 
 const MARK = {
@@ -36,7 +37,7 @@ export function PluginMark({
       {shown ? null : <Icon size={mark.icon} />}
       {logo ? (
         <img
-          src={logo}
+          src={withBase(logo)}
           alt=""
           onLoad={() => setLoaded(logo)}
           className={cn(

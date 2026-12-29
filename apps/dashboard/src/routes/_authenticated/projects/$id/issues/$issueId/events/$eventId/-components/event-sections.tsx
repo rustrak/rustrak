@@ -25,6 +25,7 @@ import { replayIdOf } from '@/features/replay/lib/event-replay';
 import { ReplayClip } from '@/features/replay/ui/components/replay-clip';
 import type { ApiError } from '@/shared/api/query';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { withBase } from '@/shared/lib/base-path';
 import { CopyAsDropdown } from '@/shared/ui/components/copy-as-dropdown';
 import { LoadFailure } from '@/shared/ui/components/load-failure';
 import { Section } from './collapsible-section';
@@ -62,7 +63,7 @@ export function EventSections({
   const feedback = readFeedback(eventData);
   const evidence = readEvidence(eventData);
   const attachmentHref = (attachment: AttachmentInfo) =>
-    `/api/projects/${projectId}/attachments/${attachment.id}`;
+    withBase(`/api/projects/${projectId}/attachments/${attachment.id}`);
   const attachments = attachmentsRead.data ?? [];
   // The replay the error was sent from; the clip asks whether it may show it.
   const replayId = replayIdOf(eventData);
