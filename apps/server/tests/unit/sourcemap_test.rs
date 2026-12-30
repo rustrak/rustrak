@@ -1083,6 +1083,105 @@ async fn a_listed_source_does_not_change_what_an_issue_groups_by() {
     );
 }
 
+/// 0.41 corrected `in_app` from the map's URL whether or not the SDK sent a
+/// value, so an ignored frame it made in-app needs the 0.41 key put back even
+/// when the SDK's value already agreed with the list. Otherwise an issue
+/// opened under that key, whose stack holds the frame beside an app frame,
+/// loses its next event and opens a duplicate.
+#[rstest::rstest]
+#[case::sdk_said_in_app(json!(true))]
+#[case::sdk_said_not_in_app(json!(false))]
+#[case::sdk_sent_nothing(serde_json::Value::Null)]
+#[tokio::test]
+async fn an_ignored_frame_puts_back_the_041_key_the_sdk_value_hid(#[case] sdk: serde_json::Value) {
+    let map = json!({
+        "version": 3,
+        "sources": ["webpack://shop/./webpack/bootstrap", "webpack://shop/./src/cart.ts"],
+        "sourcesContent": ["runPage();", "throw new Error('test');"],
+        "mappings": "AAAA;ACAA",
+        "ignoreList": [0]
+    });
+    let files = BuildFiles {
+        source_map: map.to_string(),
+        minified_source: None,
+    };
+    let frame = |lineno: u64, function: &str, in_app: &serde_json::Value| {
+        let mut frame = json!({
+            "filename": "https://shop.example/cart.min.js",
+            "function": function,
+            "lineno": lineno,
+            "colno": 0
+        });
+        if !in_app.is_null() {
+            frame["in_app"] = in_app.clone();
+        }
+        frame
+    };
+    let mut event = json!({
+        "platform": "javascript",
+        "debug_meta": { "images": [{
+            "type": "sourcemap",
+            "code_file": "https://shop.example/cart.min.js",
+            "debug_id": "abc123"
+        }]},
+        "exception": { "values": [{
+            "type": "TypeError",
+            "value": "boom",
+            "stacktrace": { "frames": [
+                frame(1, "webpackJsonpCallback", &sdk),
+                frame(2, "pay", &json!(true))
+            ]}
+        }]}
+    });
+    let sent = event.clone();
+    let mut before = rewrite_frames(&files, 1, &mut event).await.unwrap();
+    let resolved = event.clone();
+
+    // Where 0.41 landed: the frame resolved by its map, but in the app from its
+    // URL, which the list did not overrule until now.
+    let mut in_0_41 = resolved.clone();
+    in_0_41["exception"]["values"][0]["stacktrace"]["frames"][0]["in_app"] = json!(true);
+
+    let bootstrap = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(
+        bootstrap["filename"],
+        json!("webpack://shop/./webpack/bootstrap"),
+        "the map still places the bootstrap frame"
+    );
+    assert_eq!(bootstrap["in_app"], json!(false), "the list takes it out");
+    assert_ne!(
+        calculate_grouping_key(&resolved),
+        calculate_grouping_key(&in_0_41),
+        "so the two keys differ, since the stack holds another app frame"
+    );
+    assert_eq!(
+        calculate_grouping_key_v3(&mut event, &mut before.in_0_41),
+        calculate_grouping_key(&in_0_41),
+        "the 0.41 key has to still put the ignored frame back in the app"
+    );
+    assert_eq!(
+        before.in_0_41,
+        vec![(
+            "/exception/values/0/stacktrace/frames/0/in_app".to_string(),
+            // What 0.41 held: its own URL answer, not the SDK's ignored value.
+            json!(true)
+        )],
+        "one entry, holding 0.41's answer rather than the SDK's"
+    );
+    // 0.40 kept the SDK's value: only a frame the SDK had called in-app needs
+    // putting back, and a missing value was never in-app.
+    let sdk = &sent["exception"]["values"][0]["stacktrace"]["frames"][0]["in_app"];
+    let expected_0_40: Vec<_> = if sdk == &json!(false) || sdk.is_null() {
+        vec![]
+    } else {
+        vec![(
+            "/exception/values/0/stacktrace/frames/0/in_app".to_string(),
+            sdk.clone(),
+        )]
+    };
+    assert_eq!(before.in_0_40, expected_0_40);
+}
+
 /// Without a source map, as a development server's or a native frame is.
 #[rstest::rstest]
 #[case::dev_server(

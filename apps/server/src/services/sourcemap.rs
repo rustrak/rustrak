@@ -1058,7 +1058,7 @@ type SourceUrls = HashMap<(&'static str, usize, usize), MappedSource>;
 /// A source its map lists in `ignoreList` is not the app either, whatever its
 /// URL says: the map's author marked it as generated code, like a bundler
 /// runtime, that a reader should skip over. No earlier release read the list,
-/// so such a frame alone adds the value 0.41 and 0.40 had.
+/// so each of those two answers is put back where it differs from the new one.
 fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> EarlierFields {
     let mut before = EarlierFields::default();
     let event_platform = event_data["platform"].as_str().map(str::to_string);
@@ -1079,25 +1079,33 @@ fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> E
             };
             for (frame_idx, frame) in frames.iter_mut().enumerate() {
                 let mapped = sources.get(&(root_key, value_idx, frame_idx));
-                let in_app = match mapped {
-                    Some(mapped) if mapped.ignored => Some(false),
+                // What 0.41 decided, before the list was read: the map's URL
+                // alone, and the SDK's value where there was no map.
+                let up_to_0_41 = match mapped {
                     Some(mapped) => is_in_app(&mapped.url),
                     None => unmapped_in_app(frame, event_platform.as_deref()),
                 };
+                let in_app = match mapped {
+                    Some(mapped) if mapped.ignored => Some(false),
+                    _ => up_to_0_41,
+                };
                 let Some(in_app) = in_app else { continue };
                 let old = std::mem::replace(&mut frame["in_app"], in_app.into());
-                if (old == true) == in_app {
-                    continue;
-                }
                 let pointer =
                     format!("/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}/in_app");
-                // 0.41 corrected in_app from the map's URL, which an ignored
-                // source would have made in-app, so it needs the list's answer
-                // put back too.
-                if mapped.is_some_and(|mapped| mapped.ignored) {
-                    before.in_0_41.push((pointer.clone(), old.clone()));
+                // 0.40 never corrected in_app, so it needs the SDK's value
+                // wherever the frame now differs from it.
+                if (old == true) != in_app {
+                    before.in_0_40.push((pointer.clone(), old.clone()));
                 }
-                before.in_0_40.push((pointer, old));
+                // 0.41 corrected from the URL, so it needs that answer wherever
+                // it differs from the new one — which the list can do alone,
+                // with the SDK's value already agreeing.
+                if up_to_0_41.is_some_and(|up_to_0_41| up_to_0_41 != in_app) {
+                    before
+                        .in_0_41
+                        .push((pointer, serde_json::Value::from(up_to_0_41)));
+                }
             }
         }
     }
