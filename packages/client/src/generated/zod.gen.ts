@@ -543,7 +543,7 @@ export const zCreateAlertRule = z.object({
     alert_types: z.array(zAlertType),
     channels: z.optional(z.array(zAlertRuleChannelInput)),
     conditions: z.optional(z.record(z.string(), z.unknown())),
-    cooldown_minutes: z.optional(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    cooldown_minutes: z.optional(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
     name: z.string()
 });
 
@@ -3188,7 +3188,7 @@ export const zUpdateAlertRule = z.object({
     alert_types: z.nullish(z.array(zAlertType)),
     channels: z.nullish(z.array(zAlertRuleChannelInput)),
     conditions: z.nullish(z.record(z.string(), z.unknown())),
-    cooldown_minutes: z.nullish(z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
+    cooldown_minutes: z.nullish(z.int().check(z.gte(0), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))),
     is_enabled: z.nullish(z.boolean()),
     name: z.nullish(z.string())
 });

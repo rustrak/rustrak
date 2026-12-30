@@ -25921,7 +25921,8 @@
           },
           "cooldown_minutes": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "minimum": 0
           },
           "name": {
             "type": "string"
@@ -33874,7 +33875,8 @@
               "integer",
               "null"
             ],
-            "format": "int32"
+            "format": "int32",
+            "minimum": 0
           },
           "is_enabled": {
             "type": [
