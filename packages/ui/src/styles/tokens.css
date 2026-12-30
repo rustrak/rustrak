@@ -460,7 +460,7 @@
   --color-canvas: var(--surface-canvas);
   --color-panel: var(--surface-panel);
   --color-aside: var(--surface-aside);
-  --color-code: var(--surface-code);
+  --color-surface-code: var(--surface-code);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
   --color-surface-hover: var(--surface-hover);

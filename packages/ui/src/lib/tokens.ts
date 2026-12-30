@@ -18,7 +18,7 @@ export const colorTokens = [
   'canvas',
   'panel',
   'aside',
-  'code',
+  'surface-code',
   'surface',
   'surface-raised',
   'surface-hover',
