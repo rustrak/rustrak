@@ -1,5 +1,11 @@
 # @rustrak/server
 
+## 0.42.0
+
+### Minor Changes
+
+- [`029e141`](https://github.com/rustrak/rustrak/commit/029e14198ff0f0a84b3db38c6f2b950867644d72) Thanks [@AbianS](https://github.com/AbianS)! - Connect GitLab.com or a self-managed GitLab: stack frames link to their line, issues stay in sync both ways, commits resolve errors and new errors can open GitLab issues (@Harry813). Rustrak can be served under a sub-path of a shared host, and the dashboard speaks Traditional Chinese (@DingWeizhe) and Brazilian Portuguese (@vagkaefer). Source mapped frames are named after the function they are in (@byvict) and show the right code when two sources share a path (@danez). The all-projects issues page filters by state, and a negative alert cooldown is refused (@vagkaefer). Rustrak writes less to disk per event.
+
 ## 0.41.0
 
 ### Minor Changes

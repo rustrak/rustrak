@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.16
+
+### Patch Changes
+
+- [`029e141`](https://github.com/rustrak/rustrak/commit/029e14198ff0f0a84b3db38c6f2b950867644d72) Thanks [@AbianS](https://github.com/AbianS)! - Add the GitLab repositories page with its demos, and document serving Rustrak under a sub-path and function names in source maps.
+- Updated dependencies []:
+  - @rustrak/ui@0.42.0
+
 ## 0.19.15
 
 ### Patch Changes
