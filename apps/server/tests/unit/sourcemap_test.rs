@@ -1182,6 +1182,65 @@ async fn an_ignored_frame_puts_back_the_041_key_the_sdk_value_hid(#[case] sdk: s
     assert_eq!(before.in_0_40, expected_0_40);
 }
 
+/// The other way round: a listed source the URL rules call a package. 0.41 made
+/// that frame out-app from the URL alone, so it holds `false` even where the SDK
+/// said `true`, and the new answer agrees with it rather than with the SDK.
+#[rstest::rstest]
+#[case::sdk_said_in_app(json!(true))]
+#[case::sdk_said_not_in_app(json!(false))]
+#[tokio::test]
+async fn a_listed_package_keeps_what_041_made_of_it(#[case] sdk: serde_json::Value) {
+    let map = json!({
+        "version": 3,
+        "sources": ["webpack://shop/./node_modules/kit/runtime.js", "webpack://shop/./src/cart.ts"],
+        "sourcesContent": ["runPage();", "throw new Error('test');"],
+        "mappings": "AAAA;ACAA",
+        "ignoreList": [0]
+    });
+    let files = BuildFiles {
+        source_map: map.to_string(),
+        minified_source: None,
+    };
+    let mut event = json!({
+        "platform": "javascript",
+        "debug_meta": { "images": [{
+            "type": "sourcemap",
+            "code_file": "https://shop.example/cart.min.js",
+            "debug_id": "abc123"
+        }]},
+        "exception": { "values": [{
+            "type": "TypeError",
+            "value": "boom",
+            "stacktrace": { "frames": [
+                {"filename": "https://shop.example/cart.min.js", "function": "kitBootstrap",
+                 "lineno": 1, "colno": 0, "in_app": sdk},
+                {"filename": "https://shop.example/cart.min.js", "function": "pay",
+                 "lineno": 2, "colno": 0, "in_app": true}
+            ]}
+        }]}
+    });
+    let before = rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(frame["in_app"], json!(false), "out of the app either way");
+    // The URL already made it a package for 0.41, so nothing changed there, and
+    // the SDK's `true` is all 0.40 has to put back.
+    assert!(
+        before.in_0_41.is_empty(),
+        "0.41 already said false: {:?}",
+        before.in_0_41
+    );
+    let expected_0_40: Vec<_> = if sdk == json!(true) {
+        vec![(
+            "/exception/values/0/stacktrace/frames/0/in_app".to_string(),
+            json!(true),
+        )]
+    } else {
+        vec![]
+    };
+    assert_eq!(before.in_0_40, expected_0_40);
+}
+
 /// Without a source map, as a development server's or a native frame is.
 #[rstest::rstest]
 #[case::dev_server(
