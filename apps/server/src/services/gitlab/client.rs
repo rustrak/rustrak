@@ -280,13 +280,15 @@ impl Client {
 
 /// GitLab processes line-leading slash commands in descriptions and notes
 /// with the account's privileges, even if a stack trace supplied the text.
+/// Only at the very start of a line, so a space before it is enough, and
+/// unlike an HTML entity it reads the same inside a code block.
 pub(super) fn safe_text(text: &str) -> String {
     text.replace("\r\n", "\n")
         .replace('\r', "\n")
         .split('\n')
         .map(|line| {
-            if line.trim_start().starts_with('/') {
-                line.replacen('/', "&#47;", 1)
+            if line.starts_with('/') {
+                format!(" {line}")
             } else {
                 line.into()
             }
@@ -312,8 +314,8 @@ mod tests {
             assert!(Client::new(origin, "fixture").is_err());
         }
         assert_eq!(
-            safe_text("one\r\n /close\r/assign @dev\nx/y"),
-            "one\n &#47;close\n&#47;assign @dev\nx/y"
+            safe_text("one\r\n/close\r/assign @dev\n    // why\nx/y"),
+            "one\n /close\n /assign @dev\n    // why\nx/y"
         );
     }
 }

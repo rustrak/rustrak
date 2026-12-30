@@ -1,12 +1,14 @@
 //! GitLab repository integration. Only the signed webhook accepts anonymous requests.
 use super::repository::{require_issue, require_project};
+#[cfg(feature = "openapi")]
+use crate::models::github::IssueLink;
 use crate::{
     auth::ApiActor,
     config::Config,
     db::DbPool,
     error::{AppError, AppResult},
     models::{
-        github::{IssueLink, IssueTemplate},
+        github::IssueTemplate,
         gitlab::*,
         rbac::{Action, Resource},
     },

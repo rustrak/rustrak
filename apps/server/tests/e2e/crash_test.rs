@@ -62,5 +62,12 @@ async fn crash_after_a_resolved_alert_before_it_leaves_the_queue() {
 
 #[actix_web::test]
 async fn crash_after_gitlab_commit_before_relay() {
-    crate::common::crash::assert_gitlab_relay_survives("gitlab.after_commit_before_relay").await;
+    crate::common::crash::assert_gitlab_write_survives("gitlab.after_commit_before_relay", false)
+        .await;
+}
+
+#[actix_web::test]
+async fn crash_after_gitlab_link_before_backlink() {
+    crate::common::crash::assert_gitlab_write_survives("gitlab.after_link_before_backlink", true)
+        .await;
 }

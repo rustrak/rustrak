@@ -136,7 +136,7 @@ pub(super) async fn mirror(
     let github = origin.map(|Origin::GitHub { repo, number }| (repo, number));
     let (hub, lab) = tokio::join!(
         reconcile::<github::GitHubService>(pool.clone(), id, field, github),
-        gitlab::sync::mirror(pool, id, field, None)
+        gitlab::sync::mirror(pool, id, field)
     );
     hub.and(lab)
 }

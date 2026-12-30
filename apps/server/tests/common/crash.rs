@@ -29,7 +29,7 @@ const AT_ONCE: usize = 8;
 /// The pass a failpoint fires on: an ingest one passes once per event, a
 /// digest one once per batch, an alert one once per resolution.
 fn hit(failpoint: &str) -> u32 {
-    if failpoint == "gitlab.after_commit_before_relay" {
+    if failpoint.starts_with("gitlab.") {
         return 1;
     }
     if failpoint.starts_with("digest.") || failpoint.starts_with("alerts.") {
@@ -532,12 +532,14 @@ async fn crash_cycle(
     (temp, bodies)
 }
 
-/// Kill the real server between accepting a signed hook and dispatching its
-/// first write. Startup alone must deliver it, even without a redelivery.
-pub async fn assert_gitlab_relay_survives(failpoint: &str) {
+/// Kill the real server between storing a change and its first write to
+/// GitLab: a signed hook to relay or, with `linking`, a new link's comment.
+/// Startup alone must deliver it once, without a redelivery or a second link.
+pub async fn assert_gitlab_write_survives(failpoint: &str, linking: bool) {
     use actix_web::{App, HttpServer, web};
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     use hmac::{Hmac, KeyInit, Mac};
+    use rustrak::{models::CreateAuthToken, services::AuthTokenService};
     use serde_json::json;
     use sha2::Sha256;
     use std::sync::{Arc, Mutex};
@@ -551,28 +553,37 @@ pub async fn assert_gitlab_relay_survives(failpoint: &str) {
     type Writes = Mutex<Vec<(i64, serde_json::Value)>>;
     let writes = Arc::new(Writes::default());
     let received = web::Data::from(writes.clone());
+    async fn record(
+        calls: web::Data<Writes>,
+        iid: web::Path<i64>,
+        body: web::Json<serde_json::Value>,
+    ) -> web::Json<serde_json::Value> {
+        calls
+            .lock()
+            .unwrap()
+            .push((iid.into_inner(), body.into_inner()));
+        web::Json(json!({}))
+    }
     let fake = HttpServer::new(move || {
         App::new()
             .app_data(received.clone())
             .route(
-                "/api/v4/projects/42/members/all/20",
+                "/api/v4/projects/42/issues/9",
                 web::get().to(|| async {
-                    web::Json(json!({"id":20,"username":"dev","state":"active","access_level":30}))
+                    web::Json(json!({"id":9003,"iid":9,"project_id":42,"title":"New","state":"opened","confidential":false}))
                 }),
             )
             .route(
+                "/api/v4/projects/42/issues/{iid}/notes",
+                web::get().to(|| async { web::Json(json!([])) }),
+            )
+            .route(
+                "/api/v4/projects/42/issues/{iid}/notes",
+                web::post().to(record),
+            )
+            .route(
                 "/api/v4/projects/42/issues/{iid}",
-                web::put().to(
-                    |calls: web::Data<Writes>,
-                     iid: web::Path<i64>,
-                     body: web::Json<serde_json::Value>| async move {
-                        calls
-                            .lock()
-                            .unwrap()
-                            .push((iid.into_inner(), body.into_inner()));
-                        web::Json(json!({}))
-                    },
-                ),
+                web::put().to(record),
             )
     })
     .workers(1)
@@ -592,8 +603,8 @@ pub async fn assert_gitlab_relay_survives(failpoint: &str) {
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO gitlab_connection(id,generation,web_url,access_token,bot_id,username)
-        VALUES(1,'one',$1,'fixture',10,'bot')",
+        "INSERT INTO gitlab_connection(id,generation,version,web_url,access_token,bot_id,username)
+        VALUES(1,'one','one',$1,'fixture',10,'bot')",
     )
     .bind(url)
     .execute(&pool)
@@ -610,10 +621,15 @@ pub async fn assert_gitlab_relay_survives(failpoint: &str) {
             VALUES('active',$1,'team/web',$2,'test','url','open',$3)")
             .bind(id).bind(number).bind(chrono::Utc::now()).execute(&pool).await.unwrap();
     }
+    let token = AuthTokenService::create(&pool, CreateAuthToken::default())
+        .await
+        .unwrap()
+        .token;
     pool.close().await;
     let client = reqwest::Client::new();
     let mut server = spawn(dir, Some(failpoint));
     wait_healthy(&mut server, &client, dir).await;
+    let base = format!("http://127.0.0.1:{}/api", server.port);
     let now = chrono::Utc::now();
     let body = json!({"object_kind":"issue","project":{"id":42},"user":{"id":20},
         "object_attributes":{"project_id":42,"id":9001,"iid":7,"action":"close","state":"closed",
@@ -621,11 +637,8 @@ pub async fn assert_gitlab_relay_survives(failpoint: &str) {
     .to_string();
     let mut mac = Hmac::<Sha256>::new_from_slice(&[1; 32]).unwrap();
     mac.update(format!("crash.{}.{body}", now.timestamp()).as_bytes());
-    let response = client
-        .post(format!(
-            "http://127.0.0.1:{}/api/gitlab/webhook",
-            server.port
-        ))
+    let hook = client
+        .post(format!("{base}/gitlab/webhook"))
         .header("webhook-id", "crash")
         .header("webhook-timestamp", now.timestamp().to_string())
         .header(
@@ -633,9 +646,14 @@ pub async fn assert_gitlab_relay_survives(failpoint: &str) {
             format!("v1,{}", STANDARD.encode(mac.finalize().into_bytes())),
         )
         .header("X-Gitlab-Event", "Issue Hook")
-        .body(body)
-        .send()
-        .await;
+        .body(body);
+    let link = client
+        .post(format!(
+            "{base}/projects/{project}/issues/{id}/gitlab/links"
+        ))
+        .bearer_auth(token)
+        .json(&json!({"reference":"9"}));
+    let response = if linking { link } else { hook }.send().await;
     assert!(response.is_err(), "{response:?}");
     wait_abort(&mut server, failpoint, dir).await;
     drop(server);
@@ -645,8 +663,13 @@ pub async fn assert_gitlab_relay_survives(failpoint: &str) {
     let mut server = spawn(dir, None);
     wait_healthy(&mut server, &client, dir).await;
     super::eventually(|| async { (count(dir, QUEUED).await == 0).then_some(()) }).await;
-    assert_eq!(
-        *writes.lock().unwrap(),
-        [(8, json!({"state_event":"close"}))]
-    );
+    let writes = writes.lock().unwrap();
+    if linking {
+        assert_eq!(writes.len(), 1);
+        assert_eq!(writes[0].0, 9);
+        let note = writes[0].1["body"].as_str().unwrap();
+        assert!(note.starts_with("Linked to Rustrak issue"), "{note}");
+    } else {
+        assert_eq!(*writes, [(8, json!({"state_event":"close"}))]);
+    }
 }

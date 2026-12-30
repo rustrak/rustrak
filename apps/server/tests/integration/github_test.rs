@@ -837,7 +837,7 @@ pub(super) async fn link_12(
 }
 
 /// Links `acme/slow#6`, where GitHub applies the first change late.
-async fn link_slow(db: &TestDb, issue_id: uuid::Uuid) {
+pub(super) async fn link_slow(db: &TestDb, issue_id: uuid::Uuid) {
     GitHubService::add_link(
         &db.pool,
         issue_id,

@@ -314,6 +314,7 @@ pub(crate) async fn link(
     );
     let pending = outbox::backlink(&mut tx, &link, &note).await?;
     tx.commit().await?;
+    crate::failpoint!("gitlab.after_link_before_backlink");
     repository::record_link(
         "gitlab_link",
         pool,
@@ -442,16 +443,16 @@ async fn reconcile_link(pool: &DbPool, before: &Issue, action: LinkAction) -> Ap
     {
         repository::spawn(
             "assignee sync",
-            mirror(pool.clone(), before.id, Field::Assignee, None),
+            mirror(pool.clone(), before.id, Field::Assignee),
         );
     }
     if action == LinkAction::AutoCreate {
-        return mirror(pool.clone(), before.id, Field::Status, None).await;
+        return mirror(pool.clone(), before.id, Field::Status).await;
     }
     if current.status != before.status {
         repository::spawn(
             "status sync",
-            mirror(pool.clone(), before.id, Field::Status, None),
+            mirror(pool.clone(), before.id, Field::Status),
         );
     }
     Ok(())
@@ -560,13 +561,22 @@ pub(crate) async fn mirror_comment(
 type StatusLock = Arc<tokio::sync::Mutex<()>>;
 static STATUS: LazyLock<Mutex<HashMap<Uuid, StatusLock>>> = LazyLock::new(Default::default);
 
+/// One pass, unlike GitHub's: an edit made during it has its own mirror
+/// waiting for the lock, which publishes with what its own writer may do.
 pub(in crate::services) async fn mirror(
     pool: DbPool,
     id: Uuid,
     field: repository::Field,
-    except: Option<(i64, i64)>,
 ) -> AppResult<()> {
-    serialized(id, repository::reconcile::<GitLab>(pool, id, field, except)).await
+    use repository::Adapter;
+    serialized(id, async {
+        let issue = IssueService::get_by_id(&pool, id).await?;
+        match field.read(&issue) {
+            Some(change) => GitLab::apply(&pool, &issue, change, None, None).await,
+            None => Ok(()),
+        }
+    })
+    .await
 }
 
 pub(super) async fn serialized(

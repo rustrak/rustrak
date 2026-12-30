@@ -332,19 +332,20 @@ pub(crate) async fn handle(pool: &DbPool, req: &HttpRequest, body: &[u8]) -> App
         return Ok(());
     }
     let kind = text(&v["object_kind"]).to_owned();
-    let actor = match (kind.as_str(), header("X-Gitlab-Event")) {
-        ("push", "Push Hook") if v["project_id"] == project => id(&v["user_id"])?,
-        ("issue", "Issue Hook") | ("note", "Note Hook") => id(&v["user"]["id"])?,
-        _ => return Err(unauthorized()),
+    // GitLab disables a webhook after four failed deliveries in a row, so an
+    // event Rustrak has no use for is accepted and ignored, never refused.
+    let actor = match kind.as_str() {
+        "push" if v["project_id"] == project => &v["user_id"],
+        "issue" | "note" => &v["user"]["id"],
+        _ => return Ok(()),
     };
-    if actor == c.bot_id || v["user"]["bot"] == true {
+    if *actor == c.bot_id || v["user"]["bot"] == true {
         return Ok(());
     }
+    // The signature proves GitLab sent this, and GitLab already decided the
+    // person could do it. As with GitHub, their role is not checked again.
+    let author = text(&v["user"]["username"]).to_owned();
     let client = c.client()?;
-    let author = client
-        .member(project, actor, if kind == "note" { 20 } else { 30 })
-        .await?
-        .ok_or_else(|| AppError::Forbidden("GitLab project membership required".into()))?;
     // GitLab can omit confidentiality from the embedded issue in a
     // Note Hook. Never infer visibility from the note alone.
     if kind == "note"

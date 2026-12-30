@@ -93,6 +93,12 @@ struct Pending {
 }
 
 impl Pending {
+    /// A linked issue can be deleted, or its access lost, for good. With the
+    /// backoff, twenty attempts outlast an outage of about fourteen hours.
+    fn max_attempts(&self) -> i32 {
+        if self.kind == "backlink" { 5 } else { 20 }
+    }
+
     async fn send(&self, pool: &DbPool) -> AppResult<()> {
         let issue = IssueService::get_by_id(pool, self.issue_id).await?;
         if self.kind == "backlink" {
@@ -145,7 +151,15 @@ impl Pending {
         } else {
             (Field::Assignee, issue.assigned_to.map(|id| id.to_string()))
         };
-        if value != self.value || !active(pool, self.id).await? {
+        if !active(pool, self.id).await? {
+            return Ok(());
+        }
+        if value != self.value {
+            // An earlier attempt may have written the old value to GitHub
+            // after the newer edit had looked at it.
+            if self.github_link.is_some() && self.attempts > 1 {
+                repository::reconcile::<GitHubService>(pool.clone(), issue.id, field, None).await?;
+            }
             return Ok(());
         }
         let Some(change) = field.read(&issue) else {
@@ -174,7 +188,14 @@ impl Pending {
                     job: self.id,
                 }),
             )
-            .await
+            .await?;
+            // GitHub's own sync does not wait for this one: an edit made
+            // meanwhile saw the link as it was before this write.
+            let now = IssueService::get_by_id(pool, issue.id).await?;
+            if field.read(&now) != Some(change) {
+                repository::reconcile::<GitHubService>(pool.clone(), issue.id, field, None).await?;
+            }
+            Ok(())
         } else {
             Ok(())
         }
@@ -215,7 +236,10 @@ pub(super) async fn deliver(pool: &DbPool, issue: Uuid, id: i64) -> AppResult<()
             return Ok(());
         };
         let result = job.send(pool).await;
-        if result.is_ok() || (job.kind == "backlink" && job.attempts >= 5) {
+        if result.is_err() && job.attempts >= job.max_attempts() {
+            log::warn!("GitLab delivery {id} for issue {issue} given up");
+        }
+        if result.is_ok() || job.attempts >= job.max_attempts() {
             sqlx::query("DELETE FROM gitlab_outbox WHERE id=$1")
                 .bind(id)
                 .execute(pool)

@@ -1,3 +1,7 @@
+DROP TABLE gitlab_outbox;
+DROP TABLE gitlab_retired_keys;
+DROP VIEW gitlab_active_targets;
+DROP TABLE gitlab_cross_targets;
 DROP INDEX users_gitlab_login;
 ALTER TABLE users DROP COLUMN gitlab_login;
 DROP TABLE gitlab_openings;

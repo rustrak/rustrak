@@ -2,6 +2,8 @@
 CREATE TABLE gitlab_connection (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     generation TEXT UNIQUE NOT NULL,
+    -- Changes on every administrative edit; the generation, only on a new connection.
+    version TEXT NOT NULL,
     web_url TEXT NOT NULL,
     access_token TEXT NOT NULL,
     bot_id BIGINT NOT NULL,
@@ -13,7 +15,10 @@ CREATE TABLE gitlab_connection (
 CREATE TABLE gitlab_projects (
     gitlab_project_id BIGINT PRIMARY KEY,
     generation TEXT NOT NULL REFERENCES gitlab_connection(generation) ON DELETE CASCADE,
-    signing_token TEXT NOT NULL UNIQUE
+    signing_token TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL DEFAULT '',
+    default_branch TEXT NOT NULL DEFAULT '',
+    is_private BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE gitlab_repositories (
@@ -42,11 +47,15 @@ CREATE TABLE gitlab_links (
     title TEXT NOT NULL,
     url TEXT NOT NULL,
     state TEXT NOT NULL,
-    remote_updated_us BIGINT,
+    -- GitLab's clock, per field: an older delivery never undoes a newer one.
+    title_updated_us BIGINT,
+    state_updated_us BIGINT,
+    assignee_updated_us BIGINT,
     created_at TIMESTAMPTZ NOT NULL,
     UNIQUE (binding, number, issue_id)
 );
 CREATE INDEX gitlab_link_issue ON gitlab_links(issue_id);
+CREATE INDEX gitlab_link_binding ON gitlab_links(binding, number);
 
 CREATE TABLE gitlab_commits (
     binding TEXT NOT NULL REFERENCES gitlab_repositories(binding) ON DELETE CASCADE,
@@ -76,6 +85,8 @@ CREATE TABLE gitlab_openings (
     binding TEXT NOT NULL REFERENCES gitlab_repositories(binding) ON DELETE CASCADE,
     issue_id UUID NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
     marker TEXT NOT NULL UNIQUE,
+    -- NULL means a POST may have reached GitLab. Only a positive budget permits one.
+    post_attempts_left INTEGER CHECK (post_attempts_left BETWEEN 1 AND 3),
     PRIMARY KEY (binding, issue_id)
 );
 
@@ -87,3 +98,52 @@ CREATE TABLE gitlab_notes (
 
 ALTER TABLE users ADD COLUMN gitlab_login TEXT;
 CREATE UNIQUE INDEX users_gitlab_login ON users(LOWER(gitlab_login));
+
+-- A cross-project link has a fresh binding scoped to both ends. Revoking
+-- either end removes the route, never the issue link or its history.
+CREATE TABLE gitlab_cross_targets (
+    binding TEXT PRIMARY KEY NOT NULL,
+    source_binding TEXT NOT NULL REFERENCES gitlab_repositories(binding) ON DELETE CASCADE,
+    gitlab_project_id BIGINT NOT NULL REFERENCES gitlab_projects(gitlab_project_id) ON DELETE CASCADE,
+    bound_at BIGINT NOT NULL,
+    UNIQUE (source_binding, gitlab_project_id)
+);
+CREATE INDEX gitlab_cross_remote ON gitlab_cross_targets(gitlab_project_id);
+CREATE VIEW gitlab_active_targets AS
+    SELECT binding, binding AS source_binding, gitlab_project_id, bound_at
+    FROM gitlab_repositories
+    UNION ALL
+    SELECT binding, source_binding, gitlab_project_id, bound_at
+    FROM gitlab_cross_targets;
+
+-- Never accept a retired key again while a captured signature can be valid.
+CREATE TABLE gitlab_retired_keys (
+    fingerprint TEXT PRIMARY KEY NOT NULL,
+    expires_at BIGINT NOT NULL
+);
+
+-- One pending write per destination. A new local field value supersedes
+-- the old delivery. Unlinking either end or replacing the primary binding
+-- cancels the work. No credentials or webhook payloads are retained.
+CREATE TABLE gitlab_outbox (
+    id BIGSERIAL PRIMARY KEY,
+    issue_id UUID NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    source_binding TEXT NOT NULL REFERENCES gitlab_repositories(binding) ON DELETE CASCADE,
+    origin_link INTEGER REFERENCES gitlab_links(id) ON DELETE CASCADE,
+    gitlab_link INTEGER REFERENCES gitlab_links(id) ON DELETE CASCADE,
+    github_app INTEGER REFERENCES github_app(id) ON DELETE CASCADE,
+    github_project INTEGER REFERENCES project_repositories(project_id) ON DELETE CASCADE,
+    github_link INTEGER REFERENCES issue_external_links(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('backlink', 'status', 'assignee')),
+    value TEXT,
+    project BIGINT,
+    delivery TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt BIGINT NOT NULL DEFAULT 0,
+    CHECK ((gitlab_link IS NULL) <> (github_link IS NULL)),
+    UNIQUE (kind, gitlab_link),
+    UNIQUE (kind, github_link)
+);
+CREATE INDEX gitlab_outbox_due ON gitlab_outbox(next_attempt, id);
+CREATE INDEX gitlab_outbox_delivery ON gitlab_outbox(project, delivery);
+CREATE INDEX gitlab_outbox_issue ON gitlab_outbox(issue_id, kind);
