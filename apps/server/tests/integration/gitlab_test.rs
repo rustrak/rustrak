@@ -3095,6 +3095,10 @@ async fn core_plugin_writes_need_the_separate_gitlab_grant() {
         });
         use rustrak::services::issue_social::{ACTING_PLUGIN, ActingPlugin};
         IssueService::unresolve(&db.pool, id).await.unwrap();
+        // Sent before counting: this one is not the plugin's.
+        rustrak::services::repository::mirror_status(db.pool.clone(), id)
+            .await
+            .unwrap();
         let before = run.fake.calls().len();
         let tasks = alive_tasks();
         let text = if gitlab { "shared" } else { "local" };
@@ -3722,4 +3726,65 @@ async fn local_edits_reach_gitlab_after_an_outage() {
         .await
         .unwrap();
     assert_eq!(left, 0);
+}
+
+/// GitLab closes the issue but its answer is lost, and a person reopens it
+/// before the retry: the state Rustrak has cached is not GitLab's.
+#[actix_web::test]
+async fn a_reopen_after_a_lost_answer_still_reaches_gitlab() {
+    use rustrak::models::StatusChange;
+    const ISSUE: &str = "/api/v4/projects/42/issues/7";
+    let run = AutoCreate::new().await;
+    let pool = &run.db.pool;
+    let admin = token(&run.db).await;
+    let app = crate::common::app_with_config(pool, test_config()).await;
+    request!(
+        app,
+        admin,
+        post,
+        &run.link_path(),
+        json!({"reference":"7"}),
+        201
+    );
+    run.fake.reply("PUT", ISSUE, 503, json!({}));
+    let set = |status| {
+        IssueService::change_status(pool, run.issue.id, StatusChange::Set(status, None), None)
+    };
+    set("resolved").await.unwrap();
+    run.fake.wait_for("PUT", ISSUE).await;
+    run.fake.reply("GET", ISSUE, 200, json!({"state":"closed"}));
+    set("unresolved").await.unwrap();
+    crate::common::eventually(|| async {
+        run.fake
+            .calls()
+            .iter()
+            .any(|c| c.method == "PUT" && c.body == json!({"state_event":"reopen"}))
+            .then_some(())
+    })
+    .await;
+}
+
+/// Someone's edit is still uncommitted when the issue is linked: the link
+/// waits for it rather than queueing the value from before.
+#[cfg(feature = "postgres")]
+#[actix_web::test]
+async fn linking_waits_for_an_uncommitted_edit() {
+    let run = AutoCreate::new().await;
+    let mut edit = run.db.pool.begin().await.unwrap();
+    sqlx::query("UPDATE issues SET status='resolved' WHERE id=$1")
+        .bind(run.issue.id)
+        .execute(&mut *edit)
+        .await
+        .unwrap();
+    let (opened, ()) = tokio::join!(run.run(), async {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        edit.commit().await.unwrap();
+    });
+    opened.unwrap();
+    let closed = run
+        .fake
+        .calls()
+        .iter()
+        .any(|c| c.method == "PUT" && c.body == json!({"state_event":"close"}));
+    assert!(closed);
 }

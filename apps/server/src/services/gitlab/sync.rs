@@ -436,8 +436,20 @@ enum LinkAction {
 // Preserve manual draft overrides and the existing remote issue otherwise.
 async fn reconcile_link(pool: &DbPool, before: &Issue, action: LinkAction) -> AppResult<()> {
     use repository::Field;
-    let current = IssueService::get_by_id(pool, before.id).await?;
-    let mut tx = pool.begin().await?;
+    // Locked first, as an edit locks it: one still uncommitted saw no link to
+    // queue for, and two transactions may not queue the same field at once.
+    let mut tx = crate::db::begin_write(pool).await?;
+    #[cfg(feature = "sqlite")]
+    let lock = "SELECT * FROM issues WHERE id=$1";
+    #[cfg(feature = "postgres")]
+    let lock = "SELECT * FROM issues WHERE id=$1 FOR NO KEY UPDATE";
+    let Some(current) = sqlx::query_as::<_, Issue>(lock)
+        .bind(before.id)
+        .fetch_optional(&mut *tx)
+        .await?
+    else {
+        return Ok(());
+    };
     if action != LinkAction::Link
         && (current.assigned_to != before.assigned_to
             || current.assignee_type != before.assignee_type)
@@ -582,8 +594,19 @@ pub(super) async fn apply(
         return Ok(());
     };
     let client = r.connection(pool).await?.client()?;
+    if let Change::State(state) = change
+        && link.state == state
+    {
+        // The cache misses a write whose answer was lost, so ask GitLab before
+        // skipping, as Sentry does.
+        let remote = client
+            .get(&format!("projects/{target}/issues/{}", link.number), &[])
+            .await?;
+        if (remote["state"] == "closed") == (state == "closed") {
+            return Ok(());
+        }
+    }
     let body = match change {
-        Change::State(state) if link.state == state => return Ok(()),
         Change::State("closed") => json!({"state_event":"close"}),
         Change::State(_) => json!({"state_event":"reopen"}),
         Change::Assign(None) => json!({"assignee_ids":[]}),

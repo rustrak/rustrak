@@ -298,20 +298,27 @@ test.describe('issues', () => {
     await expect(offer('GitHub')).toBeVisible();
     await expect(offer('GitLab')).toBeVisible();
 
-    // A read that fails does not say the project has no repository.
+    // Both reads answered and drawn: until then no offer shows either way.
+    const github = `**/api/projects/${project.id}/github`;
     const gitlab = `**/api/projects/${project.id}/gitlab`;
+    const reloadAndSettle = async () => {
+      const reads = [github, gitlab].map((url) => page.waitForResponse(url));
+      await page.reload();
+      for (const read of await Promise.all(reads)) await read.finished();
+      await expect(page.getByText('Activity', { exact: true })).toBeVisible();
+      await page.waitForLoadState('networkidle');
+    };
+
+    // A read that fails does not say the project has no repository.
     await page.route(gitlab, (route) =>
       route.fulfill({ status: 403, json: { error: 'Forbidden' } }),
     );
-    const refused = page.waitForResponse(gitlab);
-    await page.reload();
-    await refused;
-    await expect(page.getByText('Activity', { exact: true })).toBeVisible();
+    await reloadAndSettle();
     await expect(offer('GitHub')).toBeHidden();
     await expect(offer('GitLab')).toBeHidden();
     await page.unroute(gitlab);
 
-    await page.route(`**/api/projects/${project.id}/github`, (route) =>
+    await page.route(github, (route) =>
       route.fulfill({
         json: {
           project_id: project.id,
@@ -328,10 +335,7 @@ test.describe('issues', () => {
         },
       }),
     );
-    const labRead = page.waitForResponse(gitlab);
-    await page.reload();
-    await labRead;
-    await expect(page.getByText('Activity', { exact: true })).toBeVisible();
+    await reloadAndSettle();
     await expect(offer('GitHub')).toBeHidden();
     await expect(offer('GitLab')).toBeHidden();
   });
