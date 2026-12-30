@@ -105,6 +105,7 @@ pub mod auth_token;
 pub mod escalation;
 pub mod event;
 pub mod gen_ai;
+pub mod gitea;
 pub mod github;
 pub mod gitlab;
 pub mod grouping;

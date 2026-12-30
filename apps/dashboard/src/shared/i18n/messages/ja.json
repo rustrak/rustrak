@@ -205,7 +205,7 @@
     "rolesDescription": "各ロールに許可する操作を定義",
     "mcpDescription": "MCP 経由で AI アシスタントを接続",
     "dataDescription": "イベント上限とプロジェクトが保存するデータ",
-    "githubDescription": "GitHub / GitLab リポジトリを連携",
+    "githubDescription": "GitHub / GitLab / Gitea リポジトリを連携",
     "pluginsDescription": "プラグインをインストールし、実行場所を選択"
   },
   "charts": {
@@ -593,9 +593,13 @@
       "resolvedByAgeDays": "{count} 日間アクティビティがなかったためこのイシューを解決済みにしました",
       "viaPlugin": "{plugin} 経由",
       "closedOnGitLab": "GitLab でリンクされたイシューをクローズしました",
+      "closedOnGitea": "Gitea でリンクされたイシューをクローズしました",
       "reopenedOnGitLab": "GitLab でリンクされたイシューを再オープンしました",
+      "reopenedOnGitea": "Gitea でリンクされたイシューを再オープンしました",
       "gitlabCreated": "GitLab で {ref} を作成しました",
-      "gitlabAssign": "GitLab で担当者を変更しました"
+      "giteaCreated": "Gitea で {ref} を作成しました",
+      "gitlabAssign": "GitLab で担当者を変更しました",
+      "giteaAssign": "Gitea で担当者を変更しました"
     },
     "issueStatus": {
       "new": "新規",
@@ -1814,7 +1818,8 @@
       "main": "メイン"
     },
     "openInGitHub": "GitHub で開く",
-    "openInGitLab": "GitLab で開く"
+    "openInGitLab": "GitLab で開く",
+    "openInGitea": "Gitea で開く"
   },
   "releases": {
     "columns": {
@@ -2920,7 +2925,8 @@
       "backToProjects": "プロジェクトに戻る",
       "loadFailed": "連携を読み込めませんでした",
       "githubLoadFailed": "GitHub 接続を読み込めませんでした",
-      "gitlabLoadFailed": "GitLab 接続を読み込めませんでした"
+      "gitlabLoadFailed": "GitLab 接続を読み込めませんでした",
+      "giteaLoadFailed": "Gitea 接続を読み込めませんでした"
     },
     "mcp": {
       "meta": {
@@ -3899,7 +3905,9 @@
       "project-members": "プロジェクトメンバー",
       "project-github": "リポジトリ連携",
       "gitlab": "GitLab",
-      "project-gitlab": "GitLab · リポジトリ連携"
+      "gitea": "Gitea",
+      "project-gitlab": "GitLab · リポジトリ連携",
+      "project-gitea": "Gitea · リポジトリ連携"
     },
     "you": "（あなた）",
     "owner": "オーナー",
@@ -3989,7 +3997,9 @@
       "project-members": "プロジェクトメンバーとそのロール。編集権限でこのプロジェクトのロールを割り当て・削除できます。",
       "project-github": "このプロジェクトに連携された GitHub リポジトリ。",
       "gitlab": "インスタンスの GitLab 接続状況を確認できます。編集権限があれば、GitLab の接続と解除、既定の課題テンプレートの変更ができます。",
-      "project-gitlab": "このプロジェクトに連携された GitLab リポジトリ。"
+      "gitea": "インスタンスの Gitea 接続状況を確認できます。編集権限があれば、Gitea の接続と解除、既定の課題テンプレートの変更ができます。",
+      "project-gitlab": "このプロジェクトに連携された GitLab リポジトリ。",
+      "project-gitea": "このプロジェクトに連携された Gitea リポジトリ。"
     }
   },
   "workspaceIssues": {
@@ -4344,5 +4354,24 @@
     "failed": "GitLab へのリクエストに失敗しました",
     "disconnect": "GitLab を切断",
     "forget": "接続とプロジェクト設定を削除し、既存のリンクは保持します。GitLab 側で Webhook を削除し、トークンを失効させてください。"
+  },
+  "gitea": {
+    "url": "Gitea URL",
+    "token": "アクセストークン",
+    "replaceToken": "アクセストークンを変更",
+    "test": "接続をテスト",
+    "verified": "Gitea への接続を確認しました",
+    "failed": "Gitea へのリクエストに失敗しました",
+    "connect": "Gitea に接続",
+    "disconnect": "Gitea を切断",
+    "forget": "接続とプロジェクト設定を削除し、既存のリンクは保持します。Gitea 側で Webhook を削除し、トークンを失効させてください。",
+    "instructions": "この URL の Webhook を組織または各リポジトリに追加してください。POST、application/json、イベントはプッシュ、イシュー、イシューの担当者、イシューのコメントです。Gitea と Forgejo で使えます。",
+    "access": "リポジトリに書き込める専用アカウントを使用してください。トークンには write:issue、read:repository、read:user が必要です。",
+    "secret": "Webhook シークレット",
+    "secretOnce": "今すぐ Webhook にコピーしてください。再表示されません。",
+    "secretKept": "作成時にのみ表示されます。",
+    "newSecret": "新しいシークレット",
+    "rotate": "現在のシークレットはすぐに使えなくなります。新しいものをすべての Webhook に貼り付けてください。",
+    "copySecret": "Webhook シークレットをコピー"
   }
 }

@@ -36,6 +36,7 @@ import { Route as AuthenticatedProjectsIdLogsRouteImport } from './routes/_authe
 import { Route as AuthenticatedProjectsIdSettingsRouteImport } from './routes/_authenticated/projects/$id/settings';
 import { Route as AuthenticatedSettingsIntegrationsIndexRouteImport } from './routes/_authenticated/settings/integrations/index';
 import { Route as AuthenticatedSettingsIntegrationsProviderRouteImport } from './routes/_authenticated/settings/integrations/$provider';
+import { Route as AuthenticatedSettingsIntegrationsGiteaRouteImport } from './routes/_authenticated/settings/integrations/gitea';
 import { Route as AuthenticatedSettingsIntegrationsGithubRouteImport } from './routes/_authenticated/settings/integrations/github';
 import { Route as AuthenticatedSettingsIntegrationsGitlabRouteImport } from './routes/_authenticated/settings/integrations/gitlab';
 import { Route as AuthenticatedSettingsPluginsIndexRouteImport } from './routes/_authenticated/settings/plugins/index';
@@ -241,6 +242,12 @@ const AuthenticatedSettingsIntegrationsProviderRoute =
   AuthenticatedSettingsIntegrationsProviderRouteImport.update({
     id: '/integrations/$provider',
     path: '/integrations/$provider',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any);
+const AuthenticatedSettingsIntegrationsGiteaRoute =
+  AuthenticatedSettingsIntegrationsGiteaRouteImport.update({
+    id: '/integrations/gitea',
+    path: '/integrations/gitea',
     getParentRoute: () => AuthenticatedSettingsRoute,
   } as any);
 const AuthenticatedSettingsIntegrationsGithubRoute =
@@ -587,6 +594,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id/logs': typeof AuthenticatedProjectsIdLogsRoute;
   '/projects/$id/settings': typeof AuthenticatedProjectsIdSettingsRouteWithChildren;
   '/settings/integrations/$provider': typeof AuthenticatedSettingsIntegrationsProviderRoute;
+  '/settings/integrations/gitea': typeof AuthenticatedSettingsIntegrationsGiteaRoute;
   '/settings/integrations/github': typeof AuthenticatedSettingsIntegrationsGithubRoute;
   '/settings/integrations/gitlab': typeof AuthenticatedSettingsIntegrationsGitlabRoute;
   '/settings/plugins/$pluginId': typeof AuthenticatedSettingsPluginsPluginIdRoute;
@@ -665,6 +673,7 @@ export interface FileRoutesByTo {
   '/plugins/$plugin/$': typeof AuthenticatedPluginsPluginSplatRoute;
   '/projects/$id/logs': typeof AuthenticatedProjectsIdLogsRoute;
   '/settings/integrations/$provider': typeof AuthenticatedSettingsIntegrationsProviderRoute;
+  '/settings/integrations/gitea': typeof AuthenticatedSettingsIntegrationsGiteaRoute;
   '/settings/integrations/github': typeof AuthenticatedSettingsIntegrationsGithubRoute;
   '/settings/integrations/gitlab': typeof AuthenticatedSettingsIntegrationsGitlabRoute;
   '/settings/plugins/$pluginId': typeof AuthenticatedSettingsPluginsPluginIdRoute;
@@ -748,6 +757,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$id/logs': typeof AuthenticatedProjectsIdLogsRoute;
   '/_authenticated/projects/$id/settings': typeof AuthenticatedProjectsIdSettingsRouteWithChildren;
   '/_authenticated/settings/integrations/$provider': typeof AuthenticatedSettingsIntegrationsProviderRoute;
+  '/_authenticated/settings/integrations/gitea': typeof AuthenticatedSettingsIntegrationsGiteaRoute;
   '/_authenticated/settings/integrations/github': typeof AuthenticatedSettingsIntegrationsGithubRoute;
   '/_authenticated/settings/integrations/gitlab': typeof AuthenticatedSettingsIntegrationsGitlabRoute;
   '/_authenticated/settings/plugins/$pluginId': typeof AuthenticatedSettingsPluginsPluginIdRoute;
@@ -831,6 +841,7 @@ export interface FileRouteTypes {
     | '/projects/$id/logs'
     | '/projects/$id/settings'
     | '/settings/integrations/$provider'
+    | '/settings/integrations/gitea'
     | '/settings/integrations/github'
     | '/settings/integrations/gitlab'
     | '/settings/plugins/$pluginId'
@@ -909,6 +920,7 @@ export interface FileRouteTypes {
     | '/plugins/$plugin/$'
     | '/projects/$id/logs'
     | '/settings/integrations/$provider'
+    | '/settings/integrations/gitea'
     | '/settings/integrations/github'
     | '/settings/integrations/gitlab'
     | '/settings/plugins/$pluginId'
@@ -991,6 +1003,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$id/logs'
     | '/_authenticated/projects/$id/settings'
     | '/_authenticated/settings/integrations/$provider'
+    | '/_authenticated/settings/integrations/gitea'
     | '/_authenticated/settings/integrations/github'
     | '/_authenticated/settings/integrations/gitlab'
     | '/_authenticated/settings/plugins/$pluginId'
@@ -1246,6 +1259,13 @@ declare module '@tanstack/react-router' {
       path: '/integrations/$provider';
       fullPath: '/settings/integrations/$provider';
       preLoaderRoute: typeof AuthenticatedSettingsIntegrationsProviderRouteImport;
+      parentRoute: typeof AuthenticatedSettingsRoute;
+    };
+    '/_authenticated/settings/integrations/gitea': {
+      id: '/_authenticated/settings/integrations/gitea';
+      path: '/integrations/gitea';
+      fullPath: '/settings/integrations/gitea';
+      preLoaderRoute: typeof AuthenticatedSettingsIntegrationsGiteaRouteImport;
       parentRoute: typeof AuthenticatedSettingsRoute;
     };
     '/_authenticated/settings/integrations/github': {
@@ -1634,6 +1654,7 @@ interface AuthenticatedSettingsRouteChildren {
   AuthenticatedSettingsTokensRoute: typeof AuthenticatedSettingsTokensRoute;
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute;
   AuthenticatedSettingsIntegrationsProviderRoute: typeof AuthenticatedSettingsIntegrationsProviderRoute;
+  AuthenticatedSettingsIntegrationsGiteaRoute: typeof AuthenticatedSettingsIntegrationsGiteaRoute;
   AuthenticatedSettingsIntegrationsGithubRoute: typeof AuthenticatedSettingsIntegrationsGithubRoute;
   AuthenticatedSettingsIntegrationsGitlabRoute: typeof AuthenticatedSettingsIntegrationsGitlabRoute;
   AuthenticatedSettingsPluginsPluginIdRoute: typeof AuthenticatedSettingsPluginsPluginIdRoute;
@@ -1659,6 +1680,8 @@ const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
   AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
   AuthenticatedSettingsIntegrationsProviderRoute:
     AuthenticatedSettingsIntegrationsProviderRoute,
+  AuthenticatedSettingsIntegrationsGiteaRoute:
+    AuthenticatedSettingsIntegrationsGiteaRoute,
   AuthenticatedSettingsIntegrationsGithubRoute:
     AuthenticatedSettingsIntegrationsGithubRoute,
   AuthenticatedSettingsIntegrationsGitlabRoute:

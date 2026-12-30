@@ -1,4 +1,5 @@
 import type {
+  ConnectGitea,
   ConnectGitLab,
   IssueTemplate,
   UpdateGitLab,
@@ -42,6 +43,18 @@ export function repositoryMutations(provider: Provider) {
           ...settings
         }: Selection): Promise<Repository | null> => {
           const path = { project_id: projectId };
+          if (provider === 'gitea')
+            return orThrow(
+              api().gitea.putProjectRepository({
+                path,
+                body: {
+                  ...settings,
+                  auto_create_issues: settings.auto_create_issues ?? false,
+                  code_mappings: settings.code_mappings ?? [],
+                  repo_id: repositoryId,
+                },
+              }),
+            );
           return provider === 'gitlab'
             ? orThrow(
                 api().gitlab.putProjectRepository({
@@ -162,5 +175,27 @@ export const gitlabMutations = {
     mutationOptions({
       mutationFn: () => orThrow(api().gitlab.testConnection()),
       meta: { invalidates: [['gitlab'], allProjects()] },
+    }),
+};
+export const giteaMutations = {
+  ...repositoryMutations('gitea'),
+  /** Connects, or replaces the token of the instance already connected. */
+  connect: () =>
+    mutationOptions({
+      mutationFn: (body: ConnectGitea) =>
+        orThrow(api().gitea.connect({ body })),
+      gcTime: 0,
+      meta: { invalidates: [['gitea'], allProjects()] },
+    }),
+  newWebhookSecret: () =>
+    mutationOptions({
+      mutationFn: () => orThrow(api().gitea.newWebhookSecret()),
+      gcTime: 0,
+      meta: { invalidates: [['gitea']] },
+    }),
+  test: () =>
+    mutationOptions({
+      mutationFn: () => orThrow(api().gitea.testConnection()),
+      meta: { invalidates: [['gitea'], allProjects()] },
     }),
 };

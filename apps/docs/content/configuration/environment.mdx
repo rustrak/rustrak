@@ -474,6 +474,14 @@ Link-local and cloud metadata addresses stay refused either way.
 
 Rustrak refuses to connect to a GitLab on a private address unless it is this exact one. See [GitLab repositories](/configuration/gitlab-repositories#gitlab-on-a-private-network).
 
+## Gitea and Forgejo
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `RUSTRAK_GITEA_PRIVATE_URL` | *(none)* | Address of your own Gitea or Forgejo when it is on a private network. The only one that may use `http://` |
+
+Rustrak refuses to connect to a Gitea on a private address unless it is this exact one. See [Gitea and Forgejo](/configuration/gitea-repositories#gitea-on-a-private-network).
+
 ## Uptime
 
 | Variable | Default | Description |

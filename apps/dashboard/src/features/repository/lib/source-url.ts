@@ -1,4 +1,5 @@
 import type { CodeMapping, ProjectRepository } from '@rustrak/client';
+import type { Provider } from '@/features/repository/model/provider';
 
 /**
  * The repository path of a stack frame's file. Mirrors `repo_path` in
@@ -43,12 +44,12 @@ export function frameSourceUrl(
   >,
   filename: string | undefined,
   lineno?: number | null,
-  provider: 'github' | 'gitlab' = 'github',
+  provider: Provider = 'github',
 ): string | null {
   const path = repoPath(filename ?? '', repo.code_mappings);
   if (!path) return null;
   const line = lineno != null ? `#L${lineno}` : '';
-  if (provider === 'gitlab') {
+  if (provider !== 'github') {
     const segments = [...repo.default_branch.split('/'), ...path.split('/')];
     if (
       segments.some(
@@ -58,7 +59,7 @@ export function frameSourceUrl(
       return null;
     return (
       repo.html_url +
-      '/-/blob/' +
+      (provider === 'gitlab' ? '/-/blob/' : '/src/branch/') +
       segments.map(encodeURIComponent).join('/') +
       line
     );

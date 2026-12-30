@@ -1,7 +1,6 @@
 import type {
   ActivityEntry,
   IssueAggregates,
-  IssueGitHub,
   IssueResponse,
 } from '@rustrak/client';
 import { RailBlock } from '@rustrak/ui';
@@ -15,6 +14,10 @@ import { TagDistribution } from '@/features/issue/ui/components/tag-distribution
 import { pluginQueries } from '@/features/plugin/api/queries';
 import { issueReplays } from '@/features/replay/api/queries';
 import { IssueReplays } from '@/features/replay/ui/components/issue-replays';
+import type {
+  Provider,
+  RepositoryIssue,
+} from '@/features/repository/model/provider';
 import { IssueCodeBlock } from '@/features/repository/ui/components/issue-code-block';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
@@ -33,10 +36,7 @@ export function EventRail({
   issue,
   aggregates,
   activity,
-  code,
-  connected,
-  labCode,
-  labConnected,
+  repositories,
   members,
   me,
 }: {
@@ -45,12 +45,7 @@ export function EventRail({
   issue: IssueResponse;
   aggregates: IssueAggregates | null;
   activity: ActivityEntry[];
-  /** What GitHub says about the issue; `null` when it could not be loaded. */
-  code: IssueGitHub | null;
-  /** Whether the project has a repository. */
-  connected: boolean | null;
-  labCode: IssueGitHub | null;
-  labConnected: boolean | null;
+  repositories: IssueRepository[];
   members: Assignable[];
   me: number;
 }) {
@@ -78,13 +73,7 @@ export function EventRail({
         </RailBlock>
       ) : null}
 
-      <CodeRail
-        projectId={projectId}
-        code={code}
-        connected={connected}
-        labCode={labCode}
-        labConnected={labConnected}
-      />
+      <CodeRail projectId={projectId} repositories={repositories} />
       <ReplaysRail projectId={projectId} issueId={issueId} />
 
       <RailBlock title={t('detail.activity')}>
@@ -99,47 +88,46 @@ export function EventRail({
   );
 }
 
-type Code = IssueGitHub | null;
-
-function hasCode(code: Code) {
-  return !!code && (code.suspect_commits.length > 0 || code.owners.length > 0);
+/** What one provider says about the issue. */
+interface IssueRepository {
+  provider: Provider;
+  /** `null` when it could not be loaded. */
+  code: RepositoryIssue | null;
+  /** Whether the project has a repository there; `null` is not known. */
+  connected: boolean | null;
 }
 
 /**
  * A connected repository with nothing to say about this issue gets no block.
- * The lines that offer to connect one only show once both reads say the project
- * has none (`null` is not known): using GitHub is not a reason to be asked for
- * GitLab on every issue.
+ * The lines that offer to connect one only show once every read says the
+ * project has none (`null` is not known): using GitHub is not a reason to be
+ * asked for GitLab on every issue.
  */
 function CodeRail({
   projectId,
-  code,
-  connected,
-  labCode,
-  labConnected,
+  repositories,
 }: {
   projectId: number;
-  code: Code;
-  connected: boolean | null;
-  labCode: Code;
-  labConnected: boolean | null;
+  repositories: IssueRepository[];
 }) {
   const t = useTranslations('issues');
-  const offer = connected === false && labConnected === false;
-  if (!offer && !hasCode(code) && !hasCode(labCode)) return null;
+  const offer = repositories.every((r) => r.connected === false);
+  const hasCode = repositories.some(
+    ({ code }) =>
+      !!code && (code.suspect_commits.length > 0 || code.owners.length > 0),
+  );
+  if (!offer && !hasCode) return null;
   return (
     <RailBlock title={t('detail.code')}>
-      <IssueCodeBlock
-        projectId={projectId}
-        code={code}
-        connected={offer ? false : null}
-      />
-      <IssueCodeBlock
-        projectId={projectId}
-        code={labCode}
-        connected={offer ? labConnected : null}
-        provider="gitlab"
-      />
+      {repositories.map(({ provider, code }) => (
+        <IssueCodeBlock
+          key={provider}
+          projectId={projectId}
+          code={code}
+          connected={offer ? false : null}
+          provider={provider}
+        />
+      ))}
     </RailBlock>
   );
 }

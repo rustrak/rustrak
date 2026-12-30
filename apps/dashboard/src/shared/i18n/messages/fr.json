@@ -205,7 +205,7 @@
     "rolesDescription": "Définir ce que chaque rôle peut faire",
     "mcpDescription": "Connecter des assistants IA via MCP",
     "dataDescription": "Limites d’événements et données conservées par le projet",
-    "githubDescription": "Lier un dépôt GitHub / GitLab",
+    "githubDescription": "Lier un dépôt GitHub / GitLab / Gitea",
     "pluginsDescription": "Installer des plugins et choisir où ils s’exécutent"
   },
   "charts": {
@@ -593,9 +593,13 @@
       "resolvedByAgeDays": "a résolu ce problème après {count, plural, one {# jour} other {# jours}} d'inactivité",
       "viaPlugin": "via {plugin}",
       "closedOnGitLab": "a fermé le ticket lié sur GitLab",
+      "closedOnGitea": "a fermé le ticket lié sur Gitea",
       "reopenedOnGitLab": "a rouvert le ticket lié sur GitLab",
+      "reopenedOnGitea": "a rouvert le ticket lié sur Gitea",
       "gitlabCreated": "a créé {ref} sur GitLab",
-      "gitlabAssign": "a changé le responsable sur GitLab"
+      "giteaCreated": "a créé {ref} sur Gitea",
+      "gitlabAssign": "a changé le responsable sur GitLab",
+      "giteaAssign": "a changé le responsable sur Gitea"
     },
     "issueStatus": {
       "new": "Nouveau",
@@ -1814,7 +1818,8 @@
       "main": "Principal"
     },
     "openInGitHub": "Ouvrir dans GitHub",
-    "openInGitLab": "Ouvrir dans GitLab"
+    "openInGitLab": "Ouvrir dans GitLab",
+    "openInGitea": "Ouvrir dans Gitea"
   },
   "releases": {
     "columns": {
@@ -2920,7 +2925,8 @@
       "backToProjects": "Retour aux projets",
       "loadFailed": "Impossible de charger les intégrations",
       "githubLoadFailed": "Impossible de charger la connexion GitHub",
-      "gitlabLoadFailed": "Impossible de charger la connexion GitLab"
+      "gitlabLoadFailed": "Impossible de charger la connexion GitLab",
+      "giteaLoadFailed": "Impossible de charger la connexion Gitea"
     },
     "mcp": {
       "meta": {
@@ -3899,7 +3905,9 @@
       "project-members": "Membres du projet",
       "project-github": "Lien vers le dépôt",
       "gitlab": "GitLab",
-      "project-gitlab": "GitLab · Lien vers le dépôt"
+      "gitea": "Gitea",
+      "project-gitlab": "GitLab · Lien vers le dépôt",
+      "project-gitea": "Gitea · Lien vers le dépôt"
     },
     "you": "(vous)",
     "owner": "Propriétaire",
@@ -3989,7 +3997,9 @@
       "project-members": "Membres du projet et leurs rôles. Modifier permet d’attribuer et de retirer des rôles dans ce projet.",
       "project-github": "Le dépôt GitHub lié à ce projet.",
       "gitlab": "Permet de consulter l’état de la connexion GitLab de l’instance. Le droit de modification permet de connecter ou déconnecter GitLab et de modifier le modèle de ticket par défaut.",
-      "project-gitlab": "Le dépôt GitLab lié à ce projet."
+      "gitea": "Permet de consulter l’état de la connexion Gitea de l’instance. Le droit de modification permet de connecter ou déconnecter Gitea et de modifier le modèle de ticket par défaut.",
+      "project-gitlab": "Le dépôt GitLab lié à ce projet.",
+      "project-gitea": "Le dépôt Gitea lié à ce projet."
     }
   },
   "workspaceIssues": {
@@ -4344,5 +4354,24 @@
     "failed": "Échec de la requête GitLab",
     "disconnect": "Déconnecter GitLab",
     "forget": "La connexion et les paramètres des projets seront supprimés. Les liens existants seront conservés. Supprimez les webhooks et révoquez le jeton dans GitLab."
+  },
+  "gitea": {
+    "url": "URL Gitea",
+    "token": "Jeton d’accès",
+    "replaceToken": "Remplacer le jeton d’accès",
+    "test": "Tester la connexion",
+    "verified": "Connexion à Gitea vérifiée",
+    "failed": "Échec de la requête Gitea",
+    "connect": "Connecter Gitea",
+    "disconnect": "Déconnecter Gitea",
+    "forget": "La connexion et les paramètres des projets seront supprimés. Les liens existants seront conservés. Supprimez les webhooks et révoquez le jeton dans Gitea.",
+    "instructions": "Ajoutez un webhook avec cette URL à l’organisation ou à chaque dépôt : POST, application/json, pour les événements de push, de tickets, d’assignation et de commentaires. Fonctionne avec Gitea et Forgejo.",
+    "access": "Utilisez un compte dédié pouvant écrire dans les dépôts. Le jeton doit avoir write:issue, read:repository et read:user.",
+    "secret": "Secret du webhook",
+    "secretOnce": "Copiez-le maintenant dans le webhook. Il ne sera plus affiché.",
+    "secretKept": "Affiché uniquement à sa création.",
+    "newSecret": "Nouveau secret",
+    "rotate": "Le secret actuel cesse de fonctionner immédiatement. Collez le nouveau dans chaque webhook.",
+    "copySecret": "Copier le secret du webhook"
   }
 }

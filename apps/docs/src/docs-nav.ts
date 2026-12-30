@@ -110,6 +110,7 @@ export const TABS: NavTab[] = [
           item('configuration/github', 'GitHub'),
           item('configuration/gitlab-repositories', 'GitLab repositories'),
           item('configuration/gitlab', 'GitLab Error Tracking'),
+          item('configuration/gitea-repositories', 'Gitea and Forgejo'),
         ],
       },
       {

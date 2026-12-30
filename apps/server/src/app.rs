@@ -370,14 +370,16 @@ impl AppState {
             }
         });
 
-        supervise("GitLab deliveries", {
+        supervise("repository deliveries", {
             let pool = pool.clone();
             move || {
                 let pool = pool.clone();
                 async move {
                     loop {
-                        if let Err(e) = crate::services::gitlab::retry_pending(&pool).await {
-                            log::error!("GitLab retry worker error: {e}");
+                        if let Err(e) =
+                            crate::services::repository::outbox::retry_pending(&pool).await
+                        {
+                            log::error!("Repository retry worker error: {e}");
                         }
                         tokio::time::sleep(Duration::from_secs(30)).await;
                     }

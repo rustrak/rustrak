@@ -157,7 +157,8 @@ impl IssueSocialService {
         Self::add_activity_on(executor, issue_id, user_id, "set_status", &data).await
     }
 
-    /// Adds a comment (note) to an issue, and queues it for GitLab.
+    /// Adds a comment (note) to an issue, and queues it for the linked GitLab and
+    /// Gitea issues.
     pub async fn add_comment(
         pool: &DbPool,
         issue_id: Uuid,
@@ -167,7 +168,7 @@ impl IssueSocialService {
         let data = serde_json::json!({ "text": text }).to_string();
         let mut tx = pool.begin().await?;
         let entry = Self::insert_activity(&mut tx, issue_id, user_id, "note", &data).await?;
-        super::gitlab::outbox::comment(&mut tx, issue_id, user_id, text).await?;
+        super::repository::outbox::comment(&mut tx, issue_id, user_id, text).await?;
         tx.commit().await?;
         Ok(entry)
     }

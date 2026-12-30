@@ -205,7 +205,7 @@
     "rolesDescription": "定义每个角色可以执行的操作",
     "mcpDescription": "通过 MCP 连接 AI 助手",
     "dataDescription": "事件限制以及项目存储的数据",
-    "githubDescription": "关联 GitHub / GitLab 仓库",
+    "githubDescription": "关联 GitHub / GitLab / Gitea 仓库",
     "pluginsDescription": "安装插件并选择其运行位置"
   },
   "charts": {
@@ -593,9 +593,13 @@
       "resolvedByAgeDays": "在 {count} 天无活动后解决了此问题",
       "viaPlugin": "通过 {plugin}",
       "closedOnGitLab": "在 GitLab 上关闭了关联的 Issue",
+      "closedOnGitea": "在 Gitea 上关闭了关联的 Issue",
       "reopenedOnGitLab": "在 GitLab 上重新打开了关联的 Issue",
+      "reopenedOnGitea": "在 Gitea 上重新打开了关联的 Issue",
       "gitlabCreated": "在 GitLab 上创建了 {ref}",
-      "gitlabAssign": "在 GitLab 中更改了负责人"
+      "giteaCreated": "在 Gitea 上创建了 {ref}",
+      "gitlabAssign": "在 GitLab 中更改了负责人",
+      "giteaAssign": "在 Gitea 中更改了负责人"
     },
     "issueStatus": {
       "new": "新出现",
@@ -1814,7 +1818,8 @@
       "main": "主线程"
     },
     "openInGitHub": "在 GitHub 中打开",
-    "openInGitLab": "在 GitLab 中打开"
+    "openInGitLab": "在 GitLab 中打开",
+    "openInGitea": "在 Gitea 中打开"
   },
   "releases": {
     "columns": {
@@ -2920,7 +2925,8 @@
       "backToProjects": "返回项目列表",
       "loadFailed": "无法加载集成",
       "githubLoadFailed": "无法加载 GitHub 连接",
-      "gitlabLoadFailed": "无法加载 GitLab 连接"
+      "gitlabLoadFailed": "无法加载 GitLab 连接",
+      "giteaLoadFailed": "无法加载 Gitea 连接"
     },
     "mcp": {
       "meta": {
@@ -3899,7 +3905,9 @@
       "project-members": "项目成员",
       "project-github": "仓库关联",
       "gitlab": "GitLab",
-      "project-gitlab": "GitLab · 仓库关联"
+      "gitea": "Gitea",
+      "project-gitlab": "GitLab · 仓库关联",
+      "project-gitea": "Gitea · 仓库关联"
     },
     "you": "（你）",
     "owner": "所有者",
@@ -3989,7 +3997,9 @@
       "project-members": "项目成员及其角色。编辑权限可在此项目中分配和移除角色。",
       "project-github": "与此项目关联的 GitHub 仓库。",
       "gitlab": "可查看实例的 GitLab 连接状态。拥有编辑权限后，还可连接或断开 GitLab，并修改默认的议题模板。",
-      "project-gitlab": "与此项目关联的 GitLab 仓库。"
+      "gitea": "可查看实例的 Gitea 连接状态。拥有编辑权限后，还可连接或断开 Gitea，并修改默认的议题模板。",
+      "project-gitlab": "与此项目关联的 GitLab 仓库。",
+      "project-gitea": "与此项目关联的 Gitea 仓库。"
     }
   },
   "workspaceIssues": {
@@ -4344,5 +4354,24 @@
     "failed": "无法完成 GitLab 请求",
     "disconnect": "断开 GitLab",
     "forget": "移除连接和项目设置，保留已有议题链接。请在 GitLab 中另行删除 Webhook 并撤销令牌。"
+  },
+  "gitea": {
+    "url": "Gitea 地址",
+    "token": "访问令牌",
+    "replaceToken": "更换访问令牌",
+    "test": "测试连接",
+    "verified": "已验证 Gitea 连接",
+    "failed": "无法完成 Gitea 请求",
+    "connect": "连接 Gitea",
+    "disconnect": "断开 Gitea",
+    "forget": "移除连接和项目设置，保留已有议题链接。请在 Gitea 中另行删除 Webhook 并撤销令牌。",
+    "instructions": "使用此地址为组织或每个仓库添加 Webhook：POST、application/json，事件为推送、议题、议题指派和议题评论。适用于 Gitea 和 Forgejo。",
+    "access": "使用可写入仓库的专用账号。令牌需要 write:issue、read:repository 和 read:user。",
+    "secret": "Webhook 密钥",
+    "secretOnce": "请立即复制到 Webhook，之后不会再显示。",
+    "secretKept": "仅在创建时显示。",
+    "newSecret": "新密钥",
+    "rotate": "当前密钥会立即失效。请将新密钥粘贴到每个 Webhook。",
+    "copySecret": "复制 Webhook 密钥"
   }
 }

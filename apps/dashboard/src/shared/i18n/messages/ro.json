@@ -205,7 +205,7 @@
     "rolesDescription": "Definește ce poate face fiecare rol",
     "mcpDescription": "Conectează asistenți AI prin MCP",
     "dataDescription": "Limite de evenimente și ce stochează proiectul",
-    "githubDescription": "Leagă un depozit GitHub / GitLab",
+    "githubDescription": "Leagă un depozit GitHub / GitLab / Gitea",
     "pluginsDescription": "Instalează pluginuri și alege unde rulează"
   },
   "charts": {
@@ -593,9 +593,13 @@
       "resolvedByAgeDays": "a rezolvat această problemă după {count, plural, one {# zi} few {# zile} other {# de zile}} de inactivitate",
       "viaPlugin": "prin {plugin}",
       "closedOnGitLab": "a închis issue-ul legat pe GitLab",
+      "closedOnGitea": "a închis issue-ul legat pe Gitea",
       "reopenedOnGitLab": "a redeschis issue-ul legat pe GitLab",
+      "reopenedOnGitea": "a redeschis issue-ul legat pe Gitea",
       "gitlabCreated": "a creat {ref} pe GitLab",
-      "gitlabAssign": "a schimbat responsabilul în GitLab"
+      "giteaCreated": "a creat {ref} pe Gitea",
+      "gitlabAssign": "a schimbat responsabilul în GitLab",
+      "giteaAssign": "a schimbat responsabilul în Gitea"
     },
     "issueStatus": {
       "new": "Nouă",
@@ -1814,7 +1818,8 @@
       "main": "Principal"
     },
     "openInGitHub": "Deschide în GitHub",
-    "openInGitLab": "Deschide în GitLab"
+    "openInGitLab": "Deschide în GitLab",
+    "openInGitea": "Deschide în Gitea"
   },
   "releases": {
     "columns": {
@@ -2920,7 +2925,8 @@
       "backToProjects": "Înapoi la proiecte",
       "loadFailed": "Integrările nu au putut fi încărcate",
       "githubLoadFailed": "Conexiunea GitHub nu a putut fi încărcată",
-      "gitlabLoadFailed": "Conexiunea GitLab nu a putut fi încărcată"
+      "gitlabLoadFailed": "Conexiunea GitLab nu a putut fi încărcată",
+      "giteaLoadFailed": "Conexiunea Gitea nu a putut fi încărcată"
     },
     "mcp": {
       "meta": {
@@ -3899,7 +3905,9 @@
       "project-members": "Membrii proiectului",
       "project-github": "Legătura cu depozitul",
       "gitlab": "GitLab",
-      "project-gitlab": "GitLab · Legătura cu depozitul"
+      "gitea": "Gitea",
+      "project-gitlab": "GitLab · Legătura cu depozitul",
+      "project-gitea": "Gitea · Legătura cu depozitul"
     },
     "you": "(tu)",
     "owner": "Proprietar",
@@ -3989,7 +3997,9 @@
       "project-members": "Membrii proiectului și rolurile lor. Editarea permite atribuirea și eliminarea rolurilor în acest proiect.",
       "project-github": "Repository-ul GitHub legat de acest proiect.",
       "gitlab": "Permite vizualizarea stării conexiunii instanței la GitLab. Dreptul de editare permite conectarea sau deconectarea de la GitLab și modificarea șablonului implicit pentru probleme.",
-      "project-gitlab": "Repository-ul GitLab legat de acest proiect."
+      "gitea": "Permite vizualizarea stării conexiunii instanței la Gitea. Dreptul de editare permite conectarea sau deconectarea de la Gitea și modificarea șablonului implicit pentru probleme.",
+      "project-gitlab": "Repository-ul GitLab legat de acest proiect.",
+      "project-gitea": "Repository-ul Gitea legat de acest proiect."
     }
   },
   "workspaceIssues": {
@@ -4344,5 +4354,24 @@
     "failed": "Cererea către GitLab a eșuat",
     "disconnect": "Deconectează GitLab",
     "forget": "Conexiunea și setările proiectelor vor fi eliminate. Legăturile existente se păstrează. Șterge webhookurile și revocă tokenul în GitLab."
+  },
+  "gitea": {
+    "url": "URL Gitea",
+    "token": "Token de acces",
+    "replaceToken": "Înlocuiește tokenul de acces",
+    "test": "Testează conexiunea",
+    "verified": "Conexiune Gitea verificată",
+    "failed": "Cererea către Gitea a eșuat",
+    "connect": "Conectează Gitea",
+    "disconnect": "Deconectează Gitea",
+    "forget": "Conexiunea și setările proiectelor vor fi eliminate. Legăturile existente se păstrează. Șterge webhookurile și revocă tokenul în Gitea.",
+    "instructions": "Adaugă un webhook cu acest URL la organizație sau la fiecare depozit: POST, application/json, pentru evenimentele de push, probleme, atribuirea problemelor și comentarii. Funcționează cu Gitea și Forgejo.",
+    "access": "Folosește un cont dedicat care poate scrie în depozite. Tokenul are nevoie de write:issue, read:repository și read:user.",
+    "secret": "Secretul webhookului",
+    "secretOnce": "Copiază-l acum în webhook. Nu va mai fi afișat.",
+    "secretKept": "Se afișează doar la creare.",
+    "newSecret": "Secret nou",
+    "rotate": "Secretul actual nu mai funcționează imediat. Lipește-l pe cel nou în fiecare webhook.",
+    "copySecret": "Copiază secretul webhookului"
   }
 }

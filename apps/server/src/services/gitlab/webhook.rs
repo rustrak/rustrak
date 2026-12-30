@@ -1,5 +1,5 @@
 //! Standard Webhooks authentication and transactional delivery deduplication.
-use super::{Client, connection, invalid, outbox};
+use super::{Client, connection, invalid};
 use crate::{
     db::{Db, DbPool},
     error::{AppError, AppResult},
@@ -9,7 +9,7 @@ use crate::{
     },
     services::{
         IssueService, IssueSocialService,
-        repository::{self, Field},
+        repository::{self, Field, outbox},
     },
 };
 use actix_web::HttpRequest;
@@ -230,7 +230,7 @@ impl Delivery<'_> {
             };
             if assigned
                 && let Some(user) = target
-                && repository::assign_on(tx, local, user).await?
+                && repository::assign_on(tx, local, user, None).await?
             {
                 let data = json!({"source":"gitlab","author":self.author,"url":link.url,"assigned_to":user});
                 IssueSocialService::add_activity_on(
@@ -280,7 +280,7 @@ async fn assignment(pool: &DbPool, v: &Value) -> AppResult<Assignment> {
     else {
         return Ok(Assignment::Unmapped);
     };
-    let Some(access) = super::assignee_access(pool, uid).await? else {
+    let Some(access) = repository::assignee_access(pool, uid).await? else {
         return Ok(Assignment::Unmapped);
     };
     Ok(Assignment::User(uid, Box::new(access)))

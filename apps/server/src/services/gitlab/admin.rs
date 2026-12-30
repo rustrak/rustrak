@@ -189,7 +189,7 @@ pub(crate) async fn connect(pool: &DbPool, input: ConnectGitLab) -> AppResult<()
          VALUES (1, $1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
     )
     .bind(&generation)
-    .bind(&client.base)
+    .bind(client.base())
     .bind(token)
     .bind(id)
     .bind(username)

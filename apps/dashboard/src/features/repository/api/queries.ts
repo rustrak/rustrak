@@ -104,6 +104,20 @@ export const gitlabQueries = {
     }),
 };
 
+export const giteaQueries = {
+  ...repositoryQueries('gitea'),
+  status: () =>
+    queryOptions({
+      queryKey: [...['gitea'], 'status'],
+      queryFn: async ({ signal }) => {
+        const result = await api().gitea.status({ signal });
+        if (result.success) return result.data;
+        if (result.error.kind === 'forbidden') return null;
+        throw new ApiError(result.error);
+      },
+    }),
+};
+
 /** Project administrators can list repositories without instance access. */
 async function connected(
   client: QueryClient,
@@ -113,6 +127,8 @@ async function connected(
     const status = await client.query(githubQueries.status());
     return status?.app !== null;
   }
-  const status = await client.query(gitlabQueries.status());
+  const status = await (provider === 'gitlab'
+    ? client.query(gitlabQueries.status())
+    : client.query(giteaQueries.status()));
   return status?.web_url !== null;
 }

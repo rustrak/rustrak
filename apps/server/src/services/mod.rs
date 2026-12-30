@@ -10,6 +10,7 @@ pub mod event_trim;
 pub mod function_names;
 pub mod gen_ai;
 pub mod generic_trim;
+pub mod gitea;
 pub mod github;
 pub mod gitlab;
 pub mod grouping;

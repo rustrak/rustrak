@@ -205,7 +205,7 @@
     "rolesDescription": "역할별 권한 정의",
     "mcpDescription": "MCP로 AI 어시스턴트 연결",
     "dataDescription": "이벤트 한도와 프로젝트가 저장하는 데이터",
-    "githubDescription": "GitHub / GitLab 저장소 연결",
+    "githubDescription": "GitHub / GitLab / Gitea 저장소 연결",
     "pluginsDescription": "플러그인 설치 및 실행 위치 선택"
   },
   "charts": {
@@ -593,9 +593,13 @@
       "resolvedByAgeDays": "{count, number}일 동안 활동이 없어 이 이슈를 해결했습니다",
       "viaPlugin": "{plugin} 경유",
       "closedOnGitLab": "GitLab에서 연결된 이슈를 닫았습니다",
+      "closedOnGitea": "Gitea에서 연결된 이슈를 닫았습니다",
       "reopenedOnGitLab": "GitLab에서 연결된 이슈를 다시 열었습니다",
+      "reopenedOnGitea": "Gitea에서 연결된 이슈를 다시 열었습니다",
       "gitlabCreated": "GitLab에 {ref}을(를) 만들었습니다",
-      "gitlabAssign": "GitLab에서 담당자를 변경했습니다"
+      "giteaCreated": "Gitea에 {ref}을(를) 만들었습니다",
+      "gitlabAssign": "GitLab에서 담당자를 변경했습니다",
+      "giteaAssign": "Gitea에서 담당자를 변경했습니다"
     },
     "issueStatus": {
       "new": "신규",
@@ -1814,7 +1818,8 @@
       "main": "메인"
     },
     "openInGitHub": "GitHub에서 열기",
-    "openInGitLab": "GitLab에서 열기"
+    "openInGitLab": "GitLab에서 열기",
+    "openInGitea": "Gitea에서 열기"
   },
   "releases": {
     "columns": {
@@ -2920,7 +2925,8 @@
       "backToProjects": "프로젝트로 돌아가기",
       "loadFailed": "연동을 불러오지 못했습니다",
       "githubLoadFailed": "GitHub 연결을 불러오지 못했습니다",
-      "gitlabLoadFailed": "GitLab 연결을 불러오지 못했습니다"
+      "gitlabLoadFailed": "GitLab 연결을 불러오지 못했습니다",
+      "giteaLoadFailed": "Gitea 연결을 불러오지 못했습니다"
     },
     "mcp": {
       "meta": {
@@ -3899,7 +3905,9 @@
       "project-members": "프로젝트 멤버",
       "project-github": "저장소 연결",
       "gitlab": "GitLab",
-      "project-gitlab": "GitLab · 저장소 연결"
+      "gitea": "Gitea",
+      "project-gitlab": "GitLab · 저장소 연결",
+      "project-gitea": "Gitea · 저장소 연결"
     },
     "you": "(나)",
     "owner": "소유자",
@@ -3989,7 +3997,9 @@
       "project-members": "프로젝트 멤버와 역할. 편집 권한으로 이 프로젝트의 역할을 부여하고 제거할 수 있습니다.",
       "project-github": "이 프로젝트에 연결된 GitHub 저장소.",
       "gitlab": "인스턴스의 GitLab 연결 상태를 확인할 수 있습니다. 편집 권한이 있으면 GitLab을 연결하거나 연결을 해제하고 기본 이슈 템플릿을 변경할 수 있습니다.",
-      "project-gitlab": "이 프로젝트에 연결된 GitLab 저장소."
+      "gitea": "인스턴스의 Gitea 연결 상태를 확인할 수 있습니다. 편집 권한이 있으면 Gitea를 연결하거나 연결을 해제하고 기본 이슈 템플릿을 변경할 수 있습니다.",
+      "project-gitlab": "이 프로젝트에 연결된 GitLab 저장소.",
+      "project-gitea": "이 프로젝트에 연결된 Gitea 저장소."
     }
   },
   "workspaceIssues": {
@@ -4344,5 +4354,24 @@
     "failed": "GitLab 요청을 완료하지 못했습니다",
     "disconnect": "GitLab 연결 해제",
     "forget": "연결과 프로젝트 설정을 삭제합니다. 기존 이슈 링크는 유지됩니다. GitLab에서 웹훅을 삭제하고 토큰을 취소하세요."
+  },
+  "gitea": {
+    "url": "Gitea URL",
+    "token": "액세스 토큰",
+    "replaceToken": "액세스 토큰 변경",
+    "test": "연결 테스트",
+    "verified": "Gitea 연결을 확인했습니다",
+    "failed": "Gitea 요청을 완료하지 못했습니다",
+    "connect": "Gitea 연결",
+    "disconnect": "Gitea 연결 해제",
+    "forget": "연결과 프로젝트 설정을 삭제합니다. 기존 이슈 링크는 유지됩니다. Gitea에서 웹훅을 삭제하고 토큰을 취소하세요.",
+    "instructions": "조직 또는 각 저장소에 이 URL로 웹훅을 추가하세요. POST, application/json이며 이벤트는 푸시, 이슈, 이슈 담당자, 이슈 댓글입니다. Gitea와 Forgejo에서 작동합니다.",
+    "access": "저장소에 쓸 수 있는 전용 계정을 사용하세요. 토큰에는 write:issue, read:repository, read:user가 필요합니다.",
+    "secret": "웹훅 시크릿",
+    "secretOnce": "지금 웹훅에 복사하세요. 다시 표시되지 않습니다.",
+    "secretKept": "만들 때만 표시됩니다.",
+    "newSecret": "새 시크릿",
+    "rotate": "현재 시크릿은 즉시 작동을 멈춥니다. 새 시크릿을 모든 웹훅에 붙여 넣으세요.",
+    "copySecret": "웹훅 시크릿 복사"
   }
 }

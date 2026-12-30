@@ -246,7 +246,14 @@ export const PROJECT_SETTINGS: NavPage[] = [
     reads: 'project-github',
     command: {
       descriptionKey: 'commands.githubDescription',
-      keywords: ['github', 'gitlab', 'repository', 'codeowners'],
+      keywords: [
+        'github',
+        'gitlab',
+        'gitea',
+        'forgejo',
+        'repository',
+        'codeowners',
+      ],
     },
   },
   {
@@ -483,7 +490,8 @@ export function allowed(
   if (
     page.reads === 'project-github' &&
     projectId !== undefined &&
-    permissions.can('project-gitlab', 'read', projectId)
+    (permissions.can('project-gitlab', 'read', projectId) ||
+      permissions.can('project-gitea', 'read', projectId))
   )
     return true;
   if (page.reads && projectId !== undefined) {

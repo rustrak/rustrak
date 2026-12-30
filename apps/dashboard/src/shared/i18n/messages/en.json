@@ -205,7 +205,7 @@
     "rolesDescription": "Define what each role may do",
     "mcpDescription": "Connect AI assistants over MCP",
     "dataDescription": "Event limits and what the project stores",
-    "githubDescription": "Link a GitHub / GitLab repository",
+    "githubDescription": "Link a GitHub / GitLab / Gitea repository",
     "pluginsDescription": "Install plugins and choose where they run"
   },
   "charts": {
@@ -593,9 +593,13 @@
       "resolvedByAgeDays": "resolved this issue after {count, plural, one {# day} other {# days}} of inactivity",
       "viaPlugin": "via {plugin}",
       "closedOnGitLab": "closed the linked issue on GitLab",
+      "closedOnGitea": "closed the linked issue on Gitea",
       "reopenedOnGitLab": "reopened the linked issue on GitLab",
+      "reopenedOnGitea": "reopened the linked issue on Gitea",
       "gitlabCreated": "created {ref} on GitLab",
-      "gitlabAssign": "changed the assignee on GitLab"
+      "giteaCreated": "created {ref} on Gitea",
+      "gitlabAssign": "changed the assignee on GitLab",
+      "giteaAssign": "changed the assignee on Gitea"
     },
     "issueStatus": {
       "new": "New",
@@ -1814,7 +1818,8 @@
       "main": "Main"
     },
     "openInGitHub": "Open in GitHub",
-    "openInGitLab": "Open in GitLab"
+    "openInGitLab": "Open in GitLab",
+    "openInGitea": "Open in Gitea"
   },
   "releases": {
     "columns": {
@@ -2920,7 +2925,8 @@
       "backToProjects": "Back to projects",
       "loadFailed": "Could not load integrations",
       "githubLoadFailed": "Could not load the GitHub connection",
-      "gitlabLoadFailed": "Could not load the GitLab connection"
+      "gitlabLoadFailed": "Could not load the GitLab connection",
+      "giteaLoadFailed": "Could not load the Gitea connection"
     },
     "mcp": {
       "meta": {
@@ -3899,7 +3905,9 @@
       "project-members": "Project members",
       "project-github": "Repository link",
       "gitlab": "GitLab",
-      "project-gitlab": "GitLab · Repository link"
+      "gitea": "Gitea",
+      "project-gitlab": "GitLab · Repository link",
+      "project-gitea": "Gitea · Repository link"
     },
     "you": "(you)",
     "owner": "Owner",
@@ -3989,7 +3997,9 @@
       "project-members": "Project members and their roles. Edit allows assigning and removing roles in this project.",
       "project-github": "The GitHub repository linked to this project.",
       "gitlab": "View the instance’s GitLab connection status. Edit allows connecting or disconnecting GitLab and changing the default issue template.",
-      "project-gitlab": "The GitLab repository linked to this project."
+      "gitea": "View the instance’s Gitea connection status. Edit allows connecting or disconnecting Gitea and changing the default issue template.",
+      "project-gitlab": "The GitLab repository linked to this project.",
+      "project-gitea": "The Gitea repository linked to this project."
     }
   },
   "workspaceIssues": {
@@ -4344,5 +4354,24 @@
     "failed": "Could not complete the GitLab request",
     "disconnect": "Disconnect GitLab",
     "forget": "Remove the connection and project settings. Existing issue links will remain. Remove the webhooks and revoke the token in GitLab separately."
+  },
+  "gitea": {
+    "url": "Gitea URL",
+    "token": "Access token",
+    "replaceToken": "Replace access token",
+    "test": "Test connection",
+    "verified": "Gitea connection verified",
+    "failed": "Could not complete the Gitea request",
+    "connect": "Connect Gitea",
+    "disconnect": "Disconnect Gitea",
+    "forget": "Remove the connection and project settings. Existing issue links will remain. Remove the webhooks and revoke the token in Gitea separately.",
+    "instructions": "Add a webhook with this URL to the organization, or to each repository: POST, application/json, for the push, issue, issue assignment and issue comment events. Works with Gitea and Forgejo.",
+    "access": "Use a dedicated account that can write to the repositories. The token needs write:issue, read:repository and read:user.",
+    "secret": "Webhook secret",
+    "secretOnce": "Copy it into the webhook now. It is not shown again.",
+    "secretKept": "Only shown when it is made.",
+    "newSecret": "New secret",
+    "rotate": "The current secret stops working at once. Paste the new one into every webhook.",
+    "copySecret": "Copy webhook secret"
   }
 }

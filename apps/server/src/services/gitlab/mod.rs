@@ -2,8 +2,6 @@
 //! A binding identifies one uninterrupted connection to a Rustrak project.
 mod admin;
 mod client;
-pub(super) mod outbox;
-pub use outbox::retry_pending;
 type Conn = <crate::db::Db as sqlx::Database>::Connection;
 pub(crate) use admin::{connect, disconnect, repositories, test_connection, update};
 pub mod sync;
@@ -17,7 +15,6 @@ use crate::{
         Issue,
         github::{IssueLink, IssueTemplate, RepoCommit},
         gitlab::*,
-        rbac::Access,
     },
 };
 use chrono::{DateTime, Utc};
@@ -36,18 +33,6 @@ fn revision(value: &serde_json::Value) -> Option<i64> {
     chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S%.f UTC")
         .ok()
         .map(|time| time.and_utc().timestamp_micros())
-}
-
-// A username alone cannot authorize mirroring an assignment between providers.
-async fn assignee_access(pool: &DbPool, id: i32) -> AppResult<Option<Access>> {
-    use crate::services::{RoleService, UsersService};
-    let Some(user) = UsersService::get_by_id(pool, id)
-        .await?
-        .filter(|u| u.is_active)
-    else {
-        return Ok(None);
-    };
-    Ok(Some(RoleService::access_for(pool, &user).await?))
 }
 
 fn invalid(message: &str) -> AppError {
@@ -360,11 +345,7 @@ pub(crate) async fn details(pool: &DbPool, issue: &Issue) -> AppResult<IssueGitL
         return Ok(result);
     };
     result.owners = owners(r.codeowners.as_deref().unwrap_or_default(), &file);
-    let mapped = mappings
-        .iter()
-        .any(|m| issue.last_frame_filename.starts_with(&m.stack_root));
-    use futures_util::TryStreamExt;
-    let mut rows = sqlx::query_as::<_, RepoCommit>(
+    let commits = sqlx::query_as::<_, RepoCommit>(
         "SELECT *
          FROM gitlab_commits
          WHERE binding=$1
@@ -376,24 +357,7 @@ pub(crate) async fn details(pool: &DbPool, issue: &Issue) -> AppResult<IssueGitL
     .bind(issue.first_seen - chrono::Duration::days(30))
     .bind(issue.first_seen)
     .fetch(pool);
-    while let Some(commit) = rows.try_next().await? {
-        if serde_json::from_str::<Vec<String>>(&commit.files)
-            .unwrap_or_default()
-            .iter()
-            .any(|path| {
-                if mapped {
-                    path == &file
-                } else {
-                    repository::same_file(path, &file)
-                }
-            })
-        {
-            result.suspect_commits.push(commit);
-            if result.suspect_commits.len() == 3 {
-                break;
-            }
-        }
-    }
+    result.suspect_commits = repository::suspects(commits, issue, &mappings, &file).await?;
     Ok(result)
 }
 
