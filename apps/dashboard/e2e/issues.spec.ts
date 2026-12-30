@@ -282,6 +282,49 @@ test.describe('issues', () => {
     ).toBeVisible();
   });
 
+  test('an issue only offers to connect a repository while the project has none', async ({
+    page,
+    request,
+  }) => {
+    const project = await createProject(request);
+    const { issueId } = await sendError(request, project.dsn, {
+      type: 'KeyError',
+      value: "'user_id'",
+    });
+    const offer = (name: string) =>
+      page.getByRole('link', { name: `Connect this project to ${name}` });
+
+    await page.goto(`/projects/${project.id}/issues/${issueId}`);
+    await expect(offer('GitHub')).toBeVisible();
+    await expect(offer('GitLab')).toBeVisible();
+
+    await page.route(`**/api/projects/${project.id}/github`, (route) =>
+      route.fulfill({
+        json: {
+          project_id: project.id,
+          installation_id: 1,
+          repo_full_name: 'acme/web',
+          html_url: 'https://github.com/acme/web',
+          default_branch: 'main',
+          code_mappings: [],
+          auto_create_issues: false,
+          auto_create_conditions: {},
+          issue_template: { labels: [], title_prefix: '', body_footer: '' },
+          codeowners_synced_at: null,
+          codeowners_rules: null,
+        },
+      }),
+    );
+    const labRead = page.waitForResponse(
+      `**/api/projects/${project.id}/gitlab`,
+    );
+    await page.reload();
+    await labRead;
+    await expect(page.getByText('Activity', { exact: true })).toBeVisible();
+    await expect(offer('GitHub')).toBeHidden();
+    await expect(offer('GitLab')).toBeHidden();
+  });
+
   test('a comment is kept in the issue activity', async ({ page, request }) => {
     const project = await createProject(request);
     const { issueId } = await sendError(request, project.dsn, {

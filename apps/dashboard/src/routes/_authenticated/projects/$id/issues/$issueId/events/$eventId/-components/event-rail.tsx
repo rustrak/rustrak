@@ -59,23 +59,6 @@ export function EventRail({
   // page's widgets.
   const plugins = useQuery(pluginQueries.list()).data;
   const tags = aggregates?.tags ?? [];
-  // Replays that caught one of its errors; a reader who cannot see replays,
-  // or an issue none recorded, gets no block.
-  const seesReplays = usePermissionsLater().can('replays', 'read', projectId);
-  const replayPage = useQuery({
-    ...issueReplays(projectId, issueId),
-    enabled: seesReplays,
-  }).data;
-  // Gated here too: a list read before the permission was taken stays cached.
-  const replays = seesReplays ? (replayPage?.items ?? []) : [];
-  // A connected repository with nothing to say about this issue gets no
-  // block; an unconnected one gets the line that offers to connect it.
-  const showCode =
-    labConnected === false ||
-    (labCode &&
-      (labCode.suspect_commits.length > 0 || labCode.owners.length > 0)) ||
-    !connected ||
-    (!!code && (code.suspect_commits.length > 0 || code.owners.length > 0));
 
   return (
     <div className="flex flex-col">
@@ -95,32 +78,14 @@ export function EventRail({
         </RailBlock>
       ) : null}
 
-      {showCode ? (
-        <RailBlock title={t('detail.code')}>
-          <IssueCodeBlock
-            projectId={projectId}
-            code={code}
-            connected={connected ?? false}
-          />
-          <IssueCodeBlock
-            projectId={projectId}
-            code={labCode}
-            connected={labConnected}
-            provider="gitlab"
-          />
-        </RailBlock>
-      ) : null}
-
-      {replays.length > 0 ? (
-        <RailBlock title={t('detail.replays')}>
-          <IssueReplays
-            projectId={projectId}
-            issueId={issueId}
-            replays={replays}
-            total={replayPage?.total_count ?? replays.length}
-          />
-        </RailBlock>
-      ) : null}
+      <CodeRail
+        projectId={projectId}
+        code={code}
+        connected={connected}
+        labCode={labCode}
+        labConnected={labConnected}
+      />
+      <ReplaysRail projectId={projectId} issueId={issueId} />
 
       <RailBlock title={t('detail.activity')}>
         <IssueActivity
@@ -131,5 +96,80 @@ export function EventRail({
         />
       </RailBlock>
     </div>
+  );
+}
+
+type Code = IssueGitHub | null;
+
+function hasCode(code: Code) {
+  return !!code && (code.suspect_commits.length > 0 || code.owners.length > 0);
+}
+
+/**
+ * A connected repository with nothing to say about this issue gets no block.
+ * The lines that offer to connect one only show while the project has none:
+ * using GitHub is not a reason to be asked for GitLab on every issue.
+ */
+function CodeRail({
+  projectId,
+  code,
+  connected,
+  labCode,
+  labConnected,
+}: {
+  projectId: number;
+  code: Code;
+  connected: boolean;
+  labCode: Code;
+  labConnected: boolean | null;
+}) {
+  const t = useTranslations('issues');
+  const offer = !connected && !labConnected;
+  if (!offer && !hasCode(code) && !hasCode(labCode)) return null;
+  return (
+    <RailBlock title={t('detail.code')}>
+      <IssueCodeBlock
+        projectId={projectId}
+        code={code}
+        connected={offer ? false : null}
+      />
+      <IssueCodeBlock
+        projectId={projectId}
+        code={labCode}
+        connected={offer ? labConnected : null}
+        provider="gitlab"
+      />
+    </RailBlock>
+  );
+}
+
+/**
+ * Replays that caught one of its errors; a reader who cannot see replays, or
+ * an issue none recorded, gets no block.
+ */
+function ReplaysRail({
+  projectId,
+  issueId,
+}: {
+  projectId: number;
+  issueId: string;
+}) {
+  const t = useTranslations('issues');
+  const seesReplays = usePermissionsLater().can('replays', 'read', projectId);
+  const page = useQuery({
+    ...issueReplays(projectId, issueId),
+    enabled: seesReplays,
+  }).data;
+  // Gated here too: a list read before the permission was taken stays cached.
+  if (!seesReplays || !page?.items.length) return null;
+  return (
+    <RailBlock title={t('detail.replays')}>
+      <IssueReplays
+        projectId={projectId}
+        issueId={issueId}
+        replays={page.items}
+        total={page.total_count ?? page.items.length}
+      />
+    </RailBlock>
   );
 }

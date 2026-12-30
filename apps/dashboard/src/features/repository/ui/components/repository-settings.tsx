@@ -94,6 +94,202 @@ function CodeownersStatus({ repository }: { repository: Repository }) {
   );
 }
 
+/** Why the repositories cannot be listed, and where to fix it. */
+function Unavailable({
+  provider,
+  error,
+}: {
+  provider: Provider;
+  /** Absent when the provider is not connected at all. */
+  error?: ApiError['error'];
+}) {
+  const t = useTranslations('github');
+  const tAll = useTranslations();
+  return (
+    <div className="mb-4 flex flex-col gap-1.5 rounded-2xl border border-dashed border-border-subtle bg-surface px-5 py-4">
+      <p className="text-value font-medium text-fg">
+        {t('repository.unavailable', { provider: providerName[provider] })}
+      </p>
+      <p className="text-meta text-fg-subtle">
+        {error
+          ? describeError(error, tAll)
+          : t('repository.disconnected', { provider: providerName[provider] })}
+      </p>
+      <Link
+        href="/settings/integrations"
+        className="inline-flex items-center gap-1 text-meta text-fg-brand hover:underline"
+      >
+        {t('repository.goToIntegrations')}
+        <ExternalLinkIcon size="sm" />
+      </Link>
+    </div>
+  );
+}
+
+/** The linked repository and the picker that changes it. */
+function RepositorySection({
+  provider,
+  repository,
+  choices,
+  disabled,
+  onChoose,
+}: {
+  provider: Provider;
+  repository: Repository | null;
+  choices: Choice[];
+  disabled: boolean;
+  onChoose: (repo: Choice) => void;
+}) {
+  const t = useTranslations('github');
+  const Mark = provider === 'gitlab' ? GitLabMark : GitHubMark;
+  // Changes the linked repository, or picks the first one.
+  const picker = (
+    <Select
+      id="github-repository"
+      aria-label={t('repository.repository')}
+      // The full name is what the box shows, so no `items` map is needed.
+      value={repository?.repo_full_name ?? null}
+      onValueChange={(value) => {
+        const repo = choices.find((r) => r.full_name === value);
+        if (repo) onChoose(repo);
+      }}
+      disabled={disabled || choices.length === 0}
+      placeholder={
+        choices.length === 0
+          ? t('repository.noRepositories')
+          : t('repository.choose')
+      }
+    >
+      {choices.map((repo) => (
+        <SelectItem key={repo.full_name} value={repo.full_name}>
+          {repo.full_name}
+        </SelectItem>
+      ))}
+    </Select>
+  );
+
+  return (
+    <SettingSection title={t('repository.section')}>
+      {/* The linked repository as a row of its own, the picker beside it
+          to change it; before one is chosen, the picker is the row. */}
+      {repository ? (
+        <SettingsListItem
+          leading={
+            <span className="flex size-8 items-center justify-center rounded-lg border border-border-subtle text-fg-secondary">
+              <Mark className="size-4" />
+            </span>
+          }
+          title={
+            <span className="font-mono text-mono">
+              {repository.repo_full_name}
+            </span>
+          }
+          description={
+            <a
+              href={repository.html_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 hover:text-fg"
+            >
+              {t('repository.openOnGitHub', {
+                provider: providerName[provider],
+                branch: repository.default_branch,
+              })}
+              <ExternalLinkIcon size="sm" />
+            </a>
+          }
+          actions={<div className="w-56">{picker}</div>}
+        />
+      ) : (
+        <SettingRow
+          title={t('repository.repository')}
+          description={t('repository.repositoryDescription')}
+          htmlFor="github-repository"
+        >
+          {picker}
+        </SettingRow>
+      )}
+    </SettingSection>
+  );
+}
+
+/** What Rustrak does with the repository's issues, commits and owners. */
+function IssuesSection({
+  provider,
+  projectSlug,
+  repository,
+  disabled,
+  onSave,
+  onSyncCodeowners,
+}: {
+  provider: Provider;
+  projectSlug: string;
+  repository: Repository;
+  disabled: boolean;
+  onSave: (changes: RepositoryChanges) => void;
+  onSyncCodeowners: () => void;
+}) {
+  const t = useTranslations('github');
+  return (
+    <SettingSection title={t('repository.issues')}>
+      <SettingRow
+        title={t('repository.autoCreate', {
+          provider: providerName[provider],
+        })}
+        description={t('repository.autoCreateDescription', {
+          provider: providerName[provider],
+        })}
+        htmlFor="github-auto-create"
+      >
+        <Switch
+          id="github-auto-create"
+          checked={repository.auto_create_issues}
+          disabled={disabled}
+          onCheckedChange={(checked) => onSave({ auto_create_issues: checked })}
+        />
+      </SettingRow>
+      {repository.auto_create_issues && (
+        <SettingRow
+          title={t('repository.autoCreateFilters')}
+          description={t('repository.autoCreateFiltersDescription')}
+        >
+          <AutoCreateFilters
+            saved={repository.auto_create_conditions}
+            disabled={disabled}
+            onSave={(auto_create_conditions) =>
+              onSave({ auto_create_conditions })
+            }
+          />
+        </SettingRow>
+      )}
+      <SettingRow
+        title={t('repository.fixes')}
+        description={t('repository.fixesDescription')}
+      >
+        <code className="rounded-md bg-surface-chip px-2 py-1 font-mono text-mono text-fg">
+          Fixes {projectSlug.toUpperCase()}-123
+        </code>
+      </SettingRow>
+      <SettingRow
+        title={t('repository.codeowners')}
+        description={t('repository.codeownersDescription')}
+      >
+        <div className="flex items-center gap-3">
+          <Button
+            size="sm"
+            icon={RefreshIcon}
+            disabled={disabled}
+            onClick={onSyncCodeowners}
+          >
+            {t('repository.codeownersSync')}
+          </Button>
+          <CodeownersStatus repository={repository} />
+        </div>
+      </SettingRow>
+    </SettingSection>
+  );
+}
+
 /**
  * A project's repository, and what follows from it. Only the first row shows
  * until a repository is chosen: everything after it needs one.
@@ -106,8 +302,6 @@ export function RepositorySettings({
   readOnly = false,
 }: RepositorySettingsProps) {
   const t = useTranslations('github');
-  const Mark = provider === 'gitlab' ? GitLabMark : GitHubMark;
-  const tAll = useTranslations();
   const toastFailure = useToastFailure();
   // Listing repositories requires the same permission as choosing one.
   const canReadConnection = usePermissions().can(
@@ -146,98 +340,21 @@ export function RepositorySettings({
 
   // Without the list the page still works for a repository already chosen:
   // A provider being unreachable for a moment must not hide its settings.
-  const choices = repositories.data ?? [];
   const unavailable = (repositories.isError || repositories.data === null) && (
-    <div className="mb-4 flex flex-col gap-1.5 rounded-2xl border border-dashed border-border-subtle bg-surface px-5 py-4">
-      <p className="text-value font-medium text-fg">
-        {t('repository.unavailable', { provider: providerName[provider] })}
-      </p>
-      <p className="text-meta text-fg-subtle">
-        {repositories.isError
-          ? describeError(repositories.error.error, tAll)
-          : t('repository.disconnected', { provider: providerName[provider] })}
-      </p>
-      <Link
-        href="/settings/integrations"
-        className="inline-flex items-center gap-1 text-meta text-fg-brand hover:underline"
-      >
-        {t('repository.goToIntegrations')}
-        <ExternalLinkIcon size="sm" />
-      </Link>
-    </div>
+    <Unavailable provider={provider} error={repositories.error?.error} />
   );
   if (unavailable && !repository) return unavailable;
-
-  // Changes the linked repository, or picks the first one.
-  const picker = (
-    <Select
-      id="github-repository"
-      aria-label={t('repository.repository')}
-      // The full name is what the box shows, so no `items` map is needed.
-      value={repository?.repo_full_name ?? null}
-      onValueChange={(value) => {
-        const repo = choices.find((r) => r.full_name === value);
-        if (repo) save({ repo });
-      }}
-      disabled={isPending || choices.length === 0}
-      placeholder={
-        choices.length === 0
-          ? t('repository.noRepositories')
-          : t('repository.choose')
-      }
-    >
-      {choices.map((repo) => (
-        <SelectItem key={repo.full_name} value={repo.full_name}>
-          {repo.full_name}
-        </SelectItem>
-      ))}
-    </Select>
-  );
 
   return (
     <>
       {unavailable}
-      <SettingSection title={t('repository.section')}>
-        {/* The linked repository as a row of its own, the picker beside it
-            to change it; before one is chosen, the picker is the row. */}
-        {repository ? (
-          <SettingsListItem
-            leading={
-              <span className="flex size-8 items-center justify-center rounded-lg border border-border-subtle text-fg-secondary">
-                <Mark className="size-4" />
-              </span>
-            }
-            title={
-              <span className="font-mono text-mono">
-                {repository.repo_full_name}
-              </span>
-            }
-            description={
-              <a
-                href={repository.html_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:text-fg"
-              >
-                {t('repository.openOnGitHub', {
-                  provider: providerName[provider],
-                  branch: repository.default_branch,
-                })}
-                <ExternalLinkIcon size="sm" />
-              </a>
-            }
-            actions={<div className="w-56">{picker}</div>}
-          />
-        ) : (
-          <SettingRow
-            title={t('repository.repository')}
-            description={t('repository.repositoryDescription')}
-            htmlFor="github-repository"
-          >
-            {picker}
-          </SettingRow>
-        )}
-      </SettingSection>
+      <RepositorySection
+        provider={provider}
+        repository={repository}
+        choices={repositories.data ?? []}
+        disabled={isPending}
+        onChoose={(repo) => save({ repo })}
+      />
 
       {repository && (
         <>
@@ -255,64 +372,14 @@ export function RepositorySettings({
             />
           </SettingSection>
 
-          <SettingSection title={t('repository.issues')}>
-            <SettingRow
-              title={t('repository.autoCreate', {
-                provider: providerName[provider],
-              })}
-              description={t('repository.autoCreateDescription', {
-                provider: providerName[provider],
-              })}
-              htmlFor="github-auto-create"
-            >
-              <Switch
-                id="github-auto-create"
-                checked={repository.auto_create_issues}
-                disabled={isPending}
-                onCheckedChange={(checked) =>
-                  save({ auto_create_issues: checked })
-                }
-              />
-            </SettingRow>
-            {repository.auto_create_issues && (
-              <SettingRow
-                title={t('repository.autoCreateFilters')}
-                description={t('repository.autoCreateFiltersDescription')}
-              >
-                <AutoCreateFilters
-                  saved={repository.auto_create_conditions}
-                  disabled={isPending}
-                  onSave={(auto_create_conditions) =>
-                    save({ auto_create_conditions })
-                  }
-                />
-              </SettingRow>
-            )}
-            <SettingRow
-              title={t('repository.fixes')}
-              description={t('repository.fixesDescription')}
-            >
-              <code className="rounded-md bg-surface-chip px-2 py-1 font-mono text-mono text-fg">
-                Fixes {projectSlug.toUpperCase()}-123
-              </code>
-            </SettingRow>
-            <SettingRow
-              title={t('repository.codeowners')}
-              description={t('repository.codeownersDescription')}
-            >
-              <div className="flex items-center gap-3">
-                <Button
-                  size="sm"
-                  icon={RefreshIcon}
-                  disabled={isPending}
-                  onClick={() => syncCodeowners.mutate()}
-                >
-                  {t('repository.codeownersSync')}
-                </Button>
-                <CodeownersStatus repository={repository} />
-              </div>
-            </SettingRow>
-          </SettingSection>
+          <IssuesSection
+            provider={provider}
+            projectSlug={projectSlug}
+            repository={repository}
+            disabled={isPending}
+            onSave={save}
+            onSyncCodeowners={() => syncCodeowners.mutate()}
+          />
 
           <SettingSection
             title={t('template.section', { provider: providerName[provider] })}
