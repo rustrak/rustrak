@@ -1,175 +1,194 @@
 ---
-description: "Connect GitLab.com or a self-managed GitLab instance to link stack frames, sync issues and find the changes behind an error."
+description: "Connect GitLab.com or a self-managed GitLab to link stack frames to code, keep issues in sync and resolve errors from commits."
 ---
 
 # GitLab repositories
 
-Connect a repository to open the file behind an error, see its owners and
-recent commits, and work on linked issues from either side. You can run this
-alongside GitHub. [GitLab's Sentry-compatible Error Tracking](/configuration/gitlab) uses a separate
-configuration and does not require a repository connection.
+Connect Rustrak to GitLab.com or your own GitLab, and each project can open the
+code behind its errors and share its issues with GitLab:
 
-## Connect an instance
+- **Stack frames link to their line in GitLab.**
+- **Issues stay in sync.** Close, reopen, assign or comment on either side.
+- **Commits resolve errors.** `Fixes WEB-12` on the default branch resolves `WEB-12`.
+- **Each issue names its suspects.** The recent commits to the file that failed, and its owners from `CODEOWNERS`.
+- **New errors can open GitLab issues on their own**, filtered by level, environment and number of events.
 
-Use GitLab.com or a self-managed installation with [signed project
-webhooks](https://docs.gitlab.com/user/project/integrations/webhooks/).
-Signing tokens were introduced in GitLab 19.0. Check that the option is
-enabled on your installation. A legacy secret token alone cannot sign a
-delivery.
+<InteractiveDemo src="/demos/gitlab-issues.openshowcase" />
 
-1. Set `PUBLIC_URL` to the Rustrak address that GitLab and your users can reach.
-   Open **Settings → Integrations → GitLab** and copy the webhook URL.
-2. Create a dedicated GitLab account token with the `api` scope. Give the
-   account Developer access only to the projects you intend to connect.
-   A project access token works for a single project. Keep the account
-   separate from human contributors because Rustrak skips its own events.
-3. In each GitLab project, open **Settings → Webhooks** and add the copied
-   URL ending in `/api/gitlab/webhook`. Enable **Issues**, **Comments**
-   and **Push events**. Keep SSL verification enabled. Generate a separate
-   signing token for each project. Save the numeric project ID and the
-   signing token beginning with `whsec_`.
-4. Enter the GitLab base URL, including any installation path, and the
-   account token in Rustrak. Add each project ID and its signing token.
-   Connect and use **Test connection** to check API access. Only these
-   projects appear in the picker, even if the account can see others.
-5. After linking a repository, make a change as a project member and check
-   the last webhook time. Rustrak verifies the signature over the raw body,
-   requires a timestamp within five minutes, and rejects duplicate deliveries.
-   Keep both servers' clocks in sync.
+GitHub and GitLab can be connected at the same time. To see Rustrak's errors
+inside GitLab's own panel instead, use [GitLab Error Tracking](/configuration/gitlab),
+which is a separate setup.
 
-The base URL must use HTTPS. Rustrak blocks private destinations by default
-and never follows redirects with the token. For a trusted self-managed
-installation on a private network, the server operator can set
-`RUSTRAK_GITLAB_PRIVATE_URL` to that exact HTTPS base URL. Protect the
-Rustrak database and its backups as they contain the access and signing tokens.
+## Before you start
 
-Instance setup requires `gitlab:update`. A project administrator with
-`project-gitlab:update` can choose any allowed project. Only include
-repositories you are comfortable sharing with these administrators.
-[Roles and permissions](/usage/roles) lists the separate read permissions.
+- **Signed webhooks.** Rustrak only accepts webhooks signed with a signing
+  token, which GitLab added in 19.0. The older secret token is not enough.
+- **An address GitLab can reach.** GitLab tells Rustrak about closed issues,
+  comments and commits by calling it. Set `PUBLIC_URL` to that address:
 
-## Manage authorized projects
+  ```bash
+  PUBLIC_URL=https://rustrak.example.com
+  ```
 
-In **Settings → Integrations → GitLab**, open **Authorized projects**.
-Use **Add project** to enter just the new project ID and its own webhook
-signing token. Existing credentials stay in Rustrak. Search large lists by
-path or ID. Rustrak supports up to 1,000 projects, with up to 100 changes
-per request. The repository picker uses cached paths. **Test connection**
-refreshes paths after a move or an upgrade and checks membership with up
-to eight projects in flight.
+- **A GitLab account just for Rustrak.** Rustrak ignores what this account does,
+  so your own changes would not sync if you used yours. Give it the Developer
+  role in the projects you will connect, and create a personal access token for
+  it with the `api` scope. For a single project, a project access token also works.
 
-Before removing a project, review the affected repository configurations
-and issue links. Once you remove the project, Rustrak rejects its webhooks
-and blocks outbound writes when it checks whether a link is active. A
-comment or status update that already passed this check may still reach
-GitLab after removal.
+## Connect GitLab
 
-Rustrak clears that project's primary bindings, including their settings,
-commit cache and pending automatic creation requests. It also deactivates
-cross-project links that use the removed project. Other bindings, templates and
-username mappings stay in place. Reauthorizing starts fresh. Historical
-links remain visible until you unlink them. Remove the unused webhook in
-GitLab separately.
+<InteractiveDemo src="/demos/gitlab-connect.openshowcase" />
 
-## Rotate credentials
+1. In Rustrak, open **Settings → Integrations → GitLab** and copy the webhook
+   address. It ends in `/api/gitlab/webhook`.
+2. In the GitLab project, open **Settings → Webhooks** and press **Add new webhook**.
+   Paste the address.
+3. Press **Generate signing token** and copy the token, which starts with
+   `whsec_`. GitLab shows it only once.
+4. Under **Trigger**, turn on **Push events**, **Comments** and **Work item events**
+   (**Issues events** in some versions). Press **Add webhook**.
+5. Back in Rustrak, fill in your GitLab's address, the access token, and the
+   project's numeric ID with its signing token. Press **Connect GitLab**.
+6. In each Rustrak project, open **Settings → Repository**, choose **GitLab**
+   and pick the repository.
 
-Rustrak never displays the saved tokens. Leaving a replacement blank keeps
-the current value. If someone else saves first, review the new settings
-before trying again.
+Repeat steps 2 to 4 for every GitLab project, each with its own signing token.
+Only the projects you add here can be picked, even if the account sees more.
 
-- **Replace access token**. Create a second personal access token on the
-  same service account with the `api` scope. Keep the old token active.
-  Save the new one here. Rustrak checks the numeric account ID, token
-  scope and access to every authorized project before switching. Use
-  **Test connection**, then revoke the old token in GitLab. Changing hosts
-  or accounts requires disconnecting first. A project token that creates a
-  different bot account cannot replace the current account's token.
-- **Replace signing token**. Edit the project's webhook in GitLab and
-  generate a fresh signing token. Copy it to the matching project ID in
-  Rustrak and save both sides close together. Test the webhook and redeliver
-  any events that failed while the values differed. Old signatures stop
-  working immediately. Duplicate delivery IDs remain blocked. Retired keys
-  cannot be reused during the ten-minute clock skew and replay window.
+**Test connection** checks the token and the account's access. To check the
+webhook, change an issue in GitLab with an account other than Rustrak's: the
+time of the last webhook appears on the same page. If it does not, compare the two
+servers' clocks too: Rustrak refuses a webhook signed more than five minutes away
+from its own time.
 
-Only the GitLab administrator generates or revokes tokens in GitLab.
-Neither replacement clears bindings, mappings, linked issues or history.
+### GitLab on a private network
 
-## Choose a repository
+Rustrak only calls GitLab over HTTPS, and refuses private addresses unless you
+name yours:
 
-Open **Settings → Repository → GitLab** in the Rustrak project. Choose
-the full project path, including any subgroups. The connection uses the
-numeric GitLab project ID. Reselect the project after a move or a default
-branch change to refresh the displayed path and branch.
+```bash
+RUSTRAK_GITLAB_PRIVATE_URL=https://gitlab.internal.example.com
+```
 
-An in-app stack frame links to the file and line on the default branch.
-Add path mappings if the build changes paths. For example, map `/app/` to
-`src/` to open `src/main.ts` for `/app/main.ts`. The first matching prefix wins.
-
-Sync **CODEOWNERS** after changes. Rustrak reads the first file it finds on
-the default branch in this order, `CODEOWNERS`, `docs/CODEOWNERS`, then
-`.gitlab/CODEOWNERS`. The issue page also shows up to three of the most
-recent commits that touched the file in the 30 days before the first event.
-The history comes from default branch pushes received while connected.
+It must match the address you type in step 5, including any path.
 
 ## Work with issues
 
-Set your own GitLab username under **Settings → Integrations → GitLab**
-to map assignments and give comments an author. A username maps to one
-Rustrak user and grants no additional permissions.
+On an issue, the **GitLab** button has two options:
 
-- Open **GitLab** on an issue to review the latest exception, backlink,
-  title, description, labels and assignee before creating a GitLab issue.
-  Project labels extend instance labels without duplicates. A nonempty
-  project title prefix or footer overrides the corresponding instance value.
-- Use **Link existing issue** with `42` or `#42` for the primary repository.
-  For another authorized project use `group/subgroup/project#42` or its full
-  issue URL on the connected GitLab instance. The same number in two projects
-  identifies two different issues. Rustrak adds a backlink. Unlinking leaves
-  the GitLab issue intact. Confidential issues and merge requests are excluded.
-- Resolve, reopen or assign from either side. Regressions reopen linked
-  issues. Ignoring an error leaves GitLab alone. Rustrak copies new comments
-  and skips internal, confidential and system notes. Incoming comments require
-  Reporter access or higher. Issue and push events require Developer access.
-- Use `Fixes WEB-123` in a default branch commit to resolve the matching
-  Rustrak issue and record the commit. The verbs are `fix`, `fixes`, `fixed`,
-  `close`, `closes`, `closed`, `resolve`, `resolves` and `resolved`.
-  Rustrak fetches missing commits when GitLab truncates a push to 20.
+- **Create GitLab issue** fills in the title, the stack trace, a link back to
+  Rustrak, the labels and the assignee. Edit anything before you create it.
+- **Link existing issue** takes `#42` for the project's repository. For another
+  connected GitLab project, use `group/project#42` or the issue's full URL.
 
-Cross-project linking requires issue read and update access plus
-`project-gitlab:update` in the source project. You must also be able to
-read every Rustrak project using the target as its primary repository and
-read and update its issues. If no project uses the target, you need
-`gitlab:update` on the instance. Active links in any authorized repository
-prevent automatic creation. Drafts, new issues, source files, push events
-and plugin operations still use the primary repository.
+Once they are linked:
 
-Review what you share. GitLab project readers can see copied exception
-details and comments even when they cannot open Rustrak. Rustrak treats
-line-leading GitLab quick actions as text.
+| In one | In the other |
+|---|---|
+| Resolve in Rustrak, or close in GitLab | The other one closes too |
+| Reopen, or the error comes back after being resolved | It reopens |
+| Assign someone | The same person is assigned |
+| Comment | The comment is copied, with its author's name |
 
-## Automatic creation
+Archiving an issue in Rustrak changes nothing in GitLab. Confidential issues
+cannot be linked, and internal notes are not copied. An open issue page does not
+refresh by itself: reload it to see what came from GitLab.
 
-Enable automatic creation in the repository settings. Choose the minimum
-level, environments and event count. The event at that count must match the
-filters. An existing active GitLab link skips creation.
+For assignees to match, each person sets their GitLab username under
+**Settings → Integrations → GitLab**.
 
-If processing stops before dispatch, replaying the event can resume the
-pending request. Rustrak makes up to three attempts when GitLab explicitly
-rejects a request with HTTP 408 or 429. Other client errors stop the attempt.
+Anyone who can comment on or close the GitLab issue changes the Rustrak one too,
+with no Rustrak account. And whoever can read the GitLab project can read the
+stack traces and comments Rustrak copies there. Keep both in mind for public projects.
 
-A timeout, a lost connection or a server error can leave the result unknown.
-Rustrak then searches the selected GitLab project for an issue created by the
-service account with the original marker in its description. Replaying the
-event repeats that search without submitting another request to create an
-issue. This also applies to pending requests from earlier versions. If the
-log reports an unconfirmed result, check GitLab for the Rustrak issue link
-and link any existing issue manually before creating another.
+If GitLab is down, Rustrak keeps retrying a change for about 14 hours. After
+that it drops it and logs a warning.
 
-## Disconnect
+## Find and fix the code
 
-Removing a repository deactivates its issue links. Disconnecting the
-instance deactivates all links and removes credentials, repository settings
-and username mappings. In either case, comments and status updates that
-already passed the active link check may still reach GitLab. Historical
-links remain visible and inactive. Reconnecting starts a new binding.
-Remove unused hooks and revoke obsolete tokens in GitLab.
+<InteractiveDemo src="/demos/gitlab-fix.openshowcase" />
+
+Stack frames of your app open their file and line on the default branch. If your
+build moves files, add a **path mapping** in **Settings → Repository**:
+
+| Path in the stack trace | Path in the repository |
+|---|---|
+| `/app/` | `src/` |
+
+The first mapping that matches a frame wins.
+
+**Suspect commits** are up to three commits that touched the failing file in the
+30 days before the error first appeared. Rustrak learns about commits from
+webhooks, so it only knows the ones pushed since you connected the repository.
+
+**Owners** come from `CODEOWNERS`, `docs/CODEOWNERS` or `.gitlab/CODEOWNERS`,
+whichever is found first. Press **Sync** in **Settings → Repository** after
+changing it.
+
+### Resolve from a commit
+
+Name the issue in a commit message, and Rustrak resolves it when the commit
+reaches the default branch:
+
+```text
+Wait for the postcode before quoting
+
+Fixes WEB-12
+```
+
+`fix`, `fixes`, `fixed`, `close`, `closes`, `closed`, `resolve`, `resolves` and
+`resolved` all work.
+
+## Open issues automatically
+
+In **Settings → Repository**, turn on **Open GitLab issues automatically**.
+Without filters every new error opens a GitLab issue, so narrow it:
+
+| Filter | Opens the issue when |
+|---|---|
+| **Level** | The event is at least this level |
+| **Environments** | The event's environment is one of these. Empty means all |
+| **Minimum events** | The issue reaches this many events |
+
+An issue that already has an active GitLab link never gets a second one.
+
+If GitLab does not answer while Rustrak is creating an issue, Rustrak looks for
+it in GitLab instead of creating another. When the log says a result is
+unconfirmed, check GitLab for the issue and link it by hand.
+
+## Change tokens and projects
+
+Everything here is in **Settings → Integrations → GitLab**. Saved tokens are never
+shown again, and a field left blank keeps its value.
+
+- **Replace the access token.** Create a second one for the same GitLab account,
+  save it in Rustrak, press **Test connection**, then revoke the old one. To use
+  a different account or GitLab address, disconnect first.
+- **Replace a signing token.** Generate a new one in the project's webhook and
+  save it in both places close together. Deliveries fail until both match, and
+  GitLab lets you resend them.
+- **Add a project** with its ID and its signing token, up to 1,000 projects.
+- **Remove a project** to stop its sync. Its repository settings are deleted and
+  its links stay visible but inactive.
+- **Disconnect GitLab** to remove the tokens, every repository setting and
+  everyone's GitLab username. Existing links stay visible but inactive.
+
+Rustrak does not touch GitLab when you remove a project or disconnect: delete the
+webhooks and revoke the token there. The access and signing tokens are stored in
+Rustrak's database, so protect its backups.
+
+If you move or rename a GitLab project, or change its default branch, press
+**Test connection** and pick the repository again.
+
+## Permissions
+
+| To | You need |
+|---|---|
+| Connect GitLab, add projects and change tokens | `gitlab:update` |
+| Choose a project's repository | `project-gitlab:update` on that project |
+| Create, link or unlink issues | Permission to update the project's issues |
+
+Linking to a GitLab project that is not the repository of your Rustrak project
+also needs `project-gitlab:update`, plus permission to read and update issues in
+every Rustrak project that uses it. If none does, it needs `gitlab:update`.
+See [Roles and permissions](/usage/roles).

@@ -1,0 +1,132 @@
+{
+  "title": "Fix an error from GitLab",
+  "url": "http://localhost:8090/projects/2/issues/64af63e6-54ac-42e2-91e8-f2ed56013632",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "steps": [
+    {
+      "action": "wait",
+      "for": {
+        "text": "Suspect commits"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "text": "Suspect commits"
+      },
+      "tooltip": "The latest commits to the failing file, and who owns it in CODEOWNERS"
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "name": "Stack Trace",
+        "exact": true
+      },
+      "hotspot": false
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "link",
+        "name": "Open in GitLab",
+        "nth": 0
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "name": "Open in GitLab",
+        "nth": 0
+      },
+      "tooltip": "Open the line that failed in GitLab"
+    },
+    {
+      "action": "goto",
+      "url": "http://127.0.0.1:8929/linden-co/orders-api/-/blob/main/shipping/rates.py#L23"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "css": "#LC23"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 2500
+    },
+    {
+      "action": "click",
+      "target": {
+        "css": "#LC23"
+      },
+      "tooltip": "The line that failed, with the commit that last changed the file"
+    },
+    {
+      "action": "goto",
+      "url": "http://127.0.0.1:8929/linden-co/orders-api/-/merge_requests/1"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Merge",
+        "exact": true
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Merge",
+        "exact": true
+      },
+      "tooltip": "The commit says \"Fixes ORDERS-API-2\". Merge it into the default branch"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "text": "Merged by"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 4000
+    },
+    {
+      "action": "goto",
+      "url": "http://localhost:8090/projects/2/issues/64af63e6-54ac-42e2-91e8-f2ed56013632"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "text": "resolved this issue in commit"
+      }
+    },
+    {
+      "action": "scroll",
+      "target": {
+        "text": "resolved this issue in commit"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "text": "resolved this issue in commit"
+      },
+      "tooltip": "Rustrak resolved the error and names the commit that fixed it"
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    }
+  ]
+}

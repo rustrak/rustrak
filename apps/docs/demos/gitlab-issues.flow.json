@@ -1,0 +1,164 @@
+{
+  "title": "Work on a GitLab issue",
+  "url": "http://localhost:8090/projects/2/issues",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "steps": [
+    {
+      "action": "wait",
+      "for": {
+        "role": "link",
+        "name": "TimeoutError: Carrier API"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "name": "TimeoutError: Carrier API"
+      },
+      "hotspot": false
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "GitLab actions"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "GitLab actions"
+      },
+      "tooltip": "Open a GitLab issue for this error, or link one you already have"
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "menuitem",
+        "name": "Create GitLab issue"
+      },
+      "hotspot": false
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Create issue"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Create issue"
+      },
+      "tooltip": "Rustrak fills in the title, the stack trace, your labels and the assignee"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "link",
+        "name": "#4"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "name": "#4"
+      },
+      "tooltip": "The two issues are linked now. Follow this one to GitLab"
+    },
+    {
+      "action": "goto",
+      "url": "http://127.0.0.1:8929/linden-co/orders-api/-/issues/4"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Close issue"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 2500
+    },
+    {
+      "action": "click",
+      "target": {
+        "css": "main pre"
+      },
+      "tooltip": "GitLab has the stack trace, the label, the assignee and a link back to the error"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "css": ".ProseMirror"
+      },
+      "value": "DHL was down this morning"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Comment and close issue"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Comment and close issue"
+      },
+      "tooltip": "Comment and close it in GitLab, without going back to Rustrak"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Reopen issue"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 3000
+    },
+    {
+      "action": "goto",
+      "url": "http://localhost:8090/projects/2/issues/4b76a589-e0b5-41eb-a09b-ce1a4837e471"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "text": "closed the linked issue on GitLab"
+      }
+    },
+    {
+      "action": "scroll",
+      "target": {
+        "text": "closed the linked issue on GitLab"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "text": "closed the linked issue on GitLab"
+      },
+      "tooltip": "Rustrak resolved the error and copied the comment"
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    }
+  ]
+}
