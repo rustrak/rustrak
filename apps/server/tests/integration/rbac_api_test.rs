@@ -1770,7 +1770,7 @@ async fn project_editors_list_channels_by_name_and_slack_method() {
 }
 
 #[actix_web::test]
-async fn github_permissions_do_not_authorize_gitlab() {
+async fn one_providers_permissions_do_not_authorize_another() {
     let db = TestDb::new().await;
     let p = project(&db.pool).await;
     let user = holder(
@@ -1785,25 +1785,16 @@ async fn github_permissions_do_not_authorize_gitlab() {
     )
     .await;
     let app = crate::common::app(&db.pool).await;
-    assert_eq!(call!(app, get, "/api/gitlab", user.token).0, 403);
-    assert_eq!(call!(app, delete, "/api/gitlab", user.token).0, 403);
-    assert_eq!(
-        call!(app, get, format!("/api/projects/{p}/gitlab"), user.token).0,
-        403
-    );
-    assert_eq!(
-        call!(
-            app,
-            get,
-            format!("/api/gitlab/repositories?project_id={p}"),
-            user.token
-        )
-        .0,
-        403
-    );
-    assert_eq!(
-        call!(app, get, "/api/projects/99999/gitlab", user.token).0,
-        404
-    );
-    assert_eq!(call!(app, get, "/api/gitlab/me", user.token).0, 200);
+    for git in ["gitlab", "gitea"] {
+        let base = format!("/api/{git}");
+        assert_eq!(call!(app, get, base, user.token).0, 403);
+        assert_eq!(call!(app, delete, base, user.token).0, 403);
+        let own = format!("/api/projects/{p}/{git}");
+        assert_eq!(call!(app, get, own, user.token).0, 403);
+        let list = format!("{base}/repositories?project_id={p}");
+        assert_eq!(call!(app, get, list, user.token).0, 403);
+        let unseen = format!("/api/projects/99999/{git}");
+        assert_eq!(call!(app, get, unseen, user.token).0, 404);
+        assert_eq!(call!(app, get, format!("{base}/me"), user.token).0, 200);
+    }
 }

@@ -96,6 +96,7 @@ catalog! {
     // Instance: settings, one resource per area
     Integrations = "integrations", "settings", Instance, [R, C, U, D];
     Gitlab = "gitlab", "settings", Instance, [R, U];
+    Gitea = "gitea", "settings", Instance, [R, U];
     GithubApp = "github-app", "settings", Instance, [R, U];
     Storage = "storage", "settings", Instance, [R, U, D];
     // Reading MCP settings needs nothing: every member connects their assistant.
@@ -121,6 +122,7 @@ catalog! {
     ClientKeys = "client-keys", "project", Project, [R];
     ProjectMembers = "project-members", "project", Project, [R, U];
     ProjectGitlab = "project-gitlab", "project", Project, [R, U];
+    ProjectGitea = "project-gitea", "project", Project, [R, U];
     ProjectGithub = "project-github", "project", Project, [R, U];
 }
 

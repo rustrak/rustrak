@@ -1,17 +1,23 @@
 //! Common repository rules and sync entry points. Each adapter owns its
 //! credentials, remote identifiers, retry state and storage.
 
-use super::{AlertService, EventService, IssueSocialService, github, gitlab};
+pub(super) mod http;
+pub mod outbox;
+
+use super::{AlertService, EventService, IssueSocialService, gitea, github, gitlab};
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::{
     AlertType, Issue, Project,
     alert::RuleConditions,
     github::{CodeMapping, IssueLink, IssueTemplate, RepoCommit},
+    rbac::Access,
 };
 use serde_json::json;
 use std::future::Future;
 use uuid::Uuid;
+
+pub(super) type Conn = <crate::db::Db as sqlx::Database>::Connection;
 
 /// Runs a sync in the background and logs, rather than surfaces, a failure.
 /// Tokio does not inherit task locals. Keep the caller's capability with
@@ -48,6 +54,13 @@ pub(crate) enum Field {
 }
 
 impl Field {
+    pub(super) fn kind(self) -> &'static str {
+        match self {
+            Self::Status => "status",
+            Self::Assignee => "assignee",
+        }
+    }
+
     pub(super) fn read(self, issue: &Issue) -> Option<Change> {
         match self {
             Self::Status => match issue.status.as_str() {
@@ -74,7 +87,7 @@ pub(super) struct PendingTarget {
 
 impl PendingTarget {
     pub async fn active(self, pool: &DbPool) -> AppResult<bool> {
-        gitlab::outbox::active(pool, self.job).await
+        outbox::active(pool, self.job).await
     }
 }
 
@@ -126,14 +139,10 @@ pub(super) enum Origin {
     GitHub { repo: String, number: i64 },
 }
 
-/// Queues a local change for GitLab, in the transaction that makes it. The
-/// mirror that follows the commit sends it.
-pub(crate) async fn queue(
-    conn: &mut <crate::db::Db as sqlx::Database>::Connection,
-    id: Uuid,
-    field: Field,
-) -> AppResult<()> {
-    gitlab::outbox::local(conn, id, field).await
+/// Queues a local change for GitLab and Gitea, in the transaction that makes
+/// it. The mirror that follows the commit sends it.
+pub(crate) async fn queue(conn: &mut Conn, id: Uuid, field: Field) -> AppResult<()> {
+    outbox::local(conn, id, field, None).await
 }
 
 /// Fan out the committed local field, never the webhook payload or its credentials.
@@ -144,11 +153,11 @@ pub(super) async fn mirror(
     origin: Option<Origin>,
 ) -> AppResult<()> {
     let github = origin.map(|Origin::GitHub { repo, number }| (repo, number));
-    let (hub, lab) = tokio::join!(
+    let (hub, queued) = tokio::join!(
         reconcile::<github::GitHubService>(pool.clone(), id, field, github),
-        gitlab::outbox::flush(&pool, id)
+        outbox::flush(&pool, id)
     );
-    hub.and(lab)
+    hub.and(queued)
 }
 
 pub async fn mirror_status(pool: DbPool, id: Uuid) -> AppResult<()> {
@@ -159,17 +168,31 @@ pub async fn mirror_assignee(pool: DbPool, id: Uuid) -> AppResult<()> {
     mirror(pool, id, Field::Assignee, None).await
 }
 
+/// A username alone cannot authorize mirroring an assignment between providers.
+pub(super) async fn assignee_access(pool: &DbPool, id: i32) -> AppResult<Option<Access>> {
+    use super::{RoleService, UsersService};
+    let Some(user) = UsersService::get_by_id(pool, id)
+        .await?
+        .filter(|u| u.is_active)
+    else {
+        return Ok(None);
+    };
+    Ok(Some(RoleService::access_for(pool, &user).await?))
+}
+
 /// Only a real assignment change may trigger an outbound write. This also
-/// handles a redelivery racing the original request.
+/// handles a redelivery racing the original request. `except` is the Gitea
+/// link the change came from.
 pub(super) async fn assign_on(
-    conn: &mut <crate::db::Db as sqlx::Database>::Connection,
+    conn: &mut Conn,
     id: Uuid,
     user: Option<i32>,
+    except: Option<i32>,
 ) -> AppResult<bool> {
     let changed = sqlx::query(
         "UPDATE issues SET assigned_to=$1, assignee_type=$2
          WHERE id=$3 AND (assigned_to IS DISTINCT FROM $1
-                       OR assignee_type IS DISTINCT FROM $2)",
+                       OR (assigned_to IS NOT NULL AND COALESCE(assignee_type,'user')<>'user'))",
     )
     .bind(user)
     .bind(user.map(|_| "user"))
@@ -179,9 +202,51 @@ pub(super) async fn assign_on(
     .rows_affected()
         != 0;
     if changed {
-        queue(conn, id, Field::Assignee).await?;
+        outbox::local(conn, id, Field::Assignee, except).await?;
     }
     Ok(changed)
+}
+
+#[derive(PartialEq)]
+pub(super) enum LinkAction {
+    Link,
+    Create,
+    AutoCreate,
+}
+
+/// A local change made during the GET or POST had no link to mirror to.
+/// Preserve manual draft overrides and the existing remote issue otherwise.
+pub(super) async fn catch_up(pool: &DbPool, before: &Issue, action: LinkAction) -> AppResult<()> {
+    // Locked first, as an edit locks it: one still uncommitted saw no link to
+    // queue for, and two transactions may not queue the same field at once.
+    let mut tx = crate::db::begin_write(pool).await?;
+    #[cfg(feature = "sqlite")]
+    let lock = "SELECT * FROM issues WHERE id=$1";
+    #[cfg(feature = "postgres")]
+    let lock = "SELECT * FROM issues WHERE id=$1 FOR NO KEY UPDATE";
+    let Some(current) = sqlx::query_as::<_, Issue>(lock)
+        .bind(before.id)
+        .fetch_optional(&mut *tx)
+        .await?
+    else {
+        return Ok(());
+    };
+    if action != LinkAction::Link
+        && (current.assigned_to != before.assigned_to
+            || current.assignee_type != before.assignee_type)
+    {
+        queue(&mut tx, before.id, Field::Assignee).await?;
+    }
+    if action == LinkAction::AutoCreate || current.status != before.status {
+        queue(&mut tx, before.id, Field::Status).await?;
+    }
+    tx.commit().await?;
+    if action == LinkAction::AutoCreate {
+        return outbox::flush(pool, before.id).await;
+    }
+    let (pool, id) = (pool.clone(), before.id);
+    spawn("link sync", async move { outbox::flush(&pool, id).await });
+    Ok(())
 }
 
 /// Copy a newly posted local comment to linked issues.
@@ -192,11 +257,11 @@ pub async fn mirror_comment(
     plugin: Option<String>,
     text: String,
 ) -> AppResult<()> {
-    let (hub, lab) = tokio::join!(
+    let (hub, queued) = tokio::join!(
         github::sync::mirror_comment(pool.clone(), id, user, plugin, text),
-        gitlab::outbox::flush(&pool, id)
+        outbox::flush(&pool, id)
     );
-    hub.and(lab)
+    hub.and(queued)
 }
 
 /// Let each repository independently evaluate an event against its rules.
@@ -208,7 +273,7 @@ pub async fn auto_create(
     environment: Option<String>,
     dashboard_url: String,
 ) -> AppResult<()> {
-    let (hub, lab) = tokio::join!(
+    let (hub, lab, tea) = tokio::join!(
         github::sync::auto_create(
             pool.clone(),
             project.clone(),
@@ -224,9 +289,17 @@ pub async fn auto_create(
             level.as_deref(),
             environment.as_deref(),
             &dashboard_url
+        ),
+        gitea::sync::auto_create(
+            &pool,
+            &project,
+            &issue,
+            level.as_deref(),
+            environment.as_deref(),
+            &dashboard_url
         )
     );
-    hub.and(lab)
+    hub.and(lab).and(tea)
 }
 
 pub(crate) fn matches(
@@ -289,7 +362,7 @@ pub(crate) async fn record_link(
 /// connected project's id and upper-cased slug.
 pub(crate) async fn resolve_fixed(
     source: &str,
-    tx: &mut <crate::db::Db as sqlx::Database>::Connection,
+    tx: &mut Conn,
     projects: &[(i32, String)],
     commit: &RepoCommit,
 ) -> AppResult<Vec<uuid::Uuid>> {
@@ -497,6 +570,35 @@ pub fn same_file(commit_file: &str, frame_path: &str) -> bool {
     commit_file == frame_path
         || frame_path.ends_with(&format!("/{commit_file}"))
         || commit_file.ends_with(&format!("/{frame_path}"))
+}
+
+/// The first three of `commits` that touched `file`, a frame's repository path.
+pub(super) async fn suspects(
+    mut commits: impl futures_util::Stream<Item = Result<RepoCommit, sqlx::Error>> + Unpin,
+    issue: &Issue,
+    mappings: &[CodeMapping],
+    file: &str,
+) -> AppResult<Vec<RepoCommit>> {
+    use futures_util::TryStreamExt;
+    let mapped = mappings
+        .iter()
+        .any(|m| issue.last_frame_filename.starts_with(&m.stack_root));
+    let mut found = vec![];
+    while found.len() < 3
+        && let Some(commit) = commits.try_next().await?
+    {
+        let files: Vec<String> = serde_json::from_str(&commit.files).unwrap_or_default();
+        if files.iter().any(|path| {
+            if mapped {
+                path == file
+            } else {
+                same_file(path, file)
+            }
+        }) {
+            found.push(commit);
+        }
+    }
+    Ok(found)
 }
 
 /// `Fixes ACME-12`, `closes acme-12, ACME-14`: the short ids a commit message

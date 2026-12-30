@@ -12,8 +12,7 @@ import {
 } from '@/features/issue/model/resolution';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
-import { GitHubMark } from '@/shared/ui/components/github-mark';
-import { GitLabMark } from '@/shared/ui/components/gitlab-mark';
+import { RepositoryMark } from '@/shared/ui/components/repository-mark';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
@@ -40,15 +39,20 @@ function noteText(entry: ActivityEntry): string {
   return typeof text === 'string' ? text : entry.data;
 }
 
+const SOURCES = { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea' };
+type Source = keyof typeof SOURCES;
+const isSource = (source: unknown): source is Source =>
+  typeof source === 'string' && Object.hasOwn(SOURCES, source);
+
 /** The repository user and URL behind an activity entry. */
 function repositorySource(
   entry: ActivityEntry,
-): { author: string; url: string; gitlab: boolean } | null {
+): { author: string; url: string; provider: Source } | null {
   const d = parseData(entry.data);
   const commit = d.commit as Record<string, unknown> | undefined;
-  if (d.source !== 'github' && d.source !== 'gitlab') return null;
+  if (!isSource(d.source)) return null;
   return {
-    gitlab: d.source === 'gitlab',
+    provider: d.source,
     author: String(commit?.author ?? d.author ?? ''),
     url: String(commit?.url ?? d.url ?? ''),
   };
@@ -63,12 +67,8 @@ function ActivitySource({ entry }: { entry: ActivityEntry }) {
       rel="noreferrer"
       className="inline-flex items-center gap-1 text-hint text-fg-subtle hover:text-fg"
     >
-      {source.gitlab ? (
-        <GitLabMark className="size-3" />
-      ) : (
-        <GitHubMark className="size-3" />
-      )}
-      {source.author || (source.gitlab ? 'GitLab' : 'GitHub')}
+      <RepositoryMark provider={source.provider} className="size-3" />
+      {source.author || SOURCES[source.provider]}
     </a>
   ) : null;
 }
@@ -91,6 +91,10 @@ function describeStatus(d: Record<string, unknown>, t: Translate): string {
     return status === 'resolved'
       ? t('activity.closedOnGitLab')
       : t('activity.reopenedOnGitLab');
+  if (d.source === 'gitea')
+    return status === 'resolved'
+      ? t('activity.closedOnGitea')
+      : t('activity.reopenedOnGitea');
   if (d.source === 'github') {
     return status === 'resolved'
       ? t('activity.closedOnGitHub')
@@ -123,6 +127,14 @@ function describe(entry: ActivityEntry, t: Translate): string {
     case 'gitlab_link':
       if (d.action === 'created')
         return t('activity.gitlabCreated', {
+          ref: String(d.repo) + '#' + String(d.number),
+        });
+      return describeRepositoryLink(d, t);
+    case 'gitea_assign':
+      return t('activity.giteaAssign');
+    case 'gitea_link':
+      if (d.action === 'created')
+        return t('activity.giteaCreated', {
           ref: String(d.repo) + '#' + String(d.number),
         });
       return describeRepositoryLink(d, t);

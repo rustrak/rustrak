@@ -657,7 +657,7 @@ pub async fn assert_gitlab_write_survives(failpoint: &str, linking: bool) {
     assert!(response.is_err(), "{response:?}");
     wait_abort(&mut server, failpoint, dir).await;
     drop(server);
-    const QUEUED: &str = "SELECT COUNT(*) FROM gitlab_outbox";
+    const QUEUED: &str = "SELECT COUNT(*) FROM repository_outbox";
     assert_eq!(count(dir, QUEUED).await, 1);
     assert!(writes.lock().unwrap().is_empty());
     let mut server = spawn(dir, None);

@@ -140,7 +140,7 @@ async fn assignee(
     };
     for link in links {
         let mut tx = pool.begin().await?;
-        let changed = repository::assign_on(&mut tx, link.issue_id, user_id).await?;
+        let changed = repository::assign_on(&mut tx, link.issue_id, user_id, None).await?;
         tx.commit().await?;
         if changed {
             repository::spawn(

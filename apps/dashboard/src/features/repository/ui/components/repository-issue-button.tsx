@@ -31,8 +31,7 @@ import type { ApiError } from '@/shared/api/query';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { describeError } from '@/shared/lib/error-copy';
 import { cn } from '@/shared/lib/utils';
-import { GitHubMark } from '@/shared/ui/components/github-mark';
-import { GitLabMark } from '@/shared/ui/components/gitlab-mark';
+import { RepositoryMark } from '@/shared/ui/components/repository-mark';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
 interface RepositoryIssueButtonProps {
@@ -57,12 +56,11 @@ export function RepositoryIssueButton({
   links,
   canLink = true,
 }: RepositoryIssueButtonProps) {
-  const Mark = provider === 'gitlab' ? GitLabMark : GitHubMark;
   const t = useTranslations('github');
   const toastFailure = useToastFailure();
   const gitlab = useTranslations('gitlab');
   const multiple =
-    provider === 'gitlab' &&
+    provider !== 'github' &&
     new Set(links.map((l) => l.repo_full_name)).size > 1;
   const [linking, setLinking] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -134,7 +132,7 @@ export function RepositoryIssueButton({
             />
           }
         >
-          <Mark className="size-3.5" />
+          <RepositoryMark provider={provider} className="size-3.5" />
           {multiple && (
             <span className="max-w-32 truncate">{link.repo_full_name}</span>
           )}
@@ -159,7 +157,9 @@ export function RepositoryIssueButton({
             >
               {links.length === 0 ? (
                 <>
-                  {!isPending && <Mark className="size-3.5" />}
+                  {!isPending && (
+                    <RepositoryMark provider={provider} className="size-3.5" />
+                  )}
                   {providerName[provider]}
                 </>
               ) : undefined}
@@ -347,7 +347,7 @@ function CreateIssueForm({
           <Input
             list={provider + '-issue-assignees'}
             value={assignee}
-            placeholder={provider === 'gitlab' ? 'username' : 'octocat'}
+            placeholder={provider === 'github' ? 'octocat' : 'username'}
             onChange={(e) => setAssignee(e.target.value)}
           />
           <datalist id={provider + '-issue-assignees'}>

@@ -72,7 +72,14 @@ function frameLocationLabel(frame: StackFrame): string {
 export type FrameSourceUrl = (frame: StackFrame) => {
   github?: string | null;
   gitlab?: string | null;
+  gitea?: string | null;
 };
+
+const SOURCES = [
+  { provider: 'github', name: 'GitHub', label: 'openInGitHub' },
+  { provider: 'gitlab', name: 'GitLab', label: 'openInGitLab' },
+  { provider: 'gitea', name: 'Gitea', label: 'openInGitea' },
+] as const;
 
 export function StackFrameItem({
   frame,
@@ -91,6 +98,10 @@ export function StackFrameItem({
   const Chevron = isExpanded ? ChevronDownIcon : ChevronRightIcon;
   // Library frames are not in the repository; only the app's own link out.
   const sources = frame.in_app ? sourceUrl?.(frame) : null;
+  const links = SOURCES.flatMap((source) => {
+    const href = sources?.[source.provider];
+    return href ? [{ ...source, href }] : [];
+  });
 
   return (
     // The app's own frames read at full weight; library frames recede, so
@@ -111,36 +122,19 @@ export function StackFrameItem({
             </span>
           )}
         </button>
-        {(['github', 'gitlab'] as const).map((provider) => {
-          const href = sources?.[provider];
-          return (
-            href && (
-              <a
-                key={provider}
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                title={
-                  provider === 'github' ? t('openInGitHub') : t('openInGitLab')
-                }
-                aria-label={
-                  provider === 'github' ? t('openInGitHub') : t('openInGitLab')
-                }
-                className="px-3 py-2.5 text-fg-subtle hover:text-fg"
-              >
-                {sources?.github && sources.gitlab ? (
-                  provider === 'github' ? (
-                    'GitHub'
-                  ) : (
-                    'GitLab'
-                  )
-                ) : (
-                  <TrendUpIcon className="size-4" />
-                )}
-              </a>
-            )
-          );
-        })}
+        {links.map(({ provider, name, label, href }) => (
+          <a
+            key={provider}
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            title={t(label)}
+            aria-label={t(label)}
+            className="px-3 py-2.5 text-fg-subtle hover:text-fg"
+          >
+            {links.length > 1 ? name : <TrendUpIcon className="size-4" />}
+          </a>
+        ))}
       </div>
 
       {isExpanded && contextLines.length > 0 && (

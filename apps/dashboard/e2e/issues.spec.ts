@@ -297,12 +297,16 @@ test.describe('issues', () => {
     await page.goto(`/projects/${project.id}/issues/${issueId}`);
     await expect(offer('GitHub')).toBeVisible();
     await expect(offer('GitLab')).toBeVisible();
+    await expect(offer('Gitea')).toBeVisible();
 
-    // Both reads answered and drawn: until then no offer shows either way.
+    // Every read answered and drawn: until then no offer shows either way.
     const github = `**/api/projects/${project.id}/github`;
     const gitlab = `**/api/projects/${project.id}/gitlab`;
+    const gitea = `**/api/projects/${project.id}/gitea`;
     const reloadAndSettle = async () => {
-      const reads = [github, gitlab].map((url) => page.waitForResponse(url));
+      const reads = [github, gitlab, gitea].map((url) =>
+        page.waitForResponse(url),
+      );
       await page.reload();
       for (const read of await Promise.all(reads)) await read.finished();
       await expect(page.getByText('Activity', { exact: true })).toBeVisible();
@@ -316,6 +320,7 @@ test.describe('issues', () => {
     await reloadAndSettle();
     await expect(offer('GitHub')).toBeHidden();
     await expect(offer('GitLab')).toBeHidden();
+    await expect(offer('Gitea')).toBeHidden();
     await page.unroute(gitlab);
 
     await page.route(github, (route) =>
@@ -338,6 +343,7 @@ test.describe('issues', () => {
     await reloadAndSettle();
     await expect(offer('GitHub')).toBeHidden();
     await expect(offer('GitLab')).toBeHidden();
+    await expect(offer('Gitea')).toBeHidden();
   });
 
   test('a comment is kept in the issue activity', async ({ page, request }) => {

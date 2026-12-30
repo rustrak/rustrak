@@ -1,66 +1,25 @@
 //! GitLab REST v4. Only locally constructed paths carry the account token.
 use super::{GitLabRepository, invalid};
 use crate::error::{AppError, AppResult};
-use crate::services::egress;
+pub(super) use crate::services::repository::http::RequestError;
+use crate::services::repository::http::{Api, Provider};
 use reqwest::Method;
 use serde_json::{Value, json};
-use std::{
-    sync::{Arc, OnceLock},
-    time::Duration,
-};
-use url::Url;
+use std::sync::OnceLock;
 
 static PRIVATE_URL: OnceLock<String> = OnceLock::new();
+
+const GITLAB: Provider = Provider {
+    name: "GitLab",
+    prefix: "api/v4",
+    auth_header: "private-token",
+    private_url: &PRIVATE_URL,
+    private_http: false,
+};
 
 /// Operators can opt one exact HTTPS installation into private networking.
 pub fn allow_private_url(url: &str) {
     let _ = PRIVATE_URL.set(url.trim_end_matches('/').to_owned());
-}
-
-fn unavailable() -> AppError {
-    AppError::Internal("GitLab request failed".into())
-}
-
-/// Closed set of safe diagnostics for background writes. Never retain a
-/// request URL, raw transport error, response body or server-provided reason.
-#[derive(Debug, thiserror::Error)]
-pub(super) enum RequestError {
-    #[error("HTTP {0}")]
-    Http(u16),
-    #[error("request timed out")]
-    Timeout,
-    #[error("connection failed")]
-    Connect,
-    #[error("request failed")]
-    Transport,
-    #[error("invalid API response")]
-    InvalidResponse,
-    #[error("response too large")]
-    TooLarge,
-}
-
-impl From<reqwest::Error> for RequestError {
-    fn from(error: reqwest::Error) -> Self {
-        if error.is_timeout() {
-            Self::Timeout
-        } else if error.is_connect() {
-            Self::Connect
-        } else {
-            Self::Transport
-        }
-    }
-}
-
-impl From<RequestError> for AppError {
-    fn from(error: RequestError) -> Self {
-        match error {
-            RequestError::Http(404) => AppError::NotFound("GitLab resource not found".into()),
-            RequestError::Http(400..=499) => {
-                invalid("GitLab rejected the request. Check permissions and input.")
-            }
-            _ => unavailable(),
-        }
-    }
 }
 
 pub(super) fn valid_path(path: &str) -> bool {
@@ -76,91 +35,22 @@ pub(super) fn valid_path(path: &str) -> bool {
 }
 
 pub(super) struct Client {
-    pub base: String,
-    http: reqwest::Client,
+    api: Api,
 }
 
 impl Client {
     pub fn new(base: &str, token: &str) -> AppResult<Self> {
-        let error =
-            || invalid("Use an HTTPS GitLab base URL without credentials, query or fragment");
-        let url = Url::parse(base.trim()).map_err(|_| error())?;
-        let base = url.as_str().trim_end_matches('/').to_string();
-        // Only the test build can address the fixture server over HTTP.
-        let fixture = cfg!(feature = "test-seams")
-            && url.scheme() == "http"
-            && url.host_str() == Some("127.0.0.1")
-            && url.port().is_some();
-        if (!fixture && url.scheme() != "https")
-            || url.host().is_none()
-            || !url.username().is_empty()
-            || url.password().is_some()
-            || url.query().is_some()
-            || url.fragment().is_some()
-            || url.path().contains('%')
-            || url.path().contains("//")
-        {
-            return Err(error());
-        }
-        let private = fixture || PRIVATE_URL.get() == Some(&base);
-        egress::check_url(&url, private).map_err(|_| invalid("GitLab destination not allowed"))?;
-        let mut key = reqwest::header::HeaderValue::from_str(token)
-            .map_err(|_| invalid("Invalid access token"))?;
-        key.set_sensitive(true);
-        let mut headers = reqwest::header::HeaderMap::new();
-        headers.insert("private-token", key);
-        headers.insert(
-            egress::OUTBOUND_HEADER,
-            reqwest::header::HeaderValue::from_static("1"),
-        );
-        let http = egress::client_builder()
-            .default_headers(headers)
-            .timeout(Duration::from_secs(10))
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .dns_resolver(Arc::new(egress::Resolver(if private {
-                || true
-            } else {
-                || false
-            })))
-            .build()
-            .map_err(|_| unavailable())?;
-        Ok(Self { base, http })
+        Ok(Self {
+            api: Api::new(&GITLAB, base, token)?,
+        })
     }
 
-    async fn request(
-        &self,
-        method: Method,
-        path: &str,
-        query: &[(&str, &str)],
-        body: Option<&Value>,
-    ) -> Result<Vec<u8>, RequestError> {
-        let mut url = Url::parse(&format!("{}/api/v4/{path}", self.base))
-            .map_err(|_| RequestError::Transport)?;
-        if !query.is_empty() {
-            url.query_pairs_mut().extend_pairs(query);
-        }
-        let mut req = self.http.request(method, url);
-        if let Some(body) = body {
-            req = req.json(body)
-        }
-        let mut response = req.send().await?;
-        if !response.status().is_success() {
-            return Err(RequestError::Http(response.status().as_u16()));
-        }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await? {
-            if bytes.len() + chunk.len() > 4 * 1024 * 1024 {
-                return Err(RequestError::TooLarge);
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        Ok(bytes)
+    pub fn base(&self) -> &str {
+        &self.api.base
     }
 
     pub async fn get(&self, path: &str, query: &[(&str, &str)]) -> AppResult<Value> {
-        let bytes = self.request(Method::GET, path, query, None).await?;
-        serde_json::from_slice(&bytes).map_err(|_| unavailable())
+        Ok(self.api.get(path, query).await?)
     }
 
     pub async fn pages(&self, path: &str, query: &[(&str, &str)]) -> AppResult<Vec<Value>> {
@@ -170,7 +60,7 @@ impl Client {
             let mut params = query.to_vec();
             params.extend([("per_page", "100"), ("page", number.as_str())]);
             let Value::Array(mut items) = self.get(path, &params).await? else {
-                return Err(unavailable());
+                return Err(RequestError::InvalidResponse.into());
             };
             let done = items.len() < 100;
             results.append(&mut items);
@@ -187,11 +77,7 @@ impl Client {
         path: &str,
         body: Value,
     ) -> Result<Value, RequestError> {
-        let bytes = self.request(method, path, &[], Some(&body)).await?;
-        if bytes.is_empty() {
-            return Ok(Value::Null);
-        }
-        serde_json::from_slice(&bytes).map_err(|_| RequestError::InvalidResponse)
+        self.api.write(method, path, body).await
     }
 
     pub async fn member(&self, id: i64, user: i64, level: i64) -> AppResult<Option<String>> {
@@ -228,7 +114,7 @@ impl Client {
         Ok(GitLabRepository {
             gitlab_project_id: id,
             full_name: path.into(),
-            html_url: format!("{}/{path}", self.base),
+            html_url: format!("{}/{path}", self.base()),
             default_branch: branch.into(),
             private: r["visibility"] != "public",
         })
@@ -246,25 +132,13 @@ impl Client {
     }
 
     pub async fn codeowners(&self, id: i64, branch: &str) -> AppResult<Option<String>> {
-        for path in ["CODEOWNERS", "docs%2FCODEOWNERS", ".gitlab%2FCODEOWNERS"] {
-            match self
-                .request(
-                    Method::GET,
-                    &format!("projects/{id}/repository/files/{path}/raw"),
-                    &[("ref", branch)],
-                    None,
-                )
-                .await
-            {
-                Err(RequestError::Http(404)) => continue,
-                r => {
-                    return Ok(Some(
-                        String::from_utf8(r?).map_err(|_| invalid("Invalid CODEOWNERS text"))?,
-                    ));
-                }
-            }
-        }
-        Ok(None)
+        self.api
+            .first_file(
+                ["CODEOWNERS", "docs%2FCODEOWNERS", ".gitlab%2FCODEOWNERS"]
+                    .map(|path| format!("projects/{id}/repository/files/{path}/raw")),
+                branch,
+            )
+            .await
     }
 
     pub async fn note(&self, id: i64, iid: i64, body: &str) -> Result<(), RequestError> {

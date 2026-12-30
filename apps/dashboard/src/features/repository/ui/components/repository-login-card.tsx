@@ -58,7 +58,7 @@ export function RepositoryLoginCard({
             id={provider + '-login'}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder={provider === 'gitlab' ? 'username' : 'octocat'}
+            placeholder={provider === 'github' ? 'octocat' : 'username'}
             disabled={isPending}
             leading={<span className="text-fg-subtle">@</span>}
             boxClassName="min-w-0 flex-1"

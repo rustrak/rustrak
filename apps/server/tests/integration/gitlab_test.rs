@@ -930,6 +930,12 @@ async fn plugin_uses_only_the_bound_repository() {
 #[actix_web::test]
 async fn gitlab_migration_round_trip() {
     let db = TestDb::new().await;
+    // Newest first: the Gitea migration rebuilt GitLab's outbox.
+    #[cfg(feature = "sqlite")]
+    let gitea = include_str!("../../migrations/sqlite/20270115000000_gitea.down.sql");
+    #[cfg(feature = "postgres")]
+    let gitea = include_str!("../../migrations/postgres/20270115000000_gitea.down.sql");
+    sqlx::raw_sql(gitea).execute(&db.pool).await.unwrap();
     #[cfg(feature = "sqlite")]
     let [down, up] = [
         include_str!("../../migrations/sqlite/20270101000000_gitlab.down.sql"),
@@ -950,6 +956,109 @@ async fn gitlab_migration_round_trip() {
     .await
     .unwrap();
     assert_eq!(count, 0);
+}
+
+/// Work waiting when the server is upgraded, or taken back, still goes out.
+#[actix_web::test]
+async fn the_gitea_migration_keeps_what_waits_for_gitlab() {
+    let run = AutoCreate::new().await;
+    let db = &run.db;
+    let token = token(db).await;
+    let app = crate::common::app_with_config(&db.pool, test_config()).await;
+    let input = json!({"reference":"7"});
+    request!(app, token, post, &run.link_path(), input, 201);
+    crate::common::eventually(|| async {
+        sqlx::query_scalar::<_, bool>("SELECT NOT EXISTS(SELECT 1 FROM repository_outbox)")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap()
+            .then_some(())
+    })
+    .await;
+    sqlx::query(
+        "INSERT INTO repository_outbox(issue_id,source_binding,gitlab_link,kind,value,attempts,next_attempt)
+         SELECT l.issue_id,l.binding,l.id,'comment','Hi',3,12 FROM gitlab_links l",
+    )
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    // One for Gitea has nowhere to go in the older release.
+    sqlx::query(
+        "INSERT INTO gitea_links(issue_id,web_url,repo_id,repo_full_name,number,title,url,state,created_at)
+         VALUES($1,'https://git.example.com',42,'acme/web',7,'Bug','url','open',$2)",
+    )
+    .bind(run.issue.id)
+    .bind(chrono::Utc::now())
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO repository_outbox(issue_id,gitea_link,kind,value)
+         SELECT issue_id,id,'comment','Hi' FROM gitea_links",
+    )
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    #[cfg(feature = "sqlite")]
+    let [down, up] = [
+        include_str!("../../migrations/sqlite/20270115000000_gitea.down.sql"),
+        include_str!("../../migrations/sqlite/20270115000000_gitea.up.sql"),
+    ];
+    #[cfg(feature = "postgres")]
+    let [down, up] = [
+        include_str!("../../migrations/postgres/20270115000000_gitea.down.sql"),
+        include_str!("../../migrations/postgres/20270115000000_gitea.up.sql"),
+    ];
+    for (script, table) in [
+        (
+            down,
+            "SELECT kind,value,attempts,next_attempt FROM gitlab_outbox",
+        ),
+        (
+            up,
+            "SELECT kind,value,attempts,next_attempt FROM repository_outbox",
+        ),
+    ] {
+        sqlx::raw_sql(script).execute(&db.pool).await.unwrap();
+        let rows: Vec<(String, String, i32, i64)> =
+            sqlx::query_as(table).fetch_all(&db.pool).await.unwrap();
+        assert_eq!(rows, [("comment".into(), "Hi".into(), 3, 12)]);
+    }
+}
+
+/// A GitLab delivery relays to the Gitea issue linked to the same error, and
+/// Gitea's to GitLab's.
+#[actix_web::test]
+async fn gitlab_and_gitea_relay_to_each_other() {
+    use super::gitea_test as tea;
+    let w = tea::World::new().await;
+    let fake = FakeGitLab::start().await;
+    configure(&w.db, &fake, w.project.id, json!({"gitlab_project_id":42})).await;
+    let secret = w.connect(json!({})).await;
+    let issue = w.linked().await;
+    let app = crate::common::app_with_config(&w.db.pool, test_config()).await;
+    let links = w.path(&format!("/issues/{}/gitlab/links", issue.id));
+    request!(app, w.token, post, &links, json!({"reference":"7"}), 201);
+    let closed = json!({
+        "object_kind":"issue","project":{"id":42},"user":{"id":20},
+        "object_attributes":{"id":9001,"iid":7,"project_id":42,"action":"close",
+            "state":"closed","confidential":false}
+    });
+    let res = test::call_service(&app, hook("Issue Hook", closed, "relay").to_request()).await;
+    assert_eq!(res.status(), 204);
+    w.gitea.state(7, "closed").await;
+    w.drained().await;
+
+    w.gitea.edit(7, json!({"state":"open"}));
+    let reopened = tea::hook("issues", &tea::issue_hook("reopened", 7), &secret);
+    assert_eq!(w.send(reopened).await, 204);
+    w.drained().await;
+    let put = fake
+        .calls()
+        .into_iter()
+        .rfind(|c| c.method == "PUT")
+        .unwrap();
+    assert_eq!(put.body, json!({"state_event":"reopen"}));
 }
 
 #[actix_web::test]
@@ -1063,7 +1172,7 @@ async fn webhook_changes_reach_both_providers_without_echoing_the_same_number() 
         crate::common::eventually(|| async {
             // A relay is still running after its write until its row is gone.
             let drained: bool =
-                sqlx::query_scalar("SELECT NOT EXISTS(SELECT 1 FROM gitlab_outbox)")
+                sqlx::query_scalar("SELECT NOT EXISTS(SELECT 1 FROM repository_outbox)")
                     .fetch_one(&db.pool)
                     .await
                     .unwrap();
@@ -2777,7 +2886,7 @@ async fn same_iid_in_an_unbound_target_routes_both_ways_without_echo() {
             // Each destination completes independently. The first PUT can
             // precede the GitHub request even on an otherwise idle runtime.
             let drained: bool =
-                sqlx::query_scalar("SELECT NOT EXISTS(SELECT 1 FROM gitlab_outbox)")
+                sqlx::query_scalar("SELECT NOT EXISTS(SELECT 1 FROM repository_outbox)")
                     .fetch_one(&db.pool)
                     .await
                     .unwrap();
@@ -3259,7 +3368,7 @@ async fn cross_link_waits_for_an_uncommitted_owner_before_approval() {
 
 #[actix_web::test]
 async fn rejected_backlinks_recover_without_relinking_or_duplicating_notes() {
-    use rustrak::services::gitlab::retry_pending;
+    use rustrak::services::repository::outbox::retry_pending;
     let run = AutoCreate::new().await;
     let pool = &run.db.pool;
     let admin = token(&run.db).await;
@@ -3277,7 +3386,7 @@ async fn rejected_backlinks_recover_without_relinking_or_duplicating_notes() {
         )
     };
     let retry = async || {
-        sqlx::query("UPDATE gitlab_outbox SET next_attempt=0")
+        sqlx::query("UPDATE repository_outbox SET next_attempt=0")
             .execute(pool)
             .await
             .unwrap();
@@ -3375,7 +3484,7 @@ async fn redelivery_retries_only_unfinished_targets_and_respects_revocation() {
     let pending = async |failed: i64| {
         crate::common::eventually(|| async {
             let counts: (i64, i64) = sqlx::query_as(
-                "SELECT COUNT(*),COUNT(*) FILTER (WHERE next_attempt>0) FROM gitlab_outbox",
+                "SELECT COUNT(*),COUNT(*) FILTER (WHERE next_attempt>0) FROM repository_outbox",
             )
             .fetch_one(pool)
             .await
@@ -3504,7 +3613,7 @@ async fn a_relay_to_a_deleted_issue_is_given_up() {
         "object_attributes":{"id":9001,"iid":7,"project_id":42,"action":"close","state":"closed","confidential":false}});
     test::call_service(&app, hook("Issue Hook", close, "gone").to_request()).await;
     let queued = async || {
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM gitlab_outbox")
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM repository_outbox")
             .fetch_one(pool)
             .await
             .unwrap()
@@ -3514,11 +3623,11 @@ async fn a_relay_to_a_deleted_issue_is_given_up() {
         if attempt == 5 {
             assert_eq!(queued().await, 1);
         }
-        sqlx::query("UPDATE gitlab_outbox SET next_attempt=0")
+        sqlx::query("UPDATE repository_outbox SET next_attempt=0")
             .execute(pool)
             .await
             .unwrap();
-        rustrak::services::gitlab::retry_pending(pool)
+        rustrak::services::repository::outbox::retry_pending(pool)
             .await
             .unwrap();
     }
@@ -3707,11 +3816,11 @@ async fn local_edits_reach_gitlab_after_an_outage() {
     for _ in 0..2 {
         run.fake.reply("GET", NOTES, 200, stored.clone());
     }
-    sqlx::query("UPDATE gitlab_outbox SET next_attempt=0")
+    sqlx::query("UPDATE repository_outbox SET next_attempt=0")
         .execute(pool)
         .await
         .unwrap();
-    rustrak::services::gitlab::retry_pending(pool)
+    rustrak::services::repository::outbox::retry_pending(pool)
         .await
         .unwrap();
     let puts = writes("PUT").split_off(2);
@@ -3721,7 +3830,7 @@ async fn local_edits_reach_gitlab_after_an_outage() {
     let notes = writes("POST").split_off(2);
     assert_eq!(notes.len(), 1, "{notes:?}");
     assert!(notes[0]["body"].as_str().unwrap().contains("Second"));
-    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM gitlab_outbox")
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM repository_outbox")
         .fetch_one(pool)
         .await
         .unwrap();

@@ -205,7 +205,7 @@
     "rolesDescription": "定義每個角色可以執行的操作",
     "mcpDescription": "透過 MCP 連接 AI 助理",
     "dataDescription": "事件限制與專案儲存的資料",
-    "githubDescription": "連結 GitHub / GitLab 儲存庫",
+    "githubDescription": "連結 GitHub / GitLab / Gitea 儲存庫",
     "pluginsDescription": "安裝外掛並選擇其執行位置"
   },
   "charts": {
@@ -593,9 +593,13 @@
       "resolvedByAgeDays": "{count, plural, other {# 天}}沒有活動後，將此問題標為已解決",
       "viaPlugin": "透過 {plugin}",
       "closedOnGitLab": "在 GitLab 上關閉了連結的 issue",
+      "closedOnGitea": "在 Gitea 上關閉了連結的 issue",
       "reopenedOnGitLab": "在 GitLab 上重新開啟了連結的 issue",
+      "reopenedOnGitea": "在 Gitea 上重新開啟了連結的 issue",
       "gitlabCreated": "在 GitLab 上建立了 {ref}",
-      "gitlabAssign": "在 GitLab 上變更了負責人"
+      "giteaCreated": "在 Gitea 上建立了 {ref}",
+      "gitlabAssign": "在 GitLab 上變更了負責人",
+      "giteaAssign": "在 Gitea 上變更了負責人"
     },
     "issueStatus": {
       "new": "新出現",
@@ -1814,7 +1818,8 @@
       "main": "主執行緒"
     },
     "openInGitHub": "在 GitHub 中開啟",
-    "openInGitLab": "在 GitLab 中開啟"
+    "openInGitLab": "在 GitLab 中開啟",
+    "openInGitea": "在 Gitea 中開啟"
   },
   "releases": {
     "columns": {
@@ -2920,7 +2925,8 @@
       "backToProjects": "返回專案清單",
       "loadFailed": "無法載入整合",
       "githubLoadFailed": "無法載入 GitHub 連線",
-      "gitlabLoadFailed": "無法載入 GitLab 連線"
+      "gitlabLoadFailed": "無法載入 GitLab 連線",
+      "giteaLoadFailed": "無法載入 Gitea 連線"
     },
     "mcp": {
       "meta": {
@@ -3899,7 +3905,9 @@
       "project-members": "專案成員",
       "project-github": "儲存庫連結",
       "gitlab": "GitLab",
-      "project-gitlab": "GitLab · 儲存庫連結"
+      "gitea": "Gitea",
+      "project-gitlab": "GitLab · 儲存庫連結",
+      "project-gitea": "Gitea · 儲存庫連結"
     },
     "you": "（你）",
     "owner": "擁有者",
@@ -3989,7 +3997,9 @@
       "project-members": "專案成員及其角色。編輯權限可在此專案中指派和移除角色。",
       "project-github": "連結到此專案的 GitHub 儲存庫。",
       "gitlab": "可檢視此執行個體的 GitLab 連線狀態。擁有編輯權限時，還可以連接或中斷 GitLab，並變更預設的 issue 範本。",
-      "project-gitlab": "與此專案連結的 GitLab 儲存庫。"
+      "gitea": "可檢視此執行個體的 Gitea 連線狀態。擁有編輯權限時，還可以連接或中斷 Gitea，並變更預設的 issue 範本。",
+      "project-gitlab": "與此專案連結的 GitLab 儲存庫。",
+      "project-gitea": "與此專案連結的 Gitea 儲存庫。"
     }
   },
   "workspaceIssues": {
@@ -4344,5 +4354,24 @@
     "failed": "無法完成 GitLab 請求",
     "disconnect": "中斷 GitLab 連線",
     "forget": "移除連線和專案設定，現有的 issue 連結會保留。請另外在 GitLab 中移除 webhook 並撤銷權杖。"
+  },
+  "gitea": {
+    "url": "Gitea URL",
+    "token": "存取權杖",
+    "replaceToken": "更換存取權杖",
+    "test": "測試連線",
+    "verified": "已驗證 Gitea 連線",
+    "failed": "無法完成 Gitea 請求",
+    "connect": "連接 Gitea",
+    "disconnect": "中斷 Gitea 連線",
+    "forget": "移除連線和專案設定，現有的 issue 連結會保留。請另外在 Gitea 中移除 webhook 並撤銷權杖。",
+    "instructions": "使用此 URL 為組織或每個儲存庫新增 webhook：POST、application/json，事件為推送、issue、issue 指派和 issue 留言。適用於 Gitea 和 Forgejo。",
+    "access": "請使用可寫入儲存庫的專用帳號。權杖需要 write:issue、read:repository 和 read:user。",
+    "secret": "Webhook 密鑰",
+    "secretOnce": "請立即複製到 webhook，之後不會再顯示。",
+    "secretKept": "僅在建立時顯示。",
+    "newSecret": "新密鑰",
+    "rotate": "目前的密鑰會立即失效。請將新密鑰貼到每個 webhook。",
+    "copySecret": "複製 Webhook 密鑰"
   }
 }

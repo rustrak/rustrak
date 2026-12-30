@@ -111,6 +111,8 @@ pub struct Config {
     pub github_api_url: String,
     /// Exact self-managed HTTPS base URL allowed to resolve to private addresses.
     pub gitlab_private_url: Option<String>,
+    /// Exact Gitea or Forgejo base URL allowed to be private, and plain HTTP.
+    pub gitea_private_url: Option<String>,
 }
 
 /// The anonymous telemetry switches. Whether anything is actually sent is
@@ -433,6 +435,7 @@ impl Default for Config {
             create_superuser: None,
             config_file: None,
             gitlab_private_url: None,
+            gitea_private_url: None,
             github_api_url: "https://api.github.com".to_string(),
         }
     }
@@ -543,6 +546,7 @@ impl Config {
             create_superuser: env::var("CREATE_SUPERUSER").ok().map(Secret),
             config_file: non_empty("RUSTRAK_CONFIG").map(std::path::PathBuf::from),
             gitlab_private_url: non_empty("RUSTRAK_GITLAB_PRIVATE_URL"),
+            gitea_private_url: non_empty("RUSTRAK_GITEA_PRIVATE_URL"),
             github_api_url: non_empty("GITHUB_API_URL").unwrap_or(defaults.github_api_url),
         };
         let public = config.public_url.as_deref().and_then(base_path);

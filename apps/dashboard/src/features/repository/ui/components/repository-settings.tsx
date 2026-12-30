@@ -20,6 +20,7 @@ import { repositoryQueries } from '@/features/repository/api/queries';
 import { savableMappings } from '@/features/repository/lib/code-mappings';
 import {
   type Choice,
+  connectionResource,
   type Provider,
   providerName,
   type Repository,
@@ -35,9 +36,8 @@ import {
   formFromConditions,
 } from '@/shared/lib/rule-conditions';
 import { ConditionFilters } from '@/shared/ui/components/condition-filters';
-import { GitHubMark } from '@/shared/ui/components/github-mark';
-import { GitLabMark } from '@/shared/ui/components/gitlab-mark';
 import { Link } from '@/shared/ui/components/link';
+import { RepositoryMark } from '@/shared/ui/components/repository-mark';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
@@ -141,7 +141,6 @@ function RepositorySection({
   onChoose: (repo: Choice) => void;
 }) {
   const t = useTranslations('github');
-  const Mark = provider === 'gitlab' ? GitLabMark : GitHubMark;
   // Changes the linked repository, or picks the first one.
   const picker = (
     <Select
@@ -176,7 +175,7 @@ function RepositorySection({
         <SettingsListItem
           leading={
             <span className="flex size-8 items-center justify-center rounded-lg border border-border-subtle text-fg-secondary">
-              <Mark className="size-4" />
+              <RepositoryMark provider={provider} className="size-4" />
             </span>
           }
           title={
@@ -305,7 +304,7 @@ export function RepositorySettings({
   const toastFailure = useToastFailure();
   // Listing repositories requires the same permission as choosing one.
   const canReadConnection = usePermissions().can(
-    provider === 'github' ? 'github-app' : 'gitlab',
+    connectionResource[provider],
     'read',
   );
   const repositories = useQuery({

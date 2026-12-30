@@ -28,10 +28,11 @@ import { projectQueries } from '@/features/project/api/queries';
 import { issueReplays } from '@/features/replay/api/queries';
 import {
   githubQueries,
-  gitlabQueries,
+  repositoryQueries,
 } from '@/features/repository/api/queries';
-import { gitlabIssueActions } from '@/features/repository/lib/gitlab-issue-actions';
+import { issueActions } from '@/features/repository/lib/issue-actions';
 import { frameSourceUrl } from '@/features/repository/lib/source-url';
+import { projectResource } from '@/features/repository/model/provider';
 import { RepositoryIssueButton } from '@/features/repository/ui/components/repository-issue-button';
 import { userQueries } from '@/features/user/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
@@ -56,8 +57,6 @@ function eventReads(projectId: number, issueId: string, eventId: string) {
     issue: issueQueries.detail(projectId, issueId),
     event: eventQueries.detail(projectId, issueId, eventId),
     navigation: eventQueries.navigation(projectId, issueId, eventId),
-    gitlabRepository: gitlabQueries.repository(projectId),
-    gitlabCode: gitlabQueries.issue(projectId, issueId),
     repository: githubQueries.repository(projectId),
     userReports: issueQueries.userReports(projectId, issueId),
     attachments: eventQueries.attachments(projectId, issueId, eventId),
@@ -90,12 +89,17 @@ export const Route = createFileRoute(
       (p) => p.can('project-github', 'read', projectId),
       () => void queryClient.query(reads.repository).catch(noop),
     );
-    startIfAllowed(
-      queryClient,
-      (p) => p.can('project-gitlab', 'read', projectId),
-      () => void queryClient.query(reads.gitlabRepository).catch(noop),
-    );
-    void queryClient.query(reads.gitlabCode).catch(noop);
+    for (const provider of ['gitlab', 'gitea'] as const) {
+      const forge = repositoryQueries(provider);
+      startIfAllowed(
+        queryClient,
+        (p) => p.can(projectResource[provider], 'read', projectId),
+        () => void queryClient.query(forge.repository(projectId)).catch(noop),
+      );
+      void queryClient
+        .query(forge.issue(projectId, params.issueId))
+        .catch(noop);
+    }
     void queryClient.infiniteQuery(reads.userReports).catch(noop);
     void queryClient.query(reads.attachments).catch(noop);
     void queryClient.query(reads.stats30d).catch(noop);
@@ -129,6 +133,36 @@ function isConnected(
 }
 
 /**
+ * What a GitLab or Gitea repository says about the issue. Non-blocking: a read
+ * that fails or is not allowed is `null`, never "none".
+ */
+function useForge(
+  provider: 'gitlab' | 'gitea',
+  projectId: number,
+  issueId: string,
+) {
+  const permissions = usePermissions();
+  const queries = repositoryQueries(provider);
+  const allowed = permissions.can(projectResource[provider], 'read', projectId);
+  const read = useQuery({
+    ...queries.repository(projectId),
+    enabled: allowed,
+  });
+  const repository = allowed ? read.data : null;
+  const issue = useQuery(queries.issue(projectId, issueId));
+  const code = issue.isSuccess ? issue.data : null;
+  return {
+    provider,
+    code,
+    connected: isConnected(allowed, read),
+    actions: issueActions(code, permissions.can('issues', 'update', projectId)),
+    sourceUrl: (frame: { filename?: string; lineno?: number | null }) =>
+      repository &&
+      frameSourceUrl(repository, frame.filename, frame.lineno, provider),
+  };
+}
+
+/**
  * The event, a beat behind the address: stepping to the next event, or to
  * another issue, keeps the one on screen, dimmed, until the next is in,
  * rather than swapping the whole view for its skeleton.
@@ -148,12 +182,8 @@ function EventView() {
   const hubRead = permissions.can('project-github', 'read', projectId);
   const hubQuery = useQuery({ ...reads.repository, enabled: hubRead });
   const repository = hubQuery.data ?? null;
-  // Non-blocking, but a failure shows in its section rather than as "none".
-  const labRead = permissions.can('project-gitlab', 'read', projectId);
-  const labQuery = useQuery({ ...reads.gitlabRepository, enabled: labRead });
-  const labRepo = labRead ? labQuery.data : null;
-  const labIssue = useQuery(reads.gitlabCode);
-  const labCode = labIssue.isSuccess ? labIssue.data : null;
+  const gitlab = useForge('gitlab', projectId, issueId);
+  const gitea = useForge('gitea', projectId, issueId);
   const attachments = useQuery(reads.attachments);
   const stats30d = useQuery(reads.stats30d).data ?? null;
   const aggregates = useQuery(reads.aggregates).data ?? null;
@@ -194,10 +224,15 @@ function EventView() {
       issue={issue}
       aggregates={aggregates}
       activity={activity}
-      code={code}
-      connected={isConnected(hubRead, hubQuery)}
-      labCode={labCode}
-      labConnected={isConnected(labRead, labQuery)}
+      repositories={[
+        {
+          provider: 'github',
+          code,
+          connected: isConnected(hubRead, hubQuery),
+        },
+        gitlab,
+        gitea,
+      ]}
       members={members}
       me={me}
     />
@@ -205,14 +240,9 @@ function EventView() {
   const sourceUrl = (frame: { filename?: string; lineno?: number | null }) => ({
     github:
       repository && frameSourceUrl(repository, frame.filename, frame.lineno),
-    gitlab:
-      labRepo &&
-      frameSourceUrl(labRepo, frame.filename, frame.lineno, 'gitlab'),
+    gitlab: gitlab.sourceUrl(frame),
+    gitea: gitea.sourceUrl(frame),
   });
-  const labActions = gitlabIssueActions(
-    labCode,
-    permissions.can('issues', 'update', projectId),
-  );
   const githubLinks = visibleLinks(code, !!repository);
   return (
     // On a phone the whole page scrolls as one; from lg the reading column
@@ -245,14 +275,17 @@ function EventView() {
                 canLink={repository != null}
               />
             ) : undefined}
-            {labActions && (
-              <RepositoryIssueButton
-                key={`gitlab-${projectId}-${issue.id}-${labActions.canLink}`}
-                provider="gitlab"
-                projectId={projectId}
-                issueId={issue.id}
-                {...labActions}
-              />
+            {[gitlab, gitea].map(
+              ({ provider, actions }) =>
+                actions && (
+                  <RepositoryIssueButton
+                    key={`${provider}-${projectId}-${issue.id}-${actions.canLink}`}
+                    provider={provider}
+                    projectId={projectId}
+                    issueId={issue.id}
+                    {...actions}
+                  />
+                ),
             )}
           </>
         }

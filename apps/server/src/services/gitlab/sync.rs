@@ -2,7 +2,7 @@
 use super::{
     Binding, Client, binding,
     client::{RequestError, safe_text},
-    invalid, outbox, required,
+    invalid, required,
 };
 use crate::{
     auth::ApiActor,
@@ -13,16 +13,14 @@ use crate::{
         github::{IssueLink, IssueTemplate},
         gitlab::{CreateGitLabIssue, GitLabIssueDraft},
     },
-    services::{AlertService, IssueService, issue_social, repository},
+    services::{
+        AlertService, IssueService, issue_social,
+        repository::{self, outbox},
+    },
 };
 use chrono::Utc;
 use reqwest::Method;
 use serde_json::{Value, json};
-use std::{
-    collections::HashMap,
-    mem::DropGuard,
-    sync::{Arc, LazyLock, Mutex},
-};
 use uuid::Uuid;
 
 pub(crate) async fn login(pool: &DbPool, user: i32) -> AppResult<Option<String>> {
@@ -324,7 +322,7 @@ pub(crate) async fn link(
         "linked",
     )
     .await;
-    reconcile_link(pool, issue, LinkAction::Link).await?;
+    repository::catch_up(pool, issue, repository::LinkAction::Link).await?;
     if let Err(error) = outbox::deliver(pool, issue.id, pending, 0).await {
         log::warn!("GitLab backlink queued for link {}: {error}", link.id);
     }
@@ -421,51 +419,8 @@ pub(crate) async fn create(
         )
         .await?;
     let link = store(pool, &r, issue.id, user, &remote).await?;
-    reconcile_link(pool, issue, LinkAction::Create).await?;
+    repository::catch_up(pool, issue, repository::LinkAction::Create).await?;
     Ok(link)
-}
-
-#[derive(PartialEq)]
-enum LinkAction {
-    Link,
-    Create,
-    AutoCreate,
-}
-
-// A local change made during the GET or POST had no link to mirror to.
-// Preserve manual draft overrides and the existing remote issue otherwise.
-async fn reconcile_link(pool: &DbPool, before: &Issue, action: LinkAction) -> AppResult<()> {
-    use repository::Field;
-    // Locked first, as an edit locks it: one still uncommitted saw no link to
-    // queue for, and two transactions may not queue the same field at once.
-    let mut tx = crate::db::begin_write(pool).await?;
-    #[cfg(feature = "sqlite")]
-    let lock = "SELECT * FROM issues WHERE id=$1";
-    #[cfg(feature = "postgres")]
-    let lock = "SELECT * FROM issues WHERE id=$1 FOR NO KEY UPDATE";
-    let Some(current) = sqlx::query_as::<_, Issue>(lock)
-        .bind(before.id)
-        .fetch_optional(&mut *tx)
-        .await?
-    else {
-        return Ok(());
-    };
-    if action != LinkAction::Link
-        && (current.assigned_to != before.assigned_to
-            || current.assignee_type != before.assignee_type)
-    {
-        outbox::local(&mut tx, before.id, Field::Assignee).await?;
-    }
-    if action == LinkAction::AutoCreate || current.status != before.status {
-        outbox::local(&mut tx, before.id, Field::Status).await?;
-    }
-    tx.commit().await?;
-    if action == LinkAction::AutoCreate {
-        return outbox::flush(pool, before.id).await;
-    }
-    let (pool, id) = (pool.clone(), before.id);
-    repository::spawn("GitLab sync", async move { outbox::flush(&pool, id).await });
-    Ok(())
 }
 
 #[derive(sqlx::FromRow)]
@@ -548,31 +503,57 @@ pub(crate) async fn comment(
     Ok(sent)
 }
 
-// One process serves a database. Serialize across Actix and digest workers,
-// from the initial read through the last cache write and local recheck.
-// Do not hold a SQL transaction or the map lock across an HTTP request.
-type StatusLock = Arc<tokio::sync::Mutex<()>>;
-static STATUS: LazyLock<Mutex<HashMap<Uuid, StatusLock>>> = LazyLock::new(Default::default);
-
-pub(super) async fn serialized(
-    id: Uuid,
-    work: impl Future<Output = AppResult<()>>,
+/// Posts a queued note to its one link.
+pub(in crate::services) async fn send_note(
+    pool: &DbPool,
+    issue: &Issue,
+    job: repository::PendingTarget,
+    note: &str,
+    retry: bool,
 ) -> AppResult<()> {
-    let locks = || STATUS.lock().unwrap_or_else(|e| e.into_inner());
-    let lock = locks().entry(id).or_default().clone();
-    let lock = DropGuard::new(lock, |lock| {
-        let mut map = locks();
-        // Only the map and this guard still hold the lock.
-        if Arc::strong_count(&lock) == 2 {
-            map.remove(&id);
+    let Some(r) = binding(pool, issue.project_id).await? else {
+        return Ok(());
+    };
+    let Some((project, number)) = sqlx::query_as::<_, (i64, i64)>(
+        "SELECT t.gitlab_project_id,l.number FROM gitlab_links l
+         JOIN gitlab_active_targets t ON t.binding=l.binding
+         WHERE l.id=$1 AND t.source_binding=$2",
+    )
+    .bind(job.link)
+    .bind(&r.binding)
+    .fetch_optional(pool)
+    .await?
+    else {
+        return Ok(());
+    };
+    let c = r.connection(pool).await?;
+    let client = c.client()?;
+    if retry {
+        // A timeout or crash can lose the response to an accepted POST.
+        // If the lookup fails, never guess that the note is absent.
+        let notes = client
+            .pages(&format!("projects/{project}/issues/{number}/notes"), &[])
+            .await?;
+        // Its only line, or a comment's marker.
+        let mark = note.lines().last().unwrap_or_default();
+        if notes.iter().any(|n| {
+            n["author"]["id"] == c.bot_id
+                && n["body"].as_str().is_some_and(|body| body.contains(mark))
+        }) {
+            return Ok(());
         }
-    });
-    let _guard = lock.lock().await;
-    work.await
+    }
+    if job.active(pool).await? {
+        client
+            .note(project, number, note)
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))?;
+    }
+    Ok(())
 }
 
 /// Writes a queued value to its one link.
-pub(super) async fn apply(
+pub(in crate::services) async fn apply(
     pool: &DbPool,
     issue: &Issue,
     change: repository::Change,
@@ -612,7 +593,7 @@ pub(super) async fn apply(
         Change::Assign(None) => json!({"assignee_ids":[]}),
         Change::Assign(Some(uid)) => {
             use crate::models::rbac::{Action, Resource};
-            let Some(access) = super::assignee_access(pool, uid).await? else {
+            let Some(access) = repository::assignee_access(pool, uid).await? else {
                 return Ok(());
             };
             if !access.can(Resource::Issues, Action::Read, Some(issue.project_id)) {
@@ -849,7 +830,7 @@ pub(crate) async fn auto_create(
         if let Some(ref remote) = known
             && store(pool, &r, issue.id, None, remote).await.is_ok()
         {
-            return reconcile_link(pool, issue, LinkAction::AutoCreate).await;
+            return repository::catch_up(pool, issue, repository::LinkAction::AutoCreate).await;
         }
     }
     Err(AppError::Internal(format!(

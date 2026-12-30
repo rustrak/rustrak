@@ -3,6 +3,7 @@ pub mod alerts;
 pub mod auth;
 pub mod dashboard;
 pub mod events;
+pub mod gitea;
 pub mod github;
 pub mod gitlab;
 pub mod health;
@@ -62,6 +63,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         .configure(saved_views::configure)
         .configure(sidebar::configure)
         .configure(alerts::configure)
+        .configure(gitea::configure)
         .configure(github::configure)
         .configure(gitlab::configure)
         .configure(releases::configure)
@@ -78,6 +80,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
                 .configure(agents::configure_project)
                 .configure(alerts::configure_project)
                 .configure(events::configure_project)
+                .configure(gitea::configure_project)
                 .configure(github::configure_project)
                 .configure(gitlab::configure_project)
                 .configure(issues::configure_project)

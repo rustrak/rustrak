@@ -1,0 +1,181 @@
+---
+description: "Connect Gitea, Forgejo or Codeberg to link stack frames to code, keep issues in sync and resolve errors from commits."
+---
+
+# Gitea and Forgejo
+
+Connect Rustrak to your Gitea or Forgejo, or to Codeberg, which runs Forgejo.
+Each project can then open the code behind its errors and share its issues:
+
+- **Stack frames link to their line in the repository.**
+- **Issues stay in sync.** Close, reopen, assign or comment on either side.
+- **Commits resolve errors.** `Fixes WEB-12` on the default branch resolves `WEB-12`.
+- **Each issue names its suspects.** The recent commits to the file that failed, and its owners from `CODEOWNERS`.
+- **New errors can open issues on their own**, filtered by level, environment and number of events.
+
+Rustrak connects to one Gitea or Forgejo at a time, next to GitHub and GitLab if
+you use them. This page says Gitea for both: they are set up the same way.
+
+## Before you start
+
+- **An address Gitea can reach.** Gitea tells Rustrak about closed issues,
+  comments and commits by calling it. Set `PUBLIC_URL` to that address:
+
+  ```bash
+  PUBLIC_URL=https://rustrak.example.com
+  ```
+
+- **A Gitea account just for Rustrak.** Rustrak ignores what this account does,
+  so your own changes would not sync if you used yours. Give it write access to
+  the repositories you will connect.
+- **An access token for that account**, from its **Settings → Applications**,
+  with these permissions:
+
+  | Permission | Level |
+  |---|---|
+  | `issue` | Read and write |
+  | `repository` | Read |
+  | `user` | Read |
+
+## Connect Gitea
+
+1. In Rustrak, open **Settings → Integrations → Gitea / Forgejo**. Fill in the
+   address of your Gitea and the access token, and press **Connect Gitea**.
+2. Copy the **webhook secret** and the webhook address, which ends in
+   `/api/gitea/webhook`. The secret is shown only once.
+3. In Gitea, open the organization's **Settings → Webhooks**, add a webhook of type
+   **Gitea** (**Forgejo** in Forgejo) and paste both. One webhook there covers every
+   repository of the organization. For a personal repository, add it in the
+   repository's own settings.
+4. Keep `POST` and `application/json`. Under **Custom events**, turn on **Push**,
+   **Issues**, **Issue assigned** and **Issue comment**. Leave the branch filter as it is.
+5. In each Rustrak project, open **Settings → Repository**, choose **Gitea**
+   and pick the repository.
+
+**Test connection** checks the token and that the account can still write to
+every connected repository. To check the webhook, close or reopen an issue with an
+account other than Rustrak's: the time of the last webhook appears on the same page.
+
+### Gitea on a private network
+
+Rustrak only calls Gitea over HTTPS, and refuses private addresses unless you
+name yours. That one address may also use `http://`, which sends the token
+unencrypted, so keep it to a network you trust:
+
+```bash
+RUSTRAK_GITEA_PRIVATE_URL=http://gitea.internal:3000
+```
+
+It must match the address you type in step 1, including the port and any path.
+
+Gitea has the same rule in the other direction. If Rustrak is on a private address,
+allow it in Gitea's `app.ini` and restart Gitea:
+
+```ini
+[webhook]
+ALLOWED_HOST_LIST = private
+```
+
+## Work with issues
+
+On an issue, the **Gitea** button has two options:
+
+- **Create Gitea issue** fills in the title, the stack trace, a link back to
+  Rustrak, the labels and the assignee. Edit anything before you create it.
+- **Link existing issue** takes `#42` or the issue's full URL. The issue has to be
+  in the project's repository. Pull requests cannot be linked.
+
+Once they are linked:
+
+| In one | In the other |
+|---|---|
+| Resolve in Rustrak, or close in Gitea | The other one closes too |
+| Reopen, or the error comes back after being resolved | It reopens |
+| Assign someone | The same person is assigned |
+| Comment | The comment is copied, with its author's name |
+
+Archiving an issue in Rustrak changes nothing in Gitea. An open issue page does not
+refresh by itself: reload it to see what came from Gitea.
+
+For assignees to match, each person sets their Gitea username under
+**Settings → Integrations → Gitea / Forgejo**.
+
+Anyone who can comment on or close the Gitea issue changes the Rustrak one too,
+with no Rustrak account. And whoever can read the repository can read the stack
+traces and comments Rustrak copies there. Keep both in mind for public repositories.
+
+If Gitea is down, Rustrak keeps the change and retries it for about 14 hours,
+even if you restart the server. After that it drops the change and logs a warning.
+
+## Find and fix the code
+
+Stack frames of your app open their file and line on the default branch. If your
+build moves files, add a **path mapping** in **Settings → Repository**:
+
+| Path in the stack trace | Path in the repository |
+|---|---|
+| `/app/` | `src/` |
+
+The first mapping that matches a frame wins.
+
+**Suspect commits** are up to three commits that touched the failing file in the
+30 days before the error first appeared. Rustrak learns about commits from
+webhooks, so it only knows the ones pushed since you connected the repository.
+
+**Owners** come from `CODEOWNERS`, `docs/CODEOWNERS`, `.gitea/CODEOWNERS` or
+`.forgejo/CODEOWNERS`, whichever is found first. Press **Sync** in
+**Settings → Repository** after changing it.
+
+### Resolve from a commit
+
+Name the issue in a commit message, and Rustrak resolves it when the commit
+reaches the default branch:
+
+```text
+Wait for the postcode before quoting
+
+Fixes WEB-12
+```
+
+`fix`, `fixes`, `fixed`, `close`, `closes`, `closed`, `resolve`, `resolves` and
+`resolved` all work.
+
+## Open issues automatically
+
+In **Settings → Repository**, turn on **Open Gitea issues automatically**.
+Without filters every new error opens an issue, so narrow it:
+
+| Filter | Opens the issue when |
+|---|---|
+| **Level** | The event is at least this level |
+| **Environments** | The event's environment is one of these. Empty means all |
+| **Minimum events** | The issue reaches this many events |
+
+An issue that already has an active Gitea link never gets a second one.
+
+## Change the token or the secret
+
+Everything here is in **Settings → Integrations → Gitea / Forgejo**.
+
+- **Replace the access token.** Create a second one for the same account, save it
+  in Rustrak, press **Test connection**, then delete the old one in Gitea.
+- **New secret** replaces the webhook secret at once. Paste the new one into every
+  webhook: deliveries are refused until you do.
+- **Disconnect Gitea** to remove the token, every repository setting and
+  everyone's Gitea username. Existing links stay visible but inactive.
+
+To use another Gitea, disconnect first. Rustrak does not touch Gitea when you
+disconnect: delete the webhooks and the token there. The token and the secret are
+stored in Rustrak's database, so protect its backups.
+
+You can rename or move a repository in Gitea: Rustrak follows it.
+
+## Permissions
+
+| To | You need |
+|---|---|
+| Connect Gitea and change its token or secret | `gitea:update` |
+| Choose a project's repository | `project-gitea:update` on that project |
+| Create, link or unlink issues | `issues:update` on that project |
+
+See [Roles and permissions](/usage/roles).

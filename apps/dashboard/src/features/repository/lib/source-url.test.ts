@@ -50,3 +50,15 @@ it('encodes GitLab paths on the default branch and uses the first matching root'
   );
   expect(frameSourceUrl(gitlab, '/app/../x', 4, 'gitlab')).toBeNull();
 });
+
+it('opens Gitea and Forgejo files under the branch, encoded', () => {
+  const gitea = {
+    ...repo,
+    html_url: 'https://git.example.com/sub/team/web',
+    default_branch: 'release/v2',
+  };
+  expect(frameSourceUrl(gitea, '/app/lib/a #1.ts', 17, 'gitea')).toBe(
+    'https://git.example.com/sub/team/web/src/branch/release/v2/src/lib/a%20%231.ts#L17',
+  );
+  expect(frameSourceUrl(gitea, '/app/../x', 4, 'gitea')).toBeNull();
+});

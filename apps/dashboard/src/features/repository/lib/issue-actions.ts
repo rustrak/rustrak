@@ -1,10 +1,7 @@
 import type { RepositoryIssue } from '@/features/repository/model/provider';
 
 /** Issue editors can use the primary repository without reading its settings. */
-export function gitlabIssueActions(
-  code: RepositoryIssue | null,
-  canUpdate: boolean,
-) {
+export function issueActions(code: RepositoryIssue | null, canUpdate: boolean) {
   if (!code) return null;
   const canLink =
     canUpdate && 'repository_bound' in code && code.repository_bound;

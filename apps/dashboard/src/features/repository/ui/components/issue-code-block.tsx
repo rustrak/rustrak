@@ -6,9 +6,8 @@ import {
 } from '@/features/repository/model/provider';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
-import { GitHubMark } from '@/shared/ui/components/github-mark';
-import { GitLabMark } from '@/shared/ui/components/gitlab-mark';
 import { Link } from '@/shared/ui/components/link';
+import { RepositoryMark } from '@/shared/ui/components/repository-mark';
 
 /**
  * The rail's "Code" block: the commits that may have caused the issue and who
@@ -30,7 +29,6 @@ export function IssueCodeBlock({
   /** `null` when it is not known: a failed request is not "disconnected". */
   connected: boolean | null;
 }) {
-  const Mark = provider === 'gitlab' ? GitLabMark : GitHubMark;
   const t = useTranslations('github');
   const relativeTime = useRelativeTime();
 
@@ -41,7 +39,7 @@ export function IssueCodeBlock({
           href={`/projects/${projectId}/settings/github?provider=${provider}`}
           className="flex items-center gap-2 text-meta text-fg-subtle hover:text-fg"
         >
-          <Mark className="size-3.5" />
+          <RepositoryMark provider={provider} className="size-3.5" />
           {t('code.connect', { provider: providerName[provider] })}
         </Link>
       </div>
@@ -58,7 +56,8 @@ export function IssueCodeBlock({
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 text-xs text-fg-subtle">
-        <Mark className="size-3.5" /> {providerName[provider]}
+        <RepositoryMark provider={provider} className="size-3.5" />{' '}
+        {providerName[provider]}
       </div>
       {code.suspect_commits.length > 0 && (
         <div className="space-y-2">

@@ -414,6 +414,30 @@ Every method, grouped as it hangs off the client.
 | `gitlab.update({ body })` | `PATCH /api/gitlab` | Update authorized projects or rotate GitLab credentials. |
 | `gitlab.webhook({ body })` | `POST /api/gitlab/webhook` | Process a signed GitLab Project Hook. |
 
+### Gitea
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `gitea.connect({ body })` | `PUT /api/gitea` | Connect a Gitea or Forgejo account, or replace its token. |
+| `gitea.createIssue({ path, body })` | `POST /api/projects/{project_id}/issues/{issue_id}/gitea/issues` | Open and link a new Gitea issue. |
+| `gitea.deleteProjectRepository({ path })` | `DELETE /api/projects/{project_id}/gitea` | Stop syncing the Gitea repository. |
+| `gitea.disconnect()` | `DELETE /api/gitea` | Disconnect Gitea and retain historical issue links. |
+| `gitea.getMyLogin()` | `GET /api/gitea/me` | Read your Gitea username. |
+| `gitea.getProjectRepository({ path })` | `GET /api/projects/{project_id}/gitea` | Get the Gitea repository for this project. |
+| `gitea.issue({ path })` | `GET /api/projects/{project_id}/issues/{issue_id}/gitea` | Show linked issues, suspect commits and Gitea code owners. |
+| `gitea.issueDraft({ path })` | `GET /api/projects/{project_id}/issues/{issue_id}/gitea/draft` | Prepare a Gitea issue from the latest event. |
+| `gitea.linkIssue({ path, body })` | `POST /api/projects/{project_id}/issues/{issue_id}/gitea/links` | Link an existing Gitea issue by number or URL. |
+| `gitea.newWebhookSecret()` | `POST /api/gitea/webhook-secret` | Make a new webhook secret, which replaces the one Gitea has. |
+| `gitea.putIssueTemplate({ body })` | `PUT /api/gitea/issue-template` | Save instance defaults for Gitea issues. |
+| `gitea.putMyLogin({ body })` | `PUT /api/gitea/me` | Map or clear your Gitea username. |
+| `gitea.putProjectRepository({ path, body })` | `PUT /api/projects/{project_id}/gitea` | Select a Gitea repository and save its settings. |
+| `gitea.repositories({ query })` | `GET /api/gitea/repositories` | List the repositories the Gitea account can write to. |
+| `gitea.status()` | `GET /api/gitea` | Show the Gitea connection and webhook address. |
+| `gitea.syncCodeowners({ path })` | `POST /api/projects/{project_id}/gitea/codeowners` | Refresh Gitea CODEOWNERS. |
+| `gitea.testConnection()` | `POST /api/gitea/test` | Check the Gitea account can write to every connected repository. |
+| `gitea.unlinkIssue({ path })` | `DELETE /api/projects/{project_id}/issues/{issue_id}/gitea/links/{link_id}` | Remove the link without deleting the Gitea issue. |
+| `gitea.webhook({ body })` | `POST /api/gitea/webhook` | Process a signed Gitea webhook. |
+
 ### Health
 
 | Method | Endpoint | Description |

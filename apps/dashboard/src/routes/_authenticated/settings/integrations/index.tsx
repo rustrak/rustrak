@@ -7,12 +7,14 @@ import { alertProviders } from '@/features/alert/model/providers';
 import { alertsHref, channelsHref } from '@/features/alert/model/rule-summary';
 import { ProviderIcon } from '@/features/alert/ui/components/provider-icon';
 import {
+  giteaQueries,
   githubQueries,
   gitlabQueries,
 } from '@/features/repository/api/queries';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { searchId } from '@/shared/lib/search-params';
 import { cn } from '@/shared/lib/utils';
+import { GiteaMark } from '@/shared/ui/components/gitea-mark';
 import { GitHubMark } from '@/shared/ui/components/github-mark';
 import { GitLabMark } from '@/shared/ui/components/gitlab-mark';
 import { Link } from '@/shared/ui/components/link';
@@ -28,6 +30,7 @@ export const Route = createFileRoute('/_authenticated/settings/integrations/')({
     void queryClient.query(alertQueries.integrations()).catch(noop);
     void queryClient.query(gitlabQueries.status()).catch(noop);
     void queryClient.query(githubQueries.status()).catch(noop);
+    void queryClient.query(giteaQueries.status()).catch(noop);
   },
   component: IntegrationsPage,
 });
@@ -43,6 +46,7 @@ function IntegrationsPage() {
   const integrations = useQuery(alertQueries.integrations());
   const gitlab = useQuery(gitlabQueries.status());
   const github = useQuery(githubQueries.status());
+  const gitea = useQuery(giteaQueries.status());
   const { projectId } = Route.useSearch();
 
   const configured = (type: string) =>
@@ -85,6 +89,13 @@ function IntegrationsPage() {
           notFoundOnMissing={false}
         />
       )}
+      {gitea.isError && (
+        <LoadFailure
+          error={gitea.error.error}
+          title={t('integrations.giteaLoadFailed')}
+          notFoundOnMissing={false}
+        />
+      )}
       {github.isError ? (
         <LoadFailure
           error={github.error.error}
@@ -115,6 +126,16 @@ function IntegrationsPage() {
           description={tGitHub('connection.description')}
           status={
             gitlab.data?.web_url ? tAlerts('integrations.connected') : null
+          }
+          tone="brand"
+        />
+        <IntegrationCard
+          href={channelsHref(projectId, 'gitea')}
+          icon={<GiteaMark className="size-5" />}
+          name="Gitea / Forgejo"
+          description={tGitHub('connection.description')}
+          status={
+            gitea.data?.web_url ? tAlerts('integrations.connected') : null
           }
           tone="brand"
         />

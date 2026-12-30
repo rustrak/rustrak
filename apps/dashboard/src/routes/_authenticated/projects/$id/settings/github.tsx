@@ -10,8 +10,11 @@ import { useDeferredValue } from 'react';
 import { projectQueries } from '@/features/project/api/queries';
 import { repositoryQueries } from '@/features/repository/api/queries';
 import {
+  connectionResource,
   type Provider,
+  projectResource,
   providerName,
+  providers,
 } from '@/features/repository/model/provider';
 import { RepositorySettings } from '@/features/repository/ui/components/repository-settings';
 import { startIfAllowed } from '@/shared/api/permissions';
@@ -31,24 +34,23 @@ function selectedProvider(
   selected?: Provider,
 ): Provider {
   if (selected) return selected;
-  return !permissions.can('project-github', 'read', id) &&
-    permissions.can('project-gitlab', 'read', id)
-    ? 'gitlab'
-    : 'github';
+  return (
+    providers.find((p) => permissions.can(projectResource[p], 'read', id)) ??
+    'github'
+  );
 }
 
 export const Route = createFileRoute(
   '/_authenticated/projects/$id/settings/github',
 )({
   validateSearch: (search: Record<string, unknown>) => ({
-    provider: search.provider === 'gitlab' ? ('gitlab' as const) : undefined,
+    provider: providers.find((p) => p !== 'github' && p === search.provider),
   }),
   loaderDeps: ({ search }) => ({ provider: search.provider }),
   loader: ({ context: { queryClient }, params, deps }) => {
     const id = params.id;
-    for (const provider of ['github', 'gitlab'] as const) {
-      const resource =
-        provider === 'github' ? 'project-github' : 'project-gitlab';
+    for (const provider of providers) {
+      const resource = projectResource[provider];
       const reads = repositoryQueries(provider);
       startIfAllowed(
         queryClient,
@@ -65,10 +67,7 @@ export const Route = createFileRoute(
                 .query(
                   reads.repositories(
                     id,
-                    p.can(
-                      provider === 'github' ? 'github-app' : 'gitlab',
-                      'read',
-                    ),
+                    p.can(connectionResource[provider], 'read'),
                   ),
                 )
                 .catch(noop),
@@ -84,8 +83,9 @@ export const Route = createFileRoute(
 function RepositoryPage() {
   const id = Route.useParams().id;
   const permissions = usePermissions();
-  const hub = permissions.can('project-github', 'read', id);
-  const lab = permissions.can('project-gitlab', 'read', id);
+  const readable = providers.filter((p) =>
+    permissions.can(projectResource[p], 'read', id),
+  );
   const provider = selectedProvider(
     permissions,
     id,
@@ -93,7 +93,7 @@ function RepositoryPage() {
   );
   const deferred = useDeferredValue(provider);
   // Never keep a previous provider's form when access has changed.
-  const content = (deferred === 'gitlab' ? lab : hub) ? deferred : provider;
+  const content = readable.includes(deferred) ? deferred : provider;
   const stale = content !== provider;
   const t = useTranslations('github');
   return (
@@ -103,9 +103,9 @@ function RepositoryPage() {
         title={providerName[provider]}
         description={t('repository.subtitle')}
         actions={
-          hub && lab ? (
+          readable.length > 1 ? (
             <div className="flex gap-2">
-              {(['github', 'gitlab'] as const).map((key) => (
+              {readable.map((key) => (
                 <Button
                   key={key}
                   variant={provider === key ? 'primary' : 'secondary'}
@@ -115,7 +115,7 @@ function RepositoryPage() {
                         '/projects/' +
                         id +
                         '/settings/github' +
-                        (key === 'gitlab' ? '?provider=gitlab' : '')
+                        (key === 'github' ? '' : '?provider=' + key)
                       }
                     />
                   }
@@ -127,7 +127,7 @@ function RepositoryPage() {
           ) : null
         }
       />
-      {(provider === 'gitlab' ? lab : hub) ? (
+      {readable.includes(provider) ? (
         <div
           aria-busy={stale}
           inert={stale}
@@ -155,7 +155,7 @@ function Repository({
     repositoryQueries(provider).repository(projectId),
   );
   const canUpdate = usePermissions().can(
-    provider === 'github' ? 'project-github' : 'project-gitlab',
+    projectResource[provider],
     'update',
     projectId,
   );

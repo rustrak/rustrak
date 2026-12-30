@@ -1,6 +1,6 @@
 import type { IssueGitLab, IssueLink } from '@rustrak/client';
 import { describe, expect, it } from 'vitest';
-import { gitlabIssueActions } from './gitlab-issue-actions';
+import { issueActions } from './issue-actions';
 
 const link: IssueLink = {
   id: 1,
@@ -17,10 +17,10 @@ function details(bound: boolean, links: IssueLink[] = []): IssueGitLab {
   return { repository_bound: bound, links, owners: [], suspect_commits: [] };
 }
 
-describe('GitLab issue actions', () => {
+describe('GitLab and Gitea issue actions', () => {
   it('lets an editor create or link from the issue alone, including the first link', () => {
     for (const links of [[], [link]]) {
-      expect(gitlabIssueActions(details(true, links), true)).toEqual({
+      expect(issueActions(details(true, links), true)).toEqual({
         links,
         canLink: true,
         readOnly: false,
@@ -29,18 +29,18 @@ describe('GitLab issue actions', () => {
   });
 
   it('keeps unlinking available after the repository is removed', () => {
-    expect(gitlabIssueActions(details(false, [link]), true)).toEqual({
+    expect(issueActions(details(false, [link]), true)).toEqual({
       links: [link],
       canLink: false,
       readOnly: false,
     });
-    expect(gitlabIssueActions(details(false), true)).toBeNull();
+    expect(issueActions(details(false), true)).toBeNull();
   });
 
   it('shows readers only links, regardless of the current binding', () => {
     for (const bound of [true, false]) {
-      expect(gitlabIssueActions(details(bound), false)).toBeNull();
-      expect(gitlabIssueActions(details(bound, [link]), false)).toEqual({
+      expect(issueActions(details(bound), false)).toBeNull();
+      expect(issueActions(details(bound, [link]), false)).toEqual({
         links: [link],
         canLink: false,
         readOnly: true,
@@ -49,6 +49,6 @@ describe('GitLab issue actions', () => {
   });
 
   it('offers no actions until the issue details load successfully', () => {
-    expect(gitlabIssueActions(null, true)).toBeNull();
+    expect(issueActions(null, true)).toBeNull();
   });
 });

@@ -519,6 +519,11 @@ export const zConfirmSsoLinkRequest = z.object({
     password: z.string()
 });
 
+export const zConnectGitea = z.object({
+    access_token: z.string(),
+    web_url: z.string()
+});
+
 export const zConversationSpan = z.object({
     agent_name: z.nullable(z.string()),
     duration_ms: z.nullable(z.number()),
@@ -565,6 +570,13 @@ export const zCreateGitHubIssue = z.object({
 });
 
 export const zCreateGitLabIssue = z.object({
+    assignee: z.nullish(z.string()),
+    body: z.nullish(z.string()),
+    labels: z.nullish(z.array(z.string())),
+    title: z.nullish(z.string())
+});
+
+export const zCreateGiteaIssue = z.object({
     assignee: z.nullish(z.string()),
     body: z.nullish(z.string()),
     labels: z.nullish(z.array(z.string())),
@@ -852,6 +864,26 @@ export const zGitLabRepository = z.object({
     private: z.boolean()
 });
 
+export const zGiteaIssueDraft = z.object({
+    assignee: z.nullable(z.string()),
+    assignees: z.array(z.string()),
+    body: z.string(),
+    labels: z.array(z.string()),
+    title: z.string()
+});
+
+export const zGiteaLogin = z.object({
+    login: z.nullable(z.string())
+});
+
+export const zGiteaRepository = z.object({
+    default_branch: z.string(),
+    full_name: z.string(),
+    html_url: z.string(),
+    private: z.boolean(),
+    repo_id: z.int()
+});
+
 export const zGlobPattern = z.object({
     value: z.string()
 });
@@ -1074,6 +1106,29 @@ export const zGitLabStatus = z.object({
     webhook_url: z.string()
 });
 
+export const zGiteaProjectRepository = z.object({
+    auto_create_conditions: z.record(z.string(), z.unknown()),
+    auto_create_issues: z.boolean(),
+    code_mappings: z.array(zCodeMapping),
+    codeowners_rules: z.nullable(z.int().check(z.gte(0))),
+    codeowners_synced_at: z.nullable(z.iso.datetime({ offset: true })),
+    default_branch: z.string(),
+    html_url: z.string(),
+    issue_template: zIssueTemplate,
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    repo_full_name: z.string(),
+    repo_id: z.int()
+});
+
+export const zGiteaStatus = z.object({
+    issue_template: zIssueTemplate,
+    last_webhook_at: z.nullable(z.iso.datetime({ offset: true })),
+    username: z.nullable(z.string()),
+    web_url: z.nullable(z.string()),
+    webhook_secret: z.nullable(z.string()),
+    webhook_url: z.string()
+});
+
 export const zJsonPathOperand = z.union([
     z.object({
         jsonpath_op: z.enum(['none'])
@@ -1141,6 +1196,10 @@ export const zLinkGitHubIssue = z.object({
 });
 
 export const zLinkGitLabIssue = z.object({
+    reference: z.string()
+});
+
+export const zLinkGiteaIssue = z.object({
     reference: z.string()
 });
 
@@ -2119,6 +2178,13 @@ export const zIssueGitLab = z.object({
     suspect_commits: z.array(zRepoCommit)
 });
 
+export const zIssueGitea = z.object({
+    links: z.array(zIssueLink),
+    owners: z.array(z.string()),
+    repository_bound: z.boolean(),
+    suspect_commits: z.array(zRepoCommit)
+});
+
 /**
  * Every resource a permission can name.
  */
@@ -2130,6 +2196,7 @@ export const zResource = z.enum([
     'api-tokens',
     'integrations',
     'gitlab',
+    'gitea',
     'github-app',
     'storage',
     'mcp',
@@ -2149,6 +2216,7 @@ export const zResource = z.enum([
     'client-keys',
     'project-members',
     'project-gitlab',
+    'project-gitea',
     'project-github'
 ]);
 
@@ -3298,6 +3366,14 @@ export const zUpdateGitLabRepository = z.object({
     issue_template: z.nullish(zIssueTemplate)
 });
 
+export const zUpdateGiteaRepository = z.object({
+    auto_create_conditions: z.nullish(z.record(z.string(), z.unknown())),
+    auto_create_issues: z.optional(z.boolean()),
+    code_mappings: z.optional(z.array(zCodeMapping)),
+    issue_template: z.nullish(zIssueTemplate),
+    repo_id: z.int()
+});
+
 /**
  * Request to update issue state.
  *
@@ -4131,6 +4207,71 @@ export const zFeedbackListAllResponse = z.object({
 });
 
 /**
+ * Disconnect Gitea and retain historical issue links
+ */
+export const zGiteaDisconnectResponse = z.void();
+
+/**
+ * Show the Gitea connection and webhook address
+ */
+export const zGiteaStatusResponse = zGiteaStatus;
+
+export const zGiteaConnectBody = zConnectGitea;
+
+/**
+ * Connect a Gitea or Forgejo account, or replace its token
+ */
+export const zGiteaConnectResponse = zGiteaStatus;
+
+export const zGiteaPutIssueTemplateBody = zIssueTemplate;
+
+/**
+ * Save instance defaults for Gitea issues
+ */
+export const zGiteaPutIssueTemplateResponse = zIssueTemplate;
+
+/**
+ * Read your Gitea username
+ */
+export const zGiteaGetMyLoginResponse = zGiteaLogin;
+
+export const zGiteaPutMyLoginBody = zGiteaLogin;
+
+/**
+ * Map or clear your Gitea username
+ */
+export const zGiteaPutMyLoginResponse = zGiteaLogin;
+
+export const zGiteaRepositoriesQuery = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * List the repositories the Gitea account can write to
+ */
+export const zGiteaRepositoriesResponse = z.array(zGiteaRepository);
+
+/**
+ * Check the Gitea account can write to every connected repository
+ */
+export const zGiteaTestConnectionResponse = z.void();
+
+/**
+ * Signed Gitea webhook
+ */
+export const zGiteaWebhookBody = z.record(z.string(), z.unknown());
+
+/**
+ * Process a signed Gitea webhook
+ */
+export const zGiteaWebhookResponse = z.void();
+
+/**
+ * Make a new webhook secret, which replaces the one Gitea has
+ */
+export const zGiteaNewWebhookSecretResponse = zGiteaStatus;
+
+/**
  * GitHub App removed
  */
 export const zGithubDisconnectResponse = z.void();
@@ -4927,6 +5068,44 @@ export const zFeedbackListResponse = z.object({
     total_pages: z.int()
 });
 
+export const zGiteaDeleteProjectRepositoryPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Stop syncing the Gitea repository
+ */
+export const zGiteaDeleteProjectRepositoryResponse = z.void();
+
+export const zGiteaGetProjectRepositoryPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Get the Gitea repository for this project
+ */
+export const zGiteaGetProjectRepositoryResponse = z.nullable(zGiteaProjectRepository);
+
+export const zGiteaPutProjectRepositoryBody = zUpdateGiteaRepository;
+
+export const zGiteaPutProjectRepositoryPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Select a Gitea repository and save its settings
+ */
+export const zGiteaPutProjectRepositoryResponse = z.nullable(zGiteaProjectRepository);
+
+export const zGiteaSyncCodeownersPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Refresh Gitea CODEOWNERS
+ */
+export const zGiteaSyncCodeownersResponse = z.nullable(zGiteaProjectRepository);
+
 export const zGithubDeleteProjectRepositoryPath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
 });
@@ -5217,6 +5396,61 @@ export const zEventsListAttachmentsPath = z.object({
  * The files sent with the event, without their bytes
  */
 export const zEventsListAttachmentsResponse = z.array(zAttachmentInfo);
+
+export const zGiteaIssuePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid()
+});
+
+/**
+ * Show linked issues, suspect commits and Gitea code owners
+ */
+export const zGiteaIssueResponse = zIssueGitea;
+
+export const zGiteaIssueDraftPath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid()
+});
+
+/**
+ * Prepare a Gitea issue from the latest event
+ */
+export const zGiteaIssueDraftResponse = zGiteaIssueDraft;
+
+export const zGiteaCreateIssueBody = zCreateGiteaIssue;
+
+export const zGiteaCreateIssuePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid()
+});
+
+/**
+ * Open and link a new Gitea issue
+ */
+export const zGiteaCreateIssueResponse = zIssueLink;
+
+export const zGiteaLinkIssueBody = zLinkGiteaIssue;
+
+export const zGiteaLinkIssuePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid()
+});
+
+/**
+ * Link an existing Gitea issue by number or URL
+ */
+export const zGiteaLinkIssueResponse = zIssueLink;
+
+export const zGiteaUnlinkIssuePath = z.object({
+    project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    issue_id: z.uuid(),
+    link_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }))
+});
+
+/**
+ * Remove the link without deleting the Gitea issue
+ */
+export const zGiteaUnlinkIssueResponse = z.void();
 
 export const zGithubIssuePath = z.object({
     project_id: z.int().check(z.minimum(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }), z.maximum(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),

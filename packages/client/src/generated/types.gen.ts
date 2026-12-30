@@ -895,6 +895,18 @@ export type ConnectGitLab = {
     web_url: string;
 };
 
+export type ConnectGitea = {
+    /**
+     * An access token of a dedicated account. Write only.
+     */
+    access_token: string;
+    /**
+     * Base URL of a Gitea or Forgejo instance, including any sub-path. HTTPS,
+     * except for the instance `RUSTRAK_GITEA_PRIVATE_URL` names.
+     */
+    web_url: string;
+};
+
 export type ConversationSpan = {
     agent_name: string | null;
     duration_ms: number | null;
@@ -1032,6 +1044,19 @@ export type CreateGitLabIssue = {
     assignee?: string | null;
     /**
      * GitLab description. Omit to use the draft.
+     */
+    body?: string | null;
+    labels?: Array<string> | null;
+    title?: string | null;
+};
+
+export type CreateGiteaIssue = {
+    /**
+     * Username. An empty string leaves the issue unassigned.
+     */
+    assignee?: string | null;
+    /**
+     * Issue body. Omit to use the draft.
      */
     body?: string | null;
     labels?: Array<string> | null;
@@ -1552,6 +1577,54 @@ export type GitLabStatus = {
     webhook_url: string;
 };
 
+export type GiteaIssueDraft = {
+    assignee: string | null;
+    assignees: Array<string>;
+    body: string;
+    labels: Array<string>;
+    title: string;
+};
+
+export type GiteaLogin = {
+    login: string | null;
+};
+
+export type GiteaProjectRepository = {
+    auto_create_conditions: {
+        [key: string]: unknown;
+    };
+    auto_create_issues: boolean;
+    code_mappings: Array<CodeMapping>;
+    codeowners_rules: number | null;
+    codeowners_synced_at: string | null;
+    default_branch: string;
+    html_url: string;
+    issue_template: IssueTemplate;
+    project_id: number;
+    repo_full_name: string;
+    repo_id: number;
+};
+
+export type GiteaRepository = {
+    default_branch: string;
+    full_name: string;
+    html_url: string;
+    private: boolean;
+    repo_id: number;
+};
+
+export type GiteaStatus = {
+    issue_template: IssueTemplate;
+    last_webhook_at: string | null;
+    username: string | null;
+    web_url: string | null;
+    /**
+     * The secret to give Gitea's webhook. Only in the answer that made it.
+     */
+    webhook_secret: string | null;
+    webhook_url: string;
+};
+
 export type GlobPattern = {
     value: string;
 };
@@ -1665,6 +1738,16 @@ export type IssueGitLab = {
     owners: Array<string>;
     /**
      * Whether this project has a primary GitLab repository, regardless of historical links.
+     */
+    repository_bound: boolean;
+    suspect_commits: Array<RepoCommit>;
+};
+
+export type IssueGitea = {
+    links: Array<IssueLink>;
+    owners: Array<string>;
+    /**
+     * Whether the project has a Gitea repository now, whatever links it kept.
      */
     repository_bound: boolean;
     suspect_commits: Array<RepoCommit>;
@@ -1843,6 +1926,13 @@ export type LinkGitHubIssue = {
 export type LinkGitLabIssue = {
     /**
      * IID in the primary project, or path#IID or an issue URL in an authorized project.
+     */
+    reference: string;
+};
+
+export type LinkGiteaIssue = {
+    /**
+     * An issue of the project's repository: its number, `owner/repo#number` or URL.
      */
     reference: string;
 };
@@ -3463,7 +3553,7 @@ export type RepoCommit = {
 /**
  * Every resource a permission can name.
  */
-export type Resource = 'projects' | 'users' | 'invitations' | 'roles' | 'api-tokens' | 'integrations' | 'gitlab' | 'github-app' | 'storage' | 'mcp' | 'telemetry' | 'issues' | 'performance' | 'logs' | 'metrics' | 'sessions' | 'replays' | 'releases' | 'source-maps' | 'alert-rules' | 'monitors' | 'uptime' | 'project' | 'client-keys' | 'project-members' | 'project-gitlab' | 'project-github';
+export type Resource = 'projects' | 'users' | 'invitations' | 'roles' | 'api-tokens' | 'integrations' | 'gitlab' | 'gitea' | 'github-app' | 'storage' | 'mcp' | 'telemetry' | 'issues' | 'performance' | 'logs' | 'metrics' | 'sessions' | 'replays' | 'releases' | 'source-maps' | 'alert-rules' | 'monitors' | 'uptime' | 'project' | 'client-keys' | 'project-members' | 'project-gitlab' | 'project-gitea' | 'project-github';
 
 export type RetentionResponse = {
     last_run: RetentionRun | null;
@@ -4640,6 +4730,16 @@ export type UpdateGitLabRepository = {
     code_mappings?: Array<CodeMapping>;
     gitlab_project_id: number;
     issue_template?: IssueTemplate | null;
+};
+
+export type UpdateGiteaRepository = {
+    auto_create_conditions?: {
+        [key: string]: unknown;
+    } | null;
+    auto_create_issues?: boolean;
+    code_mappings?: Array<CodeMapping>;
+    issue_template?: IssueTemplate | null;
+    repo_id: number;
 };
 
 /**
@@ -6493,6 +6593,399 @@ export type FeedbackListAllResponses = {
 };
 
 export type FeedbackListAllResponse = FeedbackListAllResponses[keyof FeedbackListAllResponses];
+
+export type GiteaDisconnectData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/gitea';
+};
+
+export type GiteaDisconnectErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaDisconnectError = GiteaDisconnectErrors[keyof GiteaDisconnectErrors];
+
+export type GiteaDisconnectResponses = {
+    /**
+     * Disconnect Gitea and retain historical issue links
+     */
+    204: void;
+};
+
+export type GiteaDisconnectResponse = GiteaDisconnectResponses[keyof GiteaDisconnectResponses];
+
+export type GiteaStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/gitea';
+};
+
+export type GiteaStatusErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaStatusError = GiteaStatusErrors[keyof GiteaStatusErrors];
+
+export type GiteaStatusResponses = {
+    /**
+     * Show the Gitea connection and webhook address
+     */
+    200: GiteaStatus;
+};
+
+export type GiteaStatusResponse = GiteaStatusResponses[keyof GiteaStatusResponses];
+
+export type GiteaConnectData = {
+    body: ConnectGitea;
+    path?: never;
+    query?: never;
+    url: '/api/gitea';
+};
+
+export type GiteaConnectErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type GiteaConnectError = GiteaConnectErrors[keyof GiteaConnectErrors];
+
+export type GiteaConnectResponses = {
+    /**
+     * Connect a Gitea or Forgejo account, or replace its token
+     */
+    200: GiteaStatus;
+};
+
+export type GiteaConnectResponse = GiteaConnectResponses[keyof GiteaConnectResponses];
+
+export type GiteaPutIssueTemplateData = {
+    body: IssueTemplate;
+    path?: never;
+    query?: never;
+    url: '/api/gitea/issue-template';
+};
+
+export type GiteaPutIssueTemplateErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaPutIssueTemplateError = GiteaPutIssueTemplateErrors[keyof GiteaPutIssueTemplateErrors];
+
+export type GiteaPutIssueTemplateResponses = {
+    /**
+     * Save instance defaults for Gitea issues
+     */
+    200: IssueTemplate;
+};
+
+export type GiteaPutIssueTemplateResponse = GiteaPutIssueTemplateResponses[keyof GiteaPutIssueTemplateResponses];
+
+export type GiteaGetMyLoginData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/gitea/me';
+};
+
+export type GiteaGetMyLoginErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaGetMyLoginError = GiteaGetMyLoginErrors[keyof GiteaGetMyLoginErrors];
+
+export type GiteaGetMyLoginResponses = {
+    /**
+     * Read your Gitea username
+     */
+    200: GiteaLogin;
+};
+
+export type GiteaGetMyLoginResponse = GiteaGetMyLoginResponses[keyof GiteaGetMyLoginResponses];
+
+export type GiteaPutMyLoginData = {
+    body: GiteaLogin;
+    path?: never;
+    query?: never;
+    url: '/api/gitea/me';
+};
+
+export type GiteaPutMyLoginErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type GiteaPutMyLoginError = GiteaPutMyLoginErrors[keyof GiteaPutMyLoginErrors];
+
+export type GiteaPutMyLoginResponses = {
+    /**
+     * Map or clear your Gitea username
+     */
+    200: GiteaLogin;
+};
+
+export type GiteaPutMyLoginResponse = GiteaPutMyLoginResponses[keyof GiteaPutMyLoginResponses];
+
+export type GiteaRepositoriesData = {
+    body?: never;
+    path?: never;
+    query: {
+        project_id: number;
+    };
+    url: '/api/gitea/repositories';
+};
+
+export type GiteaRepositoriesErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type GiteaRepositoriesError = GiteaRepositoriesErrors[keyof GiteaRepositoriesErrors];
+
+export type GiteaRepositoriesResponses = {
+    /**
+     * List the repositories the Gitea account can write to
+     */
+    200: Array<GiteaRepository>;
+};
+
+export type GiteaRepositoriesResponse = GiteaRepositoriesResponses[keyof GiteaRepositoriesResponses];
+
+export type GiteaTestConnectionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/gitea/test';
+};
+
+export type GiteaTestConnectionErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type GiteaTestConnectionError = GiteaTestConnectionErrors[keyof GiteaTestConnectionErrors];
+
+export type GiteaTestConnectionResponses = {
+    /**
+     * Check the Gitea account can write to every connected repository
+     */
+    204: void;
+};
+
+export type GiteaTestConnectionResponse = GiteaTestConnectionResponses[keyof GiteaTestConnectionResponses];
+
+export type GiteaWebhookData = {
+    /**
+     * Signed Gitea webhook
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/gitea/webhook';
+};
+
+export type GiteaWebhookErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaWebhookError = GiteaWebhookErrors[keyof GiteaWebhookErrors];
+
+export type GiteaWebhookResponses = {
+    /**
+     * Process a signed Gitea webhook
+     */
+    204: void;
+};
+
+export type GiteaWebhookResponse = GiteaWebhookResponses[keyof GiteaWebhookResponses];
+
+export type GiteaNewWebhookSecretData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/gitea/webhook-secret';
+};
+
+export type GiteaNewWebhookSecretErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaNewWebhookSecretError = GiteaNewWebhookSecretErrors[keyof GiteaNewWebhookSecretErrors];
+
+export type GiteaNewWebhookSecretResponses = {
+    /**
+     * Make a new webhook secret, which replaces the one Gitea has
+     */
+    200: GiteaStatus;
+};
+
+export type GiteaNewWebhookSecretResponse = GiteaNewWebhookSecretResponses[keyof GiteaNewWebhookSecretResponses];
 
 export type GithubDisconnectData = {
     body?: never;
@@ -9401,6 +9894,166 @@ export type FeedbackListResponses = {
 
 export type FeedbackListResponse = FeedbackListResponses[keyof FeedbackListResponses];
 
+export type GiteaDeleteProjectRepositoryData = {
+    body?: never;
+    path: {
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/gitea';
+};
+
+export type GiteaDeleteProjectRepositoryErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaDeleteProjectRepositoryError = GiteaDeleteProjectRepositoryErrors[keyof GiteaDeleteProjectRepositoryErrors];
+
+export type GiteaDeleteProjectRepositoryResponses = {
+    /**
+     * Stop syncing the Gitea repository
+     */
+    204: void;
+};
+
+export type GiteaDeleteProjectRepositoryResponse = GiteaDeleteProjectRepositoryResponses[keyof GiteaDeleteProjectRepositoryResponses];
+
+export type GiteaGetProjectRepositoryData = {
+    body?: never;
+    path: {
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/gitea';
+};
+
+export type GiteaGetProjectRepositoryErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaGetProjectRepositoryError = GiteaGetProjectRepositoryErrors[keyof GiteaGetProjectRepositoryErrors];
+
+export type GiteaGetProjectRepositoryResponses = {
+    /**
+     * Get the Gitea repository for this project
+     */
+    200: GiteaProjectRepository | null;
+};
+
+export type GiteaGetProjectRepositoryResponse = GiteaGetProjectRepositoryResponses[keyof GiteaGetProjectRepositoryResponses];
+
+export type GiteaPutProjectRepositoryData = {
+    body: UpdateGiteaRepository;
+    path: {
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/gitea';
+};
+
+export type GiteaPutProjectRepositoryErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type GiteaPutProjectRepositoryError = GiteaPutProjectRepositoryErrors[keyof GiteaPutProjectRepositoryErrors];
+
+export type GiteaPutProjectRepositoryResponses = {
+    /**
+     * Select a Gitea repository and save its settings
+     */
+    200: GiteaProjectRepository | null;
+};
+
+export type GiteaPutProjectRepositoryResponse = GiteaPutProjectRepositoryResponses[keyof GiteaPutProjectRepositoryResponses];
+
+export type GiteaSyncCodeownersData = {
+    body?: never;
+    path: {
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/gitea/codeowners';
+};
+
+export type GiteaSyncCodeownersErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaSyncCodeownersError = GiteaSyncCodeownersErrors[keyof GiteaSyncCodeownersErrors];
+
+export type GiteaSyncCodeownersResponses = {
+    /**
+     * Refresh Gitea CODEOWNERS
+     */
+    200: GiteaProjectRepository | null;
+};
+
+export type GiteaSyncCodeownersResponse = GiteaSyncCodeownersResponses[keyof GiteaSyncCodeownersResponses];
+
 export type GithubDeleteProjectRepositoryData = {
     body?: never;
     path: {
@@ -10344,6 +10997,215 @@ export type EventsListAttachmentsResponses = {
 };
 
 export type EventsListAttachmentsResponse = EventsListAttachmentsResponses[keyof EventsListAttachmentsResponses];
+
+export type GiteaIssueData = {
+    body?: never;
+    path: {
+        project_id: number;
+        issue_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/issues/{issue_id}/gitea';
+};
+
+export type GiteaIssueErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaIssueError = GiteaIssueErrors[keyof GiteaIssueErrors];
+
+export type GiteaIssueResponses = {
+    /**
+     * Show linked issues, suspect commits and Gitea code owners
+     */
+    200: IssueGitea;
+};
+
+export type GiteaIssueResponse = GiteaIssueResponses[keyof GiteaIssueResponses];
+
+export type GiteaIssueDraftData = {
+    body?: never;
+    path: {
+        project_id: number;
+        issue_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/issues/{issue_id}/gitea/draft';
+};
+
+export type GiteaIssueDraftErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaIssueDraftError = GiteaIssueDraftErrors[keyof GiteaIssueDraftErrors];
+
+export type GiteaIssueDraftResponses = {
+    /**
+     * Prepare a Gitea issue from the latest event
+     */
+    200: GiteaIssueDraft;
+};
+
+export type GiteaIssueDraftResponse = GiteaIssueDraftResponses[keyof GiteaIssueDraftResponses];
+
+export type GiteaCreateIssueData = {
+    body: CreateGiteaIssue;
+    path: {
+        project_id: number;
+        issue_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/issues/{issue_id}/gitea/issues';
+};
+
+export type GiteaCreateIssueErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type GiteaCreateIssueError = GiteaCreateIssueErrors[keyof GiteaCreateIssueErrors];
+
+export type GiteaCreateIssueResponses = {
+    /**
+     * Open and link a new Gitea issue
+     */
+    201: IssueLink;
+};
+
+export type GiteaCreateIssueResponse = GiteaCreateIssueResponses[keyof GiteaCreateIssueResponses];
+
+export type GiteaLinkIssueData = {
+    body: LinkGiteaIssue;
+    path: {
+        project_id: number;
+        issue_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/issues/{issue_id}/gitea/links';
+};
+
+export type GiteaLinkIssueErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+};
+
+export type GiteaLinkIssueError = GiteaLinkIssueErrors[keyof GiteaLinkIssueErrors];
+
+export type GiteaLinkIssueResponses = {
+    /**
+     * Link an existing Gitea issue by number or URL
+     */
+    201: IssueLink;
+};
+
+export type GiteaLinkIssueResponse = GiteaLinkIssueResponses[keyof GiteaLinkIssueResponses];
+
+export type GiteaUnlinkIssueData = {
+    body?: never;
+    path: {
+        project_id: number;
+        issue_id: string;
+        link_id: number;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/issues/{issue_id}/gitea/links/{link_id}';
+};
+
+export type GiteaUnlinkIssueErrors = {
+    /**
+     * Invalid input
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not found
+     */
+    404: ErrorResponse;
+};
+
+export type GiteaUnlinkIssueError = GiteaUnlinkIssueErrors[keyof GiteaUnlinkIssueErrors];
+
+export type GiteaUnlinkIssueResponses = {
+    /**
+     * Remove the link without deleting the Gitea issue
+     */
+    204: void;
+};
+
+export type GiteaUnlinkIssueResponse = GiteaUnlinkIssueResponses[keyof GiteaUnlinkIssueResponses];
 
 export type GithubIssueData = {
     body?: never;

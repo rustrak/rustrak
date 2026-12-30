@@ -205,7 +205,7 @@
     "rolesDescription": "Defina o que cada papel pode fazer",
     "mcpDescription": "Conecte assistentes de IA via MCP",
     "dataDescription": "Limites de eventos e o que o projeto armazena",
-    "githubDescription": "Vincule um repositório do GitHub / GitLab",
+    "githubDescription": "Vincule um repositório do GitHub / GitLab / Gitea",
     "pluginsDescription": "Instale plugins e escolha onde eles rodam"
   },
   "charts": {
@@ -593,9 +593,13 @@
       "resolvedByAgeDays": "resolveu este problema após {count, plural, one {# dia} other {# dias}} de inatividade",
       "viaPlugin": "via {plugin}",
       "closedOnGitLab": "fechou a issue vinculada no GitLab",
+      "closedOnGitea": "fechou a issue vinculada no Gitea",
       "reopenedOnGitLab": "reabriu a issue vinculada no GitLab",
+      "reopenedOnGitea": "reabriu a issue vinculada no Gitea",
       "gitlabCreated": "criou {ref} no GitLab",
-      "gitlabAssign": "alterou o responsável no GitLab"
+      "giteaCreated": "criou {ref} no Gitea",
+      "gitlabAssign": "alterou o responsável no GitLab",
+      "giteaAssign": "alterou o responsável no Gitea"
     },
     "issueStatus": {
       "new": "Novo",
@@ -1814,7 +1818,8 @@
       "main": "Principal"
     },
     "openInGitHub": "Abrir no GitHub",
-    "openInGitLab": "Abrir no GitLab"
+    "openInGitLab": "Abrir no GitLab",
+    "openInGitea": "Abrir no Gitea"
   },
   "releases": {
     "columns": {
@@ -2920,7 +2925,8 @@
       "backToProjects": "Voltar aos projetos",
       "loadFailed": "Não foi possível carregar as integrações",
       "githubLoadFailed": "Não foi possível carregar a conexão com o GitHub",
-      "gitlabLoadFailed": "Não foi possível carregar a conexão com o GitLab"
+      "gitlabLoadFailed": "Não foi possível carregar a conexão com o GitLab",
+      "giteaLoadFailed": "Não foi possível carregar a conexão com o Gitea"
     },
     "mcp": {
       "meta": {
@@ -3899,7 +3905,9 @@
       "project-members": "Membros do projeto",
       "project-github": "Vínculo com o repositório",
       "gitlab": "GitLab",
-      "project-gitlab": "GitLab · Vínculo com o repositório"
+      "gitea": "Gitea",
+      "project-gitlab": "GitLab · Vínculo com o repositório",
+      "project-gitea": "Gitea · Vínculo com o repositório"
     },
     "you": "(você)",
     "owner": "Proprietário",
@@ -3989,7 +3997,9 @@
       "project-members": "Membros do projeto e seus papéis. Editar permite atribuir e remover papéis neste projeto.",
       "project-github": "O repositório do GitHub vinculado a este projeto.",
       "gitlab": "Permite ver o status da conexão da instância com o GitLab. A edição permite conectar ou desconectar o GitLab e alterar o modelo de issue padrão.",
-      "project-gitlab": "O repositório do GitLab vinculado a este projeto."
+      "gitea": "Permite ver o status da conexão da instância com o Gitea. A edição permite conectar ou desconectar o Gitea e alterar o modelo de issue padrão.",
+      "project-gitlab": "O repositório do GitLab vinculado a este projeto.",
+      "project-gitea": "O repositório do Gitea vinculado a este projeto."
     }
   },
   "workspaceIssues": {
@@ -4344,5 +4354,24 @@
     "failed": "Não foi possível concluir a solicitação ao GitLab",
     "disconnect": "Desconectar GitLab",
     "forget": "Remove a conexão e as configurações dos projetos. Os links de issues existentes permanecem. Remova os webhooks e revogue o token no GitLab separadamente."
+  },
+  "gitea": {
+    "url": "URL do Gitea",
+    "token": "Token de acesso",
+    "replaceToken": "Substituir token de acesso",
+    "test": "Testar conexão",
+    "verified": "Conexão com o Gitea verificada",
+    "failed": "Não foi possível concluir a solicitação ao Gitea",
+    "connect": "Conectar Gitea",
+    "disconnect": "Desconectar Gitea",
+    "forget": "Remove a conexão e as configurações dos projetos. Os links de issues existentes permanecem. Remova os webhooks e revogue o token no Gitea separadamente.",
+    "instructions": "Adicione um webhook com esta URL à organização ou a cada repositório: POST, application/json, para os eventos de push, issues, atribuição de issues e comentários. Funciona com Gitea e Forgejo.",
+    "access": "Use uma conta dedicada que possa escrever nos repositórios. O token precisa de write:issue, read:repository e read:user.",
+    "secret": "Segredo do webhook",
+    "secretOnce": "Copie-o agora para o webhook. Ele não será mostrado de novo.",
+    "secretKept": "Só é mostrado ao ser criado.",
+    "newSecret": "Novo segredo",
+    "rotate": "O segredo atual para de funcionar na hora. Cole o novo em todos os webhooks.",
+    "copySecret": "Copiar o segredo do webhook"
   }
 }

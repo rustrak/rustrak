@@ -60,6 +60,9 @@ const NOT_SEEDED: &[&str] = &[
     // Requires a connected GitLab service account and a selected project.
     "gitlab.repositories",
     "gitlab.issueDraft",
+    // And the same for Gitea.
+    "gitea.repositories",
+    "gitea.issueDraft",
     // A token only an emailed invitation or an SSO login hands out.
     "auth.getInvitation",
     "auth.ssoLink",
