@@ -1,0 +1,37 @@
+---
+version: v0.42.0
+title: GitLab Repositories and Sub-paths
+description: Connect GitLab to open the code behind an error and keep issues in sync, and serve Rustrak under a path of a shared host
+date: 2026-12-30
+tags: [gitlab, integrations, self-hosting, source-maps, i18n]
+---
+
+## GitLab Repositories
+
+Connect GitLab.com or your own GitLab, and each project can link its errors to its repository and its issues, as it already could with GitHub ([@Harry813](https://github.com/Harry813)).
+
+- Stack frames open their file and line in GitLab
+- Create a GitLab issue from an error or link an existing one. Closing, reopening, assigning and commenting sync both ways
+- `Fixes WEB-12` in a commit on the default branch resolves `WEB-12`
+- Each issue shows its suspect commits and its owners from `CODEOWNERS`
+- New errors can open GitLab issues on their own, filtered by level, environment and number of events
+- Plugins can use it through `ctx.gitlab()`, with a capability of its own
+
+It needs GitLab 19.0 or later, for its signed webhooks. A GitLab on a private network also needs `RUSTRAK_GITLAB_PRIVATE_URL`. See [GitLab repositories](/configuration/gitlab-repositories/).
+
+## Rustrak Under a Sub-path
+
+Set `PUBLIC_URL=https://example.com/rustrak` and the dashboard and the API are served under `/rustrak`, whether or not your proxy removes the prefix ([@DingWeizhe](https://github.com/DingWeizhe)).
+
+See [Under a sub-path](/configuration/production/#under-a-sub-path).
+
+## Improvements
+
+- The dashboard speaks Traditional Chinese ([@DingWeizhe](https://github.com/DingWeizhe)) and Brazilian Portuguese ([@vagkaefer](https://github.com/vagkaefer))
+- Source mapped frames are named after the function they are in, not the one they call, when the minified file was uploaded with its map ([@byvict](https://github.com/byvict))
+- Frames show the right code when two sources in a map share a path ([@danez](https://github.com/danez))
+- Issues grouped before these source map fixes keep receiving their events
+- The issues page for all projects filters errors by open, resolved or archived, and feedback by inbox, resolved or spam ([@vagkaefer](https://github.com/vagkaefer))
+- Rustrak writes less to disk: new rows get time-ordered ids, and SQLite syncs its database less often under load
+- The API refuses a negative alert cooldown ([@vagkaefer](https://github.com/vagkaefer))
+- For plugin authors: the `bg-code` class of `@rustrak/ui` is now `bg-surface-code`
