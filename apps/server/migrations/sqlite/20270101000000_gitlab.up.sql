@@ -134,16 +134,17 @@ CREATE TABLE gitlab_outbox (
     github_app INTEGER REFERENCES github_app(id) ON DELETE CASCADE,
     github_project INTEGER REFERENCES project_repositories(project_id) ON DELETE CASCADE,
     github_link INTEGER REFERENCES issue_external_links(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL CHECK (kind IN ('backlink', 'status', 'assignee')),
+    kind TEXT NOT NULL CHECK (kind IN ('backlink', 'comment', 'status', 'assignee')),
     value TEXT,
     project INTEGER,
     delivery TEXT,
     attempts INTEGER NOT NULL DEFAULT 0,
     next_attempt INTEGER NOT NULL DEFAULT 0,
     CHECK ((gitlab_link IS NULL) <> (github_link IS NULL)),
-    UNIQUE (kind, gitlab_link),
     UNIQUE (kind, github_link)
 );
+-- Only the latest value of a field is written; every comment is.
+CREATE UNIQUE INDEX gitlab_outbox_target ON gitlab_outbox(kind, gitlab_link) WHERE kind <> 'comment';
 CREATE INDEX gitlab_outbox_due ON gitlab_outbox(next_attempt, id);
 CREATE INDEX gitlab_outbox_delivery ON gitlab_outbox(project, delivery);
 CREATE INDEX gitlab_outbox_issue ON gitlab_outbox(issue_id, kind);

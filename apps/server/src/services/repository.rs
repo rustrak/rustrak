@@ -42,7 +42,7 @@ pub(super) enum Change {
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum Field {
+pub(crate) enum Field {
     Status,
     Assignee,
 }
@@ -126,6 +126,16 @@ pub(super) enum Origin {
     GitHub { repo: String, number: i64 },
 }
 
+/// Queues a local change for GitLab, in the transaction that makes it. The
+/// mirror that follows the commit sends it.
+pub(crate) async fn queue(
+    conn: &mut <crate::db::Db as sqlx::Database>::Connection,
+    id: Uuid,
+    field: Field,
+) -> AppResult<()> {
+    gitlab::outbox::local(conn, id, field).await
+}
+
 /// Fan out the committed local field, never the webhook payload or its credentials.
 pub(super) async fn mirror(
     pool: DbPool,
@@ -136,7 +146,7 @@ pub(super) async fn mirror(
     let github = origin.map(|Origin::GitHub { repo, number }| (repo, number));
     let (hub, lab) = tokio::join!(
         reconcile::<github::GitHubService>(pool.clone(), id, field, github),
-        gitlab::sync::mirror(pool, id, field)
+        gitlab::outbox::flush(&pool, id)
     );
     hub.and(lab)
 }
@@ -164,9 +174,14 @@ pub(super) async fn assign_on(
     .bind(user)
     .bind(user.map(|_| "user"))
     .bind(id)
-    .execute(conn)
-    .await?;
-    Ok(changed.rows_affected() != 0)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected()
+        != 0;
+    if changed {
+        queue(conn, id, Field::Assignee).await?;
+    }
+    Ok(changed)
 }
 
 /// Copy a newly posted local comment to linked issues.
@@ -178,10 +193,10 @@ pub async fn mirror_comment(
     text: String,
 ) -> AppResult<()> {
     let (hub, lab) = tokio::join!(
-        github::sync::mirror_comment(pool.clone(), id, user, plugin.clone(), text.clone()),
-        gitlab::sync::mirror_comment(&pool, id, user, plugin.as_deref(), &text, false)
+        github::sync::mirror_comment(pool.clone(), id, user, plugin, text),
+        gitlab::outbox::flush(&pool, id)
     );
-    hub.and(lab.map(|_| ()))
+    hub.and(lab)
 }
 
 /// Let each repository independently evaluate an event against its rules.
@@ -306,6 +321,7 @@ pub(crate) async fn resolve_fixed(
             })
             .to_string();
             IssueSocialService::add_activity_on(tx, issue_id, None, "set_status", &data).await?;
+            queue(tx, issue_id, Field::Status).await?;
             resolved.push(issue_id);
         }
     }

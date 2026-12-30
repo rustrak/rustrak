@@ -96,7 +96,7 @@ function Body({ title, side }: { title: string; side?: Side }) {
   return (
     <Section title={title}>
       {side?.body === undefined ? null : (
-        <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border-subtle bg-code p-2.5 font-mono text-fg-secondary text-mono">
+        <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border-subtle bg-surface-code p-2.5 font-mono text-fg-secondary text-mono">
           {typeof side.body === 'string'
             ? side.body
             : JSON.stringify(side.body, null, 2)}

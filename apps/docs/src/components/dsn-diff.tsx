@@ -73,7 +73,7 @@ export function DsnDiff() {
           key={sdk.id}
           value={sdk.id}
           keepMounted
-          className="flex-1 bg-code"
+          className="flex-1 bg-surface-code"
         >
           <pre className="py-6 font-mono text-mono-sm text-code-fg leading-loose">
             {sdk.before.map((text, i) => line(text, `b${i}`))}

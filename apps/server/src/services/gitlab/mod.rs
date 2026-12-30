@@ -319,7 +319,12 @@ fn owners(content: &str, file: &str) -> Vec<String> {
     let mut sections = std::collections::BTreeMap::new();
     let mut excluded = std::collections::BTreeSet::new();
     for (section, pattern, owners) in rules(content) {
-        if repository::codeowners_matches(pattern.trim_start_matches('!'), file) {
+        // Unlike GitHub, GitLab anchors a path only when it starts with `/`.
+        let mut path = pattern.trim_start_matches('!').to_string();
+        if !path.starts_with('/') {
+            path.insert_str(0, "**/");
+        }
+        if repository::codeowners_matches(&path, file) {
             if pattern.starts_with('!') {
                 sections.remove(&section);
                 excluded.insert(section);
@@ -411,5 +416,17 @@ mod tests {
             ["@docs"]
         );
         assert_eq!(owners(content, "tests/main.rs"), ["@all", "@rust", "@test"]);
+    }
+
+    /// Unlike GitHub, only a leading `/` anchors a path to the root.
+    #[test]
+    fn owners_match_a_relative_path_at_any_depth() {
+        let content = "internal/README.md @docs\n/api/README.md @api\n!skip/this.md";
+        for file in ["internal/README.md", "docs/internal/README.md"] {
+            assert_eq!(owners(content, file), ["@docs"], "{file}");
+        }
+        assert_eq!(owners(content, "api/README.md"), ["@api"]);
+        assert!(owners(content, "docs/api/README.md").is_empty());
+        assert!(owners(&format!("*.md @all\n{content}"), "docs/skip/this.md").is_empty());
     }
 }

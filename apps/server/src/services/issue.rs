@@ -13,7 +13,7 @@ use crate::models::resolution::{self, ProjectReleases, ResolveTarget};
 use crate::models::{Grouping, Issue};
 use crate::pagination::{IssueCategory, IssueFilter, IssueSort, SortOrder};
 use crate::services::grouping::DenormalizedFields;
-use crate::services::repository;
+use crate::services::repository::{self, Field};
 use crate::services::resolution::DbConn;
 use crate::services::scope::Scope;
 use crate::services::{IssueSocialService, ResolutionService};
@@ -658,6 +658,7 @@ impl IssueService {
         let issue = Self::set_status_on(&mut tx, id, None, status, substatus_override)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("Issue {} not found", id)))?;
+        repository::queue(&mut tx, id, Field::Status).await?;
         tx.commit().await?;
         Ok(issue)
     }
@@ -806,6 +807,7 @@ impl IssueService {
                         &data,
                     )
                     .await?;
+                    repository::queue(&mut tx, id, Field::Status).await?;
                 }
                 tx.commit().await?;
                 // Synced in the background, so a slow provider never holds up
@@ -872,6 +874,9 @@ impl IssueService {
             false,
         )
         .await?;
+        if resolved.is_some() {
+            repository::queue(&mut tx, id, Field::Status).await?;
+        }
         tx.commit().await?;
         Ok(match resolved {
             Some(resolved) => (resolved, true),
@@ -956,18 +961,19 @@ impl IssueService {
         assigned_to: Option<i32>,
         assignee_type: Option<&str>,
     ) -> AppResult<Issue> {
-        sqlx::query_as::<_, Issue>(
+        let mut tx = pool.begin().await?;
+        let issue = sqlx::query_as::<_, Issue>(
             "UPDATE issues SET assigned_to = $2, assignee_type = $3 WHERE id = $1 RETURNING *",
         )
         .bind(id)
         .bind(assigned_to)
         .bind(assignee_type)
-        .fetch_one(pool)
-        .await
-        .map_err(|error| match error {
-            sqlx::Error::RowNotFound => AppError::NotFound(format!("Issue {} not found", id)),
-            other => other.into(),
-        })
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("Issue {} not found", id)))?;
+        repository::queue(&mut tx, id, Field::Assignee).await?;
+        tx.commit().await?;
+        Ok(issue)
     }
 
     /// Lists the grouping hashes that map to an issue.
@@ -1031,6 +1037,7 @@ impl IssueService {
                     crate::models::STATUS_IGNORED,
                 )
                 .await?;
+                repository::queue(&mut tx, id, Field::Status).await?;
                 tx.commit().await?;
                 Self::get_by_id(pool, id).await?
             }
@@ -1047,6 +1054,7 @@ impl IssueService {
                     .await?
                     .ok_or_else(|| AppError::NotFound(format!("Issue {} not found", id)))?;
                 IssueSocialService::record_status_change_on(&mut tx, id, user_id, status).await?;
+                repository::queue(&mut tx, id, Field::Status).await?;
                 tx.commit().await?;
                 issue
             }
@@ -1151,6 +1159,7 @@ impl IssueService {
                         .await?
                         .is_some()
                     {
+                        repository::queue(tx, id, Field::Status).await?;
                         updated += 1;
                     }
                 }
@@ -1168,6 +1177,7 @@ impl IssueService {
                             crate::models::STATUS_IGNORED,
                         )
                         .await?;
+                        repository::queue(tx, id, Field::Status).await?;
                         updated += 1;
                     }
                 }
@@ -1192,6 +1202,7 @@ impl IssueService {
                     {
                         IssueSocialService::record_status_change_on(tx, id, user_id, status)
                             .await?;
+                        repository::queue(tx, id, Field::Status).await?;
                         updated += 1;
                     }
                 }

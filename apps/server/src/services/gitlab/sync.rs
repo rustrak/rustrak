@@ -325,7 +325,7 @@ pub(crate) async fn link(
     )
     .await;
     reconcile_link(pool, issue, LinkAction::Link).await?;
-    if let Err(error) = outbox::deliver(pool, issue.id, pending).await {
+    if let Err(error) = outbox::deliver(pool, issue.id, pending, 0).await {
         log::warn!("GitLab backlink queued for link {}: {error}", link.id);
     }
     Ok(link)
@@ -437,24 +437,22 @@ enum LinkAction {
 async fn reconcile_link(pool: &DbPool, before: &Issue, action: LinkAction) -> AppResult<()> {
     use repository::Field;
     let current = IssueService::get_by_id(pool, before.id).await?;
+    let mut tx = pool.begin().await?;
     if action != LinkAction::Link
         && (current.assigned_to != before.assigned_to
             || current.assignee_type != before.assignee_type)
     {
-        repository::spawn(
-            "assignee sync",
-            mirror(pool.clone(), before.id, Field::Assignee),
-        );
+        outbox::local(&mut tx, before.id, Field::Assignee).await?;
     }
+    if action == LinkAction::AutoCreate || current.status != before.status {
+        outbox::local(&mut tx, before.id, Field::Status).await?;
+    }
+    tx.commit().await?;
     if action == LinkAction::AutoCreate {
-        return mirror(pool.clone(), before.id, Field::Status).await;
+        return outbox::flush(pool, before.id).await;
     }
-    if current.status != before.status {
-        repository::spawn(
-            "status sync",
-            mirror(pool.clone(), before.id, Field::Status),
-        );
-    }
+    let (pool, id) = (pool.clone(), before.id);
+    repository::spawn("GitLab sync", async move { outbox::flush(&pool, id).await });
     Ok(())
 }
 
@@ -496,32 +494,18 @@ async fn active(pool: &DbPool, binding: &str, id: i32) -> AppResult<Option<Activ
     .await?)
 }
 
-// A core permission grants a local edit. A separate capability permits
-// publishing it, and only to the calling project's primary repository.
-fn plugin_can_publish() -> bool {
-    issue_social::ACTING_PLUGIN
-        .try_with(|plugin| plugin.gitlab)
-        .unwrap_or(true)
-}
-
-pub(crate) async fn mirror_comment(
+/// Posts a plugin's comment to its project's own GitLab issues, and says
+/// which took it. A person's comment is queued instead: `outbox::comment`.
+pub(crate) async fn comment(
     pool: &DbPool,
     id: Uuid,
     user: Option<i32>,
-    plugin: Option<&str>,
+    plugin: &str,
     text: &str,
-    direct: bool,
 ) -> AppResult<Vec<IssueLink>> {
-    if !plugin_can_publish() {
-        return Ok(vec![]);
-    }
     let issue = IssueService::get_by_id(pool, id).await?;
     let Some(r) = binding(pool, issue.project_id).await? else {
-        return if direct {
-            Err(invalid("No active GitLab links"))
-        } else {
-            Ok(vec![])
-        };
+        return Err(invalid("No active GitLab links"));
     };
     let links = active_links(pool, &r, id).await?;
     let client = r.connection(pool).await?.client()?;
@@ -529,7 +513,7 @@ pub(crate) async fn mirror_comment(
         Some(user) => login(pool, user).await?.map(|l| format!("@{l}")),
         None => None,
     };
-    let body = repository::comment_body(login, plugin, text);
+    let body = repository::comment_body(login, Some(plugin), text);
     let mut sent = Vec::new();
     for RoutedLink {
         link,
@@ -538,10 +522,7 @@ pub(crate) async fn mirror_comment(
     } in links
     {
         // Plugin grants cover only the calling project's primary repository.
-        if (plugin.is_some() || direct) && target != r.gitlab_project_id {
-            continue;
-        }
-        if active(pool, &binding, link.id).await?.is_none() {
+        if target != r.gitlab_project_id || active(pool, &binding, link.id).await?.is_none() {
             continue;
         }
         match client.note(target, link.number, &body).await {
@@ -549,7 +530,7 @@ pub(crate) async fn mirror_comment(
             Err(error) => warn_write("comment", id, target, link.number, error),
         }
     }
-    if sent.is_empty() && direct {
+    if sent.is_empty() {
         return Err(invalid("No GitLab comment delivered"));
     }
     Ok(sent)
@@ -560,24 +541,6 @@ pub(crate) async fn mirror_comment(
 // Do not hold a SQL transaction or the map lock across an HTTP request.
 type StatusLock = Arc<tokio::sync::Mutex<()>>;
 static STATUS: LazyLock<Mutex<HashMap<Uuid, StatusLock>>> = LazyLock::new(Default::default);
-
-/// One pass, unlike GitHub's: an edit made during it has its own mirror
-/// waiting for the lock, which publishes with what its own writer may do.
-pub(in crate::services) async fn mirror(
-    pool: DbPool,
-    id: Uuid,
-    field: repository::Field,
-) -> AppResult<()> {
-    use repository::Adapter;
-    serialized(id, async {
-        let issue = IssueService::get_by_id(&pool, id).await?;
-        match field.read(&issue) {
-            Some(change) => GitLab::apply(&pool, &issue, change, None, None).await,
-            None => Ok(()),
-        }
-    })
-    .await
-}
 
 pub(super) async fn serialized(
     id: Uuid,
@@ -596,38 +559,35 @@ pub(super) async fn serialized(
     work.await
 }
 
-pub(super) struct GitLab;
-
-impl repository::Adapter for GitLab {
-    type Remote = (i64, i64);
-
-    async fn apply(
-        pool: &DbPool,
-        issue: &Issue,
-        change: repository::Change,
-        except: Option<&Self::Remote>,
-        only: Option<repository::PendingTarget>,
-    ) -> AppResult<()> {
-        use repository::Change;
-        if !plugin_can_publish() {
-            return Ok(());
-        }
-        let primary_only = issue_social::ACTING_PLUGIN.try_with(|_| ()).is_ok();
-        let Some(r) = binding(pool, issue.project_id).await? else {
-            return Ok(());
-        };
-        let mut links = active_links(pool, &r, issue.id).await?;
-        links.retain(|link| {
-            only.is_none_or(|target| target.link == link.link.id)
-                && (!primary_only || link.binding == r.binding)
-                && except != Some(&(link.gitlab_project_id, link.link.number))
-                && !matches!(change, Change::State(state) if link.link.state == state)
-        });
-        if links.is_empty() {
-            return Ok(());
-        }
-        let client = r.connection(pool).await?.client()?;
-        let assignee = if let Change::Assign(Some(uid)) = change {
+/// Writes a queued value to its one link.
+pub(super) async fn apply(
+    pool: &DbPool,
+    issue: &Issue,
+    change: repository::Change,
+    job: repository::PendingTarget,
+) -> AppResult<()> {
+    use repository::Change;
+    let Some(r) = binding(pool, issue.project_id).await? else {
+        return Ok(());
+    };
+    let Some(RoutedLink {
+        link,
+        binding,
+        gitlab_project_id: target,
+    }) = active_links(pool, &r, issue.id)
+        .await?
+        .into_iter()
+        .find(|link| link.link.id == job.link)
+    else {
+        return Ok(());
+    };
+    let client = r.connection(pool).await?.client()?;
+    let body = match change {
+        Change::State(state) if link.state == state => return Ok(()),
+        Change::State("closed") => json!({"state_event":"close"}),
+        Change::State(_) => json!({"state_event":"reopen"}),
+        Change::Assign(None) => json!({"assignee_ids":[]}),
+        Change::Assign(Some(uid)) => {
             use crate::models::rbac::{Action, Resource};
             let Some(access) = super::assignee_access(pool, uid).await? else {
                 return Ok(());
@@ -638,111 +598,68 @@ impl repository::Adapter for GitLab {
             let Some(name) = login(pool, uid).await? else {
                 return Ok(());
             };
-            Some(name)
-        } else {
-            None
-        };
-        let mut members = HashMap::new();
-        for RoutedLink {
-            link,
-            binding,
-            gitlab_project_id: target,
-        } in links
-        {
-            let body = match change {
-                Change::Assign(_) => {
-                    if let Some(name) = &assignee {
-                        if let std::collections::hash_map::Entry::Vacant(slot) =
-                            members.entry(target)
-                        {
-                            if active(pool, &binding, link.id).await?.is_none() {
-                                continue;
-                            }
-                            let user = member_id(&client, target, name).await;
-                            slot.insert(if only.is_some() {
-                                user?
-                            } else {
-                                user.unwrap_or_default()
-                            });
-                        }
-                        let Some(user) = members[&target] else {
-                            continue;
-                        };
-                        json!({"assignee_ids":[user]})
-                    } else {
-                        json!({"assignee_ids":[]})
-                    }
-                }
-                Change::State(state) => {
-                    json!({"state_event":if state=="closed"{"close"}else{"reopen"}})
-                }
-            };
-            if let Some(target) = only
-                && !target.active(pool).await?
-            {
+            let Some(user) = member_id(&client, target, &name).await? else {
                 return Ok(());
-            }
-            let Some(before) = active(pool, &binding, link.id).await? else {
-                continue;
             };
-            let remote = match client
-                .write(
-                    Method::PUT,
-                    &format!("projects/{}/issues/{}", target, link.number),
-                    body,
+            json!({"assignee_ids":[user]})
+        }
+    };
+    if !job.active(pool).await? {
+        return Ok(());
+    }
+    let Some(before) = active(pool, &binding, link.id).await? else {
+        return Ok(());
+    };
+    let remote = client
+        .write(
+            Method::PUT,
+            &format!("projects/{}/issues/{}", target, link.number),
+            body,
+        )
+        .await
+        .map_err(|error| {
+            warn_write("update", issue.id, target, link.number, error);
+            AppError::Internal("GitLab update failed".into())
+        })?;
+    // Bot hooks are ignored. Order this response against human edits
+    // using GitLab's clock, and advance only the field we wrote.
+    let updated = super::revision(&remote["updated_at"]);
+    match change {
+        Change::State(state) => {
+            // Without a revision, only refresh an unchanged cache.
+            sqlx::query(
+                "UPDATE gitlab_links SET state=$1, state_updated_us=COALESCE($2,state_updated_us)
+                 WHERE binding=$3 AND number=$4
+                 AND EXISTS (SELECT 1 FROM gitlab_active_targets WHERE binding=$3)
+                 AND (($2 IS NOT NULL AND (state_updated_us IS NULL OR state_updated_us < $2))
+                   OR ($2 IS NULL AND state_updated_us IS NOT DISTINCT FROM $5 AND state=$6))",
+            )
+            .bind(state)
+            .bind(updated)
+            .bind(&binding)
+            .bind(link.number)
+            .bind(before.state_updated_us)
+            .bind(&link.state)
+            .execute(pool)
+            .await?;
+        }
+        Change::Assign(_) => {
+            if let Some(updated) = updated {
+                sqlx::query(
+                    "UPDATE gitlab_links SET assignee_updated_us=$1
+                     WHERE binding=$2 AND number=$3
+                     AND EXISTS (SELECT 1 FROM gitlab_active_targets WHERE binding=$2)
+                     AND (assignee_updated_us IS NULL OR assignee_updated_us < $1)",
                 )
-                .await
-            {
-                Ok(remote) => remote,
-                Err(error) => {
-                    warn_write("update", issue.id, target, link.number, error);
-                    if only.is_some() {
-                        return Err(AppError::Internal("GitLab update failed".into()));
-                    }
-                    continue;
-                }
-            };
-            // Bot hooks are ignored. Order this response against human edits
-            // using GitLab's clock, and advance only the field we wrote.
-            let updated = super::revision(&remote["updated_at"]);
-            match change {
-                Change::State(state) => {
-                    // Without a revision, only refresh an unchanged cache.
-                    sqlx::query(
-                        "UPDATE gitlab_links SET state=$1, state_updated_us=COALESCE($2,state_updated_us)
-                         WHERE binding=$3 AND number=$4
-                         AND EXISTS (SELECT 1 FROM gitlab_active_targets WHERE binding=$3)
-                         AND (($2 IS NOT NULL AND (state_updated_us IS NULL OR state_updated_us < $2))
-                           OR ($2 IS NULL AND state_updated_us IS NOT DISTINCT FROM $5 AND state=$6))",
-                    )
-                    .bind(state)
-                    .bind(updated)
-                    .bind(&binding)
-                    .bind(link.number)
-                    .bind(before.state_updated_us)
-                    .bind(&link.state)
-                    .execute(pool)
-                    .await?;
-                }
-                Change::Assign(_) => {
-                    if let Some(updated) = updated {
-                        sqlx::query(
-                            "UPDATE gitlab_links SET assignee_updated_us=$1
-                             WHERE binding=$2 AND number=$3
-                             AND EXISTS (SELECT 1 FROM gitlab_active_targets WHERE binding=$2)
-                             AND (assignee_updated_us IS NULL OR assignee_updated_us < $1)",
-                        )
-                        .bind(updated)
-                        .bind(&binding)
-                        .bind(link.number)
-                        .execute(pool)
-                        .await?;
-                    }
-                }
+                .bind(updated)
+                .bind(&binding)
+                .bind(link.number)
+                .execute(pool)
+                .await?;
             }
         }
-        Ok(())
     }
+    Ok(())
 }
 
 // A positive budget means no POST has been accepted. NULL is deliberately

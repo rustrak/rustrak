@@ -70,6 +70,23 @@ impl IssueSocialService {
         activity_type: &str,
         data: &str,
     ) -> AppResult<ActivityEntry> {
+        Self::insert_activity(
+            &mut *pool.acquire().await?,
+            issue_id,
+            user_id,
+            activity_type,
+            data,
+        )
+        .await
+    }
+
+    async fn insert_activity(
+        conn: &mut <crate::db::Db as sqlx::Database>::Connection,
+        issue_id: Uuid,
+        user_id: Option<i32>,
+        activity_type: &str,
+        data: &str,
+    ) -> AppResult<ActivityEntry> {
         let id = Uuid::new_v4();
         // Set created_at in-app for sub-second precision so the activity log has
         // a reliable chronological order (SQLite's datetime('now') default is
@@ -88,7 +105,7 @@ impl IssueSocialService {
         .bind(activity_type)
         .bind(data)
         .bind(Utc::now())
-        .fetch_one(pool)
+        .fetch_one(conn)
         .await?;
         Ok(entry)
     }
@@ -140,7 +157,7 @@ impl IssueSocialService {
         Self::add_activity_on(executor, issue_id, user_id, "set_status", &data).await
     }
 
-    /// Adds a comment (note) to an issue.
+    /// Adds a comment (note) to an issue, and queues it for GitLab.
     pub async fn add_comment(
         pool: &DbPool,
         issue_id: Uuid,
@@ -148,7 +165,11 @@ impl IssueSocialService {
         text: &str,
     ) -> AppResult<ActivityEntry> {
         let data = serde_json::json!({ "text": text }).to_string();
-        Self::add_activity(pool, issue_id, user_id, "note", &data).await
+        let mut tx = pool.begin().await?;
+        let entry = Self::insert_activity(&mut tx, issue_id, user_id, "note", &data).await?;
+        super::gitlab::outbox::comment(&mut tx, issue_id, user_id, text).await?;
+        tx.commit().await?;
+        Ok(entry)
     }
 
     /// Lists an issue's activity, newest first.

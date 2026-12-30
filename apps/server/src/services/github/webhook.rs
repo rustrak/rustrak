@@ -94,8 +94,12 @@ async fn issues(pool: &DbPool, payload: &Value) -> AppResult<()> {
     for link in links {
         let issue = IssueService::get_by_id(pool, link.issue_id).await?;
         if issue.status != status {
-            IssueService::set_status(pool, issue.id, status, None).await?;
-            IssueSocialService::add_activity(pool, issue.id, None, "set_status", &data).await?;
+            let mut tx = pool.begin().await?;
+            IssueService::set_status_on(&mut tx, issue.id, None, status, None).await?;
+            IssueSocialService::add_activity_on(&mut tx, issue.id, None, "set_status", &data)
+                .await?;
+            repository::queue(&mut tx, issue.id, Field::Status).await?;
+            tx.commit().await?;
             repository::spawn(
                 "status sync",
                 repository::mirror(pool.clone(), issue.id, Field::Status, Some(source.clone())),
@@ -135,8 +139,10 @@ async fn assignee(
         None
     };
     for link in links {
-        let mut conn = pool.acquire().await?;
-        if repository::assign_on(&mut conn, link.issue_id, user_id).await? {
+        let mut tx = pool.begin().await?;
+        let changed = repository::assign_on(&mut tx, link.issue_id, user_id).await?;
+        tx.commit().await?;
+        if changed {
             repository::spawn(
                 "assignee sync",
                 repository::mirror(

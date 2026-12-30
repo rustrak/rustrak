@@ -199,10 +199,10 @@ function FrameSource({
 }) {
   const { Highlighter } = useSyntaxHighlighter();
   return (
-    // The code's own ground (`bg-code`): sunk into the frame card in dark,
+    // The code's own ground (`bg-surface-code`): sunk into the frame card in dark,
     // paper inside the grey card in light. The highlighter's colours are
     // tokens too, so both follow the theme.
-    <div className="overflow-x-auto border-border-divider border-t bg-code py-1.5 font-mono text-mono-sm leading-relaxed">
+    <div className="overflow-x-auto border-border-divider border-t bg-surface-code py-1.5 font-mono text-mono-sm leading-relaxed">
       {lines.map((line, i) => (
         // Deliberately not `line.lineNumber`. `buildFrameContextLines`
         // clamps its start at 0 when `pre_context` is longer than

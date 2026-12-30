@@ -120,6 +120,14 @@ export const Route = createFileRoute(
   component: EventView,
 });
 
+/** Whether the project has a repository; `null` until a read allowed says so. */
+function isConnected(
+  allowed: boolean,
+  read: { isSuccess: boolean; data?: unknown },
+) {
+  return allowed && read.isSuccess ? !!read.data : null;
+}
+
 /**
  * The event, a beat behind the address: stepping to the next event, or to
  * another issue, keeps the one on screen, dimmed, until the next is in,
@@ -137,11 +145,9 @@ function EventView() {
   const { data: navigation } = useSuspenseQuery(reads.navigation);
   const permissions = usePermissions();
   // Links to the source and assignees are extras: an issue opens without them.
-  const repository =
-    useQuery({
-      ...reads.repository,
-      enabled: permissions.can('project-github', 'read', projectId),
-    }).data ?? null;
+  const hubRead = permissions.can('project-github', 'read', projectId);
+  const hubQuery = useQuery({ ...reads.repository, enabled: hubRead });
+  const repository = hubQuery.data ?? null;
   // Non-blocking, but a failure shows in its section rather than as "none".
   const labRead = permissions.can('project-gitlab', 'read', projectId);
   const labQuery = useQuery({ ...reads.gitlabRepository, enabled: labRead });
@@ -189,9 +195,9 @@ function EventView() {
       aggregates={aggregates}
       activity={activity}
       code={code}
-      connected={repository !== null}
+      connected={isConnected(hubRead, hubQuery)}
       labCode={labCode}
-      labConnected={labRead && labQuery.isSuccess ? !!labRepo : null}
+      labConnected={isConnected(labRead, labQuery)}
       members={members}
       me={me}
     />

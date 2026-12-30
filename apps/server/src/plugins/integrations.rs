@@ -189,13 +189,12 @@ impl Caller {
             }
             CoreCall::GitLabComment(id, text) => {
                 let issue = self.repository_issue(&id).await?;
-                let links = crate::services::gitlab::sync::mirror_comment(
+                let links = crate::services::gitlab::sync::comment(
                     &self.pool,
                     issue.id,
                     self.user_id(),
-                    Some(&self.plugin),
+                    &self.plugin,
                     &text,
-                    true,
                 )
                 .await
                 .map_err(failure)?;

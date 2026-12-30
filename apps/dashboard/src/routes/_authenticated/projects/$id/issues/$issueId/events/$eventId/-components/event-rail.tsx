@@ -48,7 +48,7 @@ export function EventRail({
   /** What GitHub says about the issue; `null` when it could not be loaded. */
   code: IssueGitHub | null;
   /** Whether the project has a repository. */
-  connected: boolean;
+  connected: boolean | null;
   labCode: IssueGitHub | null;
   labConnected: boolean | null;
   members: Assignable[];
@@ -107,8 +107,9 @@ function hasCode(code: Code) {
 
 /**
  * A connected repository with nothing to say about this issue gets no block.
- * The lines that offer to connect one only show while the project has none:
- * using GitHub is not a reason to be asked for GitLab on every issue.
+ * The lines that offer to connect one only show once both reads say the project
+ * has none (`null` is not known): using GitHub is not a reason to be asked for
+ * GitLab on every issue.
  */
 function CodeRail({
   projectId,
@@ -119,12 +120,12 @@ function CodeRail({
 }: {
   projectId: number;
   code: Code;
-  connected: boolean;
+  connected: boolean | null;
   labCode: Code;
   labConnected: boolean | null;
 }) {
   const t = useTranslations('issues');
-  const offer = !connected && !labConnected;
+  const offer = connected === false && labConnected === false;
   if (!offer && !hasCode(code) && !hasCode(labCode)) return null;
   return (
     <RailBlock title={t('detail.code')}>

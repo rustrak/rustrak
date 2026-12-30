@@ -1,15 +1,16 @@
 //! Work accepted with a link or delivery, one row per destination. The
 //! immediate path and the recovery worker share the same per-issue lock.
 //! No database transaction spans a provider request.
-use super::{Conn, binding, client::safe_text, sync};
+use super::{Conn, binding, sync};
 use crate::{
     db::DbPool,
     error::{AppError, AppResult},
-    models::github::IssueLink,
+    models::{STATUS_RESOLVED, STATUS_UNRESOLVED, github::IssueLink},
     services::{
         IssueService,
         github::GitHubService,
-        repository::{self, Adapter, Field},
+        issue_social::{ACTING_PLUGIN, acting_plugin},
+        repository::{self, Adapter, Change, Field},
     },
 };
 use chrono::Utc;
@@ -25,6 +26,96 @@ pub(super) async fn backlink(tx: &mut Conn, link: &IssueLink, note: &str) -> App
     .bind(note)
     .fetch_one(tx)
     .await?)
+}
+
+/// A core permission grants a plugin the local edit. Publishing it takes the
+/// GitLab capability, and reaches only the calling project's own repository.
+/// `None` when it may not publish, else whether that limit applies.
+fn primary_only() -> Option<bool> {
+    ACTING_PLUGIN
+        .try_with(|plugin| plugin.gitlab.then_some(true))
+        .unwrap_or(Some(false))
+}
+
+/// Queues the field as the caller's transaction leaves it, replacing what
+/// waits for the same links. What a plugin may not publish is never queued,
+/// so it neither reaches GitLab nor drops the value someone else queued.
+pub(in crate::services) async fn local(tx: &mut Conn, issue: Uuid, field: Field) -> AppResult<()> {
+    let Some(primary_only) = primary_only() else {
+        return Ok(());
+    };
+    let kind = match field {
+        Field::Status => "status",
+        Field::Assignee => "assignee",
+    };
+    sqlx::query(
+        "DELETE FROM gitlab_outbox WHERE issue_id=$1 AND kind=$2 AND gitlab_link IN (
+             SELECT l.id FROM gitlab_links l JOIN gitlab_active_targets t ON t.binding=l.binding
+             WHERE l.issue_id=$1 AND (NOT $3 OR t.binding=t.source_binding))",
+    )
+    .bind(issue)
+    .bind(kind)
+    .bind(primary_only)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO gitlab_outbox(issue_id,source_binding,gitlab_link,kind,value)
+         SELECT i.id,r.binding,l.id,$2,
+                CASE WHEN $2='status' THEN i.status
+                     WHEN i.assigned_to IS NULL THEN NULL
+                     WHEN COALESCE(i.assignee_type,'user')='user' THEN CAST(i.assigned_to AS TEXT)
+                     ELSE i.assignee_type END
+         FROM issues i JOIN gitlab_repositories r ON r.project_id=i.project_id
+         JOIN gitlab_active_targets t ON t.source_binding=r.binding
+         JOIN gitlab_links l ON l.binding=t.binding AND l.issue_id=i.id
+         WHERE i.id=$1 AND (NOT $3 OR t.binding=r.binding) ORDER BY l.id",
+    )
+    .bind(issue)
+    .bind(kind)
+    .bind(primary_only)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+/// Queues a new local comment for the issue's links. The marker, which GitLab
+/// does not show, tells a retry whether this one was already accepted.
+pub(in crate::services) async fn comment(
+    tx: &mut Conn,
+    issue: Uuid,
+    user: Option<i32>,
+    text: &str,
+) -> AppResult<()> {
+    let Some(primary_only) = primary_only() else {
+        return Ok(());
+    };
+    let login: Option<String> = sqlx::query_scalar("SELECT gitlab_login FROM users WHERE id=$1")
+        .bind(user)
+        .fetch_optional(&mut *tx)
+        .await?
+        .flatten();
+    let body = repository::comment_body(
+        login.map(|login| format!("@{login}")),
+        acting_plugin().as_deref(),
+        text,
+    );
+    sqlx::query(
+        "INSERT INTO gitlab_outbox(issue_id,source_binding,gitlab_link,kind,value)
+         SELECT i.id,r.binding,l.id,'comment',$2
+         FROM issues i JOIN gitlab_repositories r ON r.project_id=i.project_id
+         JOIN gitlab_active_targets t ON t.source_binding=r.binding
+         JOIN gitlab_links l ON l.binding=t.binding AND l.issue_id=i.id
+         WHERE i.id=$1 AND (NOT $3 OR t.binding=r.binding) ORDER BY l.id",
+    )
+    .bind(issue)
+    .bind(format!(
+        "{body}\n\n<!-- rustrak-{} -->",
+        Uuid::new_v4().simple()
+    ))
+    .bind(primary_only)
+    .execute(tx)
+    .await?;
+    Ok(())
 }
 
 /// Capture the exact links, not a list to rediscover after a reconnect.
@@ -101,7 +192,7 @@ impl Pending {
 
     async fn send(&self, pool: &DbPool) -> AppResult<()> {
         let issue = IssueService::get_by_id(pool, self.issue_id).await?;
-        if self.kind == "backlink" {
+        if matches!(self.kind.as_str(), "backlink" | "comment") {
             let Some(r) = binding(pool, issue.project_id).await? else {
                 return Ok(());
             };
@@ -128,11 +219,12 @@ impl Pending {
                 let notes = client
                     .pages(&format!("projects/{project}/issues/{number}/notes"), &[])
                     .await?;
-                let body = safe_text(note);
-                if notes
-                    .iter()
-                    .any(|n| n["author"]["id"] == c.bot_id && n["body"] == body)
-                {
+                // Its only line, or a comment's marker.
+                let mark = note.lines().last().unwrap_or_default();
+                if notes.iter().any(|n| {
+                    n["author"]["id"] == c.bot_id
+                        && n["body"].as_str().is_some_and(|body| body.contains(mark))
+                }) {
                     return Ok(());
                 }
             }
@@ -143,6 +235,23 @@ impl Pending {
                     .map_err(|e| AppError::Internal(e.to_string()))?;
             }
             return Ok(());
+        }
+        if let Some(link) = self.gitlab_link {
+            // The value queued, not the issue's own: an allowed edit replaces
+            // this job, so any other value is one a plugin may not publish.
+            let change = match (self.kind.as_str(), self.value.as_deref()) {
+                ("status", Some(STATUS_RESOLVED)) => Change::State("closed"),
+                ("status", Some(STATUS_UNRESOLVED)) => Change::State("open"),
+                ("assignee", None) => Change::Assign(None),
+                ("assignee", Some(user)) => match user.parse() {
+                    Ok(user) => Change::Assign(Some(user)),
+                    // A team, which GitLab has no equivalent of.
+                    Err(_) => return Ok(()),
+                },
+                _ => return Ok(()),
+            };
+            let target = repository::PendingTarget { link, job: self.id };
+            return sync::apply(pool, &issue, change, target).await;
         }
         // A later local edit has its own sync and permissions. A retry
         // cannot authorize a different value on behalf of an old hook.
@@ -165,19 +274,7 @@ impl Pending {
         let Some(change) = field.read(&issue) else {
             return Ok(());
         };
-        if let Some(id) = self.gitlab_link {
-            sync::GitLab::apply(
-                pool,
-                &issue,
-                change,
-                None,
-                Some(repository::PendingTarget {
-                    link: id,
-                    job: self.id,
-                }),
-            )
-            .await
-        } else if let Some(id) = self.github_link {
+        if let Some(id) = self.github_link {
             GitHubService::apply(
                 pool,
                 &issue,
@@ -222,14 +319,17 @@ pub(in crate::services) async fn active(pool: &DbPool, id: i64) -> AppResult<boo
     .await?)
 }
 
-pub(super) async fn deliver(pool: &DbPool, issue: Uuid, id: i64) -> AppResult<()> {
+/// `seen` is the next attempt the caller read. Another sync that failed since
+/// has moved it, and this one then leaves the row for its next turn.
+pub(super) async fn deliver(pool: &DbPool, issue: Uuid, id: i64, seen: i64) -> AppResult<()> {
     sync::serialized(issue, async {
         // Claim after waiting. A successful competing attempt, superseding
         // edit or unlink will already have removed this exact row.
         let Some(job) = sqlx::query_as::<_, Pending>(
-            "UPDATE gitlab_outbox SET attempts=attempts+1 WHERE id=$1 RETURNING *",
+            "UPDATE gitlab_outbox SET attempts=attempts+1 WHERE id=$1 AND next_attempt=$2 RETURNING *",
         )
         .bind(id)
+        .bind(seen)
         .fetch_optional(pool)
         .await?
         else {
@@ -257,9 +357,9 @@ pub(super) async fn deliver(pool: &DbPool, issue: Uuid, id: i64) -> AppResult<()
     .await
 }
 
-async fn drain(pool: &DbPool, jobs: Vec<(Uuid, i64)>) {
-    for (issue, id) in jobs {
-        if let Err(error) = deliver(pool, issue, id).await {
+async fn drain(pool: &DbPool, jobs: Vec<(Uuid, i64, i64)>) {
+    for (issue, id, seen) in jobs {
+        if let Err(error) = deliver(pool, issue, id, seen).await {
             log::warn!("GitLab delivery {id} for issue {issue} failed: {error}");
         }
     }
@@ -270,7 +370,7 @@ pub(super) fn resume(pool: &DbPool, project: i64, delivery: &str) {
     let delivery = delivery.to_owned();
     repository::spawn("GitLab webhook sync", async move {
         let jobs = sqlx::query_as(
-            "SELECT issue_id,id FROM gitlab_outbox WHERE project=$1 AND delivery=$2 ORDER BY id",
+            "SELECT issue_id,id,next_attempt FROM gitlab_outbox WHERE project=$1 AND delivery=$2 ORDER BY id",
         )
         .bind(project)
         .bind(delivery)
@@ -281,10 +381,23 @@ pub(super) fn resume(pool: &DbPool, project: i64, delivery: &str) {
     });
 }
 
+/// Sends what an edit just queued for this issue.
+pub(in crate::services) async fn flush(pool: &DbPool, issue: Uuid) -> AppResult<()> {
+    let jobs = sqlx::query_as(
+        "SELECT issue_id,id,next_attempt FROM gitlab_outbox WHERE issue_id=$1 AND next_attempt <= $2 ORDER BY id",
+    )
+    .bind(issue)
+    .bind(Utc::now().timestamp())
+    .fetch_all(pool)
+    .await?;
+    drain(pool, jobs).await;
+    Ok(())
+}
+
 /// Resume interrupted writes at startup and retry failed targets with backoff.
 pub async fn retry_pending(pool: &DbPool) -> AppResult<()> {
     let jobs = sqlx::query_as(
-        "SELECT issue_id,id FROM gitlab_outbox WHERE next_attempt <= $1 ORDER BY next_attempt,id LIMIT 100",
+        "SELECT issue_id,id,next_attempt FROM gitlab_outbox WHERE next_attempt <= $1 ORDER BY next_attempt,id LIMIT 100",
     ).bind(Utc::now().timestamp()).fetch_all(pool).await?;
     drain(pool, jobs).await;
     Ok(())

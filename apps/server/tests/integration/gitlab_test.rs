@@ -1061,7 +1061,14 @@ async fn webhook_changes_reach_both_providers_without_echoing_the_same_number() 
         let response = test::call_service(&app, hook.to_request()).await;
         assert!(response.status().is_success());
         crate::common::eventually(|| async {
-            (github.issue_writes().len() >= before.0 + hub.as_slice().len()
+            // A relay is still running after its write until its row is gone.
+            let drained: bool =
+                sqlx::query_scalar("SELECT NOT EXISTS(SELECT 1 FROM gitlab_outbox)")
+                    .fetch_one(&db.pool)
+                    .await
+                    .unwrap();
+            (drained
+                && github.issue_writes().len() >= before.0 + hub.as_slice().len()
                 && lab_writes().len() >= before.1 + lab.as_slice().len()
                 && alive_tasks() <= tasks)
                 .then_some(())
@@ -1394,6 +1401,7 @@ async fn a_pending_link_catches_up_and_status_writes_wait_for_the_previous_respo
         IssueService::resolve(&db.pool, issue.id).await.unwrap();
         release.send(()).unwrap();
         second.await.unwrap();
+        mirror().await.unwrap();
     });
     first.unwrap();
     assert_eq!(cache().await, "closed");
@@ -2728,6 +2736,9 @@ async fn same_iid_in_an_unbound_target_routes_both_ways_without_echo() {
             .unwrap()
             .contains(&run.issue.id.to_string())
     );
+    rustrak::services::IssueSocialService::add_comment(&db.pool, run.issue.id, None, "Hello")
+        .await
+        .unwrap();
     mirror_comment(db.pool.clone(), run.issue.id, None, None, "Hello".into())
         .await
         .unwrap();
@@ -2878,6 +2889,9 @@ async fn removal_reauthorization_and_rebinding_do_not_resurrect_historical_links
             .is_resolved()
     );
     let comment = async || {
+        rustrak::services::IssueSocialService::add_comment(&db.pool, run.issue.id, None, "local")
+            .await
+            .unwrap();
         mirror_comment(db.pool.clone(), run.issue.id, None, None, "local".into())
             .await
             .unwrap()
@@ -3551,13 +3565,23 @@ async fn an_edit_made_while_github_is_closing_wins() {
     .await;
 }
 
+/// The first write holds the issue's lock while a person, then a plugin
+/// without the GitLab grant, change both fields behind it.
 #[actix_web::test]
 async fn a_persons_write_never_publishes_a_denied_plugins_edit() {
+    use rustrak::models::StatusChange;
     use rustrak::services::issue_social::{ACTING_PLUGIN, ActingPlugin};
     let run = AutoCreate::new().await;
     let pool = &run.db.pool;
     let admin = token(&run.db).await;
     let app = crate::common::app_with_config(pool, test_config()).await;
+    let user =
+        crate::common::seed_user(pool, "dev@example.test", rustrak::models::UserRole::Admin).await;
+    sqlx::query("UPDATE users SET gitlab_login='dev' WHERE id=$1")
+        .bind(user.id)
+        .execute(pool)
+        .await
+        .unwrap();
     request!(
         app,
         admin,
@@ -3566,35 +3590,136 @@ async fn a_persons_write_never_publishes_a_denied_plugins_edit() {
         json!({"reference":"7"}),
         201
     );
-    IssueService::resolve(pool, run.issue.id).await.unwrap();
+    let id = run.issue.id;
+    let set = |status| IssueService::change_status(pool, id, StatusChange::Set(status, None), None);
+    let assign = async |user| {
+        IssueService::assign(pool, id, user, None).await.unwrap();
+        rustrak::services::repository::spawn(
+            "assignee sync",
+            rustrak::services::repository::mirror_assignee(pool.clone(), id),
+        );
+    };
     let (wait, release) = run.fake.pause("PUT", "/api/v4/projects/42/issues/7");
-    let (person, ()) = tokio::join!(
-        rustrak::services::repository::mirror_status(pool.clone(), run.issue.id),
-        async {
-            wait.await.unwrap();
-            let plugin = ActingPlugin {
-                name: "hello".into(),
-                gitlab: false,
-            };
-            let reopen = rustrak::models::StatusChange::Set("unresolved", None);
-            ACTING_PLUGIN
-                .scope(
-                    plugin,
-                    IssueService::change_status(pool, run.issue.id, reopen, None),
-                )
-                .await
-                .unwrap();
-            release.send(()).unwrap();
-        }
-    );
-    person.unwrap();
+    set("resolved").await.unwrap();
+    wait.await.unwrap();
+    set("unresolved").await.unwrap();
+    assign(Some(user.id)).await;
+    let plugin = ActingPlugin {
+        name: "hello".into(),
+        gitlab: false,
+    };
+    ACTING_PLUGIN
+        .scope(plugin, async {
+            set("resolved").await.unwrap();
+            assign(None).await;
+        })
+        .await;
+    release.send(()).unwrap();
+    let writes = || {
+        run.fake
+            .calls()
+            .into_iter()
+            .filter(|c| c.method == "PUT")
+            .map(|c| c.body)
+            .collect::<Vec<_>>()
+    };
+    crate::common::eventually(|| async { (writes().len() >= 3).then_some(()) }).await;
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-    let writes: Vec<_> = run
-        .fake
-        .calls()
+    let (states, people): (Vec<_>, Vec<_>) = writes()
         .into_iter()
-        .filter(|c| c.method == "PUT")
-        .map(|c| c.body)
-        .collect();
-    assert_eq!(writes, [json!({"state_event":"close"})]);
+        .partition(|body| body["state_event"].is_string());
+    assert_eq!(
+        states,
+        [
+            json!({"state_event":"close"}),
+            json!({"state_event":"reopen"})
+        ]
+    );
+    assert_eq!(people, [json!({"assignee_ids":[20]})]);
+}
+
+/// Resolving, assigning and commenting while GitLab is down. It did store the
+/// first comment, and only its answer was lost.
+#[actix_web::test]
+async fn local_edits_reach_gitlab_after_an_outage() {
+    const ISSUE: &str = "/api/v4/projects/42/issues/7";
+    const NOTES: &str = "/api/v4/projects/42/issues/7/notes";
+    let run = AutoCreate::new().await;
+    let pool = &run.db.pool;
+    let admin = token(&run.db).await;
+    let app = crate::common::app_with_config(pool, test_config()).await;
+    let user =
+        crate::common::seed_user(pool, "dev@example.test", rustrak::models::UserRole::Admin).await;
+    sqlx::query("UPDATE users SET gitlab_login='dev' WHERE id=$1")
+        .bind(user.id)
+        .execute(pool)
+        .await
+        .unwrap();
+    request!(
+        app,
+        admin,
+        post,
+        &run.link_path(),
+        json!({"reference":"7"}),
+        201
+    );
+    let before = run.fake.calls().len();
+    for _ in 0..2 {
+        run.fake.reply("PUT", ISSUE, 503, json!({}));
+        run.fake.reply("POST", NOTES, 503, json!({}));
+    }
+    let path = format!("/api/projects/{}/issues/{}", run.project.id, run.issue.id);
+    request!(
+        app,
+        admin,
+        patch,
+        &path,
+        json!({"status":"resolved","assigned_to":user.id}),
+        200
+    );
+    for text in ["First", "Second"] {
+        request!(
+            app,
+            admin,
+            post,
+            &format!("{path}/comments"),
+            json!({"text":text}),
+            201
+        );
+    }
+    let writes = |method: &str| {
+        run.fake.calls()[before..]
+            .iter()
+            .filter(|c| c.method == method)
+            .map(|c| c.body.clone())
+            .collect::<Vec<_>>()
+    };
+    crate::common::eventually(|| async {
+        (writes("PUT").len() == 2 && writes("POST").len() == 2).then_some(())
+    })
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let stored = json!([{"author":{"id":10},"body":writes("POST")[0]["body"]}]);
+    for _ in 0..2 {
+        run.fake.reply("GET", NOTES, 200, stored.clone());
+    }
+    sqlx::query("UPDATE gitlab_outbox SET next_attempt=0")
+        .execute(pool)
+        .await
+        .unwrap();
+    rustrak::services::gitlab::retry_pending(pool)
+        .await
+        .unwrap();
+    let puts = writes("PUT").split_off(2);
+    assert_eq!(puts.len(), 2, "{puts:?}");
+    assert!(puts.contains(&json!({"state_event":"close"})));
+    assert!(puts.contains(&json!({"assignee_ids":[20]})));
+    let notes = writes("POST").split_off(2);
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0]["body"].as_str().unwrap().contains("Second"));
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM gitlab_outbox")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
 }

@@ -16,6 +16,7 @@ use crate::protocol::clamp;
 use crate::services::escalation::EscalationService;
 use crate::services::event::{EventLink, EventRow};
 use crate::services::rate_limit::{QuotaScope, admit_batch, lock_quota_rows, write_quota_rows};
+use crate::services::repository;
 use crate::services::resolution::{self, StoredResolution};
 use crate::services::snooze::SnoozeService;
 use crate::services::{DenormalizedFields, IssueService, ResolutionService};
@@ -745,6 +746,7 @@ async fn write_batch(
     }
     for fold in touched.iter().filter(|f| f.regressed) {
         regression_activity(conn, fold.id, regressions.get(&fold.id)).await?;
+        repository::queue(conn, fold.id, repository::Field::Status).await?;
     }
     for fold in &touched {
         match &fold.lifted {
@@ -758,6 +760,7 @@ async fn write_batch(
                     &data.to_string(),
                 )
                 .await?;
+                repository::queue(conn, fold.id, repository::Field::Status).await?;
             }
             Some(Lift::Ongoing) => {
                 SnoozeService::delete(conn, fold.id).await?;
