@@ -172,7 +172,7 @@ test.describe('issues', () => {
     await expect(page.getByText('No issues found')).toBeVisible();
     await expect(rows).toHaveCount(0);
 
-    await page.getByRole('tab', { name: 'Resolved' }).click();
+    await page.getByRole('radio', { name: 'Resolved' }).click();
     await expect(rows).toHaveCount(projects.length);
     // The search stays: only the state changes. Read from the address, since
     // the rows would be there without it too.

@@ -1,5 +1,13 @@
 import type { IssuesListResponse, ProjectResponse } from '@rustrak/client';
-import { type DataTableQuery, Page, PageHeader, Skeleton } from '@rustrak/ui';
+import {
+  type DataTableQuery,
+  Page,
+  PageHeader,
+  Skeleton,
+  Tab,
+  TabList,
+  Tabs,
+} from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { useDeferredValue } from 'react';
@@ -12,7 +20,6 @@ import {
   issueListParams,
   withServerQuery,
 } from '@/features/issue/model/issue-table';
-import { IssueViewSwitch } from '@/features/issue/ui/components/issue-view-switch';
 import { IssuesTable } from '@/features/issue/ui/components/issues-table/issues-table';
 import { useAssignable } from '@/features/issue/ui/hooks/use-assignable';
 import { projectQueries } from '@/features/project/api/queries';
@@ -246,18 +253,26 @@ function IssuesScreen({
             : [<Skeleton key="summary" className="h-4 w-56" />]
         }
         tabs={
-          <IssueViewSwitch
-            view={view}
-            onViewChange={(next) =>
+          <Tabs
+            value={view}
+            onValueChange={(next) =>
               setQuery(
                 (previous) => ({
                   ...previous,
                   pagination: { ...previous.pagination, pageIndex: 0 },
                 }),
-                next,
+                next as IssueView,
               )
             }
-          />
+          >
+            <TabList>
+              {ISSUE_VIEWS.map((value) => (
+                <Tab key={value} value={value}>
+                  {tIssues(`table.views.${value}`)}
+                </Tab>
+              ))}
+            </TabList>
+          </Tabs>
         }
       />
 

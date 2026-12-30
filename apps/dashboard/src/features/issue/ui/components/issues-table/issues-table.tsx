@@ -28,6 +28,7 @@ import {
 import { noop, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Row } from '@tanstack/react-table';
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -80,6 +81,8 @@ export interface ListedProject {
 }
 
 interface IssuesTableProps {
+  /** Ahead of the query bar, which drops under it when both do not fit. */
+  toolbar?: ReactNode;
   /**
    * The project the list belongs to. Absent, the list spans projects, and
    * each row names its own out of `projects`.
@@ -113,6 +116,7 @@ interface IssuesTableProps {
  * the row's own menu, or for a ticked batch from the header.
  */
 export function IssuesTable({
+  toolbar,
   projectId,
   projects,
   page,
@@ -263,43 +267,46 @@ export function IssuesTable({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <QueryBar
-          className="min-w-0 flex-1"
-          fields={fields}
-          filters={query.filters}
-          search={query.search}
-          onChange={(next) => {
-            onQueryChange((previous) => ({
-              ...previous,
-              filters: next.filters,
-              search: next.search,
-              pagination: { ...previous.pagination, pageIndex: 0 },
-            }));
-            // A short id sent as the search opens its issue, in any project,
-            // as Sentry's direct hit does. Only when sent, never on load, so
-            // going back to the list does not bounce to the issue again; sent
-            // again unchanged, it opens it again, but a chip toggled beside
-            // it does not.
-            const ticket = ++lookup.current;
-            const sent =
-              next.search !== query.search ||
-              JSON.stringify(next.filters) === JSON.stringify(query.filters);
-            const shortId = sent && asShortId(next.search);
-            if (!shortId) return;
-            void queryClient
-              // Sent again, asked again: an issue that has just landed opens.
-              .query({ ...issueQueries.byShortId(shortId), staleTime: 0 })
-              .then((issue) => {
-                if (issue && ticket === lookup.current)
-                  router.push(
-                    `/projects/${issue.project_id}/issues/${issue.id}`,
-                  );
-              })
-              .catch(noop);
-          }}
-        />
-        <DataTableColumnsButton table={table} />
+      <div className="flex flex-wrap items-center gap-2">
+        {toolbar}
+        <div className="flex min-w-64 flex-1 items-center gap-2">
+          <QueryBar
+            className="min-w-0 flex-1"
+            fields={fields}
+            filters={query.filters}
+            search={query.search}
+            onChange={(next) => {
+              onQueryChange((previous) => ({
+                ...previous,
+                filters: next.filters,
+                search: next.search,
+                pagination: { ...previous.pagination, pageIndex: 0 },
+              }));
+              // A short id sent as the search opens its issue, in any project,
+              // as Sentry's direct hit does. Only when sent, never on load, so
+              // going back to the list does not bounce to the issue again; sent
+              // again unchanged, it opens it again, but a chip toggled beside
+              // it does not.
+              const ticket = ++lookup.current;
+              const sent =
+                next.search !== query.search ||
+                JSON.stringify(next.filters) === JSON.stringify(query.filters);
+              const shortId = sent && asShortId(next.search);
+              if (!shortId) return;
+              void queryClient
+                // Sent again, asked again: an issue that has just landed opens.
+                .query({ ...issueQueries.byShortId(shortId), staleTime: 0 })
+                .then((issue) => {
+                  if (issue && ticket === lookup.current)
+                    router.push(
+                      `/projects/${issue.project_id}/issues/${issue.id}`,
+                    );
+                })
+                .catch(noop);
+            }}
+          />
+          <DataTableColumnsButton table={table} />
+        </div>
       </div>
 
       <DataTable

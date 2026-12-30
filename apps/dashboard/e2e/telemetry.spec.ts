@@ -410,13 +410,13 @@ test('feedback resolved from every project is found and reopened there', async (
   await page.getByRole('button', { name: /^Resolve/ }).click();
   await expect(inbox).toHaveCount(0);
 
-  await page.getByRole('tab', { name: 'Resolved' }).click();
+  await page.getByRole('radio', { name: 'Resolved' }).click();
   await expect(inbox).toContainText('the cart empties itself');
   await expect(page).toHaveURL(picked);
   await page.getByRole('button', { name: /^Unresolve/ }).click();
   await expect(inbox).toHaveCount(0);
 
-  await page.getByRole('tab', { name: 'Inbox' }).click();
+  await page.getByRole('radio', { name: 'Inbox' }).click();
   await expect(inbox).toContainText('the cart empties itself');
   await expect(page).toHaveURL(picked);
 });

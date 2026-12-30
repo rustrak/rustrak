@@ -57,6 +57,7 @@ export type OnSearch = (
  * deferred one); which row is open is read live, so opening one never waits.
  */
 export function FeedbackMailbox({
+  className,
   feedback,
   search,
   page,
@@ -65,6 +66,7 @@ export function FeedbackMailbox({
   projectNames,
   renderReplay,
 }: {
+  className?: string;
   feedback: FeedbackListResponse;
   search: MailboxSearch;
   page: number;
@@ -146,7 +148,7 @@ export function FeedbackMailbox({
   useShortcuts({ j: () => step(1), k: () => step(-1), r: resolve, e: spam });
 
   return current ? (
-    <Page scroll={false} className="lg:flex-row">
+    <Page scroll={false} className={cn('lg:flex-row', className)}>
       {/* Narrow, the pane replaces the list once the reader picks one. */}
       <div
         className={cn(
@@ -198,9 +200,9 @@ export function FeedbackMailbox({
 }
 
 /** The rows and the open feedback as outlines, while the list loads. */
-export function FeedbackMailboxSkeleton() {
+export function FeedbackMailboxSkeleton({ className }: { className?: string }) {
   return (
-    <Page scroll={false} className="lg:flex-row">
+    <Page scroll={false} className={cn('lg:flex-row', className)}>
       <ul className="min-h-0 w-full flex-1 divide-y divide-border-divider overflow-hidden rounded-lg border border-border bg-panel lg:w-96 lg:flex-none xl:w-[28rem]">
         {Array.from({ length: 6 }, (_, row) => (
           // Placeholder rows have no identity beyond their position.

@@ -51,7 +51,7 @@ watching that test, and only that test, go red.
 | Every event of an issue can be read, not only the latest | `issues` | An unreachable previous event |
 | A search narrows the list and survives a reload | `issues` | Search not read back from the URL |
 | The all-projects list names each issue's project | `issues` | Rows labelled with another project |
-| Its Resolved tab lists what every project resolved, and keeps the search | `issues` | The state not sent to the API, or the search dropped with it |
+| Its Resolved filter lists what every project resolved, and keeps the search | `issues` | The state not sent to the API, or the search dropped with it |
 | **Everything else an SDK sends** | | |
 | A replay plays back the page the browser recorded | `replays` | A player that never starts, or a recording it cannot rebuild |
 | A recorded session is rebuilt at any moment, back as well as forward | `replays` | A seek back that keeps what came later, or a recorded change the player does not apply |
