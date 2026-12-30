@@ -31,22 +31,20 @@ Each event plays the replay from just before it happened. These issues fire your
 
 ## Every project at once
 
-**Issues** in the sidebar, above your projects, lists the open issues of every project in one table. It is the page to check when one product is split across several projects (a web app, its API, a mobile app) and you want to know what broke today without opening each one.
+**Issues** in the sidebar, above your projects, lists the issues of every project in one table. It is the page to check when one product is split across several projects (a web app, its API, a mobile app) and you want to know what broke today without opening each one.
 
 Two tabs split the page:
 
-- **Errors**: the open issues, newest activity first.
-- **Feedback**: the [user feedback](/usage/user-feedback) still in the inbox, with the same reading pane as a project's **User Feedback**.
+- **Errors**: the issues, newest activity first. Beside the search, choose **Open**, **Resolved**, **Archived** or **All**.
+- **Feedback**: the [user feedback](/usage/user-feedback), with the same reading pane as a project's **User Feedback**. Above the list, choose **Inbox**, **Resolved** or **Spam**.
 
-Each tab shows how many are waiting. The project picker at the top right narrows both tabs to the projects you tick, and keeps them when you switch tab. With nothing ticked, the page covers **All projects**: every project you can read issues on. The picker offers your first 100 projects.
+Both open on what is still waiting, and each shows how many that is. The project picker at the top right narrows both tabs to the projects you tick, and keeps them when you switch tab. With nothing ticked, the page covers **All projects**: every project you can read issues on. The picker offers your first 100 projects.
 
 <InteractiveDemo src="/demos/issues-all.openshowcase" />
 
 The table is the project issue list with one more column, **Project**, which shows each issue's project and its platform logo. The search bar and the column filters work the same, except that environment and release suggest no values: type `environment:production` and press Enter. Click a row to open the issue in its project.
 
 Ticked rows can come from different projects: resolving, archiving, setting the priority or deleting them sends one request to each project. Assigning across projects only offers **Assign to me** and **Unassign**, since each project has its own members.
-
-Resolved and archived issues are not listed here, and neither is feedback you resolved or marked as spam. To go through those, open the project.
 
 You only see the projects where you can read issues. A project you have no access to is left out, with no error, so the page never tells you it exists.
 

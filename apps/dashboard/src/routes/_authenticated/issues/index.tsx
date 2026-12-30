@@ -4,6 +4,8 @@ import {
   type DataTableQuery,
   Page,
   PageHeader,
+  SegmentedControl,
+  SegmentedItem,
   Separator,
   Skeleton,
   Tab,
@@ -183,6 +185,61 @@ function useOnSearch(): OnSearch {
 }
 
 /**
+ * Which state the open tab lists, beside its other filters. Not a second row
+ * of tabs: Errors and Feedback are what the page is about, this narrows it.
+ */
+function StateFilter() {
+  const t = useTranslations('issues');
+  const tPages = useTranslations('projectPages');
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const feedback = search.tab === 'feedback';
+  const options = feedback
+    ? MAILBOXES.map((box) => [box, tPages(`feedback.mailbox.${box}`)] as const)
+    : ISSUE_VIEWS.map((view) => [view, t(`table.views.${view}`)] as const);
+
+  return (
+    <SegmentedControl
+      aria-label={t('detail.status')}
+      value={feedback ? (search.mailbox ?? 'inbox') : (search.view ?? 'open')}
+      onValueChange={(next) =>
+        navigate({
+          // The defaults (`open`, `inbox`) are dropped from the address.
+          search: (prev) =>
+            validateIssuesSearch({
+              ...prev,
+              [feedback ? 'mailbox' : 'view']: next,
+              page: undefined,
+              selected: undefined,
+            }),
+        })
+      }
+    >
+      {options.map(([value, label]) => (
+        <SegmentedItem key={value} value={value}>
+          {label}
+        </SegmentedItem>
+      ))}
+    </SegmentedControl>
+  );
+}
+
+/** The feedback tab under its state filter, where the errors have theirs. */
+function FeedbackScreen({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <div className="flex px-page-gutter pt-page-gutter">
+        {/* As tall as the errors' search row, so it stays put between tabs. */}
+        <div className="flex items-center md:h-control-lg">
+          <StateFilter />
+        </div>
+      </div>
+      {children}
+    </>
+  );
+}
+
+/**
  * The open tab follows the address a beat behind: a new filter, page or tab
  * keeps what is on screen, dimmed, until the next list is in.
  */
@@ -206,7 +263,9 @@ function IssuesLoading() {
     <PageLoading>
       <IssuesFrame summary={null} loading>
         {tab === 'feedback' ? (
-          <FeedbackMailboxSkeleton />
+          <FeedbackScreen>
+            <FeedbackMailboxSkeleton className="pt-3" />
+          </FeedbackScreen>
         ) : (
           <ErrorsScreen loading />
         )}
@@ -291,6 +350,7 @@ function ErrorsScreen({
   return (
     <Page scroll={false}>
       <IssuesTable
+        toolbar={<StateFilter />}
         projects={projects}
         page={page}
         query={table.read(search)}
@@ -324,15 +384,18 @@ function FeedbackTab({
     <IssuesFrame
       summary={tPages('feedback.count', { count: feedback.total_count })}
     >
-      <FeedbackMailbox
-        feedback={feedback}
-        search={live}
-        page={search.page ?? 1}
-        isLoading={loading}
-        onSearch={onSearch}
-        projectNames={new Map(projects.map((p) => [p.id, p.name]))}
-        renderReplay={(feedback) => <FeedbackReplay feedback={feedback} />}
-      />
+      <FeedbackScreen>
+        <FeedbackMailbox
+          className="pt-3"
+          feedback={feedback}
+          search={live}
+          page={search.page ?? 1}
+          isLoading={loading}
+          onSearch={onSearch}
+          projectNames={new Map(projects.map((p) => [p.id, p.name]))}
+          renderReplay={(feedback) => <FeedbackReplay feedback={feedback} />}
+        />
+      </FeedbackScreen>
     </IssuesFrame>
   );
 }

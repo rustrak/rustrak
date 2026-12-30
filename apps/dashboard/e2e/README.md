@@ -51,6 +51,7 @@ watching that test, and only that test, go red.
 | Every event of an issue can be read, not only the latest | `issues` | An unreachable previous event |
 | A search narrows the list and survives a reload | `issues` | Search not read back from the URL |
 | The all-projects list names each issue's project | `issues` | Rows labelled with another project |
+| Its Resolved filter lists what every project resolved, and keeps the search | `issues` | The state not sent to the API, or the search dropped with it |
 | **Everything else an SDK sends** | | |
 | A replay plays back the page the browser recorded | `replays` | A player that never starts, or a recording it cannot rebuild |
 | A recorded session is rebuilt at any moment, back as well as forward | `replays` | A seek back that keeps what came later, or a recorded change the player does not apply |
@@ -74,6 +75,7 @@ watching that test, and only that test, go red.
 | A long log attribute opens in full from its row, line breaks kept | `telemetry` | A stack trace cut to one line with an ellipsis (#649) |
 | Opening another log line keeps it where it was clicked, with one open above it | `telemetry` | The router's scroll restoration moving the list on `?selected=` |
 | Resolved feedback leaves the inbox | `telemetry` | Feedback muted instead of resolved |
+| Feedback resolved from every project's page is found there, and reopened | `telemetry` | A mailbox no control reaches, or one that drops the project picked |
 | A failed check-in through the page's URL marks the monitor failing | `crons` | A failed run reported as OK |
 | A new-issue alert POSTs to its webhook | `alerts` | An alert saved without its channel |
 | Resolving an issue POSTs to the webhook of a `resolved` alert | `alerts` | The alert worker never firing resolutions |
