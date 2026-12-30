@@ -1030,7 +1030,9 @@ pub async fn rewrite_frames(
             before.in_0_40.extend(frames_before.in_0_40);
         }
     }
-    before.in_0_40.extend(correct_in_app(event_data, &sources));
+    let in_app_before = correct_in_app(event_data, &sources);
+    before.in_0_41.extend(in_app_before.in_0_41);
+    before.in_0_40.extend(in_app_before.in_0_40);
 
     Ok(before)
 }
@@ -1038,15 +1040,27 @@ pub async fn rewrite_frames(
 /// The event's keys whose `values` carry stack traces.
 const STACKTRACE_ROOTS: [&str; 2] = ["exception", "threads"];
 
-/// The original source's URL of each frame a source map resolved, by root key,
-/// value index and frame index.
-type SourceUrls = HashMap<(&'static str, usize, usize), String>;
+/// Where a frame's source map put it: the original source's URL, and whether
+/// the map's `ignoreList` names that source.
+struct MappedSource {
+    url: String,
+    ignored: bool,
+}
+
+/// What a source map resolved each frame to, by root key, value index and
+/// frame index.
+type SourceUrls = HashMap<(&'static str, usize, usize), MappedSource>;
 
 /// Sets `in_app` on the JavaScript frames whose location decides it, as
 /// Sentry's `process_js_stacktraces` does. The SDK sees only the URL it runs
-/// from, which a bundle's packages share. Returns the values that changed.
-fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> FieldsBefore {
-    let mut before = FieldsBefore::new();
+/// from, which a bundle's packages share.
+///
+/// A source its map lists in `ignoreList` is not the app either, whatever its
+/// URL says: the map's author marked it as generated code, like a bundler
+/// runtime, that a reader should skip over. No earlier release read the list,
+/// so such a frame alone adds the value 0.41 and 0.40 had.
+fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> EarlierFields {
+    let mut before = EarlierFields::default();
     let event_platform = event_data["platform"].as_str().map(str::to_string);
     for root_key in STACKTRACE_ROOTS {
         let Some(values) = event_data
@@ -1064,20 +1078,26 @@ fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> F
                 continue;
             };
             for (frame_idx, frame) in frames.iter_mut().enumerate() {
-                let in_app = match sources.get(&(root_key, value_idx, frame_idx)) {
-                    Some(url) => is_in_app(url),
+                let mapped = sources.get(&(root_key, value_idx, frame_idx));
+                let in_app = match mapped {
+                    Some(mapped) if mapped.ignored => Some(false),
+                    Some(mapped) => is_in_app(&mapped.url),
                     None => unmapped_in_app(frame, event_platform.as_deref()),
                 };
                 let Some(in_app) = in_app else { continue };
                 let old = std::mem::replace(&mut frame["in_app"], in_app.into());
-                if (old == true) != in_app {
-                    before.push((
-                        format!(
-                            "/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}/in_app"
-                        ),
-                        old,
-                    ));
+                if (old == true) == in_app {
+                    continue;
                 }
+                let pointer =
+                    format!("/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}/in_app");
+                // 0.41 corrected in_app from the map's URL, which an ignored
+                // source would have made in-app, so it needs the list's answer
+                // put back too.
+                if mapped.is_some_and(|mapped| mapped.ignored) {
+                    before.in_0_41.push((pointer.clone(), old.clone()));
+                }
+                before.in_0_40.push((pointer, old));
             }
         }
     }
@@ -1331,7 +1351,13 @@ async fn rewrite_frames_under(
             if let Some(source) = resolved.source {
                 let script = abs_path.as_deref().or(filename.as_deref());
                 let url = source_url(script, &source);
-                sources.insert((root_key, value_idx, frame_idx), url);
+                sources.insert(
+                    (root_key, value_idx, frame_idx),
+                    MappedSource {
+                        url,
+                        ignored: resolved.ignored,
+                    },
+                );
             }
         }
     }
@@ -1375,6 +1401,8 @@ pub(crate) fn find_token(
 struct ResolvedFrame {
     /// The original source, if the map names it.
     source: Option<String>,
+    /// Whether the map's `ignoreList` names that source.
+    ignored: bool,
     /// The identifier it stopped at: at a call, the name of what it calls.
     token: Option<String>,
     function_up_to_0_41: String,
@@ -1417,6 +1445,9 @@ fn resolve_frame(
 
     let section = std::ptr::from_ref(sm) as usize;
     let src_id = token.get_src_id();
+    // The map's author marked this source as generated code to skip over, as a
+    // bundler runtime is.
+    let ignored = sm.ignore_list().any(|&idx| idx == src_id);
     let contents = |idx| sm.get_source_contents(idx).unwrap_or_default();
     let load = |idx| SourceLines {
         ranges: line_ranges(contents(idx)),
@@ -1521,6 +1552,7 @@ fn resolve_frame(
     frame["post_context"] = post_context.into();
     Some(ResolvedFrame {
         source: original_file,
+        ignored,
         token: token_name.filter(|name| !name.is_empty()),
         function_up_to_0_41,
         context_line_up_to_0_41,

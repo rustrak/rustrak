@@ -959,6 +959,130 @@ async fn mapped_frame(script: &str, source: &str, in_app: serde_json::Value) -> 
     event["exception"]["values"][0]["stacktrace"]["frames"][0].take()
 }
 
+/// A map's `ignoreList` names the sources its author marked as generated code
+/// to skip over, as a bundler's runtime is. The SDK sends those frames as part
+/// of the bundle it runs from, so only the map can tell they are not the app.
+#[rstest::rstest]
+#[case::listed(json!([0]), false)]
+#[case::another_source_listed(json!([1]), true)]
+#[case::empty(json!([]), true)]
+#[case::absent(serde_json::Value::Null, true)]
+#[tokio::test]
+async fn a_listed_source_is_not_in_app(
+    #[case] ignore_list: serde_json::Value,
+    #[case] in_app: bool,
+) {
+    let mut map = json!({
+        "version": 3,
+        // Both sources start with `webpack:`, which alone would be in-app.
+        "sources": ["webpack://shop/./webpack/bootstrap", "webpack://shop/./src/cart.ts"],
+        "sourcesContent": ["runPage();", "throw new Error('test');"],
+        "mappings": "AAAA;ACAA"
+    });
+    if !ignore_list.is_null() {
+        map["ignoreList"] = ignore_list;
+    }
+    let files = BuildFiles {
+        source_map: map.to_string(),
+        minified_source: None,
+    };
+    let mut event = make_event("https://shop.example/cart.min.js", "abc123", 1, 0);
+    event["platform"] = json!("javascript");
+    event["exception"]["values"][0]["stacktrace"]["frames"][0]["in_app"] = json!(true);
+    let before = rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(frame["filename"], "webpack://shop/./webpack/bootstrap");
+    assert_eq!(frame["in_app"], in_app);
+    let changed = "/exception/values/0/stacktrace/frames/0/in_app".to_string();
+    let expected: Vec<_> = if in_app {
+        vec![]
+    } else {
+        vec![(changed, json!(true))]
+    };
+    // 0.41 and 0.40 both read the map's URL alone, so both still send the
+    // frame as in-app; the value only differs from the SDK's where the list
+    // said otherwise.
+    assert_eq!(
+        before.in_0_41, expected,
+        "the key of 0.41, which read the source and not the list"
+    );
+    assert_eq!(
+        before.in_0_40, expected,
+        "the key of 0.40, which never corrected in_app"
+    );
+}
+
+/// A runtime frame the map lists leaves the app view of the stack, so an issue
+/// groups by the application frames whether or not the bundler ran its
+/// bootstrap before the error.
+#[tokio::test]
+async fn a_listed_source_does_not_change_what_an_issue_groups_by() {
+    let map = json!({
+        "version": 3,
+        "sources": ["webpack://shop/./webpack/bootstrap", "webpack://shop/./src/cart.ts"],
+        "sourcesContent": ["runPage();", "throw new Error('test');"],
+        "mappings": "AAAA;ACAA",
+        "ignoreList": [0]
+    });
+    let files = BuildFiles {
+        source_map: map.to_string(),
+        minified_source: None,
+    };
+    let stack = |with_bootstrap: bool| {
+        let mut frames = vec![json!({
+            "filename": "https://shop.example/cart.min.js",
+            "function": "pay",
+            "lineno": 2,
+            "colno": 0,
+            "in_app": true
+        })];
+        if with_bootstrap {
+            frames.insert(
+                0,
+                json!({
+                    "filename": "https://shop.example/cart.min.js",
+                    "function": "webpackJsonpCallback",
+                    "lineno": 1,
+                    "colno": 0,
+                    "in_app": true
+                }),
+            );
+        }
+        json!({
+            "platform": "javascript",
+            "debug_meta": { "images": [{
+                "type": "sourcemap",
+                "code_file": "https://shop.example/cart.min.js",
+                "debug_id": "abc123"
+            }]},
+            "exception": { "values": [{
+                "type": "TypeError",
+                "value": "boom",
+                "stacktrace": { "frames": frames }
+            }]}
+        })
+    };
+    let mut with_bootstrap = stack(true);
+    let mut without = stack(false);
+    rewrite_frames(&files, 1, &mut with_bootstrap)
+        .await
+        .unwrap();
+    rewrite_frames(&files, 1, &mut without).await.unwrap();
+
+    let bootstrap = &with_bootstrap["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(
+        (&bootstrap["filename"], &bootstrap["in_app"]),
+        (&json!("webpack://shop/./webpack/bootstrap"), &json!(false)),
+        "the runtime frame stays in the full stack, out of the app"
+    );
+    assert_eq!(
+        calculate_grouping_key(&with_bootstrap),
+        calculate_grouping_key(&without),
+        "a runtime frame beside the app frames is not what the issue is about"
+    );
+}
+
 /// Without a source map, as a development server's or a native frame is.
 #[rstest::rstest]
 #[case::dev_server(
