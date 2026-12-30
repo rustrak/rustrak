@@ -225,6 +225,7 @@ function AboutRail({
                   ...new Set([
                     ...plugin.settings.flatMap((s) => (s.kind ? [s.kind] : [])),
                     ...(plugin.github ? ['github'] : []),
+                    ...(plugin.gitlab ? ['gitlab'] : []),
                   ]),
                 ].map(integrationLabel),
                 none,

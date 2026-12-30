@@ -44,21 +44,44 @@ pub struct UserReport {
 
 pub struct IssueSocialService;
 
+#[derive(Clone)]
+pub struct ActingPlugin {
+    pub name: std::sync::Arc<str>,
+    pub gitlab: bool,
+}
+
 tokio::task_local! {
     /// The plugin whose call is running (`ctx.issues()`): every activity
     /// entry its change records names it, however deep in the services.
-    pub static ACTING_PLUGIN: std::sync::Arc<str>;
+    pub static ACTING_PLUGIN: ActingPlugin;
 }
 
 /// The plugin whose call this runs in, if any.
 pub fn acting_plugin() -> Option<String> {
-    ACTING_PLUGIN.try_with(|p| p.to_string()).ok()
+    ACTING_PLUGIN.try_with(|p| p.name.to_string()).ok()
 }
 
 impl IssueSocialService {
     /// Records an activity entry. `data` is a serialized JSON string.
     pub async fn add_activity(
         pool: &DbPool,
+        issue_id: Uuid,
+        user_id: Option<i32>,
+        activity_type: &str,
+        data: &str,
+    ) -> AppResult<ActivityEntry> {
+        Self::insert_activity(
+            &mut *pool.acquire().await?,
+            issue_id,
+            user_id,
+            activity_type,
+            data,
+        )
+        .await
+    }
+
+    async fn insert_activity(
+        conn: &mut <crate::db::Db as sqlx::Database>::Connection,
         issue_id: Uuid,
         user_id: Option<i32>,
         activity_type: &str,
@@ -82,7 +105,7 @@ impl IssueSocialService {
         .bind(activity_type)
         .bind(data)
         .bind(Utc::now())
-        .fetch_one(pool)
+        .fetch_one(conn)
         .await?;
         Ok(entry)
     }
@@ -134,7 +157,7 @@ impl IssueSocialService {
         Self::add_activity_on(executor, issue_id, user_id, "set_status", &data).await
     }
 
-    /// Adds a comment (note) to an issue.
+    /// Adds a comment (note) to an issue, and queues it for GitLab.
     pub async fn add_comment(
         pool: &DbPool,
         issue_id: Uuid,
@@ -142,7 +165,11 @@ impl IssueSocialService {
         text: &str,
     ) -> AppResult<ActivityEntry> {
         let data = serde_json::json!({ "text": text }).to_string();
-        Self::add_activity(pool, issue_id, user_id, "note", &data).await
+        let mut tx = pool.begin().await?;
+        let entry = Self::insert_activity(&mut tx, issue_id, user_id, "note", &data).await?;
+        super::gitlab::outbox::comment(&mut tx, issue_id, user_id, text).await?;
+        tx.commit().await?;
+        Ok(entry)
     }
 
     /// Lists an issue's activity, newest first.

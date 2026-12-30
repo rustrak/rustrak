@@ -466,6 +466,14 @@ RUSTRAK_ALERTS_ALLOW_PRIVATE_NETWORKS=on
 
 Link-local and cloud metadata addresses stay refused either way.
 
+## GitLab
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `RUSTRAK_GITLAB_PRIVATE_URL` | *(none)* | HTTPS address of your own GitLab when it is on a private network |
+
+Rustrak refuses to connect to a GitLab on a private address unless it is this exact one. See [GitLab repositories](/configuration/gitlab-repositories#gitlab-on-a-private-network).
+
 ## Uptime
 
 | Variable | Default | Description |

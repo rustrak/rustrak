@@ -10,7 +10,11 @@ use serde_json::Value;
 
 /// A user holding one custom role made of `perms`, on the instance or one
 /// project, and a bearer token for them.
-async fn user_with(pool: &DbPool, perms: &[(Resource, Action)], project: Option<i32>) -> String {
+pub(super) async fn user_with(
+    pool: &DbPool,
+    perms: &[(Resource, Action)],
+    project: Option<i32>,
+) -> String {
     let n = RoleService::list(pool).await.unwrap().len();
     let email = format!("u{n}@example.com");
     let user = UsersService::create_user(

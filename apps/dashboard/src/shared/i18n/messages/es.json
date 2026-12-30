@@ -205,7 +205,7 @@
     "rolesDescription": "Define qué puede hacer cada rol",
     "mcpDescription": "Conecta asistentes de IA por MCP",
     "dataDescription": "Límites de eventos y lo que guarda el proyecto",
-    "githubDescription": "Vincula un repositorio de GitHub",
+    "githubDescription": "Vincula un repositorio de GitHub / GitLab",
     "pluginsDescription": "Instala plugins y elige dónde se ejecutan"
   },
   "charts": {
@@ -591,7 +591,11 @@
       "resolvedByAge": "resolvió este issue por inactividad",
       "resolvedByAgeHours": "resolvió este issue tras {count, plural, one {# hora} other {# horas}} de inactividad",
       "resolvedByAgeDays": "resolvió este issue tras {count, plural, one {# día} other {# días}} de inactividad",
-      "viaPlugin": "vía {plugin}"
+      "viaPlugin": "vía {plugin}",
+      "closedOnGitLab": "cerró el issue enlazado en GitLab",
+      "reopenedOnGitLab": "reabrió el issue enlazado en GitLab",
+      "gitlabCreated": "creó {ref} en GitLab",
+      "gitlabAssign": "cambió el responsable en GitLab"
     },
     "issueStatus": {
       "new": "Nuevo",
@@ -1809,7 +1813,8 @@
       "current": "Actual",
       "main": "Principal"
     },
-    "openInGitHub": "Abrir en GitHub"
+    "openInGitHub": "Abrir en GitHub",
+    "openInGitLab": "Abrir en GitLab"
   },
   "releases": {
     "columns": {
@@ -2914,7 +2919,8 @@
       "backToAlerts": "Volver a las alertas",
       "backToProjects": "Volver a proyectos",
       "loadFailed": "No se pudieron cargar las integraciones",
-      "githubLoadFailed": "No se pudo cargar la conexión con GitHub"
+      "githubLoadFailed": "No se pudo cargar la conexión con GitHub",
+      "gitlabLoadFailed": "No se pudo cargar la conexión con GitLab"
     },
     "mcp": {
       "meta": {
@@ -3289,7 +3295,8 @@
         "email": "Email",
         "webhook": "Webhooks",
         "customWebhook": "Webhooks personalizados",
-        "github": "GitHub"
+        "github": "GitHub",
+        "gitlab": "GitLab"
       },
       "direct": {
         "title": "Integraciones por las que envía directamente",
@@ -3339,14 +3346,15 @@
     "repository": {
       "metaTitle": "GitHub",
       "subtitle": "Enlaza este proyecto con un repositorio para abrir su código desde el stack trace, encontrar el commit que lo rompió y mantener los issues sincronizados.",
-      "unavailable": "GitHub no está disponible para este proyecto",
+      "unavailable": "{provider} no está disponible para este proyecto",
+      "disconnected": "Conecta {provider} en Integraciones antes de elegir un repositorio.",
       "goToIntegrations": "Abrir integraciones",
       "section": "Repositorio",
       "repository": "Repositorio",
       "repositoryDescription": "Dónde vive el código de este proyecto.",
       "noRepositories": "No hay repositorios compartidos con la app",
       "choose": "Elige un repositorio",
-      "openOnGitHub": "Abrir en GitHub · {branch}",
+      "openOnGitHub": "Abrir en {provider} · {branch}",
       "stackTraces": "Stack traces",
       "mappings": "Rutas del código",
       "mappingsDescription": "Convierte una ruta del stack trace en un fichero del repositorio, p. ej. /app/ → src/. Sin ninguna, Rustrak lo deduce de la ruta.",
@@ -3355,8 +3363,8 @@
       "addMapping": "Añadir ruta",
       "removeMapping": "Quitar ruta",
       "issues": "Issues",
-      "autoCreate": "Abrir issues en GitHub automáticamente",
-      "autoCreateDescription": "Un error nuevo abre un issue en GitHub, una vez por issue, si pasa los filtros de abajo.",
+      "autoCreate": "Abrir issues en {provider} automáticamente",
+      "autoCreateDescription": "Un error nuevo abre un issue en {provider}, una vez por issue, si pasa los filtros de abajo.",
       "fixes": "Resolver desde commits",
       "fixesDescription": "Un commit en la rama principal que diga esto resuelve el issue.",
       "codeowners": "Responsables del código",
@@ -3367,43 +3375,43 @@
       "codeownersFailed": "No se pudo sincronizar CODEOWNERS",
       "danger": "Zona de peligro",
       "disconnect": "Desconectar repositorio",
-      "disconnectDescription": "Deja de enlazar los issues de este proyecto con GitHub. Los enlaces existentes se mantienen.",
+      "disconnectDescription": "Deja de enlazar los issues de este proyecto con {provider}. Los enlaces existentes se mantienen.",
       "saveFailed": "No se pudo guardar el repositorio",
       "autoCreateFilters": "Qué errores",
       "autoCreateFiltersDescription": "Sin filtros, cada issue nuevo abre uno. \"Mínimo de eventos\" espera a que el issue haya ocurrido esas veces."
     },
     "issue": {
-      "menu": "Acciones de GitHub",
+      "menu": "Acciones de {provider}",
       "open": "Abierto",
       "closed": "Cerrado",
-      "create": "Crear issue en GitHub",
+      "create": "Crear issue en {provider}",
       "link": "Enlazar issue existente…",
       "unlink": "Desenlazar #{number}",
-      "createFailed": "No se pudo crear el issue en GitHub",
-      "linkFailed": "No se pudo enlazar el issue de GitHub",
-      "unlinkFailed": "No se pudo desenlazar el issue de GitHub",
-      "linkTitle": "Enlazar un issue de GitHub",
-      "linkDescription": "Pega la URL de un issue de GitHub, o su número con # delante (por ejemplo, #42) si está en el repositorio de este proyecto.",
+      "createFailed": "No se pudo crear el issue en {provider}",
+      "linkFailed": "No se pudo enlazar el issue de {provider}",
+      "unlinkFailed": "No se pudo desenlazar el issue de {provider}",
+      "linkTitle": "Enlazar un issue de {provider}",
+      "linkDescription": "Pega la URL de un issue de {provider}, o su número con # delante (por ejemplo, #42) si está en el repositorio de este proyecto.",
       "linkSubmit": "Enlazar",
-      "createTitle": "Crear issue en GitHub",
-      "createDescription": "Parte del último evento y de las plantillas de GitHub. Edita lo que quieras antes de crearlo.",
+      "createTitle": "Crear issue en {provider}",
+      "createDescription": "Parte del último evento y de las plantillas de {provider}. Edita lo que quieras antes de crearlo.",
       "titleField": "Título",
       "bodyField": "Descripción",
       "labelsField": "Labels, separadas por comas",
       "createSubmit": "Crear issue",
-      "assigneeField": "Asignado (usuario de GitHub)"
+      "assigneeField": "Asignado (usuario de {provider})"
     },
     "code": {
-      "connect": "Conecta este proyecto con GitHub",
+      "connect": "Conecta este proyecto con {provider}",
       "title": "Código",
       "suspect": "Commits sospechosos",
       "owners": "Responsables"
     },
     "account": {
-      "title": "Usuario de GitHub",
-      "description": "Asignarte un issue en Rustrak te asigna sus issues enlazados de GitHub, y al revés.",
-      "saved": "Usuario de GitHub guardado",
-      "saveFailed": "No se pudo guardar tu usuario de GitHub"
+      "title": "Usuario de {provider}",
+      "description": "Asignarte un issue en Rustrak te asigna sus issues enlazados de {provider}, y al revés.",
+      "saved": "Usuario de {provider} guardado",
+      "saveFailed": "No se pudo guardar tu usuario de {provider}"
     },
     "setup": {
       "title": "Configurar GitHub",
@@ -3431,11 +3439,11 @@
       }
     },
     "template": {
-      "section": "Plantilla de issues de GitHub",
-      "instanceDescription": "Con lo que empieza cada issue de GitHub que abre Rustrak, en todos los proyectos. Cada proyecto puede añadir la suya encima.",
+      "section": "Plantilla de issues de {provider}",
+      "instanceDescription": "Con lo que empieza cada issue de {provider} que abre Rustrak, en todos los proyectos. Cada proyecto puede añadir la suya encima.",
       "projectDescription": "Se aplica encima de la plantilla de la instancia: estas labels se suman a las suyas, y un prefijo o pie definido aquí sustituye al suyo.",
       "labels": "Labels",
-      "labelsDescription": "Separadas por comas. GitHub crea las que aún no existan.",
+      "labelsDescription": "Separadas por comas. {provider} crea las que aún no existan.",
       "titlePrefix": "Prefijo del título",
       "titlePrefixDescription": "Se pone delante del título del issue.",
       "bodyFooter": "Pie de la descripción",
@@ -3889,7 +3897,9 @@
       "project": "Ajustes del proyecto",
       "client-keys": "Claves del SDK (DSN)",
       "project-members": "Miembros del proyecto",
-      "project-github": "Vínculo con el repositorio"
+      "project-github": "Vínculo con el repositorio",
+      "gitlab": "GitLab",
+      "project-gitlab": "GitLab · Vínculo con el repositorio"
     },
     "you": "(tú)",
     "owner": "Propietario",
@@ -3977,7 +3987,9 @@
       "project": "Nombre, plataforma, datos y productos del proyecto. Eliminar borra de forma permanente el proyecto y sus datos.",
       "client-keys": "Claves del SDK (DSN) con las que las aplicaciones envían eventos. Editar permite rotarlas o desactivarlas.",
       "project-members": "Miembros del proyecto y sus roles. Editar permite asignar y retirar roles en este proyecto.",
-      "project-github": "El repositorio de GitHub enlazado a este proyecto."
+      "project-github": "El repositorio de GitHub enlazado a este proyecto.",
+      "gitlab": "Permite ver el estado de la conexión de la instancia con GitLab. El permiso de edición permite conectar o desconectar GitLab y cambiar la plantilla predeterminada de incidencias.",
+      "project-gitlab": "El repositorio de GitLab enlazado a este proyecto."
     }
   },
   "workspaceIssues": {
@@ -4300,5 +4312,37 @@
       "environmentRequired": "Escribe un entorno.",
       "assertionJson": "Introduce un objeto JSON."
     }
+  },
+  "gitlab": {
+    "duplicate": "Este proyecto ya está autorizado. Edítalo para cambiar su token de firma.",
+    "authorized": "Proyectos autorizados",
+    "configured": "Configurado",
+    "replaceToken": "Cambiar token de acceso",
+    "replaceKey": "Cambiar token de firma",
+    "saved": "Ajustes de GitLab guardados",
+    "stale": "Los ajustes de GitLab cambiaron. Revisa los últimos cambios e inténtalo de nuevo.",
+    "filter": "Buscar por ruta o ID del proyecto",
+    "more": "Mostrar más",
+    "refresh": "Prueba la conexión para cargar la ruta",
+    "impact": "¿Quitar {name} (ID {id})? {bindings, plural, =1 {Se borrará # configuración de repositorio principal} other {Se borrarán # configuraciones de repositorio principal}} y se detendrá la sincronización de {links, plural, =1 {# enlace a una incidencia} other {# enlaces a incidencias}}. Los enlaces se conservarán como historial y no se reactivarán al volver a añadir el proyecto.",
+    "tokenOrder": "Crea un token con el alcance api para la misma cuenta en GitLab. Guárdalo aquí, prueba la conexión y revoca el anterior en GitLab.",
+    "keyOrder": "Genera un token de firma nuevo para este webhook en GitLab. Guárdalo aquí y en GitLab y envía un evento de prueba. Las entregas pueden fallar hasta que coincidan ambos valores.",
+    "keep": "Déjalo en blanco para conservar el valor actual.",
+    "linkHelp": "Usa #42 o 42 para el repositorio principal. Para otro proyecto autorizado, escribe grupo/subgrupo/proyecto#42 o la URL completa de la incidencia en GitLab.",
+    "unlink": "Desvincular {name}#{number}",
+    "url": "URL de GitLab",
+    "token": "Token de acceso",
+    "access": "Usa una cuenta dedicada con el alcance api y el rol Desarrollador. Solo estarán disponibles los proyectos indicados.",
+    "project": "ID del proyecto",
+    "signing": "Token de firma del webhook",
+    "instructions": "En cada proyecto de GitLab, añade un webhook con esta URL para incidencias, comentarios y envíos de código. Genera un token de firma por proyecto (GitLab 19.0 o posterior).",
+    "add": "Añadir proyecto",
+    "remove": "Quitar proyecto",
+    "connect": "Conectar GitLab",
+    "test": "Probar conexión",
+    "verified": "Conexión a GitLab verificada",
+    "failed": "No se pudo completar la solicitud a GitLab",
+    "disconnect": "Desconectar GitLab",
+    "forget": "Se eliminarán la conexión y la configuración de los proyectos. Se conservarán los enlaces existentes. Elimina los webhooks y revoca el token en GitLab."
   }
 }

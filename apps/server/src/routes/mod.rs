@@ -4,6 +4,7 @@ pub mod auth;
 pub mod dashboard;
 pub mod events;
 pub mod github;
+pub mod gitlab;
 pub mod health;
 pub mod ingest;
 pub mod invitations;
@@ -20,6 +21,7 @@ pub mod plugins;
 pub mod projects;
 pub mod releases;
 pub mod replays;
+mod repository;
 pub mod roles;
 pub mod saved_views;
 pub mod schedules;
@@ -61,6 +63,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
         .configure(sidebar::configure)
         .configure(alerts::configure)
         .configure(github::configure)
+        .configure(gitlab::configure)
         .configure(releases::configure)
         .configure(schedules::configure)
         .configure(sourcemaps::configure)
@@ -76,6 +79,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
                 .configure(alerts::configure_project)
                 .configure(events::configure_project)
                 .configure(github::configure_project)
+                .configure(gitlab::configure_project)
                 .configure(issues::configure_project)
                 .configure(logs::configure_project)
                 .configure(metric_monitors::configure_project)

@@ -64,6 +64,14 @@ describe('tokens.ts mirrors tokens.css', () => {
   });
 });
 
+describe('text-* names one thing', () => {
+  it('no color shares its name with a text size', () => {
+    // Both make `text-<name>`: the size would paint the text as well.
+    const sizes = new Set<string>(textTokens);
+    expect(colorTokens.filter((name) => sizes.has(name))).toEqual([]);
+  });
+});
+
 describe('the system is closed', () => {
   it("resets Tailwind's inherited namespaces", () => {
     const closed = readFileSync(

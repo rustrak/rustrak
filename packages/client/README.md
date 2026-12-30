@@ -337,6 +337,30 @@ Every method, grouped as it hangs off the client (`client.issues.list(...)`).
 | `github.unlinkIssue({ path })` | `DELETE /api/projects/{project_id}/issues/{issue_id}/github/links/{link_id}` |  |
 | `github.webhook({ body })` | `POST /api/github/webhook` | Public, and trusted only through the signature GitHub computes with the app's webhook secret. |
 
+### GitLab
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `gitlab.connect({ body })` | `PUT /api/gitlab` | Verify and connect a dedicated GitLab account. |
+| `gitlab.createIssue({ path, body })` | `POST /api/projects/{project_id}/issues/{issue_id}/gitlab/issues` | Open and link a new GitLab issue. |
+| `gitlab.deleteProjectRepository({ path })` | `DELETE /api/projects/{project_id}/gitlab` | Stop syncing the GitLab repository. |
+| `gitlab.disconnect()` | `DELETE /api/gitlab` | Disconnect GitLab and retain historical issue links. |
+| `gitlab.getMyLogin()` | `GET /api/gitlab/me` | Read your GitLab username. |
+| `gitlab.getProjectRepository({ path })` | `GET /api/projects/{project_id}/gitlab` | Get the GitLab repository for this project. |
+| `gitlab.issue({ path })` | `GET /api/projects/{project_id}/issues/{issue_id}/gitlab` | Show linked issues, suspect commits and GitLab code owners. |
+| `gitlab.issueDraft({ path })` | `GET /api/projects/{project_id}/issues/{issue_id}/gitlab/draft` | Prepare a GitLab issue from the latest event. |
+| `gitlab.linkIssue({ path, body })` | `POST /api/projects/{project_id}/issues/{issue_id}/gitlab/links` | Link an existing GitLab issue by IID or URL. |
+| `gitlab.putIssueTemplate({ body })` | `PUT /api/gitlab/issue-template` | Save instance defaults for GitLab issues. |
+| `gitlab.putMyLogin({ body })` | `PUT /api/gitlab/me` | Map or clear your GitLab username. |
+| `gitlab.putProjectRepository({ path, body })` | `PUT /api/projects/{project_id}/gitlab` | Select a GitLab project and save its settings. |
+| `gitlab.repositories({ query })` | `GET /api/gitlab/repositories` | List the allowed GitLab repositories. |
+| `gitlab.status()` | `GET /api/gitlab` | Show the GitLab connection and webhook address. |
+| `gitlab.syncCodeowners({ path })` | `POST /api/projects/{project_id}/gitlab/codeowners` | Refresh GitLab CODEOWNERS. |
+| `gitlab.testConnection()` | `POST /api/gitlab/test` | Verify access to all configured GitLab projects. |
+| `gitlab.unlinkIssue({ path })` | `DELETE /api/projects/{project_id}/issues/{issue_id}/gitlab/links/{link_id}` | Remove the link without deleting the GitLab issue. |
+| `gitlab.update({ body })` | `PATCH /api/gitlab` | Update authorized projects or rotate GitLab credentials. |
+| `gitlab.webhook({ body })` | `POST /api/gitlab/webhook` | Process a signed GitLab Project Hook. |
+
 ### Health
 
 | Method | Endpoint | Description |

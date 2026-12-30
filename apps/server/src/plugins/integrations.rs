@@ -1,5 +1,5 @@
 //! A plugin's sends through the integrations configured in Rustrak: `slack`,
-//! `email`, `webhook`, `custom-webhook`, `direct` and `github` in
+//! `email`, `webhook`, `custom-webhook`, `direct`, `github` and `gitlab` in
 //! `wit/plugin.wit` (0.1.4), `ctx.slack("alerts")` and the rest in the SDK.
 //!
 //! Most plugins send through integration settings: an admin picks one of the
@@ -16,13 +16,14 @@
 //! GitHub needs neither, the App is the instance's one: code that calls it
 //! declares `capabilities.github` or is refused at install, and it acts on an
 //! issue in a project the plugin is active in and, on a route, one the person
-//! calling it may change.
+//! calling it may change. GitLab has its own independent capability and
+//! restricts calls to the project's active GitLab binding.
 
 use serde_json::Value;
 use uuid::Uuid;
 
 use super::core_api::{Caller, CoreAnswer, CoreCall, CoreFailure, Via, failure};
-use super::runtime::{github as gh, integration_types as it, webhook_types as wt};
+use super::runtime::{github as gh, gitlab as gl, integration_types as it, webhook_types as wt};
 use crate::error::AppError;
 use crate::models::alert::SECRET_MASK;
 use crate::models::github::{CreateGitHubIssue, IssueLink};
@@ -42,6 +43,13 @@ impl Caller {
     /// Runs one of the integration calls.
     pub(super) async fn integration(&self, call: CoreCall) -> Result<CoreAnswer, CoreFailure> {
         match call {
+            CoreCall::GitLabRepositories
+            | CoreCall::GitLabCreateIssue(..)
+            | CoreCall::GitLabComment(..)
+                if !self.gitlab =>
+            {
+                Err(CoreFailure::Forbidden)
+            }
             CoreCall::Slack(via, message) => {
                 let (integration, routed) = self.through(ProviderType::Slack, via).await?;
                 let config: SlackConfig = read(&integration, &integration.credentials)?;
@@ -133,6 +141,67 @@ impl Caller {
                 }
                 Ok(CoreAnswer::Integrations(shared))
             }
+            CoreCall::GitLabRepositories => {
+                let rows: Vec<(i32, String)> = sqlx::query_as(
+                    "SELECT project_id, repo_full_name
+                     FROM gitlab_repositories
+                     ORDER BY repo_full_name",
+                )
+                .fetch_all(&self.pool)
+                .await
+                .map_err(|e| failure(e.into()))?;
+                let mut repos = Vec::new();
+                for (id, name) in rows {
+                    if self.active(id).await?
+                        && self.person.as_ref().is_none_or(|(_, access)| {
+                            access.can(Resource::ProjectGitlab, Action::Read, Some(id))
+                        })
+                        && repos.last() != Some(&name)
+                    {
+                        repos.push(name);
+                    }
+                }
+                Ok(CoreAnswer::Repositories(repos))
+            }
+            CoreCall::GitLabCreateIssue(id, new) => {
+                let issue = self.repository_issue(&id).await?;
+                let project = ProjectService::get_by_id(&self.pool, issue.project_id)
+                    .await
+                    .map_err(failure)?;
+                let input = crate::models::gitlab::CreateGitLabIssue {
+                    title: new.title,
+                    body: new.body,
+                    labels: new.labels,
+                    assignee: new.assignee,
+                };
+                let link = crate::services::gitlab::sync::create(
+                    &self.pool,
+                    &project,
+                    &issue,
+                    input,
+                    new.repository.as_deref(),
+                    self.user_id(),
+                    &self.dashboard_url,
+                )
+                .await
+                .map_err(failure)?;
+                Ok(CoreAnswer::GitLabLinks(vec![gitlab_link(link)]))
+            }
+            CoreCall::GitLabComment(id, text) => {
+                let issue = self.repository_issue(&id).await?;
+                let links = crate::services::gitlab::sync::comment(
+                    &self.pool,
+                    issue.id,
+                    self.user_id(),
+                    &self.plugin,
+                    &text,
+                )
+                .await
+                .map_err(failure)?;
+                Ok(CoreAnswer::GitLabLinks(
+                    links.into_iter().map(gitlab_link).collect(),
+                ))
+            }
             CoreCall::GitHubRepositories => {
                 let repos = GitHubService::repositories(&self.pool)
                     .await
@@ -143,7 +212,7 @@ impl Caller {
                 Ok(CoreAnswer::Repositories(repos))
             }
             CoreCall::GitHubCreateIssue(id, new) => {
-                let issue = self.github_issue(&id).await?;
+                let issue = self.repository_issue(&id).await?;
                 let project = ProjectService::get_by_id(&self.pool, issue.project_id)
                     .await
                     .map_err(failure)?;
@@ -167,7 +236,7 @@ impl Caller {
                 Ok(CoreAnswer::Links(vec![link_record(link)]))
             }
             CoreCall::GitHubComment(id, text) => {
-                let issue = self.github_issue(&id).await?;
+                let issue = self.repository_issue(&id).await?;
                 let links =
                     sync::comment(&self.pool, issue.id, self.user_id(), &self.plugin, &text)
                         .await
@@ -231,8 +300,10 @@ impl Caller {
     /// The ids of the integrations the owner shares with it.
     async fn shared(&self) -> Result<Vec<i32>, CoreFailure> {
         sqlx::query_scalar(
-            "SELECT integration_id FROM plugin_integrations WHERE plugin_id = $1 \
-             ORDER BY integration_id",
+            "SELECT integration_id
+         FROM plugin_integrations
+         WHERE plugin_id = $1 \
+         ORDER BY integration_id",
         )
         .bind(&*self.plugin)
         .fetch_all(&self.pool)
@@ -240,9 +311,9 @@ impl Caller {
         .map_err(|e| failure(e.into()))
     }
 
-    /// The issue `id`, once the plugin may use GitHub on it: active in its
+    /// The issue `id`, once the plugin may act on it: active in its
     /// project, and on a route, the person calling it may change it.
-    async fn github_issue(&self, id: &str) -> Result<crate::models::Issue, CoreFailure> {
+    async fn repository_issue(&self, id: &str) -> Result<crate::models::Issue, CoreFailure> {
         let id: Uuid = id
             .parse()
             .map_err(|_| CoreFailure::Invalid(format!("{id} is not an issue id")))?;
@@ -337,6 +408,14 @@ fn redact(integration: &AlertIntegration, routed: &Value, text: &str) -> String 
 
 fn link_record(link: IssueLink) -> gh::IssueLink {
     gh::IssueLink {
+        repository: link.repo_full_name,
+        number: u64::try_from(link.number).unwrap_or_default(),
+        url: link.url,
+    }
+}
+
+fn gitlab_link(link: IssueLink) -> gl::IssueLink {
+    gl::IssueLink {
         repository: link.repo_full_name,
         number: u64::try_from(link.number).unwrap_or_default(),
         url: link.url,

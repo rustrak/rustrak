@@ -205,7 +205,7 @@
     "rolesDescription": "역할별 권한 정의",
     "mcpDescription": "MCP로 AI 어시스턴트 연결",
     "dataDescription": "이벤트 한도와 프로젝트가 저장하는 데이터",
-    "githubDescription": "GitHub 저장소 연결",
+    "githubDescription": "GitHub / GitLab 저장소 연결",
     "pluginsDescription": "플러그인 설치 및 실행 위치 선택"
   },
   "charts": {
@@ -591,7 +591,11 @@
       "resolvedByAge": "활동이 없어 이 이슈를 해결했습니다",
       "resolvedByAgeHours": "{count, number}시간 동안 활동이 없어 이 이슈를 해결했습니다",
       "resolvedByAgeDays": "{count, number}일 동안 활동이 없어 이 이슈를 해결했습니다",
-      "viaPlugin": "{plugin} 경유"
+      "viaPlugin": "{plugin} 경유",
+      "closedOnGitLab": "GitLab에서 연결된 이슈를 닫았습니다",
+      "reopenedOnGitLab": "GitLab에서 연결된 이슈를 다시 열었습니다",
+      "gitlabCreated": "GitLab에 {ref}을(를) 만들었습니다",
+      "gitlabAssign": "GitLab에서 담당자를 변경했습니다"
     },
     "issueStatus": {
       "new": "신규",
@@ -1809,7 +1813,8 @@
       "current": "현재",
       "main": "메인"
     },
-    "openInGitHub": "GitHub에서 열기"
+    "openInGitHub": "GitHub에서 열기",
+    "openInGitLab": "GitLab에서 열기"
   },
   "releases": {
     "columns": {
@@ -2914,7 +2919,8 @@
       "backToAlerts": "알림으로 돌아가기",
       "backToProjects": "프로젝트로 돌아가기",
       "loadFailed": "연동을 불러오지 못했습니다",
-      "githubLoadFailed": "GitHub 연결을 불러오지 못했습니다"
+      "githubLoadFailed": "GitHub 연결을 불러오지 못했습니다",
+      "gitlabLoadFailed": "GitLab 연결을 불러오지 못했습니다"
     },
     "mcp": {
       "meta": {
@@ -3289,7 +3295,8 @@
         "email": "이메일",
         "webhook": "웹훅",
         "customWebhook": "사용자 정의 웹훅",
-        "github": "GitHub"
+        "github": "GitHub",
+        "gitlab": "GitLab"
       },
       "direct": {
         "title": "직접 보내는 데 쓰는 통합",
@@ -3339,14 +3346,15 @@
     "repository": {
       "metaTitle": "GitHub",
       "subtitle": "이 프로젝트를 저장소에 연결하면 스택 트레이스에서 코드를 열고, 문제를 일으킨 커밋을 찾고, 이슈를 동기화할 수 있습니다.",
-      "unavailable": "이 프로젝트에서는 GitHub를 사용할 수 없습니다",
+      "unavailable": "이 프로젝트에서는 {provider}를 사용할 수 없습니다",
+      "disconnected": "저장소를 선택하기 전에 연동 설정에서 {provider}에 연결하세요.",
       "goToIntegrations": "연동 열기",
       "section": "저장소",
       "repository": "저장소",
       "repositoryDescription": "이 프로젝트의 코드가 있는 곳.",
       "noRepositories": "앱과 공유된 저장소가 없습니다",
       "choose": "저장소 선택",
-      "openOnGitHub": "GitHub에서 열기 · {branch}",
+      "openOnGitHub": "{provider}에서 열기 · {branch}",
       "stackTraces": "스택 트레이스",
       "mappings": "경로 매핑",
       "mappingsDescription": "스택 트레이스의 경로를 저장소의 파일로 바꿉니다. 예: /app/ → src/. 없으면 Rustrak이 경로로 추측합니다.",
@@ -3355,8 +3363,8 @@
       "addMapping": "매핑 추가",
       "removeMapping": "매핑 제거",
       "issues": "이슈",
-      "autoCreate": "GitHub 이슈 자동 생성",
-      "autoCreateDescription": "새 오류가 아래 필터를 통과하면 이슈마다 한 번 GitHub 이슈를 엽니다.",
+      "autoCreate": "{provider} 이슈 자동 생성",
+      "autoCreateDescription": "새 오류가 아래 필터를 통과하면 이슈마다 한 번 {provider} 이슈를 엽니다.",
       "fixes": "커밋으로 해결",
       "fixesDescription": "기본 브랜치의 커밋이 이 이슈를 해결한다고 명시하는 경우.",
       "codeowners": "코드 소유자",
@@ -3367,43 +3375,43 @@
       "codeownersFailed": "CODEOWNERS를 동기화하지 못했습니다",
       "danger": "위험 구역",
       "disconnect": "저장소 연결 끊기",
-      "disconnectDescription": "이 프로젝트의 이슈를 더 이상 GitHub에 연결하지 않습니다. 기존 링크는 유지됩니다.",
+      "disconnectDescription": "이 프로젝트의 이슈를 더 이상 {provider}에 연결하지 않습니다. 기존 링크는 유지됩니다.",
       "saveFailed": "저장소를 저장하지 못했습니다",
       "autoCreateFilters": "대상 오류",
-      "autoCreateFiltersDescription": "필터가 없으면 모든 새 이슈가 GitHub 이슈를 엽니다. \"최소 이벤트 수\"는 이슈가 그 횟수만큼 발생할 때까지 기다립니다."
+      "autoCreateFiltersDescription": "필터가 없으면 새 오류마다 이슈를 엽니다. \"최소 이벤트 수\"는 이슈가 그 횟수만큼 발생할 때까지 기다립니다."
     },
     "issue": {
-      "menu": "GitHub 작업",
+      "menu": "{provider} 작업",
       "open": "열림",
       "closed": "닫힘",
-      "create": "GitHub 이슈 만들기",
+      "create": "{provider} 이슈 만들기",
       "link": "기존 이슈 연결…",
       "unlink": "#{number} 연결 해제",
-      "createFailed": "GitHub 이슈를 만들지 못했습니다",
-      "linkFailed": "GitHub 이슈를 연결하지 못했습니다",
-      "unlinkFailed": "GitHub 이슈 연결을 해제하지 못했습니다",
-      "linkTitle": "GitHub 이슈 연결",
-      "linkDescription": "GitHub 이슈 URL을 붙여 넣거나, 이 프로젝트 저장소의 이슈라면 번호 앞에 #을 붙여 입력하세요(예: #42).",
+      "createFailed": "{provider} 이슈를 만들지 못했습니다",
+      "linkFailed": "{provider} 이슈를 연결하지 못했습니다",
+      "unlinkFailed": "{provider} 이슈 연결을 해제하지 못했습니다",
+      "linkTitle": "{provider} 이슈 연결",
+      "linkDescription": "{provider} 이슈 URL을 붙여 넣거나, 이 프로젝트 저장소의 이슈라면 번호 앞에 #을 붙여 입력하세요(예: #42).",
       "linkSubmit": "연결",
-      "createTitle": "GitHub 이슈 만들기",
-      "createDescription": "최신 이벤트와 GitHub 템플릿으로 시작합니다. 열기 전에 무엇이든 수정할 수 있습니다.",
+      "createTitle": "{provider} 이슈 만들기",
+      "createDescription": "최신 이벤트와 {provider} 템플릿으로 시작합니다. 열기 전에 무엇이든 수정할 수 있습니다.",
       "titleField": "제목",
       "bodyField": "설명",
       "labelsField": "라벨 (쉼표로 구분)",
       "createSubmit": "이슈 만들기",
-      "assigneeField": "담당자 (GitHub 사용자 이름)"
+      "assigneeField": "담당자 ({provider} 사용자 이름)"
     },
     "code": {
-      "connect": "이 프로젝트를 GitHub에 연결",
+      "connect": "이 프로젝트를 {provider}에 연결",
       "title": "코드",
       "suspect": "의심 커밋",
       "owners": "소유자"
     },
     "account": {
-      "title": "GitHub 사용자 이름",
-      "description": "Rustrak에서 이슈를 나에게 지정하면 연결된 GitHub 이슈도 나에게 지정되며, 그 반대도 마찬가지입니다.",
-      "saved": "GitHub 사용자 이름을 저장했습니다",
-      "saveFailed": "GitHub 사용자 이름을 저장하지 못했습니다"
+      "title": "{provider} 사용자 이름",
+      "description": "Rustrak에서 이슈를 나에게 지정하면 연결된 {provider} 이슈도 나에게 지정되며, 그 반대도 마찬가지입니다.",
+      "saved": "{provider} 사용자 이름을 저장했습니다",
+      "saveFailed": "{provider} 사용자 이름을 저장하지 못했습니다"
     },
     "setup": {
       "title": "GitHub 설정",
@@ -3431,11 +3439,11 @@
       }
     },
     "template": {
-      "section": "GitHub 이슈 템플릿",
-      "instanceDescription": "모든 프로젝트에서 Rustrak이 여는 GitHub 이슈의 시작 내용입니다. 프로젝트에서 자체 템플릿을 더할 수 있습니다.",
+      "section": "{provider} 이슈 템플릿",
+      "instanceDescription": "모든 프로젝트에서 Rustrak이 여는 {provider} 이슈의 시작 내용입니다. 프로젝트에서 자체 템플릿을 더할 수 있습니다.",
       "projectDescription": "인스턴스 템플릿 위에 더해집니다. 여기 라벨은 인스턴스 라벨에 추가되고, 여기서 설정한 제목 접두어나 하단 문구는 인스턴스 것을 대체합니다.",
       "labels": "라벨",
-      "labelsDescription": "쉼표로 구분합니다. 없는 라벨은 GitHub가 만듭니다.",
+      "labelsDescription": "쉼표로 구분합니다. 없는 라벨은 {provider}가 만듭니다.",
       "titlePrefix": "제목 접두어",
       "titlePrefixDescription": "이슈 제목 앞에 붙습니다.",
       "bodyFooter": "설명 하단 문구",
@@ -3889,7 +3897,9 @@
       "project": "프로젝트 설정",
       "client-keys": "SDK 키 (DSN)",
       "project-members": "프로젝트 멤버",
-      "project-github": "저장소 연결"
+      "project-github": "저장소 연결",
+      "gitlab": "GitLab",
+      "project-gitlab": "GitLab · 저장소 연결"
     },
     "you": "(나)",
     "owner": "소유자",
@@ -3977,7 +3987,9 @@
       "project": "프로젝트 이름, 플랫폼, 데이터, 제품. 삭제 시 프로젝트와 데이터가 영구적으로 제거됩니다.",
       "client-keys": "애플리케이션이 이벤트를 보낼 때 쓰는 SDK 키(DSN). 편집 권한으로 키를 교체하거나 비활성화할 수 있습니다.",
       "project-members": "프로젝트 멤버와 역할. 편집 권한으로 이 프로젝트의 역할을 부여하고 제거할 수 있습니다.",
-      "project-github": "이 프로젝트에 연결된 GitHub 저장소."
+      "project-github": "이 프로젝트에 연결된 GitHub 저장소.",
+      "gitlab": "인스턴스의 GitLab 연결 상태를 확인할 수 있습니다. 편집 권한이 있으면 GitLab을 연결하거나 연결을 해제하고 기본 이슈 템플릿을 변경할 수 있습니다.",
+      "project-gitlab": "이 프로젝트에 연결된 GitLab 저장소."
     }
   },
   "workspaceIssues": {
@@ -4300,5 +4312,37 @@
       "environmentRequired": "환경을 입력하세요.",
       "assertionJson": "JSON 객체를 입력하세요."
     }
+  },
+  "gitlab": {
+    "duplicate": "이미 승인된 프로젝트입니다. 서명 토큰을 변경하려면 프로젝트를 편집하세요.",
+    "authorized": "승인된 프로젝트",
+    "configured": "설정됨",
+    "replaceToken": "액세스 토큰 변경",
+    "replaceKey": "서명 토큰 변경",
+    "saved": "GitLab 설정을 저장했습니다",
+    "stale": "GitLab 설정이 변경되었습니다. 최신 설정을 확인하고 다시 시도하세요.",
+    "filter": "경로 또는 프로젝트 ID로 검색",
+    "more": "더 보기",
+    "refresh": "연결을 테스트하여 경로를 불러오세요",
+    "impact": "{name}(ID {id})을 삭제할까요? 기본 저장소 설정 {bindings}개가 삭제되고 이슈 링크 {links}개의 동기화가 중단됩니다. 링크는 기록에 남으며 프로젝트를 다시 추가해도 동기화가 재개되지 않습니다.",
+    "tokenOrder": "같은 GitLab 계정에서 api 범위의 토큰을 만드세요. 여기에 저장한 뒤 연결을 테스트하고 GitLab에서 이전 토큰을 폐기하세요.",
+    "keyOrder": "GitLab에서 이 웹훅의 서명 토큰을 새로 만드세요. 여기와 GitLab에 저장한 뒤 테스트 이벤트를 보내세요. 두 값이 일치하기 전에는 전송이 실패할 수 있습니다.",
+    "keep": "비워 두면 현재 값을 유지합니다.",
+    "linkHelp": "기본 저장소는 #42 또는 42를 사용하세요. 다른 승인된 프로젝트는 group/subgroup/project#42 또는 GitLab 이슈의 전체 URL을 입력하세요.",
+    "unlink": "{name}#{number} 연결 해제",
+    "url": "GitLab URL",
+    "token": "액세스 토큰",
+    "access": "api 범위와 개발자 권한이 있는 전용 계정을 사용하세요. 지정한 프로젝트만 사용할 수 있습니다.",
+    "project": "프로젝트 ID",
+    "signing": "웹훅 서명 토큰",
+    "instructions": "각 GitLab 프로젝트에서 이 URL로 이슈, 댓글 및 푸시 웹훅을 추가하고 프로젝트마다 별도의 서명 토큰을 생성하세요(GitLab 19.0 이상).",
+    "add": "프로젝트 추가",
+    "remove": "프로젝트 제거",
+    "connect": "GitLab 연결",
+    "test": "연결 테스트",
+    "verified": "GitLab 연결을 확인했습니다",
+    "failed": "GitLab 요청을 완료하지 못했습니다",
+    "disconnect": "GitLab 연결 해제",
+    "forget": "연결과 프로젝트 설정을 삭제합니다. 기존 이슈 링크는 유지됩니다. GitLab에서 웹훅을 삭제하고 토큰을 취소하세요."
   }
 }

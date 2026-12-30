@@ -12,6 +12,7 @@ const INTEGRATION_LABELS: Record<string, string> = {
   webhook: 'plugins.integrations.webhook',
   custom_webhook: 'plugins.integrations.customWebhook',
   github: 'plugins.integrations.github',
+  gitlab: 'plugins.integrations.gitlab',
 };
 
 /** A kind of integration a plugin sends through, in words; its key when this build does not know it. */

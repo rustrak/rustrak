@@ -68,6 +68,9 @@ async fn serve(
     rustrak::services::notification::allow_private_destinations(
         config.alerts_allow_private_networks,
     );
+    if let Some(url) = &config.gitlab_private_url {
+        rustrak::services::gitlab::allow_private_url(url);
+    }
     if !config.auth_trusted_networks.is_empty() {
         log::warn!(
             "RUSTRAK_AUTH_TRUSTED_NETWORKS is set: requests from {} act as the owner without signing in. \

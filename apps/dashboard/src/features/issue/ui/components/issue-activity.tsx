@@ -13,6 +13,7 @@ import {
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { GitHubMark } from '@/shared/ui/components/github-mark';
+import { GitLabMark } from '@/shared/ui/components/gitlab-mark';
 import { usePermissionsLater } from '@/shared/ui/hooks/use-permissions';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
@@ -39,17 +40,37 @@ function noteText(entry: ActivityEntry): string {
   return typeof text === 'string' ? text : entry.data;
 }
 
-/** What GitHub has to do with an entry: who did it there, and where. */
-function githubSource(
+/** The repository user and URL behind an activity entry. */
+function repositorySource(
   entry: ActivityEntry,
-): { author: string; url: string } | null {
+): { author: string; url: string; gitlab: boolean } | null {
   const d = parseData(entry.data);
   const commit = d.commit as Record<string, unknown> | undefined;
-  if (d.source !== 'github') return null;
+  if (d.source !== 'github' && d.source !== 'gitlab') return null;
   return {
+    gitlab: d.source === 'gitlab',
     author: String(commit?.author ?? d.author ?? ''),
     url: String(commit?.url ?? d.url ?? ''),
   };
+}
+
+function ActivitySource({ entry }: { entry: ActivityEntry }) {
+  const source = repositorySource(entry);
+  return source ? (
+    <a
+      href={source.url || undefined}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 text-hint text-fg-subtle hover:text-fg"
+    >
+      {source.gitlab ? (
+        <GitLabMark className="size-3" />
+      ) : (
+        <GitHubMark className="size-3" />
+      )}
+      {source.author || (source.gitlab ? 'GitLab' : 'GitHub')}
+    </a>
+  ) : null;
 }
 
 type Translate = (
@@ -57,7 +78,7 @@ type Translate = (
   values?: Record<string, string | number>,
 ) => string;
 
-/** A status change, made in Rustrak, on GitHub, or by a commit. */
+/** A status change, made in Rustrak, on a linked issue or by a commit. */
 function describeStatus(d: Record<string, unknown>, t: Translate): string {
   const status = typeof d.status === 'string' ? d.status : '';
   const commit = d.commit as Record<string, unknown> | undefined;
@@ -66,6 +87,10 @@ function describeStatus(d: Record<string, unknown>, t: Translate): string {
       sha: String(commit.sha ?? '').slice(0, 7),
     });
   }
+  if (d.source === 'gitlab')
+    return status === 'resolved'
+      ? t('activity.closedOnGitLab')
+      : t('activity.reopenedOnGitLab');
   if (d.source === 'github') {
     return status === 'resolved'
       ? t('activity.closedOnGitHub')
@@ -77,7 +102,10 @@ function describeStatus(d: Record<string, unknown>, t: Translate): string {
   return t('activity.statusChanged', { status });
 }
 
-function describeGitHubLink(d: Record<string, unknown>, t: Translate): string {
+function describeRepositoryLink(
+  d: Record<string, unknown>,
+  t: Translate,
+): string {
   const ref = `${String(d.repo ?? '')}#${String(d.number ?? '')}`;
   if (d.action === 'created') return t('activity.githubCreated', { ref });
   if (d.action === 'unlinked') return t('activity.githubUnlinked', { ref });
@@ -90,8 +118,16 @@ function describe(entry: ActivityEntry, t: Translate): string {
   switch (entry.type) {
     case 'set_status':
       return describeStatus(d, t);
+    case 'gitlab_assign':
+      return t('activity.gitlabAssign');
+    case 'gitlab_link':
+      if (d.action === 'created')
+        return t('activity.gitlabCreated', {
+          ref: String(d.repo) + '#' + String(d.number),
+        });
+      return describeRepositoryLink(d, t);
     case 'github_link':
-      return describeGitHubLink(d, t);
+      return describeRepositoryLink(d, t);
     case 'set_priority':
       return t('activity.priorityChanged', {
         priority: String(d.priority ?? '—'),
@@ -192,7 +228,6 @@ export function IssueActivity({
         <ol className="relative flex flex-col gap-4 before:absolute before:inset-y-1 before:left-[3px] before:w-px before:bg-border-divider before:content-['']">
           {entries.map((entry) => {
             const isNote = entry.type === 'note' || entry.type === 'comment';
-            const github = githubSource(entry);
             return (
               <li key={entry.id} className="relative flex gap-3 ps-0">
                 <span
@@ -203,17 +238,7 @@ export function IssueActivity({
                   )}
                 />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  {github ? (
-                    <a
-                      href={github.url || undefined}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-hint text-fg-subtle hover:text-fg"
-                    >
-                      <GitHubMark className="size-3" />
-                      {github.author || 'GitHub'}
-                    </a>
-                  ) : null}
+                  <ActivitySource entry={entry} />
                   {entry.plugin_id ? (
                     <span className="text-hint text-fg-subtle">
                       {t('activity.viaPlugin', {

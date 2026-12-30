@@ -57,6 +57,9 @@ const REDIRECTS: &[&str] = &[
 const NOT_SEEDED: &[&str] = &[
     // No GitHub App configured.
     "github.repositories",
+    // Requires a connected GitLab service account and a selected project.
+    "gitlab.repositories",
+    "gitlab.issueDraft",
     // A token only an emailed invitation or an SSO login hands out.
     "auth.getInvitation",
     "auth.ssoLink",
@@ -769,6 +772,22 @@ async fn every_operation_names_its_client_method() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[actix_web::test]
+async fn gitlab_refresh_conflicts_use_the_error_schema() {
+    let spec = serde_json::to_value(rustrak::openapi::ApiDoc::openapi()).unwrap();
+    for (path, method) in [
+        ("/api/gitlab/test", "post"),
+        ("/api/gitlab/repositories", "get"),
+    ] {
+        let conflict = &spec["paths"][path][method]["responses"]["409"];
+        assert_eq!(
+            conflict["content"]["application/json"]["schema"]["$ref"],
+            "#/components/schemas/ErrorResponse",
+            "{method} {path}"
+        );
+    }
 }
 
 /// A project's key is whatever 16 bytes its DSN carries, and a key carried

@@ -21,7 +21,7 @@ use uuid::Uuid;
 use super::events::{PluginEvents, issue_data};
 use super::host::PluginHost;
 use super::runtime::{
-    core_types as wt, email, github, integration_types, issues as wit, slack, webhook_types,
+    core_types as wt, email, github, gitlab, integration_types, issues as wit, slack, webhook_types,
 };
 use crate::auth::ApiActor;
 use crate::db::DbPool;
@@ -29,7 +29,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::rbac::{Access, Action, Assignment, Grants, Resource};
 use crate::models::{UpdateIssueState, User};
 use crate::routes::issues;
-use crate::services::issue_social::ACTING_PLUGIN;
+use crate::services::issue_social::{ACTING_PLUGIN, ActingPlugin};
 use crate::services::users::UsersService;
 use crate::services::{EventService, IssueService, ProjectService};
 
@@ -53,8 +53,11 @@ pub enum CoreCall {
     /// The integrations shared with it, to send through directly.
     Shared,
     GitHubRepositories,
+    GitLabRepositories,
     GitHubCreateIssue(String, github::NewIssue),
+    GitLabCreateIssue(String, gitlab::NewIssue),
     GitHubComment(String, String),
+    GitLabComment(String, String),
 }
 
 /// The integration a send goes through.
@@ -77,6 +80,7 @@ pub enum CoreAnswer {
     Integrations(Vec<integration_types::Integration>),
     Repositories(Vec<String>),
     Links(Vec<github::IssueLink>),
+    GitLabLinks(Vec<gitlab::IssueLink>),
     Done,
 }
 
@@ -116,6 +120,8 @@ pub struct Caller {
     pub plugin: Arc<str>,
     /// Its manifest's `capabilities.core`.
     pub grants: Vec<(Resource, Action)>,
+    /// Separate from the GitHub import and the core issue permissions.
+    pub gitlab: bool,
     /// The person calling its route, and what they may do.
     pub person: Option<(Option<User>, Access)>,
     pub events: PluginEvents,
@@ -135,7 +141,11 @@ pub fn source(caller: Caller) -> CoreSource {
     Arc::new(move |call, left| {
         let runtime = tokio::runtime::Handle::try_current()
             .map_err(|_| CoreFailure::Other("no runtime to run it on".into()))?;
-        let run = ACTING_PLUGIN.scope(caller.plugin.clone(), caller.run(call));
+        let plugin = ActingPlugin {
+            name: caller.plugin.clone(),
+            gitlab: caller.gitlab,
+        };
+        let run = ACTING_PLUGIN.scope(plugin, caller.run(call));
         runtime
             .block_on(tokio::time::timeout(left, run))
             .unwrap_or(Err(CoreFailure::Timeout))

@@ -205,7 +205,7 @@
     "rolesDescription": "定義每個角色可以執行的操作",
     "mcpDescription": "透過 MCP 連接 AI 助理",
     "dataDescription": "事件限制與專案儲存的資料",
-    "githubDescription": "連結 GitHub 儲存庫",
+    "githubDescription": "連結 GitHub / GitLab 儲存庫",
     "pluginsDescription": "安裝外掛並選擇其執行位置"
   },
   "charts": {
@@ -591,7 +591,11 @@
       "resolvedByAge": "因長時間沒有活動而將此問題標為已解決",
       "resolvedByAgeHours": "{count, plural, other {# 小時}}沒有活動後，將此問題標為已解決",
       "resolvedByAgeDays": "{count, plural, other {# 天}}沒有活動後，將此問題標為已解決",
-      "viaPlugin": "透過 {plugin}"
+      "viaPlugin": "透過 {plugin}",
+      "closedOnGitLab": "在 GitLab 上關閉了連結的 issue",
+      "reopenedOnGitLab": "在 GitLab 上重新開啟了連結的 issue",
+      "gitlabCreated": "在 GitLab 上建立了 {ref}",
+      "gitlabAssign": "在 GitLab 上變更了負責人"
     },
     "issueStatus": {
       "new": "新出現",
@@ -1809,7 +1813,8 @@
       "current": "目前",
       "main": "主執行緒"
     },
-    "openInGitHub": "在 GitHub 中開啟"
+    "openInGitHub": "在 GitHub 中開啟",
+    "openInGitLab": "在 GitLab 中開啟"
   },
   "releases": {
     "columns": {
@@ -2914,7 +2919,8 @@
       "backToAlerts": "返回警示",
       "backToProjects": "返回專案清單",
       "loadFailed": "無法載入整合",
-      "githubLoadFailed": "無法載入 GitHub 連線"
+      "githubLoadFailed": "無法載入 GitHub 連線",
+      "gitlabLoadFailed": "無法載入 GitLab 連線"
     },
     "mcp": {
       "meta": {
@@ -3289,7 +3295,8 @@
         "email": "電子郵件",
         "webhook": "Webhook",
         "customWebhook": "自訂 webhook",
-        "github": "GitHub"
+        "github": "GitHub",
+        "gitlab": "GitLab"
       },
       "direct": {
         "title": "直接傳送所用的整合",
@@ -3339,14 +3346,15 @@
     "repository": {
       "metaTitle": "GitHub",
       "subtitle": "將此專案連結到儲存庫，即可從堆疊追蹤開啟程式碼、找出造成問題的 commit，並讓 issue 保持同步。",
-      "unavailable": "此專案無法使用 GitHub",
+      "unavailable": "此專案無法使用 {provider}",
+      "disconnected": "選擇儲存庫之前，請先在整合設定中連接 {provider}。",
       "goToIntegrations": "開啟整合",
       "section": "儲存庫",
       "repository": "儲存庫",
       "repositoryDescription": "此專案程式碼所在的位置。",
       "noRepositories": "沒有分享給此 App 的儲存庫",
       "choose": "選擇儲存庫",
-      "openOnGitHub": "在 GitHub 上開啟 · {branch}",
+      "openOnGitHub": "在 {provider} 上開啟 · {branch}",
       "stackTraces": "堆疊追蹤",
       "mappings": "路徑對應",
       "mappingsDescription": "將堆疊追蹤中的路徑轉換為儲存庫中的檔案，例如 /app/ → src/。未設定時，Rustrak 會根據路徑推斷。",
@@ -3355,8 +3363,8 @@
       "addMapping": "新增對應",
       "removeMapping": "移除對應",
       "issues": "issue",
-      "autoCreate": "自動建立 GitHub issue",
-      "autoCreateDescription": "新錯誤通過下方篩選條件時，會建立一個 GitHub issue，每個問題只建立一次。",
+      "autoCreate": "自動建立 {provider} issue",
+      "autoCreateDescription": "新錯誤通過下方篩選條件時，會建立一個 {provider} issue，每個問題只建立一次。",
       "fixes": "透過 commit 解決",
       "fixesDescription": "預設分支上的 commit 若註明修正了此問題，就會將該問題標為已解決。",
       "codeowners": "程式碼擁有者",
@@ -3367,43 +3375,43 @@
       "codeownersFailed": "無法同步 CODEOWNERS",
       "danger": "危險區域",
       "disconnect": "中斷儲存庫連結",
-      "disconnectDescription": "停止將此專案的問題連結到 GitHub。現有的連結會保留。",
+      "disconnectDescription": "停止將此專案的問題連結到 {provider}。現有的連結會保留。",
       "saveFailed": "無法儲存儲存庫",
       "autoCreateFilters": "哪些錯誤",
       "autoCreateFiltersDescription": "沒有篩選條件時，每個新問題都會建立一個 issue。「最少事件數」會等到問題發生這麼多次才建立。"
     },
     "issue": {
-      "menu": "GitHub 操作",
+      "menu": "{provider} 操作",
       "open": "開啟",
       "closed": "已關閉",
-      "create": "建立 GitHub issue",
+      "create": "建立 {provider} issue",
       "link": "連結現有的 issue…",
       "unlink": "取消連結 #{number}",
-      "createFailed": "無法建立 GitHub issue",
-      "linkFailed": "無法連結 GitHub issue",
-      "unlinkFailed": "無法取消連結 GitHub issue",
-      "linkTitle": "連結 GitHub issue",
-      "linkDescription": "貼上 GitHub issue 的 URL，或輸入前面加上 # 的編號（例如 #42），指的是此專案儲存庫中的 issue。",
+      "createFailed": "無法建立 {provider} issue",
+      "linkFailed": "無法連結 {provider} issue",
+      "unlinkFailed": "無法取消連結 {provider} issue",
+      "linkTitle": "連結 {provider} issue",
+      "linkDescription": "貼上 {provider} issue 的 URL，或輸入前面加上 # 的編號（例如 #42），指的是此專案儲存庫中的 issue。",
       "linkSubmit": "連結",
-      "createTitle": "建立 GitHub issue",
-      "createDescription": "以最新事件和 GitHub 範本為起點，開啟前可以修改任何內容。",
+      "createTitle": "建立 {provider} issue",
+      "createDescription": "以最新事件和 {provider} 範本為起點，開啟前可以修改任何內容。",
       "titleField": "標題",
       "bodyField": "說明",
       "labelsField": "標籤，以逗號分隔",
       "createSubmit": "建立 issue",
-      "assigneeField": "負責人（GitHub 使用者名稱）"
+      "assigneeField": "負責人（{provider} 使用者名稱）"
     },
     "code": {
-      "connect": "將此專案連接到 GitHub",
+      "connect": "將此專案連接到 {provider}",
       "title": "程式碼",
       "suspect": "可疑的 commit",
       "owners": "擁有者"
     },
     "account": {
-      "title": "GitHub 使用者名稱",
-      "description": "在 Rustrak 中指派給你的問題，其連結的 GitHub issue 也會指派給你，反之亦然。",
-      "saved": "已儲存 GitHub 使用者名稱",
-      "saveFailed": "無法儲存你的 GitHub 使用者名稱"
+      "title": "{provider} 使用者名稱",
+      "description": "在 Rustrak 中指派給你的問題，其連結的 {provider} issue 也會指派給你，反之亦然。",
+      "saved": "已儲存 {provider} 使用者名稱",
+      "saveFailed": "無法儲存你的 {provider} 使用者名稱"
     },
     "setup": {
       "title": "設定 GitHub",
@@ -3431,11 +3439,11 @@
       }
     },
     "template": {
-      "section": "GitHub issue 範本",
-      "instanceDescription": "Rustrak 在所有專案中建立的每個 GitHub issue 開頭都會包含的內容。各專案可以在此之上加入自己的內容。",
+      "section": "{provider} issue 範本",
+      "instanceDescription": "Rustrak 在所有專案中建立的每個 {provider} issue 開頭都會包含的內容。各專案可以在此之上加入自己的內容。",
       "projectDescription": "疊加在執行個體範本之上：這裡的標籤會併入執行個體範本的標籤，這裡設定的標題前置詞或頁尾會取代執行個體的設定。",
       "labels": "標籤",
-      "labelsDescription": "以逗號分隔。尚不存在的標籤會由 GitHub 建立。",
+      "labelsDescription": "以逗號分隔。尚不存在的標籤會由 {provider} 建立。",
       "titlePrefix": "標題前置詞",
       "titlePrefixDescription": "放在 issue 標題之前。",
       "bodyFooter": "說明頁尾",
@@ -3889,7 +3897,9 @@
       "project": "專案設定",
       "client-keys": "SDK 金鑰（DSN）",
       "project-members": "專案成員",
-      "project-github": "儲存庫連結"
+      "project-github": "儲存庫連結",
+      "gitlab": "GitLab",
+      "project-gitlab": "GitLab · 儲存庫連結"
     },
     "you": "（你）",
     "owner": "擁有者",
@@ -3977,7 +3987,9 @@
       "project": "專案名稱、平台、資料和產品。刪除會永久移除專案及其資料。",
       "client-keys": "應用程式用來傳送事件的 SDK 金鑰（DSN）。編輯權限可輪換或停用金鑰。",
       "project-members": "專案成員及其角色。編輯權限可在此專案中指派和移除角色。",
-      "project-github": "連結到此專案的 GitHub 儲存庫。"
+      "project-github": "連結到此專案的 GitHub 儲存庫。",
+      "gitlab": "可檢視此執行個體的 GitLab 連線狀態。擁有編輯權限時，還可以連接或中斷 GitLab，並變更預設的 issue 範本。",
+      "project-gitlab": "與此專案連結的 GitLab 儲存庫。"
     }
   },
   "workspaceIssues": {
@@ -4300,5 +4312,37 @@
       "environmentRequired": "請輸入環境。",
       "assertionJson": "請輸入一個 JSON 物件。"
     }
+  },
+  "gitlab": {
+    "duplicate": "此專案已獲授權。若要變更簽署權杖，請編輯該專案。",
+    "authorized": "已授權的專案",
+    "configured": "已設定",
+    "replaceToken": "更換存取權杖",
+    "replaceKey": "更換簽署權杖",
+    "saved": "已儲存 GitLab 設定",
+    "stale": "GitLab 設定已變更。請檢視最新設定後再試一次。",
+    "filter": "依路徑或專案 ID 搜尋",
+    "more": "顯示更多",
+    "refresh": "測試連線以載入路徑",
+    "impact": "要移除 {name}（ID {id}）嗎？這會清除 {bindings} 個主要儲存庫設定，並停止同步 {links} 個 issue 連結。歷史連結會保留，重新加入專案也不會恢復同步。",
+    "tokenOrder": "在 GitLab 中為同一帳號建立具有 api 範圍的權杖。先在此儲存並測試連線，再到 GitLab 撤銷舊權杖。",
+    "keyOrder": "在 GitLab 中為此 webhook 產生新的簽署權杖。在此處和 GitLab 都儲存後，傳送測試事件。兩邊一致之前，傳送可能會失敗。",
+    "keep": "留空即可保留目前的值。",
+    "linkHelp": "主要儲存庫請使用 #42 或 42。其他已授權的專案請輸入 group/subgroup/project#42 或完整的 GitLab issue URL。",
+    "unlink": "取消連結 {name}#{number}",
+    "url": "GitLab URL",
+    "token": "存取權杖",
+    "access": "請使用具有 api 範圍和 Developer 權限的專用帳號。只有下列專案 ID 可供使用。",
+    "project": "專案 ID",
+    "signing": "Webhook 簽署權杖",
+    "instructions": "在每個 GitLab 專案中，使用此 URL 為 issue、留言和推送新增 webhook。為每個專案分別產生簽署權杖（GitLab 19.0 以上版本）。",
+    "add": "新增專案",
+    "remove": "移除專案",
+    "connect": "連接 GitLab",
+    "test": "測試連線",
+    "verified": "已驗證 GitLab 連線",
+    "failed": "無法完成 GitLab 請求",
+    "disconnect": "中斷 GitLab 連線",
+    "forget": "移除連線和專案設定，現有的 issue 連結會保留。請另外在 GitLab 中移除 webhook 並撤銷權杖。"
   }
 }

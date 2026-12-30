@@ -56,7 +56,7 @@ export function DeployShot() {
           key={db}
           data-option={db}
           hidden={db !== 'sqlite'}
-          className="flex-1 overflow-x-auto bg-code px-5 py-5 font-mono text-code-fg text-mono-sm leading-loose"
+          className="flex-1 overflow-x-auto bg-surface-code px-5 py-5 font-mono text-code-fg text-mono-sm leading-loose"
         >
           <span className="text-fg-ghost">$ </span>
           <code>{lines.join('\n')}</code>

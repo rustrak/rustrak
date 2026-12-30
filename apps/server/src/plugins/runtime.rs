@@ -28,8 +28,8 @@ mod core_world {
 }
 
 pub(super) use self::core_world::rustrak::plugin::{
-    core_types, custom_webhook, direct, email, github, integration_types, issues, projects, slack,
-    webhook, webhook_types,
+    core_types, custom_webhook, direct, email, github, gitlab, integration_types, issues, projects,
+    slack, webhook, webhook_types,
 };
 
 pub use self::rustrak::plugin::fetch;
@@ -179,6 +179,7 @@ impl Runtime {
         custom_webhook::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
         direct::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
         github::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
+        gitlab::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |h| h)?;
         linker.allow_shadowing(true);
         monotonic_clock::add_to_linker::<Host, BoundedClock>(&mut linker, |h| {
             let left = u64::try_from(h.remaining().as_nanos()).unwrap_or(u64::MAX);
@@ -852,6 +853,39 @@ impl github::Host for Host {
     fn comment(&mut self, issue_id: String, text: String) -> Sent<Vec<github::IssueLink>> {
         match self.send(CoreCall::GitHubComment(issue_id, text))? {
             CoreAnswer::Links(links) => Ok(links),
+            _ => Err(integration_types::IntegrationError::Other(
+                "an answer of another kind".into(),
+            )),
+        }
+    }
+}
+
+impl gitlab::Host for Host {
+    fn repositories(&mut self) -> Sent<Vec<String>> {
+        match self.send(CoreCall::GitLabRepositories)? {
+            CoreAnswer::Repositories(repos) => Ok(repos),
+            _ => Err(integration_types::IntegrationError::Other(
+                "an answer of another kind".into(),
+            )),
+        }
+    }
+
+    fn create_issue(
+        &mut self,
+        issue_id: String,
+        issue: gitlab::NewIssue,
+    ) -> Sent<gitlab::IssueLink> {
+        match self.send(CoreCall::GitLabCreateIssue(issue_id, issue))? {
+            CoreAnswer::GitLabLinks(mut links) if links.len() == 1 => Ok(links.remove(0)),
+            _ => Err(integration_types::IntegrationError::Other(
+                "an answer of another kind".into(),
+            )),
+        }
+    }
+
+    fn comment(&mut self, issue_id: String, text: String) -> Sent<Vec<gitlab::IssueLink>> {
+        match self.send(CoreCall::GitLabComment(issue_id, text))? {
+            CoreAnswer::GitLabLinks(links) => Ok(links),
             _ => Err(integration_types::IntegrationError::Other(
                 "an answer of another kind".into(),
             )),

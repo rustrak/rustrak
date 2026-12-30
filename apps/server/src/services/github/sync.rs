@@ -4,37 +4,24 @@
 //! The mirroring runs off the request path: a slow or unreachable GitHub must
 //! never fail or delay the change a person made in Rustrak.
 
+pub use crate::services::repository::spawn;
+use crate::services::repository::{self, Adapter, Change, Field, record_link};
 use std::collections::HashSet;
-use std::future::Future;
 use std::mem::DropGuard;
 use std::sync::{LazyLock, Mutex};
 
 use chrono::Utc;
 
-use serde_json::json;
 use uuid::Uuid;
 
 use super::client::GitHubClient;
-use super::{GitHubService, event_text, issue_body, parse_issue_reference};
+use super::{GitHubService, parse_issue_reference};
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
-use crate::models::alert::RuleConditions;
-use crate::models::github::{CreateGitHubIssue, GitHubApp, GitHubIssueDraft, IssueLink};
-use crate::models::{AlertType, Issue, Project};
-use crate::services::{AlertService, EventService, IssueSocialService};
 
-/// Runs a sync in the background and logs, rather than surfaces, a failure.
-// ponytail: fire-and-forget, no retry; a durable queue if lost syncs matter.
-pub fn spawn<F>(what: &'static str, future: F)
-where
-    F: Future<Output = AppResult<()>> + Send + 'static,
-{
-    tokio::spawn(async move {
-        if let Err(error) = future.await {
-            log::warn!("GitHub {what} failed: {error}");
-        }
-    });
-}
+use crate::models::github::{CreateGitHubIssue, GitHubApp, GitHubIssueDraft, IssueLink};
+use crate::models::{Issue, Project};
+use crate::services::AlertService;
 
 /// The app and the installation that act for a project's repository.
 async fn project_installation(
@@ -88,16 +75,9 @@ pub async fn draft(
     dashboard_url: &str,
 ) -> AppResult<GitHubIssueDraft> {
     let template = GitHubService::effective_issue_template(pool, project.id).await?;
-    let url = AlertService::build_issue_url(dashboard_url, project.id, issue.id);
-    let header = format!("Rustrak Issue: [{}]({url})", issue.short_id(&project.slug));
-    let mut text = EventService::latest_for_issue(pool, issue.id)
-        .await?
-        .map(|event| event_text(&event.data))
-        .unwrap_or_default();
-    if text.is_empty() && !issue.calculated_value.is_empty() {
-        text = format!("{}: {}", issue.calculated_type, issue.calculated_value);
-    }
-    let body = issue_body(&header, &text, &template.body_footer);
+    let body =
+        crate::services::repository::draft_body(pool, project, issue, dashboard_url, &template)
+            .await?;
     let assignee = match (issue.assigned_to, issue.assignee_type.as_deref()) {
         (Some(user_id), None | Some("user")) => github_login(pool, user_id).await?,
         _ => None,
@@ -109,28 +89,6 @@ pub async fn draft(
         assignee,
         assignees: Vec::new(),
     })
-}
-
-async fn record_link(
-    pool: &DbPool,
-    issue_id: Uuid,
-    user_id: Option<i32>,
-    link: &IssueLink,
-    action: &str,
-) {
-    let data = json!({
-        "action": action,
-        "repo": link.repo_full_name,
-        "number": link.number,
-        "title": link.title,
-        "url": link.url,
-    })
-    .to_string();
-    if let Err(e) =
-        IssueSocialService::add_activity(pool, issue_id, user_id, "github_link", &data).await
-    {
-        log::warn!("Could not record GitHub link activity: {e}");
-    }
 }
 
 /// Opens a GitHub issue in `repository`, else the project's, and links it.
@@ -171,7 +129,7 @@ pub async fn create_issue(
         .create_issue(installation_id, &repo, &title, &body, &labels, assignee)
         .await?;
     let link = GitHubService::add_link(pool, issue.id, &repo, &remote).await?;
-    record_link(pool, issue.id, user_id, &link, "created").await;
+    record_link("github_link", pool, issue.id, user_id, &link, "created").await;
     // A status change made while GitHub was answering found no link to
     // mirror onto. Only that one: an issue opened for an already resolved
     // Rustrak issue stays open, as it was asked for.
@@ -212,7 +170,7 @@ pub async fn link_issue(
         )));
     }
     let link = GitHubService::add_link(pool, issue.id, &repo, &remote).await?;
-    record_link(pool, issue.id, user_id, &link, "linked").await;
+    record_link("github_link", pool, issue.id, user_id, &link, "linked").await;
     let url = AlertService::build_issue_url(dashboard_url, project.id, issue.id);
     let note = format!(
         "Linked to Rustrak issue [{}]({url}).",
@@ -239,7 +197,7 @@ pub async fn unlink_issue(
         .find(|l| l.id == link_id)
         .ok_or_else(|| AppError::NotFound(format!("Link {link_id} not found")))?;
     GitHubService::delete_link(pool, issue_id, link_id).await?;
-    record_link(pool, issue_id, user_id, &link, "unlinked").await;
+    record_link("github_link", pool, issue_id, user_id, &link, "unlinked").await;
     Ok(())
 }
 
@@ -250,6 +208,7 @@ pub async fn unlink_issue(
 async fn mirror_targets(
     pool: &DbPool,
     issue_id: Uuid,
+    only: Option<i32>,
 ) -> AppResult<Option<(GitHubApp, Vec<(i64, IssueLink)>)>> {
     let links = GitHubService::links(pool, issue_id).await?;
     if links.is_empty() {
@@ -262,6 +221,9 @@ async fn mirror_targets(
     let project = GitHubService::project_repository_row(pool, issue.project_id).await?;
     let mut targets = Vec::with_capacity(links.len());
     for link in links {
+        if only.is_some_and(|id| id != link.id) {
+            continue;
+        }
         let installation = match &project {
             Some(repo)
                 if repo
@@ -274,6 +236,7 @@ async fn mirror_targets(
         };
         match installation {
             Ok(id) => targets.push((id, link)),
+            Err(e) if only.is_some() => return Err(e),
             Err(e) => skip_failed(&link, Err(e)),
         }
     }
@@ -287,32 +250,68 @@ async fn mirror_targets(
 /// sync, which saw this one's link state from before; so after each pass the
 /// status is read again, and another pass runs until it stops moving.
 pub async fn mirror_status(pool: DbPool, issue_id: Uuid) -> AppResult<()> {
-    loop {
-        let issue = crate::services::IssueService::get_by_id(&pool, issue_id).await?;
-        let state = match issue.status.as_str() {
-            crate::models::STATUS_RESOLVED => "closed",
-            crate::models::STATUS_UNRESOLVED => "open",
-            _ => return Ok(()),
-        };
-        let Some((app, links)) = mirror_targets(&pool, issue_id).await? else {
+    repository::reconcile::<GitHubService>(pool, issue_id, Field::Status, None).await
+}
+
+impl Adapter for GitHubService {
+    type Remote = (String, i64);
+
+    async fn apply(
+        pool: &DbPool,
+        issue: &Issue,
+        change: Change,
+        except: Option<&Self::Remote>,
+        only: Option<repository::PendingTarget>,
+    ) -> AppResult<()> {
+        let Some((app, links)) =
+            mirror_targets(pool, issue.id, only.map(|target| target.link)).await?
+        else {
             return Ok(());
         };
         let client = GitHubClient::new(&app);
-        for (installation_id, link) in links.iter().filter(|(_, l)| l.state != state) {
-            let result = async {
-                client
-                    .set_issue_state(*installation_id, &link.repo_full_name, link.number, state)
-                    .await?;
-                GitHubService::set_remote_state(&pool, &link.repo_full_name, link.number, state)
-                    .await
+        let logins = match change {
+            Change::Assign(Some(id)) => match github_login(pool, id).await? {
+                Some(login) => vec![login],
+                None => return Ok(()),
+            },
+            _ => Vec::new(),
+        };
+        for (installation_id, link) in links {
+            if except.is_some_and(|(repo, n)| {
+                link.repo_full_name.eq_ignore_ascii_case(repo) && link.number == *n
+            }) {
+                continue;
             }
-            .await;
-            skip_failed(link, result);
+            if let Some(target) = only
+                && !target.active(pool).await?
+            {
+                return Ok(());
+            }
+            let repo = &link.repo_full_name;
+            let result = match change {
+                Change::State(state) if state != link.state => {
+                    async {
+                        client
+                            .set_issue_state(installation_id, repo, link.number, state)
+                            .await?;
+                        GitHubService::set_remote_state(pool, repo, link.number, state).await
+                    }
+                    .await
+                }
+                Change::State(_) => continue,
+                Change::Assign(_) => {
+                    client
+                        .set_assignees(installation_id, repo, link.number, &logins)
+                        .await
+                }
+            };
+            if only.is_some() {
+                result?;
+            } else {
+                skip_failed(&link, result);
+            }
         }
-        let now = crate::services::IssueService::get_by_id(&pool, issue_id).await?;
-        if now.status == issue.status {
-            return Ok(());
-        }
+        Ok(())
     }
 }
 
@@ -348,7 +347,7 @@ pub async fn comment(
     plugin: &str,
     text: &str,
 ) -> AppResult<Vec<IssueLink>> {
-    let (app, links) = mirror_targets(pool, issue_id)
+    let (app, links) = mirror_targets(pool, issue_id, None)
         .await?
         .filter(|(_, links)| !links.is_empty())
         .ok_or_else(|| {
@@ -383,20 +382,15 @@ pub async fn mirror_comment(
     plugin: Option<String>,
     text: String,
 ) -> AppResult<()> {
-    let Some((app, links)) = mirror_targets(&pool, issue_id).await? else {
+    let Some((app, links)) = mirror_targets(&pool, issue_id, None).await? else {
         return Ok(());
     };
     let login = match user_id {
         Some(id) => github_login(&pool, id).await?.map(|l| format!("@{l}")),
         None => None,
     };
-    let author = match (login, plugin) {
-        (login, None) => login.unwrap_or_else(|| "A Rustrak user".to_string()),
-        (Some(login), Some(plugin)) => format!("{login} via the {plugin} plugin"),
-        (None, Some(plugin)) => format!("Rustrak, via the {plugin} plugin"),
-    };
     let client = GitHubClient::new(&app);
-    let body = format!("**{author}** commented in Rustrak:\n\n{text}");
+    let body = repository::comment_body(login, plugin.as_deref(), &text);
     for (installation_id, link) in &links {
         skip_failed(
             link,
@@ -421,45 +415,7 @@ pub async fn mirror_assignee(
     issue_id: Uuid,
     except: Option<(String, i64)>,
 ) -> AppResult<()> {
-    let assignee = |issue: &Issue| (issue.assigned_to, issue.assignee_type.clone());
-    loop {
-        let issue = crate::services::IssueService::get_by_id(&pool, issue_id).await?;
-        let user_id = match (issue.assigned_to, issue.assignee_type.as_deref()) {
-            // Cleared, whatever type came with it.
-            (None, _) => None,
-            // No type is how the dashboard assigns a person.
-            (Some(user_id), None | Some("user")) => Some(user_id),
-            (Some(_), Some(_)) => return Ok(()),
-        };
-        let logins = match user_id {
-            Some(user_id) => match github_login(&pool, user_id).await? {
-                Some(login) => vec![login],
-                None => return Ok(()),
-            },
-            None => Vec::new(),
-        };
-        let Some((app, links)) = mirror_targets(&pool, issue_id).await? else {
-            return Ok(());
-        };
-        let client = GitHubClient::new(&app);
-        let skipped = |link: &IssueLink| {
-            except.as_ref().is_some_and(|(repo, number)| {
-                link.repo_full_name.eq_ignore_ascii_case(repo) && link.number == *number
-            })
-        };
-        for (installation_id, link) in links.iter().filter(|(_, l)| !skipped(l)) {
-            skip_failed(
-                link,
-                client
-                    .set_assignees(*installation_id, &link.repo_full_name, link.number, &logins)
-                    .await,
-            );
-        }
-        let now = crate::services::IssueService::get_by_id(&pool, issue_id).await?;
-        if assignee(&now) == assignee(&issue) {
-            return Ok(());
-        }
-    }
+    repository::reconcile::<GitHubService>(pool, issue_id, Field::Assignee, except).await
 }
 
 /// The Rustrak issues an `auto_create` is opening a GitHub issue for right now.
@@ -493,16 +449,12 @@ pub async fn auto_create(
     let Some(repo) = GitHubService::project_repository_row(&pool, project.id).await? else {
         return Ok(());
     };
-    let conditions = RuleConditions::from_stored(
-        &serde_json::from_str(&repo.auto_create_conditions).unwrap_or_default(),
-    );
     if !repo.auto_create_issues
-        || !conditions.matches(
-            AlertType::NewIssue,
-            &issue.issue_type,
+        || !crate::services::repository::matches(
+            &repo.auto_create_conditions,
+            &issue,
             level.as_deref(),
             environment.as_deref(),
-            issue.digested_event_count,
         )
     {
         return Ok(());
@@ -565,7 +517,7 @@ pub async fn auto_create(
             };
             remote = Some(opened.clone());
             let link = GitHubService::add_link(&pool, issue.id, &repo, &opened).await?;
-            record_link(&pool, issue.id, None, &link, "created").await;
+            record_link("github_link", &pool, issue.id, None, &link, "created").await;
             AppResult::Ok(())
         }
         .await;

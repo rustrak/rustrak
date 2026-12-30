@@ -31,12 +31,13 @@ export const accessQueries = {
 export function startIfAllowed(
   queryClient: QueryClient,
   allowed: (permissions: Permissions) => boolean,
-  start: () => void,
+  start: (permissions: Permissions) => void,
 ): void {
   void queryClient
     .query(accessQueries.me())
     .then((me) => {
-      if (allowed(permissionsFrom(me))) start();
+      const permissions = permissionsFrom(me);
+      if (allowed(permissions)) start(permissions);
     })
     .catch(noop);
 }

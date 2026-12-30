@@ -24,13 +24,13 @@ struct Call {
     body: Value,
 }
 
-struct FakeGitHub {
+pub(super) struct FakeGitHub {
     url: String,
     calls: Arc<Mutex<Vec<Call>>>,
 }
 
 impl FakeGitHub {
-    async fn start() -> Self {
+    pub(super) async fn start() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
         let calls = Arc::new(Mutex::new(Vec::new()));
@@ -50,6 +50,15 @@ impl FakeGitHub {
 
     fn calls(&self) -> Vec<Call> {
         self.calls.lock().unwrap().clone()
+    }
+
+    /// Exclude installation token requests when checking webhook echoes.
+    pub(super) fn issue_writes(&self) -> Vec<Value> {
+        self.calls()
+            .into_iter()
+            .filter(|c| c.method != "GET" && c.path.contains("/issues/"))
+            .map(|c| c.body)
+            .collect()
     }
 
     /// Waits for a call Rustrak makes in the background.
@@ -263,7 +272,7 @@ async fn project(db: &TestDb) -> rustrak::models::Project {
 }
 
 /// The app, installation 99 on `acme`, and the project pointed at acme/web.
-async fn connect(db: &TestDb, github: &FakeGitHub, project_id: i32) {
+pub(super) async fn connect(db: &TestDb, github: &FakeGitHub, project_id: i32) {
     GitHubService::save_app(
         &db.pool,
         &GitHubApp {
@@ -808,7 +817,10 @@ async fn suspect_commits_look_past_a_busy_window() {
     }
 }
 
-async fn link_12(db: &TestDb, issue_id: uuid::Uuid) -> rustrak::models::github::IssueLink {
+pub(super) async fn link_12(
+    db: &TestDb,
+    issue_id: uuid::Uuid,
+) -> rustrak::models::github::IssueLink {
     GitHubService::add_link(
         &db.pool,
         issue_id,
@@ -825,7 +837,7 @@ async fn link_12(db: &TestDb, issue_id: uuid::Uuid) -> rustrak::models::github::
 }
 
 /// Links `acme/slow#6`, where GitHub applies the first change late.
-async fn link_slow(db: &TestDb, issue_id: uuid::Uuid) {
+pub(super) async fn link_slow(db: &TestDb, issue_id: uuid::Uuid) {
     GitHubService::add_link(
         &db.pool,
         issue_id,
@@ -1730,7 +1742,7 @@ async fn bulk_resolving_closes_linked_issues_of_this_project_only() {
     );
 }
 
-fn webhook(event: &str, payload: &Value, secret: &str) -> test::TestRequest {
+pub(super) fn webhook(event: &str, payload: &Value, secret: &str) -> test::TestRequest {
     use hmac::{Hmac, KeyInit, Mac};
     let body = payload.to_string();
     let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.as_bytes()).unwrap();
@@ -1744,7 +1756,7 @@ fn webhook(event: &str, payload: &Value, secret: &str) -> test::TestRequest {
         .set_payload(body)
 }
 
-fn github_issue_event(action: &str, sender: &str) -> Value {
+pub(super) fn github_issue_event(action: &str, sender: &str) -> Value {
     json!({
         "action": action,
         "issue": { "number": 12, "title": "Login is broken", "state": if action == "closed" { "closed" } else { "open" },
@@ -2262,7 +2274,7 @@ async fn digest(db: &TestDb, project_id: i32, environment: &str) {
 }
 
 /// Digests the event with this id; a second call replays it.
-async fn digest_id(db: &TestDb, project_id: i32, environment: &str, event_id: &str) {
+pub(super) async fn digest_id(db: &TestDb, project_id: i32, environment: &str, event_id: &str) {
     let ingest = tempfile::TempDir::new().unwrap();
     let event_id = event_id.to_string();
     let event = crate::common::EventBuilder::new()
@@ -2707,13 +2719,13 @@ async fn manifest_marks_an_invalid_organization_on_its_field() {
 
 /// `hello` installed and active in `project` only, and a route call to its
 /// `/integrations` as an owner: the plugin's answer.
-struct HelloPlugin {
+pub(super) struct HelloPlugin {
     state: rustrak::app::AppState,
     token: String,
 }
 
 impl HelloPlugin {
-    async fn install(db: &TestDb, project: i32) -> Self {
+    pub(super) async fn install(db: &TestDb, project: i32) -> Self {
         let state = crate::common::state(&db.pool, test_config()).await;
         state
             .plugins
@@ -2739,7 +2751,7 @@ impl HelloPlugin {
         Self { state, token }
     }
 
-    async fn call(&self, project: i32, op: Value) -> Value {
+    pub(super) async fn call(&self, project: i32, op: Value) -> Value {
         let app = crate::common::app_with(&self.state).await;
         let req = test::TestRequest::post()
             .uri(&format!(
@@ -2985,7 +2997,7 @@ async fn a_replayed_escalation_reopens_its_github_issue() {
 }
 
 /// Tasks alive on this test's own runtime.
-fn alive_tasks() -> usize {
+pub(super) fn alive_tasks() -> usize {
     tokio::runtime::Handle::current()
         .metrics()
         .num_alive_tasks()

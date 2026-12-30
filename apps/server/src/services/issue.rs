@@ -12,8 +12,8 @@ use crate::models::rbac::ProjectScope;
 use crate::models::resolution::{self, ProjectReleases, ResolveTarget};
 use crate::models::{Grouping, Issue};
 use crate::pagination::{IssueCategory, IssueFilter, IssueSort, SortOrder};
-use crate::services::github;
 use crate::services::grouping::DenormalizedFields;
+use crate::services::repository::{self, Field};
 use crate::services::resolution::DbConn;
 use crate::services::scope::Scope;
 use crate::services::{IssueSocialService, ResolutionService};
@@ -658,13 +658,14 @@ impl IssueService {
         let issue = Self::set_status_on(&mut tx, id, None, status, substatus_override)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("Issue {} not found", id)))?;
+        repository::queue(&mut tx, id, Field::Status).await?;
         tx.commit().await?;
         Ok(issue)
     }
 
     /// [`Self::set_status`] on the caller's transaction, limited to
     /// `project_id` when given; `None` when no such issue.
-    async fn set_status_on(
+    pub(crate) async fn set_status_on(
         conn: &mut DbConn,
         id: Uuid,
         project_id: Option<i32>,
@@ -806,20 +807,20 @@ impl IssueService {
                         &data,
                     )
                     .await?;
+                    repository::queue(&mut tx, id, Field::Status).await?;
                 }
                 tx.commit().await?;
-                // Synced in the background, so a slow GitHub never holds up
+                // Synced in the background, so a slow provider never holds up
                 // the next batch or project; one batch at a time, one issue at
-                // a time, so a large backlog never fans out into GitHub.
+                // a time, so a large backlog never floods a provider.
                 static SYNC: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
                 let synced = ids.clone();
                 let sync_pool = pool.clone();
-                github::sync::spawn("status sync", async move {
+                repository::spawn("status sync", async move {
                     let _turn = SYNC.acquire().await;
                     for id in synced {
-                        if let Err(error) = github::sync::mirror_status(sync_pool.clone(), id).await
-                        {
-                            log::warn!("GitHub status sync failed: {error}");
+                        if let Err(error) = repository::mirror_status(sync_pool.clone(), id).await {
+                            log::warn!("repository status sync failed: {error}");
                         }
                     }
                     Ok(())
@@ -873,6 +874,9 @@ impl IssueService {
             false,
         )
         .await?;
+        if resolved.is_some() {
+            repository::queue(&mut tx, id, Field::Status).await?;
+        }
         tx.commit().await?;
         Ok(match resolved {
             Some(resolved) => (resolved, true),
@@ -957,18 +961,19 @@ impl IssueService {
         assigned_to: Option<i32>,
         assignee_type: Option<&str>,
     ) -> AppResult<Issue> {
-        sqlx::query_as::<_, Issue>(
+        let mut tx = pool.begin().await?;
+        let issue = sqlx::query_as::<_, Issue>(
             "UPDATE issues SET assigned_to = $2, assignee_type = $3 WHERE id = $1 RETURNING *",
         )
         .bind(id)
         .bind(assigned_to)
         .bind(assignee_type)
-        .fetch_one(pool)
-        .await
-        .map_err(|error| match error {
-            sqlx::Error::RowNotFound => AppError::NotFound(format!("Issue {} not found", id)),
-            other => other.into(),
-        })
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("Issue {} not found", id)))?;
+        repository::queue(&mut tx, id, Field::Assignee).await?;
+        tx.commit().await?;
+        Ok(issue)
     }
 
     /// Lists the grouping hashes that map to an issue.
@@ -1004,7 +1009,7 @@ impl IssueService {
     }
 
     /// Sets an issue's status the way a person does: recorded in its
-    /// activity and mirrored to the GitHub issues linked to it. Resolving
+    /// activity and mirrored to the repository issues linked to it. Resolving
     /// an issue that is already resolved changes nothing, as in Sentry.
     pub async fn change_status(
         pool: &DbPool,
@@ -1032,6 +1037,7 @@ impl IssueService {
                     crate::models::STATUS_IGNORED,
                 )
                 .await?;
+                repository::queue(&mut tx, id, Field::Status).await?;
                 tx.commit().await?;
                 Self::get_by_id(pool, id).await?
             }
@@ -1048,11 +1054,12 @@ impl IssueService {
                     .await?
                     .ok_or_else(|| AppError::NotFound(format!("Issue {} not found", id)))?;
                 IssueSocialService::record_status_change_on(&mut tx, id, user_id, status).await?;
+                repository::queue(&mut tx, id, Field::Status).await?;
                 tx.commit().await?;
                 issue
             }
         };
-        github::sync::spawn("status sync", github::sync::mirror_status(pool.clone(), id));
+        repository::spawn("status sync", repository::mirror_status(pool.clone(), id));
         Ok(issue)
     }
 
@@ -1103,9 +1110,9 @@ impl IssueService {
         if change.is_some() {
             for &id in ids {
                 let pool = pool.clone();
-                github::sync::spawn("status sync", async move {
+                repository::spawn("status sync", async move {
                     if Self::get_by_id(&pool, id).await?.project_id == project_id {
-                        github::sync::mirror_status(pool, id).await?;
+                        repository::mirror_status(pool, id).await?;
                     }
                     Ok(())
                 });
@@ -1152,6 +1159,7 @@ impl IssueService {
                         .await?
                         .is_some()
                     {
+                        repository::queue(tx, id, Field::Status).await?;
                         updated += 1;
                     }
                 }
@@ -1169,6 +1177,7 @@ impl IssueService {
                             crate::models::STATUS_IGNORED,
                         )
                         .await?;
+                        repository::queue(tx, id, Field::Status).await?;
                         updated += 1;
                     }
                 }
@@ -1193,6 +1202,7 @@ impl IssueService {
                     {
                         IssueSocialService::record_status_change_on(tx, id, user_id, status)
                             .await?;
+                        repository::queue(tx, id, Field::Status).await?;
                         updated += 1;
                     }
                 }

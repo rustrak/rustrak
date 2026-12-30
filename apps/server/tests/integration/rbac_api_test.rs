@@ -1768,3 +1768,42 @@ async fn project_editors_list_channels_by_name_and_slack_method() {
     assert_eq!(body[0]["credentials"]["method"], "bot_token", "{body}");
     assert!(!body.to_string().contains("SECRET"), "{body}");
 }
+
+#[actix_web::test]
+async fn github_permissions_do_not_authorize_gitlab() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    let user = holder(
+        &db.pool,
+        "reader@example.test",
+        &[
+            (Resource::GithubApp, Action::Update),
+            (Resource::ProjectGithub, Action::Update),
+            (Resource::Issues, Action::Read),
+        ],
+        Some(p),
+    )
+    .await;
+    let app = crate::common::app(&db.pool).await;
+    assert_eq!(call!(app, get, "/api/gitlab", user.token).0, 403);
+    assert_eq!(call!(app, delete, "/api/gitlab", user.token).0, 403);
+    assert_eq!(
+        call!(app, get, format!("/api/projects/{p}/gitlab"), user.token).0,
+        403
+    );
+    assert_eq!(
+        call!(
+            app,
+            get,
+            format!("/api/gitlab/repositories?project_id={p}"),
+            user.token
+        )
+        .0,
+        403
+    );
+    assert_eq!(
+        call!(app, get, "/api/projects/99999/gitlab", user.token).0,
+        404
+    );
+    assert_eq!(call!(app, get, "/api/gitlab/me", user.token).0, 200);
+}

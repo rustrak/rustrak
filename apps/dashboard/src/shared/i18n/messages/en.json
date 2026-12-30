@@ -205,7 +205,7 @@
     "rolesDescription": "Define what each role may do",
     "mcpDescription": "Connect AI assistants over MCP",
     "dataDescription": "Event limits and what the project stores",
-    "githubDescription": "Link a GitHub repository",
+    "githubDescription": "Link a GitHub / GitLab repository",
     "pluginsDescription": "Install plugins and choose where they run"
   },
   "charts": {
@@ -591,7 +591,11 @@
       "resolvedByAge": "resolved this issue due to inactivity",
       "resolvedByAgeHours": "resolved this issue after {count, plural, one {# hour} other {# hours}} of inactivity",
       "resolvedByAgeDays": "resolved this issue after {count, plural, one {# day} other {# days}} of inactivity",
-      "viaPlugin": "via {plugin}"
+      "viaPlugin": "via {plugin}",
+      "closedOnGitLab": "closed the linked issue on GitLab",
+      "reopenedOnGitLab": "reopened the linked issue on GitLab",
+      "gitlabCreated": "created {ref} on GitLab",
+      "gitlabAssign": "changed the assignee on GitLab"
     },
     "issueStatus": {
       "new": "New",
@@ -1809,7 +1813,8 @@
       "current": "Current",
       "main": "Main"
     },
-    "openInGitHub": "Open in GitHub"
+    "openInGitHub": "Open in GitHub",
+    "openInGitLab": "Open in GitLab"
   },
   "releases": {
     "columns": {
@@ -2914,7 +2919,8 @@
       "backToAlerts": "Back to alerts",
       "backToProjects": "Back to projects",
       "loadFailed": "Could not load integrations",
-      "githubLoadFailed": "Could not load the GitHub connection"
+      "githubLoadFailed": "Could not load the GitHub connection",
+      "gitlabLoadFailed": "Could not load the GitLab connection"
     },
     "mcp": {
       "meta": {
@@ -3289,7 +3295,8 @@
         "email": "Email",
         "webhook": "Webhooks",
         "customWebhook": "Custom webhooks",
-        "github": "GitHub"
+        "github": "GitHub",
+        "gitlab": "GitLab"
       },
       "direct": {
         "title": "Integrations it sends through directly",
@@ -3339,14 +3346,15 @@
     "repository": {
       "metaTitle": "GitHub",
       "subtitle": "Link this project to a repository to open its code from stack traces, find the commit that broke it and keep issues in sync.",
-      "unavailable": "GitHub is not available for this project",
+      "unavailable": "{provider} is not available for this project",
+      "disconnected": "Connect {provider} in integrations before choosing a repository.",
       "goToIntegrations": "Open integrations",
       "section": "Repository",
       "repository": "Repository",
       "repositoryDescription": "Where this project's code lives.",
       "noRepositories": "No repositories shared with the app",
       "choose": "Choose a repository",
-      "openOnGitHub": "Open on GitHub · {branch}",
+      "openOnGitHub": "Open on {provider} · {branch}",
       "stackTraces": "Stack traces",
       "mappings": "Path mapping",
       "mappingsDescription": "Turns a path in a stack trace into a file in the repository, e.g. /app/ → src/. Without one, Rustrak guesses from the path.",
@@ -3355,8 +3363,8 @@
       "addMapping": "Add mapping",
       "removeMapping": "Remove mapping",
       "issues": "Issues",
-      "autoCreate": "Open GitHub issues automatically",
-      "autoCreateDescription": "A new error opens a GitHub issue, once per issue, when it passes the filters below.",
+      "autoCreate": "Open {provider} issues automatically",
+      "autoCreateDescription": "A new error opens a {provider} issue, once per issue, when it passes the filters below.",
       "fixes": "Resolve from commits",
       "fixesDescription": "A commit on the default branch that says this resolves the issue.",
       "codeowners": "Code owners",
@@ -3367,43 +3375,43 @@
       "codeownersFailed": "Could not sync CODEOWNERS",
       "danger": "Danger zone",
       "disconnect": "Disconnect repository",
-      "disconnectDescription": "Stops linking this project's issues to GitHub. Existing links stay.",
+      "disconnectDescription": "Stops linking this project's issues to {provider}. Existing links stay.",
       "saveFailed": "Could not save the repository",
       "autoCreateFilters": "Which errors",
       "autoCreateFiltersDescription": "Without filters, every new issue opens one. \"Minimum events\" waits until the issue has happened that many times."
     },
     "issue": {
-      "menu": "GitHub actions",
+      "menu": "{provider} actions",
       "open": "Open",
       "closed": "Closed",
-      "create": "Create GitHub issue",
+      "create": "Create {provider} issue",
       "link": "Link existing issue…",
       "unlink": "Unlink #{number}",
-      "createFailed": "Could not create the GitHub issue",
-      "linkFailed": "Could not link the GitHub issue",
-      "unlinkFailed": "Could not unlink the GitHub issue",
-      "linkTitle": "Link a GitHub issue",
-      "linkDescription": "Paste a GitHub issue URL, or its number with a # in front (for example, #42) for an issue in this project's repository.",
+      "createFailed": "Could not create the {provider} issue",
+      "linkFailed": "Could not link the {provider} issue",
+      "unlinkFailed": "Could not unlink the {provider} issue",
+      "linkTitle": "Link a {provider} issue",
+      "linkDescription": "Paste a {provider} issue URL, or its number with a # in front (for example, #42) for an issue in this project's repository.",
       "linkSubmit": "Link",
-      "createTitle": "Create a GitHub issue",
-      "createDescription": "Starts from the latest event and the GitHub templates. Edit anything before it is opened.",
+      "createTitle": "Create a {provider} issue",
+      "createDescription": "Starts from the latest event and the {provider} templates. Edit anything before it is opened.",
       "titleField": "Title",
       "bodyField": "Description",
       "labelsField": "Labels, separated by commas",
       "createSubmit": "Create issue",
-      "assigneeField": "Assignee (GitHub username)"
+      "assigneeField": "Assignee ({provider} username)"
     },
     "code": {
-      "connect": "Connect this project to GitHub",
+      "connect": "Connect this project to {provider}",
       "title": "Code",
       "suspect": "Suspect commits",
       "owners": "Owners"
     },
     "account": {
-      "title": "GitHub username",
-      "description": "Assigning you an issue in Rustrak assigns you its linked GitHub issues, and the other way round.",
-      "saved": "GitHub username saved",
-      "saveFailed": "Could not save your GitHub username"
+      "title": "{provider} username",
+      "description": "Assigning you an issue in Rustrak assigns you its linked {provider} issues, and the other way round.",
+      "saved": "{provider} username saved",
+      "saveFailed": "Could not save your {provider} username"
     },
     "setup": {
       "title": "Set up GitHub",
@@ -3431,11 +3439,11 @@
       }
     },
     "template": {
-      "section": "GitHub issue template",
-      "instanceDescription": "What every GitHub issue Rustrak opens starts with, in every project. A project can add its own on top.",
+      "section": "{provider} issue template",
+      "instanceDescription": "What every {provider} issue Rustrak opens starts with, in every project. A project can add its own on top.",
       "projectDescription": "Added on top of the instance's template: these labels join its labels, and a title prefix or footer set here replaces its own.",
       "labels": "Labels",
-      "labelsDescription": "Separated by commas. GitHub creates any that do not exist yet.",
+      "labelsDescription": "Separated by commas. {provider} creates any that do not exist yet.",
       "titlePrefix": "Title prefix",
       "titlePrefixDescription": "Put before the issue's title.",
       "bodyFooter": "Description footer",
@@ -3889,7 +3897,9 @@
       "project": "Project settings",
       "client-keys": "SDK keys (DSN)",
       "project-members": "Project members",
-      "project-github": "Repository link"
+      "project-github": "Repository link",
+      "gitlab": "GitLab",
+      "project-gitlab": "GitLab · Repository link"
     },
     "you": "(you)",
     "owner": "Owner",
@@ -3977,7 +3987,9 @@
       "project": "Project name, platform, data and products. Delete permanently removes the project and its data.",
       "client-keys": "SDK keys (DSN) used by applications to send events. Edit allows rotating or disabling them.",
       "project-members": "Project members and their roles. Edit allows assigning and removing roles in this project.",
-      "project-github": "The GitHub repository linked to this project."
+      "project-github": "The GitHub repository linked to this project.",
+      "gitlab": "View the instance’s GitLab connection status. Edit allows connecting or disconnecting GitLab and changing the default issue template.",
+      "project-gitlab": "The GitLab repository linked to this project."
     }
   },
   "workspaceIssues": {
@@ -4300,5 +4312,37 @@
       "environmentRequired": "Enter an environment.",
       "assertionJson": "Enter a JSON object."
     }
+  },
+  "gitlab": {
+    "duplicate": "This project is already authorized. To change its signing token, edit the project.",
+    "authorized": "Authorized projects",
+    "configured": "Configured",
+    "replaceToken": "Replace access token",
+    "replaceKey": "Replace signing token",
+    "saved": "GitLab settings saved",
+    "stale": "GitLab settings changed. Review the latest settings and try again.",
+    "filter": "Search by path or project ID",
+    "more": "Show more",
+    "refresh": "Test the connection to load the path",
+    "impact": "Remove {name} (ID {id})? This clears {bindings, plural, =1 {# primary repository configuration} other {# primary repository configurations}} and stops sync for {links, plural, =1 {# issue link} other {# issue links}}. Historical links remain. Adding the project again will not reactivate them.",
+    "tokenOrder": "Create a token with api scope for the same account in GitLab. Save it here, test the connection, then revoke the old token in GitLab.",
+    "keyOrder": "Generate a new signing token for this webhook in GitLab. Save it here and in GitLab, then send a test event. Deliveries may fail until both sides match.",
+    "keep": "Leave blank to keep the current value.",
+    "linkHelp": "Use #42 or 42 for the primary repository. For another authorized project, enter group/subgroup/project#42 or the full GitLab issue URL.",
+    "unlink": "Unlink {name}#{number}",
+    "url": "GitLab URL",
+    "token": "Access token",
+    "access": "Use a dedicated account with api scope and Developer access. Only the project IDs below will be available.",
+    "project": "Project ID",
+    "signing": "Webhook signing token",
+    "instructions": "In each GitLab project, add a webhook for issues, comments and pushes using this URL. Generate a separate signing token for each project (GitLab 19.0+).",
+    "add": "Add project",
+    "remove": "Remove project",
+    "connect": "Connect GitLab",
+    "test": "Test connection",
+    "verified": "GitLab connection verified",
+    "failed": "Could not complete the GitLab request",
+    "disconnect": "Disconnect GitLab",
+    "forget": "Remove the connection and project settings. Existing issue links will remain. Remove the webhooks and revoke the token in GitLab separately."
   }
 }

@@ -29,6 +29,9 @@ const AT_ONCE: usize = 8;
 /// The pass a failpoint fires on: an ingest one passes once per event, a
 /// digest one once per batch, an alert one once per resolution.
 fn hit(failpoint: &str) -> u32 {
+    if failpoint.starts_with("gitlab.") {
+        return 1;
+    }
     if failpoint.starts_with("digest.") || failpoint.starts_with("alerts.") {
         2
     } else {
@@ -527,4 +530,146 @@ async fn crash_cycle(
     assert!(missing.is_empty(), "acknowledged but lost: {missing:?}");
     assert_eq!(dead_letters(dir), 0, "events were dead-lettered");
     (temp, bodies)
+}
+
+/// Kill the real server between storing a change and its first write to
+/// GitLab: a signed hook to relay or, with `linking`, a new link's comment.
+/// Startup alone must deliver it once, without a redelivery or a second link.
+pub async fn assert_gitlab_write_survives(failpoint: &str, linking: bool) {
+    use actix_web::{App, HttpServer, web};
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use hmac::{Hmac, KeyInit, Mac};
+    use rustrak::{models::CreateAuthToken, services::AuthTokenService};
+    use serde_json::json;
+    use sha2::Sha256;
+    use std::sync::{Arc, Mutex};
+
+    let temp = TempDir::new().unwrap();
+    let dir = temp.path();
+    let (project, _) = create_project(dir).await;
+    let pool = open_pool(dir).await;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    type Writes = Mutex<Vec<(i64, serde_json::Value)>>;
+    let writes = Arc::new(Writes::default());
+    let received = web::Data::from(writes.clone());
+    async fn record(
+        calls: web::Data<Writes>,
+        iid: web::Path<i64>,
+        body: web::Json<serde_json::Value>,
+    ) -> web::Json<serde_json::Value> {
+        calls
+            .lock()
+            .unwrap()
+            .push((iid.into_inner(), body.into_inner()));
+        web::Json(json!({}))
+    }
+    let fake = HttpServer::new(move || {
+        App::new()
+            .app_data(received.clone())
+            .route(
+                "/api/v4/projects/42/issues/9",
+                web::get().to(|| async {
+                    web::Json(json!({"id":9003,"iid":9,"project_id":42,"title":"New","state":"opened","confidential":false}))
+                }),
+            )
+            .route(
+                "/api/v4/projects/42/issues/{iid}/notes",
+                web::get().to(|| async { web::Json(json!([])) }),
+            )
+            .route(
+                "/api/v4/projects/42/issues/{iid}/notes",
+                web::post().to(record),
+            )
+            .route(
+                "/api/v4/projects/42/issues/{iid}",
+                web::put().to(record),
+            )
+    })
+    .workers(1)
+    .listen(listener)
+    .unwrap()
+    .run();
+    actix_web::rt::spawn(fake);
+
+    let id = uuid::Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO issues(id,project_id,digest_order,first_seen,last_seen) VALUES($1,$2,1,$3,$3)",
+    )
+    .bind(id)
+    .bind(project)
+    .bind(chrono::Utc::now())
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO gitlab_connection(id,generation,version,web_url,access_token,bot_id,username)
+        VALUES(1,'one','one',$1,'fixture',10,'bot')",
+    )
+    .bind(url)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO gitlab_projects(gitlab_project_id,generation,signing_token) VALUES(42,'one',$1)")
+        .bind(format!("whsec_{}",STANDARD.encode([1;32]))).execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO gitlab_repositories(project_id,gitlab_project_id,binding,bound_at,
+        repo_full_name,default_branch,code_mappings,auto_create_issues,auto_create_conditions,issue_template)
+        VALUES($1,42,'active',0,'team/web','main','[]',false,'{}','{}')")
+        .bind(project).execute(&pool).await.unwrap();
+    for number in [7, 8] {
+        sqlx::query("INSERT INTO gitlab_links(binding,issue_id,repo_full_name,number,title,url,state,created_at)
+            VALUES('active',$1,'team/web',$2,'test','url','open',$3)")
+            .bind(id).bind(number).bind(chrono::Utc::now()).execute(&pool).await.unwrap();
+    }
+    let token = AuthTokenService::create(&pool, CreateAuthToken::default())
+        .await
+        .unwrap()
+        .token;
+    pool.close().await;
+    let client = reqwest::Client::new();
+    let mut server = spawn(dir, Some(failpoint));
+    wait_healthy(&mut server, &client, dir).await;
+    let base = format!("http://127.0.0.1:{}/api", server.port);
+    let now = chrono::Utc::now();
+    let body = json!({"object_kind":"issue","project":{"id":42},"user":{"id":20},
+        "object_attributes":{"project_id":42,"id":9001,"iid":7,"action":"close","state":"closed",
+        "updated_at":now.to_rfc3339(),"confidential":false}})
+    .to_string();
+    let mut mac = Hmac::<Sha256>::new_from_slice(&[1; 32]).unwrap();
+    mac.update(format!("crash.{}.{body}", now.timestamp()).as_bytes());
+    let hook = client
+        .post(format!("{base}/gitlab/webhook"))
+        .header("webhook-id", "crash")
+        .header("webhook-timestamp", now.timestamp().to_string())
+        .header(
+            "webhook-signature",
+            format!("v1,{}", STANDARD.encode(mac.finalize().into_bytes())),
+        )
+        .header("X-Gitlab-Event", "Issue Hook")
+        .body(body);
+    let link = client
+        .post(format!(
+            "{base}/projects/{project}/issues/{id}/gitlab/links"
+        ))
+        .bearer_auth(token)
+        .json(&json!({"reference":"9"}));
+    let response = if linking { link } else { hook }.send().await;
+    assert!(response.is_err(), "{response:?}");
+    wait_abort(&mut server, failpoint, dir).await;
+    drop(server);
+    const QUEUED: &str = "SELECT COUNT(*) FROM gitlab_outbox";
+    assert_eq!(count(dir, QUEUED).await, 1);
+    assert!(writes.lock().unwrap().is_empty());
+    let mut server = spawn(dir, None);
+    wait_healthy(&mut server, &client, dir).await;
+    super::eventually(|| async { (count(dir, QUEUED).await == 0).then_some(()) }).await;
+    let writes = writes.lock().unwrap();
+    if linking {
+        assert_eq!(writes.len(), 1);
+        assert_eq!(writes[0].0, 9);
+        let note = writes[0].1["body"].as_str().unwrap();
+        assert!(note.starts_with("Linked to Rustrak issue"), "{note}");
+    } else {
+        assert_eq!(*writes, [(8, json!({"state_event":"close"}))]);
+    }
 }

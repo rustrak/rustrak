@@ -974,7 +974,7 @@ export function IssueScreen({
                           ) : null}
                         </div>
                         {'lines' in frame && frame.lines ? (
-                          <div className="border-border-divider border-t bg-code py-1.5 font-mono text-mono-sm leading-relaxed">
+                          <div className="border-border-divider border-t bg-surface-code py-1.5 font-mono text-mono-sm leading-relaxed">
                             {frame.lines.map(([n, code]) => (
                               <div
                                 key={n}

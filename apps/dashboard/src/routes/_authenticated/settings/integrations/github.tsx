@@ -1,9 +1,9 @@
 import { SettingsHeader, SettingsListSkeleton, Skeleton } from '@rustrak/ui';
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { githubQueries } from '@/features/github/api/queries';
-import { GitHubIntegration } from '@/features/github/ui/components/github-integration';
-import { GitHubLoginCard } from '@/features/github/ui/components/github-login-card';
+import { githubQueries } from '@/features/repository/api/queries';
+import { GitHubIntegration } from '@/features/repository/ui/components/github-integration';
+import { RepositoryLoginCard } from '@/features/repository/ui/components/repository-login-card';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { GitHubMark } from '@/shared/ui/components/github-mark';
 import { PageLoading } from '@/shared/ui/components/page-loading';
@@ -35,7 +35,7 @@ function GitHubIntegrationPage() {
       placeholder={null}
       title={t('integrations.githubLoadFailed')}
     >
-      {(data) => <GitHubLoginCard login={data.login} />}
+      {(data) => <RepositoryLoginCard provider="github" login={data.login} />}
     </QueryState>
   );
 

@@ -1,9 +1,4 @@
-import type {
-  AlertRuleResponse,
-  CodeMapping,
-  GitHubRepository,
-  ProjectRepository,
-} from '@rustrak/client';
+import type { AlertRuleResponse, CodeMapping } from '@rustrak/client';
 import {
   Button,
   CloseIcon,
@@ -20,10 +15,17 @@ import {
 } from '@rustrak/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { githubMutations } from '@/features/github/api/mutations';
-import { githubQueries } from '@/features/github/api/queries';
-import { savableMappings } from '@/features/github/lib/code-mappings';
-import { IssueTemplateFields } from '@/features/github/ui/components/issue-template-fields';
+import { repositoryMutations } from '@/features/repository/api/mutations';
+import { repositoryQueries } from '@/features/repository/api/queries';
+import { savableMappings } from '@/features/repository/lib/code-mappings';
+import {
+  type Choice,
+  type Provider,
+  providerName,
+  type Repository,
+  repositoryId,
+} from '@/features/repository/model/provider';
+import { IssueTemplateFields } from '@/features/repository/ui/components/issue-template-fields';
 import type { ApiError } from '@/shared/api/query';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
@@ -34,33 +36,39 @@ import {
 } from '@/shared/lib/rule-conditions';
 import { ConditionFilters } from '@/shared/ui/components/condition-filters';
 import { GitHubMark } from '@/shared/ui/components/github-mark';
+import { GitLabMark } from '@/shared/ui/components/gitlab-mark';
 import { Link } from '@/shared/ui/components/link';
+import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
 
 interface RepositorySettingsProps {
+  provider: Provider;
   projectId: number;
   projectSlug: string;
-  repository: ProjectRepository | null;
-  /** Without `project-github:update`: shown, not changeable. */
+  repository: Repository | null;
+  /** Without repository update access: shown, not changeable. */
   readOnly?: boolean;
 }
 
 interface RepositoryChanges {
-  repo?: GitHubRepository;
+  repo?: Choice;
   code_mappings?: CodeMapping[];
   auto_create_issues?: boolean;
   auto_create_conditions?: AlertRuleResponse['conditions'];
-  issue_template?: ProjectRepository['issue_template'];
+  issue_template?: Repository['issue_template'];
 }
 
 /** What to save: the changes, and the stored value for all the rest. */
 function withChanges(
-  repository: ProjectRepository | null,
+  repository: Repository | null,
   changes: RepositoryChanges,
 ) {
   return {
-    installation_id:
-      changes.repo?.installation_id ?? repository?.installation_id ?? 0,
+    repositoryId: changes.repo
+      ? repositoryId(changes.repo)
+      : repository
+        ? repositoryId(repository)
+        : 0,
     repo_full_name: changes.repo?.full_name ?? repository?.repo_full_name ?? '',
     code_mappings: changes.code_mappings ?? repository?.code_mappings,
     auto_create_issues:
@@ -71,7 +79,7 @@ function withChanges(
   };
 }
 
-function CodeownersStatus({ repository }: { repository: ProjectRepository }) {
+function CodeownersStatus({ repository }: { repository: Repository }) {
   const t = useTranslations('github');
   const relativeTime = useRelativeTime();
   return (
@@ -86,60 +94,26 @@ function CodeownersStatus({ repository }: { repository: ProjectRepository }) {
   );
 }
 
-/**
- * A project's repository, and what follows from it. Only the first row shows
- * until a repository is chosen: everything after it needs one.
- */
-export function RepositorySettings({
-  projectId,
-  projectSlug,
-  repository,
-  readOnly = false,
-}: RepositorySettingsProps) {
+/** Why the repositories cannot be listed, and where to fix it. */
+function Unavailable({
+  provider,
+  error,
+}: {
+  provider: Provider;
+  /** Absent when the provider is not connected at all. */
+  error?: ApiError['error'];
+}) {
   const t = useTranslations('github');
   const tAll = useTranslations();
-  const toastFailure = useToastFailure();
-  // Choosing one takes `project-github:update`, and so does listing them.
-  const repositories = useQuery({
-    ...githubQueries.repositories(projectId),
-    enabled: !readOnly,
-  });
-  const failed = (failure: string) => (error: ApiError) =>
-    toastFailure(failure, error);
-  const setRepository = useMutation({
-    ...githubMutations.setRepository(projectId),
-    onError: failed(t('repository.saveFailed')),
-  });
-  const removeRepository = useMutation({
-    ...githubMutations.removeRepository(projectId),
-    onError: failed(t('repository.saveFailed')),
-  });
-  const syncCodeowners = useMutation({
-    ...githubMutations.syncCodeowners(projectId),
-    onError: failed(t('repository.codeownersFailed')),
-  });
-  // Pending until the saved values are back on screen: a draft keyed on them
-  // would otherwise drop edits made between.
-  // Read-only rides on the same flag: every control already waits on it.
-  const isPending =
-    readOnly ||
-    setRepository.isPending ||
-    removeRepository.isPending ||
-    syncCodeowners.isPending;
-
-  const save = (changes: RepositoryChanges) =>
-    setRepository.mutate(withChanges(repository, changes));
-
-  // Without the list the page still works for a repository already chosen:
-  // GitHub being unreachable for a moment must not hide its settings.
-  const choices = repositories.data ?? [];
-  const unavailable = repositories.isError && (
+  return (
     <div className="mb-4 flex flex-col gap-1.5 rounded-2xl border border-dashed border-border-subtle bg-surface px-5 py-4">
       <p className="text-value font-medium text-fg">
-        {t('repository.unavailable')}
+        {t('repository.unavailable', { provider: providerName[provider] })}
       </p>
       <p className="text-meta text-fg-subtle">
-        {describeError(repositories.error.error, tAll)}
+        {error
+          ? describeError(error, tAll)
+          : t('repository.disconnected', { provider: providerName[provider] })}
       </p>
       <Link
         href="/settings/integrations"
@@ -150,8 +124,24 @@ export function RepositorySettings({
       </Link>
     </div>
   );
-  if (unavailable && !repository) return unavailable;
+}
 
+/** The linked repository and the picker that changes it. */
+function RepositorySection({
+  provider,
+  repository,
+  choices,
+  disabled,
+  onChoose,
+}: {
+  provider: Provider;
+  repository: Repository | null;
+  choices: Choice[];
+  disabled: boolean;
+  onChoose: (repo: Choice) => void;
+}) {
+  const t = useTranslations('github');
+  const Mark = provider === 'gitlab' ? GitLabMark : GitHubMark;
   // Changes the linked repository, or picks the first one.
   const picker = (
     <Select
@@ -161,9 +151,9 @@ export function RepositorySettings({
       value={repository?.repo_full_name ?? null}
       onValueChange={(value) => {
         const repo = choices.find((r) => r.full_name === value);
-        if (repo) save({ repo });
+        if (repo) onChoose(repo);
       }}
-      disabled={isPending || choices.length === 0}
+      disabled={disabled || choices.length === 0}
       placeholder={
         choices.length === 0
           ? t('repository.noRepositories')
@@ -179,48 +169,192 @@ export function RepositorySettings({
   );
 
   return (
+    <SettingSection title={t('repository.section')}>
+      {/* The linked repository as a row of its own, the picker beside it
+          to change it; before one is chosen, the picker is the row. */}
+      {repository ? (
+        <SettingsListItem
+          leading={
+            <span className="flex size-8 items-center justify-center rounded-lg border border-border-subtle text-fg-secondary">
+              <Mark className="size-4" />
+            </span>
+          }
+          title={
+            <span className="font-mono text-mono">
+              {repository.repo_full_name}
+            </span>
+          }
+          description={
+            <a
+              href={repository.html_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 hover:text-fg"
+            >
+              {t('repository.openOnGitHub', {
+                provider: providerName[provider],
+                branch: repository.default_branch,
+              })}
+              <ExternalLinkIcon size="sm" />
+            </a>
+          }
+          actions={<div className="w-56">{picker}</div>}
+        />
+      ) : (
+        <SettingRow
+          title={t('repository.repository')}
+          description={t('repository.repositoryDescription')}
+          htmlFor="github-repository"
+        >
+          {picker}
+        </SettingRow>
+      )}
+    </SettingSection>
+  );
+}
+
+/** What Rustrak does with the repository's issues, commits and owners. */
+function IssuesSection({
+  provider,
+  projectSlug,
+  repository,
+  disabled,
+  onSave,
+  onSyncCodeowners,
+}: {
+  provider: Provider;
+  projectSlug: string;
+  repository: Repository;
+  disabled: boolean;
+  onSave: (changes: RepositoryChanges) => void;
+  onSyncCodeowners: () => void;
+}) {
+  const t = useTranslations('github');
+  return (
+    <SettingSection title={t('repository.issues')}>
+      <SettingRow
+        title={t('repository.autoCreate', {
+          provider: providerName[provider],
+        })}
+        description={t('repository.autoCreateDescription', {
+          provider: providerName[provider],
+        })}
+        htmlFor="github-auto-create"
+      >
+        <Switch
+          id="github-auto-create"
+          checked={repository.auto_create_issues}
+          disabled={disabled}
+          onCheckedChange={(checked) => onSave({ auto_create_issues: checked })}
+        />
+      </SettingRow>
+      {repository.auto_create_issues && (
+        <SettingRow
+          title={t('repository.autoCreateFilters')}
+          description={t('repository.autoCreateFiltersDescription')}
+        >
+          <AutoCreateFilters
+            saved={repository.auto_create_conditions}
+            disabled={disabled}
+            onSave={(auto_create_conditions) =>
+              onSave({ auto_create_conditions })
+            }
+          />
+        </SettingRow>
+      )}
+      <SettingRow
+        title={t('repository.fixes')}
+        description={t('repository.fixesDescription')}
+      >
+        <code className="rounded-md bg-surface-chip px-2 py-1 font-mono text-mono text-fg">
+          Fixes {projectSlug.toUpperCase()}-123
+        </code>
+      </SettingRow>
+      <SettingRow
+        title={t('repository.codeowners')}
+        description={t('repository.codeownersDescription')}
+      >
+        <div className="flex items-center gap-3">
+          <Button
+            size="sm"
+            icon={RefreshIcon}
+            disabled={disabled}
+            onClick={onSyncCodeowners}
+          >
+            {t('repository.codeownersSync')}
+          </Button>
+          <CodeownersStatus repository={repository} />
+        </div>
+      </SettingRow>
+    </SettingSection>
+  );
+}
+
+/**
+ * A project's repository, and what follows from it. Only the first row shows
+ * until a repository is chosen: everything after it needs one.
+ */
+export function RepositorySettings({
+  provider,
+  projectId,
+  projectSlug,
+  repository,
+  readOnly = false,
+}: RepositorySettingsProps) {
+  const t = useTranslations('github');
+  const toastFailure = useToastFailure();
+  // Listing repositories requires the same permission as choosing one.
+  const canReadConnection = usePermissions().can(
+    provider === 'github' ? 'github-app' : 'gitlab',
+    'read',
+  );
+  const repositories = useQuery({
+    ...repositoryQueries(provider).repositories(projectId, canReadConnection),
+    enabled: !readOnly,
+  });
+  const failed = (failure: string) => (error: ApiError) =>
+    toastFailure(failure, error);
+  const setRepository = useMutation({
+    ...repositoryMutations(provider).setRepository(projectId),
+    onError: failed(t('repository.saveFailed')),
+  });
+  const removeRepository = useMutation({
+    ...repositoryMutations(provider).removeRepository(projectId),
+    onError: failed(t('repository.saveFailed')),
+  });
+  const syncCodeowners = useMutation({
+    ...repositoryMutations(provider).syncCodeowners(projectId),
+    onError: failed(t('repository.codeownersFailed')),
+  });
+  // Pending until the saved values are back on screen: a draft keyed on them
+  // would otherwise drop edits made between.
+  // Read-only rides on the same flag: every control already waits on it.
+  const isPending =
+    readOnly ||
+    setRepository.isPending ||
+    removeRepository.isPending ||
+    syncCodeowners.isPending;
+
+  const save = (changes: RepositoryChanges) =>
+    setRepository.mutate(withChanges(repository, changes));
+
+  // Without the list the page still works for a repository already chosen:
+  // A provider being unreachable for a moment must not hide its settings.
+  const unavailable = (repositories.isError || repositories.data === null) && (
+    <Unavailable provider={provider} error={repositories.error?.error} />
+  );
+  if (unavailable && !repository) return unavailable;
+
+  return (
     <>
       {unavailable}
-      <SettingSection title={t('repository.section')}>
-        {/* The linked repository as a row of its own, the picker beside it
-            to change it; before one is chosen, the picker is the row. */}
-        {repository ? (
-          <SettingsListItem
-            leading={
-              <span className="flex size-8 items-center justify-center rounded-lg border border-border-subtle text-fg-secondary">
-                <GitHubMark className="size-4" />
-              </span>
-            }
-            title={
-              <span className="font-mono text-mono">
-                {repository.repo_full_name}
-              </span>
-            }
-            description={
-              <a
-                href={repository.html_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:text-fg"
-              >
-                {t('repository.openOnGitHub', {
-                  branch: repository.default_branch,
-                })}
-                <ExternalLinkIcon size="sm" />
-              </a>
-            }
-            actions={<div className="w-56">{picker}</div>}
-          />
-        ) : (
-          <SettingRow
-            title={t('repository.repository')}
-            description={t('repository.repositoryDescription')}
-            htmlFor="github-repository"
-          >
-            {picker}
-          </SettingRow>
-        )}
-      </SettingSection>
+      <RepositorySection
+        provider={provider}
+        repository={repository}
+        choices={repositories.data ?? []}
+        disabled={isPending}
+        onChoose={(repo) => save({ repo })}
+      />
 
       {repository && (
         <>
@@ -238,66 +372,21 @@ export function RepositorySettings({
             />
           </SettingSection>
 
-          <SettingSection title={t('repository.issues')}>
-            <SettingRow
-              title={t('repository.autoCreate')}
-              description={t('repository.autoCreateDescription')}
-              htmlFor="github-auto-create"
-            >
-              <Switch
-                id="github-auto-create"
-                checked={repository.auto_create_issues}
-                disabled={isPending}
-                onCheckedChange={(checked) =>
-                  save({ auto_create_issues: checked })
-                }
-              />
-            </SettingRow>
-            {repository.auto_create_issues && (
-              <SettingRow
-                title={t('repository.autoCreateFilters')}
-                description={t('repository.autoCreateFiltersDescription')}
-              >
-                <AutoCreateFilters
-                  saved={repository.auto_create_conditions}
-                  disabled={isPending}
-                  onSave={(auto_create_conditions) =>
-                    save({ auto_create_conditions })
-                  }
-                />
-              </SettingRow>
-            )}
-            <SettingRow
-              title={t('repository.fixes')}
-              description={t('repository.fixesDescription')}
-            >
-              <code className="rounded-md bg-surface-chip px-2 py-1 font-mono text-mono text-fg">
-                Fixes {projectSlug.toUpperCase()}-123
-              </code>
-            </SettingRow>
-            <SettingRow
-              title={t('repository.codeowners')}
-              description={t('repository.codeownersDescription')}
-            >
-              <div className="flex items-center gap-3">
-                <Button
-                  size="sm"
-                  icon={RefreshIcon}
-                  disabled={isPending}
-                  onClick={() => syncCodeowners.mutate()}
-                >
-                  {t('repository.codeownersSync')}
-                </Button>
-                <CodeownersStatus repository={repository} />
-              </div>
-            </SettingRow>
-          </SettingSection>
+          <IssuesSection
+            provider={provider}
+            projectSlug={projectSlug}
+            repository={repository}
+            disabled={isPending}
+            onSave={save}
+            onSyncCodeowners={() => syncCodeowners.mutate()}
+          />
 
           <SettingSection
-            title={t('template.section')}
+            title={t('template.section', { provider: providerName[provider] })}
             description={t('template.projectDescription')}
           >
             <IssueTemplateFields
+              provider={provider}
               key={JSON.stringify(repository.issue_template)}
               saved={repository.issue_template}
               disabled={isPending}
@@ -308,7 +397,9 @@ export function RepositorySettings({
           <SettingSection title={t('repository.danger')} destructive>
             <SettingRow
               title={t('repository.disconnect')}
-              description={t('repository.disconnectDescription')}
+              description={t('repository.disconnectDescription', {
+                provider: providerName[provider],
+              })}
             >
               <Button
                 variant="danger"

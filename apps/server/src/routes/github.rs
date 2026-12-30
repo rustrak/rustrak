@@ -7,6 +7,7 @@ use chrono::Utc;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::repository::{require_issue, require_project};
 use crate::auth::ApiActor;
 use crate::config::Config;
 use crate::db::DbPool;
@@ -16,11 +17,10 @@ use crate::models::github::{
     IssueTemplate, LinkGitHubIssue, ManifestRequest, ManifestResponse, UpdateProjectRepository,
 };
 use crate::models::rbac::{Action, Resource};
-use crate::models::{Issue, Project};
 use crate::services::github::{
     CODEOWNERS_PATHS, GitHubClient, GitHubService, client, codeowners_for, repo_path, sync,
 };
-use crate::services::{IssueService, ProjectService};
+use crate::services::repository::{clean_template, savable_template};
 use uuid::Uuid;
 
 const WEB_URL: &str = "https://github.com";
@@ -58,37 +58,6 @@ pub async fn status(
         webhook_url: format!("{}/api/github/webhook", config.base_url()),
         issue_template: GitHubService::issue_template(pool.get_ref()).await?,
     }))
-}
-
-/// Trims what a person typed, and drops empty and repeated labels.
-fn clean_template(template: IssueTemplate) -> IssueTemplate {
-    let mut labels: Vec<String> = Vec::new();
-    for label in template.labels {
-        let label = label.trim().to_string();
-        if !label.is_empty() && !labels.contains(&label) {
-            labels.push(label);
-        }
-    }
-    IssueTemplate {
-        labels,
-        title_prefix: template.title_prefix,
-        body_footer: template.body_footer.trim_end().to_string(),
-    }
-}
-
-/// The longest body footer a template keeps, well inside GitHub's 65536
-/// characters so the event still fits beside it.
-const MAX_FOOTER_CHARS: usize = 10_000;
-
-/// A template to save: cleaned, and refused with a footer too long for GitHub.
-fn savable_template(template: IssueTemplate) -> AppResult<IssueTemplate> {
-    let template = clean_template(template);
-    if template.body_footer.chars().count() > MAX_FOOTER_CHARS {
-        return Err(AppError::Validation(format!(
-            "The body footer is longer than {MAX_FOOTER_CHARS} characters"
-        )));
-    }
-    Ok(template)
 }
 
 #[cfg_attr(feature = "openapi", utoipa::path(
@@ -357,18 +326,6 @@ pub async fn repositories(
     Ok(HttpResponse::Ok().json(repositories))
 }
 
-async fn require_project(
-    pool: &DbPool,
-    actor: &ApiActor,
-    project_id: i32,
-    resource: Resource,
-    action: Action,
-) -> AppResult<()> {
-    actor.require(resource, action, Some(project_id))?;
-    crate::services::ProjectService::get_by_id(pool, project_id).await?;
-    Ok(())
-}
-
 /// Gets the GitHub repository a project is linked to.
 #[cfg_attr(feature = "openapi", utoipa::path(
     get,
@@ -566,21 +523,6 @@ pub async fn sync_codeowners(
     .await?;
     Ok(HttpResponse::Ok()
         .json(GitHubService::project_repository(pool.get_ref(), project_id).await?))
-}
-
-/// Loads an issue after checking the actor may do `action` in its project.
-async fn require_issue(
-    pool: &DbPool,
-    actor: &ApiActor,
-    project_id: i32,
-    issue_id: Uuid,
-    resource: Resource,
-    action: Action,
-) -> AppResult<(Project, Issue)> {
-    actor.require(resource, action, Some(project_id))?;
-    let project = ProjectService::get_by_id(pool, project_id).await?;
-    let issue = IssueService::get_in_project(pool, project_id, issue_id).await?;
-    Ok((project, issue))
 }
 
 #[cfg_attr(feature = "openapi", utoipa::path(

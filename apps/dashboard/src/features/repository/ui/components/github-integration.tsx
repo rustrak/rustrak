@@ -19,9 +19,9 @@ import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { githubMutations } from '@/features/github/api/mutations';
-import { unreachableFromGitHub } from '@/features/github/lib/webhook-url';
-import { IssueTemplateFields } from '@/features/github/ui/components/issue-template-fields';
+import { githubMutations } from '@/features/repository/api/mutations';
+import { unreachableFromGitHub } from '@/features/repository/lib/webhook-url';
+import { IssueTemplateFields } from '@/features/repository/ui/components/issue-template-fields';
 import { useRelativeTime } from '@/shared/i18n/use-now';
 import { useTranslations } from '@/shared/i18n/use-translations';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
@@ -452,8 +452,8 @@ function InstanceIssueTemplate({
   });
   return (
     <SettingSection
-      title={t('template.section')}
-      description={t('template.instanceDescription')}
+      title={t('template.section', { provider: 'GitHub' })}
+      description={t('template.instanceDescription', { provider: 'GitHub' })}
     >
       <IssueTemplateFields
         key={JSON.stringify(saved)}

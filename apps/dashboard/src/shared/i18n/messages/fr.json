@@ -205,7 +205,7 @@
     "rolesDescription": "Définir ce que chaque rôle peut faire",
     "mcpDescription": "Connecter des assistants IA via MCP",
     "dataDescription": "Limites d’événements et données conservées par le projet",
-    "githubDescription": "Lier un dépôt GitHub",
+    "githubDescription": "Lier un dépôt GitHub / GitLab",
     "pluginsDescription": "Installer des plugins et choisir où ils s’exécutent"
   },
   "charts": {
@@ -591,7 +591,11 @@
       "resolvedByAge": "a résolu ce problème pour inactivité",
       "resolvedByAgeHours": "a résolu ce problème après {count, plural, one {# heure} other {# heures}} d'inactivité",
       "resolvedByAgeDays": "a résolu ce problème après {count, plural, one {# jour} other {# jours}} d'inactivité",
-      "viaPlugin": "via {plugin}"
+      "viaPlugin": "via {plugin}",
+      "closedOnGitLab": "a fermé le ticket lié sur GitLab",
+      "reopenedOnGitLab": "a rouvert le ticket lié sur GitLab",
+      "gitlabCreated": "a créé {ref} sur GitLab",
+      "gitlabAssign": "a changé le responsable sur GitLab"
     },
     "issueStatus": {
       "new": "Nouveau",
@@ -1809,7 +1813,8 @@
       "current": "Actuel",
       "main": "Principal"
     },
-    "openInGitHub": "Ouvrir dans GitHub"
+    "openInGitHub": "Ouvrir dans GitHub",
+    "openInGitLab": "Ouvrir dans GitLab"
   },
   "releases": {
     "columns": {
@@ -2914,7 +2919,8 @@
       "backToAlerts": "Retour aux alertes",
       "backToProjects": "Retour aux projets",
       "loadFailed": "Impossible de charger les intégrations",
-      "githubLoadFailed": "Impossible de charger la connexion GitHub"
+      "githubLoadFailed": "Impossible de charger la connexion GitHub",
+      "gitlabLoadFailed": "Impossible de charger la connexion GitLab"
     },
     "mcp": {
       "meta": {
@@ -3289,7 +3295,8 @@
         "email": "E-mail",
         "webhook": "Webhooks",
         "customWebhook": "Webhooks personnalisés",
-        "github": "GitHub"
+        "github": "GitHub",
+        "gitlab": "GitLab"
       },
       "direct": {
         "title": "Intégrations par lesquelles il envoie directement",
@@ -3339,14 +3346,15 @@
     "repository": {
       "metaTitle": "GitHub",
       "subtitle": "Liez ce projet à un dépôt pour ouvrir son code depuis la stack trace, trouver le commit fautif et garder les tickets synchronisés.",
-      "unavailable": "GitHub n'est pas disponible pour ce projet",
+      "unavailable": "{provider} n'est pas disponible pour ce projet",
+      "disconnected": "Connectez {provider} dans les intégrations avant de choisir un dépôt.",
       "goToIntegrations": "Ouvrir les intégrations",
       "section": "Dépôt",
       "repository": "Dépôt",
       "repositoryDescription": "Où se trouve le code de ce projet.",
       "noRepositories": "Aucun dépôt partagé avec l'application",
       "choose": "Choisissez un dépôt",
-      "openOnGitHub": "Ouvrir sur GitHub · {branch}",
+      "openOnGitHub": "Ouvrir sur {provider} · {branch}",
       "stackTraces": "Stack traces",
       "mappings": "Correspondance des chemins",
       "mappingsDescription": "Transforme un chemin de la stack trace en fichier du dépôt, par ex. /app/ → src/. Sans correspondance, Rustrak devine à partir du chemin.",
@@ -3355,8 +3363,8 @@
       "addMapping": "Ajouter",
       "removeMapping": "Supprimer",
       "issues": "Tickets",
-      "autoCreate": "Ouvrir des tickets GitHub automatiquement",
-      "autoCreateDescription": "Une nouvelle erreur ouvre un ticket GitHub, une fois par problème, si elle passe les filtres ci-dessous.",
+      "autoCreate": "Ouvrir des tickets {provider} automatiquement",
+      "autoCreateDescription": "Une nouvelle erreur ouvre un ticket {provider}, une fois par problème, si elle passe les filtres ci-dessous.",
       "fixes": "Résoudre depuis les commits",
       "fixesDescription": "Un commit sur la branche par défaut qui contient ceci résout le ticket.",
       "codeowners": "Propriétaires du code",
@@ -3367,43 +3375,43 @@
       "codeownersFailed": "Impossible de synchroniser CODEOWNERS",
       "danger": "Zone de danger",
       "disconnect": "Déconnecter le dépôt",
-      "disconnectDescription": "Arrête de lier les tickets de ce projet à GitHub. Les liens existants restent.",
+      "disconnectDescription": "Arrête de lier les tickets de ce projet à {provider}. Les liens existants restent.",
       "saveFailed": "Impossible d'enregistrer le dépôt",
       "autoCreateFilters": "Quelles erreurs",
       "autoCreateFiltersDescription": "Sans filtres, chaque nouveau problème en ouvre un. « Événements minimum » attend que le problème se soit produit autant de fois."
     },
     "issue": {
-      "menu": "Actions GitHub",
+      "menu": "Actions {provider}",
       "open": "Ouvert",
       "closed": "Fermé",
-      "create": "Créer un ticket GitHub",
+      "create": "Créer un ticket {provider}",
       "link": "Lier un ticket existant…",
       "unlink": "Délier #{number}",
-      "createFailed": "Impossible de créer le ticket GitHub",
-      "linkFailed": "Impossible de lier le ticket GitHub",
-      "unlinkFailed": "Impossible de délier le ticket GitHub",
-      "linkTitle": "Lier un ticket GitHub",
-      "linkDescription": "Collez l'URL d'un ticket GitHub, ou son numéro précédé de # (par exemple #42) s'il est dans le dépôt de ce projet.",
+      "createFailed": "Impossible de créer le ticket {provider}",
+      "linkFailed": "Impossible de lier le ticket {provider}",
+      "unlinkFailed": "Impossible de délier le ticket {provider}",
+      "linkTitle": "Lier un ticket {provider}",
+      "linkDescription": "Collez l'URL d'un ticket {provider}, ou son numéro précédé de # (par exemple #42) s'il est dans le dépôt de ce projet.",
       "linkSubmit": "Lier",
-      "createTitle": "Créer une issue GitHub",
-      "createDescription": "Part du dernier événement et des modèles GitHub. Modifiez ce que vous voulez avant de la créer.",
+      "createTitle": "Créer une issue {provider}",
+      "createDescription": "Part du dernier événement et des modèles {provider}. Modifiez ce que vous voulez avant de la créer.",
       "titleField": "Titre",
       "bodyField": "Description",
       "labelsField": "Labels, séparés par des virgules",
       "createSubmit": "Créer l'issue",
-      "assigneeField": "Assigné (nom d’utilisateur GitHub)"
+      "assigneeField": "Assigné (nom d’utilisateur {provider})"
     },
     "code": {
-      "connect": "Connecter ce projet à GitHub",
+      "connect": "Connecter ce projet à {provider}",
       "title": "Code",
       "suspect": "Commits suspects",
       "owners": "Propriétaires"
     },
     "account": {
-      "title": "Nom d'utilisateur GitHub",
-      "description": "Vous assigner un ticket dans Rustrak vous assigne ses tickets GitHub liés, et inversement.",
-      "saved": "Nom d'utilisateur GitHub enregistré",
-      "saveFailed": "Impossible d'enregistrer votre nom d'utilisateur GitHub"
+      "title": "Nom d'utilisateur {provider}",
+      "description": "Vous assigner un ticket dans Rustrak vous assigne ses tickets {provider} liés, et inversement.",
+      "saved": "Nom d'utilisateur {provider} enregistré",
+      "saveFailed": "Impossible d'enregistrer votre nom d'utilisateur {provider}"
     },
     "setup": {
       "title": "Configurer GitHub",
@@ -3431,11 +3439,11 @@
       }
     },
     "template": {
-      "section": "Modèle d'issue GitHub",
-      "instanceDescription": "Ce par quoi commence chaque issue GitHub ouverte par Rustrak, dans tous les projets. Un projet peut ajouter le sien par-dessus.",
+      "section": "Modèle d'issue {provider}",
+      "instanceDescription": "Ce par quoi commence chaque issue {provider} ouverte par Rustrak, dans tous les projets. Un projet peut ajouter le sien par-dessus.",
       "projectDescription": "S'ajoute au modèle de l'instance : ces labels rejoignent les siens, et un préfixe ou un pied défini ici remplace le sien.",
       "labels": "Labels",
-      "labelsDescription": "Séparés par des virgules. GitHub crée ceux qui n'existent pas encore.",
+      "labelsDescription": "Séparés par des virgules. {provider} crée ceux qui n'existent pas encore.",
       "titlePrefix": "Préfixe du titre",
       "titlePrefixDescription": "Placé avant le titre de l'issue.",
       "bodyFooter": "Pied de la description",
@@ -3889,7 +3897,9 @@
       "project": "Paramètres du projet",
       "client-keys": "Clés SDK (DSN)",
       "project-members": "Membres du projet",
-      "project-github": "Lien vers le dépôt"
+      "project-github": "Lien vers le dépôt",
+      "gitlab": "GitLab",
+      "project-gitlab": "GitLab · Lien vers le dépôt"
     },
     "you": "(vous)",
     "owner": "Propriétaire",
@@ -3977,7 +3987,9 @@
       "project": "Nom, plateforme, données et produits du projet. Supprimer retire définitivement le projet et ses données.",
       "client-keys": "Clés du SDK (DSN) utilisées par les applications pour envoyer des événements. Modifier permet de les renouveler ou de les désactiver.",
       "project-members": "Membres du projet et leurs rôles. Modifier permet d’attribuer et de retirer des rôles dans ce projet.",
-      "project-github": "Le dépôt GitHub lié à ce projet."
+      "project-github": "Le dépôt GitHub lié à ce projet.",
+      "gitlab": "Permet de consulter l’état de la connexion GitLab de l’instance. Le droit de modification permet de connecter ou déconnecter GitLab et de modifier le modèle de ticket par défaut.",
+      "project-gitlab": "Le dépôt GitLab lié à ce projet."
     }
   },
   "workspaceIssues": {
@@ -4300,5 +4312,37 @@
       "environmentRequired": "Saisissez un environnement.",
       "assertionJson": "Saisissez un objet JSON."
     }
+  },
+  "gitlab": {
+    "duplicate": "Ce projet est déjà autorisé. Modifiez-le pour changer son jeton de signature.",
+    "authorized": "Projets autorisés",
+    "configured": "Configuré",
+    "replaceToken": "Remplacer le jeton d’accès",
+    "replaceKey": "Remplacer le jeton de signature",
+    "saved": "Paramètres GitLab enregistrés",
+    "stale": "Les paramètres GitLab ont changé. Vérifiez les nouveaux paramètres et réessayez.",
+    "filter": "Rechercher par chemin ou ID de projet",
+    "more": "Afficher plus",
+    "refresh": "Testez la connexion pour charger le chemin",
+    "impact": "Retirer {name} (ID {id}) ? Cette action supprime {bindings, plural, =1 {# configuration de dépôt principal} other {# configurations de dépôt principal}} et arrête la synchronisation de {links, plural, =1 {# lien vers un ticket} other {# liens vers des tickets}}. Les liens restent dans l’historique et ne seront pas réactivés si vous ajoutez à nouveau le projet.",
+    "tokenOrder": "Créez un jeton de portée api pour le même compte GitLab. Enregistrez-le ici, testez la connexion puis révoquez l’ancien jeton dans GitLab.",
+    "keyOrder": "Générez un nouveau jeton de signature pour ce webhook dans GitLab. Enregistrez-le ici et dans GitLab, puis envoyez un événement de test. Les envois peuvent échouer tant que les valeurs diffèrent.",
+    "keep": "Laissez ce champ vide pour conserver la valeur actuelle.",
+    "linkHelp": "Utilisez #42 ou 42 pour le dépôt principal. Pour un autre projet autorisé, indiquez groupe/sous-groupe/projet#42 ou l’URL complète du ticket GitLab.",
+    "unlink": "Dissocier {name}#{number}",
+    "url": "URL GitLab",
+    "token": "Jeton d’accès",
+    "access": "Utilisez un compte dédié avec la portée api et le rôle Développeur. Seuls les projets indiqués seront accessibles.",
+    "project": "ID du projet",
+    "signing": "Jeton de signature du webhook",
+    "instructions": "Dans chaque projet GitLab, ajoutez un webhook à cette URL pour les tickets, les commentaires et les envois de code. Générez un jeton de signature par projet (GitLab 19.0 ou ultérieur).",
+    "add": "Ajouter un projet",
+    "remove": "Retirer le projet",
+    "connect": "Connecter GitLab",
+    "test": "Tester la connexion",
+    "verified": "Connexion à GitLab vérifiée",
+    "failed": "Échec de la requête GitLab",
+    "disconnect": "Déconnecter GitLab",
+    "forget": "La connexion et les paramètres des projets seront supprimés. Les liens existants seront conservés. Supprimez les webhooks et révoquez le jeton dans GitLab."
   }
 }

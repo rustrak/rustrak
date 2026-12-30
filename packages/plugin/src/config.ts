@@ -145,6 +145,8 @@ export interface PluginConfig<
    * connected to Rustrak (`ctx.github()`), in the projects it is active in.
    */
   github?: boolean;
+  /** Allow ctx.gitlab() to act on the active projects' GitLab repositories. */
+  gitlab?: boolean;
   /**
    * What the admin can change, drawn by Rustrak as the plugin's settings
    * form. Labelled by `settings.<key>.label` (and `.description`) in

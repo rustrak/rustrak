@@ -1,0 +1,216 @@
+{
+  "title": "Connect GitLab",
+  "url": "http://localhost:8091/settings/integrations/gitlab",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "steps": [
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Connect GitLab"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "css": "main :has(> code)"
+      },
+      "tooltip": "Copy this address. GitLab sends issues, comments and commits to it"
+    },
+    {
+      "action": "goto",
+      "url": "http://127.0.0.1:8929/linden-co/orders-api/-/hooks"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Add new webhook"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Add new webhook"
+      },
+      "tooltip": "In the GitLab project, add a webhook under Settings, Webhooks"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "role": "textbox",
+        "name": "URL",
+        "exact": true
+      },
+      "value": "https://rustrak.linden.example/api/gitlab/webhook"
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Generate signing token"
+      },
+      "tooltip": "Rustrak only accepts signed webhooks, so generate a signing token"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Copy token"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Copy token"
+      },
+      "hotspot": false
+    },
+    {
+      "action": "click",
+      "target": {
+        "css": "label:has-text(\"A commit or branch is pushed\")"
+      },
+      "hotspot": false
+    },
+    {
+      "action": "click",
+      "target": {
+        "css": "label[for=webhooks-noteEvents]"
+      },
+      "hotspot": false
+    },
+    {
+      "action": "click",
+      "target": {
+        "css": "label[for=webhooks-issuesEvents]"
+      },
+      "tooltip": "Turn on pushes, comments and work items"
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Add webhook"
+      },
+      "hotspot": false
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Test"
+      }
+    },
+    {
+      "action": "goto",
+      "url": "http://localhost:8091/settings/integrations/gitlab"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Connect GitLab"
+      }
+    },
+    {
+      "action": "fill",
+      "target": {
+        "role": "textbox",
+        "name": "GitLab URL"
+      },
+      "value": "https://gitlab.linden.example"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "role": "textbox",
+        "name": "Access token"
+      },
+      "value": "glpat-linden-demo"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "role": "spinbutton",
+        "name": "Project ID"
+      },
+      "value": "2"
+    },
+    {
+      "action": "fill",
+      "target": {
+        "role": "textbox",
+        "name": "Webhook signing token"
+      },
+      "value": "whsec_linden-demo"
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "name": "Connect GitLab"
+      },
+      "tooltip": "Connect with the bot account's token and the signing token you copied"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "button",
+        "name": "Test connection"
+      }
+    },
+    {
+      "action": "goto",
+      "url": "http://localhost:8091/projects/2/settings/github?provider=gitlab"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "combobox"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "combobox",
+        "name": "Repository"
+      },
+      "tooltip": "Each Rustrak project picks its repository"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "option",
+        "name": "linden-co/orders-api"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 600
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "option",
+        "name": "linden-co/orders-api"
+      },
+      "hotspot": false
+    },
+    {
+      "action": "wait",
+      "for": {
+        "text": "Open on GitLab"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 800
+    }
+  ]
+}

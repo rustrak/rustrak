@@ -205,7 +205,7 @@
     "rolesDescription": "Definește ce poate face fiecare rol",
     "mcpDescription": "Conectează asistenți AI prin MCP",
     "dataDescription": "Limite de evenimente și ce stochează proiectul",
-    "githubDescription": "Leagă un depozit GitHub",
+    "githubDescription": "Leagă un depozit GitHub / GitLab",
     "pluginsDescription": "Instalează pluginuri și alege unde rulează"
   },
   "charts": {
@@ -591,7 +591,11 @@
       "resolvedByAge": "a rezolvat această problemă din cauza inactivității",
       "resolvedByAgeHours": "a rezolvat această problemă după {count, plural, one {# oră} few {# ore} other {# de ore}} de inactivitate",
       "resolvedByAgeDays": "a rezolvat această problemă după {count, plural, one {# zi} few {# zile} other {# de zile}} de inactivitate",
-      "viaPlugin": "prin {plugin}"
+      "viaPlugin": "prin {plugin}",
+      "closedOnGitLab": "a închis issue-ul legat pe GitLab",
+      "reopenedOnGitLab": "a redeschis issue-ul legat pe GitLab",
+      "gitlabCreated": "a creat {ref} pe GitLab",
+      "gitlabAssign": "a schimbat responsabilul în GitLab"
     },
     "issueStatus": {
       "new": "Nouă",
@@ -1809,7 +1813,8 @@
       "current": "Curent",
       "main": "Principal"
     },
-    "openInGitHub": "Deschide în GitHub"
+    "openInGitHub": "Deschide în GitHub",
+    "openInGitLab": "Deschide în GitLab"
   },
   "releases": {
     "columns": {
@@ -2914,7 +2919,8 @@
       "backToAlerts": "Înapoi la alerte",
       "backToProjects": "Înapoi la proiecte",
       "loadFailed": "Integrările nu au putut fi încărcate",
-      "githubLoadFailed": "Conexiunea GitHub nu a putut fi încărcată"
+      "githubLoadFailed": "Conexiunea GitHub nu a putut fi încărcată",
+      "gitlabLoadFailed": "Conexiunea GitLab nu a putut fi încărcată"
     },
     "mcp": {
       "meta": {
@@ -3289,7 +3295,8 @@
         "email": "Email",
         "webhook": "Webhook-uri",
         "customWebhook": "Webhook-uri personalizate",
-        "github": "GitHub"
+        "github": "GitHub",
+        "gitlab": "GitLab"
       },
       "direct": {
         "title": "Integrări prin care trimite direct",
@@ -3339,14 +3346,15 @@
     "repository": {
       "metaTitle": "GitHub",
       "subtitle": "Leagă acest proiect de un depozit ca să deschizi codul din stack trace, să găsești commitul care l-a stricat și să ții issue-urile sincronizate.",
-      "unavailable": "GitHub nu este disponibil pentru acest proiect",
+      "unavailable": "{provider} nu este disponibil pentru acest proiect",
+      "disconnected": "Conectează {provider} în secțiunea Integrări înainte de a alege un depozit.",
       "goToIntegrations": "Deschide integrările",
       "section": "Depozit",
       "repository": "Depozit",
       "repositoryDescription": "Unde se află codul acestui proiect.",
       "noRepositories": "Niciun depozit partajat cu aplicația",
       "choose": "Alege un depozit",
-      "openOnGitHub": "Deschide pe GitHub · {branch}",
+      "openOnGitHub": "Deschide pe {provider} · {branch}",
       "stackTraces": "Stack traces",
       "mappings": "Maparea căilor",
       "mappingsDescription": "Transformă o cale din stack trace într-un fișier din depozit, de ex. /app/ → src/. Fără una, Rustrak o deduce din cale.",
@@ -3355,8 +3363,8 @@
       "addMapping": "Adaugă",
       "removeMapping": "Elimină",
       "issues": "Issues",
-      "autoCreate": "Deschide automat issue-uri pe GitHub",
-      "autoCreateDescription": "O eroare nouă deschide un issue pe GitHub, o dată pe problemă, dacă trece filtrele de mai jos.",
+      "autoCreate": "Deschide automat issue-uri pe {provider}",
+      "autoCreateDescription": "O eroare nouă deschide un issue pe {provider}, o dată pe problemă, dacă trece filtrele de mai jos.",
       "fixes": "Rezolvă din commituri",
       "fixesDescription": "Un commit pe ramura implicită care conține asta rezolvă issue-ul.",
       "codeowners": "Responsabili de cod",
@@ -3367,43 +3375,43 @@
       "codeownersFailed": "CODEOWNERS nu a putut fi sincronizat",
       "danger": "Zonă periculoasă",
       "disconnect": "Deconectează depozitul",
-      "disconnectDescription": "Oprește legarea issue-urilor acestui proiect de GitHub. Legăturile existente rămân.",
+      "disconnectDescription": "Oprește legarea issue-urilor acestui proiect de {provider}. Legăturile existente rămân.",
       "saveFailed": "Depozitul nu a putut fi salvat",
       "autoCreateFilters": "Ce erori",
       "autoCreateFiltersDescription": "Fără filtre, fiecare problemă nouă deschide unul. „Minim de evenimente” așteaptă până când problema a apărut de atâtea ori."
     },
     "issue": {
-      "menu": "Acțiuni GitHub",
+      "menu": "Acțiuni {provider}",
       "open": "Deschis",
       "closed": "Închis",
-      "create": "Creează issue pe GitHub",
+      "create": "Creează issue pe {provider}",
       "link": "Leagă un issue existent…",
       "unlink": "Dezleagă #{number}",
-      "createFailed": "Issue-ul GitHub nu a putut fi creat",
-      "linkFailed": "Issue-ul GitHub nu a putut fi legat",
-      "unlinkFailed": "Issue-ul GitHub nu a putut fi dezlegat",
-      "linkTitle": "Leagă un issue GitHub",
-      "linkDescription": "Lipește URL-ul unui issue GitHub, sau numărul lui precedat de # (de exemplu, #42) dacă este în depozitul acestui proiect.",
+      "createFailed": "Issue-ul {provider} nu a putut fi creat",
+      "linkFailed": "Issue-ul {provider} nu a putut fi legat",
+      "unlinkFailed": "Issue-ul {provider} nu a putut fi dezlegat",
+      "linkTitle": "Leagă un issue {provider}",
+      "linkDescription": "Lipește URL-ul unui issue {provider}, sau numărul lui precedat de # (de exemplu, #42) dacă este în depozitul acestui proiect.",
       "linkSubmit": "Leagă",
-      "createTitle": "Creează un issue GitHub",
-      "createDescription": "Pornește de la ultimul eveniment și de la șabloanele GitHub. Modifică orice înainte de a-l deschide.",
+      "createTitle": "Creează un issue {provider}",
+      "createDescription": "Pornește de la ultimul eveniment și de la șabloanele {provider}. Modifică orice înainte de a-l deschide.",
       "titleField": "Titlu",
       "bodyField": "Descriere",
       "labelsField": "Etichete, separate prin virgulă",
       "createSubmit": "Creează issue",
-      "assigneeField": "Responsabil (utilizator GitHub)"
+      "assigneeField": "Responsabil (utilizator {provider})"
     },
     "code": {
-      "connect": "Conectează acest proiect la GitHub",
+      "connect": "Conectează acest proiect la {provider}",
       "title": "Cod",
       "suspect": "Commituri suspecte",
       "owners": "Responsabili"
     },
     "account": {
-      "title": "Utilizator GitHub",
-      "description": "Când ți se atribuie un issue în Rustrak, ți se atribuie și issue-urile GitHub legate, și invers.",
-      "saved": "Utilizatorul GitHub a fost salvat",
-      "saveFailed": "Utilizatorul GitHub nu a putut fi salvat"
+      "title": "Utilizator {provider}",
+      "description": "Când ți se atribuie un issue în Rustrak, ți se atribuie și issue-urile {provider} legate, și invers.",
+      "saved": "Utilizatorul {provider} a fost salvat",
+      "saveFailed": "Utilizatorul {provider} nu a putut fi salvat"
     },
     "setup": {
       "title": "Configurează GitHub",
@@ -3431,11 +3439,11 @@
       }
     },
     "template": {
-      "section": "Șablon pentru issue-uri GitHub",
-      "instanceDescription": "Cu ce începe fiecare issue GitHub deschis de Rustrak, în toate proiectele. Un proiect își poate adăuga propriul șablon peste.",
+      "section": "Șablon pentru issue-uri {provider}",
+      "instanceDescription": "Cu ce începe fiecare issue {provider} deschis de Rustrak, în toate proiectele. Un proiect își poate adăuga propriul șablon peste.",
       "projectDescription": "Se aplică peste șablonul instanței: aceste etichete se adaugă la ale sale, iar un prefix sau subsol setat aici îl înlocuiește pe al său.",
       "labels": "Etichete",
-      "labelsDescription": "Separate prin virgulă. GitHub le creează pe cele care nu există încă.",
+      "labelsDescription": "Separate prin virgulă. {provider} le creează pe cele care nu există încă.",
       "titlePrefix": "Prefix pentru titlu",
       "titlePrefixDescription": "Pus înaintea titlului issue-ului.",
       "bodyFooter": "Subsolul descrierii",
@@ -3889,7 +3897,9 @@
       "project": "Setările proiectului",
       "client-keys": "Chei SDK (DSN)",
       "project-members": "Membrii proiectului",
-      "project-github": "Legătura cu depozitul"
+      "project-github": "Legătura cu depozitul",
+      "gitlab": "GitLab",
+      "project-gitlab": "GitLab · Legătura cu depozitul"
     },
     "you": "(tu)",
     "owner": "Proprietar",
@@ -3977,7 +3987,9 @@
       "project": "Numele, platforma, datele și produsele proiectului. Ștergerea elimină definitiv proiectul și datele sale.",
       "client-keys": "Cheile SDK (DSN) folosite de aplicații pentru a trimite evenimente. Editarea permite rotirea sau dezactivarea lor.",
       "project-members": "Membrii proiectului și rolurile lor. Editarea permite atribuirea și eliminarea rolurilor în acest proiect.",
-      "project-github": "Repository-ul GitHub legat de acest proiect."
+      "project-github": "Repository-ul GitHub legat de acest proiect.",
+      "gitlab": "Permite vizualizarea stării conexiunii instanței la GitLab. Dreptul de editare permite conectarea sau deconectarea de la GitLab și modificarea șablonului implicit pentru probleme.",
+      "project-gitlab": "Repository-ul GitLab legat de acest proiect."
     }
   },
   "workspaceIssues": {
@@ -4300,5 +4312,37 @@
       "environmentRequired": "Introdu un mediu.",
       "assertionJson": "Introdu un obiect JSON."
     }
+  },
+  "gitlab": {
+    "duplicate": "Acest proiect este deja autorizat. Editează proiectul pentru a schimba tokenul de semnare.",
+    "authorized": "Proiecte autorizate",
+    "configured": "Configurat",
+    "replaceToken": "Înlocuiește tokenul de acces",
+    "replaceKey": "Înlocuiește tokenul de semnare",
+    "saved": "Setările GitLab au fost salvate",
+    "stale": "Setările GitLab s-au schimbat. Verifică setările actuale și încearcă din nou.",
+    "filter": "Caută după cale sau ID de proiect",
+    "more": "Arată mai multe",
+    "refresh": "Testează conexiunea pentru a încărca calea",
+    "impact": "Elimini {name} (ID {id})? {bindings, plural, one {Se va șterge # configurare de depozit principal} few {Se vor șterge # configurări de depozit principal} other {Se vor șterge # de configurări de depozit principal}} și se va opri sincronizarea pentru {links, plural, one {# legătură către un tichet} few {# legături către tichete} other {# de legături către tichete}}. Legăturile rămân în istoric și nu se reactivează dacă adaugi din nou proiectul.",
+    "tokenOrder": "Creează în GitLab un token cu domeniul api pentru același cont. Salvează-l aici, testează conexiunea și revocă vechiul token în GitLab.",
+    "keyOrder": "Generează un token de semnare nou pentru acest webhook în GitLab. Salvează-l aici și în GitLab, apoi trimite un eveniment de test. Livrarea poate eșua până când valorile coincid.",
+    "keep": "Lasă câmpul gol pentru a păstra valoarea actuală.",
+    "linkHelp": "Folosește #42 sau 42 pentru depozitul principal. Pentru alt proiect autorizat, introdu grup/subgrup/proiect#42 sau adresa URL completă a tichetului GitLab.",
+    "unlink": "Deconectează {name}#{number}",
+    "url": "URL GitLab",
+    "token": "Token de acces",
+    "access": "Folosește un cont dedicat cu domeniul api și rolul Dezvoltator. Vor fi disponibile doar proiectele indicate.",
+    "project": "ID proiect",
+    "signing": "Token de semnare webhook",
+    "instructions": "În fiecare proiect GitLab, adaugă un webhook la acest URL pentru probleme, comentarii și trimiteri de cod. Generează un token de semnare pentru fiecare proiect (GitLab 19.0 sau mai nou).",
+    "add": "Adaugă proiect",
+    "remove": "Elimină proiectul",
+    "connect": "Conectează GitLab",
+    "test": "Testează conexiunea",
+    "verified": "Conexiune GitLab verificată",
+    "failed": "Cererea către GitLab a eșuat",
+    "disconnect": "Deconectează GitLab",
+    "forget": "Conexiunea și setările proiectelor vor fi eliminate. Legăturile existente se păstrează. Șterge webhookurile și revocă tokenul în GitLab."
   }
 }

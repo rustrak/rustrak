@@ -37,6 +37,7 @@ import { Route as AuthenticatedProjectsIdSettingsRouteImport } from './routes/_a
 import { Route as AuthenticatedSettingsIntegrationsIndexRouteImport } from './routes/_authenticated/settings/integrations/index';
 import { Route as AuthenticatedSettingsIntegrationsProviderRouteImport } from './routes/_authenticated/settings/integrations/$provider';
 import { Route as AuthenticatedSettingsIntegrationsGithubRouteImport } from './routes/_authenticated/settings/integrations/github';
+import { Route as AuthenticatedSettingsIntegrationsGitlabRouteImport } from './routes/_authenticated/settings/integrations/gitlab';
 import { Route as AuthenticatedSettingsPluginsIndexRouteImport } from './routes/_authenticated/settings/plugins/index';
 import { Route as AuthenticatedSettingsPluginsPluginIdRouteImport } from './routes/_authenticated/settings/plugins/$pluginId';
 import { Route as AuthenticatedSettingsRolesIndexRouteImport } from './routes/_authenticated/settings/roles/index';
@@ -246,6 +247,12 @@ const AuthenticatedSettingsIntegrationsGithubRoute =
   AuthenticatedSettingsIntegrationsGithubRouteImport.update({
     id: '/integrations/github',
     path: '/integrations/github',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any);
+const AuthenticatedSettingsIntegrationsGitlabRoute =
+  AuthenticatedSettingsIntegrationsGitlabRouteImport.update({
+    id: '/integrations/gitlab',
+    path: '/integrations/gitlab',
     getParentRoute: () => AuthenticatedSettingsRoute,
   } as any);
 const AuthenticatedSettingsPluginsIndexRoute =
@@ -581,6 +588,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id/settings': typeof AuthenticatedProjectsIdSettingsRouteWithChildren;
   '/settings/integrations/$provider': typeof AuthenticatedSettingsIntegrationsProviderRoute;
   '/settings/integrations/github': typeof AuthenticatedSettingsIntegrationsGithubRoute;
+  '/settings/integrations/gitlab': typeof AuthenticatedSettingsIntegrationsGitlabRoute;
   '/settings/plugins/$pluginId': typeof AuthenticatedSettingsPluginsPluginIdRoute;
   '/settings/roles/$roleId': typeof AuthenticatedSettingsRolesRoleIdRoute;
   '/settings/team/$userId': typeof AuthenticatedSettingsTeamUserIdRoute;
@@ -658,6 +666,7 @@ export interface FileRoutesByTo {
   '/projects/$id/logs': typeof AuthenticatedProjectsIdLogsRoute;
   '/settings/integrations/$provider': typeof AuthenticatedSettingsIntegrationsProviderRoute;
   '/settings/integrations/github': typeof AuthenticatedSettingsIntegrationsGithubRoute;
+  '/settings/integrations/gitlab': typeof AuthenticatedSettingsIntegrationsGitlabRoute;
   '/settings/plugins/$pluginId': typeof AuthenticatedSettingsPluginsPluginIdRoute;
   '/settings/roles/$roleId': typeof AuthenticatedSettingsRolesRoleIdRoute;
   '/settings/team/$userId': typeof AuthenticatedSettingsTeamUserIdRoute;
@@ -740,6 +749,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$id/settings': typeof AuthenticatedProjectsIdSettingsRouteWithChildren;
   '/_authenticated/settings/integrations/$provider': typeof AuthenticatedSettingsIntegrationsProviderRoute;
   '/_authenticated/settings/integrations/github': typeof AuthenticatedSettingsIntegrationsGithubRoute;
+  '/_authenticated/settings/integrations/gitlab': typeof AuthenticatedSettingsIntegrationsGitlabRoute;
   '/_authenticated/settings/plugins/$pluginId': typeof AuthenticatedSettingsPluginsPluginIdRoute;
   '/_authenticated/settings/roles/$roleId': typeof AuthenticatedSettingsRolesRoleIdRoute;
   '/_authenticated/settings/team/$userId': typeof AuthenticatedSettingsTeamUserIdRoute;
@@ -822,6 +832,7 @@ export interface FileRouteTypes {
     | '/projects/$id/settings'
     | '/settings/integrations/$provider'
     | '/settings/integrations/github'
+    | '/settings/integrations/gitlab'
     | '/settings/plugins/$pluginId'
     | '/settings/roles/$roleId'
     | '/settings/team/$userId'
@@ -899,6 +910,7 @@ export interface FileRouteTypes {
     | '/projects/$id/logs'
     | '/settings/integrations/$provider'
     | '/settings/integrations/github'
+    | '/settings/integrations/gitlab'
     | '/settings/plugins/$pluginId'
     | '/settings/roles/$roleId'
     | '/settings/team/$userId'
@@ -980,6 +992,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$id/settings'
     | '/_authenticated/settings/integrations/$provider'
     | '/_authenticated/settings/integrations/github'
+    | '/_authenticated/settings/integrations/gitlab'
     | '/_authenticated/settings/plugins/$pluginId'
     | '/_authenticated/settings/roles/$roleId'
     | '/_authenticated/settings/team/$userId'
@@ -1240,6 +1253,13 @@ declare module '@tanstack/react-router' {
       path: '/integrations/github';
       fullPath: '/settings/integrations/github';
       preLoaderRoute: typeof AuthenticatedSettingsIntegrationsGithubRouteImport;
+      parentRoute: typeof AuthenticatedSettingsRoute;
+    };
+    '/_authenticated/settings/integrations/gitlab': {
+      id: '/_authenticated/settings/integrations/gitlab';
+      path: '/integrations/gitlab';
+      fullPath: '/settings/integrations/gitlab';
+      preLoaderRoute: typeof AuthenticatedSettingsIntegrationsGitlabRouteImport;
       parentRoute: typeof AuthenticatedSettingsRoute;
     };
     '/_authenticated/settings/plugins/': {
@@ -1615,6 +1635,7 @@ interface AuthenticatedSettingsRouteChildren {
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute;
   AuthenticatedSettingsIntegrationsProviderRoute: typeof AuthenticatedSettingsIntegrationsProviderRoute;
   AuthenticatedSettingsIntegrationsGithubRoute: typeof AuthenticatedSettingsIntegrationsGithubRoute;
+  AuthenticatedSettingsIntegrationsGitlabRoute: typeof AuthenticatedSettingsIntegrationsGitlabRoute;
   AuthenticatedSettingsPluginsPluginIdRoute: typeof AuthenticatedSettingsPluginsPluginIdRoute;
   AuthenticatedSettingsRolesRoleIdRoute: typeof AuthenticatedSettingsRolesRoleIdRoute;
   AuthenticatedSettingsTeamUserIdRoute: typeof AuthenticatedSettingsTeamUserIdRoute;
@@ -1640,6 +1661,8 @@ const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
     AuthenticatedSettingsIntegrationsProviderRoute,
   AuthenticatedSettingsIntegrationsGithubRoute:
     AuthenticatedSettingsIntegrationsGithubRoute,
+  AuthenticatedSettingsIntegrationsGitlabRoute:
+    AuthenticatedSettingsIntegrationsGitlabRoute,
   AuthenticatedSettingsPluginsPluginIdRoute:
     AuthenticatedSettingsPluginsPluginIdRoute,
   AuthenticatedSettingsRolesRoleIdRoute: AuthenticatedSettingsRolesRoleIdRoute,

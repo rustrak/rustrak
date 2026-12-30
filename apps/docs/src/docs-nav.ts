@@ -108,7 +108,8 @@ export const TABS: NavTab[] = [
           item('configuration/sso', 'Single sign-on'),
           item('configuration/cloudflare-access', 'Cloudflare Access'),
           item('configuration/github', 'GitHub'),
-          item('configuration/gitlab', 'GitLab'),
+          item('configuration/gitlab-repositories', 'GitLab repositories'),
+          item('configuration/gitlab', 'GitLab Error Tracking'),
         ],
       },
       {

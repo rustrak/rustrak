@@ -282,6 +282,8 @@ pub struct PluginSummary {
     pub shared_integrations: Vec<i32>,
     /// Whether it acts on GitHub through the GitHub App.
     pub github: bool,
+    /// Whether the plugin may act on GitLab.
+    pub gitlab: bool,
     /// Active in every project, those created later included.
     pub all_projects: bool,
     /// Projects it was turned on in one by one.
@@ -658,6 +660,7 @@ impl PluginHost {
                         .map(|(_, integration)| *integration)
                         .collect(),
                     github: manifest.capabilities.github,
+                    gitlab: manifest.capabilities.gitlab,
                     events: {
                         let mut kinds: Vec<_> =
                             manifest.events.iter().map(|e| e.kind.clone()).collect();
@@ -1156,6 +1159,7 @@ impl PluginHost {
             pool: pool.clone(),
             plugin: plugin.manifest.plugin.id.as_str().into(),
             grants: plugin.manifest.capabilities.core_grants(),
+            gitlab: plugin.manifest.capabilities.gitlab,
             person,
             events: self.events.clone(),
             settings: plugin
