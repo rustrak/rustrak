@@ -1080,7 +1080,8 @@ fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> E
             for (frame_idx, frame) in frames.iter_mut().enumerate() {
                 let mapped = sources.get(&(root_key, value_idx, frame_idx));
                 // What 0.41 decided, before the list was read: the map's URL
-                // alone, and the SDK's value where there was no map.
+                // alone, or the SDK's value where that URL or an absent map
+                // says nothing.
                 let up_to_0_41 = match mapped {
                     Some(mapped) => is_in_app(&mapped.url),
                     None => unmapped_in_app(frame, event_platform.as_deref()),
@@ -1098,13 +1099,15 @@ fn correct_in_app(event_data: &mut serde_json::Value, sources: &SourceUrls) -> E
                 if (old == true) != in_app {
                     before.in_0_40.push((pointer.clone(), old.clone()));
                 }
-                // 0.41 corrected from the URL, so it needs that answer wherever
-                // it differs from the new one — which the list can do alone,
-                // with the SDK's value already agreeing.
-                if up_to_0_41.is_some_and(|up_to_0_41| up_to_0_41 != in_app) {
+                // 0.41 corrected from the URL and left the SDK's value where
+                // that said nothing, so what it held is that answer or, absent
+                // one, whether the SDK called the frame in-app. Only `true`
+                // counts there, as everywhere the key reads `in_app`.
+                let held_up_to_0_41 = up_to_0_41.unwrap_or(old == true);
+                if held_up_to_0_41 != in_app {
                     before
                         .in_0_41
-                        .push((pointer, serde_json::Value::from(up_to_0_41)));
+                        .push((pointer, serde_json::Value::from(held_up_to_0_41)));
                 }
             }
         }

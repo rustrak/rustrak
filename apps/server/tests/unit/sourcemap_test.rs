@@ -1241,7 +1241,73 @@ async fn a_listed_package_keeps_what_041_made_of_it(#[case] sdk: serde_json::Val
     assert_eq!(before.in_0_40, expected_0_40);
 }
 
-/// Without a source map, as a development server's or a native frame is.
+/// A listed source whose URL tells `is_in_app` nothing — a plain `https:` path,
+/// as a Next.js server component's source is. 0.41 kept the SDK's value there,
+/// so the list alone still has to put that value back.
+#[rstest::rstest]
+#[case::sdk_said_in_app(json!(true), true)]
+#[case::sdk_said_not_in_app(json!(false), false)]
+#[case::sdk_sent_nothing(serde_json::Value::Null, false)]
+#[tokio::test]
+async fn a_listed_source_with_an_unclassified_url_keeps_the_sdk_value(
+    #[case] sdk: serde_json::Value,
+    #[case] held_by_041: bool,
+) {
+    let map = json!({
+        "version": 3,
+        "sources": ["https://shop.example/src/bootstrap.ts", "https://shop.example/src/cart.ts"],
+        "sourcesContent": ["runPage();", "throw new Error('test');"],
+        "mappings": "AAAA;ACAA",
+        "ignoreList": [0]
+    });
+    let files = BuildFiles {
+        source_map: map.to_string(),
+        minified_source: None,
+    };
+    let frame = |lineno: u64, in_app: &serde_json::Value| {
+        let mut frame = json!({
+            "filename": "https://shop.example/cart.min.js",
+            "function": "f",
+            "lineno": lineno,
+            "colno": 0
+        });
+        if !in_app.is_null() {
+            frame["in_app"] = in_app.clone();
+        }
+        frame
+    };
+    let mut event = json!({
+        "platform": "javascript",
+        "debug_meta": { "images": [{
+            "type": "sourcemap",
+            "code_file": "https://shop.example/cart.min.js",
+            "debug_id": "abc123"
+        }]},
+        "exception": { "values": [{
+            "type": "TypeError",
+            "value": "boom",
+            "stacktrace": { "frames": [
+                frame(1, &sdk),
+                frame(2, &json!(true))
+            ]}
+        }]}
+    });
+    let before = rewrite_frames(&files, 1, &mut event).await.unwrap();
+
+    let bootstrap = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
+    assert_eq!(bootstrap["in_app"], json!(false), "the list takes it out");
+
+    // What 0.41 held for that frame, which is the SDK's value here.
+    let expected_0_41: Vec<_> = if held_by_041 {
+        vec![(
+            "/exception/values/0/stacktrace/frames/0/in_app".to_string(),
+            json!(true),
+        )]
+    } else {
+        vec![]
+    };
+    assert_eq!(before.in_0_41, expected_0_41);
+}
 #[rstest::rstest]
 #[case::dev_server(
     "javascript",
