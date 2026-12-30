@@ -61,7 +61,7 @@ Sentry.replayIntegration({
 
 `maskAllText: false` and `blockAllMedia: false` turn the two defaults off for the whole site. Do that only where no page shows personal data, and cover the exceptions with `mask` and `block`.
 
-Rustrak does not look for personal data inside a recording. Anything the SDK sends unmasked is stored as it came. [Prevent storing IP addresses](/usage/projects#ip-addresses) does apply: the replay is stored without its user's IP.
+The [data scrubber](/usage/data-scrubbing) reads the requests a recording holds, their URLs, headers and bodies, but not the page. Text and input the SDK sends unmasked are stored as they came. [Prevent storing IP addresses](/usage/data-scrubbing#ip-addresses) applies too: the replay is stored without its user's IP.
 
 ## The list
 

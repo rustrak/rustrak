@@ -221,3 +221,22 @@ async fn the_breakdown_is_served_over_http() {
     // rounded: `start + 0.1` reads back a microsecond short.
     assert!((body["app_ms"].as_f64().unwrap() - 60.0).abs() < 0.01);
 }
+
+/// Random ids scatter every insert over the primary-key index: a 50-span
+/// transaction dirtied about 60 more pages than with ids that follow time.
+#[actix_web::test]
+async fn transactions_and_spans_get_time_ordered_ids() {
+    let db = TestDb::new().await;
+    let p = project(&db.pool).await;
+    send(&db.pool, p, 100.0, &[("db", 0.0, 10.0), ("db", 10.0, 20.0)]).await;
+
+    let ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM spans UNION ALL SELECT id FROM transactions")
+            .fetch_all(&db.pool)
+            .await
+            .unwrap();
+    assert_eq!(ids.len(), 3);
+    for id in ids {
+        assert_eq!(id.get_version_num(), 7, "{id}");
+    }
+}

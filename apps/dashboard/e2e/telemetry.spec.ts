@@ -391,6 +391,36 @@ test('resolved feedback leaves the inbox', async ({ page, request }) => {
   await expect(inbox).toContainText('the checkout button does nothing');
 });
 
+test('feedback resolved from every project is found and reopened there', async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await sendFeedback(request, project.dsn, {
+    message: 'the cart empties itself',
+    email: 'buyer@example.com',
+  });
+
+  // Read from the address: each row names its project whatever is picked.
+  const picked = (url: URL) =>
+    url.searchParams.get('project')?.replaceAll('"', '') === `${project.id}`;
+  await page.goto(`/issues?tab=feedback&project=${project.id}`);
+  const inbox = page.getByRole('list', { name: 'User Feedback' });
+  await expect(inbox).toContainText('the cart empties itself');
+  await page.getByRole('button', { name: /^Resolve/ }).click();
+  await expect(inbox).toHaveCount(0);
+
+  await page.getByRole('radio', { name: 'Resolved' }).click();
+  await expect(inbox).toContainText('the cart empties itself');
+  await expect(page).toHaveURL(picked);
+  await page.getByRole('button', { name: /^Unresolve/ }).click();
+  await expect(inbox).toHaveCount(0);
+
+  await page.getByRole('radio', { name: 'Inbox' }).click();
+  await expect(inbox).toContainText('the cart empties itself');
+  await expect(page).toHaveURL(picked);
+});
+
 test('a metric is listed, opens on its page, splits by an attribute, filters by it, and its samples lead to their trace', async ({
   page,
   request,

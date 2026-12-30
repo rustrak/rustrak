@@ -11,12 +11,38 @@ use uuid::Uuid;
 use crate::db::DbPool;
 use crate::error::{AppError, AppResult};
 use crate::models::source_file::{AssembleResponse, AssemblyJob, DIF_JOB_KIND, SourceMapFile};
+use crate::services::function_names::{FunctionNames, MAX_FILE_SIZE};
 use crate::services::sourcemap_store::SourceMapStore;
 use crate::services::stacktrace_grouping::is_javascript;
 use crate::workers::sourcemap_assembly::AssemblyQueue;
 
 pub struct SourceMapEntry {
     pub data: Bytes,
+}
+
+/// A parsed source map and, when the minified file was uploaded with it, the
+/// functions of that file.
+pub struct ParsedMap {
+    map: sourcemap::DecodedMap,
+    functions: Option<FunctionNames>,
+}
+
+impl ParsedMap {
+    fn new(debug_id: &str, data: &[u8], minified: Option<&[u8]>) -> Option<Self> {
+        let map = parse_sourcemap(debug_id, data)?;
+        let functions = match &map {
+            // A Hermes map has the functions itself, by bytecode offset.
+            sourcemap::DecodedMap::Hermes(_) => None,
+            map => minified.and_then(|minified| {
+                let functions = FunctionNames::new(minified, map);
+                if functions.is_none() {
+                    log::warn!("could not read the functions of the minified file of {debug_id}");
+                }
+                functions
+            }),
+        };
+        Some(Self { map, functions })
+    }
 }
 
 #[async_trait::async_trait]
@@ -30,24 +56,21 @@ pub trait SourceMapProvider: Send + Sync {
 
     /// The parsed source map for `debug_id`, or `None` when there is none or
     /// it does not parse. Implementations may serve this from a cache.
-    async fn fetch_decoded(
-        &self,
-        project_id: i32,
-        debug_id: &str,
-    ) -> Option<Arc<sourcemap::DecodedMap>> {
-        let entry = match self
-            .fetch_sourcemap(project_id, debug_id, "source_map")
-            .await
-        {
-            Ok(Some(e)) => e,
-            Ok(None) => return None,
-            Err(e) => {
-                log::warn!("fetch_sourcemap error for {}: {:?}", debug_id, e);
-                return None;
-            }
-        };
-        parse_sourcemap(debug_id, &entry.data).map(Arc::new)
+    async fn fetch_decoded(&self, project_id: i32, debug_id: &str) -> Option<Arc<ParsedMap>> {
+        let map = self.fetch_sourcemap(project_id, debug_id, "source_map");
+        let map = found(debug_id, map.await)?.data;
+        let minified = self.fetch_sourcemap(project_id, debug_id, "minified_source");
+        let minified = found(debug_id, minified.await).map(|entry| entry.data);
+        ParsedMap::new(debug_id, &map, minified.as_deref()).map(Arc::new)
     }
+}
+
+/// What a lookup found, with a failed one counted as a miss.
+fn found<T>(debug_id: &str, lookup: AppResult<Option<T>>) -> Option<T> {
+    lookup.unwrap_or_else(|e| {
+        log::warn!("fetch_sourcemap error for {}: {:?}", debug_id, e);
+        None
+    })
 }
 
 /// DecodedMap auto-detects Hermes (`x_facebook_sources`) vs regular maps;
@@ -62,9 +85,10 @@ fn parse_sourcemap(debug_id: &str, data: &[u8]) -> Option<sourcemap::DecodedMap>
     }
 }
 
-/// Keyed by the store key, which is the SHA-1 of the file's contents, so a
+/// Keyed by the store keys, which are the SHA-1 of the files' contents, so a
 /// re-upload under the same debug_id can never hit a stale parse. Bounded by
-/// the summed size of the source files, evicting the least recently used.
+/// the summed size of the maps and of the functions read from the minified
+/// files, evicting the least recently used.
 struct ParsedMapCache {
     budget: usize,
     inner: std::sync::Mutex<ParsedMapCacheInner>,
@@ -81,7 +105,7 @@ struct ParsedMapCacheInner {
 }
 
 struct CachedMap {
-    map: Arc<sourcemap::DecodedMap>,
+    map: Arc<ParsedMap>,
     size: usize,
     last_used: u64,
 }
@@ -97,10 +121,10 @@ impl ParsedMapCache {
 
     /// The map for `key`, loading it through `load` on a miss. Only one
     /// loader runs per key at a time; the others find the result in the cache.
-    async fn get_or_load<F, Fut>(&self, key: &str, load: F) -> Option<Arc<sourcemap::DecodedMap>>
+    async fn get_or_load<F, Fut>(&self, key: &str, load: F) -> Option<Arc<ParsedMap>>
     where
         F: FnOnce() -> Fut,
-        Fut: std::future::Future<Output = Option<(Arc<sourcemap::DecodedMap>, usize)>>,
+        Fut: std::future::Future<Output = Option<(Arc<ParsedMap>, usize)>>,
     {
         if let Some(hit) = self.get(key) {
             return Some(hit);
@@ -127,7 +151,7 @@ impl ParsedMapCache {
         loaded.map(|(map, _)| map)
     }
 
-    fn get(&self, key: &str) -> Option<Arc<sourcemap::DecodedMap>> {
+    fn get(&self, key: &str) -> Option<Arc<ParsedMap>> {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         inner.clock += 1;
         let clock = inner.clock;
@@ -136,7 +160,7 @@ impl ParsedMapCache {
         Some(Arc::clone(&entry.map))
     }
 
-    fn insert(&self, key: &str, map: Arc<sourcemap::DecodedMap>, size: usize) {
+    fn insert(&self, key: &str, map: Arc<ParsedMap>, size: usize) {
         if size > self.budget {
             log::warn!(
                 "source map {} is {} MB, above the {} MB cache budget; it will be parsed again for every event (raise SOURCEMAP_CACHE_MB)",
@@ -177,6 +201,12 @@ impl ParsedMapCache {
     }
 }
 
+/// Where the store has a file, and how many bytes it takes there.
+struct StoredFile {
+    path: String,
+    size: i32,
+}
+
 pub struct DbSourceMapProvider {
     pool: DbPool,
     store: Arc<dyn SourceMapStore>,
@@ -193,26 +223,25 @@ impl DbSourceMapProvider {
     }
 
     /// Bytes of parsed source maps (measured as the size of the files they
-    /// came from) kept across events.
+    /// came from and of the functions of the minified ones) kept across events.
     pub fn with_cache_budget(mut self, bytes: usize) -> Self {
         self.cache = ParsedMapCache::new(bytes);
         self
     }
 
-    /// Which stored file serves `debug_id` right now, as
-    /// `(source_file_metadata.id, storage_path)`. Also counts the use.
+    /// Which stored file serves `debug_id` right now. Also counts the use.
     async fn locate(
         &self,
         project_id: i32,
         debug_id: &str,
         file_type: &str,
-    ) -> AppResult<Option<(Uuid, String)>> {
+    ) -> AppResult<Option<StoredFile>> {
         let Ok(debug_uuid) = Uuid::parse_str(debug_id) else {
             return Ok(None);
         };
-        let row: Option<(Uuid, String)> = sqlx::query_as(
+        let row: Option<(Uuid, String, i32)> = sqlx::query_as(
             r#"
-            SELECT sfm.id, sf.storage_path
+            SELECT sfm.id, sf.storage_path, sf.size
             FROM source_file_metadata sfm
             JOIN source_file sf ON sf.id = sfm.file_id
             WHERE sfm.project_id = $1 AND sfm.debug_id = $2 AND sfm.file_type = $3
@@ -223,7 +252,7 @@ impl DbSourceMapProvider {
         .bind(file_type)
         .fetch_optional(&self.pool)
         .await?;
-        let Some((sfm_id, storage_path)) = row else {
+        let Some((sfm_id, path, size)) = row else {
             return Ok(None);
         };
 
@@ -241,19 +270,67 @@ impl DbSourceMapProvider {
             log::debug!("Could not count a use of source map {sfm_id}: {e}");
         }
 
-        Ok(Some((sfm_id, storage_path)))
+        Ok(Some(StoredFile { path, size }))
     }
 
-    async fn read(&self, storage_path: &str) -> Option<Bytes> {
+    /// The parsed file at `map`, with the functions of the one at `minified`.
+    /// `None` when one of them cannot be read or the map does not parse.
+    async fn parsed(
+        &self,
+        debug_id: &str,
+        map: &StoredFile,
+        minified: Option<&StoredFile>,
+    ) -> Option<Arc<ParsedMap>> {
+        let key = format!(
+            "{}+{}",
+            map.path,
+            minified.map_or("none", |file| &file.path)
+        );
+        self.cache
+            .get_or_load(&key, || async {
+                // First, since one the store lost is looked for again on every
+                // event, which must not cost the map.
+                let minified = match minified {
+                    Some(file) => self.read(file, MAX_FILE_SIZE).await?,
+                    None => None,
+                };
+                let map = self.read(map, MAX_DECODED_SIZE).await.flatten()?;
+                let size = map.len();
+                // What the cache has no room for is parsed again for every
+                // event, without spending more on it.
+                let room = self.cache.budget.saturating_sub(size);
+                let minified = minified.filter(|_| room > 0);
+                let id = debug_id.to_string();
+                let parse = move || ParsedMap::new(&id, &map, minified.as_deref());
+                let mut parsed = tokio::task::spawn_blocking(parse).await.ok()??;
+                let too_large = |functions: &mut FunctionNames| functions.size() > room;
+                if parsed.functions.take_if(too_large).is_some() {
+                    log::warn!("no room in the cache for the functions of {debug_id} (raise SOURCEMAP_CACHE_MB)");
+                }
+                let functions = parsed.functions.as_ref().map_or(0, FunctionNames::size);
+                Some((Arc::new(parsed), size + functions))
+            })
+            .await
+    }
+
+    /// A stored file, decompressed. `None` when the store cannot give it now,
+    /// and `Some(None)` when it never will be of use: it is broken, or larger
+    /// than `max` bytes.
+    async fn read(&self, file: &StoredFile, max: usize) -> Option<Option<Bytes>> {
+        let storage_path = &file.path;
+        if usize::try_from(file.size).is_ok_and(|size| size > max) {
+            log::warn!("{storage_path} is larger than {max} bytes");
+            return Some(None);
+        }
         match self.store.get(storage_path).await {
-            Ok(d) if d.starts_with(&ZSTD_MAGIC) => match decompress(&d, MAX_DECODED_SIZE) {
-                Ok(d) => Some(Bytes::from(d)),
+            Ok(d) if d.starts_with(&ZSTD_MAGIC) => match decompress(&d, max) {
+                Ok(d) => Some(Some(Bytes::from(d))),
                 Err(e) => {
                     log::warn!("failed to decompress {storage_path}: {e}");
-                    None
+                    Some(None)
                 }
             },
-            Ok(d) => Some(d),
+            Ok(d) => Some(Some(d)),
             Err(crate::services::sourcemap_store::StoreError::NotFound(_)) => {
                 log::warn!(
                     "source_file_metadata row exists but file missing on disk: {}",
@@ -277,46 +354,36 @@ impl SourceMapProvider for DbSourceMapProvider {
         debug_id: &str,
         file_type: &str,
     ) -> AppResult<Option<SourceMapEntry>> {
-        let Some((_, storage_path)) = self.locate(project_id, debug_id, file_type).await? else {
+        let Some(file) = self.locate(project_id, debug_id, file_type).await? else {
             return Ok(None);
         };
-        Ok(self
-            .read(&storage_path)
-            .await
-            .map(|data| SourceMapEntry { data }))
+        let data = self.read(&file, MAX_DECODED_SIZE).await.flatten();
+        Ok(data.map(|data| SourceMapEntry { data }))
     }
 
     /// The database lookup runs on every event, so a deleted or replaced file
     /// stops resolving at once; only the read and the parse are cached.
-    async fn fetch_decoded(
-        &self,
-        project_id: i32,
-        debug_id: &str,
-    ) -> Option<Arc<sourcemap::DecodedMap>> {
-        let storage_path = match self.locate(project_id, debug_id, "source_map").await {
-            Ok(Some((_, path))) => path,
-            Ok(None) => return None,
-            Err(e) => {
-                log::warn!("fetch_sourcemap error for {}: {:?}", debug_id, e);
-                return None;
+    async fn fetch_decoded(&self, project_id: i32, debug_id: &str) -> Option<Arc<ParsedMap>> {
+        let map = self.locate(project_id, debug_id, "source_map").await;
+        let map = found(debug_id, map)?;
+        let minified = self.locate(project_id, debug_id, "minified_source").await;
+        if let Some(minified) = found(debug_id, minified) {
+            let parsed = self.parsed(debug_id, &map, Some(&minified)).await;
+            // A minified file the store cannot give costs the names only, and
+            // is tried again on the next event.
+            if parsed.is_some() {
+                return parsed;
             }
-        };
-        self.cache
-            .get_or_load(&storage_path, || async {
-                let data = self.read(&storage_path).await?;
-                let map = Arc::new(parse_sourcemap(debug_id, &data)?);
-                Some((map, data.len()))
-            })
-            .await
+        }
+        self.parsed(debug_id, &map, None).await
     }
 }
 
-/// Convert 1-indexed Sentry (lineno, colno) to 0-indexed sourcemap (line, col).
-///
-/// Returns `None` when lineno is `None` or `Some(0)` — both mean "unmapped" in
-/// the Sentry protocol. Never uses plain `-1` arithmetic (avoids u32 wraparound).
-/// A source's index in its map and the byte range of each of its lines.
-type SourceLines = (u32, Vec<Range<usize>>);
+struct SourceLines {
+    ranges: Vec<Range<usize>>,
+    /// Up to 0.41 the first source with this path supplied the grouping line.
+    earlier_source: Option<u32>,
+}
 
 /// The byte range of each line of `text`, as `str::lines` splits it.
 fn line_ranges(text: &str) -> Vec<Range<usize>> {
@@ -328,10 +395,15 @@ fn line_ranges(text: &str) -> Vec<Range<usize>> {
         .collect()
 }
 
+/// Convert 1-indexed Sentry (lineno, colno) to 0-indexed sourcemap (line, col),
+/// as Symbolicator does (symbolicator-js/src/symbolication.rs, 9f8819c).
+///
+/// Returns `None` when lineno is `None` or `Some(0)` — both mean "unmapped" in
+/// the Sentry protocol. Never uses plain `-1` arithmetic (avoids u32 wraparound).
 pub fn normalize_sentry_position(lineno: Option<u32>, colno: Option<u32>) -> Option<(u32, u32)> {
     match lineno {
         None | Some(0) => None,
-        Some(l) => Some((l.saturating_sub(1), colno.unwrap_or(0))),
+        Some(l) => Some((l.saturating_sub(1), colno.unwrap_or(0).saturating_sub(1))),
     }
 }
 
@@ -911,14 +983,14 @@ fn manifest_files(manifest: &serde_json::Value) -> serde_json::Map<String, serde
 /// Every JavaScript frame's `in_app` is then decided again, with a source map
 /// or without one.
 ///
-/// Returns what the release before would have stored where that groups
+/// Returns what earlier releases would have stored where that groups
 /// differently, for
 /// [`calculate_grouping_key_v3`](crate::services::calculate_grouping_key_v3).
 pub async fn rewrite_frames(
     provider: &dyn SourceMapProvider,
     project_id: i32,
     event_data: &mut serde_json::Value,
-) -> AppResult<FieldsBefore> {
+) -> AppResult<EarlierFields> {
     // Build code_file → debug_id_str map from debug_meta.images
     let images_map: HashMap<String, String> = event_data
         .get("debug_meta")
@@ -941,9 +1013,10 @@ pub async fn rewrite_frames(
     // the same in `SourceMapLookup::get_module`.
     let mut parsed: ParsedMaps = HashMap::new();
     let mut sources = SourceUrls::new();
+    let mut before = EarlierFields::default();
     if !images_map.is_empty() {
         for root_key in STACKTRACE_ROOTS {
-            rewrite_frames_under(
+            let frames_before = rewrite_frames_under(
                 provider,
                 project_id,
                 event_data,
@@ -951,12 +1024,15 @@ pub async fn rewrite_frames(
                 &images_map,
                 &mut parsed,
                 &mut sources,
-            )
-            .await?;
+            );
+            let frames_before = frames_before.await?;
+            before.in_0_41.extend(frames_before.in_0_41);
+            before.in_0_40.extend(frames_before.in_0_40);
         }
     }
+    before.in_0_40.extend(correct_in_app(event_data, &sources));
 
-    Ok(correct_in_app(event_data, &sources))
+    Ok(before)
 }
 
 /// The event's keys whose `values` carry stack traces.
@@ -1080,10 +1156,17 @@ fn section_for(
     let sourcemap::DecodedMap::Index(index) = map else {
         return Some((map, line, col));
     };
-    let section = index
-        .sections()
-        .take_while(|s| s.get_offset() <= (line, col))
-        .last()?;
+    // By halves: naming a file's functions looks up each of them.
+    let (mut first, mut after) = (0, index.get_section_count());
+    while first < after {
+        let middle = first + (after - first) / 2;
+        if index.get_section(middle)?.get_offset() <= (line, col) {
+            first = middle + 1;
+        } else {
+            after = middle;
+        }
+    }
+    let section = index.get_section(first.checked_sub(1)?)?;
     let (off_line, off_col) = section.get_offset();
     let col = if line == off_line { col - off_col } else { col };
     section_for(section.get_sourcemap()?, line - off_line, col)
@@ -1091,18 +1174,25 @@ fn section_for(
 
 /// Source maps already resolved for the event in flight, by debug_id. `None`
 /// records a miss so the next frame does not ask the provider again.
-type ParsedMaps = HashMap<String, Option<Arc<sourcemap::DecodedMap>>>;
+type ParsedMaps = HashMap<String, Option<Arc<ParsedMap>>>;
 
-/// JSON pointers into an event, each with the value the release before had
+/// JSON pointers into an event, each with the value an earlier release had
 /// there.
 pub type FieldsBefore = Vec<(String, serde_json::Value)>;
+
+/// What each release that resolved frames differently had in an event.
+#[derive(Default)]
+pub struct EarlierFields {
+    pub in_0_41: FieldsBefore,
+    pub in_0_40: FieldsBefore,
+}
 
 async fn load_decoded_map(
     provider: &dyn SourceMapProvider,
     project_id: i32,
     debug_id: &str,
     parsed: &mut ParsedMaps,
-) -> Option<Arc<sourcemap::DecodedMap>> {
+) -> Option<Arc<ParsedMap>> {
     if let Some(hit) = parsed.get(debug_id) {
         return hit.clone();
     }
@@ -1121,28 +1211,30 @@ async fn rewrite_frames_under(
     images_map: &HashMap<String, String>,
     parsed: &mut ParsedMaps,
     sources: &mut SourceUrls,
-) -> AppResult<()> {
+) -> AppResult<EarlierFields> {
+    let mut before = EarlierFields::default();
     // Iterate by index to avoid holding a &mut borrow across .await points.
     let value_count = event_data[root_key]["values"]
         .as_array()
         .map(|a| a.len())
         .unwrap_or(0);
     if value_count == 0 {
-        return Ok(());
+        return Ok(before);
     }
-    // Where a source's lines are, found once per map section and file rather
-    // than once per frame: its index and each line's byte range in the map's
-    // own `sourcesContent`, never a copy of the text. Keyed by the section's
-    // address: every map stays alive in `parsed` until this event is done.
-    let mut source_lines: HashMap<(usize, String), Option<SourceLines>> = HashMap::new();
+    // Two sources can have the same path but different text. Cache the line
+    // ranges by section and source index. Section addresses stay valid because
+    // every map lives in `parsed` until this event is done.
+    let mut source_lines = HashMap::new();
 
     for value_idx in 0..value_count {
         let frame_count = event_data[root_key]["values"][value_idx]["stacktrace"]["frames"]
             .as_array()
             .map(|a| a.len())
             .unwrap_or(0);
+        let mut next_called_as: Option<String> = None;
 
         for frame_idx in 0..frame_count {
+            let called_as = next_called_as.take();
             let filename: Option<String> = event_data[root_key]["values"][value_idx]["stacktrace"]
                 ["frames"][frame_idx]
                 .get("filename")
@@ -1191,115 +1283,265 @@ async fn rewrite_frames_under(
                 continue;
             };
 
-            // An index map resolves inside the section holding the position.
-            let Some((map, norm_lineno, norm_colno)) =
-                section_for(&decoded, norm_lineno, norm_colno)
-            else {
-                continue;
-            };
-            let sm: &sourcemap::SourceMap = match map {
-                sourcemap::DecodedMap::Regular(sm) => sm,
-                sourcemap::DecodedMap::Hermes(smh) => smh,
-                // section_for never returns an index map.
-                sourcemap::DecodedMap::Index(_) => continue,
-            };
-
-            let Some(token) = map.lookup_token(norm_lineno, norm_colno) else {
-                continue;
-            };
-
-            if token.get_src_line() == u32::MAX {
-                continue;
-            }
-
-            let original_file = token.get_source().unwrap_or("").to_string();
-            let src_line = token.get_src_line();
-            let src_col = token.get_src_col();
-            let token_name = token.get_name().map(|n| n.to_string());
-
-            let located = source_lines
-                .entry((std::ptr::from_ref(sm) as usize, original_file.clone()))
-                .or_insert_with(|| {
-                    // Find source index via linear search (NEVER assume sourcesContent[0])
-                    let idx = (0..sm.get_source_count())
-                        .find(|&i| sm.get_source(i) == Some(original_file.as_str()))?;
-                    let text = sm.get_source_contents(idx)?;
-                    Some((idx, line_ranges(text)))
-                });
-            let (text, ranges) = match located {
-                Some((idx, ranges)) => (
-                    sm.get_source_contents(*idx).unwrap_or_default(),
-                    ranges.as_slice(),
-                ),
-                None => ("", &[][..]),
-            };
-            let context = |range: &Range<usize>| serde_json::Value::from(&text[range.clone()]);
-
-            let l = src_line as usize;
-            let pre_start = l.saturating_sub(3);
-            let post_end = ranges.len().min(l + 4);
-
-            let existing_function =
-                event_data[root_key]["values"][value_idx]["stacktrace"]["frames"][frame_idx]
-                    .get("function")
-                    .and_then(|f| f.as_str())
-                    .unwrap_or("")
-                    .to_string();
-
-            let new_lineno = src_line + 1; // back to 1-indexed
-            let new_colno = src_col;
-            // Hermes resolves names from x_facebook_sources (line==0, col=bytecode offset).
-            // Regular maps return None without a minified SourceView; fall back to token name.
-            let new_function = map
-                .get_original_function_name(norm_lineno, norm_colno, Some(&existing_function), None)
-                .map(|n| n.to_string())
-                .or(token_name)
-                .unwrap_or(existing_function);
-            let context_line = ranges
-                .get(l)
-                .map(|range| text[range.clone()].to_string())
-                .unwrap_or_default();
-            let pre_context: Vec<serde_json::Value> = ranges
-                .get(pre_start..l)
-                .unwrap_or_default()
-                .iter()
-                .map(context)
-                .collect();
-            let post_context: Vec<serde_json::Value> = ranges
-                .get(l + 1..post_end)
-                .unwrap_or_default()
-                .iter()
-                .map(context)
-                .collect();
-
             let frame =
                 &mut event_data[root_key]["values"][value_idx]["stacktrace"]["frames"][frame_idx];
-            // Only overwrite filename/abs_path when the token has a non-empty source name.
-            // A None/empty source (malformed map) must not corrupt the original filename.
-            // Reference: getsentry/symbolicator symbolication.rs L246-273 (e282ec0)
-            if !original_file.is_empty() {
-                sources.insert(
-                    (root_key, value_idx, frame_idx),
-                    source_url(abs_path.as_deref().or(filename.as_deref()), &original_file),
-                );
-                frame["filename"] = original_file.into();
-                frame["abs_path"] = serde_json::Value::Null;
+            let mut resolve =
+                |frame: &mut serde_json::Value, found: Option<Found>, function, called_as| {
+                    let lines = &mut source_lines;
+                    resolve_frame(frame, found?, function, called_as, &debug_id, lines)
+                };
+            // A position before its line's first token belongs to none, as in
+            // Symbolicator: `lookup_token` answers with an earlier line's last.
+            let found = find_token(&decoded.map, norm_lineno, norm_colno)
+                .filter(|found| found.token.get_dst_line() == found.line);
+            // Up to 0.40 that token was used, and frames were looked up one
+            // column to the right.
+            let found_before = find_token(&decoded.map, norm_lineno, frame_colno.unwrap_or(0));
+            let moved = found_before != found;
+            let pointer = format!("/{root_key}/values/{value_idx}/stacktrace/frames/{frame_idx}");
+            if moved {
+                let mut frame_before = frame.clone();
+                if let Some(resolved) = resolve(&mut frame_before, found_before, None, None) {
+                    frame_before["function"] = resolved.function_up_to_0_41.into();
+                    if let Some(line) = resolved.context_line_up_to_0_41 {
+                        frame_before["context_line"] = line.into();
+                    }
+                }
+                before.in_0_40.push((pointer.clone(), frame_before));
             }
-            // Record which source map was applied (Sentry UI observability)
-            if !frame["data"].is_object() {
-                frame["data"] = serde_json::json!({});
+            let functions = decoded.functions.as_ref();
+            let function = functions.map(|functions| functions.at(norm_lineno, norm_colno));
+            let Some(resolved) = resolve(frame, found, function, called_as) else {
+                continue;
+            };
+            let mut remember = |field: &str, value: String| {
+                let change = (format!("{pointer}/{field}"), value.into());
+                if !moved {
+                    before.in_0_40.push(change.clone());
+                }
+                before.in_0_41.push(change);
+            };
+            if frame["function"] != resolved.function_up_to_0_41.as_str() {
+                remember("function", resolved.function_up_to_0_41);
             }
-            frame["data"]["sourcemap"] = debug_id.clone().into();
-            frame["lineno"] = new_lineno.into();
-            frame["colno"] = new_colno.into();
-            frame["function"] = new_function.into();
-            frame["context_line"] = context_line.into();
-            frame["pre_context"] = pre_context.into();
-            frame["post_context"] = post_context.into();
+            if let Some(line) = resolved.context_line_up_to_0_41 {
+                remember("context_line", line);
+            }
+            next_called_as = resolved.token;
+            if let Some(source) = resolved.source {
+                let script = abs_path.as_deref().or(filename.as_deref());
+                let url = source_url(script, &source);
+                sources.insert((root_key, value_idx, frame_idx), url);
+            }
         }
     }
 
-    Ok(())
+    Ok(before)
+}
+
+/// A token, and the map and 0-indexed position it was looked up at.
+pub(crate) struct Found<'a> {
+    pub(crate) map: &'a sourcemap::DecodedMap,
+    pub(crate) line: u32,
+    pub(crate) col: u32,
+    pub(crate) token: sourcemap::Token<'a>,
+}
+
+impl PartialEq for Found<'_> {
+    /// Whether both are the same token, wherever each was looked up.
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.map, other.map) && self.token == other.token
+    }
+}
+
+/// The last token at or before a 0-indexed position, on its line or an earlier
+/// one. An index map resolves inside the section holding the position.
+pub(crate) fn find_token(
+    decoded: &sourcemap::DecodedMap,
+    line: u32,
+    col: u32,
+) -> Option<Found<'_>> {
+    let (map, line, col) = section_for(decoded, line, col)?;
+    let token = map.lookup_token(line, col)?;
+    Some(Found {
+        map,
+        line,
+        col,
+        token,
+    })
+}
+
+/// What a source map says about a frame, besides what is written in it.
+struct ResolvedFrame {
+    /// The original source, if the map names it.
+    source: Option<String>,
+    /// The identifier it stopped at: at a call, the name of what it calls.
+    token: Option<String>,
+    function_up_to_0_41: String,
+    context_line_up_to_0_41: Option<String>,
+}
+
+/// Rewrites a frame from the token found for it, or leaves it as it is when
+/// that token maps to no source. `function` is the function around it in the
+/// minified file (`Some(None)` outside all of them, `None` without the file),
+/// and `called_as` the name its caller has for it.
+fn resolve_frame(
+    frame: &mut serde_json::Value,
+    found: Found,
+    function: Option<Option<&str>>,
+    called_as: Option<String>,
+    debug_id: &str,
+    source_lines: &mut HashMap<(usize, u32), SourceLines>,
+) -> Option<ResolvedFrame> {
+    let Found {
+        map,
+        line,
+        col,
+        token,
+    } = found;
+    let sm: &sourcemap::SourceMap = match map {
+        sourcemap::DecodedMap::Regular(sm) => sm,
+        sourcemap::DecodedMap::Hermes(smh) => smh,
+        // section_for never returns an index map.
+        sourcemap::DecodedMap::Index(_) => return None,
+    };
+
+    if token.get_src_line() == u32::MAX {
+        return None;
+    }
+
+    let original_file = token.get_source().unwrap_or("").to_string();
+    let src_line = token.get_src_line();
+    let src_col = token.get_src_col();
+    let token_name = token.get_name().map(|n| n.to_string());
+
+    let section = std::ptr::from_ref(sm) as usize;
+    let src_id = token.get_src_id();
+    let contents = |idx| sm.get_source_contents(idx).unwrap_or_default();
+    let load = |idx| SourceLines {
+        ranges: line_ranges(contents(idx)),
+        earlier_source: sm
+            .get_source(idx)
+            .and_then(|path| (0..idx).find(|&i| sm.get_source(i) == Some(path))),
+    };
+    let source = source_lines
+        .entry((section, src_id))
+        .or_insert_with(|| load(src_id));
+    let ranges = &source.ranges;
+    let text = contents(src_id);
+    let context = |range: &Range<usize>| serde_json::Value::from(&text[range.clone()]);
+
+    let l = src_line as usize;
+    let pre_start = l.saturating_sub(3);
+    let post_end = ranges.len().min(l + 4);
+
+    let existing_function = frame
+        .get("function")
+        .and_then(|f| f.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let new_lineno = src_line + 1; // back to 1-indexed
+    let new_colno = src_col.saturating_add(1);
+    // Hermes resolves names from x_facebook_sources (line==0, col=bytecode offset).
+    // Regular maps return None without a minified SourceView.
+    let by_map = map.get_original_function_name(line, col, Some(&existing_function), None);
+    let function_up_to_0_41 = by_map
+        .or(token_name.as_deref())
+        .unwrap_or(&existing_function)
+        .to_string();
+    // Symbolicator's `symbolicate_js_frame` and `get_function_for_token`
+    // (symbolicator-js, 799f5d9): a function without a name of its own has the
+    // one its caller calls it by, and without the minified file a frame keeps
+    // the SDK's.
+    let has_functions = function.is_some() || matches!(map, sourcemap::DecodedMap::Hermes(_));
+    let new_function = if has_functions {
+        let name = match by_map.or(function.flatten()) {
+            // The body of a Dart async function, whose token has its name.
+            Some(name) if name.starts_with("$async$") => token_name.as_deref().unwrap_or(name),
+            Some(name) => name,
+            None => &existing_function,
+        };
+        fold_function_name(match name {
+            "" | "<anonymous>" | "__webpack_require__" | "__webpack_modules__" => {
+                called_as.as_deref().unwrap_or(&existing_function)
+            }
+            name => name,
+        })
+    } else {
+        existing_function
+    };
+    let line_at = |idx, source: &SourceLines| {
+        source
+            .ranges
+            .get(l)
+            .map(|range| &contents(idx)[range.clone()])
+            .unwrap_or_default()
+    };
+    let context_line = line_at(src_id, source);
+    let pre_context: Vec<serde_json::Value> = ranges
+        .get(pre_start..l)
+        .unwrap_or_default()
+        .iter()
+        .map(context)
+        .collect();
+    let post_context: Vec<serde_json::Value> = ranges
+        .get(l + 1..post_end)
+        .unwrap_or_default()
+        .iter()
+        .map(context)
+        .collect();
+
+    let context_line_up_to_0_41 = source.earlier_source.and_then(|idx| {
+        let earlier = source_lines
+            .entry((section, idx))
+            .or_insert_with(|| load(idx));
+        let line = line_at(idx, earlier);
+        (line != context_line).then(|| line.to_owned())
+    });
+
+    // Only overwrite filename/abs_path when the token has a non-empty source name.
+    // A None/empty source (malformed map) must not corrupt the original filename.
+    // Reference: getsentry/symbolicator symbolication.rs L246-273 (e282ec0)
+    let original_file = Some(original_file).filter(|file| !file.is_empty());
+    if let Some(file) = &original_file {
+        frame["filename"] = file.as_str().into();
+        frame["abs_path"] = serde_json::Value::Null;
+    }
+    // Record which source map was applied (Sentry UI observability)
+    if !frame["data"].is_object() {
+        frame["data"] = serde_json::json!({});
+    }
+    frame["data"]["sourcemap"] = debug_id.into();
+    frame["lineno"] = new_lineno.into();
+    frame["colno"] = new_colno.into();
+    frame["function"] = new_function.into();
+    frame["context_line"] = context_line.into();
+    frame["pre_context"] = pre_context.into();
+    frame["post_context"] = post_context.into();
+    Some(ResolvedFrame {
+        source: original_file,
+        token: token_name.filter(|name| !name.is_empty()),
+        function_up_to_0_41,
+        context_line_up_to_0_41,
+    })
+}
+
+/// Joins the names a function repeats, all but the last: `a.a.b` is `{a#2}.b`
+/// (Symbolicator's `fold_function_name`).
+fn fold_function_name(name: &str) -> String {
+    let Some((path, last)) = name.rsplit_once('.') else {
+        return name.to_string();
+    };
+    let mut folded = String::new();
+    for group in path.split('.').collect::<Vec<_>>().chunk_by(|a, b| a == b) {
+        match group {
+            [name] => folded.push_str(name),
+            names => folded.push_str(&format!("{{{}#{}}}", names[0], names.len())),
+        }
+        folded.push('.');
+    }
+    folded + last
 }
 
 /// One file to assemble, as an assemble request describes it.
@@ -1590,9 +1832,9 @@ mod tests {
             &self,
             _project_id: i32,
             _debug_id: &str,
-            _file_type: &str,
+            file_type: &str,
         ) -> AppResult<Option<SourceMapEntry>> {
-            Ok(Some(SourceMapEntry {
+            Ok((file_type == "source_map").then(|| SourceMapEntry {
                 data: self.data.clone(),
             }))
         }
@@ -1671,14 +1913,10 @@ mod tests {
             frame["lineno"], 5,
             "thread frame lineno should be remapped just like exception frames"
         );
-        assert_eq!(
-            frame["function"], "originalFunction",
-            "thread frame function should be resolved from the source map, same as exception frames"
-        );
     }
 
     #[tokio::test]
-    async fn rewrite_still_updates_lineno_colno_function_when_token_source_is_empty() {
+    async fn rewrite_still_updates_lineno_colno_when_token_source_is_empty() {
         let provider = mock_provider(SOURCEMAP_EMPTY_SOURCE);
         let mut event = serde_json::json!({
             "debug_meta": {
@@ -1695,15 +1933,14 @@ mod tests {
         rewrite_frames(&provider, 1, &mut event).await.unwrap();
 
         let frame = &event["exception"]["values"][0]["stacktrace"]["frames"][0];
-        // lineno/colno/function must still be remapped even without a source file name
+        // lineno/colno must still be remapped even without a source file name
         assert_eq!(
             frame["lineno"], 5,
             "lineno should be remapped to original (src_line 4 + 1)"
         );
-        assert_eq!(frame["colno"], 2, "colno should be remapped to original");
         assert_eq!(
-            frame["function"], "originalFunction",
-            "function name should be resolved from names table"
+            frame["colno"], 3,
+            "colno should be remapped to original (src_col 2 + 1)"
         );
     }
 

@@ -40,7 +40,12 @@ PUBLIC_URL=https://rustrak.example.com
 
 # Self-hosted with custom port
 PUBLIC_URL=http://192.168.1.10:9090
+
+# On a path of a shared host
+PUBLIC_URL=https://example.com/rustrak
 ```
+
+With a path, the dashboard and the API are served under it: see [Under a sub-path](/configuration/production#under-a-sub-path).
 
 **Why this matters:** `HOST=0.0.0.0` is the TCP *bind* address. It means "listen on all interfaces" and is not a routable address. Without `PUBLIC_URL`, the DSN shown in the dashboard contains `http://0.0.0.0:8080/...`, which your SDK cannot reach. Set it even locally, e.g. `PUBLIC_URL=http://localhost:8080`.
 
@@ -363,7 +368,7 @@ REPLAY_STORAGE_PATH=/var/lib/rustrak/replays
 
 ### SOURCEMAP_CACHE_MB
 
-Once a source map has been read and parsed for one event, Rustrak keeps the parsed form in memory so the next event that hits the same file skips both steps. This budget caps that memory, measured as the size of the source map files it holds, and the least recently used map is dropped first. A map larger than the whole budget is never kept.
+Once a source map has been read and parsed for one event, Rustrak keeps the parsed form in memory so the next event that hits the same file skips both steps. This budget caps that memory, measured as the size of the source map files it holds and of the function names read from their minified files, and the least recently used map is dropped first. A map larger than the whole budget is never kept.
 
 ```bash
 SOURCEMAP_CACHE_MB=64
@@ -426,17 +431,17 @@ curl http://localhost:8080/metrics
 | `RUSTRAK_SCRUB_DEFAULTS` | `off` | `on` runs the default scrubbers in every project |
 | `RUSTRAK_SENSITIVE_FIELDS` | none | Comma separated keys every project filters, besides its own |
 | `RUSTRAK_SAFE_FIELDS` | none | Comma separated keys no project filters, besides its own |
-| `RUSTRAK_PII_CONFIG` | none | [Advanced data scrubbing](/usage/projects#advanced-data-scrubbing) rules every project runs, besides its own. The server does not start with one that is not valid |
+| `RUSTRAK_PII_CONFIG` | none | [Advanced data scrubbing](/usage/data-scrubbing#advanced-data-scrubbing) rules every project runs, besides its own. The server does not start with one that is not valid |
 
 By default each event, transaction and span keeps the address it was sent from, as Sentry does. With this on, nothing that arrives afterwards keeps it: the address is not stored, and neither are the IP fields an SDK sends (`user.ip_address`, `request.env.REMOTE_ADDR`, `sdk.client_ip`, and the `client.address` and `user.ip_address` attributes of logs, spans and metrics). An address in a field that can hold personal data, such as a breadcrumb, `extra` or a log attribute, is replaced with `[ip]`. The access log writes `-` in place of the client. Rate limits still use the address in memory.
 
-Each project can also turn this on for itself, under [**Settings → Data → Prevent storing IP addresses**](/usage/projects#ip-addresses). This variable applies it to every project, whatever their own setting says.
+Each project can also turn this on for itself, under [**Settings → Data → Prevent storing IP addresses**](/usage/data-scrubbing#ip-addresses). This variable applies it to every project, whatever their own setting says.
 
 ```bash
 RUSTRAK_SCRUB_IP_ADDRESSES=on
 ```
 
-The data scrubber is on in every new project, with its default scrubbers. The other variables make a setting apply to all projects at once: a project can add to them but not turn them off. See [Data scrubbing](/usage/projects#data-scrubbing) for what each one filters.
+The data scrubber is on by default in every project, with its default scrubbers. The other variables make a setting apply to all projects at once: a project can add to them but not turn them off. See [Data scrubbing](/usage/data-scrubbing) for what each one filters.
 
 ```bash
 RUSTRAK_SCRUB_DATA=on

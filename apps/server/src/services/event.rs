@@ -195,7 +195,7 @@ impl EventService {
             project_id,
             &Encoder::current(pool, Column::Events).await?,
         );
-        let id = Uuid::new_v4();
+        let id = Uuid::now_v7();
         let link = EventLink {
             id,
             issue_id,

@@ -1021,3 +1021,64 @@ fn test_parse_container_accepts_rfc3339_timestamps() {
     assert!(spans[0].start_timestamp.is_some());
     assert!(spans[0].end_timestamp.is_some());
 }
+
+/// Relay's `normalize_attribute_names`: the value is found under the current
+/// name, which wins where the span has both, and a name it moves is gone.
+#[test]
+fn deprecated_attribute_names_are_read_as_their_current_ones() {
+    let flat = |attributes: serde_json::Value| {
+        let body = json!({ "items": [{ "attributes": attributes }] }).to_string();
+        parse_span_v2_container(body.as_bytes()).unwrap()[0].flat_attributes()
+    };
+    let text = |value: &str| json!({ "type": "string", "value": value });
+
+    assert_eq!(
+        flat(json!({ "db.statement": text("SELECT 1"), "http.url": text("http://a.test") })),
+        json!({
+            "db.query.text": "SELECT 1",
+            "http.url": "http://a.test",
+            "url.full": "http://a.test",
+        })
+    );
+    assert_eq!(
+        flat(json!({ "db.statement": text("old"), "db.query.text": text("new") })),
+        json!({ "db.query.text": "new" })
+    );
+    // The first of several in Relay's order, which is the names' own.
+    let both = flat(json!({
+        "resource.deployment.environment.name": text("current"),
+        "resource.deployment.environment": text("older"),
+    }));
+    assert_eq!(both["sentry.environment"], "older");
+    // An empty one says nothing.
+    let empty = flat(json!({
+        "resource.deployment.environment": text(""),
+        "resource.deployment.environment.name": text("production"),
+    }));
+    assert_eq!(empty["sentry.environment"], "production");
+    // A current one with no usable value still holds its name.
+    for current in [json!(null), json!({ "type": "integer", "value": "new" })] {
+        assert_eq!(
+            flat(json!({ "db.statement": text("old"), "db.query.text": current })),
+            json!({})
+        );
+    }
+}
+
+/// A root is its own segment, whatever it says instead of a span id.
+#[test]
+fn a_root_with_an_invalid_segment_id_is_its_own_segment() {
+    for id in ["", "checkout", "0000000000000000", "+000000000000001"] {
+        let body = json!({ "items": [{
+            "span_id": "eeeeeeeeeeeeeeee",
+            "is_segment": true,
+            "attributes": { "sentry.segment.id": { "type": "string", "value": id } },
+        }] });
+        let root = &parse_span_v2_container(body.to_string().as_bytes()).unwrap()[0];
+        assert_eq!(
+            root.segment_id(&root.flat_attributes()).as_deref(),
+            Some("eeeeeeeeeeeeeeee"),
+            "{id}"
+        );
+    }
+}

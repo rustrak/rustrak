@@ -1,0 +1,183 @@
+---
+description: "How Rustrak filters personal data out of events, logs, replays and attachments before it stores them: default scrubbers, sensitive and safe fields, Advanced Data Scrubbing rules and IP addresses."
+---
+
+# Data scrubbing
+
+Rustrak filters personal data out of what an SDK sends before it stores it, the way Sentry's data scrubber does. It covers errors, transactions, spans, logs, metrics and session replays, and with your own rules, attachments too. What is stored never holds a filtered value: the event records what was changed and how, never the value. Until then, what the SDK sent waits on the server's disk as it came, in the ingest spool, the way Sentry's Relay buffers it. It is deleted once processed, or moved to the spool's `dead` folder if it never can be.
+
+Every setting here lives in a project under **Settings → Data**, and applies to what arrives from then on. Events already stored stay as they are.
+
+## What is scrubbed
+
+Scrubbing runs only on fields that can hold personal data:
+
+- `extra`, the user, breadcrumbs and stack frame variables
+- the request's body, headers, cookies and query string
+- contexts Rustrak does not know, and the attributes of logs, spans and metrics
+
+Before it is scrubbed, the request is read into fields the way Sentry reads it: the query string and fragment come out of the URL, a body sent as JSON or form text becomes its fields, and the `Cookie` header becomes the cookies. Each parameter, field and cookie is then scrubbed by its own name, and the event page lists them one per row.
+
+The message, the exception's value, the release, the transaction name and the like are kept, so issues still group and read the same. In the message and a log's body the default scrubbers replace only what they recognise, an email becoming `[email]`, a card number `[creditcard]`, and leave the rest of the text alone.
+
+In a session replay, the recording keeps the page as the SDK recorded it, its text and what was typed into it. What gets scrubbed are the requests the SDK recorded: their URLs, headers and bodies. Mask the page itself in the SDK.
+
+## The data scrubber
+
+It is on by default in every project, under **Settings → Data → Privacy**.
+
+<InteractiveDemo src="/demos/data-scrubbing.openshowcase" />
+
+- **Data scrubber** turns all of this on or off.
+- **Use default scrubbers** filters what the built-in rules recognise: values under keys such as `password`, `secret`, `api_key`, `auth` or `token`, and wherever they appear, card numbers, IBANs, US social security numbers, JWTs, bearer tokens, private keys and the password in a URL. Session and CSRF cookies are filtered too.
+- **Sensitive fields** are keys whose values are always filtered, separated by commas. A key matches in any case and as part of a longer one, so `pin` filters `PIN`, `user_pin` and `pin_code`.
+- **Safe fields** are keys never filtered. A path such as `extra.order.**` keeps everything under it.
+
+A filtered value becomes `[Filtered]`:
+
+```json
+{ "extra": { "password": "hunter2", "plan": "pro" } }
+```
+
+is stored as
+
+```json
+{
+  "extra": { "password": "[Filtered]", "plan": "pro" },
+  "_meta": {
+    "extra": {
+      "password": { "": { "rem": [["@password:filter", "s", 0, 10]], "len": 7 } }
+    }
+  }
+}
+```
+
+## Advanced data scrubbing
+
+For data the settings above do not recognise, such as an order number in a message, a project takes rules of its own, in the format of Sentry's Advanced Data Scrubbing. They run before the data scrubber, and they run even with the data scrubber off.
+
+Add them under **Settings → Data → Advanced data scrubbing → Add rule**. A rule is three choices:
+
+- **Method**: what happens to what it finds.
+- **Data type**: what it looks for.
+- **Source**: where it looks, written as a selector.
+
+<InteractiveDemo src="/demos/data-scrubbing-rule.openshowcase" />
+
+| Method | What it does |
+|---|---|
+| Mask | Turns every character into `*` |
+| Remove | Takes the value out |
+| Hash | Replaces it with a hash of it |
+| Replace | Puts a placeholder in its place, `[Filtered]` if you leave it empty |
+
+The data types are regex matches, credit card numbers, password fields, IP addresses, IMEI numbers, email addresses, UUIDs, PEM keys, auth in URLs, US social security numbers, usernames in file paths, MAC addresses and anything. A regex is read as Rust's `regex` crate reads it, and can replace only its first capture group.
+
+The **Source** field completes selectors as you type. Paste the ID of one of the project's events into **Event ID** and it offers that event's fields, with the value each one held.
+
+### Selectors
+
+A selector is a path into the event, or a type that starts with `$`.
+
+| Selector | What it reaches |
+|---|---|
+| `**` | Every field that can hold personal data |
+| `$string` | Every string that can hold personal data |
+| `password` | Every field named `password` |
+| `$error.value` | The exception's value |
+| `$message` | The message |
+| `extra.MyValue` | The key `MyValue` in `extra` |
+| `extra.**` | Everything in `extra` |
+| `$http.headers.x-custom-token` | The `X-Custom-Token` request header |
+| `$user.ip_address` | The user's IP address |
+| `$frame.vars.foo` | The local variable `foo` in every stack frame |
+| `$frame.abs_path` | The path of every stack frame |
+| `contexts.device.timezone` | The time zone in the device context |
+| `tags.server_name` | The tag `server_name` |
+
+`*` matches one key and `**` any number of them. Quote a key with dots or spaces in it, as in `$attachments.'debug.log'`. Selectors combine with `&&`, `||` and `!`, and parentheses group them: `$string && !extra.order_id`.
+
+A stack frame's path keeps its file name, so the usernames-in-paths type turns `/Users/jane/shop/page.tsx` into `/Users/[user]/shop/page.tsx`. Rules also reach what source maps bring in, because scrubbing happens after frames are mapped back to the original files.
+
+### Through the API
+
+A `relayPiiConfig` copied from Sentry works as it is. Send it to the [API](/reference/api) as `relay_pii_config`, a string holding the JSON. The dashboard lists the rules it cannot show as a method and a type, such as `redact_pair` or `multiple`, keeps them, and lets you remove them. Save the rules as `rules.json`:
+
+```json
+{
+  "rules": {
+    "order": {
+      "type": "pattern",
+      "pattern": "ORD-\\d+",
+      "redaction": { "method": "replace", "text": "[order]" }
+    }
+  },
+  "applications": {
+    "$message": ["order"],
+    "$frame.abs_path": ["@userpath:replace"]
+  }
+}
+```
+
+and send them:
+
+```bash
+jq -n --rawfile rules rules.json '{relay_pii_config: $rules}' |
+  curl -X PATCH "$RUSTRAK_URL/api/projects/1" \
+    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d @-
+```
+
+- **`applications`** maps a selector to the rules applied there.
+- **`rules`** are your own: a `pattern` with a regular expression, `redact_pair` for a key that matches one, or a built-in type such as `email`, `ip`, `creditcard`, `userpath` or `anything`. `multiple` and `alias` group other rules.
+- **Built-in rules** are named `@type:method`, such as `@email:mask` or `@ip:hash`, and need no entry under `rules`.
+
+A config that does not parse, a selector that is not one or a pattern that does not compile is refused with a `400`. An empty string removes the rules.
+
+## Attachments
+
+The data scrubber never touches attachments: only Advanced Data Scrubbing rules do, as in Sentry.
+
+A plain attachment is bytes. Rustrak searches it as UTF-8 and as UTF-16 and overwrites what a rule finds in place, so the file keeps its length: `mask` and `remove` fill it with `*`, `replace` cuts or pads its placeholder with `*`, and `hash` is cut to fit. A plain file is only read once some rule names a file with `$attachments.'<filename>'`. From then on `$binary` reaches every plain file.
+
+```json
+{ "applications": { "$attachments.'debug.log'": ["@ip:mask", "@email:mask"] } }
+```
+
+Two kinds are read by their content, with no file named:
+
+- **A view hierarchy** is JSON. Rules apply to its strings, as `$string` or by their key.
+- **A minidump** is scrubbed by its parts:
+
+| Selector | Part |
+|---|---|
+| `$heap_memory` | The memory the crashed process held, besides its thread stacks |
+| `$stack_memory` | The thread stacks. Only a selector that names them reaches them |
+| `$binary` | The memory besides the stacks, and the Linux environment and command line |
+| `code_file`, `debug_file` | The paths of the loaded modules and their debug files. The file name is kept |
+
+A minidump Rustrak cannot read is scrubbed as a plain file.
+
+## IP addresses
+
+By default each event keeps the address it was sent from, and the IP fields the SDK sends, such as `user.ip_address`. Turn on **Settings → Data → Prevent storing IP addresses** and the project stores neither, for errors, transactions, spans, logs, metrics and session replays alike.
+
+In an event, `user.ip_address`, `sdk.client_ip` and `request.env.REMOTE_ADDR` stay, emptied, and the event page shows them as redacted. An address in a field that can hold personal data, such as a breadcrumb or `extra`, is replaced with `[ip]`.
+
+## See what was scrubbed
+
+Each event records what was scrubbed in its `_meta`, in Sentry's format: the rule, how it changed the value (`x` removed, `s` replaced, `m` masked, `p` hashed), where in the value the change sits, and how long the value was.
+
+On the event page a scrubbed value is tinted. Hover it to read how it changed and whether the rule was the project's or the server's. A value taken out reads `<redacted>`.
+
+## Every project at once
+
+The server can apply these settings to every project with [environment variables](/configuration/environment#privacy). A project can add to them but not turn them off.
+
+| Variable | What it does |
+|---|---|
+| `RUSTRAK_SCRUB_DATA` | Runs the data scrubber in every project |
+| `RUSTRAK_SCRUB_DEFAULTS` | Runs the default scrubbers in every project |
+| `RUSTRAK_SENSITIVE_FIELDS` | Keys every project filters, besides its own |
+| `RUSTRAK_SAFE_FIELDS` | Keys no project filters, besides its own |
+| `RUSTRAK_PII_CONFIG` | Advanced Data Scrubbing rules every project runs, besides its own |
+| `RUSTRAK_SCRUB_IP_ADDRESSES` | Stores no client IP address in any project |

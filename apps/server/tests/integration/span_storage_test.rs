@@ -604,7 +604,7 @@ async fn a_v2_attribute_named_like_the_marker_is_returned_as_sent() {
         "status": "ok", "is_segment": false,
         "attributes": {
             "_rustrak_position": { "value": 3, "type": "integer" },
-            "http.method": { "value": "GET", "type": "string" }
+            "http.request.method": { "value": "GET", "type": "string" }
         }
     }]});
     rustrak::digest::processors::SpanV2Processor
@@ -618,7 +618,7 @@ async fn a_v2_attribute_named_like_the_marker_is_returned_as_sent() {
         .unwrap();
     assert_eq!(
         detail.attributes,
-        json!({ "_rustrak_position": 3, "http.method": "GET" })
+        json!({ "_rustrak_position": 3, "http.request.method": "GET" })
     );
 }
 

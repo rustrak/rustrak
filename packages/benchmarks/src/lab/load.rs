@@ -1,5 +1,6 @@
 //! The load generator: realistic Sentry error envelopes built once as a byte
-//! template and patched per request (event id, group, release, environment),
+//! template and patched per request (event id, trace, time, group, release,
+//! environment),
 //! so generating a request costs one memcpy and the server is the bottleneck.
 
 use hdrhistogram::Histogram;
@@ -9,6 +10,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 const ID_MARK: &str = "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"; // 32, an event id
+const TRACE_MARK: &str = "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"; // 32, a trace id
+/// The whole seconds of every timestamp, replaced by the time of the request:
+/// ten digits, as the current epoch has until 2286.
+const TIME_MARK: f64 = 9_999_999_999.0;
+/// `TIME_MARK` as the envelope's `sent_at`.
+const SENT_MARK: &str = "2286-11-20T17:46:39Z";
 const GROUP_MARK: &str = "~GGGGGG~"; // 8, "g0001234"
 const RELEASE_MARK: &str = "~R~"; // 3, "007"
 const ENV_MARK: &str = "~ENV~~~~~~"; // 10
@@ -22,6 +29,9 @@ const HOT_SHARE: f64 = 0.3;
 pub struct Template {
     bytes: Vec<u8>,
     ids: Vec<usize>,
+    trace: Vec<usize>,
+    time: Vec<usize>,
+    sent: Vec<usize>,
     group: Vec<usize>,
     release: Vec<usize>,
     env: Vec<usize>,
@@ -67,7 +77,7 @@ fn event_json(size: usize) -> String {
     let breadcrumbs: Vec<_> = (0..30)
         .map(|i| {
             serde_json::json!({
-                "timestamp": 1_700_000_000.0 + i as f64,
+                "timestamp": TIME_MARK + i as f64 * 0.001,
                 "type": if i % 2 == 0 { "http" } else { "default" },
                 "category": if i % 2 == 0 { "httplib" } else { "query" },
                 "message": format!("SELECT * FROM orders WHERE id = {i} AND status = 'pending'"),
@@ -78,7 +88,7 @@ fn event_json(size: usize) -> String {
         .collect();
     let mut event = serde_json::json!({
         "event_id": ID_MARK,
-        "timestamp": 1_700_000_000.0,
+        "timestamp": TIME_MARK,
         "platform": "python",
         "level": "error",
         "logger": "app.services",
@@ -99,7 +109,7 @@ fn event_json(size: usize) -> String {
         "contexts": {
             "os": {"name": "Linux", "version": "6.8"},
             "runtime": {"name": "CPython", "version": "3.12.1"},
-            "trace": {"trace_id": "4c79f60c11214eb38604f4ae0781bfb2", "span_id": "fa90fdead5f74052"}
+            "trace": {"trace_id": TRACE_MARK, "span_id": "fa90fdead5f74052"}
         },
         "request": {"url": "https://shop.example.com/api/orders/1", "method": "POST",
                     "headers": {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}},
@@ -119,7 +129,7 @@ impl Template {
     pub fn new(size: usize, attachments: usize, attachment_size: usize, groups: u32) -> Self {
         let event = event_json(size);
         let mut bytes = format!(
-            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"2024-01-01T00:00:00Z\"}}\n{{\"type\":\"event\",\"length\":{}}}\n{event}\n",
+            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"{SENT_MARK}\"}}\n{{\"type\":\"event\",\"length\":{}}}\n{event}\n",
             event.len()
         )
         .into_bytes();
@@ -139,10 +149,11 @@ impl Template {
     /// change with every request, as an ORM inlines them. Its name is the
     /// group: one endpoint per group.
     pub fn transaction(spans: usize, groups: u32) -> Self {
-        let start = 1_700_000_000.0;
+        let start = TIME_MARK;
         let children: Vec<_> = (0..spans)
             .map(|i| {
-                let at = start + i as f64 * 0.001;
+                // Within the second: only whole `TIME_MARK`s are replaced.
+                let at = start + (i % 999) as f64 * 0.001;
                 let (op, description) = match i % 3 {
                     0 => (
                         "db",
@@ -157,7 +168,7 @@ impl Template {
                 serde_json::json!({
                     "span_id": format!("{:016x}", i + 1),
                     "parent_span_id": "fa90fdead5f74052",
-                    "trace_id": "4c79f60c11214eb38604f4ae0781bfb2",
+                    "trace_id": TRACE_MARK,
                     "op": op,
                     "description": description,
                     "status": "ok",
@@ -177,7 +188,7 @@ impl Template {
             "start_timestamp": start,
             "timestamp": start + 0.25,
             "contexts": {"trace": {
-                "trace_id": "4c79f60c11214eb38604f4ae0781bfb2",
+                "trace_id": TRACE_MARK,
                 "span_id": "fa90fdead5f74052",
                 "op": "http.server",
                 "status": "ok",
@@ -187,7 +198,7 @@ impl Template {
         })
         .to_string();
         let bytes = format!(
-            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"2024-01-01T00:00:00Z\"}}\n{{\"type\":\"transaction\",\"length\":{}}}\n{event}\n",
+            "{{\"event_id\":\"{ID_MARK}\",\"sent_at\":\"{SENT_MARK}\"}}\n{{\"type\":\"transaction\",\"length\":{}}}\n{event}\n",
             event.len()
         )
         .into_bytes();
@@ -266,6 +277,9 @@ impl Template {
     fn marked(bytes: Vec<u8>, head: usize, groups: u32) -> Self {
         Self {
             ids: offsets(&bytes[..head], ID_MARK),
+            trace: offsets(&bytes[..head], TRACE_MARK),
+            time: offsets(&bytes[..head], &format!("{TIME_MARK:.0}")),
+            sent: offsets(&bytes[..head], SENT_MARK),
             group: offsets(&bytes[..head], GROUP_MARK),
             release: offsets(&bytes[..head], RELEASE_MARK),
             env: offsets(&bytes[..head], ENV_MARK),
@@ -287,13 +301,26 @@ impl Template {
         h.finish()
     }
 
-    /// The `n`th request body: a fresh event id, a group (hot or uniform),
-    /// a release and an environment, all from `rng`.
+    /// The `n`th request body: a fresh event id and trace, the current time,
+    /// a group (hot or uniform), a release and an environment, all from `rng`.
     pub fn render(&self, rng: &mut u64) -> Vec<u8> {
         let mut body = self.bytes.clone();
         let id = format!("{:016x}{:016x}", next(rng), next(rng));
         for &at in &self.ids {
             body[at..at + 32].copy_from_slice(id.as_bytes());
+        }
+        let trace = format!("{:016x}{:016x}", next(rng), next(rng));
+        for &at in &self.trace {
+            body[at..at + 32].copy_from_slice(trace.as_bytes());
+        }
+        let now = chrono::Utc::now();
+        let seconds = format!("{:010}", now.timestamp());
+        for &at in &self.time {
+            body[at..at + 10].copy_from_slice(seconds.as_bytes());
+        }
+        let sent = now.format("%Y-%m-%dT%H:%M:%SZ").to_string();
+        for &at in &self.sent {
+            body[at..at + 20].copy_from_slice(sent.as_bytes());
         }
         let group = if (next(rng) % 10_000) as f64 / 10_000.0 < HOT_SHARE {
             next(rng) % HOT_GROUPS
@@ -583,6 +610,39 @@ mod tests {
         // The same queries with other values, as an ORM inlines them.
         assert_ne!(sql[0], other["spans"][0]["description"].as_str().unwrap());
         assert!(sql[0].starts_with("SELECT * FROM table_0 WHERE ref = '"));
+    }
+
+    /// One trace and one instant for every request made an index on time or
+    /// on the trace look nothing like it does under real traffic.
+    #[test]
+    fn a_request_is_dated_now_and_is_its_own_trace() {
+        let now = chrono::Utc::now().timestamp() as f64;
+        for template in [
+            Template::transaction(1_001, 2000),
+            Template::new(2_000, 0, 0, 2000),
+        ] {
+            let mut rng = 5;
+            let (header, event) = parse(&template.render(&mut rng));
+            let (_, other) = parse(&template.render(&mut rng));
+            let trace = event["contexts"]["trace"]["trace_id"].as_str().unwrap();
+            assert_eq!(trace.len(), 32);
+            assert!(trace.chars().all(|c| c.is_ascii_hexdigit()), "{trace}");
+            assert_ne!(
+                trace,
+                other["contexts"]["trace"]["trace_id"].as_str().unwrap()
+            );
+            let sent: chrono::DateTime<chrono::Utc> =
+                header["sent_at"].as_str().unwrap().parse().unwrap();
+            assert!((sent.timestamp() as f64 - now).abs() < 5.0, "{sent}");
+            let at = event["timestamp"].as_f64().unwrap();
+            assert!((at - now).abs() < 5.0, "{at} is not about {now}");
+            for span in event["spans"].as_array().into_iter().flatten() {
+                assert_eq!(span["trace_id"], trace);
+                let start = span["start_timestamp"].as_f64().unwrap();
+                assert!((start - now).abs() < 5.0, "{start} is not about {now}");
+                assert!(start < span["timestamp"].as_f64().unwrap());
+            }
+        }
     }
 
     /// Events group by their stack trace, so each group raises from its own

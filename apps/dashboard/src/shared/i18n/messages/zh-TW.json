@@ -1,0 +1,4304 @@
+{
+  "locale": {
+    "en": "English",
+    "zh": "简体中文",
+    "zh-TW": "繁體中文（台灣）",
+    "fr": "Français",
+    "es": "Español",
+    "ro": "Română",
+    "ja": "日本語",
+    "ko": "한국어",
+    "pt": "Português (Brasil)",
+    "label": "語言",
+    "storedOnAccount": "已儲存至你的帳號。",
+    "saveFailed": "無法儲存你的語言設定。",
+    "timeZoneLabel": "時區",
+    "timeZonePlaceholder": "搜尋時區…",
+    "timeZoneNoResults": "找不到時區。",
+    "timeZoneHint": "所有日期和時間都以此時區顯示。選擇 UTC 可查看事件記錄的原始時間。",
+    "timeZoneSaveFailed": "無法儲存你的時區。",
+    "clockLabel": "24 小時制",
+    "clockHint": "時間顯示為 14:30，而不是下午 2:30。",
+    "clockSaveFailed": "無法儲存你的時鐘設定。"
+  },
+  "app": {
+    "title": "Rustrak - 錯誤追蹤系統",
+    "description": "輕量級、可自託管的錯誤追蹤系統，相容 Sentry SDK"
+  },
+  "common": {
+    "reload": "重新載入",
+    "copyAs": "複製為",
+    "clipboardUnavailable": "無法使用剪貼簿",
+    "clipboardUnavailableHint": "請選取內容後手動複製，或透過 HTTPS 存取 Rustrak。",
+    "clipboardLabelHint": "請選取 {label} 後手動複製，或透過 HTTPS 存取 Rustrak。",
+    "openSidebar": "開啟側邊欄",
+    "showSidebar": "顯示側邊欄",
+    "closeSidebar": "關閉側邊欄",
+    "hideSidebar": "隱藏側邊欄",
+    "close": "關閉",
+    "showPassword": "顯示密碼",
+    "hidePassword": "隱藏密碼",
+    "loading": "載入中",
+    "copyLabel": "複製 {label}",
+    "copyPath": "複製路徑",
+    "copyValue": "複製值",
+    "unfinished": "未完成",
+    "noSpans": "沒有 span",
+    "noSpansHint": "此追蹤沒有可繪製的時間資料。",
+    "resizeNameColumn": "調整名稱欄寬度",
+    "mainNavigation": "主導覽",
+    "breadcrumb": "麵包屑導覽",
+    "notifications": "通知",
+    "collapseSidebar": "收起側邊欄",
+    "expandSidebar": "展開側邊欄",
+    "account": "帳號：{name}",
+    "openNavigation": "開啟導覽",
+    "closeNavigation": "關閉導覽",
+    "attributes": "屬性",
+    "ownAttributes": "自訂",
+    "filterByValue": "以此值篩選",
+    "scrubbed": {
+      "redacted": "已隱藏",
+      "project": "{method, select, removed {已移除} replaced {已替換} masked {已遮蓋} pseudonymized {已假名化} encrypted {已加密} other {已標註}}：專案設定中的資料清理規則",
+      "instance": "{method, select, removed {已移除} replaced {已替換} masked {已遮蓋} pseudonymized {已假名化} encrypted {已加密} other {已標註}}：伺服器設定中的資料清理規則"
+    }
+  },
+  "theme": {
+    "light": "淺色",
+    "dark": "深色",
+    "system": "跟隨系統",
+    "label": "主題"
+  },
+  "update": {
+    "srAvailable": "Rustrak {version} 已推出。",
+    "shapeTitle": "更新通知樣式",
+    "available": "可更新",
+    "dismiss": "關閉 {version} 版本的更新通知",
+    "viewChangelog": "檢視更新紀錄"
+  },
+  "platforms": {
+    "searchPlaceholder": "搜尋所有平台",
+    "searchAria": "搜尋平台",
+    "categoriesAria": "平台分類",
+    "noSdkFor": "還沒有「{query}」的 SDK",
+    "tryGeneric": "試試較通用的 SDK，例如 JavaScript、Python 或 Node；也可以用<other>其他</other>建立通用專案。",
+    "otherPlatform": "其他平台",
+    "otherPlatformDescription": "清單上沒有你的平台，或你想之後再選。可搭配任何 Sentry SDK 使用。",
+    "matchingCount": "{count, plural, other {# 個符合的平台}}",
+    "footerCount": "{count} 個平台 · 使用搜尋可查找所有分類",
+    "pickerPlaceholder": "搜尋平台…",
+    "pickerAria": "平台",
+    "noResults": "找不到平台。",
+    "categories": {
+      "popular": "熱門",
+      "browser": "瀏覽器",
+      "server": "伺服器",
+      "mobile": "行動裝置",
+      "desktop": "桌面",
+      "serverless": "無伺服器",
+      "gaming": "遊戲",
+      "all": "全部"
+    }
+  },
+  "statTile": {
+    "noPriorPeriod": "無前期資料",
+    "noPriorActivity": "前期沒有活動",
+    "vsPrev": "較上期"
+  },
+  "table": {
+    "showingRange": "顯示第 {start}-{end} 筆，共 {total} 筆",
+    "noResults": "沒有結果",
+    "previousPage": "上一頁",
+    "nextPage": "下一頁",
+    "pageOf": "第 {current} 頁，共 {total} 頁",
+    "ofTotal": "共 {total} 筆",
+    "firstPage": "第一頁",
+    "lastPage": "最後一頁",
+    "selectAllPageRows": "選取本頁所有列",
+    "selectRow": "選取此列",
+    "expand": "展開",
+    "selected": "{count, plural, other {已選取 # 項}}",
+    "clearSelection": "清除",
+    "selectionToolbar": "選取列的操作",
+    "noMatches": "沒有符合目前篩選條件的結果。",
+    "nothingYet": "這裡還沒有內容。",
+    "clearFilters": "清除篩選",
+    "actions": "操作",
+    "rowActions": "列操作",
+    "columns": "欄位",
+    "chooseColumns": "選擇欄位",
+    "resizeColumn": "調整欄寬",
+    "filterValues": "篩選值",
+    "filterValuesPlaceholder": "篩選值…",
+    "nothingMatches": "沒有符合的項目",
+    "contains": "包含…",
+    "filterText": "篩選文字",
+    "min": "最小值",
+    "max": "最大值",
+    "lowestFirst": "由低到高",
+    "highestFirst": "由高到低",
+    "aToZ": "A 到 Z",
+    "zToA": "Z 到 A",
+    "sortBy": "排序",
+    "clearFilter": "清除篩選",
+    "hideColumn": "隱藏欄位",
+    "range": "第 {first}–{last} 筆，共 {total} 筆",
+    "rowsPerPage": "每頁 {size} 列",
+    "rowsOption": "{size} 列",
+    "filterBy": "篩選條件",
+    "suggestions": "建議",
+    "filterAndSearch": "以 key:value 篩選，或直接搜尋…",
+    "addFilter": "新增篩選…",
+    "clearAll": "清除篩選與搜尋",
+    "hintNavigate": "導覽",
+    "hintSelect": "選取",
+    "hintClose": "按 esc 關閉",
+    "typeValueThen": "輸入值，然後按",
+    "removeFilter": "移除 {name} 篩選",
+    "searchFor": "搜尋「{text}」"
+  },
+  "commands": {
+    "overviewDescription": "一眼掌握執行狀況、事件量與最新問題。",
+    "issuesDescription": "依指紋分組的錯誤與例外。",
+    "releasesDescription": "部署紀錄與各版本的健康狀況。",
+    "performanceDescription": "交易耗時與 span 瀑布圖。",
+    "webVitalsDescription": "每個頁面對真實使用者的載入與回應速度。",
+    "agentsDescription": "AI 代理追蹤及其中的 span。",
+    "logsDescription": "即時送達的原始日誌串流。",
+    "metricsDescription": "你的應用程式傳送的計數器、量表與分布。",
+    "generalDescription": "名稱、slug、平台與危險區域。",
+    "alertsDescription": "發生異常時觸發的規則。",
+    "membersDescription": "誰可以存取此專案，以及其身分。",
+    "clientKeysDescription": "DSN 與 SDK 設定程式碼片段。",
+    "allProjects": "所有專案",
+    "allProjectsDescription": "此執行個體上你看得到的所有專案。",
+    "newProject": "建立專案",
+    "newProjectDescription": "選擇平台並建立專案。",
+    "apiTokensDescription": "供 API 與 SDK 資料接收使用的 Bearer 權杖。",
+    "integrationsDescription": "警示的傳送目的地。",
+    "teamDescription": "執行個體成員與待處理的邀請。",
+    "storageDescription": "保留期限與 source map 清理。",
+    "accountDescription": "你的個人資料與密碼。",
+    "appearanceDescription": "淺色、深色或跟隨系統。",
+    "aboutDescription": "目前使用的 Rustrak 版本。",
+    "noResultsFor": "找不到「{query}」的結果",
+    "resultsHeading": "搜尋結果",
+    "projectsHeading": "專案",
+    "settingsHeading": "設定",
+    "generalBadge": "一般",
+    "settingsBadge": "設定",
+    "noPlatform": "未設定平台",
+    "noPlatformSet": "未設定平台",
+    "pages": "頁面",
+    "dialogTitle": "指令列",
+    "dialogDescription": "搜尋專案、頁面與設定，按 Enter 開啟。",
+    "searchPlaceholder": "搜尋專案、頁面與設定…",
+    "triggerSearch": "搜尋",
+    "navigate": "導覽",
+    "open": "開啟",
+    "close": "關閉",
+    "hidePages": "隱藏頁面",
+    "cronsDescription": "排程工作與各次執行結果。",
+    "replaysDescription": "使用者在發生錯誤前看到與做了什麼。",
+    "uptimeDescription": "伺服器定期請求的網址，以及它們是否回應。",
+    "feedbackDescription": "使用者從應用程式回報的內容。",
+    "rolesDescription": "定義每個角色可以執行的操作",
+    "mcpDescription": "透過 MCP 連接 AI 助理",
+    "dataDescription": "事件限制與專案儲存的資料",
+    "githubDescription": "連結 GitHub 儲存庫",
+    "pluginsDescription": "安裝外掛並選擇其執行位置"
+  },
+  "charts": {
+    "errors": "錯誤",
+    "warnings": "警告",
+    "info": "資訊",
+    "total": "總計",
+    "ofWhichFatal": "其中致命",
+    "noEvents": "此期間內沒有事件",
+    "dashedLine": "虛線：每格平均 {count}",
+    "eventCount": "{count, plural, other {#}} 個事件",
+    "bucketDays": "{count, plural, other {每格 # 天}}",
+    "bucketHours": "{count, plural, other {每格 # 小時}}",
+    "bucketMinutes": "{count, plural, other {每格 # 分鐘}}"
+  },
+  "errorScreen": {
+    "brandStatement": "你的資料是安全的",
+    "brandDescription": "沒有遺失任何資料，你的工作階段也完好無缺。此畫面的問題在於無法連上 Rustrak，與其中儲存的資料無關。"
+  },
+  "formErrors": {
+    "required": "{subject} 為必填。",
+    "invalid": "{subject} 格式不正確。",
+    "alreadyExists": "{subject} 已被使用。",
+    "tooShort": "{subject} 太短。",
+    "tooLong": "{subject} 太長。",
+    "incorrect": "{subject} 不正確。",
+    "rejected": "此值遭到拒絕。",
+    "defaultSubject": "此值"
+  },
+  "error": {
+    "describe": {
+      "networkTimeout": "Rustrak API 回應逾時。",
+      "networkUnreachable": "無法連線到 Rustrak API。",
+      "serverError": "Rustrak API 回應時發生錯誤，請稍後再試。",
+      "forbidden": "你的帳號沒有執行此操作的權限。",
+      "rateLimited": "請求過於頻繁。{window}請再試一次。",
+      "invalidResponse": "Rustrak API 回傳了此儀表板無法讀取的資料。"
+    },
+    "guidance": {
+      "network": "你仍處於登入狀態。API 恢復後請重新載入頁面。",
+      "rateLimited": "此限制通常來自 Rustrak 前方的代理伺服器，而非 Rustrak 本身。",
+      "forbidden": "如果你認為自己應有存取權限，請聯絡管理員。",
+      "invalidResponse": "儀表板與 API 可能執行不同版本，重新載入無法解決。",
+      "notFound": "伺服器回應正常，只是該網址沒有任何內容。"
+    },
+    "headline": {
+      "network": "Rustrak 無回應",
+      "forbidden": "你沒有存取權限",
+      "rateLimited": "請求過於頻繁",
+      "invalidResponse": "此儀表板無法讀取 API",
+      "notFound": "這裡沒有內容",
+      "other": "操作未成功"
+    },
+    "retry": {
+      "moments": "稍後",
+      "seconds": "{count} 秒後",
+      "minutes": "約 {count} 分鐘後",
+      "hours": "約 {count} 小時後"
+    }
+  },
+  "logs": {
+    "emptyValue": "（空）",
+    "volumeFailed": "無法載入日誌量圖表",
+    "lineFailed": "無法開啟這筆日誌，它可能已被刪除。",
+    "empty": {
+      "title": "此時間區間內沒有符合搜尋條件的日誌"
+    },
+    "lines": "日誌紀錄",
+    "pageOf": "第 {page} 頁，共 {total} 頁",
+    "newer": "較新的日誌",
+    "older": "較早的日誌",
+    "close": "關閉",
+    "time": "時間",
+    "severity": "嚴重性",
+    "trace": "追蹤",
+    "span": "Span",
+    "sameTrace": "此追蹤的日誌",
+    "level": "等級",
+    "search": "搜尋訊息，或以 level:、trace: 或任何 attribute:value 篩選",
+    "attributeTypes": {
+      "string": "字串",
+      "number": "數字",
+      "boolean": "布林值"
+    },
+    "volume": "各等級日誌隨時間的變化",
+    "count": "{count, plural, other {# 筆日誌}}",
+    "levels": {
+      "trace": "Trace",
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "警告",
+      "error": "錯誤",
+      "fatal": "嚴重錯誤"
+    },
+    "environment": "環境",
+    "sameEnvironment": "此環境的日誌",
+    "copyJson": "複製 JSON",
+    "message": "訊息",
+    "attributes": "屬性"
+  },
+  "metrics": {
+    "count": "{count, plural, other {# 個指標}}",
+    "groupBy": "分組依據",
+    "noGroup": "不分組",
+    "noValue": "（無值）",
+    "search": "依彙總方式、分組或屬性篩選",
+    "chartFailed": "無法載入圖表",
+    "chartOf": "{name} 的 {aggregate}",
+    "emptyWindow": "此時間區間內沒有樣本",
+    "traceLogs": "此追蹤的日誌",
+    "types": {
+      "counter": "計數器",
+      "gauge": "量表",
+      "distribution": "分布"
+    },
+    "columns": {
+      "time": "時間",
+      "value": "值",
+      "trace": "追蹤",
+      "attributes": "屬性",
+      "metric": "指標",
+      "unit": "單位",
+      "samples": "樣本",
+      "lastSeen": "最近出現",
+      "type": "類型",
+      "activity": "活動"
+    },
+    "aggregates": {
+      "sum": "總和",
+      "per_second": "每秒",
+      "per_minute": "每分鐘",
+      "min": "最小值",
+      "max": "最大值",
+      "avg": "平均值",
+      "count": "次數",
+      "p50": "p50",
+      "p75": "p75",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99"
+    },
+    "fields": {
+      "metric": "指標",
+      "aggregate": "彙總方式"
+    },
+    "monitors": {
+      "create": "建立監控",
+      "emptyTitle": "還沒有指標監控",
+      "emptyDescription": "在<link>指標</link>頁面開啟一個指標，為你正在檢視的內容建立監控。",
+      "loadFailed": "無法載入指標監控",
+      "status": {
+        "ok": "正常",
+        "triggered": "超過門檻"
+      },
+      "comparison": {
+        "above": "高於",
+        "below": "低於"
+      },
+      "rule": "{window}內{comparison} {threshold}",
+      "table": {
+        "monitor": "監控",
+        "reads": "讀取內容",
+        "rule": "規則",
+        "filters": "篩選",
+        "lastValue": "最新值",
+        "lastRun": "上次讀取",
+        "noFilters": "全部樣本",
+        "notYet": "尚未"
+      },
+      "form": {
+        "title": "建立指標監控",
+        "editTitle": "編輯指標監控",
+        "description": "依時間區間讀取，區間越短讀取越頻繁。超過門檻會建立問題，恢復正常後自動解決。",
+        "name": "名稱",
+        "namePlaceholder": "結帳變慢",
+        "when": "當數值",
+        "threshold": "門檻",
+        "window": "最近",
+        "issueHint": "此問題和其他問題一樣會經過你的警示規則：第一次是新問題，恢復後再次觸發則算再次發生。",
+        "saveFailed": "無法儲存監控",
+        "saved": "監控已儲存",
+        "created": "監控已建立",
+        "delete": "刪除",
+        "deleted": "監控已刪除",
+        "deleteFailed": "無法刪除監控",
+        "cancel": "取消",
+        "save": "儲存",
+        "create": "建立監控",
+        "metric": "指標",
+        "metricHint": "要讀取的指標，以及樣本的彙整方式。",
+        "metricPlaceholder": "選擇指標",
+        "aggregate": "彙總方式",
+        "filters": "篩選",
+        "filtersHint": "只包含屬性符合的樣本，與指標頁面相同。",
+        "environment": "環境",
+        "allEnvironments": "所有環境",
+        "condition": "條件",
+        "conditionHint": "讀取剛結束的時間區間：30 分鐘以下的區間每分鐘讀取一次，一天的區間每 15 分鐘讀取一次。",
+        "over": "最近",
+        "summary": "摘要",
+        "summaryEmpty": "選擇指標和門檻。"
+      },
+      "validation": {
+        "nameRequired": "為監控命名",
+        "nameTooLong": "最多 {max} 個字元",
+        "threshold": "請輸入數字",
+        "window": "請選擇時間區間",
+        "metric": "請選擇指標",
+        "aggregate": "請選擇此指標支援的彙總方式",
+        "query": "篩選條件請寫成 key:value"
+      },
+      "window": "{minutes, select, 60 {1 小時} 120 {2 小時} 180 {3 小時} 240 {4 小時} 360 {6 小時} 720 {12 小時} 1440 {1 天} other {{minutes} 分鐘}}",
+      "sentence": "當 {name} 的 {aggregate} 在最近 {window}內{comparison} {threshold} 時建立問題。"
+    },
+    "chartKind": "圖表類型",
+    "chartKinds": {
+      "area": "面積",
+      "bars": "長條"
+    },
+    "samples": "樣本",
+    "sortBy": "依 {column} 排序",
+    "pageOf": "第 {page} 頁，共 {total} 頁",
+    "previousPage": "上一頁",
+    "nextPage": "下一頁",
+    "aggregatesFailed": "無法載入彙總資料",
+    "detail": {
+      "time": "時間",
+      "environment": "環境",
+      "trace": "追蹤",
+      "span": "Span",
+      "sameEnvironment": "只顯示此環境",
+      "inTrace": "此追蹤中",
+      "errors": "{count, plural, other {#}} 個錯誤",
+      "logs": "{count, plural, other {# 筆日誌}}",
+      "spans": "{count, plural, other {#}} 個 span",
+      "metrics": "{count, plural, other {#}} 個指標",
+      "summaryFailed": "無法載入追蹤摘要",
+      "allEnvironments": "所有環境",
+      "noKeys": "其樣本沒有屬性",
+      "groupByKey": "依 {key} 拆分圖表",
+      "grouped": "已拆分",
+      "figures": "數值",
+      "splitBy": "依 {group} 拆分，顯示樣本最多的值",
+      "byGroup": "依 {group}",
+      "byGroupHint": "以整個時間區間計算，樣本最多的值排在最前面",
+      "samplesHint": "SDK 傳送的每個值；點選一列即可開啟",
+      "details": "詳細資料",
+      "noSamples": "此時間區間內沒有樣本"
+    },
+    "searchList": "依名稱、類型或環境搜尋指標",
+    "overview": {
+      "title": "總覽",
+      "metrics": "指標",
+      "samplesPerMinute": "每分鐘樣本數",
+      "samples": "樣本",
+      "lastSample": "最近樣本",
+      "vsPrevious": "較前一區間 {change}",
+      "noPrevious": "尚無可比較的資料",
+      "samplesChart": "樣本",
+      "samplesHint": "收到的樣本，依指標類型區分",
+      "topMetrics": "最活躍的指標",
+      "topMetricsHint": "傳送樣本最多的指標，以及各自占全部樣本的比例",
+      "all": "所有指標"
+    }
+  },
+  "issues": {
+    "columns": {
+      "issue": "問題",
+      "trend": "趨勢",
+      "age": "存在時間",
+      "events": "事件數",
+      "users": "使用者數",
+      "lastSeen": "最後出現",
+      "lastSeenShort": "最後出現",
+      "level": "等級",
+      "assignee": "負責人",
+      "firstSeen": "首次出現"
+    },
+    "actionsTitle": "操作",
+    "actionsFor": "{title} 的操作",
+    "actions": {
+      "resolve": "標為已解決",
+      "unresolve": "標為未解決",
+      "mute": "靜音",
+      "unmute": "取消靜音",
+      "delete": "刪除",
+      "archive": "封存",
+      "unarchive": "取消封存",
+      "resolveInNextRelease": "在下一個版本解決",
+      "bookmark": "加入書籤",
+      "removeBookmark": "移除書籤",
+      "subscribe": "訂閱",
+      "unsubscribe": "取消訂閱",
+      "deleteIssue": "刪除問題",
+      "markSpam": "標示為垃圾訊息",
+      "moveToInbox": "移回收件匣",
+      "resolveInCurrentRelease": "在目前版本解決",
+      "resolveInAnotherRelease": "在其他版本解決…"
+    },
+    "archiveMenu": {
+      "label": "更多封存方式",
+      "untilEscalating": "直到升溫",
+      "untilEscalatingHint": "若事件比平常多，會自動恢復顯示",
+      "forever": "永久",
+      "for": "持續…",
+      "untilOccurs": "直到再次發生…",
+      "untilAffects": "直到再影響…",
+      "fromNow": "從現在起",
+      "perHour": "每小時",
+      "perDay": "每天",
+      "perWeek": "每週",
+      "minutes": "{count, plural, other {#}} 分鐘",
+      "hours": "{count, plural, other {#}} 小時",
+      "days": "{count, plural, other {#}} 天",
+      "weeks": "{count, plural, other {# 週}}",
+      "times": "{count, plural, other {#}} 次",
+      "users": "{count, plural, other {#}} 位使用者"
+    },
+    "toasts": {
+      "updateFailed": "更新問題失敗",
+      "deleteOneFailed": "刪除問題失敗",
+      "deleteManyFailed": "批次刪除問題失敗",
+      "bookmarkFailed": "更新書籤失敗",
+      "subscriptionFailed": "更新訂閱失敗",
+      "priorityFailed": "更新優先順序失敗"
+    },
+    "selectedCount": "{count, plural, other {已選取 # 項}}",
+    "clearSelection": "清除選取",
+    "empty": {
+      "title": "找不到任何問題",
+      "allResolved": "所有問題都已解決或封存",
+      "noFiltered": "沒有{filter}的問題"
+    },
+    "filters": {
+      "open": "未解決",
+      "resolved": "已解決",
+      "muted": "已封存",
+      "all": "全部"
+    },
+    "deleteDialog": {
+      "cancel": "取消",
+      "deleting": "正在刪除…",
+      "confirm": "刪除",
+      "title": "{count, plural, other {刪除 # 個問題？}}",
+      "description": "{count, plural, other {這將永久刪除 # 個問題及其所有關聯事件。此操作無法復原。}}"
+    },
+    "statusTitle": "狀態：{label}",
+    "priorityTitle": "優先順序：{label}",
+    "levelTitle": "等級：{level}",
+    "priority": "優先順序",
+    "set": "設定",
+    "moreResolveOptions": "更多解決選項",
+    "issueActionsLabel": "問題操作",
+    "activity": {
+      "title": "動態",
+      "placeholder": "留言…",
+      "comment": "留言",
+      "empty": "尚無動態。",
+      "commentFailed": "新增留言失敗",
+      "statusResolved": "將此問題標記為已解決",
+      "statusReopened": "重新開啟了此問題",
+      "statusMuted": "封存了此問題，或將其標示為垃圾訊息",
+      "statusChanged": "將狀態改為 {status}",
+      "priorityChanged": "將優先順序設為 {priority}",
+      "regression": "偵測到問題再次發生",
+      "escalating": "將此問題標記為升溫：一小時內超過 {forecast, plural, other {#}} 個事件",
+      "escalatingFlagged": "將此問題標記為升溫中",
+      "escalatingAfterEvents": "將此問題標記為升溫中：又出現 {count, plural, other {# 個事件}}之後",
+      "escalatingAfterEventsWithin": "將此問題標記為升溫中：在 {unit, select, days {{amount, plural, other {# 天}}} hours {{amount, plural, other {# 小時}}} other {{amount, plural, other {# 分鐘}}}}內出現 {count, plural, other {# 個事件}}之後",
+      "escalatingAfterUsers": "將此問題標記為升溫中：又影響 {count, plural, other {# 位使用者}}之後",
+      "escalatingAfterUsersWithin": "將此問題標記為升溫中：在 {unit, select, days {{amount, plural, other {# 天}}} hours {{amount, plural, other {# 小時}}} other {{amount, plural, other {# 分鐘}}}}內影響 {count, plural, other {# 位使用者}}之後",
+      "firstSeen": "首次發現此問題",
+      "resolvedByCommit": "在 commit {sha} 中解決了此問題",
+      "closedOnGitHub": "在 GitHub 上關閉了連結的 issue",
+      "reopenedOnGitHub": "在 GitHub 上重新開啟了連結的 issue",
+      "githubCreated": "在 GitHub 上建立了 {ref}",
+      "githubLinked": "連結了 {ref}",
+      "githubUnlinked": "取消連結了 {ref}",
+      "resolvedInNextRelease": "將此問題標記為在即將發布的版本中解決",
+      "resolvedInRelease": "將此問題標記為在 {version} 中解決",
+      "resolvedAfterRelease": "將此問題標記為在高於 {version} 的版本中解決",
+      "regressionInRelease": "偵測到問題在 {version} 再次發生",
+      "resolvedByAge": "因長時間沒有活動而將此問題標為已解決",
+      "resolvedByAgeHours": "{count, plural, other {# 小時}}沒有活動後，將此問題標為已解決",
+      "resolvedByAgeDays": "{count, plural, other {# 天}}沒有活動後，將此問題標為已解決",
+      "viaPlugin": "透過 {plugin}"
+    },
+    "issueStatus": {
+      "new": "新出現",
+      "ongoing": "持續發生",
+      "escalating": "持續升溫",
+      "regressed": "已再次發生",
+      "archived": "已封存",
+      "resolved": "已解決",
+      "ignored": "已忽略",
+      "unresolved": "未解決",
+      "high": "高",
+      "medium": "中",
+      "low": "低"
+    },
+    "card": {
+      "usersAffected": "影響 {count, plural, other {#}} 位使用者",
+      "eventCount": "{count, plural, other {#}} 個事件"
+    },
+    "table": {
+      "windows": {
+        "1h": "最近 1 小時",
+        "24h": "最近 24 小時",
+        "7d": "最近 7 天",
+        "14d": "最近 14 天",
+        "30d": "最近 30 天"
+      },
+      "levels": {
+        "fatal": "嚴重錯誤",
+        "error": "錯誤",
+        "warning": "警告",
+        "info": "資訊"
+      },
+      "fewest": "事件最少",
+      "most": "事件最多",
+      "lowestPriority": "優先順序從低到高",
+      "highestPriority": "優先順序從高到低",
+      "me": "我",
+      "unassigned": "未指派",
+      "assigned": "已指派",
+      "oldest": "由舊到新",
+      "newest": "由新到舊",
+      "environment": "環境",
+      "release": "版本",
+      "assign": "指派",
+      "assignToMe": "指派給我",
+      "unassign": "取消指派",
+      "copyId": "複製 ID",
+      "copied": "已複製 ID",
+      "count": "{count, plural, other {{display} 個問題}}",
+      "views": {
+        "open": "未解決",
+        "resolved": "已解決",
+        "muted": "已封存",
+        "all": "全部"
+      },
+      "project": "專案",
+      "category": "類別",
+      "categories": {
+        "performance": "效能",
+        "frontend": "前端"
+      }
+    },
+    "detail": {
+      "linkCopied": "已複製連結",
+      "copyLink": "複製連結",
+      "copyMarkdown": "複製為 Markdown",
+      "markdownCopied": "已複製為 Markdown",
+      "status": "狀態",
+      "firstSeen": "首次出現於 {when}",
+      "lastSeen": "最近出現於 {when}",
+      "activity30d": "最近 30 天的事件",
+      "activity30dHint": "此問題彙整的所有事件，按天統計",
+      "noActivity": "最近 30 天沒有事件",
+      "eventPosition": "第 {current} 個事件，共 {total} 個",
+      "copyEventId": "複製事件 ID",
+      "jumpTo": "跳至",
+      "properties": "屬性",
+      "tags": "標籤",
+      "code": "程式碼",
+      "replays": "重播",
+      "activity": "動態",
+      "resolvedInNextRelease": "在下一個版本中",
+      "resolvedInRelease": "在 {version} 中"
+    },
+    "resolveInRelease": {
+      "title": "在指定版本解決",
+      "description": "來自此版本或更新版本的事件會重新開啟問題，較舊版本的事件則不會。",
+      "label": "版本",
+      "placeholder": "選擇一個版本",
+      "empty": "此專案還沒有版本。",
+      "confirm": "解決",
+      "cancel": "取消",
+      "search": "搜尋",
+      "searchPlaceholder": "依版本號篩選",
+      "loadFailed": "無法載入版本",
+      "noMatch": "沒有符合的版本。"
+    }
+  },
+  "roles": {
+    "viewer": "檢視者",
+    "editor": "編輯者",
+    "admin": "管理員",
+    "member": "成員"
+  },
+  "user": {
+    "header": {
+      "openMenu": "開啟使用者選單",
+      "userMenuFor": "{email} 的使用者選單",
+      "settings": "設定",
+      "signingOut": "登出中…",
+      "signOut": "登出"
+    },
+    "invite": {
+      "title": "邀請成員",
+      "description": "建立邀請時，邀請連結會複製到剪貼簿。若已設定電子郵件傳送，邀請信會直接寄給新成員；否則請自行分享連結。",
+      "emailLabel": "電子郵件",
+      "roleLabel": "角色",
+      "roleAria": "邀請角色",
+      "fieldEmail": "該電子郵件地址",
+      "inviting": "正在邀請…",
+      "submit": "邀請",
+      "sendEmailLabel": "以電子郵件傳送邀請",
+      "sendEmailAria": "以電子郵件傳送邀請",
+      "sendEmailUnavailable": "若要寄送邀請信，請在「設定 → 整合」新增電子郵件整合（或設定 SMTP_HOST），並設定 DASHBOARD_URL 或 PUBLIC_URL",
+      "accessHint": "接受邀請後授予的權限。",
+      "noRole": "無存取權限",
+      "ownerHint": "可不受限制地存取所有專案與設定，包括管理其他擁有者。",
+      "whereLabel": "範圍",
+      "allProjects": "所有專案"
+    },
+    "createAccount": {
+      "open": "建立 SSO 帳號",
+      "title": "建立 SSO 帳號",
+      "description": "供將透過 {provider} 登入的人使用。此帳號沒有密碼：首次登入時會自動連結，且會立即出現在清單中。",
+      "subjectLabel": "Subject（選填）",
+      "subjectHint": "對方在 {provider} 中的使用者 ID。填寫後，帳號會直接連結到該身分，不再透過電子郵件宣告比對。",
+      "fieldSubject": "該 SSO 身分",
+      "submit": "建立帳號"
+    },
+    "toast": {
+      "createFailed": "建立邀請失敗",
+      "created": "邀請已建立",
+      "createdHint": "邀請連結已複製到剪貼簿，請分享給新成員。",
+      "copyInviteLink": "複製邀請連結：{link}",
+      "updated": "成員已更新",
+      "updateFailed": "更新成員失敗",
+      "removed": "成員已移除",
+      "removeFailed": "移除成員失敗",
+      "added": "成員已新增",
+      "addFailed": "新增成員失敗",
+      "linkCopied": "邀請連結已複製到剪貼簿",
+      "copyLink": "複製邀請連結",
+      "revoked": "邀請已撤銷",
+      "revokeFailed": "撤銷邀請失敗",
+      "roleUpdated": "角色已更新",
+      "roleUpdateFailed": "更新角色失敗",
+      "emailSent": "邀請信已寄出",
+      "emailSentHint": "邀請連結正在寄往 {email}。",
+      "emailFailed": "邀請已建立，但邀請信寄送失敗",
+      "emailFailedHint": "寄送失敗，請複製邀請連結並自行分享。",
+      "resendSent": "邀請信已重新寄出",
+      "resendSentHint": "新的邀請信正在寄往 {email}。",
+      "resendFailed": "重新寄送邀請信失敗",
+      "twoFactorReset": "已重設雙重驗證",
+      "twoFactorResetFailed": "無法重設雙重驗證",
+      "accountCreated": "帳號已建立",
+      "accountCreatedHint": "對方首次透過 {provider} 登入時，帳號會連結到 {email}。",
+      "accountFailed": "無法建立帳號"
+    },
+    "member": {
+      "updatedDescription": "{email} 的角色現在是 {role}。"
+    },
+    "members": {
+      "title": "專案成員",
+      "manageDescription": "管理誰可以存取此專案及其角色。",
+      "readOnlyDescription": "可以存取此專案的人員。",
+      "addMember": "新增成員",
+      "empty": "還沒有成員",
+      "save": "儲存"
+    },
+    "remove": {
+      "title": "移除成員",
+      "description": "要將 {email} 從此專案移除嗎？對方將失去存取權，直到再次被加入。",
+      "keepsInherited": "要移除 {email} 在此專案的角色嗎？對方在所有專案上持有的角色會保留。",
+      "removing": "正在移除…",
+      "confirm": "移除"
+    },
+    "cancel": "取消",
+    "addMember": {
+      "title": "新增成員",
+      "description": "授予隊友此專案的存取權。",
+      "userLabel": "使用者",
+      "userAria": "選擇要新增的使用者",
+      "roleLabel": "角色",
+      "teamFailed": "無法載入團隊清單",
+      "noUsers": "沒有可選的使用者",
+      "selectUser": "選擇使用者",
+      "roleAria": "新成員的角色",
+      "submit": "新增",
+      "selectRole": "選擇角色"
+    },
+    "pending": {
+      "title": "待處理的邀請",
+      "description": "尚未被接受的邀請",
+      "empty": "沒有待處理的邀請",
+      "expires": "到期日 {date}",
+      "copyAria": "複製 {email} 的邀請連結",
+      "revokeAria": "撤銷 {email} 的邀請",
+      "emailSent": "已寄出電子郵件",
+      "emailNotSent": "未寄出電子郵件",
+      "resendAria": "重新寄送邀請信給 {email}",
+      "resend": "重新寄送邀請信",
+      "copy": "複製邀請連結",
+      "revoke": "撤銷邀請"
+    },
+    "table": {
+      "email": "電子郵件",
+      "you": "（你）",
+      "role": "角色",
+      "changeRoleAria": "更改 {email} 的角色",
+      "actionsAria": "操作",
+      "removeAria": "移除 {email}",
+      "status": "狀態",
+      "active": "活躍",
+      "inactive": "不活躍",
+      "lastLoginAt": "上次登入 {date}",
+      "neverLoggedIn": "從未登入",
+      "lastLogin": "上次登入",
+      "never": "從未",
+      "changeRole": "更改角色",
+      "twoFactor": "已開啟雙重驗證"
+    },
+    "membersList": {
+      "empty": "還沒有團隊成員",
+      "title": "成員",
+      "description": "可以存取此 Rustrak 執行個體的人員"
+    },
+    "removeMember": {
+      "title": "要移除「{email}」嗎？",
+      "description": "這將永久移除該使用者及其對所有專案的存取權。此操作無法復原。"
+    },
+    "roles": {
+      "admin": "擁有者",
+      "member": "成員"
+    },
+    "resetTwoFactor": {
+      "title": "重設 {email} 的雙重驗證？",
+      "description": "對方將只用密碼登入，之後可以再次啟用。其工作階段會全部結束。",
+      "confirm": "重設雙重驗證"
+    }
+  },
+  "projects": {
+    "platformRequired": "請選擇一個平台以繼續",
+    "fields": {
+      "platform": "平台",
+      "name": "專案名稱",
+      "slug": "Slug",
+      "nameTooShort": "名稱至少需要 {min} 個字元",
+      "nameTooLong": "名稱最多 {max} 個字元",
+      "slugEmpty": "Slug 不可空白",
+      "slugChars": "請使用小寫字母、數字和連字號"
+    },
+    "create": "建立專案",
+    "creating": "正在建立…",
+    "noPlatformSelected": "未選擇平台",
+    "pickPlatform": "選擇一個平台",
+    "dsnNext": "下一步會取得你的 DSN 與設定程式碼片段。",
+    "slug": {
+      "edit": "編輯 Slug",
+      "reset": "重設 Slug 以跟隨名稱",
+      "hintAuto": "依名稱自動產生。可編輯成你想要的值。",
+      "hintManual": "由你自行決定。已被使用的 slug 會遭到拒絕。"
+    },
+    "save": "儲存",
+    "toasts": {
+      "createFailed": "建立專案失敗",
+      "updateNameFailed": "更新專案失敗",
+      "updateSlugFailed": "更新 Slug 失敗",
+      "updatePlatformFailed": "更新平台失敗",
+      "deleteProjectFailed": "刪除專案失敗",
+      "deleteFailed": "刪除失敗",
+      "nameUpdated": "專案已更新",
+      "slugUpdated": "Slug 已更新",
+      "platformUpdated": "平台已更新",
+      "deleted": "已刪除 {count, plural, other {#}} 個專案"
+    },
+    "projectDetails": "專案詳細資料",
+    "nameTitle": "名稱",
+    "nameDescription": "此專案在儀表板各處的顯示名稱。",
+    "namePlaceholder": "專案名稱",
+    "slugDescription": "此專案的簡短識別名稱。你的 DSN 和儀表板連結使用數字專案 ID，因此重新命名不會影響已在傳送事件的應用程式。",
+    "platformDescription": "依收到的第一個事件自動偵測。若偵測結果有誤或範圍太廣，可以手動變更。",
+    "dangerZone": {
+      "title": "危險區域",
+      "remove": "刪除專案",
+      "removeDescription": "永久刪除此專案及其所有問題與事件。此操作無法復原。",
+      "deleteTitle": "要刪除「{name}」嗎？",
+      "deleteDescription": "這將永久刪除此專案及其所有關聯的問題與事件。此操作無法復原。",
+      "cancel": "取消",
+      "confirm": "刪除"
+    },
+    "deleteDialog": {
+      "titleNamed": "要刪除「{name}」嗎？",
+      "description": "{subject}及其所有關聯的問題與事件將永久刪除。此操作無法復原。",
+      "cancel": "取消",
+      "confirm": "刪除",
+      "subject": "{count, plural, =1 {此專案} other {# 個專案}}"
+    },
+    "selectedCount": "{count, plural, other {已選取 # 項}}",
+    "empty": {
+      "title": "還沒有專案",
+      "hint": "建立你的第一個專案以開始追蹤錯誤",
+      "noAccessHint": "請聯絡擁有者申請專案存取權。",
+      "noMatches": "沒有符合搜尋條件的專案"
+    },
+    "newProject": "建立專案",
+    "delete": "刪除",
+    "actions": {
+      "delete": "刪除"
+    },
+    "columns": {
+      "project": "專案",
+      "issues": "問題數",
+      "events24h": "24 小時事件",
+      "total": "總計",
+      "issueActivity": "問題動態",
+      "created": "建立時間"
+    },
+    "events": "事件數",
+    "fatalCount": "{count} 個嚴重錯誤",
+    "trendLabel": "{label}，最近 24 小時",
+    "health": {
+      "critical": "有進行中的問題，且有未解決的嚴重錯誤",
+      "rising": "有進行中的問題，新問題比前一期多",
+      "quiet": "有進行中的問題，狀況穩定"
+    },
+    "navigation": "導覽",
+    "nav": {
+      "overview": "總覽",
+      "issues": "問題",
+      "releases": "版本",
+      "performance": "效能",
+      "webVitals": "Web Vitals",
+      "agents": "代理",
+      "logs": "日誌",
+      "metrics": "指標",
+      "settings": "設定",
+      "crons": "排程監控",
+      "replays": "重播",
+      "uptime": "可用性",
+      "feedback": "使用者意見回饋",
+      "groupTriage": "分流處理",
+      "groupExplore": "探索",
+      "groupInsights": "洞察",
+      "groupMonitors": "監控",
+      "alerts": "警示",
+      "docs": "文件",
+      "jumpTo": "跳至",
+      "plugins": "外掛"
+    },
+    "collapse": {
+      "expand": "展開",
+      "collapse": "收起"
+    },
+    "switcher": {
+      "projects": "專案",
+      "fallback": "專案",
+      "all": "所有專案",
+      "new": "建立專案",
+      "count": "{count, plural, other {#}} 個專案"
+    },
+    "clientKeys": {
+      "dsn": "DSN",
+      "dsnDescription": "將任一 Sentry SDK 指向此字串，即可把事件傳送到此專案。",
+      "copyDsn": "複製 DSN",
+      "install": "安裝",
+      "installDescription": "將 SDK 新增到你的專案。",
+      "copyInstallCommand": "複製安裝指令",
+      "setup": "設定",
+      "exampleJs": "範例（JavaScript）",
+      "examplePlatform": "範例（{platform}）",
+      "dsnFilled": "你的 DSN 已填入下方程式碼。",
+      "pointSdk": "將此平台的 SDK 指向上面的 DSN。",
+      "copied": "已複製",
+      "copy": "複製",
+      "compatLead": "此伺服器相容所有官方 Sentry SDK。請參閱",
+      "docsPlatform": "{platform} 文件",
+      "docsSentry": "Sentry 文件",
+      "compatFull": "以了解完整設定方式，包括此範例未涵蓋的選項。",
+      "compatSteps": "以了解此平台的設定步驟。",
+      "commandLabel": "指令",
+      "exampleLabel": "範例"
+    },
+    "rateLimits": {
+      "title": "事件限制",
+      "description": "此專案最多可儲存的事件數。超過限制的事件會收到 429 回應，SDK 會等待一段時間後再傳送。",
+      "perMinute": "每分鐘事件數",
+      "perHour": "每小時事件數",
+      "limitDescription": "留空則使用伺服器的限制。此處的值只能低於伺服器的限制，不能高於它。",
+      "save": "儲存",
+      "saved": "限制已儲存",
+      "saveFailed": "無法儲存限制",
+      "invalid": "請輸入不小於 1 的整數，或留空。",
+      "dropped": "因超過限制而丟棄",
+      "droppedDescription": "已接收，但因已達限制而未儲存的事件。",
+      "tooHigh": "請輸入不超過伺服器限制（{max, number}）的值。"
+    },
+    "card": {
+      "newIssues": "新問題",
+      "openIssues": "未解決問題",
+      "stored": "已儲存",
+      "rising": "問題增加中",
+      "waiting": "等待第一個事件",
+      "actions": "{name} 的操作",
+      "lastDay": "最近 24 小時"
+    },
+    "summary": {
+      "withFatal": "{count, plural, other {# 個有嚴重錯誤}}",
+      "events24h": "{count, plural, other {24 小時內 {display} 個事件}}"
+    },
+    "sidebar": {
+      "title": "側邊欄",
+      "options": "側邊欄選項",
+      "sortBy": "排序依據",
+      "sort": {
+        "manual": "手動",
+        "name": "名稱",
+        "activity": "活動"
+      },
+      "projects": "專案",
+      "shown": "顯示 {shown} / {total} 個",
+      "show": "在側邊欄中顯示 {name}",
+      "drag": "拖曳 {name}",
+      "saveFailed": "無法儲存側邊欄"
+    },
+    "autoResolve": {
+      "title": "自動解決",
+      "label": "沒有事件的時間",
+      "description": "將超過這段時間沒有事件的問題標為已解決。如果再次發生，會以再次發生的狀態重新開啟。",
+      "off": "關閉",
+      "hours": "{count, plural, other {#}} 小時",
+      "days": "{count, plural, other {#}} 天",
+      "saved": "自動解決已儲存",
+      "saveFailed": "無法儲存自動解決"
+    },
+    "forward": {
+      "title": "轉送到 Sentry",
+      "label": "Sentry DSN",
+      "description": "接收事件的 Sentry 專案的 DSN。留空即移除。",
+      "saved": "事件也會傳送到 Sentry",
+      "savedPaused": "DSN 已儲存。在你啟用之前不會轉送。",
+      "removed": "事件不再傳送到 Sentry",
+      "saveFailed": "無法儲存 Sentry DSN",
+      "switch": "轉送事件",
+      "enabled": "已啟用轉送到 Sentry",
+      "disabled": "已停用轉送到 Sentry，DSN 仍保留。",
+      "switchDescription": "在 Sentry 來得及接收時，也把此專案收到的事件傳送過去，讓你不必離開 Sentry 就能試用 Rustrak。停用後 DSN 仍會保留。"
+    },
+    "privacy": {
+      "title": "隱私",
+      "scrub_data": {
+        "label": "資料清理",
+        "description": "密碼、權杖、卡號等個人資料會在儲存前，從事件、日誌、span 和重播中過濾掉。套用於此後收到的資料。",
+        "enabled": "從現在起會過濾個人資料",
+        "disabled": "此專案已停用資料清理"
+      },
+      "scrub_defaults": {
+        "label": "使用預設清理規則",
+        "description": "過濾內建規則能辨識的內容：密碼、密鑰、權杖、卡號、IBAN、私鑰，以及網址中的密碼。",
+        "enabled": "預設清理規則已啟用",
+        "disabled": "僅過濾你指定的敏感欄位"
+      },
+      "sensitive_fields": {
+        "label": "敏感欄位",
+        "description": "這些鍵的值一律會過濾，以逗號分隔。比對時不分大小寫，且只要是較長鍵名的一部分也會符合。",
+        "placeholder": "pin, card_holder",
+        "saved": "敏感欄位已儲存"
+      },
+      "safe_fields": {
+        "label": "安全欄位",
+        "description": "永不過濾的鍵，以逗號分隔。像 extra.order.** 這樣的路徑會保留其下的所有內容。",
+        "placeholder": "order_id, extra.order.**",
+        "saved": "安全欄位已儲存"
+      },
+      "scrub_ip_addresses": {
+        "label": "不儲存 IP 位址",
+        "description": "事件、交易、日誌、span 和指標儲存時，不含其來源位址，也不含 SDK 傳送的 IP 位址欄位。套用於此後收到的資料。",
+        "enabled": "已不再儲存 IP 位址",
+        "disabled": "此專案已停用"
+      },
+      "saveFailed": "無法儲存隱私設定"
+    },
+    "scrubbingRules": {
+      "title": "進階資料清理",
+      "description": "你自訂的規則：要移除、遮蓋、雜湊或替換哪些資料，以及在哪裡處理。這些規則會在資料清理器之前執行，套用於此後收到的資料。",
+      "add": "新增規則",
+      "edit": "編輯規則",
+      "delete": "刪除規則",
+      "from": "位於 {source}",
+      "with": "取代為 {placeholder}",
+      "kept": "規則",
+      "keptHint": "透過 API 設定：在此只能刪除",
+      "added": "規則已新增",
+      "updated": "規則已儲存",
+      "deleted": "規則已刪除",
+      "saveFailed": "無法儲存清理規則",
+      "empty": {
+        "title": "尚無規則",
+        "description": "新增規則，清理上方設定無法辨識的資料，例如訊息中的訂單編號。"
+      },
+      "deleteDialog": {
+        "title": "要刪除此規則嗎？",
+        "description": "此後收到的事件將不再由此規則清理。",
+        "confirm": "刪除",
+        "cancel": "取消"
+      },
+      "methods": {
+        "mask": {
+          "label": "遮蓋",
+          "description": "將每個字元取代為 *"
+        },
+        "remove": {
+          "label": "移除",
+          "description": "移除該值"
+        },
+        "hash": {
+          "label": "雜湊",
+          "description": "以其雜湊值取代"
+        },
+        "replace": {
+          "label": "取代",
+          "description": "以佔位文字取代"
+        }
+      },
+      "types": {
+        "pattern": "正規表示式相符項目",
+        "creditcard": "信用卡號",
+        "password": "密碼欄位",
+        "ip": "IP 位址",
+        "imei": "IMEI 號碼",
+        "email": "電子郵件地址",
+        "uuid": "UUID",
+        "pemkey": "PEM 金鑰",
+        "url_auth": "網址中的認證資訊",
+        "us_ssn": "美國社會安全號碼",
+        "userpath": "檔案路徑中的使用者名稱",
+        "mac": "MAC 位址",
+        "anything": "任何內容"
+      },
+      "selectors": {
+        "allFields": "所有可能包含個人資料的欄位",
+        "passwordFields": "名為「password」的欄位",
+        "errorValue": "例外的值",
+        "message": "訊息",
+        "extraKey": "extra 中的鍵「MyValue」",
+        "extraAll": "extra 中的所有內容",
+        "header": "HTTP 標頭 X-Custom-Token",
+        "userIp": "使用者的 IP 位址",
+        "frameVar": "區域變數「foo」",
+        "deviceTimezone": "裝置 context 中的時區",
+        "tag": "標籤「server_name」",
+        "codeFile": "原生當機中某個程式碼模組的路徑",
+        "debugFile": "原生當機中某個偵錯模組的路徑"
+      },
+      "form": {
+        "addTitle": "新增清理規則",
+        "editTitle": "編輯清理規則",
+        "description": "對哪些資料、在事件的何處做什麼。",
+        "method": "方法",
+        "type": "資料類型",
+        "placeholder": "佔位文字",
+        "placeholderHint": "選填。留空時為 [Filtered]。",
+        "pattern": "正規表示式",
+        "patternHint": "正規表示式，依 Rust 的 regex crate 語法解讀。",
+        "replaceCaptured": "只取代第一個擷取群組",
+        "noCaptureGroups": "此正規表示式沒有擷取群組",
+        "source": "來源",
+        "sourceHint": "一個選擇器，例如 $string、extra.order 或 $frame.vars.token。可用 &&、|| 和 ! 組合。",
+        "sourcePlaceholder": "$string",
+        "eventId": "事件 ID",
+        "eventHint": "選填。用此專案某個事件的欄位來自動完成來源。",
+        "eventInvalid": "這不是事件 ID：事件 ID 由 32 位十六進位數字組成。",
+        "eventNotFound": "此專案中沒有這個 ID 的事件。",
+        "eventFailed": "無法載入該事件的欄位。",
+        "eventLoaded": "來自此事件的建議",
+        "required": "此欄位為必填",
+        "cancel": "取消",
+        "save": "儲存規則"
+      },
+      "errors": {
+        "source": "來源不是有效的選擇器：{reason}",
+        "pattern": "正規表示式無法解析：{reason}",
+        "patternTooLarge": "正規表示式編譯後過大，請簡化。"
+      }
+    }
+  },
+  "alerts": {
+    "common": {
+      "name": "名稱",
+      "fieldName": "該名稱",
+      "cancel": "取消",
+      "delete": "刪除",
+      "saveChanges": "儲存變更",
+      "test": "測試"
+    },
+    "validation": {
+      "nameRequired": "名稱為必填",
+      "validHttpUrl": "必須是有效的 http/https 網址",
+      "webhookUrlRequired": "Webhook URL 為必填",
+      "slackWebhookUrl": "必須是有效的 Slack Webhook URL（https://hooks.slack.com/...）",
+      "validUrl": "請輸入有效的 URL",
+      "botTokenRequired": "Bot token 為必填",
+      "botTokenPrefix": "Bot token 必須以 xoxb- 開頭",
+      "smtpHostRequired": "SMTP 主機為必填",
+      "validEmail": "請輸入有效的電子郵件地址",
+      "templateRequired": "範本為必填",
+      "headerNameRequired": "標頭名稱為必填",
+      "headerNameInvalid": "不是有效的 HTTP 標頭名稱：不可包含空格或 :、@ 等符號",
+      "headerNameDuplicate": "此標頭已設定",
+      "cooldownMinutes": "請輸入 0 或更大的整數分鐘數",
+      "minEvents": "請輸入 1 或更大的整數"
+    },
+    "routing": {
+      "slackChannelRequired": "必須為「{name}」指定 Slack 頻道",
+      "recipientsRequired": "必須為「{name}」指定收件人",
+      "invalidRecipients": "「{name}」的收件人中有無效的電子郵件地址",
+      "webhookUrlRequired": "必須為「{name}」提供 Webhook URL（在憑證中設定，或填入覆寫 URL）",
+      "invalidOverrideUrl": "「{name}」的覆寫 URL 必須是 http/https",
+      "channelLabel": "頻道",
+      "channelHint": "頻道名稱（例如 <code>#alerts</code>）或頻道 ID（例如 <code>C1234567890</code>）",
+      "channelPlaceholder": "#alerts 或 C1234567890",
+      "recipientsLabel": "收件人",
+      "recipientsHint": "以逗號分隔的電子郵件地址",
+      "recipientsPlaceholder": "alerts@example.com, team@example.com",
+      "overrideUrlLabel": "覆寫 URL",
+      "overrideUrlHint": "取代憑證中設定的 URL",
+      "overrideUrlPlaceholder": "https://svc.io/hook",
+      "optional": "（選填）"
+    },
+    "channelCard": {
+      "botToken": "bot token",
+      "disabledHint": "先在「整合」中啟用，才能透過它傳送通知。"
+    },
+    "ruleDialog": {
+      "titleNew": "建立警示規則",
+      "titleEdit": "編輯警示規則",
+      "descNew": "定義何時觸發警示，以及傳送到哪裡。",
+      "descEdit": "更新此規則何時、向哪裡傳送通知。",
+      "name": "規則名稱",
+      "namePlaceholder": "例如：有新問題時通知團隊",
+      "trigger": "觸發條件",
+      "sendTo": "傳送至",
+      "create": "建立規則",
+      "saveChanges": "儲存變更",
+      "selectAtLeastOne": "至少選擇一個整合",
+      "enable": "啟用規則",
+      "enableDescription": "儲存後立即開始傳送警示",
+      "cooldown": "冷卻時間",
+      "decreaseCooldown": "冷卻時間減少 {count} 分鐘",
+      "increaseCooldown": "冷卻時間增加 {count} 分鐘",
+      "minutesUnit": "分鐘",
+      "noCooldownLimit": "不限制：每次都會觸發警示",
+      "cooldownLimit": "{count, plural, =1 {每分鐘最多一則警示} other {每 # 分鐘最多一則警示}}",
+      "fieldAlertType": "該警示類型",
+      "saveFailed": "儲存規則失敗",
+      "updated": "警示規則已更新",
+      "created": "警示規則已建立",
+      "filters": "篩選條件"
+    },
+    "integrationDialog": {
+      "name": "名稱",
+      "enabled": "已啟用",
+      "enabledDescription": "透過此整合接收警示"
+    },
+    "webhook": {
+      "titleNew": "設定 Webhook",
+      "titleEdit": "編輯 Webhook",
+      "description": "以 POST 將 JSON payload 傳送到外部 API 端點。可在此指定目標 URL（全域預設值），或在各警示規則中覆寫。",
+      "namePlaceholder": "例如：生產環境警示",
+      "urlLabel": "預設 URL（選填）",
+      "urlPlaceholder": "https://example.com/webhook",
+      "urlDescription": "留空則每則警示規則都必須提供覆寫 URL。",
+      "secretLabel": "密鑰（選填）",
+      "secretPlaceholder": "HMAC 簽章密鑰",
+      "secretDescription": "用於以 HMAC-SHA256 簽署 payload",
+      "create": "建立 Webhook",
+      "fieldUrl": "該 URL",
+      "fieldSecret": "該密鑰",
+      "saveFailed": "儲存 Webhook 失敗",
+      "updated": "Webhook 已更新",
+      "created": "Webhook 已建立"
+    },
+    "customWebhook": {
+      "titleNew": "設定自訂 Webhook",
+      "titleEdit": "編輯自訂 Webhook",
+      "description": "以你自己撰寫的訊息內容傳送警示。",
+      "namePlaceholder": "例如：維運聊天室轉送",
+      "urlLabel": "Webhook URL",
+      "urlPlaceholder": "https://example.com/hooks/incoming",
+      "urlDescription": "選填。警示規則可以自行指定 URL。",
+      "templateLabel": "訊息內容",
+      "templateDescription": "撰寫端點預期的 JSON。欄位放在任何位置都會自動跳脫。",
+      "format": "格式化",
+      "secretLabel": "簽章密鑰",
+      "secretDescription": "選填。以 HMAC-SHA256 簽署請求。",
+      "create": "建立自訂 Webhook",
+      "fieldTemplate": "該範本",
+      "saveFailed": "儲存自訂 Webhook 失敗",
+      "updated": "自訂 Webhook 已更新",
+      "created": "自訂 Webhook 已建立",
+      "variables": {
+        "issue": {
+          "title": "錯誤標題",
+          "short_id": "易讀的問題編號",
+          "level": "error、warning、info…，或不存在",
+          "event_count": "發生次數",
+          "id": "問題內部編號",
+          "first_seen": "首次出現時間",
+          "last_seen": "最近出現時間"
+        },
+        "issue_url": "在 Rustrak 中的問題連結",
+        "event": {
+          "id": "觸發此警示的事件 ID",
+          "url": "在 Rustrak 中該事件的連結"
+        },
+        "project": {
+          "name": "專案名稱",
+          "slug": "專案 slug",
+          "id": "專案內部編號"
+        },
+        "alert_type": "觸發此警示的原因",
+        "alert_id": "本次傳送的編號",
+        "triggered_at": "警示觸發時間",
+        "actor": "傳送方，始終是 Rustrak"
+      },
+      "help": "開啟文件",
+      "startFrom": "從範本開始",
+      "insertField": "插入欄位",
+      "preview": "預覽",
+      "previewSample": "範例警示",
+      "previewIdle": "撰寫訊息內容後即可看到產生結果。",
+      "previewRendering": "產生中",
+      "previewOk": "JSON 有效",
+      "previewError": "無法傳送出去",
+      "previewUnavailable": "目前無法預覽。",
+      "unknownField": "警示資料中沒有這個欄位",
+      "presetApplied": "已套用範本 {name}",
+      "undo": "復原",
+      "groups": {
+        "issue": "問題",
+        "project": "專案",
+        "alert": "警示"
+      },
+      "presets": {
+        "minimal": "一行文字和一個連結",
+        "slack": "Slack、Mattermost、Rocket.Chat 的傳入 Webhook",
+        "mattermost": "Mattermost 卡片：標題、連結和顏色",
+        "discord": "Discord 頻道 Webhook",
+        "teams": "Teams 工作流程用的 Adaptive Card",
+        "wecom": "企業微信群組機器人，純文字",
+        "wecomMarkdown": "企業微信群組機器人，Markdown",
+        "dingtalk": "釘釘群組機器人，純文字",
+        "feishu": "飛書或 Lark 群組機器人，純文字",
+        "structured": "給你自家 API 使用的型別化欄位"
+      },
+      "insertFieldHint": "先在訊息內容中點一下要插入欄位的位置"
+    },
+    "headers": {
+      "label": "標頭（選填）",
+      "nameLabel": "標頭名稱",
+      "valueLabel": "標頭值",
+      "namePlaceholder": "Authorization",
+      "valuePlaceholder": "Bearer …",
+      "add": "新增標頭",
+      "remove": "移除標頭",
+      "description": "會隨每個請求傳送，例如端點要求的 API 金鑰。"
+    },
+    "slack": {
+      "titleNew": "新增 Slack 整合",
+      "titleEdit": "編輯 Slack 整合",
+      "description": "在此儲存 Slack 憑證。建立警示規則時再選擇目標頻道。",
+      "namePlaceholder": "例如：團隊警示",
+      "methodLabel": "連線方式",
+      "incomingWebhook": "Incoming Webhook",
+      "botTokenTab": "Bot Token",
+      "webhookUrlLabel": "Webhook URL",
+      "webhookUrlPlaceholder": "https://hooks.slack.com/services/...",
+      "webhookUrlDescription": "在你的 Slack 應用程式設定中建立 incoming webhook。",
+      "tokenLabelSuffix": "（留空以保留現有值）",
+      "tokenPlaceholder": "xoxb-...",
+      "tokenDescription": "來自你的 Slack 應用程式、以 xoxb- 開頭的 OAuth bot token。",
+      "sendTestTitle": "傳送測試",
+      "testChannelPlaceholder": "#alerts",
+      "testChannelHint": "輸入要接收測試訊息的 Slack 頻道。",
+      "testWebhookHint": "向已設定的 Webhook 傳送測試訊息。",
+      "addIntegration": "新增整合",
+      "fieldWebhookUrl": "該 Webhook URL",
+      "fieldToken": "該 bot token",
+      "saveFailed": "儲存 Slack 整合失敗",
+      "updated": "Slack 整合已更新",
+      "created": "Slack 整合已建立"
+    },
+    "email": {
+      "titleNew": "設定電子郵件（SMTP）",
+      "titleEdit": "編輯電子郵件整合",
+      "description": "在此儲存 SMTP 憑證。建立警示規則時指定收件人。",
+      "namePlaceholder": "例如：電子郵件警示",
+      "hostLabel": "SMTP 主機",
+      "hostPlaceholder": "smtp.example.com",
+      "portLabel": "連接埠",
+      "portPlaceholder": "587",
+      "usernameLabel": "使用者名稱（選填）",
+      "usernamePlaceholder": "username",
+      "passwordLabel": "密碼（選填）",
+      "passwordPlaceholder": "••••••••",
+      "fromLabel": "寄件地址",
+      "fromPlaceholder": "alerts@rustrak.local",
+      "sendTestTitle": "傳送測試",
+      "testRecipientsAria": "測試收件人",
+      "testRecipientsPlaceholder": "test@example.com",
+      "testHintExisting": "多個地址請用逗號分隔。測試會使用你上次儲存的 SMTP 設定，而不是上方尚未儲存的修改。",
+      "testHintNew": "請先儲存此整合，才能傳送測試郵件。",
+      "create": "建立電子郵件整合",
+      "fieldHost": "該 SMTP 主機",
+      "fieldPort": "該 SMTP 連接埠",
+      "fieldUsername": "該 SMTP 使用者名稱",
+      "fieldPassword": "該 SMTP 密碼",
+      "fieldFrom": "該寄件地址",
+      "saveFailed": "無法儲存電子郵件整合",
+      "updated": "電子郵件整合已更新",
+      "created": "電子郵件整合已建立"
+    },
+    "integrations": {
+      "title": "警示通知",
+      "description": "偵測到新問題時，傳送警示到外部服務。",
+      "configuredCount": "已設定 {count} 個",
+      "notConfigured": "未設定",
+      "connected": "已連線",
+      "disabled": "已停用",
+      "configure": "設定",
+      "manage": "管理",
+      "configureAria": "設定 {name}",
+      "testFailed": "無法傳送測試",
+      "testSent": "測試通知已傳送",
+      "testAnswered": "端點已回應",
+      "testFailedResult": "測試失敗",
+      "deleteFailed": "無法刪除整合",
+      "deleted": "整合已刪除",
+      "deleteTitle": "刪除整合",
+      "deleteDescription": "確定要刪除「{name}」嗎？此操作無法復原，且所有使用此整合的警示都會停止傳送。"
+    },
+    "manage": {
+      "configuredCount": "已設定 {count, plural, other {#}} 個整合",
+      "edit": "編輯",
+      "deleteAria": "刪除 {name}",
+      "close": "關閉",
+      "addProvider": "新增 {name}",
+      "more": "{name} 的更多操作"
+    },
+    "providers": {
+      "slack": {
+        "description": "透過 webhook 或 bot 權杖將警示傳送到 Slack 頻道。"
+      },
+      "email": {
+        "description": "透過 SMTP 將警示以電子郵件寄給任何收件人。"
+      },
+      "webhook": {
+        "description": "將 JSON payload POST 到任何 HTTP 端點。"
+      },
+      "customWebhook": {
+        "description": "POST 你自己撰寫的內容，格式可依端點的需求自訂。"
+      }
+    },
+    "page": {
+      "general": "一般",
+      "connection": "連線",
+      "server": "伺服器",
+      "authentication": "驗證",
+      "authenticationDescription": "僅在 SMTP 伺服器要求登入時填寫。",
+      "nameDescription": "警示規則挑選傳送目標時，清單中顯示的名稱。",
+      "methodDescription": "webhook 只能發文到一個固定頻道。bot 權杖可以發文到該 bot 加入的任何頻道。",
+      "portDescription": "STARTTLS 通常為 587，TLS 為 465。",
+      "fromDescription": "警示郵件的寄件人。",
+      "testTitle": "傳送測試",
+      "testDescription": "以上次儲存的設定傳送一則範例警示，不含尚未儲存的修改。",
+      "dangerTitle": "危險區域",
+      "deleteTitle": "刪除此整合",
+      "deleteDescription": "透過它傳送的警示規則將不再傳送到這裡。",
+      "unsaved": "有未儲存的變更",
+      "back": "所有 {name} 整合"
+    },
+    "types": {
+      "new_issue": {
+        "name": "新問題",
+        "description": "出現 Rustrak 從未見過的錯誤。"
+      },
+      "regression": {
+        "name": "再次發生",
+        "description": "已解決的問題再次出現。"
+      },
+      "new_feedback": {
+        "name": "新意見回饋",
+        "description": "使用者從你的應用程式傳送意見回饋。"
+      },
+      "new_event": {
+        "name": "新事件",
+        "description": "收到任何事件，不論屬於新問題或既有問題。"
+      },
+      "escalating": {
+        "name": "升溫",
+        "description": "你封存到升溫為止的問題，收到的事件比平常多。"
+      },
+      "resolved": {
+        "name": "已解決",
+        "description": "問題已解決，可能是有人手動解決，或是監控已恢復。"
+      },
+      "metric_monitor": {
+        "name": "指標門檻",
+        "description": "指標在某段時間範圍內超過門檻時，建立一個問題。"
+      }
+    },
+    "sentence": {
+      "layout": "<when></when><env></env><level></level><type></type><events></events><notify></notify><frequency></frequency>",
+      "when": {
+        "new_issue": "當出現<strong>新問題</strong>時",
+        "regression": "當<strong>已解決的問題再次發生</strong>時",
+        "new_feedback": "當<strong>使用者傳送意見回饋</strong>時",
+        "new_event": "當<strong>任何事件</strong>到達時",
+        "escalating": "當<strong>已封存的問題升溫</strong>時",
+        "resolved": "當<strong>問題被解決</strong>時"
+      },
+      "whenAny": "當發生<strong>{triggers}</strong>時",
+      "inEnvironments": "，在 <strong>{envs}</strong> 中",
+      "atLevel": "，等級為 <strong>{level}</strong> 或更高",
+      "afterEvents": "，達到 <strong>{count} 個事件</strong>後",
+      "newIssuesAfterEvents": "，新問題要達到 <strong>{count} 個事件</strong>後才通知",
+      "notify": "，通知 <strong>{channels}</strong>",
+      "notifyNobody": "，<strong>尚未通知任何人</strong>",
+      "atMostOnce": {
+        "minute": "，最多每 <strong>{count, plural, other {#}} 分鐘</strong>一次。",
+        "hour": "，最多每 <strong>{count, plural, other {#}} 小時</strong>一次。",
+        "day": "，最多每 <strong>{count, plural, other {#}} 天</strong>一次。"
+      },
+      "everyTime": "，每次都通知。",
+      "ofType": "，僅限<strong>{type}</strong>",
+      "notOfType": "，<strong>{type}</strong>除外",
+      "issueTypes": {
+        "error": "錯誤",
+        "uptime_domain_failure": "停機事故"
+      }
+    },
+    "editor": {
+      "when": "時機",
+      "environments": "環境",
+      "allEnvironments": "全部",
+      "level": "等級",
+      "anyLevel": "任何等級",
+      "levelOrHigher": "{level} 以上",
+      "minEvents": "達到此事件數後",
+      "minEventsHint": "新問題發生達到這個次數後才通知，可略過偶發錯誤。",
+      "notify": "通知",
+      "notifyHint": "管道由所有專案共用；<link>管理管道</link>。",
+      "noChannels": "尚無管道。請先到「設定 → 整合」新增。",
+      "frequency": "最多",
+      "frequencyHint": "此警示多久最多通知一次，讓短時間湧入的大量錯誤只發出一則警示。",
+      "every": {
+        "minute": "{count, plural, =1 {每分鐘一次} other {每 # 分鐘一次}}",
+        "hour": "{count, plural, =1 {每小時一次} other {每 # 小時一次}}",
+        "day": "{count, plural, =1 {每天一次} other {每 # 天一次}}"
+      },
+      "everyTime": "每次",
+      "customMinutes": "自訂（分鐘）",
+      "test": "傳送測試",
+      "testSent": "測試已傳送到 {channel}",
+      "testFailed": "傳送到 {channel} 的測試失敗",
+      "create": "建立警示",
+      "name": "名稱",
+      "namePlaceholder": "例如：正式環境的新問題寄電子郵件",
+      "environmentsHint": "事件必須發生在哪裡。",
+      "summary": "摘要",
+      "newEnvironment": "新環境",
+      "addEnvironment": "新增",
+      "steps": {
+        "when": {
+          "title": "時機",
+          "hint": "什麼情況會觸發警示。"
+        },
+        "if": {
+          "title": "僅限符合",
+          "hint": "只有符合所有篩選條件的事件才會觸發警示。"
+        },
+        "then": {
+          "title": "然後通知",
+          "hint": "管道由所有專案共用。"
+        }
+      },
+      "filters": {
+        "none": "無篩選條件：每個事件都算。",
+        "add": "新增篩選條件",
+        "remove": "移除 {filter} 篩選條件",
+        "operator": "{filter} 比較方式",
+        "fields": {
+          "environment": "環境",
+          "level": "等級",
+          "issueType": "問題類型",
+          "events": "事件數"
+        },
+        "hints": {
+          "environment": "僅限這些環境",
+          "level": "僅限此等級或更高",
+          "issueType": "錯誤或停機事故",
+          "events": "等到問題重複發生"
+        },
+        "ops": {
+          "oneOf": "屬於",
+          "atLeast": "至少為",
+          "reaches": "達到",
+          "is": "是",
+          "isNot": "不是"
+        },
+        "eventsUnit": "個事件",
+        "issueTypes": {
+          "error": "錯誤",
+          "uptime_domain_failure": "停機事故"
+        }
+      }
+    },
+    "list": {
+      "paused": "已暫停",
+      "lastTriggered": "上次觸發於 {when}",
+      "neverTriggered": "尚未觸發",
+      "enabled": "開啟或關閉 {name}",
+      "resumed": "警示已恢復啟用",
+      "pausedToast": "警示已暫停"
+    },
+    "overview": {
+      "metaTitle": "警示 | Rustrak",
+      "ruleMetaTitle": "{name} | 警示 | Rustrak",
+      "title": "警示",
+      "loadFailed": "無法載入警示",
+      "activeCount": "{count, plural, =0 {沒有啟用的警示} other {# 個警示已啟用}}",
+      "channels": "{count, plural, =0 {管道} other {# 個管道}}",
+      "noChannelsTitle": "請先新增管道",
+      "noChannelsDescription": "警示透過管道傳送：電子郵件、Slack 或 webhook。<link>到「設定 → 整合」新增</link>，再回來這裡選取。",
+      "active": "已啟用",
+      "delete": "刪除",
+      "deleted": "警示已刪除",
+      "deleteFailed": "無法刪除警示",
+      "deleteTitle": "刪除 {name}？",
+      "deleteDescription": "之後不會再為它傳送任何內容。傳送紀錄會保留。",
+      "new": "建立警示",
+      "newSummary": "偵測什麼、通知誰、多久一次。",
+      "newMetaTitle": "建立警示 | Rustrak",
+      "edit": "編輯",
+      "editTitle": "編輯 {name}",
+      "editMetaTitle": "編輯 {name} | 警示 | Rustrak",
+      "emptyTitle": "尚無警示",
+      "emptyDescription": "先挑選你想收到通知的事項。警示數量不限，例如：正式環境的新問題寄電子郵件，所有新問題傳到 Slack。",
+      "noRules": "尚無警示規則。",
+      "failedCount": "{count, plural, other {#}} 次傳送失敗",
+      "tabRules": "警示",
+      "tabDeliveries": "傳送紀錄",
+      "tabMonitors": "指標監控"
+    },
+    "history": {
+      "title": "傳送紀錄",
+      "last14": "最近 14 天",
+      "chart": "每日傳送數",
+      "empty": "尚未傳送任何內容。",
+      "openIssue": "開啟問題",
+      "status": {
+        "sent": "已傳送",
+        "failed": "失敗",
+        "pending": "待傳送",
+        "skipped": "已略過"
+      },
+      "lastTriggered": "上次觸發",
+      "chartHint": "每日傳送數：已傳送、因冷卻時間略過，以及失敗",
+      "ruleHint": "此警示的每一次傳送；失敗或略過時會附上原因",
+      "columns": {
+        "status": "狀態",
+        "alert": "警示",
+        "channel": "管道",
+        "detail": "問題與原因",
+        "when": "時間"
+      },
+      "deletedAlert": "已刪除的警示"
+    },
+    "starters": {
+      "new_issue": "有新問題時通知我",
+      "regression": "問題再次發生時通知我",
+      "new_feedback": "收到使用者意見回饋時通知我",
+      "new_event": "每個事件都通知我",
+      "escalating": "問題升溫時通知我",
+      "resolved": "問題解決時通知我",
+      "metric_monitor": "指標超過門檻時"
+    },
+    "table": {
+      "alert": "警示",
+      "when": "時機",
+      "conditions": "僅限符合",
+      "notifies": "通知",
+      "frequency": "最多",
+      "lastSent": "上次觸發",
+      "active": "啟用中",
+      "afterEvents": "新問題達 {count} 個事件後"
+    },
+    "detail": {
+      "created": "建立時間",
+      "setup": "設定",
+      "channelFailing": "傳送失敗中"
+    },
+    "integrationSetting": {
+      "unset": "未設定",
+      "inherited": "沿用執行個體設定：{name}"
+    }
+  },
+  "events": {
+    "breadcrumbs": {
+      "defaultCategory": "預設",
+      "empty": "沒有可用的麵包屑記錄",
+      "viewMore": "再顯示 {count} 筆"
+    },
+    "clipboardValueHint": "請選取該值後手動複製，或透過 HTTPS 存取 Rustrak。",
+    "clipboardJsonHint": "請選取 JSON 後手動複製，或透過 HTTPS 存取 Rustrak。",
+    "context": {
+      "empty": "沒有可用的脈絡資料",
+      "user": "使用者",
+      "id": "ID",
+      "email": "電子郵件",
+      "ipAddress": "IP 位址",
+      "packages": "套件"
+    },
+    "details": {
+      "yes": "是",
+      "no": "否",
+      "keyInformation": "關鍵資訊",
+      "eventId": "事件 ID",
+      "issueId": "問題 ID",
+      "transaction": "交易",
+      "timestamp": "時間戳記",
+      "ingestedAt": "接收時間",
+      "level": "等級",
+      "handled": "已處理",
+      "mechanism": "機制",
+      "logEntry": "日誌項目",
+      "message": "訊息",
+      "formatted": "格式化內容",
+      "params": "參數",
+      "deployment": "部署",
+      "platform": "平台",
+      "environment": "環境",
+      "release": "版本",
+      "serverName": "伺服器名稱",
+      "sdk": "SDK",
+      "name": "名稱",
+      "version": "版本",
+      "request": "請求",
+      "method": "方法",
+      "url": "URL",
+      "queryString": "查詢字串",
+      "body": "內文",
+      "fragment": "片段",
+      "cookies": "Cookie",
+      "headers": "標頭",
+      "extraData": "附加資料"
+    },
+    "highlights": {
+      "handled": "已處理",
+      "level": "等級",
+      "transaction": "交易",
+      "url": "URL",
+      "environment": "環境",
+      "release": "版本",
+      "dist": "dist",
+      "runtime": "執行環境",
+      "traceId": "追蹤 ID"
+    },
+    "navigation": {
+      "previousEvent": "上一個事件",
+      "nextEvent": "下一個事件",
+      "position": "第 {current} 個，共 {total} 個",
+      "first": "最早",
+      "latest": "最新"
+    },
+    "tags": {
+      "emptyTitle": "此事件沒有任何標籤",
+      "emptyHint": "標籤是 Sentry SDK 附加到事件上的中繼資料",
+      "deployment": "部署",
+      "runtime": "執行環境",
+      "device": "裝置 / 瀏覽器",
+      "user": "使用者",
+      "other": "其他標籤",
+      "attachedCount": "此事件附有 {count, plural, other {#}} 個標籤"
+    },
+    "rawJson": {
+      "copied": "已複製",
+      "copyJson": "複製 JSON"
+    },
+    "stackTrace": {
+      "empty": "沒有可用的堆疊追蹤",
+      "emptyForThread": "此執行緒沒有可用的堆疊追蹤",
+      "variables": "變數"
+    },
+    "copy": {
+      "markdown": "Markdown",
+      "plainText": "純文字",
+      "json": "JSON"
+    },
+    "threads": {
+      "threadLabel": "執行緒 #{id}",
+      "crashedSuffix": "（已當機）",
+      "thread": "執行緒",
+      "crashed": "已當機",
+      "current": "目前",
+      "main": "主執行緒"
+    },
+    "openInGitHub": "在 GitHub 中開啟"
+  },
+  "releases": {
+    "columns": {
+      "release": "版本",
+      "adoption": "採用率",
+      "crashFreeSessions": "未當機率",
+      "crashFreeUsers": "未當機使用者",
+      "sessions": "工作階段",
+      "newIssues": "新問題",
+      "events": "事件",
+      "lastEvent": "最近事件"
+    },
+    "count": "{count, plural, other {#}} 個版本",
+    "released": "已發布",
+    "unreleased": "未發布",
+    "emptyWindow": "沒有版本",
+    "empty": {
+      "title": "尚無版本",
+      "description": "隨事件或工作階段傳送 <code>release</code>，或在 CI 中用 sentry-cli 建立版本，即可在此看到每個版本。"
+    },
+    "detail": {
+      "copy": "複製版本號",
+      "copied": "已複製版本號",
+      "created": "建立於 {when}",
+      "releasedOn": "發布於 {when}",
+      "crashFreeSessions": "未當機工作階段",
+      "crashFreeUsers": "未當機使用者",
+      "adoption": "採用率",
+      "adoptionHint": "占此時段內所有工作階段的比例",
+      "sessions": "工作階段",
+      "crashedSessions": "{count} 個當機",
+      "newIssues": "新問題",
+      "newIssuesHint": "在此版本中首次出現",
+      "events": "事件",
+      "lastEvent": "最近 {when}",
+      "projectAverage": "專案 {rate}",
+      "noSessions": "沒有工作階段",
+      "noSessionsHint": "在 SDK 中啟用版本健康度（release health），即可查看有多少工作階段當機。",
+      "sessionsPanel": "工作階段",
+      "sessionsPanelHint": "此時段內正常與當機的工作階段",
+      "healthy": "正常",
+      "crashed": "當機",
+      "noNewIssues": "此版本沒有新問題",
+      "viewInIssues": "檢視此版本的問題",
+      "environments": "環境",
+      "sessionsCount": "{count} 個工作階段",
+      "details": "詳細資訊",
+      "version": "版本",
+      "package": "套件",
+      "commit": "Commit",
+      "createdAt": "建立時間",
+      "releasedAt": "發布時間",
+      "notReleased": "尚未發布",
+      "firstEvent": "首次事件",
+      "lastEventAt": "最近事件"
+    },
+    "search": "搜尋版本…",
+    "environment": "環境"
+  },
+  "replays": {
+    "title": "重播",
+    "count": "{count, plural, other {# 個重播}}",
+    "errorCount": "{count, plural, =0 {無錯誤} other {# 個錯誤}}",
+    "emptyPage": "此頁沒有重播",
+    "empty": {
+      "title": "尚無重播",
+      "description": "在瀏覽器 SDK 中加入 <code>replayIntegration()</code>，並將 <code>replaysSessionSampleRate</code> 或 <code>replaysOnErrorSampleRate</code> 設為大於 0，工作階段就會開始出現在這裡。行動應用程式在 Android 或 iOS SDK 中啟用 Session Replay 後即會傳送。"
+    },
+    "columns": {
+      "replay": "重播",
+      "duration": "耗時",
+      "errors": "錯誤",
+      "os": "作業系統",
+      "browser": "瀏覽器",
+      "deadClicks": "無效點選",
+      "rageClicks": "狂點",
+      "element": "元素",
+      "activity": "活躍程度"
+    },
+    "meta": {
+      "listTitle": "重播 · {project}",
+      "detailTitle": "重播 {replay} · {project}"
+    },
+    "player": {
+      "play": "播放",
+      "pause": "暫停",
+      "position": "位置",
+      "speed": "速度",
+      "empty": "此重播還沒有可播放的內容。",
+      "skipInactive": "略過閒置時段",
+      "fullscreen": "全螢幕",
+      "back10": "倒退 10 秒",
+      "forward10": "快轉 10 秒",
+      "pages": "造訪過的頁面",
+      "exitFullscreen": "結束全螢幕",
+      "copyLink": "複製此時間點的連結",
+      "linkCopied": "連結已複製"
+    },
+    "openReplay": "開啟重播",
+    "clipFailed": "無法載入重播",
+    "allReplays": "全部重播",
+    "countOfIssue": "{count, plural, other {此問題的 # 個重播}}",
+    "seeAll": "{count, plural, =1 {檢視重播} other {檢視全部 # 個重播}}",
+    "panels": {
+      "console": "主控台",
+      "network": "網路",
+      "errors": "錯誤",
+      "error": "錯誤",
+      "crumb": {
+        "click": "點選",
+        "input": "輸入",
+        "deadClick": "無效點選",
+        "rageClick": "狂點",
+        "tap": "點一下",
+        "swipe": "滑動",
+        "scroll": "捲動",
+        "foreground": "應用程式進入前景",
+        "background": "應用程式進入背景",
+        "connectivity": "網路連線",
+        "battery": "電量",
+        "orientation": "螢幕方向"
+      },
+      "empty": {
+        "console": "主控台沒有任何輸出。",
+        "network": "沒有記錄到請求。",
+        "errors": "此重播期間沒有錯誤。"
+      },
+      "trace": "追蹤",
+      "tags": "標籤"
+    },
+    "anonymous": "匿名",
+    "search": "依 URL、使用者或標籤搜尋…",
+    "environment": "環境",
+    "tabs": {
+      "replays": "重播",
+      "selectors": "選擇器"
+    },
+    "selectors": {
+      "count": "{count, plural, other {#}} 個元素",
+      "empty": {
+        "title": "沒有無效點選",
+        "description": "點選連結和按鈕後 7 秒內沒有任何回應的情況，會依元素列在這裡。"
+      }
+    },
+    "countOfSelector": "{count, plural, other {#}} 個重播在 {selector} 上有無效點選",
+    "has": {
+      "label": "包含",
+      "errors": "錯誤",
+      "deadClicks": "無效點選",
+      "rageClicks": "狂點"
+    },
+    "actions": {
+      "more": "更多操作",
+      "delete": "刪除",
+      "deleteTitle": "刪除此重播？",
+      "deleteDescription": "錄製內容會一併刪除。它捕捉到的錯誤會保留。",
+      "confirmDelete": "刪除",
+      "cancel": "取消",
+      "deleted": "重播已刪除",
+      "deleteFailed": "無法刪除重播"
+    },
+    "memory": {
+      "used": "已使用的堆積記憶體"
+    },
+    "network": {
+      "url": "URL",
+      "type": "類型",
+      "method": "方法",
+      "status": "狀態碼",
+      "unknown": "未知",
+      "requestSize": "請求內文大小",
+      "responseSize": "回應內文大小",
+      "duration": "耗時",
+      "requestHeaders": "請求標頭",
+      "responseHeaders": "回應標頭",
+      "query": "查詢字串參數",
+      "requestBody": "請求內文",
+      "responseBody": "回應內文",
+      "urlSkipped": "將此 URL 加入 replayIntegration() 的 networkDetailAllowUrls，即可擷取其標頭和內文。",
+      "warning": {
+        "MAYBE_JSON_TRUNCATED": "內文過大，已被截斷。",
+        "TEXT_TRUNCATED": "內文過大，已被截斷。",
+        "BODY_PARSE_ERROR": "SDK 無法解析內文。",
+        "BODY_PARSE_TIMEOUT": "SDK 解析內文逾時。",
+        "UNPARSEABLE_BODY_TYPE": "SDK 無法擷取此類型的內文。"
+      }
+    },
+    "trace": {
+      "failed": "無法載入追蹤"
+    },
+    "tags": {
+      "failed": "無法載入標籤"
+    },
+    "release": "版本",
+    "durationSeconds": "耗時（秒）",
+    "oldest": "最舊的在前",
+    "newest": "最新的在前",
+    "rageClickCount": "{count, plural, other {#}} 次狂點",
+    "deadClickCount": "{count, plural, other {#}} 次無效點選",
+    "activity": {
+      "tab": "活動",
+      "all": "全部",
+      "actions": "操作",
+      "search": "搜尋活動記錄…",
+      "filter": "顯示",
+      "empty": "沒有記錄到點選或輸入。",
+      "noMatch": "沒有符合搜尋的內容。",
+      "events": "{count, plural, other {#}} 個事件",
+      "more": "還有 {count, plural, other {#}} 個",
+      "requests": "{count, plural, other {#}} 個請求",
+      "openIssue": "開啟問題"
+    },
+    "details": {
+      "tab": "詳細資訊",
+      "session": "工作階段",
+      "user": "使用者",
+      "started": "開始時間",
+      "id": "重播 ID",
+      "sdkOptions": "SDK 選項"
+    }
+  },
+  "transactions": {
+    "measurements": {
+      "lcp": "LCP",
+      "fcp": "FCP",
+      "fid": "FID",
+      "inp": "INP",
+      "ttfb": "TTFB",
+      "cls": "CLS"
+    },
+    "p95": {
+      "barTitle": "{name} — {count, plural, other {#}} 個事件",
+      "empty": "尚無交易資料",
+      "failing": "{rate} 失敗"
+    }
+  },
+  "agents": {
+    "columns": {
+      "agents": "代理",
+      "duration": "耗時",
+      "tokens": "Token 數",
+      "tools": "工具數",
+      "started": "開始時間",
+      "llmCalls": "LLM",
+      "errors": "錯誤"
+    },
+    "unnamedAgent": "（未命名代理）",
+    "charts": {
+      "noData": "尚無資料",
+      "durationTooltip": "平均 {avg} · p95 {p95}",
+      "runs": "代理執行次數",
+      "runsHint": "各時間區間內啟動的執行次數",
+      "duration": "耗時",
+      "durationHint": "代理執行與模型呼叫的平均耗時及 p95",
+      "avg": "平均",
+      "runsOk": "執行",
+      "runsFailed": "失敗"
+    },
+    "empty": {
+      "noSpans": "此追蹤沒有任何 span。"
+    },
+    "spanDetail": {
+      "agentName": "代理",
+      "model": "模型",
+      "toolName": "工具",
+      "reasoningEffort": "推理強度",
+      "conversationId": "對話",
+      "tokens": "Token",
+      "inputTokens": "輸入",
+      "cachedTokens": "快取輸入",
+      "outputTokens": "輸出",
+      "totalTokens": "總計",
+      "availableTools": "可用工具",
+      "input": "輸入",
+      "systemInstructions": "系統指令",
+      "output": "輸出",
+      "responseObject": "回應物件",
+      "requestedToolCalls": "請求的工具呼叫",
+      "allAttributes": "全部屬性",
+      "tokenMismatch": "這些數值加總與回報的總數不符，SDK 回報的資料可能前後不一致。"
+    },
+    "summary": {
+      "agentRuns": "代理執行",
+      "llmCalls": "LLM 呼叫",
+      "toolCalls": "工具呼叫",
+      "totalTokens": "Token",
+      "avgDuration": "平均耗時",
+      "p95Duration": "P95 耗時",
+      "errors": "錯誤",
+      "avg": "平均 {duration}",
+      "errorRate": "占 AI span 的 {rate}"
+    },
+    "filters": {
+      "allTime": "全部時間",
+      "allEnvironments": "全部環境",
+      "agent": "代理",
+      "model": "模型",
+      "tool": "工具",
+      "status": "狀態",
+      "failing": "有失敗",
+      "search": "依 agent:、model:、tool: 或 status: 篩選",
+      "environment": "環境",
+      "noEnvironments": "尚無環境",
+      "allTimeShort": "全部",
+      "periods": {
+        "1h": "最近 1 小時",
+        "24h": "最近 24 小時",
+        "7d": "最近 7 天",
+        "30d": "最近 30 天"
+      }
+    },
+    "modelsTable": {
+      "empty": "此時段內沒有模型呼叫。",
+      "model": "模型",
+      "requests": "請求數",
+      "errors": "錯誤",
+      "avg": "平均",
+      "p95": "P95",
+      "input": "輸入",
+      "cached": "快取",
+      "output": "輸出",
+      "reasoning": "推理",
+      "title": "模型",
+      "hint": "各模型的呼叫、失敗、Token 與延遲；點選某一列可開啟其追蹤"
+    },
+    "toolsTable": {
+      "empty": "此時段內沒有工具呼叫。",
+      "tool": "工具",
+      "calls": "呼叫數",
+      "errors": "錯誤",
+      "avg": "平均",
+      "p95": "P95",
+      "title": "工具",
+      "hint": "各工具的呼叫、失敗與延遲；點選某一列可開啟其追蹤"
+    },
+    "tabs": {
+      "overview": "概覽",
+      "traces": "追蹤",
+      "conversations": "對話"
+    },
+    "runsCount": "{count, plural, other {#}} 次代理執行",
+    "errorsCount": "{count, plural, other {#}} 個失敗的 span",
+    "spanCount": "{count, plural, other {#}} 個 span",
+    "table": {
+      "most": "由大到小",
+      "least": "由小到大",
+      "newest": "最新的在前",
+      "oldest": "最舊的在前",
+      "empty": "沒有符合這些篩選條件的追蹤"
+    },
+    "trace": {
+      "models": "模型",
+      "waterfallOf": "追蹤 {traceId} 的 span",
+      "conversation": "對話"
+    },
+    "graph": {
+      "viewLabel": "追蹤的顯示方式",
+      "waterfall": "瀑布圖",
+      "graph": "代理",
+      "empty": "此追蹤中沒有執行任何代理。",
+      "handoff": "{count, plural, other {#}} 次交接",
+      "then": "然後",
+      "runs": "{count, plural, other {#}} 次執行",
+      "models": "模型",
+      "tools": "工具"
+    },
+    "conversations": {
+      "title": "對話",
+      "metaTitle": "{conversation} | 對話 | Rustrak",
+      "empty": "此時段內沒有對話。請在代理 span 上傳送 gen_ai.conversation.id，以便將各輪次歸在同一組。",
+      "pageOf": "第 {page} 頁，共 {total} 頁",
+      "newer": "較新的對話",
+      "older": "較早的對話",
+      "unnamed": "（未命名代理）",
+      "turns": "{count, plural, other {#}} 輪",
+      "calls": "{count, plural, other {#}} 次 LLM 呼叫",
+      "tools": "{count, plural, other {#}} 次工具呼叫",
+      "tokens": "{count} 個 token",
+      "errors": "{count, plural, other {#}} 次失敗",
+      "turn": "第 {number} 輪",
+      "openTrace": "開啟追蹤",
+      "user": "使用者",
+      "assistant": "助理",
+      "noAnswer": "這一輪在回答前就失敗了。",
+      "turnsLabel": "輪次",
+      "tokensLabel": "Token",
+      "errorsLabel": "錯誤",
+      "started": "開始"
+    }
+  },
+  "tokens": {
+    "create": {
+      "trigger": "建立權杖",
+      "createdTitle": "權杖已建立",
+      "createdDescription": "請立即複製權杖，之後不會再顯示。",
+      "copyTokenLabel": "複製新權杖",
+      "copyAgainHint": "關閉此對話方塊後就無法再取得該權杖。",
+      "done": "完成",
+      "title": "建立 API 權杖",
+      "description": "建立新權杖，供程式存取 API。",
+      "descriptionLabel": "說明（選填）",
+      "descriptionPlaceholder": "例如：CI/CD pipeline",
+      "descriptionTooLong": "說明最多只能有 {max} 個字元",
+      "cancel": "取消",
+      "creating": "正在建立…",
+      "submit": "建立權杖",
+      "allPermissions": "我的所有權限",
+      "permissionsHint": "僅限指派給你的權限。",
+      "projectsHint": "存取權絕不會超出你自己擁有的範圍。",
+      "expiresLabel": "到期日（選填）",
+      "expiresHint": "留空則權杖不會到期。",
+      "customPermissions": "自訂權限",
+      "permissionsLabel": "權限",
+      "projectsLabel": "專案",
+      "allProjects": "所有已授權專案",
+      "allProjectsHint": "你目前或將來有權存取的所有專案。",
+      "expiresInPast": "請選擇今天或之後的日期。"
+    },
+    "copyTokenLabel": "複製權杖 {label}",
+    "deleteTokenLabel": "刪除權杖 {label}",
+    "never": "從未",
+    "neverUsed": "從未使用",
+    "createdOn": "建立於 {date}",
+    "usedOn": "使用時間：{time}",
+    "columns": {
+      "token": "權杖",
+      "description": "說明",
+      "created": "建立時間",
+      "lastUsed": "上次使用"
+    },
+    "actionsLabel": "操作",
+    "toasts": {
+      "createFailed": "無法建立權杖",
+      "created": "權杖已建立",
+      "createdHint": "請務必現在就複製權杖。",
+      "deleted": "權杖已刪除",
+      "deleteFailed": "無法刪除權杖",
+      "getFailed": "無法取得權杖",
+      "copied": "權杖已複製到剪貼簿",
+      "copyTitle": "複製權杖"
+    },
+    "empty": {
+      "title": "尚無 API 權杖",
+      "createFirst": "建立你的第一個權杖"
+    },
+    "list": {
+      "title": "你的權杖",
+      "description": "權杖用於驗證 API 請求"
+    },
+    "deleteDialog": {
+      "title": "刪除權杖？",
+      "description": "這會永久刪除此權杖，使用它的服務都會立即失去存取權。此操作無法復原。",
+      "cancel": "取消",
+      "confirm": "刪除",
+      "cascade": "由它直接或間接建立的 {count, plural, other {#}} 個權杖也會被撤銷。"
+    },
+    "scope": {
+      "allPermissions": "帳號的所有權限",
+      "permissions": "{count, plural, other {#}} 項權限",
+      "allProjects": "所有已授權專案",
+      "projects": "{count, plural, other {#}} 個專案",
+      "noExpiry": "永不到期",
+      "expired": "已到期",
+      "expires": "{date} 到期",
+      "createdBy": "由 {label} 建立"
+    }
+  },
+  "storage": {
+    "action": "設定保留期限",
+    "cancel": "取消",
+    "kind": {
+      "events": "錯誤",
+      "transactions": "交易",
+      "logs": "日誌",
+      "metrics": "指標",
+      "uptime": "可用性檢查",
+      "crons": "Cron 回報",
+      "sourceMaps": "Source map",
+      "debugFiles": "Source map 和除錯檔案",
+      "replays": "工作階段重播"
+    },
+    "overview": {
+      "title": "已使用的儲存空間",
+      "rows": "{count, plural, =1 {# 列} other {{rows} 列}}",
+      "files": "{count, plural, other {#}} 個檔案",
+      "cleaning": "正在清理：{parts}",
+      "starting": "正在開始…",
+      "off": "不會刪除任何資料：所有種類的資料都永久保留。設定保留期限即可自動釋放空間。",
+      "next": "下次清理 {when} · 約可釋放 {size}",
+      "scheduling": "正在安排下次清理…",
+      "compacting": "正在壓縮資料庫…"
+    },
+    "status": {
+      "lastRunFailed": "上次清理（{when}）失敗：{error}"
+    },
+    "age": {
+      "title": "資料的存放時間",
+      "description": "每個位元組是多久以前收到的。斜線部分會在下次清理時刪除。",
+      "age": "存放時間",
+      "bucket0": "< 7 天",
+      "bucket1": "7–14 天",
+      "bucket2": "14–30 天",
+      "bucket3": "30–90 天",
+      "bucket4": "90–180 天",
+      "bucket5": "180 天 – 1 年",
+      "bucket6": "> 1 年",
+      "empty": "尚無資料。",
+      "goes": "將在下次清理時刪除"
+    },
+    "projects": {
+      "title": "專案",
+      "search": "搜尋專案",
+      "project": "專案",
+      "size": "大小",
+      "retention": "保留期限",
+      "empty": "尚無專案。",
+      "noMatch": "沒有符合的專案。",
+      "own": "自訂",
+      "general": "通用",
+      "change": "變更 {project} 的保留期限"
+    },
+    "keep": {
+      "forever": "永久",
+      "days": "{count, plural, other {#}} 天"
+    },
+    "dialog": {
+      "title": "保留期限",
+      "description": "各種資料在所有專案中要保留多久。超過期限的資料會在每次清理時刪除。",
+      "runs": "清理時間",
+      "frequency": "頻率",
+      "weekday": "星期",
+      "hour": "時間",
+      "at": "於",
+      "customProjects": "{count, plural, other {#}} 個專案使用自訂保留期限，請在該專案所在的列變更。",
+      "counting": "正在計算將刪除的內容…",
+      "impact": "下次清理將刪除 {parts}（約 {size}）。",
+      "noImpact": "目前還沒有足夠舊的資料需要刪除。",
+      "save": "儲存",
+      "saveAndClean": "儲存並立即清理",
+      "saved": "保留期限已儲存",
+      "saveFailed": "無法儲存保留期限",
+      "alreadyRunning": "已有清理正在執行。",
+      "confirmTitle": "立即刪除約 {size}？",
+      "confirmDescription": "將永久刪除 {parts}，以及沒有任何上傳使用的 source map。此作業在背景執行，無法復原。",
+      "confirmAction": "刪除約 {size}",
+      "kindColumn": "資料",
+      "keepColumn": "保留時間",
+      "foreverHint": "超過保留時間的資料會在每次清理時刪除。選擇「永久」則該種資料永遠不會刪除。",
+      "countFailed": "無法計算將刪除的內容。",
+      "retry": "再試一次"
+    },
+    "projectDialog": {
+      "title": "{project} 的保留期限",
+      "description": "使用通用保留期限，或為此專案的資料設定其他期限。",
+      "general": "使用通用保留期限",
+      "own": "專屬保留期限",
+      "ownHint": "只有此專案使用其他期限"
+    },
+    "schedule": {
+      "daily": "每天",
+      "weekly": "每週"
+    },
+    "toasts": {
+      "cleanupFailed": "清理失敗",
+      "removed": "已刪除 {parts}",
+      "nothingRemoved": "沒有可刪除的內容",
+      "gcFailed": "無法刪除未使用的 source map",
+      "compacting": "正在壓縮資料庫… {elapsed}",
+      "compacted": "資料庫已壓縮",
+      "compactionFailed": "壓縮失敗",
+      "compactedFreed": "已將 {size} 歸還給磁碟"
+    },
+    "unit": {
+      "errors": "{count, plural, other {#}} 個錯誤",
+      "transactions": "{count, plural, other {#}} 個交易",
+      "spans": "{count, plural, other {#}} 個 span",
+      "logs": "{count, plural, other {#}} 筆日誌",
+      "metrics": "{count, plural, other {# 個指標}}",
+      "uptimeChecks": "{count, plural, other {# 次可用性檢查}}",
+      "cronCheckIns": "{count, plural, other {# 次 cron 回報}}",
+      "emptyIssues": "{count, plural, other {#}} 個空白問題",
+      "sourceMaps": "{count, plural, other {#}} 個未使用的 source map",
+      "pluginRows": "{count, plural, other {#}} 列外掛資料",
+      "debugFiles": "{count, plural, other {# 個未使用的除錯檔案}}",
+      "replays": "{count, plural, other {#}} 個工作階段重播"
+    },
+    "deleteAction": "立即刪除資料",
+    "kindHint": {
+      "events": "錯誤事件，以及因此不剩任何事件的問題",
+      "transactions": "效能追蹤及其 span",
+      "logs": "結構化日誌",
+      "metrics": "計數器、量表（gauge）與分布",
+      "uptime": "對受監控 URL 的請求",
+      "crons": "排程工作回報的執行紀錄",
+      "debugFiles": "從最後一次上傳或使用起計算：仍在用於符號化錯誤的檔案會保留",
+      "replays": "瀏覽器錄下的使用者所見與操作"
+    },
+    "delete": {
+      "title": "立即刪除資料",
+      "description": "永久刪除你選擇的資料，不必等待清理。此作業在背景執行，無法復原。",
+      "what": "刪除內容",
+      "olderThan": "早於",
+      "in": "範圍",
+      "allProjects": "所有專案",
+      "pickOne": "請至少選擇一種資料。",
+      "impact": "將刪除 {parts}（約 {size}）。",
+      "nothing": "沒有符合項：沒有可刪除的內容。",
+      "action": "刪除約 {size}",
+      "actionIdle": "刪除",
+      "sourceMaps": "未使用的 source map",
+      "sourceMapsHint": "已沒有任何上傳參照的檔案；仍被參照的檔案絕不會刪除",
+      "plugin": "{plugin} 的歷史紀錄"
+    },
+    "compaction": {
+      "title": "此資料庫由舊版 Rustrak 建立",
+      "description": "舊版建立的資料庫絕不會將已刪除資料的空間還給磁碟：保留期限清理掉的空間會重複使用，但檔案永遠不會縮小。壓縮一次即可徹底解決；此版本建立的資料庫則不需要壓縮。現在可釋放 {size}。",
+      "action": "壓縮資料庫",
+      "dialogTitle": "壓縮資料庫？",
+      "dialogDescription": "Rustrak 會重寫一次檔案（改成與此版本所建立的資料庫相同的格式），並釋放 {size}。之後每次清理都會將空間還給磁碟，此提示也會消失。",
+      "disk": "磁碟需有 {required} 可用空間 · 目前可用 {free}",
+      "diskUnknown": "磁碟需有 {required} 可用空間",
+      "pause": "執行期間資料庫不接受寫入：錯誤會保留下來，稍後處理；但這段時間收到的日誌、追蹤和工作階段會遺失。",
+      "duration": "每 GB 資料需要幾秒鐘。請在離峰時段執行。",
+      "confirm": "壓縮"
+    },
+    "compactionPostgres": {
+      "title": "將已刪除資料的空間還給磁碟",
+      "description": "PostgreSQL 會重複使用保留期限在資料表內清出的空間，但很少還給磁碟：清理後資料庫仍占用 {size}。壓縮會重寫各個資料表，將這些空間還給磁碟。",
+      "action": "壓縮資料表",
+      "dialogTitle": "壓縮資料表？",
+      "dialogDescription": "Rustrak 會以 VACUUM FULL 重寫每個會被保留期限刪除資料的資料表（由小到大），並將已刪除資料列占用的空間還給磁碟。",
+      "tableSize": "{table} · 索引 {indexes}",
+      "disk": "執行期間 PostgreSQL 伺服器的磁碟約需 {required} 可用空間（即最大資料表的大小）；如果預寫式日誌（WAL）在同一顆磁碟上，還需要大約同樣多的空間。Rustrak 看不到該磁碟，請先自行確認。",
+      "lock": "每個資料表在重寫期間會被鎖定，每保留 1 GB 資料約需數秒。錯誤事件仍會接收，並在所屬資料表重寫完成後儲存。在資料表重寫期間傳來的交易、span 和日誌會被拒收而遺失（SDK 會暫停傳送這些資料 10 秒），顯示該資料表的頁面在完成前會出現錯誤。",
+      "duration": "最大的資料表耗時最久。請在離峰時段執行，或改用 pg_repack，它只在開始和結束時短暫鎖定各資料表。"
+    },
+    "plugins": {
+      "title": "外掛",
+      "description": "各外掛自己的資料。其歷史紀錄（含 created_at 的資料表）會由清理 Rustrak 資料的同一個作業清除。",
+      "none": "尚未安裝外掛",
+      "size": "{used} / {quota}",
+      "history": "{tables} 中有 {rows} 列歷史紀錄",
+      "noHistory": "它保留的資料都不會到期",
+      "historyHint": "其歷史紀錄：{tables}",
+      "loadFailed": "無法讀取外掛的儲存空間"
+    }
+  },
+  "errors": {
+    "notFound": {
+      "meta": {
+        "title": "找不到頁面 | Rustrak"
+      },
+      "brandStatement": "這裡什麼都沒有",
+      "brandDescription": "前往此頁面的過程沒有任何失敗。伺服器回應正常，只是這個網址下沒有任何內容。",
+      "headline": "找不到頁面",
+      "description": "此網址與這個 Rustrak 執行個體中的任何頁面都不符合。",
+      "guidance": "如果你是點選 Rustrak 內部的連結來到這裡，它指向的專案、問題或事件可能已在之後被刪除。"
+    },
+    "goToProjects": "前往專案",
+    "errorId": "錯誤 ID：{id}",
+    "tryAgain": "再試一次",
+    "global": {
+      "headline": "出了點問題",
+      "description": "無法呈現此頁面。問題出在儀表板本身，而不是你的資料，資料完全沒有受影響。",
+      "guidance": "如果重新載入後再次發生，可用下方的錯誤 ID 在日誌中找出這次的錯誤。"
+    },
+    "main": {
+      "headline": "此頁面無法載入",
+      "description": "錯誤發生在頁面呈現時，與你的資料無關。儀表板的其他部分仍可從上方的標頭列前往。"
+    }
+  },
+  "auth": {
+    "meta": {
+      "title": "登入 | Rustrak"
+    },
+    "form": {
+      "title": "登入 Rustrak",
+      "subtitle": "輸入你的登入資料以存取平台。",
+      "emailLabel": "電子郵件",
+      "emailPlaceholder": "name@company.com",
+      "passwordLabel": "密碼",
+      "passwordPlaceholder": "請輸入密碼",
+      "hidePassword": "隱藏密碼",
+      "showPassword": "顯示密碼",
+      "signingIn": "登入中…",
+      "login": "登入",
+      "continueWithSso": "使用 {provider} 繼續",
+      "ssoRedirecting": "正在重新導向…",
+      "ssoFailure": "單一登入失敗，請再試一次。",
+      "or": "或",
+      "passwordLoginDisabled": "密碼登入已停用，請使用 {provider} 繼續。",
+      "usePassword": "使用密碼登入",
+      "passwordLoginDisallowed": "此帳號已停用密碼登入，請改用單一登入。",
+      "invalidCredentials": "電子郵件或密碼錯誤",
+      "failureNetwork": "無法連線到伺服器。請檢查網路連線後再試一次。",
+      "failureRateLimited": "登入嘗試次數過多。請等待約 {duration} 後再試一次。",
+      "failureRateLimitedGeneric": "登入嘗試次數過多。請等幾分鐘後再試一次。",
+      "failureUnexpected": "發生未預期的錯誤，請再試一次。",
+      "emailInvalid": "請輸入有效的電子郵件地址",
+      "passwordRequired": "密碼為必填",
+      "waitSeconds": "{count, plural, other {#}} 秒",
+      "waitMinutes": "{count, plural, other {#}} 分鐘",
+      "waitHours": "{count, plural, other {#}} 小時"
+    },
+    "link": {
+      "metaTitle": "連結你的帳號 | Rustrak",
+      "title": "連結你的帳號",
+      "description": "你已經有一個使用 {email} 的 Rustrak 帳號。輸入一次該帳號的密碼，即可與 {provider} 連結。之後只要用 {provider} 就能登入。",
+      "emailLabel": "帳號",
+      "passwordLabel": "密碼",
+      "passwordPlaceholder": "你的 Rustrak 密碼",
+      "passwordRequired": "請輸入密碼",
+      "submit": "連結並登入",
+      "submitting": "正在連結…",
+      "invalidPassword": "密碼不正確",
+      "alreadyLinked": "此 {provider} 帳號已連結到另一個 Rustrak 帳號。",
+      "failure": "無法連結帳號，請再試一次。",
+      "cancel": "使用其他帳號",
+      "expiredTitle": "沒有可連結的內容",
+      "expiredDescription": "此請求已過期或已完成。請重新登入，再從頭操作一次。",
+      "backToLogin": "返回登入"
+    },
+    "footer": {
+      "docs": "文件"
+    },
+    "panel": {
+      "title": "自架的錯誤監控。",
+      "subtitle": "相容 Sentry SDK。你的基礎設施，你的資料。"
+    },
+    "twoFactor": {
+      "title": "雙重驗證",
+      "subtitle": "輸入驗證器應用程式中的六位數驗證碼。",
+      "codeLabel": "驗證碼",
+      "codeRequired": "請輸入應用程式中的驗證碼。",
+      "invalidCode": "驗證碼無效。如果已超過五分鐘，請返回並重新登入。",
+      "recoveryHint": "裝置遺失了嗎？請改為輸入一組復原碼。",
+      "verify": "驗證",
+      "verifying": "正在驗證…",
+      "back": "返回"
+    }
+  },
+  "invite": {
+    "meta": {
+      "title": "接受邀請 | Rustrak"
+    },
+    "form": {
+      "title": "接受邀請",
+      "subtitle": "設定密碼以完成帳號建立。",
+      "emailLabel": "電子郵件",
+      "passwordLabel": "密碼",
+      "passwordPlaceholder": "選擇密碼",
+      "confirmLabel": "確認密碼",
+      "confirmPlaceholder": "重新輸入密碼",
+      "creating": "正在建立帳號…",
+      "accept": "接受並繼續",
+      "passwordRequired": "密碼為必填",
+      "confirmRequired": "請確認你的密碼",
+      "passwordsMismatch": "兩次輸入的密碼不一致",
+      "createdTitle": "帳號已建立",
+      "createdUseSso": "此執行個體已停用密碼登入。請使用收到此邀請的電子郵件地址，以單一登入方式登入。",
+      "goToLogin": "前往登入"
+    },
+    "unavailable": {
+      "brandStatement": "連結會過期",
+      "brandDescription": "邀請只能使用一次且有時效，一旦接受或過期，連結就會失效。前往此頁面的過程沒有任何失敗。",
+      "headline": "邀請無法使用",
+      "description": "此邀請連結無效、已過期或已被使用。",
+      "guidance": "請管理員重新寄一份邀請給你。如果你已接受過邀請，請直接登入。",
+      "goToLogin": "前往登入"
+    }
+  },
+  "projectPages": {
+    "projectTitle": "{project} | Rustrak",
+    "projectsList": {
+      "meta": {
+        "title": "專案 | Rustrak"
+      },
+      "title": "專案",
+      "subtitle": "管理你的錯誤追蹤專案",
+      "newProject": "建立專案",
+      "search": "搜尋專案",
+      "sort": {
+        "newest": "最新",
+        "recent": "最近活動",
+        "oldest": "最早",
+        "name": "名稱"
+      },
+      "layout": {
+        "label": "版面配置",
+        "cards": "卡片",
+        "list": "清單"
+      },
+      "filters": {
+        "type": "類型",
+        "status": "狀態",
+        "active": "活躍",
+        "inactive": "不活躍"
+      }
+    },
+    "newProject": {
+      "meta": {
+        "title": "建立專案 | Rustrak"
+      },
+      "backToProjects": "返回專案清單",
+      "title": "建立新專案",
+      "subtitle": "選擇你要監控的平台，接著就會取得 DSN 和設定程式碼片段。"
+    },
+    "overview": {
+      "errorVolume": "錯誤趨勢",
+      "newIssues": "新問題",
+      "openIssues": "{count} 個未解決",
+      "crashFreeSessions": "未當機工作階段",
+      "sessionHealth": "工作階段健康",
+      "sessionHealthSubtitle": "時段內的未當機工作階段",
+      "latency": "延遲",
+      "latencySubtitle": "依 p95 排序的最慢交易（全部時間）",
+      "noIssuesYet": "尚無問題",
+      "allEnvironments": "所有環境",
+      "compare": "比較",
+      "storedEvents": "已儲存 {count} 個事件",
+      "kpisFailed": "無法載入關鍵指標",
+      "errors": "錯誤",
+      "crashes": "當機工作階段",
+      "sessionsCount": "{count} 個工作階段",
+      "noSessions": "尚無工作階段",
+      "noSessionsHint": "SDK 開始傳送工作階段（自動工作階段追蹤）後，版本健康度就會顯示在這裡。",
+      "crashFreeUsers": "未當機使用者",
+      "activeReleases": "{count, plural, other {#}} 個版本",
+      "eventsInWindow": "此時段內 {count} 個事件",
+      "thisPeriod": "本期",
+      "previousPeriod": "上期",
+      "levelError": "錯誤",
+      "levelWarning": "警告",
+      "levelInfo": "資訊",
+      "issues": "未解決問題",
+      "issuesDescription": "最該優先查看的問題（全部時間）",
+      "issuesRecent": "最新",
+      "issuesNew": "新出現",
+      "issuesFrequent": "事件最多",
+      "viewAllIssues": "檢視所有問題",
+      "issueTrend": "事件趨勢",
+      "sessions": "工作階段",
+      "errored": "出錯",
+      "crashed": "當機",
+      "allReleases": "所有版本",
+      "noEnvironments": "尚無環境",
+      "noReleases": "尚無版本",
+      "periods": {
+        "1h": "最近 1 小時",
+        "6h": "最近 6 小時",
+        "24h": "最近 24 小時",
+        "7d": "最近 7 天",
+        "14d": "最近 14 天",
+        "30d": "最近 30 天",
+        "90d": "最近 90 天",
+        "all": "全部時間",
+        "allShort": "全部"
+      },
+      "environment": "環境",
+      "release": "版本"
+    },
+    "issues": {
+      "title": "問題",
+      "subtitle": "{project} 的錯誤，依成因分組"
+    },
+    "logs": {
+      "meta": {
+        "title": "日誌 | {project} | Rustrak"
+      },
+      "title": "日誌",
+      "emptyTitle": "尚無日誌",
+      "emptyDescription": "從 SDK 傳送結構化日誌（例如 <code>Sentry.logger.info(...)</code>），就會開始收集到這裡。"
+    },
+    "metrics": {
+      "meta": {
+        "title": "指標 | {project} | Rustrak"
+      },
+      "title": "指標",
+      "emptyTitle": "尚無指標",
+      "emptyDescription": "從 SDK 傳送計數器、量表（gauge）與分布（例如 <code>Sentry.metrics.count(\"jobs.processed\", 1)</code>），即可在這裡查看。"
+    },
+    "performance": {
+      "meta": {
+        "title": "效能 | {project} | Rustrak"
+      },
+      "title": "效能"
+    },
+    "transaction": {
+      "meta": {
+        "title": "{name} | 效能 | Rustrak",
+        "fallbackTitle": "交易 | Rustrak"
+      }
+    },
+    "summary": {
+      "meta": {
+        "title": "{name} | 效能 | Rustrak",
+        "fallbackName": "交易"
+      }
+    },
+    "releases": {
+      "meta": {
+        "title": "版本 | {project} | Rustrak"
+      },
+      "title": "版本"
+    },
+    "releaseDetail": {
+      "meta": {
+        "title": "{release} | {project} | Rustrak"
+      }
+    },
+    "agents": {
+      "meta": {
+        "title": "代理 | {project} | Rustrak"
+      },
+      "title": "代理",
+      "loadFailed": "無法載入代理活動",
+      "emptyTitle": "尚無代理活動",
+      "emptyDescription": "使用支援 OpenTelemetry GenAI 語意慣例的 Sentry SDK 為你的 AI 代理加上監測，即可開始擷取代理執行資料。"
+    },
+    "trace": {
+      "meta": {
+        "title": "{traceId} | 代理 | Rustrak"
+      },
+      "loadFailed": "無法載入追蹤",
+      "unnamed": "（未命名代理）",
+      "spans": "Span",
+      "selectSpan": "選取一個 span，即可查看其提示詞、回應和屬性。",
+      "spanUnavailable": "該 span 已無法使用。"
+    },
+    "event": {
+      "meta": {
+        "noEvents": "無事件 | {issue} | Rustrak"
+      },
+      "lastSeen": "最後出現",
+      "firstSeen": "首次出現",
+      "inRelease": "於版本 <rel>{release}</rel>",
+      "events": "事件數",
+      "users": "使用者數",
+      "eventsTotal": "事件數（總計）",
+      "noEventData": "無事件資料",
+      "tags": "標籤",
+      "noTags": "無標籤",
+      "inThisIssue": "在此問題中",
+      "idLabel": "ID：",
+      "jumpTo": "跳至：",
+      "details": "詳細資訊",
+      "sectionHighlights": "重點",
+      "sectionStackTrace": "堆疊追蹤",
+      "sectionBreadcrumbs": "麵包屑記錄",
+      "sectionContext": "脈絡資訊",
+      "sectionDetails": "事件詳細資訊",
+      "sectionRawJson": "原始 JSON",
+      "sectionTags": "標籤",
+      "formatMarkdown": "Markdown",
+      "formatPlainText": "純文字",
+      "formatJson": "JSON",
+      "noEventsYet": "尚無事件",
+      "noEventsDescription": "此問題已建立，但尚未記錄任何事件。你的應用程式傳送事件後，就會顯示在這裡。",
+      "sectionFeedback": "意見回饋",
+      "sectionUserFeedback": "使用者意見回饋",
+      "feedback": {
+        "from": "來自",
+        "anonymous": "匿名",
+        "email": "電子郵件",
+        "page": "頁面",
+        "viewError": "檢視相關錯誤",
+        "errorNotFound": "該錯誤事件尚未到達，或已被刪除。",
+        "showOlder": "顯示更早的意見回饋（{count}）",
+        "showOlderFailed": "無法載入更早的意見回饋。"
+      },
+      "sectionAttachments": "附件",
+      "attachmentDownload": "下載",
+      "attachmentsFailed": "無法載入附件",
+      "userFeedbackFailed": "無法載入使用者意見回饋",
+      "sectionReplay": "工作階段重播",
+      "sectionEvidence": "證據",
+      "evidence": {
+        "clicked_element": "被點選的元素",
+        "selector": "選擇器路徑",
+        "component_name": "React 元件"
+      }
+    },
+    "feedback": {
+      "title": "使用者意見回饋",
+      "subtitle": "{project} 的使用者告訴你的內容",
+      "mailbox": {
+        "inbox": "收件匣",
+        "resolved": "已解決",
+        "spam": "垃圾訊息"
+      },
+      "empty": {
+        "title": "這裡沒有意見回饋",
+        "description": "透過 SDK 的意見回饋小工具或 captureFeedback 傳送的意見回饋會顯示在這裡"
+      },
+      "anonymous": "匿名",
+      "count": "{count, plural, other {#}} 則意見回饋",
+      "pageOf": "第 {page} 頁，共 {total} 頁",
+      "previousPage": "上一頁",
+      "nextPage": "下一頁",
+      "attachments": "{count, plural, other {#}} 個附件",
+      "linkedError": "關聯的錯誤",
+      "noLinkedError": "未關聯任何錯誤",
+      "viewError": "檢視相關錯誤",
+      "page": "頁面",
+      "received": "收到時間",
+      "openIssue": "以問題開啟",
+      "back": "返回清單",
+      "replay": "工作階段重播"
+    },
+    "spanCount": "{count, plural, other {#}} 個 span",
+    "metricDetail": {
+      "meta": {
+        "title": "{name} | 指標 | Rustrak"
+      }
+    }
+  },
+  "settings": {
+    "nav": {
+      "groupProject": "專案",
+      "groupSdkSetup": "SDK 設定",
+      "general": "一般",
+      "alerts": "警示",
+      "members": "成員",
+      "clientKeys": "SDK",
+      "apiTokens": "API 權杖",
+      "integrations": "整合",
+      "mcp": "AI 助理",
+      "team": "成員",
+      "storage": "儲存",
+      "account": "帳號",
+      "appearance": "外觀",
+      "about": "關於",
+      "openProjectSettingsMenu": "開啟專案設定選單",
+      "projectSettingsTitle": "專案設定",
+      "openSettingsMenu": "開啟設定選單",
+      "settingsTitle": "設定",
+      "github": "儲存庫",
+      "products": "產品",
+      "groupAccount": "帳號",
+      "profile": "個人資料",
+      "preferences": "偏好設定",
+      "instance": "執行個體",
+      "data": "資料",
+      "roles": "角色",
+      "plugins": "外掛",
+      "groupAccess": "存取",
+      "groupConnections": "連線",
+      "groupSystem": "系統",
+      "beta": "測試版"
+    },
+    "loadProjectFailed": "無法載入專案",
+    "loadProjectsFailed": "無法載入專案",
+    "notAuthorized": "未授權",
+    "general": {
+      "meta": {
+        "title": "一般設定 | Rustrak"
+      },
+      "title": "一般設定",
+      "subtitle": "設定你的專案，並檢視整合詳細資訊。"
+    },
+    "clientKeys": {
+      "meta": {
+        "title": "用戶端金鑰 | Rustrak"
+      },
+      "title": "SDK",
+      "subtitle": "將應用程式連接到此專案。"
+    },
+    "alerts": {
+      "meta": {
+        "title": "警示設定 | Rustrak"
+      },
+      "loadFailed": "無法載入警示設定"
+    },
+    "members": {
+      "meta": {
+        "title": "專案成員 | Rustrak"
+      }
+    },
+    "tokens": {
+      "meta": {
+        "title": "API 權杖 | Rustrak"
+      },
+      "title": "API 權杖",
+      "subtitle": "管理供程式存取使用的 API 權杖",
+      "apiReference": "API 參考",
+      "apiReferenceDescription": "所有端點、驗證方式和請求範例的完整文件"
+    },
+    "team": {
+      "meta": {
+        "title": "團隊 | Rustrak"
+      },
+      "title": "成員",
+      "subtitle": "管理你的團隊成員和邀請",
+      "notAuthorizedDescription": "你的存取權限不包含團隊。請聯絡擁有者申請。"
+    },
+    "integrations": {
+      "meta": {
+        "title": "整合 | Rustrak"
+      },
+      "title": "整合",
+      "subtitle": "將 Rustrak 與你的工具和服務整合，讓工作流程自動化，並隨時掌握錯誤狀況。",
+      "backToAlerts": "返回警示",
+      "backToProjects": "返回專案清單",
+      "loadFailed": "無法載入整合",
+      "githubLoadFailed": "無法載入 GitHub 連線"
+    },
+    "mcp": {
+      "meta": {
+        "title": "AI 助理 | Rustrak"
+      },
+      "title": "AI 助理",
+      "subtitle": "讓 Claude、ChatGPT 或 Cursor 讀取並分類處理你的錯誤。",
+      "copy": "複製",
+      "copied": "已複製",
+      "copyLabel": "複製 {label}",
+      "server": {
+        "title": "MCP 伺服器",
+        "description": "在下方端點回應 AI 助理。預設關閉；關閉後所有助理的連線會馬上中斷。",
+        "adminOnly": "你的存取權限不包含啟用或停用 MCP 伺服器。",
+        "on": "已啟用",
+        "off": "已停用",
+        "toggleLabel": "啟用或停用 MCP 伺服器",
+        "endpoint": "端點 URL",
+        "offNotice": "MCP 伺服器已停用：在管理員啟用之前，任何助理都無法連線。",
+        "updateFailed": "無法更新 MCP 伺服器"
+      },
+      "oauth": {
+        "title": "使用你的帳號登入",
+        "recommended": "建議",
+        "description": "助理會開啟 Rustrak，你登入並核准即可。不需要複製或更換權杖。",
+        "clients": "適用於 claude.ai、ChatGPT、Claude Code、Cursor 和 VS Code。",
+        "step1": "複製上方的端點 URL。",
+        "step2": "將它以 MCP 伺服器或自訂連接器的形式新增到你的助理。",
+        "step3": "在助理要求時登入 Rustrak，並核准存取權。",
+        "note": "它會以你的權限執行操作。你可以隨時在「已連線的助理」中中斷它的連線。",
+        "needsPublicUrl": "登入功能未啟用：請在伺服器上將 DASHBOARD_URL 或 PUBLIC_URL 設為助理連到此伺服器所用的網址（例如 https://rustrak.example.com），然後重新啟動。在那之前，請使用 API 權杖。"
+      },
+      "token": {
+        "title": "API 權杖",
+        "description": "將權杖放入用戶端的設定中。適用於無法登入的用戶端、指令碼和 CI。",
+        "clients": "適用於任何能傳送 HTTP 標頭的 MCP 用戶端。",
+        "step1": "在此建立權杖：",
+        "createToken": "API 權杖",
+        "step2": "將下方設定新增到你的用戶端。",
+        "step3": "將 YOUR_TOKEN 換成你建立的權杖（VS Code 則會向你詢問權杖，並加密保存）。",
+        "note": "它會以權杖擁有者的權限執行操作。撤銷權杖即可中斷它的存取。"
+      },
+      "clients": {
+        "web": "claude.ai / ChatGPT",
+        "claudeCode": "Claude Code",
+        "json": "Cursor / 其他",
+        "webSteps": "在 claude.ai 中開啟 Settings → Connectors → Add custom connector；在 ChatGPT 中新增自訂連接器。貼上端點 URL 並儲存：畫面會帶你到這裡登入並核准。",
+        "vscode": "VS Code"
+      },
+      "connected": {
+        "title": "已連線的助理",
+        "description": "你透過登入核准的助理。中斷連線後，其存取權會馬上失效。",
+        "empty": "你的帳號尚未連接任何助理。",
+        "columns": {
+          "name": "助理",
+          "client": "發布者",
+          "since": "連線時間"
+        },
+        "revoke": "中斷連線",
+        "revokeLabel": "中斷 {name} 的連線",
+        "revokeFailed": "無法中斷該助理的連線",
+        "revoked": "已中斷 {name} 的連線",
+        "loadFailed": "無法載入已連線的助理"
+      },
+      "page": {
+        "offTitle": "MCP 伺服器已停用",
+        "offAdmin": "啟用後即可連接助理。",
+        "offMember": "請執行個體管理員啟用。",
+        "enable": "啟用",
+        "connect": "連接助理",
+        "webHint": "新增自訂連接器並貼上上方的 URL，再登入 Rustrak 並核准即可。",
+        "tokenHint": "此伺服器未設定 DASHBOARD_URL 或 PUBLIC_URL，因此助理需使用 API 權杖連線。",
+        "help": "運作方式",
+        "helpTitle": "兩種連線方式",
+        "helpIntro": "兩種方式可同時使用：選你的助理支援的那一種即可。",
+        "oauthName": "登入",
+        "tokenName": "API 權杖",
+        "oauth1": "claude.ai、ChatGPT、Claude Code、Cursor、VS Code",
+        "oauth2": "登入 Rustrak 並核准",
+        "oauth3": "不需要複製或更新",
+        "token1": "指令碼、CI、無法登入的用戶端",
+        "token2": "在用戶端中貼上權杖",
+        "token3": "撤銷權杖即中斷連線",
+        "publicUrl": "登入功能需要 DASHBOARD_URL 或 PUBLIC_URL，也就是連到此伺服器所用的網址。",
+        "tokenSetup": "使用權杖設定"
+      }
+    },
+    "storage": {
+      "meta": {
+        "title": "儲存空間 | Rustrak"
+      },
+      "title": "儲存空間",
+      "subtitle": "查看 Rustrak 保存了哪些資料，以及保存多久",
+      "notAuthorizedDescription": "你的存取權限不包含儲存空間。請聯絡擁有者申請。",
+      "loadFailed": "無法讀取儲存空間資訊"
+    },
+    "account": {
+      "meta": {
+        "title": "帳號 | Rustrak"
+      },
+      "title": "帳號",
+      "subtitle": "管理你的帳號資訊",
+      "profile": "個人資料",
+      "profileDescription": "你的帳號資訊",
+      "email": "電子郵件",
+      "role": "角色",
+      "administrator": "管理員",
+      "regional": "語言與地區",
+      "regionalDescription": "Rustrak 以何種語言與格式呈現給你，設定會儲存到你的帳號",
+      "password": {
+        "title": "密碼",
+        "current": "目前密碼",
+        "new": "新密碼",
+        "confirm": "確認新密碼",
+        "currentRequired": "請輸入目前密碼。",
+        "newRequired": "請輸入新密碼。",
+        "mismatch": "兩次輸入的密碼不一致。",
+        "submit": "變更密碼",
+        "submitting": "變更中…",
+        "changed": "密碼已變更",
+        "change": "變更密碼",
+        "dialogDescription": "輸入目前密碼，然後輸入兩次新密碼。",
+        "cancel": "取消",
+        "incorrect": "目前密碼不正確。"
+      },
+      "ssoOnly": {
+        "title": "登入",
+        "description": "登入由你的身分提供者處理，包括它要求的第二重驗證。"
+      },
+      "twoFactor": {
+        "title": "雙重驗證",
+        "description": "已停用。啟用後，登入時會要求輸入驗證器應用程式的驗證碼。",
+        "since": "自 {date} 起啟用 · 剩餘 {count, plural, other {# 組復原碼}}",
+        "enable": "啟用雙重驗證",
+        "passwordDescription": "請確認密碼以繼續。",
+        "continue": "繼續",
+        "scanTitle": "掃描 QR Code",
+        "scanDescription": "使用驗證器應用程式（1Password、Google Authenticator、Authy 等）掃描，然後輸入它顯示的驗證碼。",
+        "qrLabel": "驗證器應用程式的 QR Code",
+        "manualEntry": "無法掃描？請改為輸入此金鑰：",
+        "copySecret": "複製金鑰",
+        "copied": "已複製",
+        "codeLabel": "應用程式中的驗證碼",
+        "codeInvalid": "請輸入應用程式中的六位數字。",
+        "codeIncorrect": "驗證碼不正確，請輸入目前的驗證碼。",
+        "verify": "驗證並啟用",
+        "enabled": "雙重驗證已啟用",
+        "recoveryCodesTitle": "儲存你的復原碼",
+        "recoveryCodesDescription": "如果遺失裝置，每組復原碼可讓你登入一次。請妥善保管：它們不會再顯示。",
+        "copy": "複製",
+        "download": "下載",
+        "done": "完成",
+        "regenerate": "復原碼",
+        "regenerateDescription": "目前的復原碼將失效。請確認密碼以繼續。",
+        "disable": "停用",
+        "disableDescription": "之後只需密碼即可登入。請確認密碼以繼續。",
+        "disabled": "雙重驗證已停用",
+        "loadFailed": "無法載入雙重驗證狀態。",
+        "disableTitle": "停用雙重驗證？"
+      }
+    },
+    "appearance": {
+      "meta": {
+        "title": "外觀 | Rustrak"
+      },
+      "title": "外觀",
+      "subtitle": "自訂 Rustrak 在此裝置上的外觀",
+      "theme": "主題",
+      "themeDescription": "選擇你偏好的配色方案"
+    },
+    "about": {
+      "meta": {
+        "title": "關於 | Rustrak"
+      },
+      "title": "關於",
+      "subtitle": "關於你的 Rustrak 安裝的資訊",
+      "cardDescription": "輕量的錯誤追蹤系統",
+      "webviewVersion": "WebView 版本",
+      "serverVersion": "伺服器版本",
+      "notReported": "未回報",
+      "couldNotRead": "無法讀取",
+      "environment": "環境",
+      "serverVersionUnknown": "在伺服器回應之前無法得知版本號碼；此處不會以其他內容代替。",
+      "links": "連結",
+      "githubRepository": "GitHub 儲存庫",
+      "reportAnIssue": "回報問題",
+      "sentryDocs": "Sentry SDK 文件"
+    },
+    "products": {
+      "title": "產品",
+      "subtitle": "此專案保存哪些資料，以及側邊欄中的顯示順序。",
+      "note": "停用某個產品會將它從側邊欄移除，並在資料送達時不再儲存：SDK 仍會傳送，但 Rustrak 會丟棄。已儲存的資料會保留，重新啟用後會再次顯示。",
+      "alwaysOn": "一律啟用",
+      "saved": "已儲存",
+      "saveFailed": "無法儲存產品設定",
+      "drag": "拖曳以重新排序 {name}",
+      "moveUp": "上移 {name}",
+      "moveDown": "下移 {name}",
+      "items": {
+        "issues": "錯誤和例外，彙整成問題。",
+        "feedback": "使用者透過意見回饋小工具傳送的內容。",
+        "releases": "根據工作階段計算的版本健康狀態。",
+        "performance": "交易和 span。",
+        "logs": "SDK 傳來的結構化日誌。",
+        "metrics": "SDK 傳來的計數器、量表（gauge）和分布。",
+        "crons": "排程工作的回報。",
+        "replays": "工作階段重播：使用者在瀏覽器中看到和做的事。",
+        "agents": "AI 代理追蹤：效能資料中的 gen_ai span。"
+      }
+    },
+    "profile": {
+      "title": "個人資料",
+      "subtitle": "你在此執行個體中的身分，以及登入方式。"
+    },
+    "preferences": {
+      "title": "偏好設定",
+      "subtitle": "Rustrak 如何向你呈現：語言、時區和主題。",
+      "display": "顯示",
+      "theme": "主題",
+      "themeDescription": "淺色、深色，或跟隨系統設定。"
+    },
+    "instance": {
+      "title": "執行個體",
+      "subtitle": "這個 Rustrak 執行的內容，以及它套用的限制。",
+      "version": "版本",
+      "limits": "資料接收限制",
+      "limitsDescription": "伺服器對每個專案的限制。專案只能在其資料設定中設定更低的限制。",
+      "unlimited": "無限制"
+    },
+    "data": {
+      "title": "資料",
+      "subtitle": "此專案保存哪些資料，以及接收多少資料。"
+    },
+    "projectNotAuthorizedDescription": "你的存取權限不包含專案的這個部分。請聯絡擁有者申請。",
+    "workspaceNotAuthorizedDescription": "你的存取權限不包含此部分。請聯絡擁有者申請。",
+    "plugins": {
+      "meta": {
+        "title": "外掛 | Rustrak"
+      },
+      "title": "外掛",
+      "subtitle": "打造專屬於你的 Rustrak，一鍵安裝所需功能。",
+      "install": "從檔案安裝",
+      "installing": "正在安裝…",
+      "installed": "已安裝 {name} {version}",
+      "installFailed": "無法安裝該外掛",
+      "configureFailed": "無法更新該外掛",
+      "empty": "尚未安裝外掛",
+      "emptyHint": "從 .rtp 檔案安裝外掛，為 Rustrak 新增頁面、小工具和功能。",
+      "active": "已啟用",
+      "inactive": "未啟用",
+      "versionBy": "{version} · 作者 {author}",
+      "failed": "外掛 {plugin} 無法顯示此部分。",
+      "pageMissing": "此外掛頁面不存在",
+      "listFailed": "無法載入外掛",
+      "pageMissingHint": "此外掛未安裝、未在此專案中啟用，或在這裡沒有頁面。",
+      "detail": {
+        "projects": "專案",
+        "projectsHint": "在各專案中啟用，並開啟某個專案進行設定：安裝指南和該專案自己的設定值。",
+        "allProjects": "所有專案",
+        "allProjectsHint": "所有專案，包括之後建立的專案。",
+        "runIn": "在 {project} 中執行",
+        "configuration": "設定",
+        "nothingToConfigure": "此外掛沒有可設定的內容",
+        "access": "存取權限",
+        "accessHint": "外掛在此伺服器上可以執行的操作。",
+        "database": "獨立資料庫",
+        "permissions": "新增的權限",
+        "network": "會對外連線到",
+        "networkSetting": "{setting} 中的主機",
+        "events": "接收事件",
+        "core": "對 Rustrak 資料的操作",
+        "integrations": "透過整合傳送",
+        "none": "無",
+        "yes": "是",
+        "about": "關於",
+        "danger": "危險區域",
+        "uninstall": "解除安裝",
+        "uninstallPurge": "解除安裝並刪除資料",
+        "uninstallHint": "解除安裝後會保留其資料以供重新安裝，除非你一併刪除資料。",
+        "uninstallTitle": "解除安裝 {name}？",
+        "keepConfirm": "它的頁面和路由會馬上停止。資料會保留，重新安裝後即可繼續使用。",
+        "purgeConfirm": "它的頁面、路由和所有資料都會刪除，且無法復原。",
+        "cancel": "取消",
+        "uninstalled": "已解除安裝 {name}",
+        "uninstallFailed": "無法解除安裝該外掛",
+        "runs": "執行中",
+        "off": "已停用",
+        "defaults": "預設值",
+        "defaultsHint": "適用於整個執行個體。上方各專案自己的設定優先。",
+        "project": "專案",
+        "status": "狀態",
+        "active": "啟用",
+        "details": "詳細資訊",
+        "version": "版本",
+        "author": "作者",
+        "source": "來源",
+        "verified": "已驗證",
+        "unverified": "未驗證",
+        "runsIn": "執行於",
+        "everyProject": "所有專案",
+        "someProjects": "{total} 個專案中的 {count} 個",
+        "pages": "頁面",
+        "widgets": "小工具",
+        "repository": "儲存庫",
+        "openSetup": "安裝與設定",
+        "direct": "直接透過以下整合傳送"
+      },
+      "form": {
+        "save": "儲存",
+        "saved": "設定已儲存",
+        "saveFailed": "無法儲存設定",
+        "secretSet": "已設定，輸入即可取代",
+        "secretNotSet": "未設定",
+        "missing": "請先設定 {fields}，外掛才能執行。",
+        "reset": "重設",
+        "loadFailed": "無法讀取外掛設定"
+      },
+      "verified": "✓ 已由登錄庫驗證",
+      "notVerified": "未驗證：手動上傳",
+      "registryUnavailable": "無法使用外掛登錄庫",
+      "update": "{from} → {to}",
+      "updateButton": "更新",
+      "installButton": "安裝",
+      "setup": {
+        "title": "{project} 中的 {plugin}",
+        "where": "在此專案中",
+        "runs": "在此執行",
+        "runsHint": "它的頁面、小工具和路由只存在於啟用它的專案中。",
+        "everywhere": "已在所有專案中啟用：請在外掛設定中變更。",
+        "install": "安裝",
+        "installHint": "要讓外掛運作，此專案需要完成的事項。",
+        "settings": "專案設定",
+        "settingsHint": "此專案自己的值：優先於執行個體的預設值。",
+        "offHint": "在此專案中啟用它以進行設定。"
+      },
+      "registryLoadFailed": "無法讀取外掛登錄庫",
+      "search": "搜尋外掛",
+      "noMatch": "沒有符合的外掛",
+      "notInstalled": "未安裝",
+      "updateAvailable": "有可用更新",
+      "readmeFailed": "無法讀取此外掛的 README",
+      "openSettings": "設定",
+      "filter": {
+        "label": "顯示",
+        "all": "全部",
+        "installed": "已安裝",
+        "available": "可安裝",
+        "updates": "更新"
+      },
+      "local": {
+        "title": "從檔案安裝外掛？",
+        "description": "從檔案安裝的外掛未經驗證：Rustrak 無法確認是誰製作的，也無法確認是否遭到修改。它的伺服器端程式碼會在沙箱中執行，但請只安裝你信任的外掛。",
+        "confirm": "選擇檔案"
+      },
+      "approve": {
+        "title": "要核准此版本要求的存取權嗎？",
+        "description": "此版本要求的權限比已安裝的版本更多：",
+        "confirm": "核准並安裝",
+        "host": "呼叫 {host}",
+        "mcpTool": "公開 MCP 工具 {tool}",
+        "hostSetting": "呼叫其設定 {setting} 中的主機",
+        "event": "接收 {event} 事件",
+        "integration": "透過 {integration} 傳送",
+        "direct": "透過你分享給它的 {integration} 整合，傳送到它選擇的任何目的地"
+      },
+      "core": {
+        "issuesRead": "讀取問題",
+        "issuesUpdate": "變更問題"
+      },
+      "integrations": {
+        "slack": "Slack",
+        "email": "電子郵件",
+        "webhook": "Webhook",
+        "customWebhook": "自訂 webhook",
+        "github": "GitHub"
+      },
+      "direct": {
+        "title": "直接傳送所用的整合",
+        "hint": "此外掛自行決定每則訊息的去向。它只會透過你在這裡啟用的整合傳送，而且永遠看不到這些整合的憑證。",
+        "none": "尚未有它使用的整合類型",
+        "failed": "無法變更該整合"
+      }
+    },
+    "replayIssues": {
+      "title": "重播問題",
+      "note": "在工作階段重播中發現、且會單獨建立問題的狀況。",
+      "rageClicks": "狂點",
+      "rageClicksNote": "有人點選同一個連結或按鈕五次以上，卻沒有任何反應。",
+      "hydrationErrors": "Hydration 錯誤",
+      "hydrationErrorsNote": "React 發現伺服器端算繪的 HTML 與頁面不一致。",
+      "saveFailed": "無法儲存重播問題設定"
+    }
+  },
+  "github": {
+    "section": {
+      "title": "開發",
+      "description": "與你的錯誤連結的儲存庫、commit 和問題追蹤工具。"
+    },
+    "save": "儲存",
+    "cancel": "取消",
+    "connection": {
+      "description": "來自你儲存庫的 issue、commit 和程式碼擁有者",
+      "intro": "Rustrak 會為此伺服器建立一個私有 GitHub App。GitHub 會請你確認，然後由你選擇它能存取的儲存庫。",
+      "organizationLabel": "你的儲存庫在哪裡？個人帳號請留空，或輸入組織名稱。GitHub 只允許將 App 安裝在該處。",
+      "organizationPlaceholder": "組織（選填）",
+      "connect": "連接 GitHub",
+      "connectFailed": "無法開始 GitHub 設定",
+      "app": "App",
+      "accounts": "已安裝於",
+      "suspended": "已暫停",
+      "install": "選擇儲存庫",
+      "webhooks": "Webhook",
+      "lastWebhook": "最近接收於 {when}",
+      "noWebhook": "尚未收到",
+      "unreachable": "GitHub 無法連到 {url}，因此 issue 的關閉、留言和 commit 不會傳過來。請將 PUBLIC_URL 設為 GitHub 可以連到的網址。",
+      "disconnect": "中斷 GitHub 連線",
+      "disconnectTitle": "要中斷 GitHub 連線嗎？",
+      "disconnectDescription": "Rustrak 會忘記該 App 以及每個專案的儲存庫。已連結的 issue 會保留其連結。如果不再需要，也請到 GitHub 上刪除該 App。",
+      "disconnectFailed": "無法中斷 GitHub 連線",
+      "notInstalled": "未安裝"
+    },
+    "repository": {
+      "metaTitle": "GitHub",
+      "subtitle": "將此專案連結到儲存庫，即可從堆疊追蹤開啟程式碼、找出造成問題的 commit，並讓 issue 保持同步。",
+      "unavailable": "此專案無法使用 GitHub",
+      "goToIntegrations": "開啟整合",
+      "section": "儲存庫",
+      "repository": "儲存庫",
+      "repositoryDescription": "此專案程式碼所在的位置。",
+      "noRepositories": "沒有分享給此 App 的儲存庫",
+      "choose": "選擇儲存庫",
+      "openOnGitHub": "在 GitHub 上開啟 · {branch}",
+      "stackTraces": "堆疊追蹤",
+      "mappings": "路徑對應",
+      "mappingsDescription": "將堆疊追蹤中的路徑轉換為儲存庫中的檔案，例如 /app/ → src/。未設定時，Rustrak 會根據路徑推斷。",
+      "stackRoot": "堆疊追蹤中的路徑",
+      "sourceRoot": "儲存庫中的路徑",
+      "addMapping": "新增對應",
+      "removeMapping": "移除對應",
+      "issues": "issue",
+      "autoCreate": "自動建立 GitHub issue",
+      "autoCreateDescription": "新錯誤通過下方篩選條件時，會建立一個 GitHub issue，每個問題只建立一次。",
+      "fixes": "透過 commit 解決",
+      "fixesDescription": "預設分支上的 commit 若註明修正了此問題，就會將該問題標為已解決。",
+      "codeowners": "程式碼擁有者",
+      "codeownersDescription": "從儲存庫的 CODEOWNERS 檔案讀取，並顯示在每個問題上。",
+      "codeownersSync": "同步",
+      "codeownersStatus": "{count, plural, other {# 條規則}} · {when}",
+      "codeownersNever": "尚未同步",
+      "codeownersFailed": "無法同步 CODEOWNERS",
+      "danger": "危險區域",
+      "disconnect": "中斷儲存庫連結",
+      "disconnectDescription": "停止將此專案的問題連結到 GitHub。現有的連結會保留。",
+      "saveFailed": "無法儲存儲存庫",
+      "autoCreateFilters": "哪些錯誤",
+      "autoCreateFiltersDescription": "沒有篩選條件時，每個新問題都會建立一個 issue。「最少事件數」會等到問題發生這麼多次才建立。"
+    },
+    "issue": {
+      "menu": "GitHub 操作",
+      "open": "開啟",
+      "closed": "已關閉",
+      "create": "建立 GitHub issue",
+      "link": "連結現有的 issue…",
+      "unlink": "取消連結 #{number}",
+      "createFailed": "無法建立 GitHub issue",
+      "linkFailed": "無法連結 GitHub issue",
+      "unlinkFailed": "無法取消連結 GitHub issue",
+      "linkTitle": "連結 GitHub issue",
+      "linkDescription": "貼上 GitHub issue 的 URL，或輸入前面加上 # 的編號（例如 #42），指的是此專案儲存庫中的 issue。",
+      "linkSubmit": "連結",
+      "createTitle": "建立 GitHub issue",
+      "createDescription": "以最新事件和 GitHub 範本為起點，開啟前可以修改任何內容。",
+      "titleField": "標題",
+      "bodyField": "說明",
+      "labelsField": "標籤，以逗號分隔",
+      "createSubmit": "建立 issue",
+      "assigneeField": "負責人（GitHub 使用者名稱）"
+    },
+    "code": {
+      "connect": "將此專案連接到 GitHub",
+      "title": "程式碼",
+      "suspect": "可疑的 commit",
+      "owners": "擁有者"
+    },
+    "account": {
+      "title": "GitHub 使用者名稱",
+      "description": "在 Rustrak 中指派給你的問題，其連結的 GitHub issue 也會指派給你，反之亦然。",
+      "saved": "已儲存 GitHub 使用者名稱",
+      "saveFailed": "無法儲存你的 GitHub 使用者名稱"
+    },
+    "setup": {
+      "title": "設定 GitHub",
+      "createTitle": "建立 GitHub App",
+      "createDescription": "GitHub 會在建立前向你顯示這個 App，而且它僅限你的帳號或組織私有使用。",
+      "created": "已建立為 {slug}",
+      "organization": "組織",
+      "organizationHint": "使用個人帳號請留空。App 只能安裝在建立它的地方。",
+      "installTitle": "選擇儲存庫",
+      "installDescription": "安裝 App，並挑選 Rustrak 可以讀取的儲存庫。",
+      "linkTitle": "將每個專案連結到它的儲存庫",
+      "linkDescription": "在各專案的設定中，「GitHub」底下。",
+      "featuresTitle": "新增的功能",
+      "active": "已啟用",
+      "you": "你",
+      "features": {
+        "code": "堆疊追蹤中的程式碼",
+        "codeDescription": "依執行當時的 commit，開啟出錯的那一行。",
+        "commits": "可疑的 commit",
+        "commitsDescription": "在問題上顯示最可能造成錯誤的 commit。",
+        "issues": "GitHub issue",
+        "issuesDescription": "建立或連結 issue，並透過 commit 解決錯誤。",
+        "owners": "程式碼擁有者",
+        "ownersDescription": "依 CODEOWNERS 顯示出錯程式碼的擁有者。"
+      }
+    },
+    "template": {
+      "section": "GitHub issue 範本",
+      "instanceDescription": "Rustrak 在所有專案中建立的每個 GitHub issue 開頭都會包含的內容。各專案可以在此之上加入自己的內容。",
+      "projectDescription": "疊加在執行個體範本之上：這裡的標籤會併入執行個體範本的標籤，這裡設定的標題前置詞或頁尾會取代執行個體的設定。",
+      "labels": "標籤",
+      "labelsDescription": "以逗號分隔。尚不存在的標籤會由 GitHub 建立。",
+      "titlePrefix": "標題前置詞",
+      "titlePrefixDescription": "放在 issue 標題之前。",
+      "bodyFooter": "說明頁尾",
+      "bodyFooterDescription": "加在說明末尾的 Markdown，例如要提及的人。",
+      "saveFailed": "無法儲存範本"
+    }
+  },
+  "conditions": {
+    "minLevel": "等級",
+    "anyLevel": "任何等級",
+    "levelOrAbove": "{level} 以上",
+    "minEvents": "最少事件數",
+    "environments": "環境",
+    "description": "以逗號分隔。留空代表所有環境。"
+  },
+  "crons": {
+    "meta": {
+      "listTitle": "Crons | {project} | Rustrak",
+      "newTitle": "新增監控 | {project} | Rustrak",
+      "editTitle": "編輯 {monitor} | 排程監控 | Rustrak",
+      "detailTitle": "{monitor} | Crons | Rustrak"
+    },
+    "title": "Crons",
+    "newMonitor": "新增監控",
+    "loadMonitorFailed": "無法載入此監控",
+    "never": "從未",
+    "columns": {
+      "monitor": "監控",
+      "schedule": "排程",
+      "lastCheckIn": "上次回報",
+      "nextCheckIn": "下次預期時間"
+    },
+    "health": {
+      "failing": "失敗中",
+      "ok": "正常",
+      "waiting": "等待首次回報",
+      "muted": "已靜音"
+    },
+    "status": {
+      "ok": "成功",
+      "error": "失敗",
+      "in_progress": "進行中",
+      "missed": "逾時未回報",
+      "timeout": "逾時",
+      "unknown": "未知"
+    },
+    "environmentStatus": {
+      "ok": "正常",
+      "error": "事故處理中",
+      "active": "等待第一次成功執行"
+    },
+    "timeline": {
+      "noRuns": "沒有執行紀錄",
+      "avg": "平均 {duration}",
+      "now": "現在"
+    },
+    "empty": {
+      "title": "監控你的排程工作",
+      "description": "當 cron 工作沒有準時執行、執行失敗或執行時間過長時，Rustrak 會通知你。在工作中加入回報，首次執行時就會自動建立監控。",
+      "upsertNote": "這個範例每小時向 my-job 監控回報一次，並在首次執行時建立該監控。請將 slug 和排程換成你工作的設定。",
+      "orManual": "想手動設定？",
+      "manual": "建立監控",
+      "steps": {
+        "checkIn": {
+          "title": "加入回報",
+          "description": "將程式碼片段貼到你的工作中，DSN 已經幫你填好。"
+        },
+        "run": {
+          "title": "執行工作",
+          "description": "首次回報時，會依它傳送的排程建立監控。"
+        },
+        "alert": {
+          "title": "接收通知",
+          "description": "當某次執行逾時未回報、失敗或耗時過長時，Rustrak 會通知你。"
+        }
+      }
+    },
+    "setup": {
+      "copy": "複製",
+      "copied": "已複製"
+    },
+    "guides": {
+      "curl": "cURL",
+      "cli": "Sentry CLI",
+      "python": "Python",
+      "node": "Node.js",
+      "laravel": "Laravel"
+    },
+    "detail": {
+      "environments": "環境",
+      "checkIns": "回報",
+      "instrument": "讓你的工作回報狀態",
+      "noCheckIns": "尚無回報",
+      "waitingTitle": "等待首次回報",
+      "waitingDescription": "工作至少回報過一次後，才能偵測到逾時未回報的執行。請將以下任一段程式碼加到你的工作中：",
+      "mutedBanner": "此監控已靜音：失敗仍會記錄，但不會建立問題，也不會傳送警示。",
+      "config": "設定",
+      "schedule": "排程",
+      "rawSchedule": "運算式",
+      "timezone": "時區",
+      "margin": "寬限期",
+      "maxRuntime": "最長執行時間",
+      "failureThreshold": "建立問題的條件",
+      "recoveryThreshold": "解決問題的條件",
+      "slug": "Slug",
+      "lastCheckIn": "上次回報",
+      "nextCheckIn": "下次預期時間",
+      "minutes": "{count, plural, other {# 分鐘}}",
+      "failures": "{count, plural, other {連續 # 次回報失敗}}",
+      "successes": "{count, plural, other {連續 # 次回報成功}}",
+      "took": "耗時 {duration}",
+      "late": "已延遲",
+      "successRate": "成功率",
+      "inWindow": "以此時段內的執行計算",
+      "avgDuration": "平均耗時",
+      "ofMax": "最長執行時間 {duration}",
+      "duration": "耗時",
+      "durationHint": "各環境執行的平均耗時",
+      "created": "建立時間",
+      "timeline": "時間軸",
+      "timelineHint": "每個刻度代表該時段中最差的一次執行，所有環境共用同一時間軸",
+      "checkInsHint": "所有執行紀錄，最新的在前",
+      "instrumentHint": "使用以下任一方式，從你的工作回報"
+    },
+    "checkInColumns": {
+      "status": "狀態",
+      "environment": "環境",
+      "started": "開始時間",
+      "duration": "耗時",
+      "expected": "預期時間"
+    },
+    "actions": {
+      "edit": "編輯",
+      "more": "更多動作",
+      "mute": "靜音",
+      "unmute": "取消靜音",
+      "muted": "監控已靜音",
+      "unmuted": "監控已取消靜音",
+      "updateFailed": "無法更新監控",
+      "delete": "刪除",
+      "deleteTitle": "刪除 {monitor}？",
+      "deleteDescription": "它的回報紀錄會一併刪除；它建立的問題會保留。如果有工作持續帶著排程回報，監控會重新建立。",
+      "cancel": "取消",
+      "confirmDelete": "刪除監控",
+      "deleted": "監控已刪除",
+      "deleteFailed": "無法刪除監控"
+    },
+    "form": {
+      "newTitle": "新增監控",
+      "newDescription": "告訴 Rustrak 你的工作應在何時執行，以及延遲多久或執行多久算是異常。",
+      "editTitle": "編輯 {monitor}",
+      "editDescription": "新排程從下一次回報起生效。如果工作自行傳送 monitor_config，它傳送的內容會覆寫這裡的設定。",
+      "sectionMonitor": "監控",
+      "sectionSchedule": "排程",
+      "sectionTolerance": "容許度",
+      "name": "名稱",
+      "namePlaceholder": "夜間備份",
+      "slug": "Slug",
+      "slugPlaceholder": "nightly-backup",
+      "slugHint": "你的工作回報時使用的 slug。留空時依名稱產生。",
+      "slugLocked": "工作使用此 slug 回報，因此無法變更。",
+      "timezone": "時區",
+      "timezonePlaceholder": "搜尋時區",
+      "timezoneNoResults": "沒有符合的時區",
+      "margin": "寬限期",
+      "marginHint": "回報最晚可延遲多久，超過就將該次執行視為逾時未回報。",
+      "maxRuntime": "最長執行時間",
+      "maxRuntimeHint": "執行最長可維持「進行中」多久，超過就視為逾時。",
+      "failureThreshold": "失敗容許度",
+      "failureThresholdHint": "連續幾次回報失敗後建立問題。",
+      "recoveryThreshold": "復原容許度",
+      "recoveryThresholdHint": "連續幾次回報成功後解決問題。",
+      "minutesSuffix": "分鐘",
+      "checkInsSuffix": "次回報",
+      "previewNote": "時間以 {timezone} 為準。每次執行在預定時間過後 {margin, plural, other {# 分鐘}} 即視為逾時未回報。",
+      "cancel": "取消",
+      "create": "建立監控",
+      "save": "儲存變更",
+      "created": "監控已建立",
+      "saved": "監控已儲存",
+      "saveFailed": "無法儲存監控"
+    },
+    "validation": {
+      "nameRequired": "名稱為必填",
+      "slugFormat": "請使用小寫字母、數字、- 和 _",
+      "intervalMin": "至少為 1",
+      "crontabInvalid": "不是有效的五欄位 crontab",
+      "numberRange": "介於 {min} 和 {max} 之間",
+      "tooLong": "最多 {max} 個字元",
+      "timezoneRequired": "請選擇時區"
+    },
+    "noMatch": "沒有符合搜尋條件的監控",
+    "late": "已延遲",
+    "state": "狀態",
+    "search": "搜尋監控，或按 state: 篩選",
+    "count": "{count, plural, other {#}} 個監控",
+    "failingCount": "{count} 個失敗",
+    "pageOf": "第 {page} 頁，共 {total} 頁",
+    "newer": "較新的回報",
+    "older": "較早的回報",
+    "periods": {
+      "24h": "最近 24 小時",
+      "7d": "最近 7 天",
+      "30d": "最近 30 天"
+    },
+    "legend": {
+      "timeout": "逾時（超過 {count, plural, other {# 分鐘}}）",
+      "missed": "逾時未回報（{count, plural, other {# 分鐘}}內沒有回報）"
+    }
+  },
+  "schedule": {
+    "type": "排程類型",
+    "crontab": "Crontab",
+    "interval": "間隔",
+    "crontabHint": "五個欄位：分鐘、小時、日、月、星期。也支援 @daily 等別名。",
+    "every": "每",
+    "unit": "單位",
+    "intervalHint": "從每次回報開始計算。",
+    "units": {
+      "minute": "{count, plural, other {分鐘}}",
+      "hour": "{count, plural, other {小時}}",
+      "day": "{count, plural, other {天}}",
+      "week": "{count, plural, other {週}}",
+      "month": "{count, plural, other {個月}}",
+      "year": "{count, plural, other {年}}"
+    },
+    "intervalText": {
+      "minute": "每 {count, plural, other {# 分鐘}}",
+      "hour": "每 {count, plural, other {# 小時}}",
+      "day": "每 {count, plural, other {# 天}}",
+      "week": "每 {count, plural, other {# 週}}",
+      "month": "每 {count, plural, other {# 個月}}",
+      "year": "每 {count, plural, other {# 年}}"
+    },
+    "preview": {
+      "title": "接下來的執行",
+      "empty": "輸入有效的排程即可查看執行時間。",
+      "failed": "無法載入預覽。",
+      "invalid": "此排程無法執行，請檢查 crontab。",
+      "timesIn": "時間為 {timezone}。"
+    }
+  },
+  "oauth": {
+    "meta": {
+      "title": "授權存取 | Rustrak"
+    },
+    "title": "{client} 想要存取你的 Rustrak 帳號",
+    "signedInAs": "已登入為 {email}",
+    "canDo": "如果你核准，它將能夠：",
+    "canRead": "讀取你的專案中的問題、事件、效能資料和日誌",
+    "canAct": "以你的權限對它們進行操作：標為已解決、留言，以及變更你能變更的設定",
+    "clientId": "用戶端",
+    "returnsTo": "完成後帶你回到",
+    "warning": "只有當這是你從該助理發起的，才核准。你可以隨時在「設定 → AI 助理 (MCP)」中中斷它的連線。",
+    "approve": "核准",
+    "deny": "拒絕",
+    "decideFailed": "無法完成授權",
+    "failedTitle": "無法完成此請求",
+    "failedDescription": "助理傳送的授權請求無法通過 Rustrak 驗證，因此沒有分享任何資料。請從助理重新連接一次。"
+  },
+  "performance": {
+    "count": "{count, plural, other {#}} 個端點",
+    "search": "搜尋端點…",
+    "environment": "環境",
+    "emptyWindow": "沒有端點",
+    "empty": {
+      "title": "還沒有交易",
+      "description": "在 SDK 中設定 <code>tracesSampleRate</code>，即可檢視每個端點的耗時。"
+    },
+    "columns": {
+      "endpoint": "端點",
+      "timeSpent": "總耗時",
+      "calls": "呼叫",
+      "avg": "平均",
+      "failures": "失敗",
+      "lastSeen": "最後出現"
+    },
+    "table": {
+      "most": "由多到少",
+      "least": "由少到多"
+    },
+    "detail": {
+      "figures": "指標",
+      "noSamples": "此時段內沒有樣本",
+      "latency": "延遲",
+      "latencyHint": "此時段內的 p50 和 p95",
+      "calls": "呼叫",
+      "callsHint": "執行頻率，以及失敗頻率",
+      "ok": "成功",
+      "failed": "失敗",
+      "slowest": "最慢的樣本",
+      "slowestHint": "開啟任一筆查看它的追蹤",
+      "callsFigure": "呼叫",
+      "perMinute": "每分鐘 {rate} 次",
+      "failures": "失敗",
+      "timeSpent": "總耗時",
+      "totalTime": "共 {time}",
+      "p50": "p50 {time}",
+      "failedCalls": "{count} 個失敗",
+      "operation": "操作",
+      "environment": "環境",
+      "allEnvironments": "全部",
+      "average": "平均",
+      "lastSeen": "最後出現",
+      "details": "詳細資訊",
+      "duration": "耗時",
+      "release": "版本",
+      "status": "狀態",
+      "when": "時間",
+      "breakdown": {
+        "title": "時間花在哪裡",
+        "hint": "平均每次呼叫，依其 span 的工作類型劃分",
+        "empty": "此時段內沒有呼叫",
+        "sampled": "依此時段內最近的 {count, plural, other {# 次呼叫}}",
+        "parts": {
+          "db": "資料庫",
+          "http": "外部 HTTP",
+          "cache": "快取",
+          "template": "範本",
+          "app": "應用程式的程式碼"
+        }
+      }
+    },
+    "transaction": {
+      "unnamed": "(未命名)",
+      "idCopied": "已複製事件 ID",
+      "copyId": "複製事件 ID",
+      "request": "請求",
+      "tags": "標籤",
+      "user": "使用者",
+      "trace": "追蹤",
+      "spans": "{count, plural, other {#}} 個 span",
+      "traceOf": "{name} 的追蹤",
+      "noSpans": "此交易沒有傳送任何 span",
+      "op": "操作",
+      "description": "說明",
+      "duration": "耗時",
+      "selfTime": "本身耗時",
+      "start": "開始",
+      "status": "狀態",
+      "spanId": "Span ID",
+      "missingInstrumentation": "缺少檢測程式碼",
+      "replay": "工作階段重播"
+    },
+    "overview": {
+      "title": "總覽",
+      "kind": "交易",
+      "kinds": {
+        "all": "全部",
+        "web": "Web",
+        "jobs": "工作"
+      },
+      "callsPerMinute": "每分鐘呼叫",
+      "failures": "失敗",
+      "vsPrevious": "較上一時段 {change}",
+      "points": "{change} 個百分點",
+      "noPrevious": "尚無可比較的資料",
+      "latencyHint": "所有呼叫的 p50 和 p95",
+      "callsHint": "執行頻率，以及失敗頻率",
+      "ranking": {
+        "all": "端點和工作",
+        "web": "端點",
+        "jobs": "工作"
+      },
+      "topQueries": {
+        "title": "依耗時排列的查詢",
+        "hint": "所有交易的資料庫查詢，依其占資料庫耗時的比例排列",
+        "viewAll": "全部查詢",
+        "empty": "此時段內沒有資料庫查詢"
+      }
+    },
+    "tabs": {
+      "overview": "總覽",
+      "queries": "查詢"
+    },
+    "queries": {
+      "count": "{count, plural, other {# 個查詢}}",
+      "title": "查詢",
+      "search": "搜尋查詢…",
+      "environment": "環境",
+      "emptyWindow": "沒有查詢",
+      "columns": {
+        "query": "查詢",
+        "timeSpent": "花費時間",
+        "runs": "執行次數",
+        "avg": "平均",
+        "max": "最慢",
+        "total": "總耗時"
+      },
+      "perMinute": "每分鐘 {rate} 次",
+      "p95": "p95 {time}",
+      "endpoint": "端點",
+      "noEndpoints": "未在交易中執行",
+      "standalone": "單獨傳送",
+      "latencyHint": "所有執行的 p50 和 p95",
+      "runsTitle": "執行次數",
+      "runsHint": "執行頻率，以及失敗頻率",
+      "endpointsTitle": "執行位置",
+      "endpointsHint": "執行它的端點和工作，依耗時由多到少排列",
+      "slowestHint": "開啟任一筆，在追蹤中查看"
+    }
+  },
+  "access": {
+    "meta": {
+      "title": "角色 | Rustrak"
+    },
+    "title": "角色",
+    "subtitle": "可重複使用的權限組合，用來讓多位成員取得一致的存取權限。",
+    "notAuthorized": "無權存取",
+    "notAuthorizedDescription": "檢視角色需要「角色」權限。",
+    "resource": "資源",
+    "actions": {
+      "read": "檢視",
+      "create": "建立",
+      "update": "編輯",
+      "delete": "刪除"
+    },
+    "wholeRow": "{resource} 的所有操作",
+    "general": "一般",
+    "modules": {
+      "workspace": "工作區",
+      "settings": "設定",
+      "issues": "問題",
+      "monitoring": "監控",
+      "releases": "版本",
+      "alerts": "警示",
+      "project": "專案"
+    },
+    "resources": {
+      "projects": "專案",
+      "users": "使用者",
+      "invitations": "邀請",
+      "roles": "角色",
+      "api-tokens": "其他使用者的 API 權杖",
+      "integrations": "整合（Slack、webhook、電子郵件）",
+      "github-app": "GitHub App",
+      "storage": "儲存空間與保留期限",
+      "mcp": "AI 助理（MCP）",
+      "telemetry": "遙測",
+      "issues": "問題與事件",
+      "performance": "效能與代理",
+      "logs": "日誌",
+      "metrics": "指標",
+      "sessions": "版本健康狀態",
+      "releases": "版本",
+      "source-maps": "Source map 與除錯檔案",
+      "alert-rules": "警示規則",
+      "monitors": "Cron 監控",
+      "uptime": "可用性監控",
+      "replays": "工作階段重播",
+      "project": "專案設定",
+      "client-keys": "SDK 金鑰（DSN）",
+      "project-members": "專案成員",
+      "project-github": "儲存庫連結"
+    },
+    "you": "（你）",
+    "owner": "擁有者",
+    "save": "儲存",
+    "cancel": "取消",
+    "users": {
+      "meta": "{email} · 成員",
+      "ownerNote": "擁有者可以不受限制地存取所有專案和設定，角色不適用於擁有者。",
+      "roleAria": "角色",
+      "readOnlySelf": "你無法修改自己的存取權限。",
+      "readOnlyPermission": "修改存取權限需要「使用者」的編輯權限。",
+      "saved": "存取權限已更新",
+      "saveFailed": "無法更新存取權限",
+      "accessTitle": "存取權限",
+      "addAccess": "新增存取權限",
+      "removeAccess": "移除存取權限",
+      "customize": "自訂",
+      "customRole": "自訂權限",
+      "customRoleHint": "此成員專屬的權限，請在下方設定。",
+      "noAccessHint": "此成員尚無任何角色或權限。",
+      "pickProject": "請至少選擇一個專案。",
+      "customTitle": "自訂權限",
+      "sectionHint": "設定指派給此成員的權限及其適用範圍。",
+      "whatLabel": "角色",
+      "whereLabel": "範圍",
+      "everywhere": "整個工作區",
+      "pickRole": "選擇角色",
+      "giveAccess": "授予存取權限",
+      "noAccessTitle": "未指派任何存取權限",
+      "ownerTitle": "不受限制的存取權限"
+    },
+    "roles": {
+      "title": "角色",
+      "description": "請在各成員的頁面指派角色。",
+      "new": "新增角色",
+      "newTitle": "新增角色",
+      "empty": "尚未定義角色",
+      "permissionCount": "{count, plural, other {#}} 項權限",
+      "name": "名稱",
+      "descriptionLabel": "說明",
+      "copyFrom": "複製權限來源",
+      "fromScratch": "無（從空白開始）",
+      "create": "建立角色",
+      "createFailed": "無法建立角色",
+      "saved": "角色已儲存",
+      "saveFailed": "無法儲存角色",
+      "delete": "刪除角色",
+      "deleteTitle": "刪除 {name}？",
+      "deleteDescription": "只能刪除沒有任何指派的角色。",
+      "deleted": "角色已刪除",
+      "deleteFailed": "無法刪除角色",
+      "assignedTo": "{count, plural, =0 {未指派} other {# 項指派}}",
+      "meta": "{name} | 角色 | Rustrak",
+      "descriptionPlaceholder": "此角色的用途及其提供的存取權限。",
+      "descriptionHint": "會顯示在指派此角色的所有地方。",
+      "allProjects": "所有專案",
+      "detailsTitle": "詳細資訊",
+      "allProjectsHint": "包括之後建立的專案。",
+      "noProjects": "沒有專案",
+      "noProjectsYet": "沒有可用的專案。",
+      "projectCount": "{count, plural, other {# 個專案}}"
+    },
+    "resourceHelp": {
+      "projects": "建立新專案。至少需要一項專案權限，該權限會一併套用到所建立的專案。",
+      "users": "檢視成員、在其首次 SSO 登入前先建立帳號、管理其存取權限以及移除成員。只有擁有者可以管理其他擁有者。",
+      "invitations": "透過連結或電子郵件傳送邀請、檢視待處理的邀請並撤銷。邀請只能包含你擁有的權限。",
+      "roles": "檢視、建立、編輯和刪除角色。角色只能包含你擁有的權限。",
+      "api-tokens": "檢視和撤銷其他成員的 API 權杖。成員無需此權限即可管理自己的權杖。",
+      "integrations": "用於警示和邀請的 Slack、webhook 和電子郵件傳送。",
+      "github-app": "將堆疊追蹤和版本連結到儲存庫的 GitHub App。",
+      "storage": "磁碟用量和資料保留：設定保留期限，並刪除或壓縮歷史資料。",
+      "mcp": "啟用或停用讓 AI 助理存取 Rustrak 的 MCP 伺服器。",
+      "telemetry": "檢視 Rustrak 傳送的匿名使用狀況報告。",
+      "issues": "錯誤及其事件：檢視、解決、忽略、指派、合併和刪除。",
+      "performance": "交易、span、端點和 AI 代理追蹤。",
+      "logs": "專案日誌串流。",
+      "metrics": "應用程式指標：計數器、量表（gauge）和分布。",
+      "sessions": "版本健康狀態：未當機的工作階段和使用者。",
+      "replays": "工作階段重播：使用者在瀏覽器中看到和做過的事。",
+      "releases": "版本及其 commit 和部署。",
+      "source-maps": "用於顯示可讀堆疊追蹤的 source map 和除錯檔案。",
+      "alert-rules": "符合條件時透過 Slack、webhook 或電子郵件傳送通知的規則。",
+      "monitors": "Cron 監控及其回報。",
+      "uptime": "可用性監控及其檢查。擁有建立和編輯權限即可讓伺服器對你輸入的任何 URL 發出請求。",
+      "project": "專案名稱、平台、資料和產品。刪除會永久移除專案及其資料。",
+      "client-keys": "應用程式用來傳送事件的 SDK 金鑰（DSN）。編輯權限可輪換或停用金鑰。",
+      "project-members": "專案成員及其角色。編輯權限可在此專案中指派和移除角色。",
+      "project-github": "連結到此專案的 GitHub 儲存庫。"
+    }
+  },
+  "workspaceIssues": {
+    "title": "問題",
+    "subtitle": "所有專案",
+    "allProjects": "所有專案",
+    "errors": "錯誤",
+    "feedback": "意見回饋",
+    "allProjectsHint": "你可以讀取的所有專案"
+  },
+  "savedViews": {
+    "trigger": "檢視",
+    "empty": "還沒有儲存的檢視",
+    "shared": "與專案分享",
+    "personal": "只有你",
+    "unsaved": "有未儲存的變更",
+    "saveChanges": "儲存對「{name}」的變更",
+    "saveAsNew": "另存為新檢視",
+    "reset": "捨棄變更",
+    "setMyDefault": "開啟此頁面時使用此檢視",
+    "unsetMyDefault": "不再以此檢視開啟",
+    "setProjectDefault": "設為專案的預設檢視",
+    "unsetProjectDefault": "取消專案預設檢視",
+    "delete": "刪除檢視",
+    "deleteTitle": "刪除「{name}」？",
+    "deleteDescription": "共用此檢視的所有人也會一併失去它。",
+    "dialogHint": "儲存目前的篩選、搜尋和排序。",
+    "name": "名稱",
+    "namePlaceholder": "正式環境中的嚴重錯誤",
+    "nameRequired": "請為檢視命名",
+    "share": "與專案中的所有人分享",
+    "cancel": "取消",
+    "save": "儲存檢視",
+    "saveFailed": "檢視未儲存",
+    "defaultFailed": "預設檢視未變更",
+    "deleteFailed": "檢視未刪除",
+    "sharedWorkspace": "已與所有人分享",
+    "shareWorkspace": "與工作區中的所有人分享",
+    "setWorkspaceDefault": "設為所有人的預設檢視",
+    "unsetWorkspaceDefault": "取消所有人的預設檢視",
+    "loadFailed": "無法載入檢視"
+  },
+  "mobile": {
+    "tabs": "分頁列",
+    "search": "搜尋",
+    "more": "更多",
+    "projects": "專案",
+    "back": "返回",
+    "switchProject": "切換專案，目前：{name}",
+    "switchProjectHint": "切換專案",
+    "chooseProject": "選擇專案",
+    "workspace": "工作區",
+    "allIssues": "所有專案的問題",
+    "install": "安裝 App",
+    "installHint": "從主畫面以全螢幕開啟 Rustrak",
+    "installIntro": "Safari 透過分享選單安裝網頁應用程式，只要點三下。",
+    "installStep1": "在 Safari 工具列中點一下「分享」<share></share>",
+    "installStep2": "選擇「加入主畫面」",
+    "installStep3": "點一下「新增」"
+  },
+  "webVitals": {
+    "title": "Web Vitals",
+    "meta": {
+      "title": "Web Vitals · {project}",
+      "pageTitle": "Web Vitals · {page}",
+      "metricTitle": "{vital} · Web Vitals"
+    },
+    "pages": "{count, plural, other {# 個頁面}}",
+    "score": "效能評分",
+    "bands": {
+      "good": "良好",
+      "meh": "待改善",
+      "poor": "不佳"
+    },
+    "noData": "無資料",
+    "trend": "趨勢",
+    "trendHint": "各時段中，良好、待改善和不佳的頁面載入所占比例。",
+    "browser": "瀏覽器",
+    "allBrowsers": "所有瀏覽器",
+    "noBrowsers": "尚無瀏覽器",
+    "columns": {
+      "page": "頁面",
+      "opportunity": "提升空間",
+      "score": "評分",
+      "pageloads": "頁面載入"
+    },
+    "emptyWindow": "此時段內沒有 Web Vitals",
+    "pageloadsLink": "頁面載入",
+    "empty": {
+      "title": "尚無 Web Vitals",
+      "description": "在瀏覽器 SDK 中加入 <code>browserTracingIntegration()</code>，即可測量真實使用者載入各頁面的狀況。"
+    },
+    "pageSpeedLink": "PageSpeed Insights",
+    "ratings": {
+      "good": "良好",
+      "meh": "待改善",
+      "poor": "不佳"
+    },
+    "assessment": {
+      "label": "Core Web Vitals 評估",
+      "passed": "通過",
+      "failed": "未通過",
+      "passedHint": "LCP、INP 和 CLS 在第 75 百分位均為良好。",
+      "failedHint": "{count, plural, other {在第 75 百分位，{vitals} 未達良好。}}"
+    },
+    "devices": {
+      "device": "裝置",
+      "all": "所有裝置",
+      "mobile": "行動裝置",
+      "desktop": "桌上型裝置",
+      "title": "依裝置",
+      "hint": "手機和電腦的表現各不相同。",
+      "unknown": "未知"
+    },
+    "detail": {
+      "causes": "原因",
+      "causesHint": "測量到該指標的元素，扣分最多的排在最前面。",
+      "pages": "最差的頁面",
+      "pagesHint": "在此指標上扣分最多的頁面。",
+      "samples": "最差的測量結果",
+      "samplesHint": "點選任一筆可開啟其頁面載入的追蹤。",
+      "noTargets": "此時段內 SDK 未回報任何相關元素。",
+      "noTargetsForVital": "FCP 和 TTFB 不是由單一元素造成的：請檢查伺服器的回應，以及阻擋算繪的資源。",
+      "noPages": "此時段內沒有任何頁面有此指標。",
+      "noSamples": "此時段內沒有測量資料。",
+      "times": "{count, plural, other {# 次}}",
+      "device": {
+        "mobile": "行動裝置",
+        "desktop": "桌上型裝置"
+      },
+      "reading": "如何解讀",
+      "readingHint": "Core Web Vitals 以第 75 百分位評定；其他百分位顯示分布情況。",
+      "measured": "此時段內有 {count, plural, other {# 次測量}}。",
+      "howToFix": "如何改善",
+      "howToFixHint": "根據 web.dev，通常的解決方法。",
+      "browsers": "依瀏覽器",
+      "browsersHint": "每個瀏覽器都有自己的評分曲線。"
+    },
+    "vitals": {
+      "lcp": "Largest Contentful Paint：最大的圖片或文字區塊完成繪製的時間。原因通常是圖片過大、伺服器回應慢，或 CSS 與 JavaScript 阻擋算繪。",
+      "inp": "Interaction to Next Paint：頁面回應滑鼠點選、觸控點按或按鍵所花的時間。原因通常是主執行緒上的長時間 JavaScript 工作。",
+      "cls": "Cumulative Layout Shift：載入時內容位移的程度。原因通常是未設定尺寸的圖片、廣告或延後插入的內容。",
+      "fcp": "First Contentful Paint：第一段文字或第一張圖片出現的時間。通常取決於伺服器回應時間和阻擋算繪的資源。",
+      "ttfb": "Time to First Byte：伺服器開始回應所花的時間。原因通常是後端、重新導向或缺少快取。"
+    },
+    "coreTitle": "Core Web Vitals",
+    "otherTitle": "其他指標",
+    "pagesTitle": "頁面",
+    "noDataFor": "此時段內沒有測量資料。",
+    "scoreHint": "效能評分：{band}。它納入所有指標，不只三項 Core Web Vitals。",
+    "trendOf": "{vital} 趨勢",
+    "atP75": "p75",
+    "analyse": "分析 {vital}",
+    "allPages": "所有頁面",
+    "firstFix": {
+      "label": "從這裡開始",
+      "sentence": "<mono>{page}</mono> 的 {vital} 在第 75 百分位為 <value></value>，是拉低評分最多的頁面。",
+      "cause": "主要由 <mono>{cause}</mono> 造成。",
+      "none": "{count, plural, other {沒有急迫的問題：對評分影響最大的 # 個頁面，所有指標都是良好。}}"
+    },
+    "guide": {
+      "more": "在 web.dev 閱讀完整指南",
+      "lcp": [
+        "最大的圖片請使用現代格式（AVIF、WebP），並依實際顯示尺寸提供。",
+        "預先載入它，或設定 fetchpriority=\"high\"；絕對不要對它延遲載入。",
+        "縮短伺服器回應時間，並減少進入頁面前的重新導向。",
+        "將關鍵 CSS 內嵌，並讓阻擋算繪的指令碼延後執行。"
+      ],
+      "inp": [
+        "將長時間的 JavaScript 工作拆成會讓出主執行緒的小工作。",
+        "延後或移除在使用者互動時執行的第三方指令碼。",
+        "事件處理常式中少做一點事：先更新畫面，其餘稍後再做。",
+        "避免每次互動都觸發大範圍重新算繪和強制版面配置。"
+      ],
+      "cls": [
+        "為圖片、影片和 iframe 設定寬度和高度，或設定 aspect-ratio。",
+        "在廣告、嵌入內容和橫幅載入前先預留空間。",
+        "除非使用者要求，否則絕對不要在他們正在閱讀的內容上方插入內容。",
+        "載入網頁字型時使用 font-display，並搭配相近的備用字型。"
+      ],
+      "fcp": [
+        "縮短伺服器回應時間（TTFB）。",
+        "將關鍵 CSS 內嵌，其餘延後載入。",
+        "對非關鍵 JavaScript 使用 defer 或 async。",
+        "對字型等關鍵資源的來源使用 preconnect。"
+      ],
+      "ttfb": [
+        "在靠近使用者的 CDN 上快取回應。",
+        "避免進入頁面前的連續重新導向。",
+        "加快頁面背後的後端處理和資料庫查詢。",
+        "盡可能以串流方式傳送 HTML，或以靜態方式提供。"
+      ]
+    }
+  },
+  "uptime": {
+    "title": "可用性",
+    "newMonitor": "新增監控",
+    "newAlert": "新增警示",
+    "count": "{count, plural, other {# 個監控}}",
+    "downCount": "{count, plural, other {# 個停機}}",
+    "never": "從未",
+    "lastChecked": "上次檢查 {when}",
+    "ms": "{ms} 毫秒",
+    "checksCount": "{count, plural, other {# 次檢查}}",
+    "yes": "是",
+    "no": "否",
+    "pageOf": "第 {page} 頁，共 {total} 頁",
+    "newer": "較新",
+    "older": "較舊",
+    "meta": {
+      "listTitle": "可用性 · {project}",
+      "newTitle": "新增可用性監控 · {project}",
+      "detailTitle": "{monitor} · 可用性",
+      "editTitle": "編輯 {monitor} · 可用性"
+    },
+    "empty": {
+      "title": "URL 停止回應時立即得知",
+      "description": "Rustrak 會依固定間隔請求 URL，連續失敗數次時建立問題。按「新增監控」即可加入。"
+    },
+    "status": {
+      "up": "正常",
+      "down": "停機",
+      "pending": "等待中",
+      "disabled": "已停用"
+    },
+    "columns": {
+      "monitor": "監控",
+      "status": "狀態",
+      "interval": "間隔",
+      "lastCheck": "上次檢查"
+    },
+    "checkColumns": {
+      "status": "狀態",
+      "time": "時間",
+      "code": "HTTP",
+      "duration": "耗時",
+      "reason": "原因"
+    },
+    "checkStatus": {
+      "success": "正常",
+      "failure": "失敗"
+    },
+    "intervals": {
+      "60": "每分鐘",
+      "300": "每 5 分鐘",
+      "600": "每 10 分鐘",
+      "1200": "每 20 分鐘",
+      "1800": "每 30 分鐘",
+      "3600": "每小時"
+    },
+    "detail": {
+      "checks": "檢查",
+      "checksHint": "每次請求，最新的在前。",
+      "noChecks": "尚無檢查紀錄。第一次檢查會在一分鐘內執行。",
+      "config": "設定"
+    },
+    "actions": {
+      "edit": "編輯",
+      "enable": "啟用",
+      "disable": "停用",
+      "enabled": "監控已啟用",
+      "disabled": "監控已停用",
+      "updateFailed": "無法更新監控",
+      "more": "更多動作",
+      "delete": "刪除",
+      "deleteTitle": "刪除 {monitor}？",
+      "deleteDescription": "它的檢查紀錄會一併刪除，問題會保留。",
+      "confirmDelete": "刪除",
+      "cancel": "取消",
+      "deleted": "監控已刪除",
+      "deleteFailed": "無法刪除監控"
+    },
+    "form": {
+      "newTitle": "新增可用性監控",
+      "newDescription": "伺服器依固定間隔請求的 URL。",
+      "editTitle": "編輯 {monitor}",
+      "editDescription": "變更從下一次檢查起生效。",
+      "sectionMonitor": "監控",
+      "sectionRequest": "請求",
+      "sectionSchedule": "排程與門檻",
+      "name": "名稱",
+      "namePlaceholder": "API 健康狀態",
+      "environment": "環境",
+      "url": "URL",
+      "method": "方法",
+      "headers": "標頭",
+      "headerName": "名稱",
+      "headerValue": "值",
+      "addHeader": "新增標頭",
+      "removeHeader": "移除標頭",
+      "body": "請求內文",
+      "bodyHint": "每次請求都原樣傳送。",
+      "interval": "間隔",
+      "timeout": "逾時",
+      "timeoutHint": "請求超過多久就視為失敗。",
+      "msSuffix": "毫秒",
+      "downtimeThreshold": "判定停機",
+      "downtimeThresholdHint": "連續幾次檢查失敗後建立問題。",
+      "recoveryThreshold": "判定復原",
+      "recoveryThresholdHint": "連續幾次檢查成功後解決問題。",
+      "checksSuffix": "次檢查",
+      "traceSampling": "取樣追蹤",
+      "traceSamplingHint": "將 sentry-trace 標頭以「已取樣」傳送，讓請求以追蹤的形式顯示。",
+      "cancel": "取消",
+      "create": "建立監控",
+      "save": "儲存",
+      "created": "監控已建立",
+      "saved": "監控已儲存",
+      "saveFailed": "無法儲存監控",
+      "assertion": "斷言",
+      "assertionHint": "回應必須通過的條件，使用 Sentry 格式的 JSON。留空則檢查是否為 2xx 回應。",
+      "format": "格式化"
+    },
+    "validation": {
+      "nameRequired": "請輸入名稱。",
+      "tooLong": "最多 {max} 個字元。",
+      "numberRange": "請輸入 {min} 到 {max} 之間的整數。",
+      "urlInvalid": "請輸入 http 或 https URL。",
+      "headerName": "每個標頭都需要名稱。",
+      "environmentRequired": "請輸入環境。",
+      "assertionJson": "請輸入一個 JSON 物件。"
+    }
+  }
+}

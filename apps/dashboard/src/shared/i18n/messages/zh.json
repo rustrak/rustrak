@@ -2,11 +2,13 @@
   "locale": {
     "en": "English",
     "zh": "简体中文",
+    "zh-TW": "繁體中文（台灣）",
     "fr": "Français",
     "es": "Español",
     "ro": "Română",
     "ja": "日本語",
     "ko": "한국어",
+    "pt": "Português (Brasil)",
     "label": "语言",
     "storedOnAccount": "已保存到您的账户。",
     "saveFailed": "无法保存您的语言设置。",
@@ -1755,6 +1757,9 @@
       "method": "方法",
       "url": "URL",
       "queryString": "查询字符串",
+      "body": "请求体",
+      "fragment": "片段",
+      "cookies": "Cookie",
       "headers": "请求头",
       "extraData": "附加数据"
     },

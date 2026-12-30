@@ -2,11 +2,13 @@
   "locale": {
     "en": "English",
     "zh": "简体中文",
+    "zh-TW": "繁體中文（台灣）",
     "fr": "Français",
     "es": "Español",
     "ro": "Română",
     "ja": "日本語",
     "ko": "한국어",
+    "pt": "Português (Brasil)",
     "label": "언어",
     "storedOnAccount": "계정에 저장되었습니다.",
     "saveFailed": "언어를 저장하지 못했습니다.",
@@ -1755,6 +1757,9 @@
       "method": "메서드",
       "url": "URL",
       "queryString": "쿼리 문자열",
+      "body": "본문",
+      "fragment": "프래그먼트",
+      "cookies": "쿠키",
       "headers": "헤더",
       "extraData": "추가 데이터"
     },

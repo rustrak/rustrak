@@ -1004,6 +1004,7 @@ impl ErrorProcessor {
         }
         drop_stale_breadcrumbs(&mut event_data);
         move_custom_user_keys_into_data(&mut event_data);
+        crate::services::request_normalization::normalize_request(&mut event_data);
         crate::services::event_trim::cap_stack_frames(&mut event_data);
         // Up to 0.40 a bare array was grouped by its frames as they came.
         let bare_key =
@@ -1133,10 +1134,12 @@ impl ErrorProcessor {
         let grouping_key_hash = hash_grouping_key(&grouping_key);
         let mut legacy_grouping_key_hashes = Vec::new();
         if feedback.is_none() && occurrence.is_none() {
-            let key_v3 = (!fields_before.is_empty()).then(|| {
-                crate::services::calculate_grouping_key_v3(&mut event_data, &mut fields_before)
-            });
-            for key in key_v3.into_iter().chain(bare_key).chain([
+            let keys_v3: Vec<String> = [&mut fields_before.in_0_41, &mut fields_before.in_0_40]
+                .into_iter()
+                .filter(|before| !before.is_empty())
+                .map(|before| crate::services::calculate_grouping_key_v3(&mut event_data, before))
+                .collect();
+            for key in keys_v3.into_iter().chain(bare_key).chain([
                 crate::services::calculate_grouping_key_v2(&event_data),
                 crate::services::calculate_grouping_key_v1(&event_data),
             ]) {

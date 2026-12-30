@@ -36,6 +36,7 @@ import { RepositoryIssueButton } from '@/features/repository/ui/components/repos
 import { userQueries } from '@/features/user/api/queries';
 import { startIfAllowed } from '@/shared/api/permissions';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { absoluteUrl } from '@/shared/lib/base-path';
 import { usePageTrail } from '@/shared/ui/hooks/use-page-trail';
 import { usePermissions } from '@/shared/ui/hooks/use-permissions';
 import { EventNavigator } from './$eventId/-components/event-navigator';
@@ -256,7 +257,9 @@ function EventView() {
             projectId,
             // The event on screen, not the address: while the next event
             // loads, the address already names it.
-            url: `${window.location.origin}/projects/${projectId}/issues/${issueId}/events/${eventId}`,
+            url: absoluteUrl(
+              `/projects/${projectId}/issues/${issueId}/events/${eventId}`,
+            ),
           })
         }
       />

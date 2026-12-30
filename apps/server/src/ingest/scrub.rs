@@ -10,6 +10,8 @@ use bytes::Bytes;
 use serde_json::Value;
 
 use super::EnvelopeItemKind;
+use super::envelope::Attachment;
+use crate::models::span_v2::rename_deprecated;
 use crate::pii::{DataScrubbing, Item, Scrubber};
 
 /// Where an event holds an address: the object, and its key.
@@ -22,7 +24,13 @@ const EVENT_FIELDS: [(&str, &str); 3] = [
 /// The attributes of a log, span or metric that hold one, and the keys of
 /// a legacy span's `data` that do. Relay's `@ip:replace` also catches these
 /// in span data; until that runs here (#662), they are removed by name.
-const ATTRIBUTES: [&str; 2] = ["client.address", "user.ip_address"];
+/// The last two are their older names, which a v2 span keeps beside them.
+const ATTRIBUTES: [&str; 4] = [
+    "client.address",
+    "user.ip_address",
+    "http.client_ip",
+    "sentry.user.ip",
+];
 
 /// What is taken out of an item before it is stored: the data scrubber's
 /// work and, with `scrub_ip_addresses`, the client's address.
@@ -73,8 +81,33 @@ impl Scrub {
         }
     }
 
-    /// A `replay_event`, or the one in a `replay_video`, scrubbed. The
-    /// recording is left alone, as Relay leaves it.
+    /// `attachment` scrubbed, as Relay scrubs one with Advanced Data
+    /// Scrubbing rules (see [`Scrubber::attachment`]).
+    pub fn attachment(&self, mut attachment: Attachment) -> Attachment {
+        let kind = attachment.attachment_type.as_deref();
+        // One too large to be kept is dropped later on, unread.
+        let fits = attachment.payload.len() <= super::MAX_ATTACHMENT_SIZE;
+        let Some(scrubber) = self
+            .scrubber
+            .as_deref()
+            .filter(|s| fits && s.scrubs_attachment(kind))
+        else {
+            return attachment;
+        };
+        let mut data = attachment.payload.to_vec();
+        let name = attachment.filename.as_deref().unwrap_or_default();
+        if scrubber.attachment(name, attachment.attachment_type.as_deref(), &mut data) {
+            attachment.payload = data.into();
+        }
+        attachment
+    }
+
+    /// What scrubs a replay's recording, which is read where it is stored.
+    pub fn scrubber(&self) -> Option<Arc<Scrubber>> {
+        self.scrubber.clone()
+    }
+
+    /// A `replay_event`, or the one in a `replay_video`, scrubbed.
     pub fn replay_event(&self, payload: Bytes) -> Bytes {
         self.edit(payload, Item::Replay)
     }
@@ -88,6 +121,17 @@ impl Scrub {
         let Ok(mut json) = serde_json::from_slice::<Value>(&payload) else {
             return payload;
         };
+        // Before it is scrubbed, as Relay does: a rule names the current ones.
+        if item == Item::Spans
+            && let Some(spans) = json.get_mut("items").and_then(Value::as_array_mut)
+        {
+            for span in spans {
+                if let Some(attributes) = span.get_mut("attributes").and_then(Value::as_object_mut)
+                {
+                    rename_deprecated(attributes);
+                }
+            }
+        }
         if !self.value(item, &mut json) {
             return payload;
         }

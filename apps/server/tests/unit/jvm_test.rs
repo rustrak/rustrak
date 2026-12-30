@@ -382,6 +382,16 @@ fn detects_jvm_events_like_sentry() {
         "exception": {"values": [{"stacktrace": {"frames": [{"platform": "java"}]}}]}
     })));
     assert!(is_jvm_event(&json!({
+        "threads": {"values": [{}, {"stacktrace": {"frames": [{}, {"platform": "java"}]}}]}
+    })));
+    assert!(is_jvm_event(&json!({
+        "stacktrace": {"frames": [{"platform": "java"}]}
+    })));
+    assert!(!is_jvm_event(&json!({
+        "platform": "python",
+        "exception": {"values": [{"stacktrace": {"frames": [{"function": "f"}]}}]}
+    })));
+    assert!(is_jvm_event(&json!({
         "debug_meta": {"images": [{"type": "proguard", "uuid": MAPPING_UUID}]}
     })));
     assert!(!is_jvm_event(&json!({"platform": "javascript"})));

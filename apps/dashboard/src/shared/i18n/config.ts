@@ -8,7 +8,17 @@
  * reader to any browser.
  */
 
-export const LOCALES = ['en', 'zh', 'fr', 'es', 'ro', 'ja', 'ko'] as const;
+export const LOCALES = [
+  'en',
+  'zh',
+  'zh-TW',
+  'fr',
+  'es',
+  'ro',
+  'ja',
+  'ko',
+  'pt',
+] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -40,14 +50,15 @@ export const FALLBACK_TIME_ZONE = 'UTC';
  *    authenticated — the login, the invitation and the 404 all render with no
  *    user to read a preference from. This is `navigator.languages`, the same
  *    list the browser used to send as `Accept-Language`, already in preference
- *    order. Matched on the base tag, so `zh-CN`, `zh-TW` and `zh-Hans` all
- *    reach `zh`.
+ *    order. Matched on the base tag, so `fr-CA` reaches `fr`, except that
+ *    Chinese is told apart by script: `zh-TW`, `zh-HK` and `zh-Hant` reach
+ *    `zh-TW`, and every other `zh` reaches `zh`.
  * 3. **English**, because a dashboard has to render something.
  *
  * The stored value is validated rather than trusted: the server accepts any
  * well-formed language tag by design (it has no business knowing which ones
- * this dashboard ships), so `pt-BR` can legitimately be in the column while
- * there are no Portuguese messages to render.
+ * this dashboard ships), so `de-AT` can legitimately be in the column while
+ * there are no German messages to render.
  */
 export function resolveLocale(
   preferred: string | null | undefined,
@@ -56,12 +67,29 @@ export function resolveLocale(
   if (isLocale(preferred ?? undefined)) return preferred as Locale;
 
   for (const tag of accepted) {
-    const base = tag.split('-')[0].trim().toLowerCase();
-    const match = LOCALES.find((locale) => locale === base);
+    const wanted = isTraditionalChinese(tag)
+      ? 'zh-TW'
+      : tag.split('-')[0].trim().toLowerCase();
+    const match = LOCALES.find((locale) => locale === wanted);
     if (match) return match;
   }
 
   return DEFAULT_LOCALE;
+}
+
+/**
+ * Whether a language tag asks for Chinese in Traditional script: by naming the
+ * script, or by naming a region that writes in it. An extension or a private
+ * use part (`zh-CN-x-tw`) says nothing about either.
+ */
+function isTraditionalChinese(tag: string): boolean {
+  const [language] = tag
+    .trim()
+    .toLowerCase()
+    .split(/-[a-z\d]-/);
+  const [base, ...subtags] = language.split('-');
+  if (base !== 'zh' || subtags.includes('hans')) return false;
+  return ['hant', 'tw', 'hk', 'mo'].some((part) => subtags.includes(part));
 }
 
 /** Whether `value` is a zone this runtime can actually format with. */

@@ -2,11 +2,13 @@
   "locale": {
     "en": "English",
     "zh": "简体中文",
+    "zh-TW": "繁體中文（台灣）",
     "fr": "Français",
     "es": "Español",
     "ro": "Română",
     "ja": "日本語",
     "ko": "한국어",
+    "pt": "Português (Brasil)",
     "label": "言語",
     "storedOnAccount": "アカウントに保存しました。",
     "saveFailed": "言語を保存できませんでした。",
@@ -1755,6 +1757,9 @@
       "method": "メソッド",
       "url": "URL",
       "queryString": "クエリ文字列",
+      "body": "本文",
+      "fragment": "フラグメント",
+      "cookies": "Cookie",
       "headers": "ヘッダー",
       "extraData": "追加データ"
     },

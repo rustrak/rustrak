@@ -2,11 +2,13 @@
   "locale": {
     "en": "English",
     "zh": "简体中文",
+    "zh-TW": "繁體中文（台灣）",
     "fr": "Français",
     "es": "Español",
     "ro": "Română",
     "ja": "日本語",
     "ko": "한국어",
+    "pt": "Português (Brasil)",
     "label": "Idioma",
     "storedOnAccount": "Guardado en tu cuenta.",
     "saveFailed": "No se pudo guardar tu idioma.",
@@ -1755,6 +1757,9 @@
       "method": "Método",
       "url": "URL",
       "queryString": "Cadena de consulta",
+      "body": "Cuerpo",
+      "fragment": "Fragmento",
+      "cookies": "Cookies",
       "headers": "Cabeceras",
       "extraData": "Datos adicionales"
     },

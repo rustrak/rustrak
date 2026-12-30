@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { userMutations } from '@/features/user/api/mutations';
 import { reachesProjects } from '@/features/user/model/assignments';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { absoluteUrl } from '@/shared/lib/base-path';
 import { copyToClipboard } from '@/shared/lib/clipboard';
 import { applyServerFieldErrors } from '@/shared/lib/form-errors';
 import { revalidateLogic, useAppForm } from '@/shared/ui/components/app-form';
@@ -169,7 +170,7 @@ export function InviteForm({
       });
       return;
     }
-    const link = `${window.location.origin}/invite/${invitation.token}`;
+    const link = absoluteUrl(`/invite/${invitation.token}`);
     const copied = await copyToClipboard(link);
     if (deliverByEmail) {
       // The invitation exists; only the email failed.

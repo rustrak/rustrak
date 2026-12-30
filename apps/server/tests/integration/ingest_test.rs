@@ -40,6 +40,19 @@ where
     .await
 }
 
+/// Rows written in bulk get ids that follow time: random ones dirty a page
+/// of the primary-key index per row.
+async fn assert_time_ordered_ids(pool: &rustrak::db::DbPool, select_ids: &'static str) {
+    let ids: Vec<Uuid> = sqlx::query_scalar(select_ids)
+        .fetch_all(pool)
+        .await
+        .unwrap();
+    assert!(!ids.is_empty());
+    for id in ids {
+        assert_eq!(id.get_version_num(), 7, "{select_ids}: {id}");
+    }
+}
+
 /// Creates a minimal valid Sentry envelope
 fn create_envelope(event_id: &str, event_json: &str) -> Vec<u8> {
     let envelope = format!(
@@ -91,6 +104,7 @@ async fn test_ingest_log_envelope_stores_rows() {
         .await
         .unwrap();
     assert_eq!(count, 2, "two-item log container → two stored rows");
+    assert_time_ordered_ids(&db.pool, "SELECT id FROM logs").await;
 }
 
 /// One `trace_metric` item per envelope, with its item headers.
@@ -141,6 +155,7 @@ async fn test_ingest_trace_metric_envelope_stores_one_row_per_metric() {
         status.is_success(),
         "trace_metric envelope should return 200"
     );
+    assert_time_ordered_ids(&db.pool, "SELECT id FROM trace_metrics").await;
 
     type Row = (
         String,

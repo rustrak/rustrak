@@ -1,7 +1,7 @@
 # Rustrak Dashboard
 
 React 19, TanStack Router in file-based mode, Vite, Tailwind and `@rustrak/ui`,
-`use-intl` for `en`, `zh`, `fr`, `es`, `ro`, `ja` and `ko`. Root context: `/CLAUDE.md`.
+`use-intl` for `en`, `zh`, `zh-TW`, `fr`, `es`, `ro`, `ja`, `ko` and `pt`. Root context: `/CLAUDE.md`.
 
 It compiles to static files and **the Rust server hands them out**. There is no
 Node process in production, no second container, and no separate origin. The
@@ -75,6 +75,11 @@ Everything follows from that:
 
 - `api()` builds the client against `window.location.origin`
   (`src/shared/api/rustrak.ts`). No API URL to configure, in either environment.
+- The server may be under a sub-path (`PUBLIC_URL=https://example.com/rustrak`).
+  The router adds it to links by itself; any other address of this server
+  (`<img src>`, `<a href>` to a file, `fetch`, a link to copy) goes through
+  `withBase` or `absoluteUrl` (`src/shared/lib/base-path.ts`). The
+  `base-path` architecture test catches an address that does not.
 - The session cookie is first-party in both, so no `SameSite=None`, no
   third-party cookie policy to fight, and nothing parses `Set-Cookie` by hand.
 - No CORS on the dashboard's path at all. The server's permissive CORS exists
@@ -311,7 +316,7 @@ changes, since sign-in stays inside the SPA and boot resolved them for nobody.
 
 - No date or number formatting library. Everything goes through `use-intl`'s
   `useFormatter`, and the option sets are named once in `shared/i18n/config.ts`.
-- A new user-facing sentence goes in **all seven** `messages/*.json`.
+- A new user-facing sentence goes in **all nine** `messages/*.json`.
   `locale-completeness` and `message-keys` fail the build otherwise.
 - `useTranslations` comes from `shared/i18n/use-translations.ts`, never from
   `use-intl`. In Korean it resolves a particle written in both forms after a

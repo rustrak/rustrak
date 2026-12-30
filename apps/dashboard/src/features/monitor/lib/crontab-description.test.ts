@@ -14,8 +14,14 @@ describe('describeCrontab', () => {
     );
   });
 
-  it('maps the Chinese locale to cronstrue name for it', () => {
+  it('maps the Chinese locales to cronstrue names for them', () => {
     expect(describeCrontab('0 3 * * *', 'zh')).not.toBe('At 03:00');
+    expect(describeCrontab('*/15 * * * *', 'zh-TW')).toBe('每 15 分鐘');
+  });
+
+  it('reads a crontab in Brazilian Portuguese', () => {
+    expect(describeCrontab('0 3 * * *', 'pt')).toBe('Às 03:00');
+    expect(describeCrontab('*/15 * * * *', 'pt')).toBe('A cada 15 minutos');
   });
 
   it('is null for something it cannot read', () => {

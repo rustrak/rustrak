@@ -34,6 +34,7 @@ impl TransactionProcessor {
         // The pipeline drops just this item (`drop_malformed_item`).
         let mut data: serde_json::Value = serde_json::from_slice(&work)
             .map_err(|e| AppError::Validation(format!("Invalid transaction JSON: {}", e)))?;
+        crate::services::request_normalization::normalize_request(&mut data);
         ctx.scrub.value(crate::pii::Item::Event, &mut data);
 
         // Relay drops a transaction from before 1970, and removes such spans.
@@ -95,7 +96,8 @@ impl TransactionProcessor {
         let sdk_name = extract_str(sdk, "name", 255);
         let sdk_version = extract_str(sdk, "version", 255);
 
-        let id = Uuid::new_v4();
+        // Time-ordered: a random id dirties a page of the primary-key index per row.
+        let id = Uuid::now_v7();
 
         // A page load's vitals, the ones Sentry's Web Vitals reads from a
         // transaction (`span.op:pageload`).

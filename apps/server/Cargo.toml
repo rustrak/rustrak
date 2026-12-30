@@ -1,6 +1,6 @@
 [package]
 name = "rustrak"
-version = "0.40.2"
+version = "0.41.0"
 edition = "2024"
 authors = ["Rustrak Team"]
 description = "Ultra-lightweight error tracking server compatible with Sentry SDKs"
@@ -62,7 +62,7 @@ sqlx = { version = "0.9.1", features = [
 ] }
 
 # UUID generation
-uuid = { version = "1.29.3", features = ["v4", "serde"] }
+uuid = { version = "1.29.3", features = ["v4", "v7", "serde"] }
 
 # Slug generation
 slug = "0.1.6"
@@ -75,6 +75,10 @@ rand = "0.10.5"
 
 # Hex encoding
 hex = "0.4.3"
+
+# OpenTelemetry traces (OTLP): the messages alone, no gRPC client or server.
+opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic-messages", "trace", "with-serde"] }
+prost = "0.14.6"
 
 # Compression (for decompressing gzip/deflate/brotli/zstd payloads)
 flate2 = "1.1.11"
@@ -93,6 +97,8 @@ serde_json_path = "0.7.2"
 
 # Hashing (for grouping key hash)
 regex = "1.13.2"
+# Reading a minidump to scrub its parts as Relay does.
+minidump = "0.28.1"
 sha2 = "0.11.3"
 
 # Plugins: the manifest's version ranges.
@@ -190,6 +196,8 @@ minisign-verify = "0.3.2"
 nix = { version = "0.32.0", default-features = false, features = ["fs", "process"] }
 
 [dev-dependencies]
+minidump-synth = "0.28.1"
+test-assembler = "0.1.6"
 # The crate depends on itself so the integration tests, which are separate
 # crates, get `test-seams` enabled. Gating the seams on `debug_assertions`
 # instead made `cargo test --release` fail to compile.

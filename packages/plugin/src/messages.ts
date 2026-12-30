@@ -11,16 +11,33 @@ import { paths } from './config.ts';
  * apps/dashboard/src/shared/i18n/config.ts): a plugin missing one shows its
  * readers English there.
  */
-export const LOCALES = ['en', 'zh', 'fr', 'es', 'ro', 'ja', 'ko'] as const;
+export const LOCALES = [
+  'en',
+  'zh',
+  'zh-TW',
+  'fr',
+  'es',
+  'ro',
+  'ja',
+  'ko',
+  'pt',
+] as const;
 
-/** One warning per language of Rustrak's that `has` lacks. */
+/**
+ * One warning per language of Rustrak's that `has` lacks. With `base`, a
+ * regional one (`zh-TW`) falls back to its base language (`zh`) before English.
+ */
 export function missingLocales(
   has: (locale: string) => boolean,
   file: (locale: string) => string,
+  { base = false } = {},
 ): string[] {
-  return LOCALES.filter((l) => !has(l)).map(
-    (l) => `${file(l)} is missing: readers in ${l} see English`,
-  );
+  return LOCALES.filter((l) => !has(l)).map((l) => {
+    const parent = l.split('-')[0]!;
+    const shown =
+      base && parent !== l && has(parent) ? file(parent) : 'English';
+    return `${file(l)} is missing: readers in ${l} see ${shown}`;
+  });
 }
 
 export type Messages = { [key: string]: string | Messages };

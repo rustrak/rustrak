@@ -26,10 +26,32 @@ describe('resolveLocale', () => {
     expect(resolveLocale(undefined, ['zh-Hans-CN'])).toBe('zh');
   });
 
-  it('matches on the base tag, so every zh-* reaches zh', () => {
-    for (const tag of ['zh-CN', 'zh-TW', 'zh-Hans', 'ZH-hant']) {
+  it('reaches zh from every Chinese written in Simplified script', () => {
+    for (const tag of ['zh', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-HK']) {
       expect(resolveLocale(null, [tag])).toBe('zh');
     }
+  });
+
+  it('reaches zh-TW from every Chinese written in Traditional script', () => {
+    for (const tag of ['zh-TW', 'zh-HK', 'zh-MO', 'ZH-hant', 'zh-Hant-TW']) {
+      expect(resolveLocale(null, [tag])).toBe('zh-TW');
+    }
+  });
+
+  it('reads neither script nor region from an extension or private use', () => {
+    expect(resolveLocale(null, ['zh-CN-x-tw'])).toBe('zh');
+    expect(resolveLocale(null, ['zh-CN-u-rg-twzzzz'])).toBe('zh');
+    expect(resolveLocale(null, ['zh-Hant-x-hans'])).toBe('zh-TW');
+  });
+
+  it('keeps a stored Chinese apart from the browser one', () => {
+    expect(resolveLocale('zh', ['zh-TW'])).toBe('zh');
+    expect(resolveLocale('zh-TW', ['zh-CN'])).toBe('zh-TW');
+  });
+
+  it('reaches pt from both Brazilian and European Portuguese', () => {
+    expect(resolveLocale(null, ['pt-BR', 'en'])).toBe('pt');
+    expect(resolveLocale(null, ['pt-PT', 'en'])).toBe('pt');
   });
 
   it('takes the browser list in the order it is given', () => {
@@ -38,15 +60,15 @@ describe('resolveLocale', () => {
   });
 
   it('skips languages this app has no messages for', () => {
-    expect(resolveLocale(null, ['de', 'pt', 'fr'])).toBe('fr');
+    expect(resolveLocale(null, ['de', 'it', 'fr'])).toBe('fr');
   });
 
   // The server accepts any well-formed language tag by design — it has no
-  // business knowing which ones this dashboard ships — so `pt-BR` can be in
-  // the column with no Portuguese messages to render it with.
+  // business knowing which ones this dashboard ships — so `de-AT` can be in
+  // the column with no German messages to render it with.
   it('does not trust a stored language it has no messages for', () => {
-    expect(resolveLocale('pt-BR', ['fr'])).toBe('fr');
-    expect(resolveLocale('pt-BR', [])).toBe('en');
+    expect(resolveLocale('de-AT', ['fr'])).toBe('fr');
+    expect(resolveLocale('de-AT', [])).toBe('en');
   });
 
   it('answers English when nothing else matches', () => {

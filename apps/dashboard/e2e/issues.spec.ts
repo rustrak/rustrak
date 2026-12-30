@@ -144,6 +144,44 @@ test.describe('issues', () => {
     ).toContainText(second.name);
   });
 
+  test('the all-projects list also shows the resolved issues of every project', async ({
+    page,
+    request,
+  }) => {
+    const marker = unique('done');
+    const projects = [
+      await createProject(request),
+      await createProject(request),
+    ];
+    for (const { id, dsn } of projects) {
+      const { issueId } = await sendError(request, dsn, {
+        type: 'ResolvedError',
+        value: marker,
+      });
+      const resolved = await request.patch(
+        `/api/projects/${id}/issues/${issueId}`,
+        { data: { status: 'resolved' } },
+      );
+      expect(resolved.ok()).toBe(true);
+    }
+
+    await page.goto(`/issues?q=${marker}`);
+    const rows = page
+      .getByRole('row')
+      .filter({ hasText: `ResolvedError: ${marker}` });
+    await expect(page.getByText('No issues found')).toBeVisible();
+    await expect(rows).toHaveCount(0);
+
+    await page.getByRole('radio', { name: 'Resolved' }).click();
+    await expect(rows).toHaveCount(projects.length);
+    // The search stays: only the state changes. Read from the address, since
+    // the rows would be there without it too.
+    await expect(page).toHaveURL((url) => url.searchParams.get('q') === marker);
+    for (const { name } of projects) {
+      await expect(rows.filter({ hasText: name })).toHaveCount(1);
+    }
+  });
+
   test('resolving the selected issues leaves the rest open', async ({
     page,
     request,

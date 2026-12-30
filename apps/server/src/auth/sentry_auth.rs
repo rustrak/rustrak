@@ -3,11 +3,14 @@ use std::collections::HashMap;
 /// Parses the X-Sentry-Auth header value
 /// Format: "Sentry sentry_key=xxx, sentry_version=7, sentry_client=..."
 pub fn parse_sentry_auth_header(header_value: &str) -> HashMap<String, String> {
-    if !header_value.starts_with("Sentry ") {
+    // In any case, as Relay reads it: OpenTelemetry exporters are commonly set
+    // up with `sentry`.
+    let Some((scheme, pairs)) = header_value.split_once(' ') else {
+        return HashMap::new();
+    };
+    if !scheme.eq_ignore_ascii_case("sentry") {
         return HashMap::new();
     }
-
-    let pairs = &header_value["Sentry ".len()..];
 
     pairs
         .split(',')

@@ -292,9 +292,10 @@ export function groupWarnings(warnings: string[]): string[] {
   const missing = new Map<string, string[]>();
   const out: string[] = [];
   for (const warning of warnings) {
-    const m = /^(readme|src\/messages)\/([\w-]+)\.(?:md|json) is missing/.exec(
-      warning,
-    );
+    const m =
+      /^(readme|src\/messages)\/([\w-]+)\.(?:md|json) is missing: .* see English$/.exec(
+        warning,
+      );
     if (!m) {
       out.push(warning);
       continue;

@@ -65,6 +65,30 @@ async fn a_segment_that_is_no_json_array_is_dropped_alone() {
     );
 }
 
+/// Without the data scrubber, which reads every recording too, a broken
+/// one is still found and dropped.
+#[actix_web::test]
+async fn without_the_data_scrubber_a_broken_segment_is_still_dropped() {
+    let s = setup().await;
+    sqlx::query("UPDATE projects SET scrub_data = FALSE WHERE id = $1")
+        .bind(s.project_id)
+        .execute(&s.db.pool)
+        .await
+        .unwrap();
+    let id = Uuid::new_v4();
+    assert_eq!(
+        send(&s, segment_with(id, 0, SNAPSHOT, json!({}))).await,
+        200
+    );
+    for broken in [r#"[{"type":4, "#, "{}", "[1] [2]", "[}"] {
+        assert_eq!(send(&s, segment_with(id, 1, broken, json!({}))).await, 200);
+    }
+    let replay = ReplayService::get(&s.db.pool, s.project_id, id)
+        .await
+        .unwrap();
+    assert_eq!(replay.segment_count, 1);
+}
+
 /// The address a replay is stored with, as its `user.ip` tag and as the name
 /// the list gives someone with no other.
 async fn address_of(s: &Setup, id: Uuid) -> Option<String> {
@@ -358,6 +382,7 @@ async fn a_segment_waits_while_others_are_in_memory() {
                 project_id,
                 Some(&id.to_string()),
                 ReplaySegment {
+                    scrubber: None,
                     event: Some(event.into()),
                     recording: recording.into(),
                     video: None,

@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { useFormatter } from 'use-intl';
 import { userMutations } from '@/features/user/api/mutations';
 import { useTranslations } from '@/shared/i18n/use-translations';
+import { absoluteUrl } from '@/shared/lib/base-path';
 import { copyToClipboard } from '@/shared/lib/clipboard';
 import { type Translate } from '@/shared/lib/error-copy';
 import { useToastFailure } from '@/shared/ui/hooks/use-toast-failure';
@@ -34,7 +35,7 @@ interface PendingInvitationsProps {
  * over nothing in the component.
  */
 async function handleCopy(token: string, t: Translate) {
-  const link = `${window.location.origin}/invite/${token}`;
+  const link = absoluteUrl(`/invite/${token}`);
   if (await copyToClipboard(link)) {
     toast.success(t('toast.linkCopied'));
   } else {

@@ -92,6 +92,24 @@ const hex = (bytes: number) =>
     b.toString(16).padStart(2, '0'),
   ).join('');
 
+/**
+ * Where a DSN sends, as an SDK reads it: the last segment is the project, and
+ * what comes before is the path of a server under one (`/rustrak/1`).
+ *
+ * The DSN's own origin, not the suite's: a DSN naming the wrong server must
+ * fail here the way it would fail for an SDK.
+ */
+function readDsn(dsn: string) {
+  const { username: key, pathname, origin } = new URL(dsn);
+  const at = pathname.lastIndexOf('/');
+  const project = pathname.slice(at + 1);
+  return {
+    key,
+    projectId: Number(project),
+    url: `${origin}${pathname.slice(0, at)}/api/${project}/envelope/`,
+  };
+}
+
 /** Posts a Sentry envelope to the DSN, authenticated by its public key. */
 export async function sendEnvelope(
   request: APIRequestContext,
@@ -101,9 +119,7 @@ export async function sendEnvelope(
   /** More of the envelope's header, such as the DSC's `trace`. */
   envelope: object = {},
 ) {
-  // The DSN's own origin, not the suite's: a DSN naming the wrong server must
-  // fail here the way it would fail for an SDK.
-  const { username: key, pathname, origin } = new URL(dsn);
+  const { key, url } = readDsn(dsn);
   const body = [
     JSON.stringify({ event_id: eventId, ...envelope }),
     ...items.flatMap(([header, payload]) => [
@@ -111,7 +127,7 @@ export async function sendEnvelope(
       JSON.stringify(payload),
     ]),
   ].join('\n');
-  const response = await request.post(`${origin}/api${pathname}/envelope/`, {
+  const response = await request.post(url, {
     headers: {
       'Content-Type': 'application/x-sentry-envelope',
       'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${key}`,
@@ -147,7 +163,7 @@ export async function sendError(
   dsn: string,
   error: ErrorEvent,
 ): Promise<{ issueId: string; projectId: number; eventId: string }> {
-  const projectId = Number(new URL(dsn).pathname.slice(1));
+  const { projectId } = readDsn(dsn);
   const eventId = hex(16);
   const response = await sendEnvelope(
     request,
@@ -228,7 +244,7 @@ export async function sendReplay(
   } = {},
 ): Promise<string> {
   const { replay_id: replayId = hex(16), segment_id: segment = 0 } = fields;
-  const { username: key, pathname, origin } = new URL(dsn);
+  const { key, url } = readDsn(dsn);
   const at = (i: number) => (events.at(i) as { timestamp: number }).timestamp;
   // Started at the first event recorded, sent at the last, as the SDK does.
   const event = JSON.stringify({
@@ -251,7 +267,7 @@ export async function sendReplay(
     }),
     recording,
   ].join('\n');
-  const response = await request.post(`${origin}/api${pathname}/envelope/`, {
+  const response = await request.post(url, {
     headers: {
       'Content-Type': 'application/x-sentry-envelope',
       'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${key}`,
@@ -292,7 +308,7 @@ export async function sendMobileReplay(
   segments: { video: Buffer; duration: number; events: object[] }[],
 ): Promise<string> {
   const replayId = hex(16);
-  const { username: key, pathname, origin } = new URL(dsn);
+  const { key, url } = readDsn(dsn);
   const size = { width: 180, height: 320 };
   let at = start;
   for (const [segmentId, { video, duration, events }] of segments.entries()) {
@@ -327,7 +343,7 @@ export async function sendMobileReplay(
       ),
       replay_video: video,
     });
-    const response = await request.post(`${origin}/api${pathname}/envelope/`, {
+    const response = await request.post(url, {
       headers: {
         'Content-Type': 'application/x-sentry-envelope',
         'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${key}`,
@@ -500,7 +516,7 @@ export async function sendFeedback(
   expect(response.ok()).toBe(true);
 
   // Stored in the background, like an error: the inbox does not poll.
-  const projectId = Number(new URL(dsn).pathname.slice(1));
+  const { projectId } = readDsn(dsn);
   await expect
     .poll(async () => {
       const { items } = await (

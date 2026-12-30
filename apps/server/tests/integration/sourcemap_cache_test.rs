@@ -6,10 +6,12 @@
 //! store and parsing it.
 
 use crate::common::TestDb;
+use crate::common::fixtures::{SHOP_BUNDLE, SHOP_MAP, shop_event};
 use async_trait::async_trait;
 use bytes::Bytes;
 use rustrak::models::CreateProject;
 use rustrak::services::ProjectService;
+use rustrak::services::function_names::MAX_FILE_SIZE;
 use rustrak::services::sourcemap::{DbSourceMapProvider, rewrite_frames};
 use rustrak::services::sourcemap_store::{SourceMapStore, StoreError};
 use serde_json::{Value, json};
@@ -94,13 +96,34 @@ fn push_uuid_bind(qb: &mut sqlx::QueryBuilder<rustrak::db::Db>, value: &str) {
     qb.push_bind(uuid::Uuid::parse_str(value).expect("value must be a valid uuid"));
 }
 
-/// Registers `data` under `storage_key` for `debug_id` in `project_id`,
-/// exactly as a finished assembly would.
 async fn register_sourcemap(
     pool: &rustrak::db::DbPool,
     store: &CountingStore,
     project_id: i32,
     debug_id: &str,
+    storage_key: &str,
+    data: Bytes,
+) {
+    register_file(
+        pool,
+        store,
+        project_id,
+        debug_id,
+        "source_map",
+        storage_key,
+        data,
+    )
+    .await;
+}
+
+/// Registers `data` under `storage_key` for `debug_id` in `project_id`,
+/// exactly as a finished assembly would.
+async fn register_file(
+    pool: &rustrak::db::DbPool,
+    store: &CountingStore,
+    project_id: i32,
+    debug_id: &str,
+    file_type: &str,
     storage_key: &str,
     data: Bytes,
 ) {
@@ -128,7 +151,7 @@ async fn register_sourcemap(
     qb.push(", ");
     push_uuid_bind(&mut qb, debug_id);
     qb.push(", ");
-    qb.push_bind("source_map");
+    qb.push_bind(file_type.to_string());
     qb.push(", ");
     push_uuid_bind(&mut qb, &file_id);
     qb.push(")");
@@ -369,4 +392,167 @@ async fn concurrent_misses_share_one_read() {
         1,
         "concurrent misses must wait for the first load"
     );
+}
+
+async fn register_shop_map(
+    pool: &rustrak::db::DbPool,
+    store: &CountingStore,
+    project_id: i32,
+    debug_id: &str,
+) {
+    register_sourcemap(pool, store, project_id, debug_id, SHA_A, SHOP_MAP.into()).await;
+}
+
+async fn register_shop_bundle(
+    pool: &rustrak::db::DbPool,
+    store: &CountingStore,
+    project_id: i32,
+    debug_id: &str,
+) {
+    let (kind, data) = ("minified_source", SHOP_BUNDLE.into());
+    register_file(pool, store, project_id, debug_id, kind, SHA_B, data).await;
+}
+
+/// The frame the [`shop_event`] stopped at, resolved: in `priceOf`, which the
+/// SDK calls `b`.
+async fn innermost_shop_frame(
+    provider: &DbSourceMapProvider,
+    project_id: i32,
+    debug_id: &str,
+) -> Value {
+    let mut event = shop_event();
+    event["debug_meta"]["images"][0]["debug_id"] = json!(debug_id);
+    rewrite_frames(provider, project_id, &mut event)
+        .await
+        .unwrap();
+    event["exception"]["values"][0]["stacktrace"]["frames"][6].take()
+}
+
+/// Storage cleanup deletes the files no event used in a while.
+#[tokio::test]
+async fn minified_file_is_reused_and_kept_with_its_map() {
+    let (db, project_id) = setup("smcache-minified").await;
+    let store = CountingStore::new();
+    let debug_id = uuid::Uuid::new_v4().to_string();
+    register_shop_map(&db.pool, &store, project_id, &debug_id).await;
+    register_shop_bundle(&db.pool, &store, project_id, &debug_id).await;
+    let provider = DbSourceMapProvider::new(db.pool.clone(), store.clone());
+
+    for _ in 0..3 {
+        let frame = innermost_shop_frame(&provider, project_id, &debug_id).await;
+        assert_eq!(frame["function"], "priceOf");
+    }
+
+    assert_eq!(store.reads(), 2, "each file is read once, then reused");
+    let uses: Vec<(String, i32)> = sqlx::query_as(
+        "SELECT file_type, times_used FROM source_file_metadata \
+         WHERE last_used_at IS NOT NULL ORDER BY file_type",
+    )
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        uses,
+        [
+            ("minified_source".to_string(), 3),
+            ("source_map".to_string(), 3)
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_minified_file_uploaded_after_its_map_was_cached_is_used() {
+    let (db, project_id) = setup("smcache-late").await;
+    let store = CountingStore::new();
+    let debug_id = uuid::Uuid::new_v4().to_string();
+    register_shop_map(&db.pool, &store, project_id, &debug_id).await;
+    let provider = DbSourceMapProvider::new(db.pool.clone(), store.clone());
+
+    let before = innermost_shop_frame(&provider, project_id, &debug_id).await;
+    register_shop_bundle(&db.pool, &store, project_id, &debug_id).await;
+    let after = innermost_shop_frame(&provider, project_id, &debug_id).await;
+
+    assert_eq!(before["filename"], "src/cart.ts");
+    assert_eq!(before["function"], "b");
+    assert_eq!(after["function"], "priceOf");
+}
+
+#[tokio::test]
+async fn a_minified_file_that_could_not_be_read_is_tried_again() {
+    let (db, project_id) = setup("smcache-retry").await;
+    let store = CountingStore::new();
+    let debug_id = uuid::Uuid::new_v4().to_string();
+    register_shop_map(&db.pool, &store, project_id, &debug_id).await;
+    register_shop_bundle(&db.pool, &store, project_id, &debug_id).await;
+    let provider = DbSourceMapProvider::new(db.pool.clone(), store.clone());
+
+    store.delete(SHA_B).await.unwrap();
+    for _ in 0..3 {
+        let failed = innermost_shop_frame(&provider, project_id, &debug_id).await;
+        assert_eq!(failed["filename"], "src/cart.ts");
+        assert_eq!(failed["function"], "b");
+    }
+    assert_eq!(store.reads(), 3 + 1, "the map is read once");
+    store.put(SHA_B, SHOP_BUNDLE.into()).await.unwrap();
+    let recovered = innermost_shop_frame(&provider, project_id, &debug_id).await;
+
+    assert_eq!(recovered["function"], "priceOf");
+}
+
+/// The shop's bundle, with blanks up to a size the server leaves out.
+fn too_large() -> Vec<u8> {
+    let mut bundle = SHOP_BUNDLE.as_bytes().to_vec();
+    bundle.resize(MAX_FILE_SIZE + 1, b' ');
+    bundle
+}
+
+/// What a file holds never changes, so one that is of no use is not read again.
+#[rstest::rstest]
+#[case::too_large(zstd::bulk::compress(&too_large(), 1).unwrap(), 2)]
+#[case::too_large_to_load(too_large(), 1)]
+#[case::broken(b"\x28\xb5\x2f\xfd broken".to_vec(), 2)]
+#[tokio::test]
+async fn a_minified_file_of_no_use_costs_the_names(#[case] bundle: Vec<u8>, #[case] reads: usize) {
+    let (db, project_id) = setup("smcache-no-use").await;
+    let store = CountingStore::new();
+    let debug_id = uuid::Uuid::new_v4().to_string();
+    register_shop_map(&db.pool, &store, project_id, &debug_id).await;
+    let (kind, bundle) = ("minified_source", bundle.into());
+    register_file(&db.pool, &store, project_id, &debug_id, kind, SHA_B, bundle).await;
+    let provider = DbSourceMapProvider::new(db.pool.clone(), store.clone());
+
+    for _ in 0..3 {
+        let frame = innermost_shop_frame(&provider, project_id, &debug_id).await;
+        assert_eq!(frame["filename"], "src/cart.ts");
+        assert_eq!(frame["function"], "b");
+    }
+
+    assert_eq!(store.reads(), reads);
+}
+
+/// Without room for the functions, they are not looked for again on every event.
+/// A map that does not fit either is read for each, and so is its bundle.
+#[rstest::rstest]
+#[case::both_files_are_read_once(SHOP_MAP.len() + 1, 2)]
+#[case::nothing_fits(SHOP_MAP.len() - 1, 6)]
+#[tokio::test]
+async fn a_cache_without_room_for_the_functions_costs_the_names(
+    #[case] budget: usize,
+    #[case] reads: usize,
+) {
+    let (db, project_id) = setup("smcache-functions").await;
+    let store = CountingStore::new();
+    let debug_id = uuid::Uuid::new_v4().to_string();
+    register_shop_map(&db.pool, &store, project_id, &debug_id).await;
+    register_shop_bundle(&db.pool, &store, project_id, &debug_id).await;
+    let provider =
+        DbSourceMapProvider::new(db.pool.clone(), store.clone()).with_cache_budget(budget);
+
+    for _ in 0..3 {
+        let frame = innermost_shop_frame(&provider, project_id, &debug_id).await;
+        assert_eq!(frame["filename"], "src/cart.ts");
+        assert_eq!(frame["function"], "b");
+    }
+
+    assert_eq!(store.reads(), reads);
 }

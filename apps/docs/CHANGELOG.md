@@ -1,5 +1,13 @@
 # docs
 
+## 0.19.15
+
+### Patch Changes
+
+- [`e552d14`](https://github.com/rustrak/rustrak/commit/e552d14c189cf826a7138fe418ba5e71517adbfb) Thanks [@AbianS](https://github.com/AbianS)! - Add the data scrubbing page with its demos, document OpenTelemetry traces, and show session replay on the landing.
+- Updated dependencies []:
+  - @rustrak/ui@0.41.0
+
 ## 0.19.14
 
 ### Patch Changes

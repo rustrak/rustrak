@@ -17,7 +17,7 @@ In order, stopping at the first failure:
 5. Builds the pages and widgets against the dashboard's React and design system.
 6. Packs the manifest, the component, the UI, migrations, public files, texts, readmes and logo, with the sha256 of every file.
 
-A text or a readme missing for one of Rustrak's languages (`en`, `zh`, `fr`, `es`, `ro`) is a warning: those readers see English.
+A text or a readme missing for one of Rustrak's languages (`en`, `zh`, `zh-TW`, `fr`, `es`, `ro`, `ja`, `ko`, `pt`) is a warning: those readers see English, or `readme/zh.md` when only `readme/zh-TW.md` is missing.
 
 In a terminal the build draws each step on one timeline, the running one growing while cargo counts the crates it compiles. A failed compile prints cargo's own diagnostics. In CI, or when the output is not a terminal, each step is one plain line:
 

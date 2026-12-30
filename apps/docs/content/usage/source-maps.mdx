@@ -28,6 +28,12 @@ Rustrak takes uploads from the same tools as Sentry: the bundler plugins and `se
 
 Sentry's tools give each built file and its map a shared **debug ID**. The SDK sends the debug IDs of the loaded files with every event (`debug_meta`), and Rustrak uses them to pick the right map for each frame. Matching is by debug ID only, so the files must go through Sentry's plugin or `sentry-cli sourcemaps inject` before you deploy them.
 
+## Function names
+
+A map has the file, line and source of a frame, but not the function it is in. Rustrak reads that from the minified file, which Sentry's tools upload next to its map. When the minified file is missing, is larger than 64 MB or cannot be read, the frame keeps the name the SDK sent.
+
+The first error that needs a minified file reads it. The function names it finds are kept with the parsed map, in [`SOURCEMAP_CACHE_MB`](/configuration/environment#sourcemap_cache_mb).
+
 ## Upload from your bundler
 
 Turn on source maps in the build and add Sentry's plugin, pointed at Rustrak.

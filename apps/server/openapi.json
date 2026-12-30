@@ -10,7 +10,7 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "version": "0.40.2"
+    "version": "0.41.0"
   },
   "paths": {
     "/api/0/issues/{issue_id}/": {
@@ -27524,7 +27524,8 @@
           },
           "cooldown_minutes": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "minimum": 0
           },
           "name": {
             "type": "string"
@@ -35779,7 +35780,8 @@
               "integer",
               "null"
             ],
-            "format": "int32"
+            "format": "int32",
+            "minimum": 0
           },
           "is_enabled": {
             "type": [

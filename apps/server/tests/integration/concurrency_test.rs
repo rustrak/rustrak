@@ -1152,11 +1152,11 @@ async fn test_an_idle_digest_pins_no_snapshot_of_the_log() {
     assert_eq!((busy, log), (0, 0), "the log stays pinned");
 }
 
-/// A digest that keeps up checkpoints each commit right after it, while the
-/// commit is small, so the next write starts the log over.
+/// A digest that keeps up leaves a small commit in the log, and its timer
+/// checkpoints it, so the next write starts the log over.
 #[cfg(feature = "sqlite")]
 #[actix_web::test]
-async fn test_a_caught_up_digest_checkpoints_each_commit() {
+async fn test_a_caught_up_digest_checkpoints_a_small_commit_on_its_timer() {
     let temp_dir = TempDir::new().expect("Failed to create temp dir");
     let pool = production_pool(&temp_dir.path().join("rustrak_caught_up.db"), 4).await;
     let project = create_test_project(&pool, "Caught up").await;
@@ -1183,6 +1183,11 @@ async fn test_a_caught_up_digest_checkpoints_each_commit() {
             .then_some(())
     })
     .await;
+    processors
+        .errors
+        .checkpoint_when_caught_up(&pool)
+        .await
+        .unwrap();
 
     sqlx::query("CREATE TABLE after_the_digest (x INTEGER)")
         .execute(&pool)

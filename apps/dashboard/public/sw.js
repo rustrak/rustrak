@@ -21,9 +21,14 @@
  * new release installs a new worker, and activating it drops the old assets.
  */
 
+/**
+ * The sub-path the dashboard is served under, `''` at the root: this script
+ * is always beside `index.html`.
+ */
+const BASE = new URL('.', self.location.href).pathname.replace(/\/$/, '');
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const CACHE = `rustrak-${VERSION}`;
-const OFFLINE = '/offline.html';
+const OFFLINE = `${BASE}/offline.html`;
 
 /** What the Rust server answers itself; the same list as `vite.config.ts`. */
 const SERVER_PREFIXES = [
@@ -57,11 +62,17 @@ self.addEventListener('activate', (event) => {
       if (self.registration.navigationPreload) {
         await self.registration.navigationPreload.disable();
       }
-      // Only this worker's own caches: cache storage is shared by the origin.
+      // Only this worker's own caches: cache storage is shared by the origin,
+      // with another Rustrak under another path too. `VERSION` is the entry
+      // chunk's path, `/rustrak/assets/index-….js`; up to `/assets/`, so that
+      // `/team` does not match `/team/nested`.
       const names = await caches.keys();
       await Promise.all(
         names
-          .filter((name) => name.startsWith('rustrak-') && name !== CACHE)
+          .filter(
+            (name) =>
+              name.startsWith(`rustrak-${BASE}/assets/`) && name !== CACHE,
+          )
           .map((name) => caches.delete(name)),
       );
       await self.clients.claim();
@@ -78,9 +89,15 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || isServerPath(url.pathname)) return;
+  if (
+    url.origin !== self.location.origin ||
+    !url.pathname.startsWith(`${BASE}/`)
+  )
+    return;
+  const pathname = url.pathname.slice(BASE.length);
+  if (isServerPath(pathname)) return;
 
-  if (url.pathname.startsWith('/assets/')) {
+  if (pathname.startsWith('/assets/')) {
     event.respondWith(cacheFirst(request));
   } else if (request.mode === 'navigate') {
     event.respondWith(networkOrOffline(event));

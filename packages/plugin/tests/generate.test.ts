@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { PluginConfig } from '../src/config.ts';
 import { generate } from '../src/generate.ts';
+import { missingLocales } from '../src/messages.ts';
 
 const fixture = resolve(import.meta.dirname, 'fixtures/ui-plugin');
 
@@ -75,13 +76,33 @@ describe('generate', () => {
     const { result } = run();
     expect(result.warnings).toEqual([
       'src/messages/zh.json is missing: readers in zh see English',
+      'src/messages/zh-TW.json is missing: readers in zh-TW see English',
       'src/messages/fr.json is missing: readers in fr see English',
       'src/messages/ro.json is missing: readers in ro see English',
       'src/messages/ja.json is missing: readers in ja see English',
       'src/messages/ko.json is missing: readers in ko see English',
+      'src/messages/pt.json is missing: readers in pt see English',
       'src/messages/es.json is missing nav.overview (English is shown)',
       'src/messages/en.json has no settings.greeting.label (the key is shown)',
       'src/messages/en.json has no settings.apiKey.label (the key is shown)',
+    ]);
+  });
+});
+
+describe('missingLocales', () => {
+  const warnings = (shipped: string[]) =>
+    missingLocales(
+      (l) => shipped.includes(l),
+      (l) => `readme/${l}.md`,
+      { base: true },
+    ).filter((w) => w.startsWith('readme/zh-TW.md'));
+
+  it('names the base language a readme falls back to', () => {
+    expect(warnings(['en', 'zh'])).toEqual([
+      'readme/zh-TW.md is missing: readers in zh-TW see readme/zh.md',
+    ]);
+    expect(warnings(['en'])).toEqual([
+      'readme/zh-TW.md is missing: readers in zh-TW see English',
     ]);
   });
 });

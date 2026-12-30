@@ -51,6 +51,7 @@ watching that test, and only that test, go red.
 | Every event of an issue can be read, not only the latest | `issues` | An unreachable previous event |
 | A search narrows the list and survives a reload | `issues` | Search not read back from the URL |
 | The all-projects list names each issue's project | `issues` | Rows labelled with another project |
+| Its Resolved filter lists what every project resolved, and keeps the search | `issues` | The state not sent to the API, or the search dropped with it |
 | **Everything else an SDK sends** | | |
 | A replay plays back the page the browser recorded | `replays` | A player that never starts, or a recording it cannot rebuild |
 | A recorded session is rebuilt at any moment, back as well as forward | `replays` | A seek back that keeps what came later, or a recorded change the player does not apply |
@@ -74,6 +75,7 @@ watching that test, and only that test, go red.
 | A long log attribute opens in full from its row, line breaks kept | `telemetry` | A stack trace cut to one line with an ellipsis (#649) |
 | Opening another log line keeps it where it was clicked, with one open above it | `telemetry` | The router's scroll restoration moving the list on `?selected=` |
 | Resolved feedback leaves the inbox | `telemetry` | Feedback muted instead of resolved |
+| Feedback resolved from every project's page is found there, and reopened | `telemetry` | A mailbox no control reaches, or one that drops the project picked |
 | A failed check-in through the page's URL marks the monitor failing | `crons` | A failed run reported as OK |
 | A new-issue alert POSTs to its webhook | `alerts` | An alert saved without its channel |
 | Resolving an issue POSTs to the webhook of a `resolved` alert | `alerts` | The alert worker never firing resolutions |
@@ -92,6 +94,8 @@ watching that test, and only that test, go red.
 | The chosen language is kept on the account | `settings` | The language not saved |
 | The logo reopens a page on its default view, a different order picked on the page stays | `saved-views` | The default skipped on a second visit, or forced over the reader's pick |
 | An invited member sets a password and is signed in | `team` | Accepting that does not sign in |
+| Under a sub-path: sign in, back to the issue, reload, and no request outside it | `sub-path` | An address without the base path, or a session cookie for the whole host |
+| Under a sub-path, the server's internal address signs in too | `sub-path` | A session cookie the page's own address does not send |
 | On a phone, the tab bar reaches an issue | `mobile` | The tab pointing elsewhere |
 | On a phone, a settings header keeps its title whole | `mobile` | Actions crushing the title to an ellipsis (#579) |
 | On a phone, a scope filter shows its whole name | `mobile` | Filters in equal shares, cutting "Environment" beside "14d" |

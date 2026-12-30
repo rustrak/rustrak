@@ -8,6 +8,7 @@
 #   scripts/lab.sh --postgres               # ingest against a postgres:19 container
 #   scripts/lab.sh --no-baseline --also arena:MALLOC_ARENA_MAX=2
 #   scripts/lab.sh --release                # the repo's real release profile (LTO)
+#   scripts/lab.sh --vps 1:512:300          # the server as on a small VPS: 1 CPU, 512 MiB, 300 IOPS
 #   scripts/lab.sh -- --duration 30 --strace   # anything after -- goes to `lab`
 #
 # Everything persists in Docker volumes named rustrak-bench-* (cargo registry,
@@ -22,7 +23,7 @@ NET=rustrak-bench-net
 PG=rustrak-bench-pg19
 RESULTS="$REPO/packages/benchmarks/results/lab"
 
-SCENARIO=ingest RUNS=3 BACKEND=sqlite PROFILE=lab BASELINE=1 TMPFS=0 BUILD_ONLY=0
+SCENARIO=ingest RUNS=3 BACKEND=sqlite PROFILE=lab BASELINE=1 TMPFS=0 BUILD_ONLY=0 VPS=
 ALSO=() LAB_ARGS=()
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -33,6 +34,7 @@ while [ $# -gt 0 ]; do
         --no-baseline) BASELINE=0; shift ;;
         --also) ALSO+=("$2"); shift 2 ;;
         --tmpfs) TMPFS=1; shift ;;
+        --vps) VPS=$2; shift 2 ;;
         --build-only) BUILD_ONLY=1; shift ;;
         --wipe)
             docker rm -f "$PG" rustrak-bench-pg >/dev/null 2>&1 || true
@@ -46,6 +48,23 @@ while [ $# -gt 0 ]; do
 done
 
 NCPU=$(docker info --format '{{.NCPU}}')
+# --vps CPUS:MEMORY_MIB[:IOPS]: the server alone in a cgroup with that much
+# memory (page cache included, as on a real machine) and disk, on that many
+# cores. The load generator stays outside it.
+VPS_CPUS='' VPS_MEM='' VPS_IOPS='' BIN_DIR=/bins
+if [ -n "$VPS" ]; then
+    IFS=: read -r VPS_CPUS VPS_MEM VPS_IOPS <<<"$VPS"
+    if ! [[ "$VPS_CPUS" =~ ^[1-9][0-9]*$ && "$VPS_MEM" =~ ^[1-9][0-9]*$ && "$VPS_IOPS" =~ ^([1-9][0-9]*)?$ ]] ||
+        [ "$VPS_CPUS" -ge "$NCPU" ]; then
+        echo "--vps takes CPUS:MEMORY_MIB[:IOPS], with fewer CPUs than Docker's $NCPU" >&2
+        exit 2
+    fi
+    if [ "$BACKEND" = postgres ] || { [ -n "$VPS_IOPS" ] && [ "$TMPFS" = 1 ]; }; then
+        echo "--vps limits the server process only: not with --postgres, and no IOPS on --tmpfs" >&2
+        exit 2
+    fi
+    SERVER_CPUS=0-$((VPS_CPUS - 1)) LOAD_CPUS=$VPS_CPUS-$((NCPU - 1)) BIN_DIR=/vps
+fi
 SERVER_CPUS=${SERVER_CPUS:-0-3}
 if [ -z "${LOAD_CPUS:-}" ] && [ "$NCPU" -lt 5 ]; then
     echo "Docker has $NCPU CPUs: the defaults need 5 or more; set SERVER_CPUS and LOAD_CPUS" >&2
@@ -137,11 +156,11 @@ echo "built in $(($(date +%s) - start)) s"
 
 # ── Run ─────────────────────────────────────────────────────────────────────
 VARIANTS=()
-[ "$BASELINE" = 1 ] && VARIANTS+=(--variant "main=/bins/main-$BACKEND-$PROFILE")
-VARIANTS+=(--variant "wt=/bins/wt-$BACKEND-$PROFILE")
+[ "$BASELINE" = 1 ] && VARIANTS+=(--variant "main=$BIN_DIR/main-$BACKEND-$PROFILE")
+VARIANTS+=(--variant "wt=$BIN_DIR/wt-$BACKEND-$PROFILE")
 for spec in ${ALSO[@]+"${ALSO[@]}"}; do # name:K=V[,K=V]
     name=${spec%%:*}
-    VARIANTS+=(--variant "$name=/bins/wt-$BACKEND-$PROFILE")
+    VARIANTS+=(--variant "$name=$BIN_DIR/wt-$BACKEND-$PROFILE")
     IFS=, read -ra kvs <<<"${spec#*:}"
     for kv in "${kvs[@]}"; do VARIANTS+=(--env "$name:$kv"); done
 done
@@ -181,13 +200,38 @@ if [ "$BACKEND" = postgres ]; then
     DOCKER_ARGS+=(--network "$NET")
     PG_ARGS=(--postgres "postgres://postgres:bench@$PG:5432")
 fi
+# The cgroup: this shell moves out of the root one so it can hand memory and
+# io down, and each binary gets a wrapper that joins `server` before it execs.
+# It also drops the database from the page cache: `mixed` restores it from
+# outside `server`, and pages cached there are free for the server to read.
+ENTER=()
+if [ -n "$VPS" ]; then
+    DOCKER_ARGS+=(--privileged -e "VPS_MEM=$VPS_MEM" -e "VPS_IOPS=$VPS_IOPS")
+    ENTER=(bash -euc '
+        cg=/sys/fs/cgroup
+        mkdir $cg/lab $cg/server /vps
+        echo $$ > $cg/lab/cgroup.procs
+        echo "+memory +io" > $cg/cgroup.subtree_control
+        echo $((VPS_MEM * 1024 * 1024)) > $cg/server/memory.max
+        echo 0 > $cg/server/memory.swap.max
+        if [ -n "$VPS_IOPS" ]; then
+            disk=$(readlink -f /sys/dev/block/$(mountpoint -d /data))
+            [ -e $disk/partition ] && disk=$(dirname $disk)
+            echo "$(cat $disk/dev) riops=$VPS_IOPS wiops=$VPS_IOPS" > $cg/server/io.max
+        fi
+        for bin in /bins/*; do
+            printf "#!/bin/sh\necho \$\$ > $cg/server/cgroup.procs\nfor f in rustrak.db*; do [ -e \"\$f\" ] && dd if=\"\$f\" iflag=nocache count=0 status=none; done\nexec $bin \"\$@\"\n" > /vps/${bin##*/}
+            chmod +x /vps/${bin##*/}
+        done
+        exec "$@"' lab)
+fi
 mkdir -p "$RESULTS"
-docker run "${DOCKER_ARGS[@]}" "$IMAGE" \
+docker run "${DOCKER_ARGS[@]}" "$IMAGE" ${ENTER[@]+"${ENTER[@]}"} \
     taskset -c "$LOAD_CPUS" /target/tools/lab/rustrak-bench lab \
     --scenario "$SCENARIO" --runs "$RUNS" --server-cpus "$SERVER_CPUS" \
     --results-dir /results "${VARIANTS[@]}" ${PG_ARGS[@]+"${PG_ARGS[@]}"} \
     --meta "main=$MAIN_SHA" --meta "wt_diff=$WT_DIFF" --meta "profile=$PROFILE" \
-    --meta "backend=$BACKEND" --meta "tmpfs=$TMPFS" --meta "cpus=server:$SERVER_CPUS,load:$LOAD_CPUS" \
+    --meta "backend=$BACKEND" --meta "tmpfs=$TMPFS" --meta "vps=$VPS" --meta "cpus=server:$SERVER_CPUS,load:$LOAD_CPUS" \
     ${LAB_ARGS[@]+"${LAB_ARGS[@]}"}
 [ "$BACKEND" = postgres ] && docker rm -f "$PG" >/dev/null
 exit 0

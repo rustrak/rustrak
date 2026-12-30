@@ -389,6 +389,7 @@ pub struct CreateAlertRule {
     )]
     pub conditions: serde_json::Value,
     #[serde(default)]
+    #[cfg_attr(feature = "openapi", schema(minimum = 0))]
     #[schemars(description = "Minutes to wait before the rule fires again for the same issue")]
     pub cooldown_minutes: i32,
     #[serde(default)]
@@ -465,6 +466,7 @@ pub struct UpdateAlertRule {
         description = "Narrows what fires: { min_level?, environments?, min_events?, issue_type?: { include, value } }"
     )]
     pub conditions: Option<serde_json::Value>,
+    #[cfg_attr(feature = "openapi", schema(minimum = 0))]
     #[schemars(description = "Minutes to wait before the rule fires again for the same issue")]
     pub cooldown_minutes: Option<i32>,
     #[schemars(description = "Alert channels the rule notifies; replaces the linked ones whole")]

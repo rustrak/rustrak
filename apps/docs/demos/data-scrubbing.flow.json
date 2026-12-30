@@ -1,0 +1,86 @@
+{
+  "title": "Data scrubbing",
+  "url": "http://localhost:8090/projects/2/issues/554e0ca1-009c-4f8f-be4c-bb6227c6d66b",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "steps": [
+    {
+      "action": "wait",
+      "for": {
+        "role": "heading",
+        "name": "Request"
+      }
+    },
+    {
+      "action": "scroll",
+      "target": {
+        "role": "heading",
+        "name": "Request"
+      }
+    },
+    {
+      "action": "click",
+      "target": {
+        "text": "[Filtered]",
+        "nth": 0
+      },
+      "tooltip": "The card number was filtered before it was stored. Hover a tinted value to see what changed it",
+      "zoom": 1.6
+    },
+    {
+      "action": "click",
+      "target": {
+        "text": "cvc: \"737\""
+      },
+      "tooltip": "The CVC was kept: no built-in rule knows that name",
+      "zoom": 1.6
+    },
+    {
+      "action": "goto",
+      "url": "http://localhost:8090/projects/2/settings/data"
+    },
+    {
+      "action": "wait",
+      "for": {
+        "role": "heading",
+        "name": "Privacy"
+      }
+    },
+    {
+      "action": "scroll",
+      "target": {
+        "role": "heading",
+        "name": "Privacy"
+      }
+    },
+    {
+      "action": "fill",
+      "target": {
+        "role": "textbox",
+        "name": "Sensitive fields"
+      },
+      "value": "cvc",
+      "zoom": 1.4
+    },
+    {
+      "action": "press",
+      "key": "Enter",
+      "target": {
+        "role": "textbox",
+        "name": "Sensitive fields"
+      }
+    },
+    {
+      "action": "wait",
+      "for": {
+        "text": "Sensitive fields saved"
+      }
+    },
+    {
+      "action": "wait",
+      "ms": 1000
+    }
+  ]
+}
