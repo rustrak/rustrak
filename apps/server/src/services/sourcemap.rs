@@ -1748,14 +1748,23 @@ async fn dif_reupload(
     Ok(Some(job_response(job.state.as_str(), job.detail.clone())))
 }
 
-/// Whether a SymCache is stored under the debug ID a job was uploaded with.
+/// Whether a SymCache is stored under each debug ID of the executable a
+/// `SYMBOL_TABLE_ONLY` job stored.
 async fn dsym_holds(pool: &DbPool, project_id: i32, job: &AssemblyJob) -> AppResult<bool> {
     use crate::services::debug_file::has_symcache;
     use crate::services::native::parse_debug_id_uuid;
-    match job.debug_id.as_deref().and_then(parse_debug_id_uuid) {
-        Some(uuid) => has_symcache(pool, project_id, uuid).await,
-        None => Ok(false),
+    let Some(ids) = job.debug_id.as_deref() else {
+        return Ok(false);
+    };
+    for id in ids.split(',') {
+        let Some(uuid) = parse_debug_id_uuid(id) else {
+            return Ok(false);
+        };
+        if !has_symcache(pool, project_id, uuid).await? {
+            return Ok(false);
+        }
     }
+    Ok(true)
 }
 
 pub fn not_found(missing_chunks: Vec<String>) -> AssembleResponse {
