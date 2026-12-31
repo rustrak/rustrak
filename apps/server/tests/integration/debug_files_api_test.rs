@@ -565,6 +565,37 @@ async fn an_executable_does_not_replace_its_dsym_symcache() {
     assert_eq!(files[0], files[1], "{done}");
 }
 
+/// Stores the `crash_arm64` executable, then its dSYM, as the worker does
+/// when it takes the executable's job first. The chunks of both, and the
+/// request that polls them.
+async fn store_exe_then_dsym(
+    db: &TestDb,
+    token: &str,
+    slug: &str,
+    exe_debug_id: Option<&str>,
+) -> (String, String, Value) {
+    let exe = store_chunk(db, include_bytes!("../fixtures/crash_arm64.exe")).await;
+    let dsym = store_chunk(db, include_bytes!("../fixtures/crash_arm64.dwarf")).await;
+    let mut exe_file = json!({"name": "Crash.app/Crash", "chunks": [exe.clone()]});
+    if let Some(id) = exe_debug_id {
+        exe_file["debug_id"] = json!(id);
+    }
+    let body = json!({
+        exe.clone(): exe_file.clone(),
+        dsym.clone(): {
+            "name": "Crash.app.dSYM/Contents/Resources/DWARF/Crash",
+            "debug_id": DSYM_ID,
+            "chunks": [dsym.clone()]
+        }
+    });
+    // The worker takes the oldest job first.
+    assemble(db, token, slug, json!({exe.clone(): exe_file})).await;
+    assemble(db, token, slug, body.clone()).await;
+    run_worker(db).await;
+    run_worker(db).await;
+    (exe, dsym, body)
+}
+
 /// sentry-cli uploads an app's executable and its dSYM in one request, and
 /// the worker can store the executable first. The dSYM then replaces its
 /// files, and the poll that follows must still answer `ok` for it, whatever
@@ -574,35 +605,63 @@ async fn an_executable_stored_before_its_dsym_stays_assembled() {
     let db = TestDb::new().await;
     let token = create_test_token(&db.pool).await;
     for (slug, exe_debug_id) in [
-        ("difs-exe-first", json!(DSYM_ID)),
-        ("difs-exe-first-no-id", Value::Null),
-        ("difs-exe-first-wrong-id", json!(MAPPING_UUID)),
+        ("difs-exe-first", Some(DSYM_ID)),
+        ("difs-exe-first-no-id", None),
+        ("difs-exe-first-wrong-id", Some(MAPPING_UUID)),
     ] {
         project(&db, slug).await;
-        let exe = store_chunk(&db, include_bytes!("../fixtures/crash_arm64.exe")).await;
-        let dsym = store_chunk(&db, include_bytes!("../fixtures/crash_arm64.dwarf")).await;
-        let mut exe_file = json!({"name": "Crash.app/Crash", "chunks": [exe.clone()]});
-        if !exe_debug_id.is_null() {
-            exe_file["debug_id"] = exe_debug_id;
-        }
-        let body = json!({
-            exe.clone(): exe_file.clone(),
-            dsym.clone(): {
-                "name": "Crash.app.dSYM/Contents/Resources/DWARF/Crash",
-                "debug_id": DSYM_ID,
-                "chunks": [dsym.clone()]
-            }
-        });
+        let (exe, dsym, body) = store_exe_then_dsym(&db, &token, slug, exe_debug_id).await;
 
-        // The worker takes the oldest job first.
-        assemble(&db, &token, slug, json!({exe.clone(): exe_file})).await;
-        assemble(&db, &token, slug, body.clone()).await;
-        let _exe_dir = run_worker(&db).await;
-        let _dsym_dir = run_worker(&db).await;
         let (_, done) = assemble(&db, &token, slug, body).await;
 
         assert_eq!(done[&exe]["state"], "ok", "{slug}: {done}");
         assert_eq!(done[&dsym]["state"], "ok", "{slug}: {done}");
+    }
+}
+
+/// Once a debug ID of the executable has no SymCache left, its job is
+/// forgotten and its chunks are asked for again, so a later upload restores it.
+#[actix_web::test]
+async fn an_executable_whose_dsym_is_gone_is_asked_for_again() {
+    let db = TestDb::new().await;
+    let token = create_test_token(&db.pool).await;
+    for (slug, gone) in [
+        ("difs-exe-dsym-gone", "the dSYM's SymCache"),
+        ("difs-exe-one-of-two", "a second debug ID's SymCache"),
+    ] {
+        let project_id = project(&db, slug).await;
+        let (exe, _, body) = store_exe_then_dsym(&db, &token, slug, Some(DSYM_ID)).await;
+        if gone == "the dSYM's SymCache" {
+            sqlx::query(
+                "DELETE FROM source_file_metadata WHERE project_id = $1 AND file_type = 'symcache'",
+            )
+            .bind(project_id)
+            .execute(&db.pool)
+            .await
+            .unwrap();
+        } else {
+            sqlx::query(
+                "UPDATE assembly_jobs SET debug_id = debug_id || ',' || $1 WHERE bundle_checksum = $2",
+            )
+            .bind(BUNDLE_ID)
+            .bind(&exe)
+            .execute(&db.pool)
+            .await
+            .unwrap();
+        }
+
+        let (_, polled) = assemble(&db, &token, slug, body).await;
+
+        assert_eq!(polled[&exe]["state"], "not_found", "{gone}: {polled}");
+        let jobs: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM assembly_jobs WHERE project_id = $1 AND bundle_checksum = $2",
+        )
+        .bind(project_id)
+        .bind(&exe)
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+        assert_eq!(jobs, 0, "{gone}");
     }
 }
 
