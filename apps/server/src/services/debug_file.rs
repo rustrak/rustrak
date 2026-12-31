@@ -81,6 +81,7 @@ pub async fn assemble_dif_for_job(
         let mut debug_info = false;
         let mut ids = Vec::new();
         for (uuid, has_debug_info, cache) in caches {
+            ids.push(uuid.to_string());
             // Sentry keeps every DIF of a debug ID and Symbolicator prefers the
             // one with debug info (`object_quality`). One SymCache per UUID is
             // kept here, so a symtab-only executable must not replace its
@@ -89,11 +90,10 @@ pub async fn assemble_dif_for_job(
                 continue;
             }
             debug_info |= has_debug_info;
-            ids.push(uuid.to_string());
             files.push((uuid, file_type, data.clone()));
             files.push((uuid, SYMCACHE_FILE_TYPE, cache.into()));
         }
-        if !ids.is_empty() && !debug_info {
+        if !files.is_empty() && !debug_info {
             symbol_table_only = Some(ids.join(","));
         }
         files
