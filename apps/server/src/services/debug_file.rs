@@ -45,6 +45,7 @@ pub async fn assemble_dif_for_job(
     let data = join_chunks(pool, chunks, max_size_bytes, &job.bundle_checksum).await?;
     let name = job.name.as_deref().unwrap_or_default();
 
+    let mut symbol_table_only = false;
     let files: Vec<(Uuid, &str, Bytes)> = if let Some(uuid) = proguard_uuid_from_name(name) {
         // ponytail: the cache build peaks at ~40x the mapping's size in RAM;
         // the single assembly worker builds one at a time.
@@ -76,6 +77,7 @@ pub async fn assemble_dif_for_job(
         // One copy of the upload, shared by every object of a fat file.
         let data = Bytes::from(data);
         let mut files = Vec::new();
+        let mut debug_info = false;
         for (uuid, has_debug_info, cache) in caches {
             // Sentry keeps every DIF of a debug ID and Symbolicator prefers the
             // one with debug info (`object_quality`). One SymCache per UUID is
@@ -84,9 +86,11 @@ pub async fn assemble_dif_for_job(
             if !has_debug_info && has_symcache(pool, job.project_id, uuid).await? {
                 continue;
             }
+            debug_info |= has_debug_info;
             files.push((uuid, file_type, data.clone()));
             files.push((uuid, SYMCACHE_FILE_TYPE, cache.into()));
         }
+        symbol_table_only = !files.is_empty() && !debug_info;
         files
     } else {
         return Err(AppError::Validation(format!(
@@ -100,11 +104,18 @@ pub async fn assemble_dif_for_job(
         store_file(&mut tx, store, job.project_id, uuid, file_type, bytes).await?;
     }
     finish_job(&mut tx, Some(job.id), chunks).await?;
-    if covered {
-        // Nothing holds this file's bytes, on purpose: a re-upload must not
-        // take it for a replaced one.
+    // Nothing holds a covered file's bytes, on purpose: a re-upload must not
+    // take it for a replaced one.
+    let detail = if covered {
+        Some(COVERED_BY_DSYM)
+    } else if symbol_table_only {
+        Some(SYMBOL_TABLE_ONLY)
+    } else {
+        None
+    };
+    if let Some(detail) = detail {
         sqlx::query("UPDATE assembly_jobs SET detail = $1 WHERE id = $2")
-            .bind(COVERED_BY_DSYM)
+            .bind(detail)
             .bind(job.id)
             .execute(&mut *tx)
             .await?;
@@ -117,8 +128,12 @@ pub async fn assemble_dif_for_job(
 /// describes are already stored. An `ok` job's detail is never sent.
 pub const COVERED_BY_DSYM: &str = "covered by its dSYM";
 
+/// The `detail` of a finished job that stored an executable without debug
+/// information. A dSYM of the same debug ID replaces its files.
+pub const SYMBOL_TABLE_ONLY: &str = "symbol table only";
+
 /// Whether a SymCache is stored for `uuid` in the project.
-async fn has_symcache(pool: &DbPool, project_id: i32, uuid: Uuid) -> AppResult<bool> {
+pub(crate) async fn has_symcache(pool: &DbPool, project_id: i32, uuid: Uuid) -> AppResult<bool> {
     let row: Option<i32> = sqlx::query_scalar(
         "SELECT 1 FROM source_file_metadata
          WHERE project_id = $1 AND debug_id = $2 AND file_type = $3",

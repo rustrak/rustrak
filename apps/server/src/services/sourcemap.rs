@@ -1704,7 +1704,8 @@ async fn dif_reupload(
     new: &NewJob<'_>,
 ) -> AppResult<Option<AssembleResponse>> {
     use crate::services::debug_file::{
-        COVERED_BY_DSYM, alias_proguard_mapping, debug_file_holder, proguard_uuid_from_name,
+        COVERED_BY_DSYM, SYMBOL_TABLE_ONLY, alias_proguard_mapping, debug_file_holder,
+        proguard_uuid_from_name,
     };
     let requested = new.name.and_then(proguard_uuid_from_name);
     if requested.is_some()
@@ -1730,6 +1731,11 @@ async fn dif_reupload(
         (Some(_), _) => {}
         // An executable whose dSYMs were already stored is held by them.
         (None, _) if job.detail.as_deref() == Some(COVERED_BY_DSYM) => {}
+        // So is one whose dSYM came after it and replaced its files:
+        // sentry-cli uploads the two together, in either order.
+        (None, _)
+            if job.detail.as_deref() == Some(SYMBOL_TABLE_ONLY)
+                && dsym_holds(pool, project_id, job).await? => {}
         // Every debug ID it was stored under now holds another file.
         (None, _) => {
             sqlx::query("DELETE FROM assembly_jobs WHERE id = $1")
@@ -1740,6 +1746,16 @@ async fn dif_reupload(
         }
     }
     Ok(Some(job_response(job.state.as_str(), job.detail.clone())))
+}
+
+/// Whether a SymCache is stored under the debug ID a job was uploaded with.
+async fn dsym_holds(pool: &DbPool, project_id: i32, job: &AssemblyJob) -> AppResult<bool> {
+    use crate::services::debug_file::has_symcache;
+    use crate::services::native::parse_debug_id_uuid;
+    match job.debug_id.as_deref().and_then(parse_debug_id_uuid) {
+        Some(uuid) => has_symcache(pool, project_id, uuid).await,
+        None => Ok(false),
+    }
 }
 
 pub fn not_found(missing_chunks: Vec<String>) -> AssembleResponse {

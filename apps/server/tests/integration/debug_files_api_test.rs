@@ -565,6 +565,43 @@ async fn an_executable_does_not_replace_its_dsym_symcache() {
     assert_eq!(files[0], files[1], "{done}");
 }
 
+/// sentry-cli uploads an app's executable and its dSYM in one request, and
+/// the worker can store the executable first. The dSYM then replaces its
+/// files, and the poll that follows must still answer `ok` for it.
+#[actix_web::test]
+async fn an_executable_stored_before_its_dsym_stays_assembled() {
+    let db = TestDb::new().await;
+    let token = create_test_token(&db.pool).await;
+    project(&db, "difs-exe-first").await;
+    let exe = store_chunk(&db, include_bytes!("../fixtures/crash_arm64.exe")).await;
+    let dsym = store_chunk(&db, include_bytes!("../fixtures/crash_arm64.dwarf")).await;
+    let exe_file = json!({"name": "Crash.app/Crash", "debug_id": DSYM_ID, "chunks": [exe.clone()]});
+    let body = json!({
+        exe.clone(): exe_file.clone(),
+        dsym.clone(): {
+            "name": "Crash.app.dSYM/Contents/Resources/DWARF/Crash",
+            "debug_id": DSYM_ID,
+            "chunks": [dsym.clone()]
+        }
+    });
+
+    // The worker takes the oldest job first.
+    assemble(
+        &db,
+        &token,
+        "difs-exe-first",
+        json!({exe.clone(): exe_file}),
+    )
+    .await;
+    assemble(&db, &token, "difs-exe-first", body.clone()).await;
+    let _exe_dir = run_worker(&db).await;
+    let _dsym_dir = run_worker(&db).await;
+    let (_, done) = assemble(&db, &token, "difs-exe-first", body).await;
+
+    assert_eq!(done[&exe]["state"], "ok", "{done}");
+    assert_eq!(done[&dsym]["state"], "ok", "{done}");
+}
+
 /// An iOS crash in the app's own code, digested with its dSYM and sources
 /// stored: symbolicated before grouping, so the issue is named after it.
 #[actix_web::test]
